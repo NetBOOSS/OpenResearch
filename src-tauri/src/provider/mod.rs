@@ -1,0 +1,481 @@
+//! 模型服务商配置（T5.1 设置页的后端）。
+//!
+//! 多份配置保存于 SQLite；同一时间仅一份 `is_active`（切换在事务里完成）。
+//! 对前端只暴露打码后的 Key；完整 Key 仅在 Rust 侧调用模型时读取。
+
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+
+/// 预设服务商类型（splash = 本地推理引擎，默认无鉴权）。
+pub const PROVIDER_TYPES: [&str; 6] = [
+    "deepseek",
+    "zhipu",
+    "tokenplus",
+    "ollama",
+    "splash",
+    "custom",
+];
+
+/// 预设类型的默认 BaseURL（OpenAI 兼容端点）。
+pub fn default_base_url(provider_type: &str) -> &'static str {
+    match provider_type {
+        "deepseek" => "https://api.deepseek.com",
+        "zhipu" => "https://open.bigmodel.cn/api/paas/v4",
+        "tokenplus" => "https://api.tokenplus.cn/v1",
+        "ollama" => "http://localhost:11434/v1",
+        // splash 本地推理引擎（github.com/incoai/splash），默认无鉴权。
+        // 桌面应用默认 18000；`splash serve` CLI 默认 8000（在界面上改一下即可）。
+        "splash" => "http://127.0.0.1:18000/v1",
+        _ => "",
+    }
+}
+
+/// 完整配置（仅 Rust 侧使用，含明文 Key）。
+///
+/// 不派生 `Debug`：那会把明文 Key 打进日志。手写的实现只输出「是否已设置」。
+#[derive(Clone)]
+pub struct ModelProvider {
+    pub id: i64,
+    pub name: String,
+    pub provider_type: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
+    pub is_active: bool,
+}
+
+/// 前端可见的配置（Key 打码）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelProviderPublic {
+    pub id: i64,
+    pub name: String,
+    pub provider_type: String,
+    pub base_url: String,
+    /// 打码显示（如 "sk****abcd"）；空 Key 为空串。
+    pub api_key_masked: String,
+    pub model: String,
+    pub is_active: bool,
+}
+
+/// 保存输入（id 为 None = 新建）。`api_key` 为 None 表示编辑时保持原 Key。
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderInput {
+    pub name: String,
+    pub provider_type: String,
+    pub base_url: String,
+    pub api_key: Option<String>,
+    pub model: String,
+}
+
+/// 新建或更新配置。返回完整配置。
+pub fn save_provider(
+    conn: &Connection,
+    id: Option<i64>,
+    input: &ProviderInput,
+) -> Result<ModelProvider, String> {
+    let name = input.name.trim();
+    if name.is_empty() {
+        return Err("配置名称不能为空".to_string());
+    }
+    if !PROVIDER_TYPES.contains(&input.provider_type.as_str()) {
+        return Err(format!("未知的服务商类型：{}", input.provider_type));
+    }
+    let base_url = input.base_url.trim().trim_end_matches('/');
+    if base_url.is_empty() {
+        return Err("BaseURL 不能为空".to_string());
+    }
+    if !(base_url.starts_with("http://") || base_url.starts_with("https://")) {
+        return Err("BaseURL 必须以 http:// 或 https:// 开头".to_string());
+    }
+    // 模型名允许留空保存（如本地引擎未启动时先建配置）；启用前必须补上，见 set_active_provider。
+    let model = input.model.trim();
+
+    match id {
+        None => {
+            conn.execute(
+                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![
+                    name,
+                    input.provider_type,
+                    base_url,
+                    input.api_key.clone().unwrap_or_default().trim(),
+                    model
+                ],
+            )
+            .map_err(|e| format!("保存配置失败：{e}"))?;
+            let new_id = conn.last_insert_rowid();
+            fetch_by_id(conn, new_id).ok_or_else(|| "保存后读取失败".to_string())
+        }
+        Some(id) => {
+            // api_key 为 None 保持原值。
+            let changed = conn
+                .execute(
+                    "UPDATE model_providers
+                     SET name = ?1, provider_type = ?2, base_url = ?3,
+                         api_key = COALESCE(?4, api_key), model = ?5,
+                         updated_at = datetime('now')
+                     WHERE id = ?6",
+                    rusqlite::params![
+                        name,
+                        input.provider_type,
+                        base_url,
+                        input.api_key.as_deref().map(str::trim),
+                        model,
+                        id
+                    ],
+                )
+                .map_err(|e| format!("更新配置失败：{e}"))?;
+            if changed == 0 {
+                return Err(format!("配置不存在：id={id}"));
+            }
+            fetch_by_id(conn, id).ok_or_else(|| "更新后读取失败".to_string())
+        }
+    }
+}
+
+/// 配置列表（按创建时间升序），Key 打码。
+pub fn list_providers(conn: &Connection) -> Result<Vec<ModelProviderPublic>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, name, provider_type, base_url, api_key, model, is_active, created_at
+             FROM model_providers ORDER BY created_at, id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], row_to_provider)
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+        .map(|list| list.into_iter().map(|p| to_public(&p)).collect())
+}
+
+/// 切换使用中的配置（同一时间仅一份）。
+pub fn set_active_provider(conn: &Connection, id: i64) -> Result<(), String> {
+    let provider = fetch_by_id(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
+    if provider.model.is_empty() {
+        return Err("该配置还没有模型名，请先获取或填写模型名再启用".to_string());
+    }
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("开启事务失败：{e}"))?;
+    tx.execute("UPDATE model_providers SET is_active = 0", [])
+        .map_err(|e| format!("切换失败：{e}"))?;
+    tx.execute(
+        "UPDATE model_providers SET is_active = 1 WHERE id = ?1",
+        [id],
+    )
+    .map_err(|e| format!("切换失败：{e}"))?;
+    tx.commit().map_err(|e| format!("切换失败：{e}"))
+}
+
+/// 删除配置。使用中的配置不可删除。
+pub fn delete_provider(conn: &Connection, id: i64) -> Result<(), String> {
+    let provider = fetch_by_id(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
+    if provider.is_active {
+        return Err("使用中的配置不可删除，请先切换到其他配置".to_string());
+    }
+    conn.execute("DELETE FROM model_providers WHERE id = ?1", [id])
+        .map_err(|e| format!("删除失败：{e}"))?;
+    Ok(())
+}
+
+/// 当前使用中的配置（无则 None）。
+pub fn get_active_provider(conn: &Connection) -> Result<Option<ModelProvider>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, name, provider_type, base_url, api_key, model, is_active FROM model_providers WHERE is_active = 1")
+        .map_err(|e| e.to_string())?;
+    let mut rows = stmt
+        .query_map([], row_to_provider)
+        .map_err(|e| e.to_string())?;
+    match rows.next() {
+        Some(row) => Ok(Some(row.map_err(|e| e.to_string())?)),
+        None => Ok(None),
+    }
+}
+
+fn fetch_by_id(conn: &Connection, id: i64) -> Option<ModelProvider> {
+    conn.query_row(
+        "SELECT id, name, provider_type, base_url, api_key, model, is_active FROM model_providers WHERE id = ?1",
+        [id],
+        row_to_provider,
+    )
+    .ok()
+}
+
+fn row_to_provider(row: &rusqlite::Row<'_>) -> rusqlite::Result<ModelProvider> {
+    Ok(ModelProvider {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        provider_type: row.get(2)?,
+        base_url: row.get(3)?,
+        api_key: row.get(4)?,
+        model: row.get(5)?,
+        is_active: row.get::<_, i64>(6)? != 0,
+    })
+}
+
+fn to_public(p: &ModelProvider) -> ModelProviderPublic {
+    ModelProviderPublic {
+        id: p.id,
+        name: p.name.clone(),
+        provider_type: p.provider_type.clone(),
+        base_url: p.base_url.clone(),
+        api_key_masked: mask_key(&p.api_key),
+        model: p.model.clone(),
+        is_active: p.is_active,
+    }
+}
+
+/// 界面/测试输出统一打码：只显示头尾各 4 位，中间固定 4 个星号（不泄露长度）。
+/// 不足 9 位（头尾会重叠）则输出等长星号；空 Key 返回空串。按字符切，不破坏 UTF-8。
+pub fn mask_key(key: &str) -> String {
+    let chars: Vec<char> = key.chars().collect();
+    if chars.is_empty() {
+        return String::new();
+    }
+    if chars.len() < 9 {
+        return "*".repeat(chars.len());
+    }
+    let head: String = chars[..4].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}****{tail}")
+}
+
+impl std::fmt::Debug for ModelProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModelProvider")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("provider_type", &self.provider_type)
+            .field("base_url", &self.base_url)
+            .field("api_key", &secret_state(&self.api_key))
+            .field("model", &self.model)
+            .field("is_active", &self.is_active)
+            .finish()
+    }
+}
+
+impl std::fmt::Debug for ProviderInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProviderInput")
+            .field("name", &self.name)
+            .field("provider_type", &self.provider_type)
+            .field("base_url", &self.base_url)
+            .field("api_key", &self.api_key.as_deref().map(secret_state))
+            .field("model", &self.model)
+            .finish()
+    }
+}
+
+/// 日志里对密钥的描述：只说有没有、多长，不说内容。
+fn secret_state(secret: &str) -> String {
+    if secret.is_empty() {
+        "unset".to_string()
+    } else {
+        format!("set({} chars)", secret.chars().count())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> (Connection, tempfile::TempDir) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = Connection::open(dir.path().join("t.db")).expect("open");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
+        (conn, dir)
+    }
+
+    fn input(name: &str, api_key: Option<&str>) -> ProviderInput {
+        ProviderInput {
+            name: name.to_string(),
+            provider_type: "deepseek".to_string(),
+            base_url: "https://api.deepseek.com/".to_string(),
+            api_key: api_key.map(str::to_string),
+            model: "deepseek-chat".to_string(),
+        }
+    }
+
+    #[test]
+    fn create_update_and_key_semantics() {
+        let (conn, _dir) = setup();
+        let created = save_provider(
+            &conn,
+            None,
+            &input("DeepSeek 主力", Some("sk-1234567890abc")),
+        )
+        .expect("create");
+        assert_eq!(created.name, "DeepSeek 主力");
+        assert_eq!(created.base_url, "https://api.deepseek.com"); // 去掉尾斜杠
+        assert_eq!(created.api_key, "sk-1234567890abc");
+
+        // 编辑时 api_key=None 保持原 Key。
+        let updated = save_provider(
+            &conn,
+            Some(created.id),
+            &ProviderInput {
+                name: "改名".into(),
+                provider_type: "deepseek".into(),
+                base_url: "https://api.deepseek.com".into(),
+                api_key: None,
+                model: "deepseek-reasoner".into(),
+            },
+        )
+        .expect("update");
+        assert_eq!(updated.api_key, "sk-1234567890abc");
+        assert_eq!(updated.model, "deepseek-reasoner");
+
+        // Some("") 替换为空。
+        save_provider(&conn, Some(created.id), &input("改名", Some(""))).expect("clear key");
+        assert_eq!(fetch_by_id(&conn, created.id).unwrap().api_key, "");
+    }
+
+    #[test]
+    fn validation_rejects_bad_input() {
+        let (conn, _dir) = setup();
+        assert!(save_provider(&conn, None, &input("  ", Some("k"))).is_err());
+        assert!(
+            save_provider(
+                &conn,
+                None,
+                &ProviderInput {
+                    name: "x".into(),
+                    provider_type: "custom".into(),
+                    base_url: "  ".into(),
+                    api_key: Some("k".into()),
+                    model: "m".into(),
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            save_provider(
+                &conn,
+                None,
+                &ProviderInput {
+                    name: "n".into(),
+                    provider_type: "unknown".into(),
+                    base_url: "https://x.com".into(),
+                    api_key: Some("k".into()),
+                    model: "m".into(),
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            save_provider(
+                &conn,
+                None,
+                &ProviderInput {
+                    name: "n".into(),
+                    provider_type: "custom".into(),
+                    base_url: "ftp://x.com".into(),
+                    api_key: Some("k".into()),
+                    model: "m".into(),
+                },
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn list_masks_keys() {
+        let (conn, _dir) = setup();
+        save_provider(&conn, None, &input("长Key", Some("sk-1234567890abc"))).expect("create");
+        save_provider(&conn, None, &input("短Key", Some("abc"))).expect("create");
+        save_provider(&conn, None, &input("空Key", None)).expect("create");
+
+        let list = list_providers(&conn).expect("list");
+        assert_eq!(list[0].api_key_masked, "sk-1****0abc");
+        assert_eq!(list[1].api_key_masked, "***");
+        assert_eq!(list[2].api_key_masked, "");
+    }
+
+    #[test]
+    fn mask_key_shows_only_head_and_tail() {
+        assert_eq!(mask_key(""), "");
+        assert_eq!(mask_key("abc"), "***");
+        // 头尾恰好 8 位会重叠 → 全星号；9 位起才显示头尾。
+        assert_eq!(mask_key("12345678"), "********");
+        assert_eq!(mask_key("123456789"), "1234****6789");
+        // 长度不泄露：长短 Key 的打码形态一致（34 位，头 4 = 0123，尾 4 = uvwx）。
+        assert_eq!(
+            mask_key("0123456789abcdefghijklmnopqrstuvwx"),
+            "0123****uvwx"
+        );
+        // 非 ASCII 按字符切、不 panic（9 个汉字：头 4 + 尾 4）。
+        assert_eq!(mask_key("密钥密钥密钥密钥值"), "密钥密钥****钥密钥值");
+    }
+
+    #[test]
+    fn debug_never_prints_the_key() {
+        let (conn, _dir) = setup();
+        let created =
+            save_provider(&conn, None, &input("A", Some("sk-SECRET-VALUE-9999"))).expect("create");
+        let debug = format!("{created:?}");
+        assert!(debug.contains("set("), "debug = {debug}");
+        assert!(!debug.contains("SECRET"), "Debug 泄露了 Key：{debug}");
+
+        let input_dbg = format!("{:?}", input("A", Some("sk-SECRET-VALUE-9999")));
+        assert!(
+            !input_dbg.contains("SECRET"),
+            "Debug 泄露了 Key：{input_dbg}"
+        );
+    }
+
+    #[test]
+    fn empty_model_can_be_saved_but_not_activated() {
+        let (conn, _dir) = setup();
+        let created = save_provider(&conn, None, &input("待补模型", Some("k"))).expect("save");
+        let no_model = save_provider(
+            &conn,
+            Some(created.id),
+            &ProviderInput {
+                name: "待补模型".into(),
+                provider_type: "splash".into(),
+                base_url: "http://127.0.0.1:18000/v1".into(),
+                api_key: None,
+                model: "  ".into(),
+            },
+        )
+        .expect("save with empty model");
+        assert_eq!(no_model.model, "");
+
+        let err = set_active_provider(&conn, created.id).unwrap_err();
+        assert!(err.contains("模型名"), "err = {err}");
+        assert!(get_active_provider(&conn).expect("active").is_none());
+    }
+
+    #[test]
+    fn active_switch_is_exclusive() {
+        let (conn, _dir) = setup();
+        let a = save_provider(&conn, None, &input("A", Some("k"))).expect("create");
+        let b = save_provider(&conn, None, &input("B", Some("k"))).expect("create");
+
+        set_active_provider(&conn, a.id).expect("set a");
+        assert!(get_active_provider(&conn).expect("active").unwrap().id == a.id);
+        set_active_provider(&conn, b.id).expect("set b");
+        assert!(get_active_provider(&conn).expect("active").unwrap().id == b.id);
+
+        assert!(set_active_provider(&conn, 999).is_err());
+    }
+
+    #[test]
+    fn active_provider_cannot_be_deleted() {
+        let (conn, _dir) = setup();
+        let a = save_provider(&conn, None, &input("A", Some("k"))).expect("create");
+        let b = save_provider(&conn, None, &input("B", Some("k"))).expect("create");
+        set_active_provider(&conn, a.id).expect("set a");
+
+        let err = delete_provider(&conn, a.id).unwrap_err();
+        assert!(err.contains("使用中"), "err = {err}");
+
+        delete_provider(&conn, b.id).expect("delete inactive");
+        assert!(fetch_by_id(&conn, b.id).is_none());
+        assert!(delete_provider(&conn, 999).is_err());
+    }
+}

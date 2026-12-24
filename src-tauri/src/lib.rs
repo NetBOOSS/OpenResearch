@@ -2,6 +2,7 @@ pub mod collection;
 pub mod commands;
 pub mod db;
 pub mod paper;
+pub mod provider;
 pub mod settings;
 pub mod storage;
 
@@ -44,6 +45,11 @@ pub fn run() {
             commands::update_reading_progress,
             commands::get_setting,
             commands::set_setting,
+            commands::list_model_providers,
+            commands::save_model_provider,
+            commands::set_active_model_provider,
+            commands::delete_model_provider,
+            commands::default_provider_base_url,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

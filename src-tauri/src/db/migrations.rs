@@ -4,7 +4,10 @@
 use rusqlite::Connection;
 
 /// 已固化的迁移列表：`(版本号, SQL 批)`。
-pub const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("migrations/0001_init.sql"))];
+pub const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("migrations/0001_init.sql")),
+    (2, include_str!("migrations/0002_model_providers.sql")),
+];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
 pub fn run_migrations(conn: &Connection) -> Result<(), rusqlite::Error> {

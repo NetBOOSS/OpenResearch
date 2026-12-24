@@ -167,3 +167,47 @@ pub fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Re
     let conn = state.db.lock().expect("db lock");
     crate::settings::set_setting(&conn, &key, &value)
 }
+
+/// 模型服务商配置列表（Key 打码）。
+#[tauri::command]
+pub fn list_model_providers(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::provider::ModelProviderPublic>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::provider::list_providers(&conn)
+}
+
+/// 新建/更新模型服务商配置（id 为 null = 新建；apiKey 为 null = 保持原 Key）。
+#[tauri::command]
+pub fn save_model_provider(
+    state: State<'_, AppState>,
+    id: Option<i64>,
+    input: crate::provider::ProviderInput,
+) -> Result<crate::provider::ModelProviderPublic, String> {
+    let conn = state.db.lock().expect("db lock");
+    let saved = crate::provider::save_provider(&conn, id, &input)?;
+    Ok(crate::provider::list_providers(&conn)?
+        .into_iter()
+        .find(|p| p.id == saved.id)
+        .expect("saved provider must be listable"))
+}
+
+/// 切换使用中的配置（同一时间仅一份）。
+#[tauri::command]
+pub fn set_active_model_provider(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::provider::set_active_provider(&conn, id)
+}
+
+/// 删除配置（使用中不可删）。
+#[tauri::command]
+pub fn delete_model_provider(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::provider::delete_provider(&conn, id)
+}
+
+/// 预设四家的默认 BaseURL（前端新建表单预填用）。
+#[tauri::command]
+pub fn default_provider_base_url(provider_type: String) -> String {
+    crate::provider::default_base_url(&provider_type).to_string()
+}
