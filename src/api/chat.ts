@@ -88,3 +88,11 @@ export function streamChat(input: ChatInput, handlers: StreamHandlers): Promise<
 export function streamTranslation(text: string, handlers: StreamHandlers): Promise<ChatOutcome> {
   return invoke<ChatOutcome>("translate_selection", { text, onEvent: eventChannel(handlers) });
 }
+
+/**
+ * 预热本地模型服务（T6.1）：发一个只出 1 个 token 的请求，把闲置时被卸掉的模型唤醒。
+ * 本地服务唤醒后零点几秒就出字，冷启动要多等 3.5 s 以上。云端配置下后端什么都不发。
+ */
+export function warmModel(): Promise<void> {
+  return invoke("warm_model");
+}

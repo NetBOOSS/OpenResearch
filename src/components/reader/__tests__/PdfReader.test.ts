@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   textLayerClass: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
+  warmModel: vi.fn(),
   streamChat: vi.fn(),
   streamTranslation: vi.fn(),
   getPaperTranslation: vi.fn(),
@@ -159,6 +160,7 @@ beforeEach(async () => {
   panelOpen.value = true;
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
+  mocks.warmModel.mockResolvedValue(undefined);
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
     destroy: () => Promise.resolve(),
@@ -206,6 +208,15 @@ describe("PdfReader T4.1", () => {
     await flushPromises();
     await wrapper.find('[data-testid="reader-close"]').trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
+  it("打开文献时预热本地模型；本地服务没开也不影响阅读", async () => {
+    mocks.warmModel.mockRejectedValue(new Error("connection refused"));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    expect(mocks.warmModel).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="reader-error"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="pdf-page-1"]').exists()).toBe(true);
   });
 
   it("devSourceUrl 走 fetch 通道", async () => {
