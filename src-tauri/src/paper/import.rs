@@ -10,8 +10,15 @@ use crate::paper::metadata::extract_metadata;
 use crate::storage::{self, PAPERS_SUBDIR};
 
 /// 单个文件的导入结果（序列化给前端，status 作判别字段）。
+///
+/// 字段名也必须是 camelCase：前端照 `paperId` / `existingId` 取值
+///（`rename_all` 只管变体名，字段要靠 `rename_all_fields`）。
 #[derive(Debug, Clone, Serialize)]
-#[serde(tag = "status", rename_all = "camelCase")]
+#[serde(
+    tag = "status",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum ImportOutcome {
     /// 成功入库。
     Added { paper_id: i64 },
@@ -183,6 +190,31 @@ mod tests {
     fn papers_count(conn: &Connection) -> i64 {
         conn.query_row("SELECT COUNT(*) FROM papers", [], |r| r.get(0))
             .expect("count")
+    }
+
+    /// IPC 契约：前端照 TS 类型 `ImportOutcome` 读 `paperId` / `existingId`。
+    /// 枚举上的 `rename_all` 只管变体名，字段名得另外声明——漏了的话前端读到的全是 undefined。
+    #[test]
+    fn import_outcome_is_camel_case_on_the_wire() {
+        let added = serde_json::to_value(ImportOutcome::Added { paper_id: 4 }).expect("json");
+        assert_eq!(
+            added,
+            serde_json::json!({ "status": "added", "paperId": 4 })
+        );
+        let duplicate =
+            serde_json::to_value(ImportOutcome::Duplicate { existing_id: 2 }).expect("json");
+        assert_eq!(
+            duplicate,
+            serde_json::json!({ "status": "duplicate", "existingId": 2 })
+        );
+        let failed = serde_json::to_value(ImportOutcome::Failed {
+            message: "读不了".to_string(),
+        })
+        .expect("json");
+        assert_eq!(
+            failed,
+            serde_json::json!({ "status": "failed", "message": "读不了" })
+        );
     }
 
     #[test]
