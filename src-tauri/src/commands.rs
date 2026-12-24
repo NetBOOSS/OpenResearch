@@ -84,3 +84,18 @@ pub fn list_papers(state: State<'_, AppState>) -> Result<Vec<PaperListItem>, Str
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
+
+/// 更新文献元数据（T2.5 编辑表单保存）。
+#[tauri::command]
+pub fn update_paper(
+    state: State<'_, AppState>,
+    id: i64,
+    title: String,
+    authors: String,
+    year: Option<i64>,
+    journal: String,
+    remarks: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::edit::update_paper_record(&conn, id, &title, &authors, year, &journal, &remarks)
+}

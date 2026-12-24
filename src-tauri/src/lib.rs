@@ -34,7 +34,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::import_pdfs,
-            commands::list_papers
+            commands::list_papers,
+            commands::update_paper
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

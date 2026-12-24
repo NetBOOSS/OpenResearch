@@ -4,13 +4,16 @@
  * M2 会换成按目录过滤的正式文献列表，M3 此区域换成 PDF 阅读器。
  */
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import PaperEditDialog from "./PaperEditDialog.vue";
 import {
   type ImportOutcome,
   type PaperRecord,
+  type PaperUpdateInput,
   filterPdfPaths,
   importPdfs,
   listPapers,
   pickPdfFiles,
+  updatePaper,
 } from "../../api/library";
 
 const papers = ref<PaperRecord[]>([]);
@@ -19,6 +22,8 @@ const busy = ref(false);
 const notices = ref<{ kind: "ok" | "warn" | "error"; text: string }[]>([]);
 /** 系统级文件拖拽悬停（显示覆盖层） */
 const dragOver = ref(false);
+/** 正在编辑的文献（null = 编辑框关闭） */
+const editing = ref<PaperRecord | null>(null);
 
 const hasPapers = computed(() => papers.value.length > 0);
 
@@ -95,6 +100,19 @@ async function importViaDialog() {
 async function importDropped(paths: string[]) {
   await runImport(paths);
 }
+
+async function saveEdit(input: PaperUpdateInput) {
+  if (!editing.value) {
+    return;
+  }
+  try {
+    await updatePaper(editing.value.id, input);
+    editing.value = null;
+    await refresh();
+  } catch (e) {
+    notices.value = [{ kind: "error", text: `保存失败：${String(e)}` }];
+  }
+}
 </script>
 
 <template>
@@ -147,11 +165,20 @@ async function importDropped(paths: string[]) {
           <td class="col-year">{{ paper.year ?? "—" }}</td>
           <td class="col-date">{{ paper.createdAt }}</td>
           <td class="col-action">
-            <!-- T2.5 接编辑表单 -->
+            <button
+              type="button"
+              class="edit-btn"
+              :data-testid="`edit-button-${paper.id}`"
+              @click="editing = paper"
+            >
+              编辑
+            </button>
           </td>
         </tr>
       </tbody>
     </table>
+
+    <PaperEditDialog :paper="editing" @close="editing = null" @save="saveEdit" />
 
     <div v-if="dragOver" class="drop-overlay" data-testid="drop-overlay">
       <p>松开导入 PDF</p>
@@ -282,6 +309,22 @@ async function importDropped(paths: string[]) {
 
 .col-action {
   width: 1%;
+}
+
+.edit-btn {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.edit-btn:hover {
+  color: var(--color-text);
+  background-color: var(--color-surface-hover);
 }
 
 .drop-overlay {

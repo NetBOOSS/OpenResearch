@@ -35,6 +35,20 @@ export function listPapers(): Promise<PaperRecord[]> {
   return invoke<PaperRecord[]>("list_papers");
 }
 
+/** 编辑表单可修改的字段 */
+export interface PaperUpdateInput {
+  title: string;
+  authors: string;
+  year: number | null;
+  journal: string;
+  remarks: string;
+}
+
+/** 保存文献元数据修改（标题为空会被后端拒绝） */
+export function updatePaper(id: number, input: PaperUpdateInput): Promise<void> {
+  return invoke("update_paper", { id, ...input });
+}
+
 /** 弹出系统文件选择框，选 PDF（可多选）；取消返回 null */
 export async function pickPdfFiles(): Promise<string[] | null> {
   const picked = await open({
