@@ -8,14 +8,16 @@
 //! 在普通浏览器里把整条界面链路跑一遍：真实的 Rust 逻辑、真实的模型服务、真实的前端。
 //! 不覆盖的只有 Tauri 自己那层 IPC 传输（参数名映射、`Channel` 的原生通道）。
 //!
-//! 数据库是临时目录里的一份新库，进程退出即消失——不碰用户的应用数据库。
+//! 数据库是临时目录里的一份新库，进程退出即消失——不碰用户的应用数据库。要模拟「退出应用再
+//! 打开」（对话历史、翻译缓存都还在），用第 4 个参数指定一个自己的目录来复用上一次的库；
+//! 别把它指向真实应用的数据目录。
 //!
-//! 用法：`cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名]`
+//! 用法：`cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名] [数据库目录]`
 
 use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use paper_reader_lib::chat;
@@ -42,35 +44,48 @@ fn main() {
         .unwrap_or_else(|| "http://127.0.0.1:18000/v1".to_string());
     let model = args.next().unwrap_or_else(|| "test-model".to_string());
 
-    // 全新的临时库：迁移跑全，预置一份指向给定模型服务的配置并启用。
-    let dir = tempfile::tempdir().expect("临时目录");
-    let conn = paper_reader_lib::db::open(&dir.path().join("library.db")).expect("打开数据库");
+    // 不给目录：全新的临时库。给了目录：打开那里的库（模拟退出应用再打开）。
+    let temp = tempfile::tempdir().expect("临时目录");
+    let root: PathBuf = match args.next() {
+        Some(path) => {
+            std::fs::create_dir_all(&path).expect("建数据库目录");
+            PathBuf::from(path)
+        }
+        None => temp.path().to_path_buf(),
+    };
+    let conn = paper_reader_lib::db::open(&root.join("library.db")).expect("打开数据库");
     paper_reader_lib::db::migrations::run_migrations(&conn).expect("迁移");
-    let saved = provider::save_provider(
-        &conn,
-        None,
-        &ProviderInput {
-            name: "bridge".into(),
-            provider_type: "splash".into(),
-            base_url,
-            api_key: Some(String::new()),
-            model,
-        },
-    )
-    .expect("预置模型配置");
-    provider::set_active_provider(&conn, saved.id).expect("启用模型配置");
+    // 还没有使用中的配置（全新的库）：预置一份指向给定模型服务的配置并启用。
+    if provider::get_active_provider(&conn)
+        .expect("读取使用中的配置")
+        .is_none()
+    {
+        let saved = provider::save_provider(
+            &conn,
+            None,
+            &ProviderInput {
+                name: "bridge".into(),
+                provider_type: "splash".into(),
+                base_url,
+                api_key: Some(String::new()),
+                model,
+            },
+        )
+        .expect("预置模型配置");
+        provider::set_active_provider(&conn, saved.id).expect("启用模型配置");
+    }
 
     let app = Arc::new(AppState {
         db: Db::new(conn),
-        default_library_root: dir.path().join("library"),
+        default_library_root: root.join("library"),
     });
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
     eprintln!(
         "bridge listening on http://127.0.0.1:{port} (db: {})",
-        dir.path().display()
+        root.display()
     );
     // 临时目录要活到进程结束。
-    let _keep = dir;
+    let _keep = temp;
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let app = Arc::clone(&app);
