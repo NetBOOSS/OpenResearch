@@ -14,6 +14,8 @@ export interface RenderablePage {
   render(params: { canvas: HTMLCanvasElement; viewport: PageViewport }): { promise: Promise<void> };
   /** 文本内容（textLayer 用；缺失则跳过文本层，仅出图）。 */
   streamTextContent?: () => ReadableStream;
+  /** 整页的文字片段（AI 取页文本用；缺失则按没有文本处理）。 */
+  getTextContent?: () => Promise<{ items: unknown[] }>;
   cleanup(): void;
 }
 
@@ -145,6 +147,7 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
     ref="rootEl"
     class="pdf-page"
     :data-testid="`pdf-page-${pageNumber}`"
+    :data-page-number="pageNumber"
     :data-rendered="rendered"
   >
     <div

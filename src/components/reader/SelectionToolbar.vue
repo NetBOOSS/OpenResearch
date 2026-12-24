@@ -1,10 +1,20 @@
 <script setup lang="ts">
 /**
- * 文本选中浮条（T4.5）：在 PDF 文本层选中文字后浮出
- * 「翻译 / 解释 / 提问」工具条。纯交互占位，动作事件交给上层
- * （M5 接入 AI 后实现真正逻辑）。
+ * 文本选中浮条（T4.5 / M5）：在 PDF 文本层选中文字后浮出
+ * 「翻译 / 解释 / 提问」工具条。动作连同选区位置、所在页码交给上层：
+ * 翻译浮层要贴着选区出现，预填的提问要带上页码标记。
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
+
+/** 选区的位置（视口坐标）与它所在的页码。 */
+export interface SelectionAnchor {
+  /** 选区水平中点 */
+  left: number;
+  top: number;
+  bottom: number;
+  /** 选区起点所在的页；找不到时为 null */
+  pageNumber: number | null;
+}
 
 defineProps<{
   /** 动作按钮启用状态（预留） */
@@ -12,11 +22,12 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  action: [kind: "translate" | "explain" | "ask", text: string];
+  action: [kind: "translate" | "explain" | "ask", text: string, anchor: SelectionAnchor];
 }>();
 
 const visible = ref(false);
 const text = ref("");
+const anchor = ref<SelectionAnchor>({ left: 0, top: 0, bottom: 0, pageNumber: null });
 const style = ref<{ left: string; top: string }>({ left: "0px", top: "0px" });
 
 onMounted(() => {
@@ -47,11 +58,20 @@ function updateFromSelection() {
     return;
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect();
+  const pageNumber = Number(
+    container.closest("[data-page-number]")?.getAttribute("data-page-number"),
+  );
   text.value = selected;
+  anchor.value = {
+    left: rect.left + rect.width / 2,
+    top: rect.top,
+    bottom: rect.bottom,
+    pageNumber: Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : null,
+  };
   // 浮条出现在选区上方居中；贴近视口顶部时放选区下方。
   const above = rect.top > 56;
   style.value = {
-    left: `${Math.max(rect.left + rect.width / 2, 120)}px`,
+    left: `${Math.max(anchor.value.left, 120)}px`,
     top: above ? `${rect.top - 44}px` : `${rect.bottom + 10}px`,
   };
   visible.value = true;
@@ -59,7 +79,7 @@ function updateFromSelection() {
 
 function act(kind: "translate" | "explain" | "ask") {
   if (text.value.trim() !== "") {
-    emit("action", kind, text.value);
+    emit("action", kind, text.value, { ...anchor.value });
   }
   visible.value = false;
 }

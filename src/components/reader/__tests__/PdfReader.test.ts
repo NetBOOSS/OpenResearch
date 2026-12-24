@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import PdfReader from "../PdfReader.vue";
 import type { PaperRecord } from "../../../api/library";
+import type { StreamHandlers } from "../../../api/chat";
+import {
+  chat,
+  closeSelectionTranslation,
+  openConversation,
+  panelOpen,
+  selection,
+  send,
+} from "../../../ai/store";
 
 // 每个用例结束后自动卸载组件（清理全局 keydown 监听，避免用例间串扰）。
 enableAutoUnmount(afterEach);
@@ -11,12 +20,21 @@ const mocks = vi.hoisted(() => ({
   loadPdf: vi.fn(),
   updateReadingProgress: vi.fn(),
   textLayerClass: vi.fn(),
+  listChatMessages: vi.fn(),
+  clearChat: vi.fn(),
+  streamChat: vi.fn(),
+  streamTranslation: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   readPaper: mocks.readPaper,
   updateReadingProgress: mocks.updateReadingProgress,
 }));
+
+vi.mock("../../../api/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/chat")>();
+  return { ...actual, ...mocks };
+});
 
 vi.mock("../../../reader/pdfjs", () => ({
   loadPdf: mocks.loadPdf,
@@ -38,10 +56,62 @@ function fakePage(pageNumber: number) {
     getViewport: ({ scale }: { scale: number }) => ({
       width: 600 * scale,
       height: 800 * scale,
+      viewBox: [0, 0, 600, 800],
     }),
     render: () => ({ promise: Promise.resolve() }),
     cleanup: () => {},
   };
+}
+
+/** 带文字内容的页：lines 依次是正文行（栏宽 108–504，行距 12）。 */
+function textPage(pageNumber: number, lines: string[]) {
+  return {
+    ...fakePage(pageNumber),
+    getTextContent: async () => ({
+      items: lines.map((text, i) => ({
+        str: text,
+        transform: [10, 0, 0, 10, 108, 600 - i * 12],
+        width: 396,
+        height: 10,
+        hasEOL: true,
+      })),
+    }),
+  };
+}
+
+/** 文本层里的一个选区（第 pageNumber 页）。 */
+function stubSelection(text: string, pageNumber: string | null = "2") {
+  const layer = {
+    closest: (selector: string) =>
+      selector === "[data-page-number]" && pageNumber !== null
+        ? { getAttribute: () => pageNumber }
+        : null,
+  };
+  document.getSelection = () =>
+    ({
+      isCollapsed: false,
+      rangeCount: 1,
+      anchorNode: {
+        parentElement: {
+          closest: (selector: string) => (selector === ".textLayer" ? layer : null),
+        },
+      },
+      toString: () => text,
+      getRangeAt: () => ({
+        getBoundingClientRect: () => ({ top: 300, bottom: 320, left: 200, width: 240 }),
+      }),
+    }) as unknown as ReturnType<typeof document.getSelection>;
+}
+
+/** 译文浮层是异步加载的 Markdown 组件渲染的：等它出现。 */
+async function settleOverlay(wrapper: VueWrapper) {
+  for (let round = 0; round < 200; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await flushPromises();
+    if (wrapper.find('[data-testid="translate-overlay"] .md').exists()) {
+      return;
+    }
+  }
 }
 
 function fakeDoc(numPages: number) {
@@ -71,8 +141,12 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  // AI 状态是全局单例：每个用例从「没有会话、没有浮层、AI 栏展开」开始。
+  await openConversation(null);
+  closeSelectionTranslation();
+  panelOpen.value = true;
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
   mocks.loadPdf.mockImplementation(async () => ({
@@ -340,35 +414,7 @@ describe("PdfReader T4.4：阅读进度防抖保存", () => {
   });
 });
 
-describe("PdfReader T4.5：选择浮条占位提示", () => {
-  it("浮条动作显示 M5 占位通知", async () => {
-    const original = document.getSelection.bind(document);
-    document.getSelection = () =>
-      ({
-        isCollapsed: false,
-        rangeCount: 1,
-        anchorNode: { parentElement: { closest: () => ({}) } },
-        toString: () => "attention is all you need",
-        getRangeAt: () => ({
-          getBoundingClientRect: () => ({ top: 100, bottom: 120, left: 50, width: 200 }),
-        }),
-      }) as unknown as ReturnType<typeof document.getSelection>;
-
-    try {
-      const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
-      await flushPromises();
-      document.dispatchEvent(new MouseEvent("mouseup"));
-      await flushPromises();
-
-      expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(true);
-      await wrapper.find('[data-testid="selection-translate"]').trigger("click");
-      expect(wrapper.find('[data-testid="selection-notice"]').text()).toContain("M5");
-      expect(wrapper.find('[data-testid="selection-notice"]').text()).toContain("25 字");
-    } finally {
-      document.getSelection = original;
-    }
-  });
-
+describe("PdfReader T4.5：文本层", () => {
   it("PdfPage 渲染 textLayer（streamTextContent 可用时）", async () => {
     const page = {
       ...fakePage(1),
@@ -385,3 +431,193 @@ describe("PdfReader T4.5：选择浮条占位提示", () => {
 });
 
 import PdfPageComponent from "../PdfPage.vue";
+
+describe("PdfReader M5：划选动作（T6.1 / T6.2）", () => {
+  const SELECTED = "attention is all you need";
+
+  /** 挂载阅读器并在文本层里选中一段文字，浮条弹出。 */
+  async function mountWithSelection(
+    text = SELECTED,
+    pageNumber: string | null = "2",
+  ): Promise<VueWrapper> {
+    stubSelection(text, pageNumber);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    document.dispatchEvent(new MouseEvent("mouseup"));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(true);
+    return wrapper;
+  }
+
+  it("「翻译」：流式译文出现在贴着选区的浮层里，不进对话", async () => {
+    mocks.streamTranslation.mockImplementation(async (_text: string, handlers: StreamHandlers) => {
+      handlers.onDelta("注意力就是");
+      return { content: "注意力就是你所需要的一切。", reasoning: "", finishReason: "stop" };
+    });
+    const wrapper = await mountWithSelection();
+
+    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await flushPromises();
+
+    const overlay = wrapper.find('[data-testid="translate-overlay"]');
+    expect(overlay.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-overlay-source"]').text()).toBe(SELECTED);
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe(SELECTED);
+    // 贴着选区放：选区（y 300–320）在视口中上部、上方放不下，浮层放在选区正下方。
+    expect(overlay.attributes("style")).toContain("top: 328px");
+
+    await settleOverlay(wrapper);
+    expect(wrapper.find('[data-testid="translate-overlay"] .md').text()).toBe(
+      "注意力就是你所需要的一切。",
+    );
+    expect(chat.messages).toEqual([]);
+  });
+
+  it("「解释」：预填右栏输入框，带上选中文字与页码标记，并把 AI 栏拉开", async () => {
+    const wrapper = await mountWithSelection();
+    panelOpen.value = false;
+
+    await wrapper.find('[data-testid="selection-explain"]').trigger("click");
+
+    expect(chat.draft).toBe(`请解释第 2 页的这段内容：\n\n> ${SELECTED}`);
+    expect(panelOpen.value).toBe(true);
+    expect(wrapper.find('[data-testid="translate-overlay"]').exists()).toBe(false);
+  });
+
+  it("「提问」：选中内容作为上下文，问题留给出读者接着写", async () => {
+    const wrapper = await mountWithSelection();
+
+    await wrapper.find('[data-testid="selection-ask"]').trigger("click");
+
+    expect(chat.draft).toBe(`请结合第 2 页的这段内容回答下面的问题：\n\n> ${SELECTED}\n\n`);
+  });
+
+  it("选区是按版面断开的几行时，先接回成连续文字", async () => {
+    const wrapper = await mountWithSelection("the optimiza-\ntion of attention\nmechanisms");
+    mocks.streamTranslation.mockResolvedValue({
+      content: "注意力机制的优化",
+      reasoning: "",
+      finishReason: "stop",
+    });
+
+    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe(
+      "the optimization of attention mechanisms",
+    );
+    expect(wrapper.find('[data-testid="translate-overlay-source"]').text()).toBe(
+      "the optimization of attention mechanisms",
+    );
+  });
+
+  it("不知道选区在哪一页时写「当前页」", async () => {
+    const wrapper = await mountWithSelection(SELECTED, null);
+
+    await wrapper.find('[data-testid="selection-explain"]').trigger("click");
+
+    expect(chat.draft).toBe(`请解释当前页的这段内容：\n\n> ${SELECTED}`);
+  });
+
+  it("滚动阅读区时关掉翻译浮层，晚到的译文不再出现", async () => {
+    let resolve!: (outcome: { content: string; reasoning: string; finishReason: string }) => void;
+    mocks.streamTranslation.mockImplementation(() => new Promise((r) => (resolve = r)));
+    const wrapper = await mountWithSelection();
+
+    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await flushPromises();
+    expect(selection.open).toBe(true);
+
+    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
+    expect(wrapper.find('[data-testid="translate-overlay"]').exists()).toBe(false);
+
+    resolve({ content: "晚到的译文", reasoning: "", finishReason: "stop" });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-overlay"]').exists()).toBe(false);
+    expect(selection.content).toBe("");
+  });
+});
+
+describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", () => {
+  const PAGE_ONE = [
+    "Knowledge graph completion aims to infer missing entities.",
+    "Existing embedding methods map entities into a vector space.",
+    "We propose a contrastive objective for this task.",
+  ];
+  const PAGE_TWO = ["Experiments show consistent improvements on three benchmarks."];
+
+  function docWithText() {
+    const pages = [textPage(1, PAGE_ONE), textPage(2, PAGE_TWO), fakePage(3)];
+    return {
+      numPages: pages.length,
+      getPage: (n: number) => Promise.resolve(pages[n - 1]),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  it("对话带上当前页的页码与页文本；点「补充全文」时带全文", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    // 翻到第 2 页再提问。
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    await openConversation(7);
+
+    chat.draft = "这一页讲了什么？";
+    await send();
+    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+      pageNumber: 2,
+      pageText: "Experiments show consistent improvements on three benchmarks.",
+      fullText: null,
+    });
+
+    chat.attachFullText = true;
+    chat.draft = "全文的方法是什么？";
+    await send();
+    expect(mocks.streamChat.mock.calls[1]?.[0].fullText).toBe(
+      `${PAGE_ONE.join(" ")}\n\n${PAGE_TWO.join(" ")}`,
+    );
+  });
+
+  it("阅读器卸载后不再提供页文本", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    wrapper.unmount();
+
+    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    await openConversation(7);
+    chat.attachFullText = true;
+    chat.draft = "问题";
+    await send();
+    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+      pageNumber: 1,
+      pageText: "",
+      fullText: null,
+    });
+  });
+
+  it("页对象取不到文字时不影响提问", async () => {
+    // 默认的假页没有 getTextContent。
+    mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    await openConversation(7);
+    chat.attachFullText = true;
+    chat.draft = "问题";
+    await send();
+    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+      pageNumber: 1,
+      pageText: "",
+      fullText: "",
+    });
+  });
+});

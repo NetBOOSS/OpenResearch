@@ -9,10 +9,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
-import SelectionToolbar from "./SelectionToolbar.vue";
+import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
+import TranslateOverlay from "./TranslateOverlay.vue";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
+import { itemsToText, type PageBounds, pagesToText, type TextItem } from "../../reader/text";
 import type { PaperRecord } from "../../api/library";
+import {
+  closeSelectionTranslation,
+  prefillFromSelection,
+  registerReader,
+  selection,
+  translateSelection,
+} from "../../ai/store";
 
 const props = defineProps<{
   paper: PaperRecord;
@@ -90,8 +99,79 @@ const pageCount = computed(() => pdfDoc.value?.numPages ?? 0);
 // ---------- 生命周期 ----------
 let resizeObserver: ResizeObserver | null = null;
 
+// ---------- 划选动作（T6.1 / T6.2）----------
+// 翻译：译文流式出现在贴着选区的浮层里；解释 / 提问：预填进右栏对话的输入框。
+function onSelectionAction(
+  kind: "translate" | "explain" | "ask",
+  text: string,
+  anchor: SelectionAnchor,
+) {
+  if (kind === "translate") {
+    void translateSelection(text, anchor);
+  } else {
+    prefillFromSelection(kind, text, anchor.pageNumber);
+  }
+}
+
+/** 滚动时选区已经离开原位：关掉翻译浮层（连同还在路上的译文）。 */
+function onReaderScroll() {
+  if (selection.open) {
+    closeSelectionTranslation();
+  }
+}
+
+// ---------- 给 AI 用的文本（对话上下文、补充全文、整篇翻译）----------
+/** 某一页的文字片段与页面范围；没有文本层的页按空页处理。 */
+async function pageItems(pageNumber: number): Promise<{ items: TextItem[]; bounds?: PageBounds }> {
+  const page = await getPage(pageNumber);
+  if (typeof page.getTextContent !== "function") {
+    return { items: [] };
+  }
+  const [content, viewport] = await Promise.all([
+    page.getTextContent(),
+    Promise.resolve(page.getViewport({ scale: 1 })),
+  ]);
+  const viewBox = viewport.viewBox;
+  return {
+    items: content.items as TextItem[],
+    bounds: { top: viewBox[3], bottom: viewBox[1] },
+  };
+}
+
+/** 当前页的文本（对话上下文）。取不到不影响提问：按没有页文本处理。 */
+async function pageTextOf(pageNumber: number): Promise<string> {
+  const page = await pageItems(pageNumber);
+  return itemsToText(page.items, page.bounds);
+}
+
+let fullTextRequest: Promise<string> | null = null;
+
+/** 全文文本（「补充全文」与整篇翻译共用）；只提取一次，失败后可重试。 */
+function fullTextOf(): Promise<string> {
+  if (!fullTextRequest) {
+    fullTextRequest = extractFullText().catch((error: unknown) => {
+      fullTextRequest = null;
+      throw error;
+    });
+  }
+  return fullTextRequest;
+}
+
+async function extractFullText(): Promise<string> {
+  const pages = [];
+  for (let n = 1; n <= pageCount.value; n++) {
+    pages.push(await pageItems(n));
+  }
+  return pagesToText(pages);
+}
+
 onMounted(() => {
   void open();
+  registerReader({
+    currentPage: () => currentPageNumber.value,
+    pageText: pageTextOf,
+    fullText: fullTextOf,
+  });
   window.addEventListener("keydown", onKeydown);
   if (typeof ResizeObserver !== "undefined" && scrollEl.value) {
     resizeObserver = new ResizeObserver(() => {
@@ -105,6 +185,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   resizeObserver?.disconnect();
+  registerReader(null);
   // 冲刷未保存的阅读进度（不等结果）。
   void flushProgress();
   void pdfDestroy?.();
@@ -202,22 +283,6 @@ async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | nu
 
 function toggleOutline() {
   outlineOpen.value = !outlineOpen.value;
-}
-
-// ---------- 文本选择浮条（T4.5，动作占位；M5 接 AI） ----------
-const selectionNotice = ref("");
-
-const SELECTION_ACTION_NAMES = {
-  translate: "翻译",
-  explain: "解释",
-  ask: "提问",
-} as const;
-
-function onSelectionAction(kind: "translate" | "explain" | "ask", text: string) {
-  selectionNotice.value = `「${SELECTION_ACTION_NAMES[kind]}」已选中 ${text.trim().length} 字：该功能将在 M5 接入 AI 后提供。`;
-  setTimeout(() => {
-    selectionNotice.value = "";
-  }, 4000);
 }
 
 // ---------- 翻页 / 跳页 ----------
@@ -492,6 +557,7 @@ async function flushProgress() {
         class="reader-scroll"
         :class="{ single: mode === 'single' }"
         data-testid="reader-scroll"
+        @scroll="onReaderScroll"
       >
         <template v-if="mode === 'continuous'">
           <PdfPage
@@ -518,13 +584,11 @@ async function flushProgress() {
       </div>
     </div>
 
-    <!-- 文本选中浮条（翻译/解释/提问，占位动作） -->
+    <!-- 文本选中浮条：翻译 / 解释 / 提问 -->
     <SelectionToolbar @action="onSelectionAction" />
 
-    <!-- 选择动作占位提示 -->
-    <div v-if="selectionNotice !== ''" class="selection-notice" data-testid="selection-notice">
-      {{ selectionNotice }}
-    </div>
+    <!-- 划选翻译的流式译文浮层 -->
+    <TranslateOverlay />
 
     <!-- 性能打点（视觉隐藏，验收实测读取） -->
     <span class="perf-timing" data-testid="perf-timing">{{ perfSummary }}</span>
@@ -687,21 +751,5 @@ async function flushProgress() {
 .perf-timing {
   position: absolute;
   left: -9999px;
-}
-
-.selection-notice {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 8px 14px;
-  font-size: 12px;
-  color: var(--color-text);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
-  z-index: 90;
-  max-width: 80%;
 }
 </style>
