@@ -245,3 +245,51 @@ fn active_endpoint(
         Err(message) => Err(crate::llm::LlmError::api(message)),
     }
 }
+
+/// 拉取模型名列表（`GET {baseUrl}/models`），供设置页选模型（T5.2）。
+///
+/// `apiKey` 为 null 表示沿用 `providerId` 那份已保存配置的 Key——
+/// 编辑时前端拿不到完整 Key，只能这样代传。
+#[tauri::command]
+pub async fn list_models(
+    state: State<'_, AppState>,
+    base_url: String,
+    api_key: Option<String>,
+    provider_id: Option<i64>,
+) -> Result<Vec<String>, crate::llm::LlmError> {
+    let key = submitted_api_key(&state, api_key.as_deref(), provider_id)?;
+    crate::llm::list_models(&crate::llm::Endpoint::new(base_url, key, "")).await
+}
+
+/// 测试连接（T5.2）：用表单里的值发一个最小请求。
+///
+/// 连不上、鉴权失败等原因都放在结果的 `error` 里返回，命令本身不会失败
+///（外层 `Result` 只是 Tauri 对带借用参数的 async 命令的要求）。
+#[tauri::command]
+pub async fn test_model_provider_connection(
+    state: State<'_, AppState>,
+    input: crate::provider::ProviderInput,
+    provider_id: Option<i64>,
+) -> Result<crate::llm::ConnectionTestResult, crate::llm::LlmError> {
+    let endpoint = submitted_api_key(&state, input.api_key.as_deref(), provider_id)
+        .map(|key| crate::llm::Endpoint::new(&input.base_url, key, &input.model));
+    let result = match endpoint {
+        Ok(endpoint) => crate::llm::test_connection(&endpoint).await,
+        Err(error) => crate::llm::ConnectionTestResult::failed(std::time::Duration::ZERO, error),
+    };
+    Ok(result)
+}
+
+/// 表单提交的 Key → 实际使用的 Key。同步函数：返回时数据库锁已经释放。
+fn submitted_api_key(
+    state: &State<'_, AppState>,
+    submitted: Option<&str>,
+    provider_id: Option<i64>,
+) -> Result<String, crate::llm::LlmError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+    crate::provider::effective_api_key(&conn, submitted, provider_id)
+        .map_err(crate::llm::LlmError::api)
+}

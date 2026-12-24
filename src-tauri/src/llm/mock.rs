@@ -43,6 +43,8 @@ pub struct Scripted {
     /// 按顺序逐块写出；每块一次 write，块之间可加间隔。
     pub chunks: Vec<Vec<u8>>,
     pub chunk_delay: Duration,
+    /// 收到请求后先等这么久再写响应（用来验证耗时统计）。
+    pub delay_before: Duration,
     /// 收到请求后不回应（直到服务停止）。
     pub hang: bool,
 }
@@ -61,6 +63,7 @@ impl Scripted {
                 .map(|chunk| chunk.as_ref().to_vec())
                 .collect(),
             chunk_delay: Duration::from_millis(15),
+            delay_before: Duration::ZERO,
             hang: false,
         }
     }
@@ -71,6 +74,7 @@ impl Scripted {
             content_type: "application/json",
             chunks: vec![body.as_bytes().to_vec()],
             chunk_delay: Duration::ZERO,
+            delay_before: Duration::ZERO,
             hang: false,
         }
     }
@@ -81,6 +85,7 @@ impl Scripted {
             content_type: "text/event-stream",
             chunks: Vec::new(),
             chunk_delay: Duration::ZERO,
+            delay_before: Duration::ZERO,
             hang: true,
         }
     }
@@ -164,6 +169,10 @@ fn serve(
             thread::sleep(Duration::from_millis(10));
         }
         return;
+    }
+
+    if !script.delay_before.is_zero() {
+        thread::sleep(script.delay_before);
     }
 
     let reason = match script.status {

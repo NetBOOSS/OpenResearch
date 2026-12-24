@@ -107,7 +107,7 @@ pub fn save_provider(
             )
             .map_err(|e| format!("保存配置失败：{e}"))?;
             let new_id = conn.last_insert_rowid();
-            fetch_by_id(conn, new_id).ok_or_else(|| "保存后读取失败".to_string())
+            get_provider(conn, new_id).ok_or_else(|| "保存后读取失败".to_string())
         }
         Some(id) => {
             // api_key 为 None 保持原值。
@@ -131,7 +131,7 @@ pub fn save_provider(
             if changed == 0 {
                 return Err(format!("配置不存在：id={id}"));
             }
-            fetch_by_id(conn, id).ok_or_else(|| "更新后读取失败".to_string())
+            get_provider(conn, id).ok_or_else(|| "更新后读取失败".to_string())
         }
     }
 }
@@ -154,7 +154,7 @@ pub fn list_providers(conn: &Connection) -> Result<Vec<ModelProviderPublic>, Str
 
 /// 切换使用中的配置（同一时间仅一份）。
 pub fn set_active_provider(conn: &Connection, id: i64) -> Result<(), String> {
-    let provider = fetch_by_id(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
+    let provider = get_provider(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
     if provider.model.is_empty() {
         return Err("该配置还没有模型名，请先获取或填写模型名再启用".to_string());
     }
@@ -173,7 +173,7 @@ pub fn set_active_provider(conn: &Connection, id: i64) -> Result<(), String> {
 
 /// 删除配置。使用中的配置不可删除。
 pub fn delete_provider(conn: &Connection, id: i64) -> Result<(), String> {
-    let provider = fetch_by_id(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
+    let provider = get_provider(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
     if provider.is_active {
         return Err("使用中的配置不可删除，请先切换到其他配置".to_string());
     }
@@ -196,7 +196,28 @@ pub fn get_active_provider(conn: &Connection) -> Result<Option<ModelProvider>, S
     }
 }
 
-fn fetch_by_id(conn: &Connection, id: i64) -> Option<ModelProvider> {
+/// 「测试连接 / 拉取模型列表」时实际应该使用的 Key。
+///
+/// 表单提交了 Key（包括空串，表示不带 Key）就用表单的；提交 `None` 表示「保持原样」，
+/// 这时取已保存配置的 Key——前端从头到尾拿不到已保存的完整 Key，只能这样代传。
+pub fn effective_api_key(
+    conn: &Connection,
+    submitted: Option<&str>,
+    provider_id: Option<i64>,
+) -> Result<String, String> {
+    match submitted {
+        Some(key) => Ok(key.trim().to_string()),
+        None => match provider_id {
+            Some(id) => Ok(get_provider(conn, id)
+                .ok_or_else(|| format!("配置不存在：id={id}"))?
+                .api_key),
+            None => Ok(String::new()),
+        },
+    }
+}
+
+/// 按 id 读取配置；不存在返回 None。完整 Key 只留在 Rust 侧。
+pub fn get_provider(conn: &Connection, id: i64) -> Option<ModelProvider> {
     conn.query_row(
         "SELECT id, name, provider_type, base_url, api_key, model, is_active FROM model_providers WHERE id = ?1",
         [id],
@@ -331,7 +352,7 @@ mod tests {
 
         // Some("") 替换为空。
         save_provider(&conn, Some(created.id), &input("改名", Some(""))).expect("clear key");
-        assert_eq!(fetch_by_id(&conn, created.id).unwrap().api_key, "");
+        assert_eq!(get_provider(&conn, created.id).unwrap().api_key, "");
     }
 
     #[test]
@@ -465,6 +486,36 @@ mod tests {
     }
 
     #[test]
+    fn effective_key_prefers_the_form_and_falls_back_to_the_saved_one() {
+        let (conn, _dir) = setup();
+        let saved =
+            save_provider(&conn, None, &input("A", Some("saved-key-0001"))).expect("create");
+        let missing_id = saved.id + 100;
+
+        // 表单给了 Key：原样使用（含空串 = 不带 Key），不去碰数据库。
+        assert_eq!(
+            effective_api_key(&conn, Some("form-key"), Some(saved.id)).unwrap(),
+            "form-key"
+        );
+        assert_eq!(
+            effective_api_key(&conn, Some("  "), Some(saved.id)).unwrap(),
+            ""
+        );
+        assert_eq!(
+            effective_api_key(&conn, Some("form-key"), Some(missing_id)).unwrap(),
+            "form-key"
+        );
+
+        // 表单留空（保持原样）：取已保存配置的 Key。
+        assert_eq!(
+            effective_api_key(&conn, None, Some(saved.id)).unwrap(),
+            "saved-key-0001"
+        );
+        assert_eq!(effective_api_key(&conn, None, None).unwrap(), "");
+        assert!(effective_api_key(&conn, None, Some(missing_id)).is_err());
+    }
+
+    #[test]
     fn active_provider_cannot_be_deleted() {
         let (conn, _dir) = setup();
         let a = save_provider(&conn, None, &input("A", Some("k"))).expect("create");
@@ -475,7 +526,7 @@ mod tests {
         assert!(err.contains("使用中"), "err = {err}");
 
         delete_provider(&conn, b.id).expect("delete inactive");
-        assert!(fetch_by_id(&conn, b.id).is_none());
+        assert!(get_provider(&conn, b.id).is_none());
         assert!(delete_provider(&conn, 999).is_err());
     }
 }

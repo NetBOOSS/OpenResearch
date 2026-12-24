@@ -1,25 +1,32 @@
 <script setup lang="ts">
 /**
- * 模型服务设置对话框（T5.1）。
+ * 模型服务设置对话框（T5.1 设置页，T5.2 测试连接与模型列表拉取）。
  *
- * - 左：已保存的配置列表（Key 只显示打码串），启用 / 编辑 / 删除（使用中不可删）。
- * - 右：新建或编辑表单。预设只负责预填 BaseURL，任何字段都可手改（自定义即全手填）。
+ * - 左：已保存的配置列表（Key 只显示打码串），启用 / 测试 / 编辑 / 删除（使用中不可删）。
+ * - 右：新建或编辑表单。预设只负责预填 BaseURL，任何字段都可手改（自定义即全手填）；
+ *   「获取」从服务的 /models 拉模型名，本地引擎（Splash / Ollama）连得上时自动拉一次；
+ *   「测试连接」发一个最小请求，成功显示模型与延迟，失败显示类别与原因。
  * - 安全：完整 Key 只在「提交」那一刻经过这里；关闭表单即清空输入框，
  *   编辑时输入框留空表示保持原 Key，前端从头到尾拿不到已保存的完整 Key。
  */
 import { computed, reactive, ref, watch } from "vue";
 import {
   PROVIDER_PRESETS,
+  type ConnectionTestResult,
   type ModelProvider,
   type ProviderInput,
   type ProviderType,
+  connectionTestText,
   defaultProviderBaseUrl,
   deleteModelProvider,
+  describeLlmError,
   listModelProviders,
+  listRemoteModels,
   maskKeyForDisplay,
   presetOf,
   saveModelProvider,
   setActiveModelProvider,
+  testProviderConnection,
 } from "../../api/providers";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
@@ -56,6 +63,19 @@ const form = reactive({
 const formError = ref("");
 const saving = ref(false);
 
+/** 「获取」到的模型名（属于拉取那一刻的 BaseURL）；空数组 = 没有可选列表 */
+const modelOptions = ref<string[]>([]);
+const modelsLoading = ref(false);
+const modelsError = ref("");
+
+/** 表单里「测试连接」的结果 */
+const testing = ref(false);
+const testResult = ref<ConnectionTestResult | null>(null);
+
+/** 列表项「测试」的结果，按配置 id 存 */
+const itemTestingId = ref<number | null>(null);
+const itemTestResults = ref<Record<number, ConnectionTestResult>>({});
+
 /** 删除确认的目标 */
 const deleteTarget = ref<ModelProvider | null>(null);
 
@@ -77,6 +97,10 @@ const canSave = computed(
   () => nameError.value === "" && baseUrlError.value === "" && !saving.value,
 );
 const modelMissing = computed(() => form.model.trim() === "");
+/** 下拉框当前选中的值：模型名不在列表里时为空（显示提示项） */
+const selectedModelOption = computed(() =>
+  modelOptions.value.includes(form.model) ? form.model : "",
+);
 
 const keyPlaceholder = computed(() => {
   if (isEdit.value && savedKeyMasked.value !== "" && !keyWillClear.value) {
@@ -116,6 +140,34 @@ watch(
   { immediate: true },
 );
 
+/**
+ * 程序自己回填字段时置真：这不是用户在改，不该把刚得到的结果清掉。
+ */
+let autofilling = false;
+
+/** 表单值一变，上一次的测试结果就不再可信，清掉。 */
+watch(
+  () => [form.baseUrl, form.apiKey, form.model, keyWillClear.value],
+  () => {
+    if (!autofilling) {
+      testResult.value = null;
+    }
+  },
+  { flush: "sync" },
+);
+
+/** 地址一变，按旧地址拉到的模型列表和它的错误提示都不再成立。 */
+watch(
+  () => form.baseUrl,
+  () => {
+    if (!autofilling) {
+      modelOptions.value = [];
+      modelsError.value = "";
+    }
+  },
+  { flush: "sync" },
+);
+
 async function load() {
   try {
     providers.value = await listModelProviders();
@@ -125,11 +177,40 @@ async function load() {
   }
 }
 
+/** 表单此刻对应的保存/测试输入。 */
+function formInput(): ProviderInput {
+  return {
+    name: form.name.trim(),
+    providerType: form.providerType,
+    baseUrl: form.baseUrl.trim(),
+    apiKey: currentApiKey(),
+    model: form.model.trim(),
+  };
+}
+
+/** Key 的提交语义：勾了清除 = 清空（""）；编辑时留空 = 保持原 Key（null）；其余 = 新值。 */
+function currentApiKey(): string | null {
+  const typed = form.apiKey.trim();
+  return keyWillClear.value ? "" : typed === "" && isEdit.value ? null : typed;
+}
+
+/** 正在测试/编辑的那份配置 id（新建时为 null）：用来沿用已保存的 Key。 */
+function currentProviderId(): number | null {
+  return isEdit.value ? editingId.value : null;
+}
+
+function resetTransientState() {
+  modelOptions.value = [];
+  modelsError.value = "";
+  testResult.value = null;
+}
+
 async function startCreate() {
   mode.value = "create";
   editingId.value = null;
   savedKeyMasked.value = "";
   keyWillClear.value = false;
+  resetTransientState();
   formError.value = "";
   form.name = "";
   form.apiKey = "";
@@ -153,6 +234,13 @@ async function applyPreset(type: ProviderType) {
   } catch {
     // 拿不到默认值就让用户手填。
   }
+  if (request !== presetRequest) {
+    return;
+  }
+  // 本地引擎上有哪些模型取决于用户加载了什么：连得上就自动拉一次，拉不到（比如还没启动）不打扰。
+  if (type === "splash" || type === "ollama") {
+    void loadModels(true);
+  }
 }
 
 function startEdit(provider: ModelProvider) {
@@ -161,6 +249,7 @@ function startEdit(provider: ModelProvider) {
   editingId.value = provider.id;
   savedKeyMasked.value = provider.apiKeyMasked;
   keyWillClear.value = false;
+  resetTransientState();
   formError.value = "";
   form.name = provider.name;
   form.providerType = provider.providerType;
@@ -175,6 +264,7 @@ function clearForm() {
   editingId.value = null;
   savedKeyMasked.value = "";
   keyWillClear.value = false;
+  resetTransientState();
   formError.value = "";
   form.name = "";
   form.apiKey = "";
@@ -186,16 +276,7 @@ async function submit() {
   if (!canSave.value) {
     return;
   }
-  const typedKey = form.apiKey.trim();
-  // 编辑时留空 = 保持原 Key（null）；勾了清除 = 清空（""）。
-  const apiKey = keyWillClear.value ? "" : typedKey === "" && isEdit.value ? null : typedKey;
-  const input: ProviderInput = {
-    name: form.name.trim(),
-    providerType: form.providerType,
-    baseUrl: form.baseUrl.trim(),
-    apiKey,
-    model: form.model.trim(),
-  };
+  const input = formInput();
   saving.value = true;
   formError.value = "";
   try {
@@ -213,6 +294,123 @@ async function submit() {
     formError.value = `保存失败：${String(e)}`;
   } finally {
     saving.value = false;
+  }
+}
+
+/** 从当前 BaseURL 拉模型名。`silent` 为 true 时失败不提示（自动拉取用）。 */
+async function loadModels(silent: boolean) {
+  if (baseUrlError.value !== "" || modelsLoading.value) {
+    return;
+  }
+  modelsLoading.value = true;
+  if (!silent) {
+    modelsError.value = "";
+  }
+  try {
+    const models = await listRemoteModels(
+      form.baseUrl.trim(),
+      currentApiKey(),
+      currentProviderId(),
+    );
+    modelOptions.value = models;
+    if (models.length === 0) {
+      if (!silent) {
+        modelsError.value = "该服务没有返回任何模型";
+      }
+      return;
+    }
+    // 模型名还空着就直接用第一个（本地引擎通常只加载一个模型）。
+    if (form.model.trim() === "") {
+      autofill(() => {
+        form.model = models[0] ?? "";
+      });
+    }
+  } catch (e) {
+    modelOptions.value = [];
+    if (!silent) {
+      modelsError.value = `获取模型列表失败：${describeLlmError(e)}`;
+    }
+  } finally {
+    modelsLoading.value = false;
+  }
+}
+
+function pickModel(event: Event) {
+  form.model = (event.target as HTMLSelectElement).value;
+}
+
+/** 测试连接用的是表单此刻的值，不会保存任何东西。 */
+async function runTest() {
+  if (testing.value || baseUrlError.value !== "") {
+    return;
+  }
+  testing.value = true;
+  testResult.value = null;
+  const input = formInput();
+  const providerId = currentProviderId();
+  try {
+    testResult.value = await testProviderConnection(input, providerId);
+  } catch (e) {
+    // 命令本身约定不失败；万一失败了也照常展示原因，不吞掉。
+    testResult.value = {
+      ok: false,
+      model: null,
+      latencyMs: 0,
+      error: { kind: "api", message: describeLlmError(e), status: null },
+    };
+  } finally {
+    testing.value = false;
+  }
+  // 模型名留空时服务端替我们选了一个：填回表单，保存后即可直接启用。
+  const result = testResult.value;
+  if (result?.ok && input.model === "" && result.model !== null) {
+    autofill(() => {
+      form.model = result.model ?? "";
+    });
+  }
+}
+
+/** 程序回填表单字段（不算用户修改）。 */
+function autofill(assign: () => void) {
+  autofilling = true;
+  try {
+    assign();
+  } finally {
+    autofilling = false;
+  }
+}
+
+/** 用已保存的配置测试连接（结果只显示，不改配置）。 */
+async function testItem(provider: ModelProvider) {
+  if (itemTestingId.value !== null) {
+    return;
+  }
+  itemTestingId.value = provider.id;
+  try {
+    const result = await testProviderConnection(
+      {
+        name: provider.name,
+        providerType: provider.providerType,
+        baseUrl: provider.baseUrl,
+        // 已保存的 Key 由后端自己取，前端只说「保持原样」。
+        apiKey: null,
+        model: provider.model,
+      },
+      provider.id,
+    );
+    itemTestResults.value = { ...itemTestResults.value, [provider.id]: result };
+  } catch (e) {
+    itemTestResults.value = {
+      ...itemTestResults.value,
+      [provider.id]: {
+        ok: false,
+        model: null,
+        latencyMs: 0,
+        error: { kind: "api", message: describeLlmError(e), status: null },
+      },
+    };
+  } finally {
+    itemTestingId.value = null;
   }
 }
 
@@ -300,8 +498,25 @@ async function confirmDelete() {
                 <div class="provider-meta" data-testid="provider-key-text">
                   Key：{{ p.apiKeyMasked === "" ? "未设置" : p.apiKeyMasked }}
                 </div>
+                <p
+                  v-if="itemTestResults[p.id]"
+                  class="test-result"
+                  :class="itemTestResults[p.id]?.ok ? 'ok' : 'failed'"
+                  :data-testid="`provider-test-result-${p.id}`"
+                >
+                  {{ connectionTestText(itemTestResults[p.id]!) }}
+                </p>
               </div>
               <div class="provider-actions">
+                <button
+                  type="button"
+                  class="small-button"
+                  :data-testid="`provider-test-${p.id}`"
+                  :disabled="itemTestingId !== null"
+                  @click="testItem(p)"
+                >
+                  {{ itemTestingId === p.id ? "测试中…" : "测试" }}
+                </button>
                 <button
                   v-if="!p.isActive"
                   type="button"
@@ -423,25 +638,68 @@ async function confirmDelete() {
               </div>
             </div>
 
-            <label class="field">
-              <span class="field-label">模型</span>
-              <input
-                v-model="form.model"
-                type="text"
-                spellcheck="false"
-                :placeholder="currentPreset.modelPlaceholder"
-                data-testid="provider-model"
-              />
+            <div class="field">
+              <label class="field-label" for="provider-model-input">模型</label>
+              <div class="inline-row">
+                <input
+                  id="provider-model-input"
+                  v-model="form.model"
+                  type="text"
+                  spellcheck="false"
+                  :placeholder="currentPreset.modelPlaceholder"
+                  data-testid="provider-model"
+                />
+                <button
+                  type="button"
+                  class="small-button"
+                  data-testid="provider-models-fetch"
+                  title="从服务的 /models 接口获取模型名列表"
+                  :disabled="modelsLoading || baseUrlError !== ''"
+                  @click="loadModels(false)"
+                >
+                  {{ modelsLoading ? "获取中…" : "获取" }}
+                </button>
+              </div>
+              <select
+                v-if="modelOptions.length > 0"
+                class="model-select"
+                data-testid="provider-model-select"
+                aria-label="已获取的模型"
+                :value="selectedModelOption"
+                @change="pickModel"
+              >
+                <option value="" disabled>
+                  {{ selectedModelOption === "" ? "从已获取的模型中选择…" : "切换模型…" }}
+                </option>
+                <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
+              </select>
+              <span
+                v-if="modelsError !== ''"
+                class="field-error"
+                data-testid="provider-models-error"
+              >
+                {{ modelsError }}
+              </span>
               <span v-if="modelMissing" class="field-hint" data-testid="provider-model-hint">
                 可先留空；启用前需要填写模型名
               </span>
-            </label>
+            </div>
 
             <p v-if="formError !== ''" class="error-text" data-testid="provider-form-error">
               {{ formError }}
             </p>
 
             <div class="actions">
+              <button
+                type="button"
+                data-testid="provider-test"
+                title="用上面填写的值发一个最小请求，不会保存"
+                :disabled="testing || baseUrlError !== ''"
+                @click="runTest"
+              >
+                {{ testing ? "测试中…" : "测试连接" }}
+              </button>
+              <span class="spacer"></span>
               <button type="button" data-testid="provider-cancel" @click="clearForm">取消</button>
               <button
                 type="submit"
@@ -452,6 +710,16 @@ async function confirmDelete() {
                 {{ saving ? "保存中…" : "保存" }}
               </button>
             </div>
+
+            <p
+              v-if="testResult !== null"
+              class="test-result"
+              :class="testResult.ok ? 'ok' : 'failed'"
+              :data-kind="testResult.ok ? undefined : testResult.error?.kind"
+              data-testid="provider-test-result"
+            >
+              {{ connectionTestText(testResult) }}
+            </p>
 
             <p class="privacy-note">
               Key 只保存在本机数据库，界面仅显示头尾各 4
@@ -692,6 +960,8 @@ h3 {
 .error-text {
   font-size: 12px;
   color: #d04545;
+  /* 错误原因里常带很长的 URL：优先在词边界断行，实在放不下才从中间断开。 */
+  overflow-wrap: anywhere;
 }
 
 .error-text {
@@ -772,5 +1042,50 @@ h3 {
   margin: 0;
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inline-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-row .small-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.model-select {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.test-result {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.test-result.ok {
+  color: #2f9e5f;
+}
+
+.test-result.failed {
+  color: #d04545;
 }
 </style>

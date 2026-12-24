@@ -52,6 +52,8 @@ pub fn run() {
             commands::delete_model_provider,
             commands::default_provider_base_url,
             commands::chat_stream,
+            commands::list_models,
+            commands::test_model_provider_connection,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

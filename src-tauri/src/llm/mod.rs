@@ -15,7 +15,7 @@ mod mock;
 
 use std::fmt;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -32,6 +32,8 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub const READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// 非流式请求的默认总超时。
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
+/// 连接测试的超时。本地大模型首次加载可能要几十秒，所以放宽到 90 秒。
+pub const TEST_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// 调用端点：BaseURL + Key + 模型。含明文 Key，`Debug` 只显示是否已设置。
 #[derive(Clone)]
@@ -347,6 +349,76 @@ async fn chat_once_via(
     }
     let text = response.text().await.unwrap_or_default();
     parse_chat_completion(&text, &endpoint.api_key)
+}
+
+/// 连接测试的结果（T5.2）。失败不抛错：前端要原样展示类别与原因。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionTestResult {
+    pub ok: bool,
+    /// 实际测试的模型：配置里填的模型，或模型名留空时从 `/models` 自动选取的第一个。
+    pub model: Option<String>,
+    /// 对话请求本身的耗时（模型名留空时不含拉取模型列表的时间）。
+    pub latency_ms: u64,
+    pub error: Option<LlmError>,
+}
+
+/// 用一个最小请求测试连接：发一句 "hi"、最多生成 8 个 token。
+pub async fn test_connection(endpoint: &Endpoint) -> ConnectionTestResult {
+    test_connection_with(endpoint, TEST_TIMEOUT).await
+}
+
+/// 同 [`test_connection`]，超时可调（测试用）。
+pub async fn test_connection_with(endpoint: &Endpoint, timeout: Duration) -> ConnectionTestResult {
+    let mut endpoint = Endpoint {
+        model: endpoint.model.trim().to_string(),
+        ..endpoint.clone()
+    };
+
+    // 模型名留空：先问服务有哪些模型，取第一个（本地引擎通常只加载一个模型）。
+    if endpoint.model.is_empty() {
+        match list_models(&endpoint).await {
+            Ok(models) if !models.is_empty() => endpoint.model = models[0].clone(),
+            Ok(_) => {
+                return ConnectionTestResult::failed(
+                    Duration::ZERO,
+                    LlmError::api("服务可以访问，但上面没有可用的模型。"),
+                );
+            }
+            Err(error) => return ConnectionTestResult::failed(Duration::ZERO, error),
+        }
+    }
+
+    let options = ChatOptions {
+        max_tokens: Some(8),
+        temperature: None,
+        timeout,
+    };
+    let started = Instant::now();
+    // 耗时必须跨过 await 再取：先取后等会得到 0。
+    let outcome = chat_once(&endpoint, &[ChatMessage::user("hi")], &options).await;
+    let latency = started.elapsed();
+    match outcome {
+        Ok(_) => ConnectionTestResult {
+            ok: true,
+            model: Some(endpoint.model),
+            latency_ms: latency.as_millis() as u64,
+            error: None,
+        },
+        Err(error) => ConnectionTestResult::failed(latency, error),
+    }
+}
+
+impl ConnectionTestResult {
+    /// 构造一个失败结果（命令层在还没发出请求就出错时也用它）。
+    pub fn failed(latency: Duration, error: LlmError) -> Self {
+        ConnectionTestResult {
+            ok: false,
+            model: None,
+            latency_ms: latency.as_millis() as u64,
+            error: Some(error),
+        }
+    }
 }
 
 /// 从非流式响应体里取出回复。
@@ -772,6 +844,153 @@ mod tests {
         // 不传可选项，交给服务端用默认值。
         assert!(body.get("max_tokens").is_none());
         assert!(body.get("temperature").is_none());
+    }
+
+    const PONG: &str =
+        r#"{"choices":[{"message":{"role":"assistant","content":"pong"},"finish_reason":"stop"}]}"#;
+
+    #[tokio::test]
+    async fn connection_test_succeeds_with_a_minimal_request() {
+        let server = MockServer::start(move |_| Scripted::json(200, PONG));
+        let result = test_connection_with(&api(&server), Duration::from_secs(5)).await;
+        assert!(result.ok, "{result:?}");
+        assert_eq!(result.model.as_deref(), Some("test-model"));
+        assert_eq!(result.error, None);
+
+        // 只发了一个对话请求，内容是最小请求。
+        let requests = server.requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].path, "/v1/chat/completions");
+        let body = requests[0].json();
+        assert_eq!(body["messages"], json!([{"role": "user", "content": "hi"}]));
+        assert_eq!(body["max_tokens"], 8);
+        assert_eq!(body["stream"], false);
+        assert!(body.get("temperature").is_none());
+    }
+
+    #[tokio::test]
+    async fn connection_test_picks_a_model_when_none_is_configured() {
+        // 模型名留空：先拉模型列表（自动选排序后的第一个），再用它发对话请求。
+        let server = MockServer::start(move |request| match request.path.as_str() {
+            "/v1/models" => Scripted::json(200, r#"{"data":[{"id":"zeta"},{"id":"alpha"}]}"#),
+            _ => Scripted::json(200, PONG),
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "", "  ");
+        let result = test_connection_with(&endpoint, Duration::from_secs(5)).await;
+        assert!(result.ok, "{result:?}");
+        assert_eq!(result.model.as_deref(), Some("alpha"));
+
+        let requests = server.requests();
+        assert_eq!(
+            requests
+                .iter()
+                .map(|r| r.method.clone() + " " + &r.path)
+                .collect::<Vec<_>>(),
+            vec![
+                "GET /v1/models".to_string(),
+                "POST /v1/chat/completions".to_string()
+            ]
+        );
+        assert_eq!(requests[1].json()["model"], "alpha");
+    }
+
+    #[tokio::test]
+    async fn connection_test_reports_the_time_the_request_actually_took() {
+        // 服务端故意等 120ms 再回应：成功与失败两条路径报出来的耗时都应覆盖这段等待。
+        let slow = MockServer::start(move |_| Scripted {
+            delay_before: Duration::from_millis(120),
+            ..Scripted::json(200, PONG)
+        });
+        let result = test_connection_with(&api(&slow), Duration::from_secs(5)).await;
+        assert!(result.ok, "{result:?}");
+        assert!(result.latency_ms >= 100, "{result:?}");
+        assert!(result.latency_ms < 5000, "{result:?}");
+
+        let slow_reject = MockServer::start(move |_| Scripted {
+            delay_before: Duration::from_millis(120),
+            ..Scripted::json(401, r#"{"error":{"message":"nope"}}"#)
+        });
+        let result = test_connection_with(&api(&slow_reject), Duration::from_secs(5)).await;
+        assert!(!result.ok);
+        assert!(result.latency_ms >= 100, "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn connection_test_reports_why_it_failed() {
+        let unauthorized = MockServer::start(move |_| {
+            Scripted::json(401, r#"{"error":{"message":"Authentication Fails"}}"#)
+        });
+        let result = test_connection_with(&api(&unauthorized), Duration::from_secs(5)).await;
+        assert!(!result.ok);
+        assert_eq!(result.model, None);
+        assert_eq!(result.error.as_ref().unwrap().kind, ErrorKind::Auth);
+        assert_eq!(result.error.as_ref().unwrap().status, Some(401));
+
+        let limited =
+            MockServer::start(move |_| Scripted::json(429, r#"{"error":{"message":"slow down"}}"#));
+        let result = test_connection_with(&api(&limited), Duration::from_secs(5)).await;
+        assert_eq!(result.error.unwrap().kind, ErrorKind::RateLimited);
+
+        // 服务在，但一个模型都没有。
+        let empty = MockServer::start(move |_| Scripted::json(200, r#"{"data":[]}"#));
+        let endpoint = Endpoint::new(format!("{}/v1", empty.base_url), "", "");
+        let result = test_connection_with(&endpoint, Duration::from_secs(5)).await;
+        let error = result.error.unwrap();
+        assert_eq!(error.kind, ErrorKind::Api);
+        assert!(
+            error.message.contains("没有可用的模型"),
+            "{}",
+            error.message
+        );
+        assert_eq!(empty.requests().len(), 1, "must not send a chat request");
+
+        // 没人在监听。
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = listener.local_addr().expect("addr");
+        drop(listener);
+        let endpoint = Endpoint::new(format!("http://{address}/v1"), "", "m");
+        let result = test_connection_with(&endpoint, Duration::from_secs(5)).await;
+        assert_eq!(result.error.unwrap().kind, ErrorKind::Network);
+    }
+
+    #[tokio::test]
+    async fn connection_test_times_out_instead_of_hanging() {
+        let server = MockServer::start(move |_| Scripted::hanging());
+        let started = Instant::now();
+        let result = test_connection_with(&api(&server), Duration::from_millis(300)).await;
+        assert!(!result.ok);
+        assert_eq!(result.error.unwrap().kind, ErrorKind::Timeout);
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "gave up too late"
+        );
+    }
+
+    #[test]
+    fn connection_test_result_serializes_in_camel_case() {
+        let failed = ConnectionTestResult::failed(
+            Duration::from_millis(120),
+            LlmError::new(ErrorKind::Auth, "x"),
+        );
+        assert_eq!(
+            serde_json::to_value(&failed).unwrap(),
+            json!({
+                "ok": false,
+                "model": null,
+                "latencyMs": 120,
+                "error": {"kind": "auth", "message": "x", "status": null},
+            })
+        );
+        let passed = ConnectionTestResult {
+            ok: true,
+            model: Some("m".to_string()),
+            latency_ms: 7,
+            error: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&passed).unwrap(),
+            json!({"ok": true, "model": "m", "latencyMs": 7, "error": null})
+        );
     }
 
     #[tokio::test]
