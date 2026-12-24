@@ -1,0 +1,314 @@
+<script setup lang="ts">
+/**
+ * 中央区内容（M1）：导入 PDF（按钮 + 拖拽）与临时文献列表。
+ * M2 会换成按目录过滤的正式文献列表，M3 此区域换成 PDF 阅读器。
+ */
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import {
+  type ImportOutcome,
+  type PaperRecord,
+  filterPdfPaths,
+  importPdfs,
+  listPapers,
+  pickPdfFiles,
+} from "../../api/library";
+
+const papers = ref<PaperRecord[]>([]);
+const busy = ref(false);
+/** 每次导入的逐文件结果提示 */
+const notices = ref<{ kind: "ok" | "warn" | "error"; text: string }[]>([]);
+/** 系统级文件拖拽悬停（显示覆盖层） */
+const dragOver = ref(false);
+
+const hasPapers = computed(() => papers.value.length > 0);
+
+let unlistenDrag: (() => void) | null = null;
+
+onMounted(async () => {
+  await refresh();
+  // Tauri webview 的系统文件拖拽事件（jsdom/测试环境没有，静默跳过）。
+  try {
+    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+    unlistenDrag = await getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type === "enter" || event.payload.type === "over") {
+        dragOver.value = true;
+      } else if (event.payload.type === "leave") {
+        dragOver.value = false;
+      } else if (event.payload.type === "drop") {
+        dragOver.value = false;
+        void importDropped(event.payload.paths);
+      }
+    });
+  } catch {
+    // 非 Tauri 环境（如单元测试）没有 webview 事件。
+  }
+});
+
+onUnmounted(() => {
+  unlistenDrag?.();
+});
+
+async function refresh() {
+  try {
+    papers.value = await listPapers();
+  } catch (e) {
+    notices.value = [{ kind: "error", text: `加载文献列表失败：${String(e)}` }];
+  }
+}
+
+function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error"; text: string } {
+  switch (outcome.status) {
+    case "added":
+      return { kind: "ok", text: "导入成功" };
+    case "duplicate":
+      return { kind: "warn", text: "文件已存在，已跳过" };
+    case "failed":
+      return { kind: "error", text: `导入失败：${outcome.message}` };
+  }
+}
+
+async function runImport(paths: string[]) {
+  const pdfs = filterPdfPaths(paths);
+  if (pdfs.length === 0) {
+    notices.value = [{ kind: "warn", text: "请选择 PDF 文件" }];
+    return;
+  }
+  busy.value = true;
+  try {
+    const outcomes = await importPdfs(pdfs);
+    notices.value = outcomes.map(describeOutcome);
+    await refresh();
+  } catch (e) {
+    notices.value = [{ kind: "error", text: `导入失败：${String(e)}` }];
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function importViaDialog() {
+  const paths = await pickPdfFiles();
+  if (paths && paths.length > 0) {
+    await runImport(paths);
+  }
+}
+
+async function importDropped(paths: string[]) {
+  await runImport(paths);
+}
+</script>
+
+<template>
+  <section class="paper-library">
+    <header class="import-bar">
+      <button
+        type="button"
+        class="import-btn"
+        data-testid="import-button"
+        :disabled="busy"
+        @click="importViaDialog"
+      >
+        {{ busy ? "导入中…" : "导入 PDF" }}
+      </button>
+      <span class="import-hint">或把 PDF 拖进窗口</span>
+    </header>
+
+    <div v-if="notices.length > 0" class="notices" data-testid="import-notices">
+      <p
+        v-for="(notice, i) in notices"
+        :key="i"
+        :class="['notice', notice.kind]"
+        data-testid="import-notice"
+      >
+        {{ notice.text }}
+      </p>
+      <button type="button" class="dismiss" @click="notices = []">清除</button>
+    </div>
+
+    <div v-if="!hasPapers" class="empty-state" data-testid="library-empty">
+      <p>还没有文献。点击「导入 PDF」或直接把文件拖进窗口。</p>
+    </div>
+
+    <table v-else class="paper-table" data-testid="paper-table">
+      <thead>
+        <tr>
+          <th>标题</th>
+          <th>作者</th>
+          <th class="col-year">年份</th>
+          <th class="col-date">添加时间</th>
+          <th class="col-action"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="paper in papers" :key="paper.id" :data-testid="`paper-row-${paper.id}`">
+          <td class="col-title">
+            {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
+          </td>
+          <td>{{ paper.authors }}</td>
+          <td class="col-year">{{ paper.year ?? "—" }}</td>
+          <td class="col-date">{{ paper.createdAt }}</td>
+          <td class="col-action">
+            <!-- T2.5 接编辑表单 -->
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div v-if="dragOver" class="drop-overlay" data-testid="drop-overlay">
+      <p>松开导入 PDF</p>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.paper-library {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 16px;
+  gap: 12px;
+  overflow: auto;
+}
+
+.import-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.import-btn {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-accent);
+  color: #fff;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.import-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.import-hint {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.notice {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.notice.ok {
+  background: color-mix(in srgb, #34c77b 15%, transparent);
+  color: #1d7a4c;
+}
+
+.notice.warn {
+  background: color-mix(in srgb, #e8a13c 18%, transparent);
+  color: #96621a;
+}
+
+.notice.error {
+  background: color-mix(in srgb, #e05252 15%, transparent);
+  color: #a53434;
+}
+
+.dismiss {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.paper-table th,
+.paper-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.paper-table th {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.paper-table tbody tr:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.col-title {
+  max-width: 0;
+  width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.col-year,
+.col-date {
+  white-space: nowrap;
+}
+
+.col-action {
+  width: 1%;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  color: var(--color-accent);
+  font-size: 16px;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .notice.ok {
+    color: #6fd7a1;
+  }
+
+  .notice.warn {
+    color: #ecb96b;
+  }
+
+  .notice.error {
+    color: #ef8b8b;
+  }
+}
+</style>

@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// 中栏：阅读区占位（M3 接入 pdf.js）。
+// 中栏：阅读区。M1 阶段放文献库列表，M3 接入 pdf.js 阅读器。
 </script>
 
 <template>
   <main class="reader-pane" data-testid="reader-pane" :style="{ flex: '1 1 auto', minWidth: '0' }">
-    <div class="pane-body">
-      <p class="placeholder-hint">阅读区占位（M3 接入 PDF）</p>
-    </div>
+    <slot />
   </main>
 </template>
 
@@ -14,7 +12,7 @@
 .reader-pane {
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
   background-color: var(--color-bg);
 }
 </style>

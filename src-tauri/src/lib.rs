@@ -1,10 +1,42 @@
+pub mod commands;
 pub mod db;
+pub mod paper;
 pub mod storage;
+
+use std::sync::Mutex;
+
+use commands::AppState;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // 应用数据目录：<app_data_dir>/library.db + 默认库根 <app_data_dir>/library
+            let app_data = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| format!("无法定位应用数据目录：{e}"))?;
+            std::fs::create_dir_all(&app_data)
+                .map_err(|e| format!("创建应用数据目录失败：{e}"))?;
+
+            let conn = db::open(&app_data.join("library.db"))
+                .map_err(|e| format!("打开数据库失败：{e}"))?;
+            db::migrations::run_migrations(&conn)
+                .map_err(|e| format!("执行数据库迁移失败：{e}"))?;
+
+            app.manage(AppState {
+                db: Mutex::new(conn),
+                default_library_root: app_data.join("library"),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::import_pdfs,
+            commands::list_papers
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,0 +1,275 @@
+//! PDF 导入：复制入库、按哈希查重、写数据库记录。
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OptionalExtension};
+use serde::Serialize;
+
+use crate::paper::hash::sha256_hex;
+use crate::paper::metadata::extract_metadata;
+use crate::storage::{self, PAPERS_SUBDIR};
+
+/// 单个文件的导入结果（序列化给前端，status 作判别字段）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum ImportOutcome {
+    /// 成功入库。
+    Added { paper_id: i64 },
+    /// 内容哈希已存在，跳过（前端提示"已存在"）。
+    Duplicate { existing_id: i64 },
+    /// 导入失败，附原因。
+    Failed { message: String },
+}
+
+/// 把一个 PDF 文件导入库：查重 → 复制到 papers/ → 提取元数据 → 建记录。
+///
+/// 失败时保证不留半成品（复制成功但写库失败会删除已复制的文件）。
+pub fn import_pdf(conn: &Connection, library_root: &Path, src_path: &Path) -> ImportOutcome {
+    let outcome = import_pdf_inner(conn, library_root, src_path);
+    if let ImportOutcome::Failed { message } = &outcome {
+        // 带上源文件路径便于用户定位是哪个文件出的问题。
+        return ImportOutcome::Failed {
+            message: format!("{}：{}", src_path.display(), message),
+        };
+    }
+    outcome
+}
+
+fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> ImportOutcome {
+    let Some(file_name) = src_path.file_name() else {
+        return ImportOutcome::Failed { message: "路径没有文件名".to_string() };
+    };
+    let file_size = match std::fs::metadata(src_path) {
+        Ok(meta) if meta.is_file() => meta.len(),
+        _ => return ImportOutcome::Failed { message: "不是可读的文件".to_string() },
+    };
+
+    let hash = match sha256_hex(src_path) {
+        Ok(hash) => hash,
+        Err(e) => return ImportOutcome::Failed { message: format!("读取文件失败：{e}") },
+    };
+
+    // 目录兜底：即使调用方没先跑 prepare_library 也不会因缺目录而失败。
+    if let Err(e) = storage::ensure_library_dirs(library_root) {
+        return ImportOutcome::Failed { message: format!("创建库目录失败：{e}") };
+    }
+
+    // 内容查重：同一份文件（无论文件名）只入库一次。
+    let existing: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM papers WHERE file_hash = ?1",
+            [&hash],
+            |row| row.get(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    if let Some(existing_id) = existing {
+        return ImportOutcome::Duplicate { existing_id };
+    }
+
+    let dest_abs = destination_path(library_root, &hash, Path::new(file_name));
+
+    if let Err(e) = std::fs::copy(src_path, &dest_abs) {
+        return ImportOutcome::Failed { message: format!("复制入库失败：{e}") };
+    }
+
+    let meta = extract_metadata(src_path);
+    let relative_path = format!(
+        "{}/{}",
+        PAPERS_SUBDIR,
+        dest_abs.file_name().and_then(|n| n.to_str()).unwrap_or_default()
+    );
+
+    let insert = conn.execute(
+        "INSERT INTO papers(title, authors, year, file_path, file_hash, file_size, total_pages)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        rusqlite::params![
+            meta.title,
+            meta.authors,
+            meta.year,
+            relative_path,
+            hash,
+            file_size as i64,
+            meta.total_pages,
+        ],
+    );
+    if let Err(e) = insert {
+        // 写库失败：删除已复制的文件，不留半成品。
+        let _ = std::fs::remove_file(&dest_abs);
+        return ImportOutcome::Failed { message: format!("写入数据库失败：{e}") };
+    }
+
+    ImportOutcome::Added { paper_id: conn.last_insert_rowid() }
+}
+
+/// 目标文件名规则：保留原文件名；若 papers/ 里已有同名但内容不同的文件，
+/// 加 8 位哈希前缀避免覆盖。同一文件不会走到这里（哈希查重先行拦截）。
+fn destination_path(library_root: &Path, hash: &str, file_name: &Path) -> PathBuf {
+    let sanitized = sanitize_file_name(&file_name.to_string_lossy());
+    let dest = storage::papers_dir(library_root).join(&sanitized);
+    if dest.exists() {
+        storage::papers_dir(library_root).join(format!("{}-{}", &hash[..8], sanitized))
+    } else {
+        dest
+    }
+}
+
+/// 去掉路径分隔符与控制字符，空名兜底为 untitled.pdf。
+fn sanitize_file_name(raw: &str) -> String {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| {
+            if c == '/' || c == '\\' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "untitled.pdf".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_pdf(dir: &Path, name: &str, body: &[u8]) -> PathBuf {
+        let path = dir.join(name);
+        let mut content = b"%PDF-1.4\n".to_vec();
+        content.extend_from_slice(body);
+        content.extend_from_slice(b"\n%%EOF\n");
+        std::fs::write(&path, content).expect("write pdf");
+        path
+    }
+
+    /// 独立的临时库：显式传入基准目录，保证 TempDir 活到断言结束。
+    fn setup_at(base: &Path) -> (Connection, PathBuf, PathBuf) {
+        let library_root = base.join("library");
+        let src_dir = base.join("downloads");
+        std::fs::create_dir_all(&src_dir).expect("create src dir");
+        let conn = Connection::open(base.join("library.db")).expect("open db");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
+        (conn, library_root, src_dir)
+    }
+
+    fn papers_count(conn: &Connection) -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM papers", [], |r| r.get(0))
+            .expect("count")
+    }
+
+    #[test]
+    fn import_copies_file_and_creates_record() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        let src = make_pdf(&src_dir, "My Paper.pdf", b"unique-content-1");
+
+        let outcome = import_pdf(&conn, &root, &src);
+        let ImportOutcome::Added { paper_id } = outcome else {
+            panic!("expected Added, got {outcome:?}");
+        };
+        assert!(paper_id > 0);
+
+        // papers/ 目录出现文件，DB 有一条记录且相对路径指向它。
+        let papers = storage::papers_dir(&root);
+        let entries: Vec<_> = std::fs::read_dir(&papers).expect("read dir").collect();
+        assert_eq!(entries.len(), 1, "papers dir should contain the imported file");
+        assert_eq!(papers_count(&conn), 1);
+
+        let (path, hash, size): (String, String, i64) = conn
+            .query_row(
+                "SELECT file_path, file_hash, file_size FROM papers WHERE id = ?1",
+                [paper_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .expect("query");
+        assert!(path.starts_with("papers/"), "relative path: {path}");
+        assert!(root.join(&path).is_file(), "relative path must resolve under root");
+        assert_eq!(hash, sha256_hex(&src).expect("hash"));
+        assert_eq!(size, std::fs::metadata(&src).expect("meta").len() as i64);
+    }
+
+    #[test]
+    fn reimporting_same_file_is_duplicate() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        let src = make_pdf(&src_dir, "Same.pdf", b"unique-content-2");
+
+        assert!(matches!(import_pdf(&conn, &root, &src), ImportOutcome::Added { .. }));
+        let second = import_pdf(&conn, &root, &src);
+        let ImportOutcome::Duplicate { existing_id } = second else {
+            panic!("expected Duplicate, got {second:?}");
+        };
+        assert_eq!(existing_id, 1);
+        assert_eq!(papers_count(&conn), 1);
+        assert_eq!(std::fs::read_dir(storage::papers_dir(&root)).expect("read").count(), 1);
+    }
+
+    #[test]
+    fn same_content_different_name_is_duplicate() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        let first = make_pdf(&src_dir, "v1.pdf", b"identical-body");
+        let second_dir = src_dir.join("renamed");
+        std::fs::create_dir_all(&second_dir).expect("dir");
+        let second = make_pdf(&second_dir, "totally-different-name.pdf", b"identical-body");
+
+        assert!(matches!(import_pdf(&conn, &root, &first), ImportOutcome::Added { .. }));
+        assert!(matches!(
+            import_pdf(&conn, &root, &second),
+            ImportOutcome::Duplicate { .. }
+        ));
+        assert_eq!(papers_count(&conn), 1);
+    }
+
+    #[test]
+    fn same_name_different_content_gets_hash_prefix() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        let dir_a = src_dir.join("a");
+        let dir_b = src_dir.join("b");
+        std::fs::create_dir_all(&dir_a).expect("dir a");
+        std::fs::create_dir_all(&dir_b).expect("dir b");
+        let first = make_pdf(&dir_a, "paper.pdf", b"content-one");
+        let second = make_pdf(&dir_b, "paper.pdf", b"content-two");
+
+        assert!(matches!(import_pdf(&conn, &root, &first), ImportOutcome::Added { .. }));
+        let outcome = import_pdf(&conn, &root, &second);
+        assert!(matches!(outcome, ImportOutcome::Added { .. }), "got {outcome:?}");
+
+        assert_eq!(papers_count(&conn), 2);
+        let names: Vec<String> = std::fs::read_dir(storage::papers_dir(&root))
+            .expect("read")
+            .map(|e| e.expect("entry").file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(names.len(), 2);
+        assert!(names.iter().any(|n| n == "paper.pdf"));
+        let renamed = names.iter().find(|n| *n != "paper.pdf").expect("renamed copy");
+        let prefix = &renamed[..8];
+        assert!(
+            renamed.ends_with("-paper.pdf")
+                && prefix.len() == 8
+                && prefix.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+            "renamed copy should start with 8-char lowercase hash prefix: {renamed}"
+        );
+    }
+
+    #[test]
+    fn missing_source_fails_without_side_effects() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, _src_dir) = setup_at(dir.path());
+        // 生产环境里命令层会先 prepare_library，测试保持同样前置状态。
+        storage::ensure_library_dirs(&root).expect("ensure dirs");
+
+        let outcome = import_pdf(&conn, &root, &root.join("ghost.pdf"));
+        assert!(matches!(outcome, ImportOutcome::Failed { .. }));
+        assert_eq!(papers_count(&conn), 0);
+        assert_eq!(std::fs::read_dir(storage::papers_dir(&root)).expect("read").count(), 0);
+    }
+
+}
