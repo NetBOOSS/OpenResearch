@@ -1,0 +1,17 @@
+== Splash（http://127.0.0.1:18000/v1）==
+  模型列表       成功（6ms）
+              共 1 个
+              - unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M
+  非流式        成功（159ms）
+              content="pong"，思考 30 字，finish=Some("stop")
+  流式         成功（144ms）
+              首事件 47ms，思考 7 片 / 正文 1 片，content="pong"，finish=Some("stop")
+  流式         成功（2428ms）
+              首事件 51ms，思考 358 片 / 正文 6 片，content="按重要性动态加权聚焦信息"，finish=Some("stop")
+== Ollama（http://127.0.0.1:11434/v1）==
+  模型列表       成功（4ms）
+              共 1 个
+              - qwen3-embedding:0.6b
+== TLS（https://api.github.com/）==
+  TLS 握手     成功（678ms）
+              已收到 HTTPS 响应（非模型列表，按预期归类为接口错误）

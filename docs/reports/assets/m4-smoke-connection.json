@@ -1,0 +1,92 @@
+{
+  "savedReturnsMaskedKey": {
+    "id": 3,
+    "name": "SMOKE-TEMP-可删除",
+    "providerType": "custom",
+    "baseUrl": "http://127.0.0.1:24612/v1",
+    "apiKeyMasked": "smok****0000",
+    "model": "echo-model",
+    "isActive": false
+  },
+  "listModelsUsingSavedKey": [
+    "echo-model"
+  ],
+  "testUsingSavedKeyAndBlankModel": {
+    "ok": true,
+    "model": "echo-model",
+    "latencyMs": 0,
+    "errorKind": null,
+    "errorStatus": null
+  },
+  "listModelsWithExplicitEmptyKey": [
+    "echo-model"
+  ],
+  "listModelsWithNewKey": [
+    "echo-model"
+  ],
+  "testWithUnknownProvider": {
+    "ok": false,
+    "model": null,
+    "latencyMs": 0,
+    "errorKind": "api",
+    "errorStatus": null
+  },
+  "testUnreachable": {
+    "ok": false,
+    "model": null,
+    "latencyMs": 0,
+    "errorKind": "network",
+    "errorStatus": null
+  },
+  "testSplashLive": {
+    "ok": true,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "latencyMs": 76,
+    "errorKind": null,
+    "errorStatus": null
+  },
+  "cleanup": null,
+  "rowsAfter": 0,
+  "echoServiceSaw": [
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "authorization": "Bearer smok****0000",
+      "chatBody": null
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "authorization": "Bearer smok****0000",
+      "chatBody": null
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "authorization": "Bearer smok****0000",
+      "chatBody": {
+        "model": "echo-model",
+        "stream": false,
+        "max_tokens": 8,
+        "messages": [
+          {
+            "content": "hi",
+            "role": "user"
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "authorization": null,
+      "chatBody": null
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "authorization": "Bearer anot****0000",
+      "chatBody": null
+    }
+  ]
+}

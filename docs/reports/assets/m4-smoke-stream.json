@@ -1,0 +1,47 @@
+{
+  "withoutProvider": {
+    "rejected": {
+      "kind": "notConfigured",
+      "message": "尚未启用任何模型配置，请先在「模型服务设置」里添加并启用一份。",
+      "status": null
+    }
+  },
+  "saved": {
+    "id": 2,
+    "name": "SMOKE-TEMP-可删除",
+    "providerType": "splash",
+    "baseUrl": "http://127.0.0.1:18000/v1",
+    "apiKeyMasked": "",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "isActive": false
+  },
+  "activate": null,
+  "stream": {
+    "outcome": {
+      "content": "pong",
+      "finishReason": "stop",
+      "reasoningChars": 65
+    },
+    "totalMs": 194,
+    "firstEventMs": 62,
+    "eventCount": 17,
+    "reasoningEvents": 15,
+    "deltaEvents": 1,
+    "doneEvents": 1,
+    "doneIsLast": true,
+    "finishReason": null
+  },
+  "streamChinese": {
+    "outcome": {
+      "content": "**动态给重要信息分配更多权重**\n为什么？",
+      "finishReason": "stop",
+      "reasoningChars": 665
+    },
+    "totalMs": 2158,
+    "reasoningEvents": 298,
+    "deltaEvents": 12
+  },
+  "deleteActive": {
+    "rejected": "使用中的配置不可删除，请先切换到其他配置"
+  }
+}

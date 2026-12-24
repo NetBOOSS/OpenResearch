@@ -1,0 +1,13 @@
+== Splash 桌面应用（http://127.0.0.1:18000/v1）==
+  模型名留空（自动选取）        成功  模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M  105 ms
+  带模型名               成功  模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M  68 ms
+
+== Splash CLI 默认端口（http://127.0.0.1:8000/v1）==
+  未启动 CLI 时的表现       失败  ［网络错误］无法连接到 http://127.0.0.1:8000/v1（Connection refused (os error 61)）。请确认服务已启动、BaseURL 正确，以及网络或代理可用。
+
+== Ollama（http://127.0.0.1:11434/v1）==
+  模型列表      成功，共 1 个
+                - qwen3-embedding:0.6b
+  模型名留空（自动选取）        失败  ［接口错误 HTTP 400］请求被拒绝，请检查模型名与参数。（服务返回："qwen3-embedding:0.6b" does not support chat）
+
+（未指定 --keys，跳过三家云端服务商的验证；mock 测试已覆盖成功 / 401 / 超时路径）

@@ -1,0 +1,33 @@
+# 代理行为实测
+
+- 时间：2026-12-25 02:52:20 CST
+- 环境：HTTP_PROXY / HTTPS_PROXY / ALL_PROXY（含小写）都指向一个没有人监听的地址 http://127.0.0.1:9，NO_PROXY 未设置
+- 目的：确认应用代码对指向本机的服务不走代理（否则设了代理环境变量时本地引擎会连不上），对其它地址仍然遵循代理设置
+
+## 对照：curl 遵循代理环境变量
+
+```
+$ curl --max-time 5 http://127.0.0.1:18000/v1/models
+curl (honours proxy env) → http 000          # 走了代理，失败
+```
+
+## 应用代码：本地引擎
+
+```
+$ cargo run --example m4_provider_check
+== Splash 桌面应用（http://127.0.0.1:18000/v1）==
+  模型名留空（自动选取）        成功  模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M  3467 ms
+  带模型名               成功  模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M  61 ms
+```
+
+同一环境下 curl 失败而应用成功：回环地址确实没有走代理。（3467 ms 又是一次首次预热，紧接着的第二次是 61 ms。）
+
+## 应用代码：非本机的 HTTPS 地址
+
+```
+$ cargo run --example m4_llm_smoke      # 只摘 TLS 探测一段
+== TLS（https://api.github.com/）==
+  TLS 握手     失败 [网络错误] 无法连接到 https://api.github.com（Connection refused (os error 61)）。请确认服务已启动、BaseURL 正确，以及网络或代理可用。（10ms）
+```
+
+不带代理环境变量时，同一探测是成功的（见 m4-llm-smoke.txt：TLS 握手 成功 678ms）。所以这里失败是因为它遵循了代理设置、去连那个不存在的代理，并且被正确归类为网络错误。

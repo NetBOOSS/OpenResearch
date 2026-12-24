@@ -1,0 +1,106 @@
+{
+  "viewport": {
+    "w": 1280,
+    "h": 768
+  },
+  "defaults": {
+    "deepseek": "https://api.deepseek.com",
+    "zhipu": "https://open.bigmodel.cn/api/paas/v4",
+    "tokenplus": "https://api.tokenplus.cn/v1",
+    "ollama": "http://localhost:11434/v1",
+    "splash": "http://127.0.0.1:18000/v1",
+    "custom": ""
+  },
+  "list0": {
+    "count": 0
+  },
+  "save": {
+    "id": 1,
+    "name": "SMOKE-TEMP-可删除",
+    "providerType": "splash",
+    "baseUrl": "http://127.0.0.1:18000/v1",
+    "apiKeyMasked": "",
+    "model": "",
+    "isActive": false
+  },
+  "activateWithoutModel": "该配置还没有模型名，请先获取或填写模型名再启用",
+  "withKey": {
+    "id": 1,
+    "name": "SMOKE-TEMP-可删除",
+    "providerType": "splash",
+    "baseUrl": "http://127.0.0.1:18000/v1",
+    "apiKeyMasked": "smok****0000",
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "isActive": false
+  },
+  "keepKey": {
+    "id": 1,
+    "name": "SMOKE-TEMP-可删除",
+    "providerType": "splash",
+    "baseUrl": "http://127.0.0.1:18000/v1",
+    "apiKeyMasked": "smok****0000",
+    "model": "changed-model",
+    "isActive": false
+  },
+  "list1": {
+    "count": 1,
+    "smokeRows": 1
+  },
+  "delete_unknown": "配置不存在：id=999999",
+  "deleteSmoke": "ok",
+  "list2": {
+    "count": 0,
+    "smokeLeft": 0
+  },
+  "uiOpenButton": true,
+  "uiDialogShown": true,
+  "uiList": {
+    "listError": null,
+    "items": 0,
+    "emptyHint": "还没有配置，点「+ 新建」添加",
+    "formShown": false,
+    "dialog": {
+      "x": 260,
+      "y": 298,
+      "w": 760,
+      "h": 171,
+      "scrollW": 758,
+      "clientW": 758,
+      "scrollH": 169,
+      "clientH": 169
+    }
+  },
+  "uiCreate": {
+    "presets": [
+      "DeepSeek",
+      "智谱",
+      "TokenPlus",
+      "Ollama",
+      "Splash",
+      "自定义"
+    ],
+    "selected": "DeepSeek",
+    "name": "DeepSeek",
+    "baseUrl": "https://api.deepseek.com",
+    "keyType": "password"
+  },
+  "uiSplash": {
+    "hint": "本地推理引擎，默认无鉴权。桌面应用默认端口 18000，CLI（splash serve）默认 8000",
+    "baseUrl": "http://127.0.0.1:18000/v1"
+  },
+  "uiForm": {
+    "form": {
+      "x": 567,
+      "y": 159,
+      "w": 436,
+      "h": 494,
+      "scrollW": 436,
+      "clientW": 436,
+      "scrollH": 494,
+      "clientH": 494
+    },
+    "bodyFont": "-apple-system, BlinkMacSystemFont, PingF"
+  },
+  "uiClosed": true,
+  "uiActiveStatus": "尚未配置模型服务 去配置 "
+}

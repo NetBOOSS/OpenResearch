@@ -1,0 +1,65 @@
+# M4 提交泄漏自查
+
+- 范围：`git log -p 0396b77..0070e62`（M4 的全部提交，含新增与删除行）
+- 执行时间：2026-12-25 02:44:29 CST，分支 `main`
+- 做法：对补丁全文匹配多种密钥形态。Cargo.lock / pnpm-lock.yaml 的校验和不在扫描范围（它们不是凭据）。
+
+## 提交列表
+
+```
+0070e62 feat(settings): connection test and model list fetching for model providers
+55b7e80 feat(llm): OpenAI-compatible chat client with SSE streaming and error classification
+0c5c629 feat(settings): provider settings dialog with presets, activation and delete guard
+651e974 feat(provider): model provider storage with masked keys and splash preset
+```
+
+## 密钥形态扫描
+
+| 模式 | 命中 | 说明 |
+| --- | --- | --- |
+| `sk-[a-z0-9]{16,}`（DeepSeek / TokenPlus / OpenAI 风格） | 0 | 零命中 |
+| `Bearer [A-Za-z0-9._-]{12,}`（鉴权头带长令牌） | 0 | 零命中 |
+| `Authorization: Bearer` | 0 | 零命中 |
+| `[0-9a-f]{32}\.[A-Za-z0-9]{10,}`（智谱风格：32 位十六进制 + 后缀） | 0 | 零命中 |
+| 40 位以上的十六进制串 | 4 | 全部是 `git log` 每个提交头自带的提交哈希，见下 |
+| `api_key\.md` | 2 | 一处是 .gitignore 的规则行，一处是 example 的用法注释；只有文件名 |
+
+### 非 zero 命中的逐条出处
+
+```
+1:commit 0070e620f857608078ff0a0472ca6b6c976e4c50
+39:+//! cargo run --example m4_provider_check -- --keys ../api_key.md  # 另测三家云端
+2136:commit 55b7e8012355f6448c592bcaadb0a32509d49aed
+4638:commit 0c5c6299a2532a6c495e77062f289ecdfbecde52
+6328:commit 651e9747d7db4a54e0fde128f643e05e4e2545b3
+6360:+api_key.md
+```
+
+## api_key.md 的跟踪状态
+
+```
+git ls-files --error-unmatch api_key.md
+  error: pathspec 'api_key.md' did not match any file(s) known to git
+  Did you forget to 'git add'?
+git check-ignore -v api_key.md
+  .gitignore:37:api_key.md	api_key.md
+git log --oneline --all -- api_key.md | wc -l
+  0   # 该文件在全部历史的任何分支上都没有被提交过
+```
+
+## 扫描器自检
+
+同一个补丁全文里必然出现的词也按同样方式统计，用来证明上面的 0 不是扫描器失效造成的假阴性：
+
+```
+  api_key  hits: 68
+  ProviderInput  hits: 34
+  Bearer  hits: 1
+```
+
+`Bearer` 只有 1 处，出处如下——单测里用测试常量拼出的断言，常量 `TEST_KEY` 的值是明显是假值的 `test-key-1234567890abcd`：
+
+```
+3681:+        let expected = format!("Bearer {TEST_KEY}");
+```
+
