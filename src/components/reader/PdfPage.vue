@@ -1,16 +1,19 @@
 <script setup lang="ts">
 /**
  * 单页渲染组件：按需渲染（IntersectionObserver，视口外不渲染）+ canvas 出图
- * + 文本层挂载点（T4.5 接入 textLayer）。scale 变化时重渲染。
+ * + 可选中文字的 textLayer（T4.5）。scale 变化时重渲染。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PageViewport } from "pdfjs-dist";
+import { pdfjsLib } from "../../reader/pdfjs";
 
 /** PdfPage 组件依赖的页对象结构（PDFPageProxy 的结构子集，便于测试 mock）。 */
 export interface RenderablePage {
   pageNumber: number;
   getViewport(params: { scale: number }): PageViewport;
   render(params: { canvas: HTMLCanvasElement; viewport: PageViewport }): { promise: Promise<void> };
+  /** 文本内容（textLayer 用；缺失则跳过文本层，仅出图）。 */
+  streamTextContent?: () => ReadableStream;
   cleanup(): void;
 }
 
@@ -109,8 +112,30 @@ async function render() {
     await page.render({ canvas, viewport }).promise;
     rendered.value = true;
     emit("rendered", props.pageNumber);
+    // 文本层（T4.5）：失败只影响选中，不影响出图。
+    await renderTextLayer(page, viewport);
   } finally {
     rendering.value = false;
+  }
+}
+
+const textLayerEl = ref<HTMLElement | null>(null);
+
+async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
+  const mount = textLayerEl.value;
+  if (!mount || typeof page.streamTextContent !== "function") {
+    return;
+  }
+  try {
+    mount.replaceChildren();
+    const layer = new pdfjsLib.TextLayer({
+      textContentSource: page.streamTextContent(),
+      container: mount,
+      viewport,
+    });
+    await layer.render();
+  } catch {
+    // 文本层是增强功能，静默降级。
   }
 }
 </script>
@@ -131,9 +156,9 @@ async function render() {
     >
       <canvas v-show="rendered" ref="canvasEl" class="page-canvas"></canvas>
       <span v-if="!rendered" class="placeholder-label">{{ pageNumber }}</span>
+      <!-- 文本选择层（pdf.js TextLayer，官方 .textLayer 样式见 style.css） -->
+      <div ref="textLayerEl" class="textLayer text-layer-mount"></div>
     </div>
-    <!-- T4.5：文本选择层挂载点 -->
-    <div class="text-layer-mount"></div>
   </div>
 </template>
 
@@ -164,9 +189,9 @@ async function render() {
   font-size: 28px;
 }
 
+/* 定位与基准样式在全局 .textLayer（官方规则），这里只补挂载尺寸 */
 .text-layer-mount {
   position: absolute;
   inset: 0;
-  pointer-events: none;
 }
 </style>

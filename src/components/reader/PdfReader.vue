@@ -9,6 +9,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
+import SelectionToolbar from "./SelectionToolbar.vue";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import type { PaperRecord } from "../../api/library";
@@ -201,6 +202,22 @@ async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | nu
 
 function toggleOutline() {
   outlineOpen.value = !outlineOpen.value;
+}
+
+// ---------- 文本选择浮条（T4.5，动作占位；M5 接 AI） ----------
+const selectionNotice = ref("");
+
+const SELECTION_ACTION_NAMES = {
+  translate: "翻译",
+  explain: "解释",
+  ask: "提问",
+} as const;
+
+function onSelectionAction(kind: "translate" | "explain" | "ask", text: string) {
+  selectionNotice.value = `「${SELECTION_ACTION_NAMES[kind]}」已选中 ${text.trim().length} 字：该功能将在 M5 接入 AI 后提供。`;
+  setTimeout(() => {
+    selectionNotice.value = "";
+  }, 4000);
 }
 
 // ---------- 翻页 / 跳页 ----------
@@ -501,6 +518,14 @@ async function flushProgress() {
       </div>
     </div>
 
+    <!-- 文本选中浮条（翻译/解释/提问，占位动作） -->
+    <SelectionToolbar @action="onSelectionAction" />
+
+    <!-- 选择动作占位提示 -->
+    <div v-if="selectionNotice !== ''" class="selection-notice" data-testid="selection-notice">
+      {{ selectionNotice }}
+    </div>
+
     <!-- 性能打点（视觉隐藏，验收实测读取） -->
     <span class="perf-timing" data-testid="perf-timing">{{ perfSummary }}</span>
   </section>
@@ -662,5 +687,21 @@ async function flushProgress() {
 .perf-timing {
   position: absolute;
   left: -9999px;
+}
+
+.selection-notice {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--color-text);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+  z-index: 90;
+  max-width: 80%;
 }
 </style>

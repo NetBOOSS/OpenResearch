@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   readPaper: vi.fn(),
   loadPdf: vi.fn(),
   updateReadingProgress: vi.fn(),
+  textLayerClass: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
@@ -19,6 +20,16 @@ vi.mock("../../../api/library", () => ({
 
 vi.mock("../../../reader/pdfjs", () => ({
   loadPdf: mocks.loadPdf,
+  pdfjsLib: {
+    TextLayer: class {
+      constructor(params: unknown) {
+        mocks.textLayerClass(params);
+      }
+      render() {
+        return Promise.resolve();
+      }
+    },
+  },
 }));
 
 function fakePage(pageNumber: number) {
@@ -328,3 +339,49 @@ describe("PdfReader T4.4：阅读进度防抖保存", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("PdfReader T4.5：选择浮条占位提示", () => {
+  it("浮条动作显示 M5 占位通知", async () => {
+    const original = document.getSelection.bind(document);
+    document.getSelection = () =>
+      ({
+        isCollapsed: false,
+        rangeCount: 1,
+        anchorNode: { parentElement: { closest: () => ({}) } },
+        toString: () => "attention is all you need",
+        getRangeAt: () => ({
+          getBoundingClientRect: () => ({ top: 100, bottom: 120, left: 50, width: 200 }),
+        }),
+      }) as unknown as ReturnType<typeof document.getSelection>;
+
+    try {
+      const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+      await flushPromises();
+      document.dispatchEvent(new MouseEvent("mouseup"));
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(true);
+      await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+      expect(wrapper.find('[data-testid="selection-notice"]').text()).toContain("M5");
+      expect(wrapper.find('[data-testid="selection-notice"]').text()).toContain("25 字");
+    } finally {
+      document.getSelection = original;
+    }
+  });
+
+  it("PdfPage 渲染 textLayer（streamTextContent 可用时）", async () => {
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => new ReadableStream(),
+    };
+    mount(PdfPageComponent, {
+      props: { getPage: () => Promise.resolve(page as never), pageNumber: 1, scale: 1 },
+    });
+    await flushPromises();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(mocks.textLayerClass).toHaveBeenCalledTimes(1);
+  });
+});
+
+import PdfPageComponent from "../PdfPage.vue";
