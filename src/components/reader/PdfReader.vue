@@ -6,7 +6,7 @@
  *
  * 性能打点：字节加载 / 文档解析 / 首页渲染 耗时写入隐藏 DOM（perf-timing）。
  */
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
@@ -116,8 +116,94 @@ const renderedPages = computed(() =>
     : Array.from({ length: pageCount.value }, (_, i) => i + 1),
 );
 
-// ---------- 生命周期 ----------
+// ---------- 适宽 ----------
 let resizeObserver: ResizeObserver | null = null;
+
+/**
+ * 适宽跟着滚动区的宽度走。滚动区要等 PDF 加载完才渲染出来（v-else），之后还会随侧栏开关、
+ * AI 栏收放变宽变窄，所以盯着模板 ref：元素出现就挂观察器，宽度变化就更新。
+ *
+ * 原先观察器是在 onMounted 里挂的，那时滚动区还不存在，从来没挂上，containerWidth 一直是 0，
+ * 「适宽」一直回退成固定的手动倍率（按钮亮着，实际是 120%）；侧栏一开，页面就被挤出滚动区。
+ *
+ * 宽度为 0 是滚动区被藏起来了（对照视图），不是真的变窄：不记，页面比例也就不动。
+ */
+watch(scrollEl, (el) => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  containerWidth.value = el?.clientWidth ?? 0;
+  if (el && typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(() => {
+      const width = scrollEl.value?.clientWidth ?? 0;
+      if (width > 0) {
+        containerWidth.value = width;
+      }
+    });
+    resizeObserver.observe(el);
+  }
+});
+
+// ---------- 比例变化时保住阅读位置 ----------
+/**
+ * 比例一变（缩放按钮、侧栏开关改变了滚动区宽度、窗口缩放），每一页在文档里的高度都跟着变。
+ * WebKit 没有浏览器的滚动锚定：scrollTop 按像素原样留着，看到的内容就跳到别处。
+ * 这里自己锚定——记下滚动区顶端落在哪一页的第几个百分点，排版更新后把同一位置放回顶端。
+ */
+interface ReadingAnchor {
+  page: number;
+  /** 滚动区顶端在这一页里的相对位置（0 = 页首，1 = 页尾）。 */
+  ratio: number;
+}
+
+/** 锚定带来的那一次滚动事件不改页码：它没有改变正在读的位置。 */
+let anchorHoldUntil = 0;
+
+function captureAnchor(): ReadingAnchor | null {
+  const scroller = scrollEl.value;
+  if (!scroller || scroller.clientHeight === 0 || landingPage !== null) {
+    return null;
+  }
+  const top = scroller.getBoundingClientRect().top;
+  for (const el of pageElements()) {
+    const rect = el.getBoundingClientRect();
+    if (rect.height === 0) {
+      continue;
+    }
+    if (rect.top <= top && top < rect.bottom) {
+      return { page: pageNumberOf(el), ratio: (top - rect.top) / rect.height };
+    }
+    if (rect.top > top) {
+      // 顶端落在页间空隙上：以下一页的页首为准。
+      return { page: pageNumberOf(el), ratio: 0 };
+    }
+  }
+  return null;
+}
+
+function restoreAnchor(anchor: ReadingAnchor | null) {
+  const scroller = scrollEl.value;
+  const el = anchor ? pageElementOf(anchor.page) : null;
+  if (!scroller || !anchor || !el) {
+    return;
+  }
+  const rect = el.getBoundingClientRect();
+  if (rect.height === 0) {
+    return;
+  }
+  const want = rect.top + rect.height * anchor.ratio;
+  scroller.scrollTop += want - scroller.getBoundingClientRect().top;
+  anchorHoldUntil = performance.now() + 150;
+}
+
+watch(effectiveScale, async () => {
+  if (mode.value !== "continuous") {
+    return;
+  }
+  // 占位尺寸在 PdfPage 的 scale 监听里同步更新：等这一轮渲染落完再放回锚点，赶在浏览器绘制之前。
+  const anchor = captureAnchor();
+  await nextTick();
+  restoreAnchor(anchor);
+});
 
 // ---------- 划选动作（T6.1 / T6.2）----------
 // 翻译：译文流式出现在贴着选区的浮层里；解释 / 提问：预填进右栏对话的输入框。
@@ -255,12 +341,23 @@ function clearNoteTimers() {
   }
 }
 
-// ---------- 跳转落点 ----------
+// ---------- 当前页与跳转落点 ----------
+function pageElements(): HTMLElement[] {
+  return Array.from(
+    scrollEl.value?.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]') ?? [],
+  );
+}
+
+const pageNumberOf = (el: HTMLElement) => Number(el.dataset.pageNumber);
+
+function pageElementOf(page: number): HTMLElement | null {
+  return scrollEl.value?.querySelector<HTMLElement>(`[data-testid="pdf-page-${page}"]`) ?? null;
+}
+
 /**
  * 「到达第 landingPage 页」的一次滚动（页码跳转、书签、备注侧栏）。
- * 滚动途中会路过别的页面，目标页旁边的页也会露头，它们的 visible 事件不该改页码：
- * 实测往下滚到第 7 页靠下的备注时，第 8 页的页头最后进入视口，页码会显示成 8。
- * 所以滚动途中忽略 visible，滚动停下（最后一次 scroll 之后 180ms）再以目标页为准。
+ * 平滑滚动的一两秒里会路过别的页面；按位置算出来的页码会一路闪过途经的页。
+ * 所以滚动途中不按位置算页码，滚动停下（最后一次 scroll 之后 180ms）再以目标页为准。
  */
 let landingPage: number | null = null;
 /** 到位后要闪一下的备注（从侧栏跳过来时）。 */
@@ -299,7 +396,7 @@ function finishLanding() {
 /** 这一页有没有露在滚动区里。 */
 function pageIsInView(page: number): boolean {
   const scroller = scrollEl.value;
-  const el = scroller?.querySelector(`[data-testid="pdf-page-${page}"]`);
+  const el = pageElementOf(page);
   if (!scroller || !el) {
     return false;
   }
@@ -308,28 +405,32 @@ function pageIsInView(page: number): boolean {
   return rect.height > 0 && rect.bottom > box.top && rect.top < box.bottom;
 }
 
-/** 滚动区竖向中线落在哪一页（落在页间空隙上算下面那一页）。 */
+/**
+ * 滚动区竖向中线落在哪一页（落在页间空隙上算下面那一页）——连续模式的「当前页」。
+ *
+ * 以前是「最后进入视口的那一页」：只露一个页头的邻页也会抢走页码，而且取决于滚动方向——
+ * 往下滚到第 7 页靠下的备注时页码是 8，往上滚到同一条却是 7；页面比视口矮、两页同屏时更乱。
+ */
 function pageAtViewportMiddle(): number | null {
   const scroller = scrollEl.value;
   if (!scroller || scroller.clientHeight === 0) {
     return null;
   }
   const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
-  let nearestBelow: number | null = null;
-  let nearestGap = Infinity;
-  for (const el of scroller.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]')) {
+  let pageBelow: number | null = null;
+  let topBelow = Infinity;
+  for (const el of pageElements()) {
     const rect = el.getBoundingClientRect();
-    const page = Number(el.dataset.pageNumber);
     if (rect.top <= middle && middle < rect.bottom) {
-      return page;
+      return pageNumberOf(el);
     }
-    const gap = rect.top >= middle ? rect.top - middle : middle - rect.bottom;
-    if (gap < nearestGap) {
-      nearestGap = gap;
-      nearestBelow = page;
+    // 在中线以下才开始的那几页里记最靠上的一页：中线落在页间空隙上时算它。
+    if (rect.top > middle && rect.top < topBelow) {
+      topBelow = rect.top;
+      pageBelow = pageNumberOf(el);
     }
   }
-  return nearestBelow;
+  return pageBelow;
 }
 
 function onLayerClick(event: MouseEvent, pageNumber: number) {
@@ -396,14 +497,23 @@ function noteSnippet(note: NoteRecord): string {
   return text === "" ? "（空备注）" : text.length > 40 ? `${text.slice(0, 40)}…` : text;
 }
 
-/** 滚动时选区已经离开原位：关掉翻译浮层（连同还在路上的译文）。 */
+/** 滚动：选区离开原位就关掉翻译浮层；并按位置更新当前页。 */
 function onReaderScroll() {
   if (selection.open) {
     closeSelectionTranslation();
   }
   if (landingPage !== null) {
-    // 跳转的滚动还在走：重新计时，停下来 180ms 后才算到位。
+    // 跳转的滚动还在走：重新计时，停下来 180ms 后才算到位；途中不改页码。
     armLanding();
+    return;
+  }
+  if (performance.now() < anchorHoldUntil) {
+    // 比例变化后把阅读位置放回原处的那一次滚动：正在读的位置没变，页码也不变。
+    return;
+  }
+  const page = pageAtViewportMiddle();
+  if (page !== null) {
+    currentPageNumber.value = page;
   }
 }
 
@@ -461,13 +571,6 @@ onMounted(() => {
     fullText: fullTextOf,
   });
   window.addEventListener("keydown", onKeydown);
-  if (typeof ResizeObserver !== "undefined" && scrollEl.value) {
-    resizeObserver = new ResizeObserver(() => {
-      containerWidth.value = scrollEl.value?.clientWidth ?? 0;
-    });
-    resizeObserver.observe(scrollEl.value);
-    containerWidth.value = scrollEl.value.clientWidth;
-  }
 });
 
 onBeforeUnmount(() => {
@@ -616,13 +719,6 @@ function submitPageNumber() {
     goToPage(n);
   }
   pageNumberInput.value = "";
-}
-
-/** PdfPage 进入视口：更新当前页码（连续模式）。跳转的滚动途中不算，见 landOn。 */
-function onPageVisible(pageNumber: number) {
-  if (mode.value === "continuous" && landingPage === null) {
-    currentPageNumber.value = pageNumber;
-  }
 }
 
 /** PdfPage 首次渲染完成：结算首页出图耗时。 */
@@ -958,7 +1054,6 @@ async function flushProgress() {
           :get-page="getPage"
           :page-number="n"
           :scale="effectiveScale"
-          @visible="onPageVisible"
           @rendered="onRendered"
         >
           <template #overlay="{ pageNumber }">
@@ -1266,6 +1361,9 @@ async function flushProgress() {
   overflow: auto;
   padding: 16px 0;
   background-color: color-mix(in srgb, #808080 14%, var(--color-bg));
+  /* 阅读位置由组件自己在比例变化时锚定（见 captureAnchor）；浏览器的滚动锚定在 WebKit 里没有，
+     关掉它，两种引擎的行为才一致。 */
+  overflow-anchor: none;
 }
 
 .reader-scroll.single {

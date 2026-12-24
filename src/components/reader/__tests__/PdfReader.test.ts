@@ -19,6 +19,7 @@ import { loadNotes, noteStore } from "../../../reader/annotationStore";
 enableAutoUnmount(afterEach);
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -727,12 +728,16 @@ function seedNotes(...notes: Array<Pick<NoteRecord, "id" | "page"> & Partial<Not
 
 type RectSpec = { left?: number; top?: number; width?: number; height?: number };
 
-/** 给指定 testid 的元素指定几何位置（其余元素仍是 jsdom 的全 0）。 */
-function stubRects(rects: Record<string, RectSpec>) {
+/**
+ * 给指定 testid 的元素指定几何位置（其余元素仍是 jsdom 的全 0）。
+ * 传函数时每次读取都重新取值，用来模拟滚动、缩放过程中位置的变化。
+ */
+function stubRects(rects: Record<string, RectSpec> | (() => Record<string, RectSpec>)) {
   return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
   ) {
-    const spec = rects[this.getAttribute("data-testid") ?? ""];
+    const table = typeof rects === "function" ? rects() : rects;
+    const spec = table[this.getAttribute("data-testid") ?? ""];
     const left = spec?.left ?? 0;
     const top = spec?.top ?? 0;
     const width = spec?.width ?? 0;
@@ -749,6 +754,16 @@ function stubRects(rects: Record<string, RectSpec>) {
       toJSON: () => ({}),
     } as DOMRect;
   });
+}
+
+/** 滚动区 860px 高；三页各 900px 高、间隔 12px，第一页顶端在 firstTop。中线 430px。 */
+function stackedPages(firstTop: number): Record<string, RectSpec> {
+  return {
+    "reader-scroll": { top: 0, height: 860 },
+    "pdf-page-1": { top: firstTop, height: 900 },
+    "pdf-page-2": { top: firstTop + 912, height: 900 },
+    "pdf-page-3": { top: firstTop + 1824, height: 900 },
+  };
 }
 
 const pointerEvent = (type: string, x: number, y: number) =>
@@ -872,31 +887,35 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     }
   });
 
-  it("跳转的滚动途中，路过的页面和露头的下一页都改不了页码；停下后是备注所在页", async () => {
+  it("跳转的滚动途中，路过的页面改不了页码；停下后是备注所在页", async () => {
     seedNotes({ id: 21, page: 2, content: "第二页" });
+    // 中线先在第 1 页；平滑滚动一路往下，中线依次经过第 2、3 页。
+    let layout = stackedPages(0);
+    stubRects(() => layout);
     const wrapper = await openReader();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
     await openPanel(wrapper);
     vi.useFakeTimers();
     await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
     expect(indicator(wrapper)).toBe("2 / 3");
 
-    // 真机上实测：往下滚到第 7 页靠下的备注时，第 8 页的页头最后进入视口，页码会显示成 8。
-    const pages = wrapper.findAllComponents(PdfPageComponent);
-    pages[0].vm.$emit("visible", 1);
-    pages[1].vm.$emit("visible", 2);
-    pages[2].vm.$emit("visible", 3);
-    await nextTick();
+    for (const firstTop of [0, -912, -1824]) {
+      layout = stackedPages(firstTop);
+      scroller.dispatchEvent(new Event("scroll"));
+      vi.advanceTimersByTime(50);
+      await nextTick();
+      expect(indicator(wrapper)).toBe("2 / 3");
+    }
+
+    // 停下来时第 2 页在视口里：页码是它。
+    layout = stackedPages(-912);
+    vi.advanceTimersByTime(200);
     expect(indicator(wrapper)).toBe("2 / 3");
 
-    wrapper.find('[data-testid="reader-scroll"]').element.dispatchEvent(new Event("scroll"));
-    vi.advanceTimersByTime(150);
-    pages[2].vm.$emit("visible", 3);
-    await nextTick();
-    expect(indicator(wrapper)).toBe("2 / 3");
-
-    vi.advanceTimersByTime(100);
-    // 到位以后，页面进出视口照常更新页码。
-    pages[0].vm.$emit("visible", 1);
+    // 到位以后，滚动照常按中线更新页码。
+    layout = stackedPages(0);
+    scroller.dispatchEvent(new Event("scroll"));
     await nextTick();
     expect(indicator(wrapper)).toBe("1 / 3");
   });
@@ -1170,5 +1189,301 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("看原文");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
+  });
+});
+
+// ---------- 适宽、当前页、比例变化时的阅读位置 ----------
+// 这三样以前只在 jsdom 里测过（没有 ResizeObserver / IntersectionObserver，也没有排版），
+// 真机上「适宽」其实一直没生效。下面用假的观察器和手写的几何位置把这几条走通。
+
+/** 假的 IntersectionObserver：测试自己决定哪一页露在滚动区里。 */
+function fakeIntersectionObserver() {
+  const observed: Array<{ target: Element; notify: (isIntersecting: boolean) => void }> = [];
+  class FakeIntersectionObserver {
+    private readonly callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+      this.callback = callback;
+    }
+    observe(target: Element) {
+      observed.push({
+        target,
+        notify: (isIntersecting) => this.callback([{ isIntersecting }]),
+      });
+    }
+    disconnect() {}
+    unobserve() {}
+  }
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  return {
+    observed,
+    /** 让第 pageNumber 页进入 / 离开滚动区。 */
+    show(pageNumber: number, isIntersecting: boolean) {
+      observed
+        .find((item) => item.target.getAttribute("data-page-number") === String(pageNumber))
+        ?.notify(isIntersecting);
+    },
+  };
+}
+
+describe("PdfReader：适宽、当前页与阅读位置", () => {
+  const zoom = (wrapper: VueWrapper) => wrapper.find('[data-testid="zoom-indicator"]').text();
+  const indicator = (wrapper: VueWrapper) => wrapper.find('[data-testid="page-indicator"]').text();
+
+  async function openReader() {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    return { wrapper, scroller };
+  }
+
+  it("适宽：观察器挂在滚动区上，页面比例跟着滚动区宽度走", async () => {
+    const observers: Array<() => void> = [];
+    const targets: Element[] = [];
+    class FakeResizeObserver {
+      constructor(callback: () => void) {
+        observers.push(callback);
+      }
+      observe(target: Element) {
+        targets.push(target);
+      }
+      disconnect() {
+        targets.length = 0;
+      }
+      unobserve() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    let width = 0;
+    const { wrapper, scroller } = await openReader();
+    Object.defineProperty(scroller, "clientWidth", { get: () => width, configurable: true });
+
+    // 观察器挂上了（以前挂在 onMounted 里，那时滚动区还不存在，从来没挂上）。
+    expect(targets).toEqual([scroller]);
+    expect(observers).toHaveLength(1);
+    expect(zoom(wrapper)).toBe("120%");
+
+    // 假页面宽 600：滚动区 652px → (652 − 32) / 600 = 103%。
+    width = 652;
+    observers[0]?.();
+    await nextTick();
+    expect(zoom(wrapper)).toBe("103%");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("active");
+
+    // 侧栏打开、滚动区变窄。
+    width = 432;
+    observers[0]?.();
+    await nextTick();
+    expect(zoom(wrapper)).toBe("67%");
+
+    // 对照视图把滚动区藏起来：报上来的宽度是 0，不是真的变窄，比例不动。
+    width = 0;
+    observers[0]?.();
+    await nextTick();
+    expect(zoom(wrapper)).toBe("67%");
+
+    // 手动缩放会关掉适宽，此后不再跟宽度走。
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    expect(zoom(wrapper)).toBe("87%");
+    width = 832;
+    observers[0]?.();
+    await nextTick();
+    expect(zoom(wrapper)).toBe("87%");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("active");
+  });
+
+  it("当前页是滚动区中线所在的那一页：只露一个页头的邻页不抢页码，和滚动方向无关", async () => {
+    let layout = stackedPages(0);
+    stubRects(() => layout);
+    const { wrapper, scroller } = await openReader();
+    Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
+
+    // 往下滚：第 3 页的页头露在滚动区底部（722–860），中线 430 仍在第 2 页里。
+    layout = stackedPages(-1102);
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("2 / 3");
+
+    // 往回滚一点：第 1 页的页尾在顶部露头（−812–88），中线仍在第 2 页里。
+    layout = stackedPages(-812);
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("2 / 3");
+
+    // 滚到中线进了第 3 页（第 3 页从 400 开始）才算翻页。
+    layout = stackedPages(-1424);
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("3 / 3");
+
+    // 中线正好落在页间空隙上（412–424）：算下面那一页。
+    layout = {
+      "reader-scroll": { top: 0, height: 860 },
+      "pdf-page-1": { top: -1000, height: 900 },
+      "pdf-page-2": { top: -88, height: 500 },
+      "pdf-page-3": { top: 424, height: 900 },
+    };
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("3 / 3");
+  });
+
+  it("比例变化（侧栏开关、缩放）后，滚动区顶端仍落在原来那一页的同一个位置", async () => {
+    // 假页面宽 600、高 800：120% 时每页 960px 高、间隔 12px。滚动区顶端在第 2 页 40% 处。
+    let scrollTop = 972 + 0.4 * 960;
+    let root: HTMLElement | null = null;
+    // 页面的几何位置直接跟着 DOM 里占位块的高度走（PdfPage 在 scale 监听里同步更新占位尺寸）：
+    // 锚定依赖的正是「比例一变，占位先变，再把阅读位置放回去」这个先后。
+    const layout = () => {
+      const pages: Record<string, RectSpec> = { "reader-scroll": { top: 0, height: 860 } };
+      let docTop = 0;
+      for (const n of [1, 2, 3]) {
+        const placeholder = root?.querySelector<HTMLElement>(
+          `[data-testid="pdf-page-${n}"] .page-placeholder`,
+        );
+        const height = Number.parseFloat(placeholder?.style.height ?? "") || 0;
+        pages[`pdf-page-${n}`] = { top: docTop - scrollTop, height };
+        docTop += height + 12;
+      }
+      return pages;
+    };
+    stubRects(layout);
+    const { wrapper, scroller } = await openReader();
+    root = wrapper.element as HTMLElement;
+    Object.defineProperty(scroller, "scrollTop", {
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
+    const start = scrollTop;
+    expect(indicator(wrapper)).toBe("1 / 3");
+
+    // 放大到 140%：每页 1120px。第 2 页顶端从 972 挪到 1132，页面里 40% 的那一点从 384 变成 448。
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    await flushPromises();
+    expect(zoom(wrapper)).toBe("140%");
+    expect(scrollTop).toBeCloseTo(1132 + 0.4 * 1120, 6);
+
+    // 「把位置放回去」的这一次滚动不算翻页：页码没变。
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("1 / 3");
+
+    // 缩回去，回到原来的位置。
+    await wrapper.find('[data-testid="zoom-out"]').trigger("click");
+    await flushPromises();
+    expect(scrollTop).toBeCloseTo(start, 6);
+  });
+
+  it("缩放时只重画看得见的页；滚出视口的页先收掉旧图，滚回来再按新比例画", async () => {
+    const view = fakeIntersectionObserver();
+    const renders = new Map<number, number>();
+    const pages = [1, 2, 3].map((n) => ({
+      ...fakePage(n),
+      render: () => {
+        renders.set(n, (renders.get(n) ?? 0) + 1);
+        return { promise: Promise.resolve() };
+      },
+    }));
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 3,
+        getPage: (n: number) => Promise.resolve(pages[n - 1]),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    const { wrapper } = await openReader();
+    const onScreen = () =>
+      wrapper
+        .findAll('[data-testid^="pdf-page-"][data-rendered="true"]')
+        .map((el) => el.attributes("data-page-number"));
+
+    // 没有页面进入滚动区：都不出图。
+    expect(renders.size).toBe(0);
+    view.show(1, true);
+    view.show(2, true);
+    await flushPromises();
+    expect([...renders.entries()]).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+
+    // 第 1 页滚出滚动区，第 2 页还在；这时缩放。
+    view.show(1, false);
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    await flushPromises();
+    // 只有第 2 页重画；第 1 页只是收掉旧图（以前是整篇文档所有页一起重画）。
+    expect(renders.get(2)).toBe(2);
+    expect(renders.get(1)).toBe(1);
+    expect(renders.get(3)).toBeUndefined();
+    expect(onScreen()).toEqual(["2"]);
+
+    // 第 1 页滚回来：按新比例画。
+    view.show(1, true);
+    await flushPromises();
+    expect(renders.get(1)).toBe(2);
+    expect(onScreen()).toEqual(["1", "2"]);
+  });
+
+  it("画的过程中缩放又变了：按旧比例画的那张不亮出来，接着按新比例重画", async () => {
+    const view = fakeIntersectionObserver();
+    let calls = 0;
+    // 第一次画挂在手里，等测试说了才画完。
+    const firstPaint: { finish: () => void } = { finish: () => undefined };
+    const pages = [1, 2, 3].map((n) => ({
+      ...fakePage(n),
+      render: () => {
+        if (n !== 2) {
+          return { promise: Promise.resolve() };
+        }
+        calls += 1;
+        return {
+          promise:
+            calls === 1
+              ? new Promise<void>((resolve) => {
+                  firstPaint.finish = resolve;
+                })
+              : Promise.resolve(),
+        };
+      },
+    }));
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 3,
+        getPage: (n: number) => Promise.resolve(pages[n - 1]),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    const { wrapper } = await openReader();
+    view.show(2, true);
+    await flushPromises();
+    expect(calls).toBe(1);
+
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    await flushPromises();
+    firstPaint.finish();
+    await flushPromises();
+    expect(calls).toBe(2);
+    expect(wrapper.find('[data-testid="pdf-page-2"]').attributes("data-rendered")).toBe("true");
+  });
+
+  it("滚动区比页面高（两页同屏）时，中线过了页界才翻页", async () => {
+    let layout = stackedPages(0);
+    stubRects(() => layout);
+    const { wrapper, scroller } = await openReader();
+    Object.defineProperty(scroller, "clientHeight", { value: 1300, configurable: true });
+    // 第 1 页 0–900、第 2 页 912–1812 都露在 1300px 高的滚动区里；中线 650 在第 1 页。
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(indicator(wrapper)).toBe("1 / 3");
+
+    layout = stackedPages(-300);
+    scroller.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    // 第 2 页的页头早就露出来了，但中线 650 这时才进第 2 页。
+    expect(indicator(wrapper)).toBe("2 / 3");
   });
 });

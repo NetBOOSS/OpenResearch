@@ -1,7 +1,10 @@
 <script setup lang="ts">
 /**
  * 单页渲染组件：按需渲染（IntersectionObserver，视口外不渲染）+ canvas 出图
- * + 可选中文字的 textLayer（T4.5）。scale 变化时重渲染。
+ * + 可选中文字的 textLayer（T4.5）。
+ *
+ * scale 变化时：占位尺寸立刻跟着新比例走；已经出过图的页，旧图是按旧比例画的，不能留——
+ * 在视口里的马上重画，不在视口里的等它滚回来再画。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PageViewport } from "pdfjs-dist";
@@ -29,8 +32,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 首次渲染完成 */
   rendered: [pageNumber: number];
-  /** 进入视口（父组件据此更新当前页码） */
-  visible: [pageNumber: number];
 }>();
 
 const rootEl = ref<HTMLDivElement | null>(null);
@@ -40,6 +41,8 @@ const rendering = ref(false);
 const rendered = ref(false);
 /** 占位尺寸（getPage 后即知，无需渲染）。 */
 const placeholderSize = ref<{ width: number; height: number } | null>(null);
+/** 这页此刻露在滚动区里（IntersectionObserver 最近一次的判定）；没有观察器的环境里当作一直在。 */
+const inView = ref(false);
 
 let observer: IntersectionObserver | null = null;
 let pageRef: RenderablePage | null = null;
@@ -48,14 +51,15 @@ onMounted(() => {
   void prepare();
   if (typeof IntersectionObserver === "undefined") {
     // 测试/老环境兜底：直接渲染。
+    inView.value = true;
     void render();
   } else {
-    // 视口上下各预渲染半屏。
+    // 页面会被滚动区裁剪，rootMargin 伸不出去：这个判定实际就是「露在滚动区里」。
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
+          inView.value = entry.isIntersecting;
           if (entry.isIntersecting) {
-            emit("visible", props.pageNumber);
             void render();
           }
         }
@@ -74,16 +78,29 @@ onBeforeUnmount(() => {
   pageRef?.cleanup();
 });
 
-// 缩放变化：重渲染（若曾经可见过）。
+// 缩放变化：占位尺寸跟着新比例走；已经出过图的页收掉旧图，在视口里的马上重画。
 watch(
   () => props.scale,
   () => {
-    if (rendered.value || pageRef) {
-      rendered.value = false;
+    refreshPlaceholder();
+    if (!rendered.value) {
+      return;
+    }
+    rendered.value = false;
+    if (inView.value) {
       void render();
     }
   },
 );
+
+/** 按当前比例算占位尺寸（页对象还没取到时什么都不做，取到时会算）。 */
+function refreshPlaceholder() {
+  if (!pageRef) {
+    return;
+  }
+  const viewport = pageRef.getViewport({ scale: props.scale });
+  placeholderSize.value = { width: viewport.width, height: viewport.height };
+}
 
 /** 取页对象并算占位尺寸。 */
 async function prepare() {
@@ -92,8 +109,7 @@ async function prepare() {
     return; // 组件已卸载
   }
   pageRef = page;
-  const viewport = page.getViewport({ scale: props.scale });
-  placeholderSize.value = { width: viewport.width, height: viewport.height };
+  refreshPlaceholder();
 }
 
 async function render() {
@@ -102,22 +118,29 @@ async function render() {
     return;
   }
   rendering.value = true;
+  const scale = props.scale;
   try {
     const page = pageRef ?? (await props.getPage(props.pageNumber));
     pageRef = page;
-    const viewport = page.getViewport({ scale: props.scale });
+    const viewport = page.getViewport({ scale });
     placeholderSize.value = { width: viewport.width, height: viewport.height };
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
     canvas.style.width = `${Math.floor(viewport.width)}px`;
     canvas.style.height = `${Math.floor(viewport.height)}px`;
     await page.render({ canvas, viewport }).promise;
-    rendered.value = true;
-    emit("rendered", props.pageNumber);
-    // 文本层（T4.5）：失败只影响选中，不影响出图。
-    await renderTextLayer(page, viewport);
+    // 画的过程中缩放又变了：这张图是按旧比例画的，已经过期，不亮出来。
+    if (scale === props.scale) {
+      rendered.value = true;
+      emit("rendered", props.pageNumber);
+      // 文本层（T4.5）：失败只影响选中，不影响出图。
+      await renderTextLayer(page, viewport);
+    }
   } finally {
     rendering.value = false;
+    if (scale !== props.scale && inView.value && !rendered.value) {
+      void render();
+    }
   }
 }
 
