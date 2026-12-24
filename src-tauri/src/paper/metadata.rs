@@ -103,10 +103,18 @@ fn page_count(doc: &lopdf::Document) -> Option<i64> {
 }
 
 /// 提取首页文本（pdf-extract 输出以 \f 分页，取第一段）。
+///
+/// pdf-extract 对个别排版（如 Type3 字体缺 Widths）会直接 panic，
+/// 捕获后按"识别失败"降级；同时临时静音 panic 输出，避免吓人的
+/// 崩溃消息刷屏（识别失败在这套流程里是正常降级路径）。
 fn first_page_text(pdf_path: &Path) -> String {
-    match pdf_extract::extract_text(pdf_path) {
-        Ok(text) => text.split('\x0C').next().unwrap_or("").to_string(),
-        Err(_) => String::new(),
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let result = std::panic::catch_unwind(|| pdf_extract::extract_text(pdf_path));
+    std::panic::set_hook(prev_hook);
+    match result {
+        Ok(Ok(text)) => text.split('\x0C').next().unwrap_or("").to_string(),
+        _ => String::new(),
     }
 }
 
@@ -209,6 +217,7 @@ fn is_noise_line(line: &str) -> bool {
 }
 
 /// 版权/授权声明里常见、而论文标题里几乎不会出现的词。
+/// "inserted by the editor" 是 Springer 期刊模板的标题占位行。
 const LEGALESE_MARKERS: &[&str] = &[
     "permission",
     "copyright",
@@ -217,6 +226,7 @@ const LEGALESE_MARKERS: &[&str] = &[
     "reproduce the",
     "licensed under",
     "creative commons",
+    "inserted by the editor",
 ];
 
 /// 标题跨行时，上一行以这些介词/连词收尾是强续行信号（带前导空格做整词匹配）。
