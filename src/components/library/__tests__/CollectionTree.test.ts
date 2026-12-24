@@ -26,7 +26,7 @@ vi.mock("../../../api/collections", () => ({
       bucket.push(c);
       childrenOf.set(c.parentId, bucket);
     }
-    const build = (parentId: number | null) =>
+    const build = (parentId: number | null): { id: number; name: string; children: unknown[] }[] =>
       (childrenOf.get(parentId) ?? []).map((n) => ({
         id: n.id,
         name: n.name,
@@ -224,6 +224,6 @@ describe("LibrarySidebar", () => {
 });
 
 // 小工具：取 emitted("select") 的扁平载荷
-function selectes(selects: unknown[] | undefined) {
+function selectes(selects: unknown[][] | undefined) {
   return (selects ?? []).map((args) => args[0]);
 }
