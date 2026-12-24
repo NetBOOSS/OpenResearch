@@ -14,6 +14,8 @@ node_modules
 dist
 dist-ssr
 coverage
+# vitest run artifacts (JSON result files written by test tooling)
+.vitest
 
 # Local env & secrets
 .env
