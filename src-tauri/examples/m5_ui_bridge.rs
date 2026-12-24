@@ -1,18 +1,22 @@
 //! 本地联调桥（验收取证用，不是应用的一部分）。
 //!
-//! 让前端不经 Tauri 也能调到**真正的命令本体**：前端照常 `invoke`，浏览器里的一层垫片把调用
-//! 转成 `POST /invoke {cmd, args}` 发到这里；这里直接调 `commands::run_*`（async 命令的本体），
-//! 同步命令则照 `commands.rs` 里的一行本体去调库函数，流式事件按 Tauri `Channel` 的约定逐条推回。
+//! 让前端不经 Tauri 也能调到**真正的命令本体**：前端照常 `invoke`，仓库根目录的垫片页
+//! `smoke-bridge.html` 把调用转成 `POST /invoke {cmd, args}` 发到这里；这里直接调
+//! `commands::run_*`（async 命令的本体），同步命令则照 `commands.rs` 里的一行本体去调库函数，
+//! 流式事件按 Tauri `Channel` 的约定逐条推回。
 //!
 //! 用途：拿不到可见窗口时（例如会话锁屏——WebView 页面是 hidden，不渲染，定时器被挂起），
 //! 在普通浏览器里把整条界面链路跑一遍：真实的 Rust 逻辑、真实的模型服务、真实的前端。
-//! 不覆盖的只有 Tauri 自己那层 IPC 传输（参数名映射、`Channel` 的原生通道）。
+//! 不覆盖的只有 Tauri 自己那层 IPC 传输（参数名映射、`Channel` 的原生通道、窗口与事件插件）。
 //!
 //! 数据库是临时目录里的一份新库，进程退出即消失——不碰用户的应用数据库。要模拟「退出应用再
 //! 打开」（对话历史、翻译缓存都还在），用第 4 个参数指定一个自己的目录来复用上一次的库；
 //! 别把它指向真实应用的数据目录。
 //!
-//! 用法：`cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名] [数据库目录]`
+//! 用法：
+//! 1. `cd src-tauri && cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名] [数据库目录]`
+//!    （省略端口时是 18002，垫片页里写死的也是它）
+//! 2. `pnpm dev`，在浏览器里打开 `http://localhost:1420/smoke-bridge.html`
 
 use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};

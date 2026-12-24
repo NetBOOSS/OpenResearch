@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>paper_reader bridge</title>
+    <!--
+      本地联调桥的浏览器垫片页（验收取证用，不是应用的一部分），配套 src-tauri/examples/m5_ui_bridge.rs。
+
+      把 @tauri-apps/api 最底层的 __TAURI_INTERNALS__ 换成一层垫片：invoke 转成 POST 发给本机的联调桥，
+      流式事件按 Tauri Channel 的约定 {index, message} / {index, end} 送回。页面其余部分就是正常的应用入口，
+      所以跑的是同一套前端代码、真实的 Rust 命令本体和真实的模型服务，只是不经 Tauri 自己的 IPC 传输
+      （参数名映射、Channel 的原生通道、窗口与事件插件都不经过）。
+
+      用法：
+        1. cd src-tauri && cargo run --example m5_ui_bridge -- 18002 http://127.0.0.1:18000/v1 <模型名>
+        2. pnpm dev，然后在浏览器里打开 http://localhost:1420/smoke-bridge.html
+      前提是开发服务器和联调桥都只监听本机。
+    -->
+    <script>
+      (() => {
+        const BRIDGE = "http://127.0.0.1:18002/invoke";
+        const callbacks = new Map();
+        let nextId = 1;
+
+        // 事件插件在真实应用里由 Tauri 注入；退订事件时 @tauri-apps/api 会用到它。桥里没有事件，装作退订成功。
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+          unregisterListener() {},
+        };
+
+        window.__TAURI_INTERNALS__ = {
+          metadata: {
+            currentWindow: { label: "main" },
+            currentWebview: { label: "main", windowLabel: "main" },
+          },
+          transformCallback(callback, once = false) {
+            const id = nextId++;
+            callbacks.set(
+              id,
+              once
+                ? (raw) => {
+                    callbacks.delete(id);
+                    callback(raw);
+                  }
+                : callback,
+            );
+            return id;
+          },
+          unregisterCallback(id) {
+            callbacks.delete(id);
+          },
+          convertFileSrc: (path) => "http://asset.localhost/" + encodeURIComponent(path),
+          invoke: async (cmd, args = {}) => {
+            // 插件调用（事件监听之类）在桥里不存在：装作成功。
+            if (String(cmd).startsWith("plugin:")) {
+              return nextId++;
+            }
+            const response = await fetch(BRIDGE, {
+              method: "POST",
+              body: JSON.stringify({ cmd, args }),
+            });
+            if (!response.ok || !response.body) {
+              throw new Error("bridge: HTTP " + response.status);
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let final = null;
+            for (;;) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              let cut;
+              while ((cut = buffer.indexOf("\n")) >= 0) {
+                const line = buffer.slice(0, cut);
+                buffer = buffer.slice(cut + 1);
+                if (line === "") continue;
+                const message = JSON.parse(line);
+                if (message.type === "event") {
+                  const callback = callbacks.get(message.channel);
+                  if (callback) {
+                    callback(
+                      message.end
+                        ? { index: message.index, end: true }
+                        : { index: message.index, message: message.message },
+                    );
+                  }
+                } else {
+                  final = message;
+                }
+              }
+            }
+            if (!final) throw new Error("bridge: 没有最终结果");
+            if (final.type === "err") throw final.error;
+            if (final.type === "bytes") return new Uint8Array(final.value).buffer;
+            return final.value;
+          },
+        };
+      })();
+    </script>
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
