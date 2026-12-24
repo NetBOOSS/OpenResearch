@@ -1,7 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import AiPanel from "../AiPanel.vue";
+import { panelOpen } from "../../../ai/store";
+
+enableAutoUnmount(afterEach);
+
+// AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
+beforeEach(() => {
+  panelOpen.value = true;
+});
 
 describe("App 三栏布局壳", () => {
   it("渲染文献库侧栏、阅读区与 AI 栏三个区域", () => {
@@ -31,6 +39,7 @@ describe("App 三栏布局壳", () => {
     await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
+    expect(panelOpen.value).toBe(false);
   });
 
   it("点击展开按钮恢复 AI 栏", async () => {
@@ -39,6 +48,22 @@ describe("App 三栏布局壳", () => {
     await wrapper.find('[data-testid="ai-panel-expand"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(false);
+  });
+
+  it("AI 栏收着的时候别处把它拉开（划选「解释 / 提问」），界面跟着展开", async () => {
+    panelOpen.value = false;
+    const wrapper = mount(App);
+    expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
+
+    panelOpen.value = true;
+    await Promise.resolve();
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+  });
+
+  it("没有打开文献时 AI 栏提示先打开一篇", () => {
+    const wrapper = mount(App);
+    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(false);
   });
 });
 

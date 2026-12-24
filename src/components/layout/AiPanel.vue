@@ -1,19 +1,28 @@
 <script setup lang="ts">
 // 右栏：AI 助手。M4 起提供模型服务设置入口并显示当前使用中的模型；
-// 翻译 / 对话功能在 M5 实现。open 为 false 时收起为一条窄竖栏，点击可再展开。
-import { onMounted, ref } from "vue";
+// M5 起里面是对话面板（会话与正在阅读的文献绑定）。
+// open 为 false 时收起为一条窄竖栏，点击可再展开。
+import { computed, onMounted, ref, watch } from "vue";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
+import type { PaperRecord } from "../../api/library";
+import { clearConversation, openConversation } from "../../ai/store";
+import ChatPanel from "../ai/ChatPanel.vue";
+import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 
 const props = defineProps<{
   /** AI 栏是否展开 */
   open: boolean;
+  /** 正在阅读的文献；null = 显示文献列表，没有可绑定的会话 */
+  paper?: PaperRecord | null;
 }>();
 
 const emit = defineEmits<{
   /** v-model:open 双向绑定 */
   "update:open": [value: boolean];
 }>();
+
+const currentPaper = computed(() => props.paper ?? null);
 
 function toggle() {
   emit("update:open", !props.open);
@@ -36,6 +45,26 @@ async function loadActive() {
 
 /** 设置对话框开关 */
 const settingsOpen = ref(false);
+
+// ---------- 会话（T6.3） ----------
+/** 关掉文献时会话也跟着解绑；换文献由 ChatPanel 重新挂载时处理。 */
+watch(
+  () => currentPaper.value?.id ?? null,
+  (paperId) => {
+    if (paperId === null) {
+      void openConversation(null);
+    }
+  },
+  { immediate: true },
+);
+
+/** 清空会话的二次确认。 */
+const clearConfirmOpen = ref(false);
+
+async function onClearConfirmed() {
+  clearConfirmOpen.value = false;
+  await clearConversation();
+}
 </script>
 
 <template>
@@ -48,6 +77,17 @@ const settingsOpen = ref(false);
     <header class="pane-header">
       <h2>AI 助手</h2>
       <div class="header-actions">
+        <button
+          v-if="currentPaper !== null"
+          type="button"
+          class="pane-toggle clear-button"
+          data-testid="chat-clear"
+          title="清空这篇文献的对话历史"
+          aria-label="清空会话"
+          @click="clearConfirmOpen = true"
+        >
+          清空
+        </button>
         <button
           type="button"
           class="pane-toggle"
@@ -70,7 +110,7 @@ const settingsOpen = ref(false);
         </button>
       </div>
     </header>
-    <div class="pane-body">
+    <div class="pane-body ai-body">
       <div class="model-status" data-testid="active-provider">
         <template v-if="activeProvider !== null">
           <span class="status-label">当前模型</span>
@@ -93,7 +133,11 @@ const settingsOpen = ref(false);
           </button>
         </template>
       </div>
-      <p class="placeholder-hint">翻译 / 对话功能将在后续版本提供</p>
+
+      <ChatPanel v-if="currentPaper !== null" :key="currentPaper.id" :paper-id="currentPaper.id" />
+      <p v-else class="placeholder-hint" data-testid="ai-panel-no-paper">
+        打开一篇文献后，可以就当前页提问；在 PDF 里划选文字，还能翻译、解释、提问。
+      </p>
     </div>
   </aside>
 
@@ -120,6 +164,16 @@ const settingsOpen = ref(false);
     @close="settingsOpen = false"
     @changed="loadActive"
   />
+
+  <ConfirmDialog
+    :open="clearConfirmOpen"
+    title="清空会话"
+    message="将删除这篇文献的全部对话历史，不可恢复。"
+    confirm-text="清空"
+    danger
+    @confirm="onClearConfirmed"
+    @cancel="clearConfirmOpen = false"
+  />
 </template>
 
 <style scoped>
@@ -143,6 +197,18 @@ const settingsOpen = ref(false);
 .header-actions {
   display: flex;
   align-items: center;
+}
+
+.clear-button {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+/* 对话面板要撑满剩余高度、自己内部滚动，所以这里不再整体滚动。 */
+.ai-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .model-status {

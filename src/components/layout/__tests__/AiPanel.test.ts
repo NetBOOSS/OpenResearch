@@ -1,8 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import AiPanel from "../AiPanel.vue";
 import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
 import type { ModelProvider } from "../../../api/providers";
+import type { ChatMessageRecord } from "../../../api/chat";
+import type { PaperRecord } from "../../../api/library";
+import { chat, openConversation } from "../../../ai/store";
+
+enableAutoUnmount(afterEach);
 
 const mocks = vi.hoisted(() => ({
   listModelProviders: vi.fn(),
@@ -10,10 +15,19 @@ const mocks = vi.hoisted(() => ({
   setActiveModelProvider: vi.fn(),
   deleteModelProvider: vi.fn(),
   defaultProviderBaseUrl: vi.fn(),
+  listChatMessages: vi.fn(),
+  clearChat: vi.fn(),
+  streamChat: vi.fn(),
+  streamTranslation: vi.fn(),
 }));
 
 vi.mock("../../../api/providers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/providers")>();
+  return { ...actual, ...mocks };
+});
+
+vi.mock("../../../api/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/chat")>();
   return { ...actual, ...mocks };
 });
 
@@ -36,9 +50,12 @@ async function mountPanel() {
   return wrapper;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   mocks.defaultProviderBaseUrl.mockResolvedValue("https://api.deepseek.com");
+  mocks.clearChat.mockResolvedValue(undefined);
+  // 会话状态是全局单例：每个用例从「没有打开文献」开始。
+  await openConversation(null);
 });
 
 describe("AiPanel 模型状态与设置入口", () => {
@@ -99,5 +116,114 @@ describe("AiPanel 模型状态与设置入口", () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");
+  });
+});
+
+describe("AiPanel 会话（T6.3）", () => {
+  const history = (): ChatMessageRecord[] => [
+    {
+      id: 1,
+      paperId: 7,
+      sessionId: "default",
+      role: "user",
+      content: "这篇文章的贡献是什么？",
+      reasoning: "",
+      createdAt: "2026-12-25 10:00:00",
+    },
+    {
+      id: 2,
+      paperId: 7,
+      sessionId: "default",
+      role: "assistant",
+      content: "贡献有三点。",
+      reasoning: "",
+      createdAt: "2026-12-25 10:00:05",
+    },
+  ];
+
+  const paper = (id: number): PaperRecord => ({
+    id,
+    collectionId: null,
+    title: "Attention Is All You Need",
+    authors: "",
+    year: null,
+    journal: "",
+    remarks: "",
+    filePath: `papers/${id}.pdf`,
+    currentPage: 1,
+    totalPages: null,
+    progressPercent: null,
+    createdAt: "",
+  });
+
+  async function mountWithPaper(id = 7) {
+    mocks.listChatMessages.mockResolvedValue(history());
+    const wrapper = mount(AiPanel, { props: { open: true, paper: paper(id) } });
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("打开文献后显示对话面板并读出这篇文献的历史", async () => {
+    const wrapper = await mountWithPaper(7);
+
+    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(false);
+    expect(mocks.listChatMessages).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="chat-message-user"]').text()).toContain(
+      "这篇文章的贡献是什么？",
+    );
+    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(true);
+  });
+
+  it("换一篇文献，会话跟着换", async () => {
+    const wrapper = await mountWithPaper(7);
+    mocks.listChatMessages.mockResolvedValue([]);
+    await wrapper.setProps({ paper: paper(8) });
+    await flushPromises();
+
+    expect(mocks.listChatMessages).toHaveBeenLastCalledWith(8);
+    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
+    expect(chat.paperId).toBe(8);
+  });
+
+  it("关掉文献后会话解绑，回到「先打开一篇」的提示", async () => {
+    const wrapper = await mountWithPaper(7);
+    await wrapper.setProps({ paper: null });
+    await flushPromises();
+
+    expect(chat.paperId).toBeNull();
+    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(false);
+  });
+
+  it("点「清空」先弹确认；确认后清空这篇文献的会话，取消则什么都不动", async () => {
+    mocks.clearChat.mockResolvedValue(undefined);
+    const wrapper = await mountWithPaper(7);
+
+    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
+    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
+    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false);
+    expect(mocks.clearChat).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
+    await flushPromises();
+    expect(mocks.clearChat).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-empty"]').exists()).toBe(true);
+  });
+
+  it("清空失败时在对话区显示原因", async () => {
+    mocks.clearChat.mockRejectedValue("数据库正忙");
+    const wrapper = await mountWithPaper(7);
+    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="chat-error"]').text()).toContain("清空失败：数据库正忙");
   });
 });

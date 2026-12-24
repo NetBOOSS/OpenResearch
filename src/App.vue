@@ -7,9 +7,7 @@ import ReaderPane from "./components/layout/ReaderPane.vue";
 import AiPanel from "./components/layout/AiPanel.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
-
-/** 右侧 AI 栏展开状态（收起后保留窄竖栏入口） */
-const aiPanelOpen = ref(true);
+import { panelOpen } from "./ai/store";
 
 /** 当前文献列表范围（全部 / 某目录 / 未分组），由左栏目录树驱动 */
 const selectedScope = ref<PaperScope>({ kind: "all" });
@@ -66,7 +64,8 @@ function onTreeChanged() {
         @open="readingPaper = $event"
       />
     </ReaderPane>
-    <AiPanel v-model:open="aiPanelOpen" />
+    <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开 -->
+    <AiPanel v-model:open="panelOpen" :paper="readingPaper" />
   </div>
 </template>
 
