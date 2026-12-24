@@ -1,3 +1,4 @@
+pub mod chat;
 pub mod collection;
 pub mod commands;
 pub mod db;
@@ -6,6 +7,7 @@ pub mod paper;
 pub mod provider;
 pub mod settings;
 pub mod storage;
+pub mod translate;
 
 use std::sync::Mutex;
 
@@ -54,6 +56,13 @@ pub fn run() {
             commands::chat_stream,
             commands::list_models,
             commands::test_model_provider_connection,
+            commands::list_chat_messages,
+            commands::clear_chat,
+            commands::send_chat_message,
+            commands::translate_selection,
+            commands::translate_paper,
+            commands::get_paper_translation,
+            commands::retry_translation_segment,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

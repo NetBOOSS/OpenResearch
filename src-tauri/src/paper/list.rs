@@ -36,6 +36,42 @@ pub struct PaperRecord {
     pub created_at: String,
 }
 
+/// 按 id 取一份文献（不存在返回 None）。
+pub fn get_paper(conn: &Connection, id: i64) -> Result<Option<PaperRecord>, String> {
+    conn.query_row(
+        "SELECT id, collection_id, title, authors, year, journal, remarks, file_path,
+                current_page, total_pages, created_at
+         FROM papers WHERE id = ?1",
+        [id],
+        |row: &rusqlite::Row<'_>| {
+            let current_page: i64 = row.get(8)?;
+            let total_pages: Option<i64> = row.get(9)?;
+            Ok(PaperRecord {
+                id: row.get(0)?,
+                collection_id: row.get(1)?,
+                title: row.get(2)?,
+                authors: row.get(3)?,
+                year: row.get(4)?,
+                journal: row.get(5)?,
+                remarks: row.get(6)?,
+                file_path: row.get(7)?,
+                current_page,
+                total_pages,
+                progress_percent: total_pages
+                    .filter(|total| *total > 0)
+                    .map(|total| (current_page as f64 / total as f64 * 100.0) as i64),
+                created_at: row.get(10)?,
+            })
+        },
+    )
+    .map(Some)
+    .or_else(|e| match e {
+        rusqlite::Error::QueryReturnedNoRows => Ok(None),
+        other => Err(other.to_string()),
+    })
+    .map_err(|e| format!("查询文献失败：{e}"))
+}
+
 /// 按范围列出文献（按添加时间倒序，id 倒序兜底）。
 pub fn list_papers_by_scope(
     conn: &Connection,

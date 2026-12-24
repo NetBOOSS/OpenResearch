@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
+use serde::Serialize;
 use tauri::State;
 use tauri::ipc::Channel;
 
@@ -292,4 +293,318 @@ fn submitted_api_key(
         .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
     crate::provider::effective_api_key(&conn, submitted, provider_id)
         .map_err(crate::llm::LlmError::api)
+}
+
+// ---------- M5：对话与翻译 ----------
+
+/// 会话固定用 default（一期：一篇文献一个会话）。
+const DEFAULT_SESSION: &str = "default";
+
+/// 组装进上下文的历史消息条数上限：再多对回答帮助有限，还拖慢请求。
+const HISTORY_LIMIT: usize = 12;
+
+/// 历史消息（回看用）。
+#[tauri::command]
+pub fn list_chat_messages(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<Vec<crate::chat::ChatMessageRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::list_messages(&conn, paper_id, DEFAULT_SESSION)
+}
+
+/// 清空会话。
+#[tauri::command]
+pub fn clear_chat(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::clear_messages(&conn, paper_id, DEFAULT_SESSION)
+}
+
+/// 发送一条消息并流式回答（T6.3）。
+///
+/// 上下文 = 文献元数据 + 当前页文本（+ 可选全文节选）+ 最近历史。
+/// 回答完成才把 user / assistant 两条写库；流式增量经 `onEvent` 推送。
+#[tauri::command]
+pub async fn send_chat_message(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    user_content: String,
+    page_number: i64,
+    page_text: String,
+    /// 点了「补充全文」时是全文文本；平时为 None。
+    full_text: Option<String>,
+    on_event: Channel<crate::llm::StreamEvent>,
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    let content = user_content.trim().to_string();
+    if content.is_empty() {
+        return Err(crate::llm::LlmError::api("消息内容为空。"));
+    }
+
+    // 同步块：读文献、历史、活动端点（锁不跨 await）。
+    let (system, history, endpoint) = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        let paper = crate::paper::list::get_paper(&conn, paper_id)
+            .map_err(crate::llm::LlmError::api)?
+            .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
+        let context = crate::llm::context::PaperContext {
+            title: paper.title,
+            authors: paper.authors,
+            year: paper.year,
+            journal: paper.journal,
+        };
+        let system = crate::llm::context::build_system_prompt(
+            &context,
+            page_number,
+            &page_text,
+            full_text.as_deref().map(|text| (content.as_str(), text)),
+        );
+        let history = crate::chat::list_messages(&conn, paper_id, DEFAULT_SESSION)
+            .map_err(crate::llm::LlmError::api)?;
+        let endpoint = active_endpoint(&state)?;
+        (system, history, endpoint)
+    };
+
+    let mut messages = Vec::with_capacity(2 + HISTORY_LIMIT);
+    messages.push(crate::llm::ChatMessage::system(system));
+    for record in history.iter().rev().take(HISTORY_LIMIT).rev() {
+        messages.push(crate::llm::ChatMessage::new(&record.role, &record.content));
+    }
+    messages.push(crate::llm::ChatMessage::user(content.clone()));
+
+    let outcome = crate::llm::chat_stream(
+        &endpoint,
+        &messages,
+        &crate::llm::ChatOptions::default(),
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await?;
+
+    // 写库（user 先、assistant 后）；失败不让回答丢失——结果已经返回给前端了。
+    {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        let _ = crate::chat::append_message(&conn, paper_id, DEFAULT_SESSION, "user", &content, "");
+        let _ = crate::chat::append_message(
+            &conn,
+            paper_id,
+            DEFAULT_SESSION,
+            "assistant",
+            &outcome.content,
+            &outcome.reasoning,
+        );
+    }
+    Ok(outcome)
+}
+
+/// 划选翻译（T6.1）：流式译文，不写会话。
+#[tauri::command]
+pub async fn translate_selection(
+    state: State<'_, AppState>,
+    text: String,
+    on_event: Channel<crate::llm::StreamEvent>,
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    let source = text.trim().to_string();
+    if source.is_empty() {
+        return Err(crate::llm::LlmError::api("没有选中文本。"));
+    }
+    let endpoint = active_endpoint(&state)?;
+    let template = crate::llm::prompts::translation();
+    let user = crate::llm::prompts::fill(
+        template.user("selection").unwrap_or_default(),
+        &[("source", source.as_str())],
+    );
+    let messages = [
+        crate::llm::ChatMessage::system(template.system.clone()),
+        crate::llm::ChatMessage::user(user),
+    ];
+    crate::llm::chat_stream(
+        &endpoint,
+        &messages,
+        &crate::llm::ChatOptions::default(),
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+}
+
+/// 整篇翻译进度事件（T6.4）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranslationProgress {
+    pub done: usize,
+    pub total: usize,
+    pub segment_index: i64,
+    pub ok: bool,
+    /// 失败时的简短原因。
+    pub error: Option<String>,
+}
+
+/// 整篇翻译（T6.4）：切分入缓存、并发翻译、逐段推进度。
+///
+/// 全部段落都已缓存且原文未变时，不发起任何请求，直接返回缓存。
+#[tauri::command]
+pub async fn translate_paper(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    full_text: String,
+    on_progress: Channel<TranslationProgress>,
+) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
+    let (jobs, endpoint) = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        let paper = crate::paper::list::get_paper(&conn, paper_id)
+            .map_err(crate::llm::LlmError::api)?
+            .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
+        let _ = paper;
+        let _ = crate::translate::reset_running(&conn, paper_id).map_err(crate::llm::LlmError::api);
+        let segments = crate::llm::segment::split_into_segments(&full_text);
+        let pending = crate::translate::sync_segments(&conn, paper_id, &segments)
+            .map_err(crate::llm::LlmError::api)?;
+        let jobs = pending
+            .iter()
+            .map(|&index| crate::translate::build_job(&segments, index))
+            .collect::<Vec<_>>();
+        let endpoint = active_endpoint(&state)?;
+        (jobs, endpoint)
+    };
+    let total = jobs.len();
+    let concurrency = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        crate::translate::concurrency_from_setting(
+            crate::settings::get_setting(&conn, crate::translate::SETTING_CONCURRENCY)
+                .map_err(crate::llm::LlmError::api)?
+                .as_deref(),
+        )
+    };
+
+    let mut done = 0usize;
+    if total > 0 {
+        let model = endpoint.model.clone();
+        let state_for_progress = state.clone();
+        crate::translate::translate_all(&endpoint, jobs, concurrency, move |outcome| {
+            done += 1;
+            let (ok, error) = match &outcome.translated {
+                Ok(_) => (true, None),
+                Err(e) => (false, Some(e.message.clone())),
+            };
+            if let Ok(conn) = state_for_progress.db.lock() {
+                match outcome.translated.as_deref() {
+                    Ok(translated) => {
+                        let _ = crate::translate::save_translation(
+                            &conn,
+                            paper_id,
+                            outcome.index as i64,
+                            translated,
+                            &model,
+                        );
+                    }
+                    Err(_) => {
+                        let _ = crate::translate::set_status(
+                            &conn,
+                            paper_id,
+                            outcome.index as i64,
+                            "failed",
+                        );
+                    }
+                }
+            }
+            let _ = on_progress.send(TranslationProgress {
+                done,
+                total,
+                segment_index: outcome.index as i64,
+                ok,
+                error,
+            });
+        })
+        .await?;
+    }
+
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+    crate::translate::list_segments(&conn, paper_id).map_err(crate::llm::LlmError::api)
+}
+
+/// 读取整篇翻译的缓存状态（对照视图用；还没有缓存时为空数组）。
+#[tauri::command]
+pub fn get_paper_translation(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<Vec<crate::translate::TranslationSegment>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::translate::list_segments(&conn, paper_id)
+}
+
+/// 单段重译（T6.4：失败段 / 想重译的段）。
+#[tauri::command]
+pub async fn retry_translation_segment(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    segment_index: i64,
+) -> Result<crate::translate::TranslationSegment, crate::llm::LlmError> {
+    let (segments, endpoint) = {
+        let conn = state
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        let stored =
+            crate::translate::list_segments(&conn, paper_id).map_err(crate::llm::LlmError::api)?;
+        if stored.is_empty() {
+            return Err(crate::llm::LlmError::api(
+                "这篇文献还没有翻译缓存，先做整篇翻译。",
+            ));
+        }
+        if segment_index < 0 || segment_index as usize >= stored.len() {
+            return Err(crate::llm::LlmError::api(format!(
+                "段落序号超出范围：{segment_index}"
+            )));
+        }
+        let segments = stored
+            .into_iter()
+            .map(|s| crate::llm::segment::Segment {
+                index: s.segment_index as usize,
+                text: s.source_text,
+            })
+            .collect::<Vec<_>>();
+        let endpoint = active_endpoint(&state)?;
+        (segments, endpoint)
+    };
+
+    crate::translate::translate_one(&endpoint, &segments, segment_index as usize)
+        .await
+        .and_then(|translated| {
+            let conn = state
+                .db
+                .lock()
+                .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+            crate::translate::save_translation(
+                &conn,
+                paper_id,
+                segment_index,
+                &translated,
+                &endpoint.model,
+            )
+            .map_err(crate::llm::LlmError::api)?;
+            crate::translate::list_segments(&conn, paper_id)
+                .map_err(crate::llm::LlmError::api)
+                .and_then(|all| {
+                    all.into_iter()
+                        .find(|s| s.segment_index == segment_index)
+                        .ok_or_else(|| crate::llm::LlmError::api("保存后读取段落失败。"))
+                })
+        })
 }

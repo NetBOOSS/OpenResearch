@@ -7,7 +7,7 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -92,23 +92,35 @@ impl Scripted {
 }
 
 /// 一个监听 127.0.0.1 随机端口的 mock 服务；drop 时停止线程。
+///
+/// 每个连接在独立线程里处理，因此能同时服务并发请求；
+/// [`MockServer::peak_concurrency`] 记录同时在处理的请求数峰值，
+/// 用来验证客户端的并发限制。
 pub struct MockServer {
     /// 形如 `http://127.0.0.1:PORT`。
     pub base_url: String,
     stop: Arc<AtomicBool>,
     requests: Arc<Mutex<Vec<RecordedRequest>>>,
+    #[allow(dead_code)] // 保留在结构体里，测试断言峰值时不会悬空
+    in_flight: Arc<AtomicUsize>,
+    peak: Arc<AtomicUsize>,
 }
 
 impl MockServer {
     /// 每个请求交给 `handler` 决定如何回应。
-    pub fn start(handler: impl Fn(&RecordedRequest) -> Scripted + Send + 'static) -> Self {
+    pub fn start(handler: impl Fn(&RecordedRequest) -> Scripted + Send + Sync + 'static) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind mock server");
         let base_url = format!("http://{}", listener.local_addr().expect("local addr"));
         let stop = Arc::new(AtomicBool::new(false));
         let requests = Arc::new(Mutex::new(Vec::new()));
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let peak = Arc::new(AtomicUsize::new(0));
 
+        let handler = Arc::new(handler);
         let stop_in_thread = Arc::clone(&stop);
         let requests_in_thread = Arc::clone(&requests);
+        let in_flight_in_thread = Arc::clone(&in_flight);
+        let peak_in_thread = Arc::clone(&peak);
         listener
             .set_nonblocking(true)
             .expect("nonblocking listener");
@@ -116,7 +128,15 @@ impl MockServer {
             while !stop_in_thread.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        serve(stream, &handler, &requests_in_thread, &stop_in_thread)
+                        let handler = Arc::clone(&handler);
+                        let stop = Arc::clone(&stop_in_thread);
+                        let requests = Arc::clone(&requests_in_thread);
+                        let in_flight = Arc::clone(&in_flight_in_thread);
+                        let peak = Arc::clone(&peak_in_thread);
+                        // 并发处理：每个连接一个线程，慢响应不再挡住别的请求。
+                        thread::spawn(move || {
+                            serve(stream, handler, requests, stop, in_flight, peak)
+                        });
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(5));
@@ -130,11 +150,18 @@ impl MockServer {
             base_url,
             stop,
             requests,
+            in_flight,
+            peak,
         }
     }
 
     pub fn requests(&self) -> Vec<RecordedRequest> {
         self.requests.lock().expect("requests lock").clone()
+    }
+
+    /// 服务端同时处理过的请求数峰值（验证客户端并发限制用）。
+    pub fn peak_concurrency(&self) -> usize {
+        self.peak.load(Ordering::Relaxed)
     }
 }
 
@@ -146,10 +173,21 @@ impl Drop for MockServer {
 
 fn serve(
     mut stream: TcpStream,
-    handler: &dyn Fn(&RecordedRequest) -> Scripted,
-    requests: &Mutex<Vec<RecordedRequest>>,
-    stop: &AtomicBool,
+    handler: Arc<dyn Fn(&RecordedRequest) -> Scripted + Send + Sync>,
+    requests: Arc<Mutex<Vec<RecordedRequest>>>,
+    stop: Arc<AtomicBool>,
+    in_flight: Arc<AtomicUsize>,
+    peak: Arc<AtomicUsize>,
 ) {
+    let now = in_flight.fetch_add(1, Ordering::Relaxed) + 1;
+    peak.fetch_max(now, Ordering::Relaxed);
+    struct Guard(Arc<AtomicUsize>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+    let _guard = Guard(in_flight);
     // macOS / BSD 上 accept 出来的连接会继承监听 socket 的非阻塞标志（Linux 不会）。
     // 不改回阻塞模式的话，请求数据晚于 accept 到达时 read 会返回 EWOULDBLOCK，
     // 这里就会误判成读失败并关掉连接——表现为客户端偶发「连接在响应完成前中断」。

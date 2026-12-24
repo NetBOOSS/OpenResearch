@@ -7,11 +7,14 @@
 //! 所有请求都从 Rust 发出：Key 不进 WebView，也不受浏览器跨域限制
 //!（所以 Ollama 不需要配置 OLLAMA_ORIGINS）。
 
+pub mod context;
 pub mod error;
+pub mod prompts;
+pub mod segment;
 pub mod sse;
 
 #[cfg(test)]
-mod mock;
+pub(crate) mod mock;
 
 use std::fmt;
 use std::sync::OnceLock;
