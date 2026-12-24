@@ -63,3 +63,25 @@ git log --oneline --all -- api_key.md | wc -l
 3681:+        let expected = format!("Bearer {TEST_KEY}");
 ```
 
+
+## 追加：报告提交的复查
+
+- 时间：2026-12-25 02:54:41 CST
+- 范围：`git log -p 0396b77..32e8f3b`，共 5 个提交（上面的四个代码提交 + 报告提交 32e8f3b，含报告正文、JSON 与文本证据；截图是二进制，补丁里只显示 `Binary files … differ`）
+
+| 模式 | 命中 |
+| --- | --- |
+| `sk-[a-z0-9]{16,}` | 0 |
+| `Bearer [A-Za-z0-9._-]{12,}` | 0 |
+| `Authorization: Bearer` | 1 | 是本文件前面表格里写着该模式名的那一行，后面没有令牌 |
+| `[0-9a-f]{32}\.[A-Za-z0-9]{10,}` | 0 |
+
+自检（同一补丁全文里必然出现的词）：
+
+```
+  api_key\.md  hits: 15
+  smok\*\*\*\*0000  hits: 9
+  model_providers  hits: 18
+```
+
+报告与文本证据在提交前也单独扫过一遍（`sk-` 风格、`Bearer` 后跟长令牌、智谱风格、两个冒烟用的假值全文），全部零命中。
