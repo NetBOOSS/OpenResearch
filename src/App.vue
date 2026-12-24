@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
@@ -8,6 +8,21 @@ import AiPanel from "./components/layout/AiPanel.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import { panelOpen } from "./ai/store";
+import { startModelWarmUp } from "./ai/warm";
+
+/** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
+let stopModelWarmUp: (() => void) | null = null;
+
+// 划选翻译要跟手，而本地模型冷启动要多等 3 s 以上：应用一启动就把它焐热，
+// 赶在打开文献、划选文字之前；之后只要窗口在前台就保温。
+onMounted(() => {
+  stopModelWarmUp = startModelWarmUp();
+});
+
+onBeforeUnmount(() => {
+  stopModelWarmUp?.();
+  stopModelWarmUp = null;
+});
 
 /** 当前文献列表范围（全部 / 某目录 / 未分组），由左栏目录树驱动 */
 const selectedScope = ref<PaperScope>({ kind: "all" });

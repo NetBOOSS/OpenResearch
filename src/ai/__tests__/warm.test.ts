@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe("本地模型预热与保温（T6.1）", () => {
-  it("打开文献就预热一次", () => {
+  it("应用一启动就预热一次", () => {
     startModelWarmUp();
     expect(pings()).toBe(1);
   });
@@ -88,7 +88,7 @@ describe("本地模型预热与保温（T6.1）", () => {
     expect(pings()).toBe(2);
   });
 
-  it("离开阅读器后不再发（定时器清掉、焦点事件也不再理会），并退订", async () => {
+  it("应用卸载后不再发（定时器清掉、焦点事件也不再理会），并退订", async () => {
     const stop = startModelWarmUp();
     await Promise.resolve();
     // 此刻窗口还在前台、保温定时器还在走：停止必须把它清掉。

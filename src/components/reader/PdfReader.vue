@@ -23,7 +23,6 @@ import {
   selection,
   translateSelection,
 } from "../../ai/store";
-import { startModelWarmUp } from "../../ai/warm";
 
 const props = defineProps<{
   paper: PaperRecord;
@@ -43,8 +42,6 @@ const loading = ref(true);
 const errorMessage = ref("");
 const openStart = ref<number | null>(null);
 const perf = ref({ loadMs: 0, parseMs: 0, renderMs: 0 });
-/** 离开阅读器时停掉本地模型的保温（见 ai/warm.ts）。 */
-let stopModelWarmUp: (() => void) | null = null;
 
 const perfSummary = computed(
   () =>
@@ -175,8 +172,6 @@ async function extractFullText(): Promise<string> {
 
 onMounted(() => {
   void open();
-  // 划选翻译要跟手：打开文献时就把本地模型焐热（冷启动要多等 3.5 s 以上），前台期间保温。
-  stopModelWarmUp = startModelWarmUp();
   registerReader({
     currentPage: () => currentPageNumber.value,
     pageText: pageTextOf,
@@ -195,8 +190,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   resizeObserver?.disconnect();
-  stopModelWarmUp?.();
-  stopModelWarmUp = null;
   registerReader(null);
   // 冲刷未保存的阅读进度（不等结果）。
   void flushProgress();
