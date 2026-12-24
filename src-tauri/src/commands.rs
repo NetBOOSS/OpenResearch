@@ -771,6 +771,45 @@ pub async fn run_retry_translation_segment(
     })
 }
 
+/// 某篇文献的全部备注（按页、创建顺序）。
+#[tauri::command]
+pub fn list_notes(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<Vec<crate::note::NoteRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::note::list(&conn, paper_id)
+}
+
+/// 在页面上插入一条备注（位置是相对页面宽高的比例，缩放不错位）。
+#[tauri::command]
+pub fn create_note(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    input: crate::note::NoteInput,
+) -> Result<crate::note::NoteRecord, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::note::create(&conn, paper_id, &input)
+}
+
+/// 编辑一条备注：文本、颜色或位置，只改给出的字段。
+#[tauri::command]
+pub fn update_note(
+    state: State<'_, AppState>,
+    id: i64,
+    input: crate::note::NoteUpdateInput,
+) -> Result<crate::note::NoteRecord, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::note::update(&conn, id, &input)
+}
+
+/// 删除一条备注。
+#[tauri::command]
+pub fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::note::remove(&conn, id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

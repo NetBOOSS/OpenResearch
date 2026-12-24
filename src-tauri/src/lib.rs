@@ -3,6 +3,7 @@ pub mod collection;
 pub mod commands;
 pub mod db;
 pub mod llm;
+pub mod note;
 pub mod paper;
 pub mod provider;
 pub mod settings;
@@ -67,7 +68,11 @@ pub fn run() {
             commands::create_collection,
             commands::rename_collection,
             commands::delete_collection_preview,
-            commands::delete_collection
+            commands::delete_collection,
+            commands::list_notes,
+            commands::create_note,
+            commands::update_note,
+            commands::delete_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
