@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 单页渲染组件：canvas 出图 + 文本层挂载点（T4.5 接入 textLayer）。
- * scale 变化时重渲染。
+ * 单页渲染组件：按需渲染（IntersectionObserver，视口外不渲染）+ canvas 出图
+ * + 文本层挂载点（T4.5 接入 textLayer）。scale 变化时重渲染。
  */
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PageViewport } from "pdfjs-dist";
 
 /** PdfPage 组件依赖的页对象结构（PDFPageProxy 的结构子集，便于测试 mock）。 */
@@ -15,29 +15,81 @@ export interface RenderablePage {
 }
 
 const props = defineProps<{
-  page: RenderablePage;
+  /** 按需取页对象（连续模式下全部页只有进入视口才会真正 getPage+渲染）。 */
+  getPage: (pageNumber: number) => Promise<RenderablePage>;
+  pageNumber: number;
   scale: number;
 }>();
 
 const emit = defineEmits<{
-  /** 首次渲染完成（性能打点用） */
+  /** 首次渲染完成 */
   rendered: [pageNumber: number];
+  /** 进入视口（父组件据此更新当前页码） */
+  visible: [pageNumber: number];
 }>();
 
+const rootEl = ref<HTMLDivElement | null>(null);
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const rendering = ref(false);
+/** 是否已渲染出图（未渲染时显示占位尺寸）。 */
+const rendered = ref(false);
+/** 占位尺寸（getPage 后即知，无需渲染）。 */
+const placeholderSize = ref<{ width: number; height: number } | null>(null);
 
-onMounted(() => void render());
+let observer: IntersectionObserver | null = null;
+let pageRef: RenderablePage | null = null;
 
+onMounted(() => {
+  void prepare();
+  if (typeof IntersectionObserver === "undefined") {
+    // 测试/老环境兜底：直接渲染。
+    void render();
+  } else {
+    // 视口上下各预渲染半屏。
+    observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            emit("visible", props.pageNumber);
+            void render();
+          }
+        }
+      },
+      { rootMargin: "50% 0px 50% 0px" },
+    );
+    if (rootEl.value) {
+      observer.observe(rootEl.value);
+    }
+  }
+});
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  observer = null;
+  pageRef?.cleanup();
+});
+
+// 缩放变化：重渲染（若曾经可见过）。
 watch(
   () => props.scale,
-  () => void render(),
+  () => {
+    if (rendered.value || pageRef) {
+      rendered.value = false;
+      void render();
+    }
+  },
 );
 
-onUnmounted(() => {
-  // 释放该页缓存的对象（共享字体等由文档级管理，不受影响）。
-  props.page.cleanup();
-});
+/** 取页对象并算占位尺寸。 */
+async function prepare() {
+  const page = await props.getPage(props.pageNumber);
+  if (!rootEl.value) {
+    return; // 组件已卸载
+  }
+  pageRef = page;
+  const viewport = page.getViewport({ scale: props.scale });
+  placeholderSize.value = { width: viewport.width, height: viewport.height };
+}
 
 async function render() {
   const canvas = canvasEl.value;
@@ -46,15 +98,17 @@ async function render() {
   }
   rendering.value = true;
   try {
-    const viewport = props.page.getViewport({ scale: props.scale });
+    const page = pageRef ?? (await props.getPage(props.pageNumber));
+    pageRef = page;
+    const viewport = page.getViewport({ scale: props.scale });
+    placeholderSize.value = { width: viewport.width, height: viewport.height };
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
     canvas.style.width = `${Math.floor(viewport.width)}px`;
     canvas.style.height = `${Math.floor(viewport.height)}px`;
-    await props.page.render({ canvas, viewport }).promise;
-    if (props.page.pageNumber === 1) {
-      emit("rendered", 1);
-    }
+    await page.render({ canvas, viewport }).promise;
+    rendered.value = true;
+    emit("rendered", props.pageNumber);
   } finally {
     rendering.value = false;
   }
@@ -62,8 +116,22 @@ async function render() {
 </script>
 
 <template>
-  <div class="pdf-page" :data-testid="`pdf-page-${page.pageNumber}`">
-    <canvas ref="canvasEl" class="page-canvas"></canvas>
+  <div
+    ref="rootEl"
+    class="pdf-page"
+    :data-testid="`pdf-page-${pageNumber}`"
+    :data-rendered="rendered"
+  >
+    <div
+      class="page-placeholder"
+      :style="{
+        width: placeholderSize ? `${Math.floor(placeholderSize.width)}px` : '600px',
+        height: placeholderSize ? `${Math.floor(placeholderSize.height)}px` : '800px',
+      }"
+    >
+      <canvas v-show="rendered" ref="canvasEl" class="page-canvas"></canvas>
+      <span v-if="!rendered" class="placeholder-label">{{ pageNumber }}</span>
+    </div>
     <!-- T4.5：文本选择层挂载点 -->
     <div class="text-layer-mount"></div>
   </div>
@@ -73,12 +141,27 @@ async function render() {
 .pdf-page {
   position: relative;
   margin: 0 auto 12px;
+}
+
+.page-placeholder {
+  position: relative;
+  margin: 0 auto;
   background: #fff;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
 }
 
 .page-canvas {
   display: block;
+}
+
+.placeholder-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bbb;
+  font-size: 28px;
 }
 
 .text-layer-mount {

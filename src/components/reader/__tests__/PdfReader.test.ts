@@ -123,3 +123,85 @@ describe("PdfReader T4.1", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
+  it("连续模式渲染全部页占位，进入单页模式只渲染当前页", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="pdf-page-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="pdf-page-3"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="pdf-page-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="pdf-page-2"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="pdf-page-3"]').exists()).toBe(false);
+  });
+
+  it("快捷键 → 翻页、← 回翻、钳制到边界", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+  });
+
+  it("＋/− 调整缩放并显示百分比，适宽切换", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    // jsdom 无 ResizeObserver，适宽计算退回手动倍率（默认 1.2 = 120%）。
+    expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("120%");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "+" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("140%");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "-" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("120%");
+
+    // 手动缩放后适宽自动关闭。
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("active");
+
+    await wrapper.find('[data-testid="fit-width"]').trigger("click");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("active");
+  });
+
+  it("页码输入框跳转", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="page-input"]').setValue("3");
+    await wrapper.find(".page-jump").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+
+    // 越界输入被钳制。
+    await wrapper.find('[data-testid="page-input"]').setValue("99");
+    await wrapper.find(".page-jump").trigger("submit");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+  });
+
+  it("输入框聚焦时快捷键不劫持", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="page-input"]').setValue("2");
+    const input = wrapper.find('[data-testid="page-input"]').element as HTMLInputElement;
+    Object.defineProperty(input, "tagName", { value: "INPUT" });
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
+  });
+});

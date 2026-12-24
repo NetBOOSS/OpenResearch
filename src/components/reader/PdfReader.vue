@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * PDF 阅读器（T4.1：加载与首页出图；后续任务补齐翻页/缩放/书签/进度/文本选择）。
+ * PDF 阅读器容器。
+ * T4.1 加载与出图；T4.2 连续滚动/单页双模式、缩放与适宽、页码跳转、
+ * ←/→/+/− 快捷键、按需渲染（视口外页面只占位不出图）。
  *
- * 性能打点：字节加载 / 文档解析 / 首页渲染 三段耗时写入隐藏 DOM，
- * 供验收实测读取（data-testid="perf-timing"）。
+ * 性能打点：字节加载 / 文档解析 / 首页渲染 耗时写入隐藏 DOM（perf-timing）。
  */
-import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
-import PdfPage from "./PdfPage.vue";
-import type { PdfDocument, PdfPage as PdfPageProxy } from "../../reader/pdfjs";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import PdfPage, { type RenderablePage } from "./PdfPage.vue";
+import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import type { PaperRecord } from "../../api/library";
+
 const props = defineProps<{
   paper: PaperRecord;
   /** dev/性能实测通道：直接从 URL 取字节（绕过 Tauri IPC），仅浏览器调试用 */
@@ -20,19 +22,13 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+// ---------- 加载 ----------
 // pdf.js 对象必须 shallowRef：深度 reactive 代理会破坏其内部私有字段。
 const pdfDoc = shallowRef<PdfDocument | null>(null);
 let pdfDestroy: (() => Promise<void>) | null = null;
-const currentPageObj = shallowRef<PdfPageProxy | null>(null);
 const loading = ref(true);
 const errorMessage = ref("");
-/** open() 的起点（首页渲染完成时结算 renderMs）。 */
 const openStart = ref<number | null>(null);
-
-/** 页码（1 起；打开时恢复上次阅读位置，超界钳制）。 */
-const currentPageNumber = ref(1);
-
-/** 性能打点（毫秒）。 */
 const perf = ref({ loadMs: 0, parseMs: 0, renderMs: 0 });
 
 const perfSummary = computed(
@@ -42,9 +38,71 @@ const perfSummary = computed(
     }ms`,
 );
 
-onMounted(() => void open());
+/** 页对象缓存（getPage 很轻，但避免重复解析）。 */
+const pageCache = new Map<number, RenderablePage>();
 
-onUnmounted(() => {
+async function getPage(pageNumber: number): Promise<RenderablePage> {
+  const cached = pageCache.get(pageNumber);
+  if (cached) {
+    return cached;
+  }
+  const doc = pdfDoc.value;
+  if (!doc) {
+    throw new Error("文档未加载");
+  }
+  const page = (await doc.getPage(pageNumber)) as unknown as RenderablePage;
+  pageCache.set(pageNumber, page);
+  return page;
+}
+
+// ---------- 视图状态 ----------
+/** 阅读模式：连续滚动 / 单页。 */
+const mode = ref<"continuous" | "single">("continuous");
+/** 手动缩放倍率。 */
+const manualScale = ref(1.2);
+/** 适宽模式（默认开；手动缩放后自动关闭）。 */
+const fitWidth = ref(true);
+/** 滚动容器内容宽（适宽计算用，随窗口缩放更新）。 */
+const containerWidth = ref(0);
+/** 基础页宽（第一页 scale=1 时的宽度）。 */
+const basePageWidth = ref<number | null>(null);
+/** 页码（1 起；打开时恢复上次阅读位置，超界钳制）。 */
+const currentPageNumber = ref(1);
+/** 页码跳转输入框。 */
+const pageNumberInput = ref("");
+
+const scrollEl = ref<HTMLElement | null>(null);
+
+/** 实际渲染缩放：适宽 = 容器宽 / 基础页宽，否则手动倍率。 */
+const effectiveScale = computed(() => {
+  if (fitWidth.value && basePageWidth.value && containerWidth.value > 0) {
+    return Math.max((containerWidth.value - 32) / basePageWidth.value, 0.3);
+  }
+  return manualScale.value;
+});
+
+const zoomPercent = computed(() => `${Math.round(effectiveScale.value * 100)}%`);
+
+const pageCount = computed(() => pdfDoc.value?.numPages ?? 0);
+
+// ---------- 生命周期 ----------
+let resizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  void open();
+  window.addEventListener("keydown", onKeydown);
+  if (typeof ResizeObserver !== "undefined" && scrollEl.value) {
+    resizeObserver = new ResizeObserver(() => {
+      containerWidth.value = scrollEl.value?.clientWidth ?? 0;
+    });
+    resizeObserver.observe(scrollEl.value);
+    containerWidth.value = scrollEl.value.clientWidth;
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeydown);
+  resizeObserver?.disconnect();
   void pdfDestroy?.();
 });
 
@@ -67,15 +125,64 @@ async function open() {
     perf.value.parseMs = Math.round(t2 - t1);
     pdfDoc.value = loaded.doc;
     pdfDestroy = loaded.destroy;
-    const doc = loaded.doc;
 
-    const restored = Math.min(Math.max(props.paper.currentPage || 1, 1), Math.max(doc.numPages, 1));
+    const restored = Math.min(
+      Math.max(props.paper.currentPage || 1, 1),
+      Math.max(loaded.doc.numPages, 1),
+    );
     currentPageNumber.value = restored;
-    currentPageObj.value = await doc.getPage(restored);
+    basePageWidth.value = loaded.doc ? (await getPage(1)).getViewport({ scale: 1 }).width : null;
     loading.value = false;
+    // 恢复到上次的页（连续模式下滚动过去）。
+    if (restored > 1) {
+      requestAnimationFrame(() => scrollToPage(restored, false));
+    }
   } catch (e) {
     errorMessage.value = `PDF 加载失败：${String(e)}`;
     loading.value = false;
+  }
+}
+
+// ---------- 翻页 / 跳页 ----------
+function clampPage(n: number): number {
+  return Math.min(Math.max(n, 1), Math.max(pageCount.value, 1));
+}
+
+function goToPage(n: number) {
+  const target = clampPage(n);
+  currentPageNumber.value = target;
+  if (mode.value === "continuous") {
+    scrollToPage(target, true);
+  }
+}
+
+function scrollToPage(n: number, smooth: boolean) {
+  const el = scrollEl.value?.querySelector(`[data-testid="pdf-page-${n}"]`);
+  el?.scrollIntoView?.({ block: "start", behavior: smooth ? "smooth" : "auto" });
+}
+
+function prevPage() {
+  goToPage(currentPageNumber.value - 1);
+}
+
+function nextPage() {
+  goToPage(currentPageNumber.value + 1);
+}
+
+function submitPageNumber() {
+  // type="number" 的 v-model 会给 number（空时为空字符串），统一按字符串处理。
+  const raw = String(pageNumberInput.value ?? "").trim();
+  const n = Number(raw);
+  if (raw !== "" && Number.isInteger(n) && n >= 1) {
+    goToPage(n);
+  }
+  pageNumberInput.value = "";
+}
+
+/** PdfPage 进入视口：更新当前页码（连续模式）。 */
+function onPageVisible(pageNumber: number) {
+  if (mode.value === "continuous") {
+    currentPageNumber.value = pageNumber;
   }
 }
 
@@ -85,6 +192,62 @@ function onRendered() {
     perf.value.renderMs = Math.round(performance.now() - openStart.value);
   }
 }
+
+// ---------- 缩放 ----------
+function setManualScale(scale: number) {
+  fitWidth.value = false;
+  manualScale.value = Math.min(Math.max(scale, 0.5), 3);
+}
+
+function zoomIn() {
+  setManualScale(effectiveScale.value + 0.2);
+}
+
+function zoomOut() {
+  setManualScale(effectiveScale.value - 0.2);
+}
+
+function toggleFitWidth() {
+  fitWidth.value = !fitWidth.value;
+}
+
+function switchMode() {
+  mode.value = mode.value === "continuous" ? "single" : "continuous";
+  if (mode.value === "continuous") {
+    // 回到当前页。
+    requestAnimationFrame(() => scrollToPage(currentPageNumber.value, false));
+  }
+}
+
+// ---------- 快捷键 ----------
+function onKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+    return;
+  }
+  switch (event.key) {
+    case "ArrowLeft":
+      prevPage();
+      break;
+    case "ArrowRight":
+      nextPage();
+      break;
+    case "+":
+    case "=":
+      zoomIn();
+      break;
+    case "-":
+      zoomOut();
+      break;
+    default:
+      break;
+  }
+}
+
+// 单页模式下页码变化时保持 key 更新（PdfPage 以 pageNumber 为 key 重挂载）。
+watch(currentPageNumber, () => {
+  pageNumberInput.value = "";
+});
 </script>
 
 <template>
@@ -96,21 +259,115 @@ function onRendered() {
       <span class="reader-title">
         {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
       </span>
-      <span class="page-indicator" data-testid="page-indicator">
-        {{ currentPageNumber }} / {{ pdfDoc?.numPages ?? "…" }}
-      </span>
+
+      <button
+        type="button"
+        class="tool-btn"
+        data-testid="mode-toggle"
+        :title="mode === 'continuous' ? '切换到单页模式' : '切换到连续滚动'"
+        @click="switchMode"
+      >
+        {{ mode === "continuous" ? "连续滚动" : "单页" }}
+      </button>
+
+      <div class="zoom-group">
+        <button
+          type="button"
+          class="tool-btn"
+          data-testid="zoom-out"
+          title="缩小（−）"
+          @click="zoomOut"
+        >
+          −
+        </button>
+        <span class="zoom-indicator" data-testid="zoom-indicator">{{ zoomPercent }}</span>
+        <button
+          type="button"
+          class="tool-btn"
+          data-testid="zoom-in"
+          title="放大（+）"
+          @click="zoomIn"
+        >
+          ＋
+        </button>
+        <button
+          type="button"
+          class="tool-btn"
+          :class="{ active: fitWidth }"
+          data-testid="fit-width"
+          title="适宽"
+          @click="toggleFitWidth"
+        >
+          适宽
+        </button>
+      </div>
+
+      <div class="page-group">
+        <button
+          type="button"
+          class="tool-btn"
+          data-testid="prev-page"
+          title="上一页（←）"
+          @click="prevPage"
+        >
+          ‹
+        </button>
+        <form class="page-jump" @submit.prevent="submitPageNumber">
+          <input
+            v-model="pageNumberInput"
+            type="number"
+            min="1"
+            :max="pageCount"
+            class="page-input"
+            data-testid="page-input"
+            :placeholder="String(currentPageNumber)"
+          />
+          <span class="page-indicator" data-testid="page-indicator">
+            {{ currentPageNumber }} / {{ pageCount || "…" }}
+          </span>
+        </form>
+        <button
+          type="button"
+          class="tool-btn"
+          data-testid="next-page"
+          title="下一页（→）"
+          @click="nextPage"
+        >
+          ›
+        </button>
+      </div>
     </header>
 
     <div v-if="loading" class="reader-state" data-testid="reader-loading">加载中…</div>
     <div v-else-if="errorMessage !== ''" class="reader-state error" data-testid="reader-error">
       {{ errorMessage }}
     </div>
-    <div v-else class="reader-scroll" data-testid="reader-scroll">
+
+    <!-- 连续滚动：全部页占位，按需渲染 -->
+    <div
+      v-else-if="mode === 'continuous'"
+      ref="scrollEl"
+      class="reader-scroll"
+      data-testid="reader-scroll"
+    >
       <PdfPage
-        v-if="currentPageObj"
-        :key="currentPageObj.pageNumber"
-        :page="currentPageObj"
-        :scale="1.2"
+        v-for="n in pageCount"
+        :key="n"
+        :get-page="getPage"
+        :page-number="n"
+        :scale="effectiveScale"
+        @visible="onPageVisible"
+        @rendered="onRendered"
+      />
+    </div>
+
+    <!-- 单页模式：只渲染当前页 -->
+    <div v-else class="reader-scroll single" data-testid="reader-scroll">
+      <PdfPage
+        :key="currentPageNumber"
+        :get-page="getPage"
+        :page-number="currentPageNumber"
+        :scale="effectiveScale"
         @rendered="onRendered"
       />
     </div>
@@ -133,11 +390,12 @@ function onRendered() {
 .reader-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
+  gap: 10px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--color-border);
   background-color: var(--color-surface);
   flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
 .back-btn {
@@ -159,6 +417,58 @@ function onRendered() {
   white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
+}
+
+.tool-btn {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tool-btn:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.tool-btn.active {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.zoom-group,
+.page-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zoom-indicator {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.page-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-input {
+  width: 52px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  text-align: center;
 }
 
 .page-indicator {
@@ -185,6 +495,12 @@ function onRendered() {
   overflow: auto;
   padding: 16px 0;
   background-color: color-mix(in srgb, #808080 14%, var(--color-bg));
+}
+
+.reader-scroll.single {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .perf-timing {
