@@ -46,14 +46,36 @@ type SortKey = "title" | "authors" | "year" | "progress" | "createdAt" | null;
 
 const hasPapers = computed(() => papers.value.length > 0);
 
-/** 排序后的列表（Array.prototype.sort 是稳定排序，同键保持原相对顺序）。 */
+/** 检索框：标题/作者/年份模糊匹配（大小写不敏感），清空恢复全量。 */
+const searchQuery = ref("");
+
+const filteredPapers = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  if (query === "") {
+    return papers.value;
+  }
+  return papers.value.filter(
+    (p) =>
+      p.title.toLowerCase().includes(query) ||
+      p.authors.toLowerCase().includes(query) ||
+      (p.year !== null && String(p.year).includes(query)),
+  );
+});
+
+/** 是否有检索词（控制匹配数与无匹配提示的显示）。 */
+const isSearching = computed(() => searchQuery.value.trim() !== "");
+
+/** 过滤后无结果（但库里有文献）。 */
+const noMatch = computed(() => hasPapers.value && filteredPapers.value.length === 0);
+
+/** 排序后的列表（先过滤后排序；Array.prototype.sort 是稳定排序，同键保持原相对顺序）。 */
 const sortedPapers = computed(() => {
   if (sortKey.value === null) {
-    return papers.value;
+    return filteredPapers.value;
   }
   const key = sortKey.value;
   const dir = sortDir.value === "asc" ? 1 : -1;
-  return [...papers.value].sort((a, b) => {
+  return [...filteredPapers.value].sort((a, b) => {
     const va = sortValue(a, key);
     const vb = sortValue(b, key);
     if (va === vb) {
@@ -240,6 +262,18 @@ function onRowDragStart(paperId: number, event: DragEvent) {
         {{ busy ? "导入中…" : "导入 PDF" }}
       </button>
       <span class="import-hint">或把 PDF 拖进窗口</span>
+      <div class="search-box">
+        <input
+          v-model="searchQuery"
+          type="search"
+          class="search-input"
+          data-testid="search-input"
+          placeholder="检索：标题 / 作者 / 年份"
+        />
+        <span v-if="isSearching" class="search-count" data-testid="search-count">
+          {{ filteredPapers.length }} / {{ papers.length }} 篇
+        </span>
+      </div>
     </header>
 
     <div v-if="notices.length > 0" class="notices" data-testid="import-notices">
@@ -258,7 +292,11 @@ function onRowDragStart(paperId: number, event: DragEvent) {
       <p>还没有文献。点击「导入 PDF」或直接把文件拖进窗口。</p>
     </div>
 
-    <table v-else class="paper-table" data-testid="paper-table">
+    <div v-else-if="noMatch" class="empty-state" data-testid="no-match">
+      <p>没有匹配「{{ searchQuery.trim() }}」的文献。</p>
+    </div>
+
+    <table v-else-if="!noMatch" class="paper-table" data-testid="paper-table">
       <thead>
         <tr>
           <th class="sortable" data-testid="sort-title" @click="toggleSort('title')">
@@ -380,6 +418,34 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 .import-hint {
   color: var(--color-text-secondary);
   font-size: 12px;
+}
+
+.search-box {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-input {
+  width: 220px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+}
+
+.search-input:focus {
+  outline: 1px solid var(--color-accent);
+}
+
+.search-count {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .notices {

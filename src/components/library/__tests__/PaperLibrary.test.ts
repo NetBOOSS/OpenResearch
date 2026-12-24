@@ -264,3 +264,66 @@ describe("PaperLibrary T3.3：行拖拽", () => {
     expect(carry["application/x-paper-id"]).toBe("7");
   });
 });
+
+describe("PaperLibrary T3.4：检索框", () => {
+  const fixtures = () => [
+    paper({ id: 1, title: "Attention Is All You Need", authors: "Vaswani et al.", year: 2017 }),
+    paper({
+      id: 2,
+      title: "Deep Residual Learning for Image Recognition",
+      authors: "Kaiming He",
+      year: 2015,
+    }),
+    paper({ id: 3, title: "知识图谱综述", authors: "张三", year: 2023 }),
+    paper({ id: 4, title: "", authors: "", year: null }),
+  ];
+
+  async function mounted() {
+    mocks.listPapers.mockResolvedValue(fixtures());
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("按标题关键词即时过滤（大小写不敏感）并显示匹配数", async () => {
+    const wrapper = await mounted();
+    await wrapper.find('[data-testid="search-input"]').setValue("ATTENTION");
+    expect(wrapper.find('[data-testid="paper-row-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-row-2"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="search-count"]').text()).toContain("1 / 4");
+  });
+
+  it("按作者与年份过滤", async () => {
+    const wrapper = await mounted();
+    await wrapper.find('[data-testid="search-input"]').setValue("kaiming");
+    expect(wrapper.find('[data-testid="paper-row-2"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-row-1"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("2023");
+    expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-row-1"]').exists()).toBe(false);
+  });
+
+  it("无匹配时显示提示；清空恢复全量并隐藏计数", async () => {
+    const wrapper = await mounted();
+    await wrapper.find('[data-testid="search-input"]').setValue("不存在的关键词");
+    expect(wrapper.find('[data-testid="no-match"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-table"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("");
+    expect(wrapper.find('[data-testid="no-match"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="search-count"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-testid^="paper-row-"]').length).toBe(4);
+  });
+
+  it("检索与排序叠加", async () => {
+    const wrapper = await mounted();
+    await wrapper.find('[data-testid="search-input"]').setValue("e");
+    await wrapper.find('[data-testid="sort-year"]').trigger("click");
+    const rows = wrapper.findAll('[data-testid^="paper-row-"]');
+    // 匹配 "e" 的：Attention(2017)、Deep Residual(2015)；按年份升序 2015 在前。
+    expect(rows.length).toBe(2);
+    const first = rows[0].text();
+    expect(first).toContain("2015");
+  });
+});
