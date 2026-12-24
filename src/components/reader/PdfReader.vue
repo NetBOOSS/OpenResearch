@@ -8,6 +8,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
+import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import type { PaperRecord } from "../../api/library";
@@ -131,7 +132,9 @@ async function open() {
       Math.max(loaded.doc.numPages, 1),
     );
     currentPageNumber.value = restored;
-    basePageWidth.value = loaded.doc ? (await getPage(1)).getViewport({ scale: 1 }).width : null;
+    basePageWidth.value = (await getPage(1)).getViewport({ scale: 1 }).width;
+    // 解析书签（T4.3）：无 outline 时入口直接不显示。
+    outlineItems.value = await resolveOutline(loaded.doc);
     loading.value = false;
     // 恢复到上次的页（连续模式下滚动过去）。
     if (restored > 1) {
@@ -141,6 +144,61 @@ async function open() {
     errorMessage.value = `PDF 加载失败：${String(e)}`;
     loading.value = false;
   }
+}
+
+// ---------- 书签（outline，T4.3） ----------
+/** 解析后的书签树；空数组 = 无书签（入口隐藏）。 */
+const outlineItems = shallowRef<OutlineNavItem[]>([]);
+/** 书签侧栏开关。 */
+const outlineOpen = ref(false);
+
+/** pdf.js outline 原始条目（结构子集）。 */
+interface RawOutlineItem {
+  title: string | null;
+  dest: unknown;
+  items?: RawOutlineItem[];
+}
+
+async function resolveOutline(doc: PdfDocument): Promise<OutlineNavItem[]> {
+  let raw: RawOutlineItem[] | null = null;
+  try {
+    raw = (await doc.getOutline()) as unknown as RawOutlineItem[] | null;
+  } catch {
+    raw = null;
+  }
+  if (!raw || raw.length === 0) {
+    return [];
+  }
+  const convert = async (items: RawOutlineItem[]): Promise<OutlineNavItem[]> =>
+    Promise.all(
+      items.map(async (item) => ({
+        title: (item.title ?? "").trim() || "（无标题）",
+        pageNumber: await resolveDest(item.dest, doc),
+        children: item.items ? await convert(item.items) : [],
+      })),
+    );
+  return convert(raw);
+}
+
+/** dest（命名目标或 [pageRef, ...] 数组）→ 页码；解析失败返回 null。 */
+async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | null> {
+  try {
+    let target = dest;
+    if (typeof target === "string") {
+      target = await doc.getDestination(target);
+    }
+    if (Array.isArray(target) && target[0] !== undefined && target[0] !== null) {
+      const pageIndex = await doc.getPageIndex(target[0] as never);
+      return pageIndex + 1;
+    }
+  } catch {
+    // 单条书签解析失败不影响整棵树。
+  }
+  return null;
+}
+
+function toggleOutline() {
+  outlineOpen.value = !outlineOpen.value;
 }
 
 // ---------- 翻页 / 跳页 ----------
@@ -261,6 +319,18 @@ watch(currentPageNumber, () => {
       </span>
 
       <button
+        v-if="outlineItems.length > 0"
+        type="button"
+        class="tool-btn"
+        :class="{ active: outlineOpen }"
+        data-testid="outline-toggle"
+        title="书签导航"
+        @click="toggleOutline"
+      >
+        书签
+      </button>
+
+      <button
         type="button"
         class="tool-btn"
         data-testid="mode-toggle"
@@ -343,33 +413,55 @@ watch(currentPageNumber, () => {
       {{ errorMessage }}
     </div>
 
-    <!-- 连续滚动：全部页占位，按需渲染 -->
-    <div
-      v-else-if="mode === 'continuous'"
-      ref="scrollEl"
-      class="reader-scroll"
-      data-testid="reader-scroll"
-    >
-      <PdfPage
-        v-for="n in pageCount"
-        :key="n"
-        :get-page="getPage"
-        :page-number="n"
-        :scale="effectiveScale"
-        @visible="onPageVisible"
-        @rendered="onRendered"
-      />
-    </div>
+    <div v-else class="reader-body">
+      <!-- 书签侧栏（无书签时整个入口不渲染） -->
+      <aside
+        v-if="outlineOpen && outlineItems.length > 0"
+        class="outline-panel"
+        data-testid="outline-panel"
+      >
+        <h3>书签</h3>
+        <ul class="outline-root">
+          <OutlineNode
+            v-for="(item, i) in outlineItems"
+            :key="i"
+            :item="item"
+            :depth="0"
+            @navigate="goToPage"
+          />
+        </ul>
+      </aside>
 
-    <!-- 单页模式：只渲染当前页 -->
-    <div v-else class="reader-scroll single" data-testid="reader-scroll">
-      <PdfPage
-        :key="currentPageNumber"
-        :get-page="getPage"
-        :page-number="currentPageNumber"
-        :scale="effectiveScale"
-        @rendered="onRendered"
-      />
+      <!-- 连续滚动：全部页占位，按需渲染 -->
+      <div
+        ref="scrollEl"
+        class="reader-scroll"
+        :class="{ single: mode === 'single' }"
+        data-testid="reader-scroll"
+      >
+        <template v-if="mode === 'continuous'">
+          <PdfPage
+            v-for="n in pageCount"
+            :key="n"
+            :get-page="getPage"
+            :page-number="n"
+            :scale="effectiveScale"
+            @visible="onPageVisible"
+            @rendered="onRendered"
+          />
+        </template>
+
+        <!-- 单页模式：只渲染当前页 -->
+        <template v-else>
+          <PdfPage
+            :key="currentPageNumber"
+            :get-page="getPage"
+            :page-number="currentPageNumber"
+            :scale="effectiveScale"
+            @rendered="onRendered"
+          />
+        </template>
+      </div>
     </div>
 
     <!-- 性能打点（视觉隐藏，验收实测读取） -->
@@ -487,6 +579,33 @@ watch(currentPageNumber, () => {
 
 .reader-state.error {
   color: #d04545;
+}
+
+.reader-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.outline-panel {
+  width: 220px;
+  flex: 0 0 220px;
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  overflow: auto;
+  padding: 10px 8px;
+}
+
+.outline-panel h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.outline-root {
+  margin: 0;
+  padding: 0;
 }
 
 .reader-scroll {

@@ -205,3 +205,64 @@ describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
   });
 });
+
+describe("PdfReader T4.3：书签导航", () => {
+  function docWithOutline() {
+    const doc = fakeDoc(3);
+    return {
+      ...doc,
+      getOutline: () =>
+        Promise.resolve([
+          {
+            title: "Introduction",
+            dest: ["ref-0", { name: "XYZ" }],
+            items: [{ title: "1.1 Motivation", dest: ["ref-1", { name: "XYZ" }], items: [] }],
+          },
+          { title: "Related Work", dest: "named-dest", items: [] },
+        ]),
+      getDestination: (name: string) =>
+        Promise.resolve(name === "named-dest" ? ["ref-2", { name: "XYZ" }] : null),
+      getPageIndex: (pageRef: unknown) => {
+        const refs = ["ref-0", "ref-1", "ref-2"];
+        return Promise.resolve(refs.indexOf(String(pageRef)));
+      },
+    };
+  }
+
+  it("有书签：显示入口，面板递归渲染，点击跳页", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithOutline(),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-panel"]').text()).toContain("Introduction");
+    expect(wrapper.find('[data-testid="outline-panel"]').text()).toContain("1.1 Motivation");
+
+    await wrapper.find('[data-testid="outline-item-2"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+
+    // 命名目标解析到第 3 页。
+    await wrapper.find('[data-testid="outline-item-3"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+  });
+
+  it("无书签：入口隐藏", async () => {
+    const doc = fakeDoc(3);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: { ...doc, getOutline: () => Promise.resolve(null) },
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+  });
+});
