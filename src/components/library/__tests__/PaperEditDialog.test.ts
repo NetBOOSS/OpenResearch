@@ -21,6 +21,7 @@ vi.mock("../../../api/library", () => ({
 
 const sample: PaperRecord = {
   id: 7,
+  collectionId: null,
   title: "Attention Is All You Need",
   authors: "Vaswani et al.",
   year: 2017,
@@ -29,6 +30,7 @@ const sample: PaperRecord = {
   filePath: "papers/attention.pdf",
   currentPage: 1,
   totalPages: 15,
+  progressPercent: 7,
   createdAt: "2026-12-24 12:00:00",
 };
 

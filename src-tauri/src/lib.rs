@@ -37,6 +37,7 @@ pub fn run() {
             commands::import_pdfs,
             commands::list_papers,
             commands::update_paper,
+            commands::delete_paper,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

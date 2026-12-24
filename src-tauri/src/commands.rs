@@ -1,32 +1,17 @@
-//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/删除/移动）。
+//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动）。
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
-use serde::Serialize;
 use tauri::State;
+
+use crate::paper::list::{PaperRecord, PaperScope};
 
 /// 应用全局状态：数据库连接 + 默认库根目录。
 pub struct AppState {
     pub db: Mutex<Connection>,
     pub default_library_root: PathBuf,
-}
-
-/// 文献列表行（前端展示用）。
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PaperListItem {
-    pub id: i64,
-    pub title: String,
-    pub authors: String,
-    pub year: Option<i64>,
-    pub journal: String,
-    pub remarks: String,
-    pub file_path: String,
-    pub current_page: i64,
-    pub total_pages: Option<i64>,
-    pub created_at: String,
 }
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
@@ -54,35 +39,23 @@ pub fn import_pdfs(
         .collect()
 }
 
-/// 当前文献列表（按添加时间倒序）。
+/// 文献列表（T3.2：按范围过滤，含阅读进度）。
 #[tauri::command]
-pub fn list_papers(state: State<'_, AppState>) -> Result<Vec<PaperListItem>, String> {
+pub fn list_papers(
+    state: State<'_, AppState>,
+    scope: PaperScope,
+) -> Result<Vec<PaperRecord>, String> {
     let conn = state.db.lock().expect("db lock");
-    let mut stmt = conn
-        .prepare(
-            "SELECT id, title, authors, year, journal, remarks, file_path,
-                    current_page, total_pages, created_at
-             FROM papers ORDER BY created_at DESC, id DESC",
-        )
+    crate::paper::list::list_papers_by_scope(&conn, &scope)
+}
+
+/// 删除文献（连同库内文件与备注）。
+#[tauri::command]
+pub fn delete_paper(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    let root = crate::storage::prepare_library(&conn, &state.default_library_root)
         .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok(PaperListItem {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                authors: row.get(2)?,
-                year: row.get(3)?,
-                journal: row.get(4)?,
-                remarks: row.get(5)?,
-                file_path: row.get(6)?,
-                current_page: row.get(7)?,
-                total_pages: row.get(8)?,
-                created_at: row.get(9)?,
-            })
-        })
-        .map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())
+    crate::paper::list::delete_paper_record(&conn, id, &root)
 }
 
 /// 更新文献元数据（T2.5 编辑表单保存）。

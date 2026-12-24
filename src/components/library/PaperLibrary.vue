@@ -1,20 +1,31 @@
 <script setup lang="ts">
 /**
- * 中央区内容（M1）：导入 PDF（按钮 + 拖拽）与临时文献列表。
- * M2 会换成按目录过滤的正式文献列表，M3 此区域换成 PDF 阅读器。
+ * 中央区内容：导入 PDF（按钮 + 拖拽）与文献列表（T3.2：范围过滤、列排序、删除）。
+ * M3 此区域换成 PDF 阅读器，列表届时挪到独立视图。
  */
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import ConfirmDialog from "../common/ConfirmDialog.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
+import type { PaperScope } from "../../api/collections";
 import {
   type ImportOutcome,
   type PaperRecord,
   type PaperUpdateInput,
+  deletePaper,
   filterPdfPaths,
   importPdfs,
   listPapers,
   pickPdfFiles,
   updatePaper,
 } from "../../api/library";
+
+const props = withDefaults(
+  defineProps<{
+    /** 列表范围（全部/某目录/未分组），由左栏目录树驱动 */
+    scope?: PaperScope;
+  }>(),
+  { scope: () => ({ kind: "all" }) as PaperScope },
+);
 
 const papers = ref<PaperRecord[]>([]);
 const busy = ref(false);
@@ -24,8 +35,77 @@ const notices = ref<{ kind: "ok" | "warn" | "error"; text: string }[]>([]);
 const dragOver = ref(false);
 /** 正在编辑的文献（null = 编辑框关闭） */
 const editing = ref<PaperRecord | null>(null);
+/** 待删除的文献（null = 确认框关闭） */
+const deleting = ref<PaperRecord | null>(null);
+
+/** 排序状态：null = 默认（添加时间倒序） */
+const sortKey = ref<SortKey>(null);
+const sortDir = ref<"asc" | "desc">("asc");
+
+type SortKey = "title" | "authors" | "year" | "progress" | "createdAt" | null;
 
 const hasPapers = computed(() => papers.value.length > 0);
+
+/** 排序后的列表（Array.prototype.sort 是稳定排序，同键保持原相对顺序）。 */
+const sortedPapers = computed(() => {
+  if (sortKey.value === null) {
+    return papers.value;
+  }
+  const key = sortKey.value;
+  const dir = sortDir.value === "asc" ? 1 : -1;
+  return [...papers.value].sort((a, b) => {
+    const va = sortValue(a, key);
+    const vb = sortValue(b, key);
+    if (va === vb) {
+      return 0;
+    }
+    if (va === null) {
+      return 1; // 空值恒排后面，与方向无关
+    }
+    if (vb === null) {
+      return -1;
+    }
+    return va < vb ? -dir : dir;
+  });
+});
+
+function sortValue(paper: PaperRecord, key: Exclude<SortKey, null>): string | number | null {
+  switch (key) {
+    case "title":
+      return paper.title.trim() === "" ? null : paper.title.toLowerCase();
+    case "authors":
+      return paper.authors.trim() === "" ? null : paper.authors.toLowerCase();
+    case "year":
+      return paper.year;
+    case "progress":
+      return paper.progressPercent;
+    case "createdAt":
+      return paper.createdAt;
+  }
+}
+
+function toggleSort(key: Exclude<SortKey, null>) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
+  } else {
+    sortKey.value = key;
+    sortDir.value = key === "createdAt" ? "desc" : "asc";
+  }
+}
+
+function sortIndicator(key: Exclude<SortKey, null>): string {
+  if (sortKey.value !== key) {
+    return "";
+  }
+  return sortDir.value === "asc" ? "▲" : "▼";
+}
+
+/** 范围切换时重新拉列表。 */
+watch(
+  () => props.scope,
+  () => void refresh(),
+  { deep: true },
+);
 
 let unlistenDrag: (() => void) | null = null;
 
@@ -58,7 +138,7 @@ defineExpose({ refresh });
 
 async function refresh() {
   try {
-    papers.value = await listPapers();
+    papers.value = await listPapers(props.scope);
   } catch (e) {
     notices.value = [{ kind: "error", text: `加载文献列表失败：${String(e)}` }];
   }
@@ -116,6 +196,25 @@ async function saveEdit(input: PaperUpdateInput) {
     notices.value = [{ kind: "error", text: `保存失败：${String(e)}` }];
   }
 }
+
+async function confirmDelete() {
+  if (!deleting.value) {
+    return;
+  }
+  const target = deleting.value;
+  try {
+    await deletePaper(target.id);
+    deleting.value = null;
+    await refresh();
+  } catch (e) {
+    notices.value = [{ kind: "error", text: `删除失败：${String(e)}` }];
+    deleting.value = null;
+  }
+}
+
+function progressText(paper: PaperRecord): string {
+  return paper.progressPercent === null ? "—" : `${paper.progressPercent}%`;
+}
 </script>
 
 <template>
@@ -152,20 +251,36 @@ async function saveEdit(input: PaperUpdateInput) {
     <table v-else class="paper-table" data-testid="paper-table">
       <thead>
         <tr>
-          <th>标题</th>
-          <th>作者</th>
-          <th class="col-year">年份</th>
-          <th class="col-date">添加时间</th>
+          <th class="sortable" data-testid="sort-title" @click="toggleSort('title')">
+            标题 <span>{{ sortIndicator("title") }}</span>
+          </th>
+          <th class="sortable" data-testid="sort-authors" @click="toggleSort('authors')">
+            作者 <span>{{ sortIndicator("authors") }}</span>
+          </th>
+          <th class="sortable col-year" data-testid="sort-year" @click="toggleSort('year')">
+            年份 <span>{{ sortIndicator("year") }}</span>
+          </th>
+          <th
+            class="sortable col-progress"
+            data-testid="sort-progress"
+            @click="toggleSort('progress')"
+          >
+            进度 <span>{{ sortIndicator("progress") }}</span>
+          </th>
+          <th class="sortable col-date" data-testid="sort-created" @click="toggleSort('createdAt')">
+            添加时间 <span>{{ sortIndicator("createdAt") }}</span>
+          </th>
           <th class="col-action"></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="paper in papers" :key="paper.id" :data-testid="`paper-row-${paper.id}`">
+        <tr v-for="paper in sortedPapers" :key="paper.id" :data-testid="`paper-row-${paper.id}`">
           <td class="col-title">
             {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
           </td>
           <td>{{ paper.authors }}</td>
           <td class="col-year">{{ paper.year ?? "—" }}</td>
+          <td class="col-progress">{{ progressText(paper) }}</td>
           <td class="col-date">{{ paper.createdAt }}</td>
           <td class="col-action">
             <button
@@ -176,12 +291,34 @@ async function saveEdit(input: PaperUpdateInput) {
             >
               编辑
             </button>
+            <button
+              type="button"
+              class="edit-btn delete"
+              :data-testid="`delete-button-${paper.id}`"
+              @click="deleting = paper"
+            >
+              删除
+            </button>
           </td>
         </tr>
       </tbody>
     </table>
 
     <PaperEditDialog :paper="editing" @close="editing = null" @save="saveEdit" />
+
+    <ConfirmDialog
+      :open="deleting !== null"
+      title="删除文献"
+      :message="
+        deleting !== null
+          ? `确定删除「${deleting.title.trim() !== '' ? deleting.title : '（未命名）'}」吗？\n将同时删除库内 PDF 文件与全部备注，不可恢复。`
+          : ''
+      "
+      confirm-text="删除"
+      danger
+      @confirm="confirmDelete"
+      @cancel="deleting = null"
+    />
 
     <div v-if="dragOver" class="drop-overlay" data-testid="drop-overlay">
       <p>松开导入 PDF</p>
@@ -310,8 +447,30 @@ async function saveEdit(input: PaperUpdateInput) {
   white-space: nowrap;
 }
 
+.col-progress {
+  white-space: nowrap;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sortable:hover {
+  color: var(--color-text);
+}
+
 .col-action {
   width: 1%;
+  white-space: nowrap;
+}
+
+.col-action .edit-btn + .edit-btn {
+  margin-left: 4px;
+}
+
+.edit-btn.delete {
+  color: #d04545;
 }
 
 .edit-btn {

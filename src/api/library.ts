@@ -4,10 +4,12 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import type { PaperScope } from "./collections";
 
-/** 文献记录（与 Rust 端 PaperListItem 对应，字段 camelCase） */
+/** 文献记录（与 Rust 端 PaperRecord 对应，字段 camelCase） */
 export interface PaperRecord {
   id: number;
+  collectionId: number | null;
   title: string;
   authors: string;
   year: number | null;
@@ -16,6 +18,8 @@ export interface PaperRecord {
   filePath: string;
   currentPage: number;
   totalPages: number | null;
+  /** 阅读进度百分比（无页数信息时为 null） */
+  progressPercent: number | null;
   createdAt: string;
 }
 
@@ -30,9 +34,14 @@ export function importPdfs(paths: string[]): Promise<ImportOutcome[]> {
   return invoke<ImportOutcome[]>("import_pdfs", { paths });
 }
 
-/** 当前文献列表（按添加时间倒序） */
-export function listPapers(): Promise<PaperRecord[]> {
-  return invoke<PaperRecord[]>("list_papers");
+/** 按范围列文献（全部/某目录/未分组，默认按添加时间倒序） */
+export function listPapers(scope: PaperScope): Promise<PaperRecord[]> {
+  return invoke<PaperRecord[]>("list_papers", { scope });
+}
+
+/** 删除文献（连同库内文件与备注） */
+export function deletePaper(id: number): Promise<void> {
+  return invoke("delete_paper", { id });
 }
 
 /** 编辑表单可修改的字段 */

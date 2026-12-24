@@ -7,18 +7,23 @@ const mocks = vi.hoisted(() => ({
   importPdfs: vi.fn(),
   listPapers: vi.fn(),
   pickPdfFiles: vi.fn(),
+  updatePaper: vi.fn(),
+  deletePaper: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   importPdfs: mocks.importPdfs,
   listPapers: mocks.listPapers,
   pickPdfFiles: mocks.pickPdfFiles,
+  updatePaper: mocks.updatePaper,
+  deletePaper: mocks.deletePaper,
   filterPdfPaths: (paths: string[]) => paths.filter((p) => p.toLowerCase().endsWith(".pdf")),
 }));
 
 function paper(overrides: Partial<PaperRecord>): PaperRecord {
   return {
     id: 1,
+    collectionId: null,
     title: "",
     authors: "",
     year: null,
@@ -27,6 +32,7 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
     filePath: "papers/x.pdf",
     currentPage: 1,
     totalPages: null,
+    progressPercent: null,
     createdAt: "2026-12-24 12:00:00",
     ...overrides,
   };
@@ -134,5 +140,107 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
     expect(mocks.importPdfs).not.toHaveBeenCalled();
+  });
+});
+
+describe("PaperLibrary T3.2：范围、进度、排序、删除", () => {
+  it("按当前 scope 拉取列表，scope 变化时重新拉取", async () => {
+    mocks.listPapers.mockResolvedValue([]);
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 3 });
+
+    await wrapper.setProps({ scope: { kind: "unassigned" } });
+    await flushPromises();
+    expect(mocks.listPapers).toHaveBeenLastCalledWith({ kind: "unassigned" });
+  });
+
+  it("显示阅读进度百分比，无页数显示 —", async () => {
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, progressPercent: 42 }),
+      paper({ id: 2, progressPercent: null }),
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="paper-row-1"]').text()).toContain("42%");
+    expect(wrapper.find('[data-testid="paper-row-2"]').text()).toContain("—");
+  });
+
+  it("点击年份列头升序再点降序，空年份恒排最后，同年份保持稳定顺序", async () => {
+    // b 和 c 同为 2020：升序时应保持列表里的原相对顺序（b 在 c 前）。
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, title: "a", year: 2021 }),
+      paper({ id: 2, title: "b", year: 2020 }),
+      paper({ id: 3, title: "c", year: 2020 }),
+      paper({ id: 4, title: "d", year: null }),
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="sort-year"]').trigger("click");
+    let order = wrapper.findAll('[data-testid^="paper-row-"]').map((row) => row.text().slice(0, 1));
+    expect(order).toEqual(["b", "c", "a", "d"]);
+
+    await wrapper.find('[data-testid="sort-year"]').trigger("click");
+    order = wrapper.findAll('[data-testid^="paper-row-"]').map((row) => row.text().slice(0, 1));
+    expect(order).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("按标题排序忽略大小写；按进度排序", async () => {
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, title: "banana", progressPercent: 80 }),
+      paper({ id: 2, title: "Apple", progressPercent: 20 }),
+      paper({ id: 3, title: "cherry", progressPercent: null }),
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="sort-title"]').trigger("click");
+    const byTitle = wrapper
+      .findAll('[data-testid^="paper-row-"]')
+      .map((row) => row.text().slice(0, 1));
+    expect(byTitle).toEqual(["A", "b", "c"]);
+
+    await wrapper.find('[data-testid="sort-progress"]').trigger("click");
+    const byProgress = wrapper
+      .findAll('[data-testid^="paper-row-"]')
+      .map((row) => row.text().slice(0, 1));
+    // 20% 在前，80% 其次，无进度（—）恒排最后。
+    expect(byProgress).toEqual(["A", "b", "c"]);
+  });
+
+  it("删除文献：确认框提示连备注与文件，确认后调 API 并刷新", async () => {
+    mocks.deletePaper.mockResolvedValue(undefined);
+    mocks.listPapers
+      .mockResolvedValueOnce([paper({ id: 7, title: "Attention" })])
+      .mockResolvedValueOnce([]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="delete-button-7"]').trigger("click");
+    const dialog = wrapper.find('[data-testid="confirm-dialog"]');
+    expect(dialog.exists()).toBe(true);
+    expect(dialog.text()).toContain("Attention");
+    expect(dialog.text()).toContain("PDF 文件与全部备注");
+
+    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.deletePaper).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="paper-row-7"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="library-empty"]').exists()).toBe(true);
+  });
+
+  it("取消删除不调 API", async () => {
+    mocks.listPapers.mockResolvedValue([paper({ id: 7, title: "Keep" })]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="delete-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.deletePaper).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="paper-row-7"]').exists()).toBe(true);
   });
 });

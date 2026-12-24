@@ -28,7 +28,7 @@ function onTreeChanged() {
       @changed="onTreeChanged"
     />
     <ReaderPane>
-      <PaperLibrary ref="paperLibrary" />
+      <PaperLibrary ref="paperLibrary" :scope="selectedScope" />
     </ReaderPane>
     <AiPanel v-model:open="aiPanelOpen" />
   </div>
