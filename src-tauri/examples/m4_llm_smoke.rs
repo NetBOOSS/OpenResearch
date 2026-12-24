@@ -71,6 +71,7 @@ async fn full_check(label: &str, base_url: &str) {
     };
     let endpoint = Endpoint::new(base_url, "", model);
     let options = ChatOptions {
+        disable_thinking: false,
         max_tokens: Some(32),
         temperature: Some(0.0),
         timeout: Duration::from_secs(120),
@@ -96,6 +97,7 @@ async fn full_check(label: &str, base_url: &str) {
     // 思考模型把 max_tokens 也花在思考上（上限 32 时正文为空、finish=length），
     // 流式探测给足额度，才能看到中文正文跨分片到达。
     let stream_options = ChatOptions {
+        disable_thinking: false,
         max_tokens: Some(512),
         temperature: Some(0.0),
         timeout: Duration::from_secs(120),

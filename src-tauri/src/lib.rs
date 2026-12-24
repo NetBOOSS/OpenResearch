@@ -59,6 +59,7 @@ pub fn run() {
             commands::clear_chat,
             commands::send_chat_message,
             commands::translate_selection,
+            commands::warm_model,
             commands::translate_paper,
             commands::get_paper_translation,
             commands::retry_translation_segment,

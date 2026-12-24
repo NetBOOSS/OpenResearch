@@ -204,10 +204,12 @@ pub struct SegmentOutcome {
 /// 翻译全部待译段：最多 `concurrency` 段同时请求，每段完成就同步调用 `on_done`。
 ///
 /// 单段失败不中断整体：失败段标记出来可以单独重译。回调里不要 `await`。
+/// `disable_thinking`：让思考模型直接给译文（见 [`crate::llm::ChatOptions`]）。
 pub async fn translate_all<F>(
     endpoint: &Endpoint,
     jobs: Vec<TranslateJob>,
     concurrency: usize,
+    disable_thinking: bool,
     mut on_done: F,
 ) -> Result<(), LlmError>
 where
@@ -219,12 +221,7 @@ where
         return Ok(());
     }
     let endpoint = endpoint.clone();
-    let options = ChatOptions {
-        // 译文长度不可预估，思考模型还会先思考：不设 token 上限，靠读超时兜底。
-        max_tokens: None,
-        temperature: Some(0.1),
-        timeout: std::time::Duration::from_secs(300),
-    };
+    let options = options(disable_thinking);
     let system = prompts::translation().system.clone();
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -262,23 +259,31 @@ where
     Ok(())
 }
 
+/// 翻译请求的参数：低温度求稳。`disable_thinking` 为真时让模型直接给译文、不先思考——
+/// 翻译一段用不着长篇推理：思考模型会先想再写，每段都要多等一轮，整篇几百段就攒成了分钟。
+fn options(disable_thinking: bool) -> ChatOptions {
+    ChatOptions {
+        // 译文长度不可预估（关不掉思考的模型还会先思考）：不设 token 上限，靠读超时兜底。
+        max_tokens: None,
+        temperature: Some(0.1),
+        disable_thinking,
+        timeout: std::time::Duration::from_secs(300),
+    }
+}
+
 /// 翻译单段（重译用）：同步等待结果。
 pub async fn translate_one(
     endpoint: &Endpoint,
     segments: &[Segment],
     index: usize,
+    disable_thinking: bool,
 ) -> Result<String, LlmError> {
     let job = build_job(segments, index);
     let messages = [
         ChatMessage::system(prompts::translation().system.clone()),
         ChatMessage::user(job.prompt),
     ];
-    let options = ChatOptions {
-        max_tokens: None,
-        temperature: Some(0.1),
-        timeout: std::time::Duration::from_secs(300),
-    };
-    llm::chat_once(endpoint, &messages, &options)
+    llm::chat_once(endpoint, &messages, &options(disable_thinking))
         .await
         .map(|outcome| outcome.content)
 }
@@ -444,7 +449,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         let mut reported = Vec::new();
-        translate_all(&endpoint, jobs, 2, |outcome| {
+        translate_all(&endpoint, jobs, 2, false, |outcome| {
             reported.push((outcome.index, outcome.translated.is_ok()));
         })
         .await
@@ -489,7 +494,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         let mut outcomes = Vec::new();
-        translate_all(&endpoint, jobs, 3, |outcome| outcomes.push(outcome))
+        translate_all(&endpoint, jobs, 3, false, |outcome| outcomes.push(outcome))
             .await
             .expect("translate");
 
@@ -506,6 +511,35 @@ mod tests {
                 .filter(|o| o.index != 1)
                 .all(|o| o.translated.is_ok())
         );
+    }
+
+    #[tokio::test]
+    async fn translation_requests_can_skip_thinking() {
+        let server = MockServer::start(move |_| {
+            Scripted::json(
+                200,
+                r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
+            )
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "", "test-model");
+        let segments = segments_from("一段。\n\n二段。");
+        let jobs = (0..2).map(|i| build_job(&segments, i)).collect::<Vec<_>>();
+
+        translate_all(&endpoint, jobs, 2, true, |_| {})
+            .await
+            .expect("translate");
+        translate_one(&endpoint, &segments, 0, true)
+            .await
+            .expect("translate one");
+
+        // 整篇与单段重译的请求都带上「不思考」。
+        assert_eq!(server.requests().len(), 3);
+        for request in server.requests() {
+            assert_eq!(
+                request.json()["chat_template_kwargs"],
+                serde_json::json!({ "enable_thinking": false })
+            );
+        }
     }
 
     #[test]

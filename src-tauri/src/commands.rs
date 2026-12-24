@@ -1,7 +1,11 @@
-//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动，M4 模型服务）。
+//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动，M4 模型服务，M5 对话与翻译）。
+//!
+//! async 命令都是薄壳：真正的逻辑在各自的 `run_*` 里，只吃 `&AppState`，测试可以直接调。
+//! 拿着数据库锁的同步块里只能沿用手上的连接（见 [`crate::db::Db`]）。
 
 use std::path::PathBuf;
 
+use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 use tauri::ipc::Channel;
@@ -222,27 +226,61 @@ pub async fn chat_stream(
     messages: Vec<crate::llm::ChatMessage>,
     on_event: Channel<crate::llm::StreamEvent>,
 ) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
-    let endpoint = active_endpoint(&state)?;
-    let options = crate::llm::ChatOptions::default();
-    crate::llm::chat_stream(&endpoint, &messages, &options, |event| {
+    run_chat_stream(&state, messages, |event| {
         // 前端已经离开页面时发送会失败；流照常读完，结果仍然返回。
         let _ = on_event.send(event);
     })
     .await
 }
 
-/// 当前使用中的配置转成调用端点。同步函数：返回时数据库锁已经释放。
-fn active_endpoint(
-    state: &State<'_, AppState>,
-) -> Result<crate::llm::Endpoint, crate::llm::LlmError> {
-    let conn = state
+/// [`chat_stream`] 的本体。
+async fn run_chat_stream(
+    app: &AppState,
+    messages: Vec<crate::llm::ChatMessage>,
+    on_event: impl FnMut(crate::llm::StreamEvent),
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    let endpoint = active_endpoint(app)?;
+    let options = crate::llm::ChatOptions::default();
+    crate::llm::chat_stream(&endpoint, &messages, &options, on_event).await
+}
+
+/// 当前使用中的配置（完整，含 Key，只在 Rust 侧使用）。
+/// 同步函数：返回时数据库锁已经释放。调用方此刻不能拿着锁。
+///
+/// `track_caller`：调用方要是拿着锁又调到这里，panic 会指向那一行，而不是这里的 `lock()`。
+#[track_caller]
+fn active_provider(app: &AppState) -> Result<crate::provider::ModelProvider, crate::llm::LlmError> {
+    let conn = app
         .db
         .lock()
         .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-    match crate::provider::get_active_provider(&conn) {
-        Ok(Some(provider)) => Ok(crate::llm::Endpoint::from(&provider)),
+    active_provider_with(&conn)
+}
+
+/// 当前使用中的配置——给已经拿着数据库锁的调用方。
+///
+/// 持锁期间不能再走 [`active_provider`]：同一把非重入锁会把自己锁死。
+fn active_provider_with(
+    conn: &Connection,
+) -> Result<crate::provider::ModelProvider, crate::llm::LlmError> {
+    match crate::provider::get_active_provider(conn) {
+        Ok(Some(provider)) => Ok(provider),
         Ok(None) => Err(crate::llm::LlmError::not_configured()),
         Err(message) => Err(crate::llm::LlmError::api(message)),
+    }
+}
+
+/// 当前使用中的配置转成调用端点。调用方此刻不能拿着数据库锁。
+fn active_endpoint(app: &AppState) -> Result<crate::llm::Endpoint, crate::llm::LlmError> {
+    active_provider(app).map(|provider| crate::llm::Endpoint::from(&provider))
+}
+
+/// 划选翻译的请求参数：与逐段翻译一致，低温度求稳；服务商认「不思考」参数时就关掉思考。
+fn selection_translation_options(disable_thinking: bool) -> crate::llm::ChatOptions {
+    crate::llm::ChatOptions {
+        temperature: Some(0.1),
+        disable_thinking,
+        ..crate::llm::ChatOptions::default()
     }
 }
 
@@ -281,12 +319,14 @@ pub async fn test_model_provider_connection(
 }
 
 /// 表单提交的 Key → 实际使用的 Key。同步函数：返回时数据库锁已经释放。
+/// 调用方此刻不能拿着锁（`track_caller` 的用意同 [`active_provider`]）。
+#[track_caller]
 fn submitted_api_key(
-    state: &State<'_, AppState>,
+    app: &AppState,
     submitted: Option<&str>,
     provider_id: Option<i64>,
 ) -> Result<String, crate::llm::LlmError> {
-    let conn = state
+    let conn = app
         .db
         .lock()
         .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
@@ -334,14 +374,39 @@ pub async fn send_chat_message(
     full_text: Option<String>,
     on_event: Channel<crate::llm::StreamEvent>,
 ) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    run_send_chat_message(
+        &state,
+        paper_id,
+        user_content,
+        page_number,
+        page_text,
+        full_text,
+        |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+}
+
+/// [`send_chat_message`] 的本体。
+#[allow(clippy::too_many_arguments)]
+async fn run_send_chat_message(
+    app: &AppState,
+    paper_id: i64,
+    user_content: String,
+    page_number: i64,
+    page_text: String,
+    full_text: Option<String>,
+    on_event: impl FnMut(crate::llm::StreamEvent),
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
     let content = user_content.trim().to_string();
     if content.is_empty() {
         return Err(crate::llm::LlmError::api("消息内容为空。"));
     }
 
-    // 同步块：读文献、历史、活动端点（锁不跨 await）。
+    // 同步块：读文献、历史、使用中的配置（锁不跨 await）。
     let (system, history, endpoint) = {
-        let conn = state
+        let conn = app
             .db
             .lock()
             .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
@@ -362,8 +427,9 @@ pub async fn send_chat_message(
         );
         let history = crate::chat::list_messages(&conn, paper_id, DEFAULT_SESSION)
             .map_err(crate::llm::LlmError::api)?;
-        let endpoint = active_endpoint(&state)?;
-        (system, history, endpoint)
+        // 这里还拿着锁：配置只能顺着同一个连接读。
+        let provider = active_provider_with(&conn)?;
+        (system, history, crate::llm::Endpoint::from(&provider))
     };
 
     let mut messages = Vec::with_capacity(2 + HISTORY_LIMIT);
@@ -377,15 +443,13 @@ pub async fn send_chat_message(
         &endpoint,
         &messages,
         &crate::llm::ChatOptions::default(),
-        |event| {
-            let _ = on_event.send(event);
-        },
+        on_event,
     )
     .await?;
 
     // 写库（user 先、assistant 后）；失败不让回答丢失——结果已经返回给前端了。
     {
-        let conn = state
+        let conn = app
             .db
             .lock()
             .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
@@ -409,11 +473,27 @@ pub async fn translate_selection(
     text: String,
     on_event: Channel<crate::llm::StreamEvent>,
 ) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    run_translate_selection(&state, text, |event| {
+        let _ = on_event.send(event);
+    })
+    .await
+}
+
+/// [`translate_selection`] 的本体。
+async fn run_translate_selection(
+    app: &AppState,
+    text: String,
+    on_event: impl FnMut(crate::llm::StreamEvent),
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
     let source = text.trim().to_string();
     if source.is_empty() {
         return Err(crate::llm::LlmError::api("没有选中文本。"));
     }
-    let endpoint = active_endpoint(&state)?;
+    let provider = active_provider(app)?;
+    let options = selection_translation_options(crate::provider::accepts_thinking_switch(
+        &provider.provider_type,
+    ));
+    let endpoint = crate::llm::Endpoint::from(&provider);
     let template = crate::llm::prompts::translation();
     let user = crate::llm::prompts::fill(
         template.user("selection").unwrap_or_default(),
@@ -423,15 +503,43 @@ pub async fn translate_selection(
         crate::llm::ChatMessage::system(template.system.clone()),
         crate::llm::ChatMessage::user(user),
     ];
-    crate::llm::chat_stream(
-        &endpoint,
-        &messages,
-        &crate::llm::ChatOptions::default(),
-        |event| {
-            let _ = on_event.send(event);
-        },
-    )
-    .await
+    crate::llm::chat_stream(&endpoint, &messages, &options, on_event).await
+}
+
+/// 预热本地模型服务（T6.1 的出字延迟）。
+///
+/// 本地推理服务闲置一段时间后，第一个请求要先把模型唤醒（实测约 3.5 s 才出字），
+/// 之后只要零点几秒。打开文献时先发一个只出 1 个 token 的划选翻译请求，把服务焐热，
+/// 读者真正划选时就是热的。只对本地服务做（云端按 token 计费，不白花）。
+/// 没开服务、没配置都算正常：调用方不必等它，结果也不影响任何功能。
+#[tauri::command]
+pub async fn warm_model(state: State<'_, AppState>) -> Result<(), crate::llm::LlmError> {
+    run_warm_model(&state).await
+}
+
+/// [`warm_model`] 的本体。
+async fn run_warm_model(app: &AppState) -> Result<(), crate::llm::LlmError> {
+    let provider = active_provider(app)?;
+    if !crate::provider::accepts_thinking_switch(&provider.provider_type) {
+        return Ok(());
+    }
+    let template = crate::llm::prompts::translation();
+    // 与划选翻译共用同一段提示词，服务端的前缀缓存下一次可以直接复用。
+    let user = crate::llm::prompts::fill(
+        template.user("selection").unwrap_or_default(),
+        &[("source", "warm up")],
+    );
+    let messages = [
+        crate::llm::ChatMessage::system(template.system.clone()),
+        crate::llm::ChatMessage::user(user),
+    ];
+    let options = crate::llm::ChatOptions {
+        max_tokens: Some(1),
+        ..selection_translation_options(true)
+    };
+    let _ =
+        crate::llm::chat_once(&crate::llm::Endpoint::from(&provider), &messages, &options).await;
+    Ok(())
 }
 
 /// 整篇翻译进度事件（T6.4）。
@@ -459,15 +567,29 @@ pub async fn translate_paper(
     full_text: String,
     on_progress: Channel<TranslationProgress>,
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
-    let (jobs, endpoint) = {
-        let conn = state
+    run_translate_paper(&state, paper_id, full_text, |progress| {
+        let _ = on_progress.send(progress);
+    })
+    .await
+}
+
+/// [`translate_paper`] 的本体。
+async fn run_translate_paper(
+    app: &AppState,
+    paper_id: i64,
+    full_text: String,
+    mut on_progress: impl FnMut(TranslationProgress),
+) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
+    // 同步块：对齐缓存、读并发度与使用中的配置（锁不跨 await）。
+    let (jobs, endpoint, disable_thinking, concurrency) = {
+        let conn = app
             .db
             .lock()
             .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-        let paper = crate::paper::list::get_paper(&conn, paper_id)
+        // 只为确认文献还在。
+        crate::paper::list::get_paper(&conn, paper_id)
             .map_err(crate::llm::LlmError::api)?
             .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
-        let _ = paper;
         let _ = crate::translate::reset_running(&conn, paper_id).map_err(crate::llm::LlmError::api);
         let segments = crate::llm::segment::split_into_segments(&full_text);
         let pending = crate::translate::sync_segments(&conn, paper_id, &segments)
@@ -476,27 +598,28 @@ pub async fn translate_paper(
             .iter()
             .map(|&index| crate::translate::build_job(&segments, index))
             .collect::<Vec<_>>();
-        let endpoint = active_endpoint(&state)?;
-        (jobs, endpoint)
-    };
-    let total = jobs.len();
-    let concurrency = {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-        crate::translate::concurrency_from_setting(
+        let concurrency = crate::translate::concurrency_from_setting(
             crate::settings::get_setting(&conn, crate::translate::SETTING_CONCURRENCY)
                 .map_err(crate::llm::LlmError::api)?
                 .as_deref(),
+        );
+        // 这里还拿着锁：配置只能顺着同一个连接读。
+        let provider = active_provider_with(&conn)?;
+        let disable_thinking = crate::provider::accepts_thinking_switch(&provider.provider_type);
+        (
+            jobs,
+            crate::llm::Endpoint::from(&provider),
+            disable_thinking,
+            concurrency,
         )
     };
 
+    let total = jobs.len();
     let mut done = 0usize;
     if total > 0 {
         // 「开场」事件：段落已切好并写入缓存（待译状态）。前端收到后把列表读出来，
         // 译文一到就能逐段显示。segment_index 为 -1 表示它不对应任何段。
-        let _ = on_progress.send(TranslationProgress {
+        on_progress(TranslationProgress {
             done: 0,
             total,
             segment_index: -1,
@@ -505,47 +628,53 @@ pub async fn translate_paper(
             translated: None,
         });
         let model = endpoint.model.clone();
-        let state_for_progress = state.clone();
-        crate::translate::translate_all(&endpoint, jobs, concurrency, move |outcome| {
-            done += 1;
-            let (ok, error, translated) = match &outcome.translated {
-                Ok(text) => (true, None, Some(text.clone())),
-                Err(e) => (false, Some(e.message.clone()), None),
-            };
-            if let Ok(conn) = state_for_progress.db.lock() {
-                match outcome.translated.as_deref() {
-                    Ok(translated) => {
-                        let _ = crate::translate::save_translation(
-                            &conn,
-                            paper_id,
-                            outcome.index as i64,
-                            translated,
-                            &model,
-                        );
-                    }
-                    Err(_) => {
-                        let _ = crate::translate::set_status(
-                            &conn,
-                            paper_id,
-                            outcome.index as i64,
-                            "failed",
-                        );
+        crate::translate::translate_all(
+            &endpoint,
+            jobs,
+            concurrency,
+            disable_thinking,
+            |outcome| {
+                done += 1;
+                let (ok, error, translated) = match &outcome.translated {
+                    Ok(text) => (true, None, Some(text.clone())),
+                    Err(e) => (false, Some(e.message.clone()), None),
+                };
+                // 这里不在任何同步块里：进度回调每段一次，短暂加锁写库。
+                if let Ok(conn) = app.db.lock() {
+                    match outcome.translated.as_deref() {
+                        Ok(translated) => {
+                            let _ = crate::translate::save_translation(
+                                &conn,
+                                paper_id,
+                                outcome.index as i64,
+                                translated,
+                                &model,
+                            );
+                        }
+                        Err(_) => {
+                            let _ = crate::translate::set_status(
+                                &conn,
+                                paper_id,
+                                outcome.index as i64,
+                                "failed",
+                            );
+                        }
                     }
                 }
-            }
-            let _ = on_progress.send(TranslationProgress {
-                done,
-                total,
-                segment_index: outcome.index as i64,
-                ok,
-                error,
-                translated,
-            });
-        })
+                on_progress(TranslationProgress {
+                    done,
+                    total,
+                    segment_index: outcome.index as i64,
+                    ok,
+                    error,
+                    translated,
+                });
+            },
+        )
         .await?;
     }
 
-    let conn = state
+    let conn = app
         .db
         .lock()
         .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
@@ -569,8 +698,17 @@ pub async fn retry_translation_segment(
     paper_id: i64,
     segment_index: i64,
 ) -> Result<crate::translate::TranslationSegment, crate::llm::LlmError> {
-    let (segments, endpoint) = {
-        let conn = state
+    run_retry_translation_segment(&state, paper_id, segment_index).await
+}
+
+/// [`retry_translation_segment`] 的本体。
+async fn run_retry_translation_segment(
+    app: &AppState,
+    paper_id: i64,
+    segment_index: i64,
+) -> Result<crate::translate::TranslationSegment, crate::llm::LlmError> {
+    let (segments, endpoint, disable_thinking) = {
+        let conn = app
             .db
             .lock()
             .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
@@ -593,31 +731,311 @@ pub async fn retry_translation_segment(
                 text: s.source_text,
             })
             .collect::<Vec<_>>();
-        let endpoint = active_endpoint(&state)?;
-        (segments, endpoint)
+        // 这里还拿着锁：配置只能顺着同一个连接读。
+        let provider = active_provider_with(&conn)?;
+        let disable_thinking = crate::provider::accepts_thinking_switch(&provider.provider_type);
+        (
+            segments,
+            crate::llm::Endpoint::from(&provider),
+            disable_thinking,
+        )
     };
 
-    crate::translate::translate_one(&endpoint, &segments, segment_index as usize)
-        .await
-        .and_then(|translated| {
-            let conn = state
-                .db
-                .lock()
-                .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-            crate::translate::save_translation(
-                &conn,
-                paper_id,
-                segment_index,
-                &translated,
-                &endpoint.model,
+    crate::translate::translate_one(
+        &endpoint,
+        &segments,
+        segment_index as usize,
+        disable_thinking,
+    )
+    .await
+    .and_then(|translated| {
+        let conn = app
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        crate::translate::save_translation(
+            &conn,
+            paper_id,
+            segment_index,
+            &translated,
+            &endpoint.model,
+        )
+        .map_err(crate::llm::LlmError::api)?;
+        crate::translate::list_segments(&conn, paper_id)
+            .map_err(crate::llm::LlmError::api)
+            .and_then(|all| {
+                all.into_iter()
+                    .find(|s| s.segment_index == segment_index)
+                    .ok_or_else(|| crate::llm::LlmError::api("保存后读取段落失败。"))
+            })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::llm::mock::{MockServer, RecordedRequest, Scripted};
+    use std::sync::Arc;
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    /// 每个命令最多等这么久。命令卡住（典型原因：拿着数据库锁又去加锁）时，
+    /// 测试要在有限时间内失败，而不是跟着一起挂死。
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    /// mock 的应答：流式请求先回一段思考、再分两块回正文；非流式请求回一段完整正文。
+    fn reply(request: &RecordedRequest) -> Scripted {
+        if request.body.contains("\"stream\":true") {
+            Scripted::sse(
+                200,
+                [
+                    "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"想一想\"},\"finish_reason\":null}]}\n\n",
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"文献\"},\"finish_reason\":null}]}\n\n",
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"阅读\"},\"finish_reason\":null}]}\n\n",
+                    "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+                    "data: [DONE]\n\n",
+                ],
             )
-            .map_err(crate::llm::LlmError::api)?;
-            crate::translate::list_segments(&conn, paper_id)
-                .map_err(crate::llm::LlmError::api)
-                .and_then(|all| {
-                    all.into_iter()
-                        .find(|s| s.segment_index == segment_index)
-                        .ok_or_else(|| crate::llm::LlmError::api("保存后读取段落失败。"))
-                })
+        } else {
+            Scripted::json(
+                200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"译文\"},\"finish_reason\":\"stop\"}]}",
+            )
+        }
+    }
+
+    /// 最小可用的应用状态：库里有 1 篇文献，使用中的配置指向 mock 服务（本地引擎类型）。
+    /// 返回 `(状态, mock, 临时目录)`——目录要活到测试结束。
+    fn app_with_mock() -> (Arc<AppState>, MockServer, tempfile::TempDir) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = Connection::open(dir.path().join("t.db")).expect("open");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, 'p', 'papers/a.pdf', 'h', 1);",
+        )
+        .expect("seed paper");
+        let server = MockServer::start(reply);
+        let saved = crate::provider::save_provider(
+            &conn,
+            None,
+            &crate::provider::ProviderInput {
+                name: "mock".into(),
+                provider_type: "splash".into(),
+                base_url: server.base_url.clone(),
+                api_key: Some(String::new()),
+                model: "m".into(),
+            },
+        )
+        .expect("save provider");
+        crate::provider::set_active_provider(&conn, saved.id).expect("activate");
+        let app = AppState {
+            db: Db::new(conn),
+            default_library_root: dir.path().join("library"),
+        };
+        (Arc::new(app), server, dir)
+    }
+
+    /// 在独立线程里跑一个 async 命令本体，限时等它返回。
+    fn run<T: Send + 'static>(what: &str, body: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(body());
+        });
+        match rx.recv_timeout(LIMIT) {
+            Ok(value) => value,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                panic!("{what} 在 {LIMIT:?} 内没有返回：多半是拿着数据库锁又去加锁")
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                panic!("{what} 的线程异常结束（panic 信息见上方输出）")
+            }
+        }
+    }
+
+    /// 把命令推来的流式事件记下来（命令在别的线程里跑，所以走共享句柄）。
+    fn recorder() -> (
+        Arc<std::sync::Mutex<Vec<String>>>,
+        impl FnMut(crate::llm::StreamEvent),
+    ) {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        (seen, move |event| {
+            sink.lock().expect("seen lock").push(format!("{event:?}"))
         })
+    }
+
+    #[test]
+    fn chat_commands_reach_the_model_and_come_back() {
+        let (app, server, _dir) = app_with_mock();
+
+        // 流式对话：正文与思考是两种事件，结果里也分开。
+        let (seen, record) = recorder();
+        let outcome = {
+            let app = Arc::clone(&app);
+            run("chat_stream", move || {
+                tauri::async_runtime::block_on(run_chat_stream(
+                    &app,
+                    vec![crate::llm::ChatMessage::user("你好")],
+                    record,
+                ))
+            })
+        }
+        .expect("chat_stream ok");
+        assert_eq!(outcome.content, "文献阅读");
+        assert_eq!(outcome.reasoning, "想一想");
+        assert_eq!(
+            *seen.lock().expect("seen"),
+            [
+                "Reasoning { content: \"想一想\" }",
+                "Delta { content: \"文献\" }",
+                "Delta { content: \"阅读\" }",
+                "Done { finish_reason: Some(\"stop\") }",
+            ]
+        );
+
+        // 发消息：文献、历史、配置在同一把锁里读；回答完成后 user / assistant 两条落库。
+        let outcome = {
+            let app = Arc::clone(&app);
+            run("send_chat_message", move || {
+                tauri::async_runtime::block_on(run_send_chat_message(
+                    &app,
+                    1,
+                    "这篇文章讲什么？".into(),
+                    1,
+                    "当前页文本".into(),
+                    None,
+                    |_| {},
+                ))
+            })
+        }
+        .expect("send ok");
+        assert_eq!(outcome.content, "文献阅读");
+        {
+            let conn = app.db.lock().expect("lock");
+            let rows = crate::chat::list_messages(&conn, 1, DEFAULT_SESSION).expect("history");
+            let roles = rows.iter().map(|m| m.role.as_str()).collect::<Vec<_>>();
+            assert_eq!(roles, ["user", "assistant"]);
+            assert_eq!(rows[0].content, "这篇文章讲什么？");
+            assert_eq!(rows[1].content, "文献阅读");
+            assert_eq!(rows[1].reasoning, "想一想");
+        }
+
+        // 划选翻译：只返回译文，不写会话。
+        let outcome = {
+            let app = Arc::clone(&app);
+            run("translate_selection", move || {
+                tauri::async_runtime::block_on(run_translate_selection(
+                    &app,
+                    "Selected text".into(),
+                    |_| {},
+                ))
+            })
+        }
+        .expect("translate_selection ok");
+        assert_eq!(outcome.content, "文献阅读");
+        {
+            let conn = app.db.lock().expect("lock");
+            let count = crate::chat::list_messages(&conn, 1, DEFAULT_SESSION).expect("history");
+            assert_eq!(count.len(), 2, "划选翻译不进会话历史");
+        }
+
+        // 预热：只发一个最多出 1 个 token 的请求。
+        let before = server.requests().len();
+        {
+            let app = Arc::clone(&app);
+            run("warm_model", move || {
+                tauri::async_runtime::block_on(run_warm_model(&app))
+            })
+        }
+        .expect("warm_model ok");
+        let requests = server.requests();
+        assert_eq!(requests.len(), before + 1);
+        assert_eq!(requests[before].json()["max_tokens"], 1);
+    }
+
+    /// 整篇翻译推来的一次进度。
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    struct Mark {
+        done: usize,
+        total: usize,
+        index: i64,
+        ok: bool,
+    }
+
+    #[test]
+    fn paper_translation_commands_reach_the_model_and_come_back() {
+        let (app, server, _dir) = app_with_mock();
+        let full_text = "第一段。\n\n第二段。";
+
+        let translate = |full_text: &'static str| {
+            let app = Arc::clone(&app);
+            let marks = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let sink = Arc::clone(&marks);
+            let segments = run("translate_paper", move || {
+                tauri::async_runtime::block_on(run_translate_paper(
+                    &app,
+                    1,
+                    full_text.to_string(),
+                    |event| {
+                        sink.lock().expect("marks lock").push(Mark {
+                            done: event.done,
+                            total: event.total,
+                            index: event.segment_index,
+                            ok: event.ok,
+                        });
+                    },
+                ))
+            })
+            .expect("translate_paper ok");
+            let marks = marks.lock().expect("marks lock").clone();
+            (segments, marks)
+        };
+
+        let (segments, marks) = translate(full_text);
+        assert_eq!(segments.len(), 2);
+        assert!(
+            segments
+                .iter()
+                .all(|s| s.status == "done" && s.translated_text == "译文"),
+            "{segments:?}"
+        );
+        // 开场一次（不对应任何段），之后每段完成一次，done 数到 total；
+        // 两段并发，谁先完成不保证。
+        assert_eq!(
+            marks[0],
+            Mark {
+                done: 0,
+                total: 2,
+                index: -1,
+                ok: true
+            }
+        );
+        let later = &marks[1..];
+        assert_eq!(later.iter().map(|m| m.done).collect::<Vec<_>>(), [1, 2]);
+        let mut indices = later.iter().map(|m| m.index).collect::<Vec<_>>();
+        indices.sort_unstable();
+        assert_eq!(indices, [0, 1]);
+        assert!(later.iter().all(|m| m.ok), "{later:?}");
+        assert_eq!(server.requests().len(), 2);
+
+        // 单段重译：只发这一段的请求，结果写回缓存。
+        let segment = {
+            let app = Arc::clone(&app);
+            run("retry_translation_segment", move || {
+                tauri::async_runtime::block_on(run_retry_translation_segment(&app, 1, 1))
+            })
+        }
+        .expect("retry ok");
+        assert_eq!(segment.segment_index, 1);
+        assert_eq!(segment.translated_text, "译文");
+        assert_eq!(server.requests().len(), 3);
+
+        // 同样的全文再跑一次：全部命中缓存，一个请求都不发。
+        let (cached, marks) = translate(full_text);
+        assert_eq!(cached, segments);
+        assert!(marks.is_empty(), "没有待译段就不该有进度事件：{marks:?}");
+        assert_eq!(server.requests().len(), 3);
+    }
 }

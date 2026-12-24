@@ -30,6 +30,14 @@ pub fn default_base_url(provider_type: &str) -> &'static str {
     }
 }
 
+/// 这个服务商认不认「先别思考」的请求参数（`chat_template_kwargs.enable_thinking=false`）。
+///
+/// 只对实测确认过的类型返回 true：Splash（llama.cpp 系的本地服务）认；云端服务商
+/// 可能拒绝未知字段，没验证过就不发。
+pub fn accepts_thinking_switch(provider_type: &str) -> bool {
+    provider_type == "splash"
+}
+
 /// 完整配置（仅 Rust 侧使用，含明文 Key）。
 ///
 /// 不派生 `Debug`：那会把明文 Key 打进日志。手写的实现只输出「是否已设置」。
@@ -318,6 +326,14 @@ mod tests {
             base_url: "https://api.deepseek.com/".to_string(),
             api_key: api_key.map(str::to_string),
             model: "deepseek-chat".to_string(),
+        }
+    }
+
+    #[test]
+    fn only_splash_accepts_the_thinking_switch() {
+        assert!(accepts_thinking_switch("splash"));
+        for other in ["deepseek", "zhipu", "tokenplus", "ollama", "custom", ""] {
+            assert!(!accepts_thinking_switch(other), "{other}");
         }
     }
 

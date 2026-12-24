@@ -134,6 +134,10 @@ pub struct ChatOptions {
     pub max_tokens: Option<u32>,
     /// 采样温度；None 用服务端默认值。
     pub temperature: Option<f64>,
+    /// 让思考模型直接给正文、不先输出思考过程
+    /// （请求体里带 `chat_template_kwargs.enable_thinking=false`）。
+    /// 只在确认服务端认这个参数时才设——云端服务商可能拒绝未知字段。
+    pub disable_thinking: bool,
     /// 非流式请求的总超时（流式请求只受连接/读取超时约束）。
     pub timeout: Duration,
 }
@@ -143,6 +147,7 @@ impl Default for ChatOptions {
         ChatOptions {
             max_tokens: None,
             temperature: None,
+            disable_thinking: false,
             timeout: DEFAULT_TIMEOUT,
         }
     }
@@ -259,6 +264,9 @@ fn request_body(
         let temperature = serde_json::Number::from_f64(temperature)
             .ok_or_else(|| LlmError::api("采样温度必须是有限数值。"))?;
         body["temperature"] = Value::Number(temperature);
+    }
+    if options.disable_thinking {
+        body["chat_template_kwargs"] = json!({ "enable_thinking": false });
     }
     Ok(body)
 }
@@ -395,6 +403,7 @@ pub async fn test_connection_with(endpoint: &Endpoint, timeout: Duration) -> Con
     let options = ChatOptions {
         max_tokens: Some(8),
         temperature: None,
+        disable_thinking: false,
         timeout,
     };
     let started = Instant::now();
@@ -712,6 +721,7 @@ mod tests {
     async fn stream_sends_an_openai_compatible_request() {
         let server = MockServer::start(move |_| Scripted::sse(200, vec![FRAMES.as_bytes()]));
         let options = ChatOptions {
+            disable_thinking: false,
             max_tokens: Some(64),
             temperature: Some(0.2),
             timeout: Duration::from_secs(5),
@@ -847,6 +857,25 @@ mod tests {
         // 不传可选项，交给服务端用默认值。
         assert!(body.get("max_tokens").is_none());
         assert!(body.get("temperature").is_none());
+        assert!(body.get("chat_template_kwargs").is_none());
+    }
+
+    #[tokio::test]
+    async fn disable_thinking_adds_chat_template_kwargs_only_when_asked() {
+        let server = MockServer::start(move |_| Scripted::json(200, PONG));
+        let options = ChatOptions {
+            disable_thinking: true,
+            ..ChatOptions::default()
+        };
+        chat_once(&api(&server), &user_prompt(), &options)
+            .await
+            .expect("chat once");
+
+        let body = server.requests()[0].json();
+        assert_eq!(
+            body["chat_template_kwargs"],
+            json!({ "enable_thinking": false })
+        );
     }
 
     const PONG: &str =
@@ -1051,6 +1080,7 @@ mod tests {
         // 服务端收到请求后不回应；客户端总超时设为 300ms。
         let server = MockServer::start(move |_| Scripted::hanging());
         let options = ChatOptions {
+            disable_thinking: false,
             timeout: Duration::from_millis(300),
             ..ChatOptions::default()
         };
@@ -1282,6 +1312,7 @@ mod tests {
     #[test]
     fn request_body_is_openai_compatible() {
         let options = ChatOptions {
+            disable_thinking: false,
             max_tokens: Some(8),
             temperature: Some(0.1),
             timeout: DEFAULT_TIMEOUT,
