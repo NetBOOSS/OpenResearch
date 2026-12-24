@@ -1,8 +1,11 @@
 //! 整篇翻译引擎（T6.4）：分段切分、逐段翻译入缓存、失败段可单独重译。
 //!
 //! 缓存按 `(paper_id, segment_index)` 存一行，段原文的哈希没变就直接复用译文——
-//! 重开不重译、改一段只重译那一段。并发度受信号量约束（默认 2，可在设置里调），
+//! 重开不重译、改一段只重译那一段。同时在飞的请求数受并发度约束（默认 2，可在设置里调），
 //! 每完成一段就回调一次 [`translate_all`] 的 `on_done`，调用方据此写库、报进度。
+//! 译文可疑（顺着往下写、整段没翻译）的段会开着思考重来一次，见 [`looks_untranslated_or_runaway`]。
+
+use std::collections::HashSet;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -163,6 +166,8 @@ pub fn reset_running(conn: &Connection, paper_id: i64) -> Result<usize, String> 
 pub struct TranslateJob {
     pub index: usize,
     pub prompt: String,
+    /// 这一段的原文：译文是否可疑要拿它对照。
+    pub source: String,
 }
 
 /// 为每段构建 user prompt（含段号与上段结尾，帮助术语衔接）。
@@ -191,7 +196,11 @@ pub fn build_job(segments: &[Segment], index: usize) -> TranslateJob {
             ("source", segment.text.as_str()),
         ],
     );
-    TranslateJob { index, prompt }
+    TranslateJob {
+        index,
+        prompt,
+        source: segment.text.clone(),
+    }
 }
 
 /// 一段完成（或失败）的事件。
@@ -221,7 +230,6 @@ where
         return Ok(());
     }
     let endpoint = endpoint.clone();
-    let options = options(disable_thinking);
     let system = prompts::translation().system.clone();
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -234,13 +242,17 @@ where
             let tx = tx.clone();
             let endpoint = endpoint.clone();
             let system = system.clone();
-            let options = options.clone();
             in_flight += 1;
             next += 1;
             tokio::spawn(async move {
-                let messages = [ChatMessage::system(system), ChatMessage::user(job.prompt)];
-                let outcome = llm::chat_once(&endpoint, &messages, &options).await;
-                let translated = outcome.map(|o| o.content);
+                let translated = translate_text(
+                    &endpoint,
+                    &system,
+                    &job.prompt,
+                    &job.source,
+                    disable_thinking,
+                )
+                .await;
                 let _ = tx.send(SegmentOutcome {
                     index: job.index,
                     translated,
@@ -271,6 +283,94 @@ fn options(disable_thinking: bool) -> ChatOptions {
     }
 }
 
+/// 译文要不要重来一次。
+///
+/// 关掉思考直译时，模型偶尔出两种错（都是真实冒烟里见过的）：
+/// - **顺着往下写**：译完一行标题，接着编出一段根本不属于这篇论文的英文正文；
+/// - **整段没翻译**：把一条参考文献原样吐回来。
+///
+/// 两种都好认：前者是连续一长串原文里没有的英文单词，后者是译文里一个汉字都没有、
+/// 而原文是一整句英文。公式、表格数据行、半译的参考文献（题名留英文）都不算。
+pub fn looks_untranslated_or_runaway(source: &str, translated: &str) -> bool {
+    let source_words: HashSet<String> = latin_words(source)
+        .map(|word| word.to_lowercase())
+        .collect();
+    let mut has_chinese = false;
+    let mut runaway = false;
+    // 当前这一串连续英文单词；遇到非 ASCII 字符（汉字、中文标点）就断开。
+    let mut run: Vec<String> = Vec::new();
+    let mut word = String::new();
+    for c in translated.chars() {
+        if c.is_ascii_alphabetic() {
+            word.push(c);
+            continue;
+        }
+        if !word.is_empty() {
+            run.push(std::mem::take(&mut word));
+        }
+        if c.is_ascii() {
+            continue; // 空格、标点、数字：不隔断这一串。
+        }
+        has_chinese |= is_han(c);
+        runaway |= is_runaway(&run, &source_words);
+        run.clear();
+    }
+    runaway |= is_runaway(&run, &source_words);
+    runaway || (!has_chinese && source_words.len() >= 8)
+}
+
+fn is_han(c: char) -> bool {
+    ('\u{4e00}'..='\u{9fff}').contains(&c)
+}
+
+/// 一串连续英文单词（≥ 10 个）里，原文中找不到的过半：模型在自己写正文。
+fn is_runaway(run: &[String], source_words: &HashSet<String>) -> bool {
+    run.len() >= 10
+        && run
+            .iter()
+            .filter(|word| !source_words.contains(&word.to_lowercase()))
+            .count()
+            * 2
+            > run.len()
+}
+
+/// 英文单词（只认 ASCII 字母；带连字符的词拆成两个）。
+fn latin_words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|word| !word.is_empty())
+}
+
+/// 一段的译文：先按给定方式直译；结果可疑、而且换得了方式时，开着思考重来一次。
+///
+/// 重来这一下值得花：思考模式下模型先想清楚「这只是一行标题 / 这是一条参考文献」，
+/// 实测两种错都能改对。重来之后仍然可疑，就留短的那个——错的内容少一些。
+async fn translate_text(
+    endpoint: &Endpoint,
+    system: &str,
+    prompt: &str,
+    source: &str,
+    disable_thinking: bool,
+) -> Result<String, LlmError> {
+    let messages = [ChatMessage::system(system), ChatMessage::user(prompt)];
+    let first = llm::chat_once(endpoint, &messages, &options(disable_thinking))
+        .await?
+        .content;
+    if !disable_thinking || !looks_untranslated_or_runaway(source, &first) {
+        return Ok(first);
+    }
+    let second = llm::chat_once(endpoint, &messages, &options(false))
+        .await?
+        .content;
+    let still_wrong = looks_untranslated_or_runaway(source, &second);
+    Ok(
+        if still_wrong && second.chars().count() > first.chars().count() {
+            first
+        } else {
+            second
+        },
+    )
+}
+
 /// 翻译单段（重译用）：同步等待结果。
 pub async fn translate_one(
     endpoint: &Endpoint,
@@ -279,13 +379,14 @@ pub async fn translate_one(
     disable_thinking: bool,
 ) -> Result<String, LlmError> {
     let job = build_job(segments, index);
-    let messages = [
-        ChatMessage::system(prompts::translation().system.clone()),
-        ChatMessage::user(job.prompt),
-    ];
-    llm::chat_once(endpoint, &messages, &options(disable_thinking))
-        .await
-        .map(|outcome| outcome.content)
+    translate_text(
+        endpoint,
+        &prompts::translation().system,
+        &job.prompt,
+        &job.source,
+        disable_thinking,
+    )
+    .await
 }
 
 fn row_to_segment(row: &rusqlite::Row<'_>) -> rusqlite::Result<TranslationSegment> {
@@ -321,7 +422,7 @@ pub fn paper_context_of(paper: &crate::paper::list::PaperRecord) -> PaperContext
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::llm::mock::{MockServer, Scripted};
+    use crate::llm::mock::{MockServer, RecordedRequest, Scripted};
 
     fn setup() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -540,6 +641,182 @@ mod tests {
                 serde_json::json!({ "enable_thinking": false })
             );
         }
+    }
+
+    /// mock 的正常应答，正文换成 `content`。
+    fn answer(content: &'static str) -> Scripted {
+        Scripted::json(
+            200,
+            &serde_json::json!({
+                "choices": [{
+                    "message": { "role": "assistant", "content": content },
+                    "finish_reason": "stop"
+                }]
+            })
+            .to_string(),
+        )
+    }
+
+    const HEADING: &str = "3. METHODOLOGY";
+    /// 模型顺着标题往下写：编出一段原文里没有的英文正文（真实冒烟里出现过）。
+    const RUNAWAY: &str = "3. 方法\n\nThe proposed model is named as the \"Deep Complex-valued Neural Network\" (DeepCVNN). The architecture of the DeepCVNN is shown in Fig. 2. The DeepCVNN consists of an input layer, several complex-valued hidden layers and an output layer.";
+    /// 一条参考文献，原样吐回来就是没翻译。
+    const REFERENCE: &str = "[5] Wenhan Xiong, Mo Yu, Shiyu Chang, Xiaoxiao Guo, and William Yang Wang, “One-shot relational learning for knowledge graphs,” arXiv preprint arXiv:1808.09040, 2018.";
+    const REFERENCE_TRANSLATED: &str = "[5] Wenhan Xiong、Mo Yu、Shiyu Chang、Xiaoxiao Guo 与 William Yang Wang，「知识图谱的单次关系学习（One-shot relational learning for knowledge graphs）」，arXiv 预印本 arXiv:1808.09040，2018。";
+
+    #[test]
+    fn runaway_continuation_and_untranslated_prose_look_wrong() {
+        assert!(looks_untranslated_or_runaway(HEADING, RUNAWAY));
+        assert!(looks_untranslated_or_runaway(REFERENCE, REFERENCE));
+    }
+
+    #[test]
+    fn formulas_tables_and_partly_translated_entries_look_fine() {
+        for (source, translated) in [
+            (
+                "NELL MRR Hits@10 Hits@5 Hits@1",
+                "NELL MRR Hits@10 Hits@5 Hits@1",
+            ),
+            (
+                "GMatching [5] 0.176 0.294 0.233 0.113",
+                "GMatching [5] 0.176 0.294 0.233 0.113",
+            ),
+            (
+                "score = TransE( hq , r, tc)",
+                "$$\\text{score} = \\text{TransE}(h_q, r, t_c)$$",
+            ),
+            (
+                "3.2. Diffusion Processor",
+                "3.2. 扩散处理器（Diffusion Processor）",
+            ),
+            (REFERENCE, REFERENCE_TRANSLATED),
+            (
+                "Knowledge Graphs have become fundamental infrastructure.",
+                "知识图谱已成为基础性基础设施",
+            ),
+        ] {
+            assert!(
+                !looks_untranslated_or_runaway(source, translated),
+                "{translated}"
+            );
+        }
+    }
+
+    fn endpoint_of(server: &MockServer) -> Endpoint {
+        Endpoint::new(format!("{}/v1", server.base_url), "", "test-model")
+    }
+
+    fn is_thinking_off(request: &RecordedRequest) -> bool {
+        request.json().get("chat_template_kwargs").is_some()
+    }
+
+    #[tokio::test]
+    async fn runaway_translation_is_retried_with_thinking() {
+        let server = MockServer::start(move |request| {
+            if is_thinking_off(request) {
+                answer(RUNAWAY)
+            } else {
+                answer("3. 方法")
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        let segments = segments_from("Introduction text.\n\n3. METHODOLOGY");
+        assert_eq!(segments.len(), 2, "{segments:?}");
+
+        let translated = translate_one(&endpoint, &segments, 1, true)
+            .await
+            .expect("translate one");
+
+        assert_eq!(translated, "3. 方法");
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2, "可疑的译文要重来一次");
+        assert!(
+            !is_thinking_off(&requests[1]),
+            "重来时开着思考：模型想过一轮才不会顺着往下写"
+        );
+    }
+
+    #[tokio::test]
+    async fn untranslated_prose_is_retried_with_thinking() {
+        let server = MockServer::start(move |request| {
+            if is_thinking_off(request) {
+                answer(REFERENCE)
+            } else {
+                answer(REFERENCE_TRANSLATED)
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        let segments = segments_from(&format!("Introduction text.\n\n{REFERENCE}"));
+
+        let translated = translate_one(&endpoint, &segments, 1, true)
+            .await
+            .expect("translate one");
+
+        assert_eq!(translated, REFERENCE_TRANSLATED);
+        assert_eq!(server.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn clean_translation_is_asked_once() {
+        let server = MockServer::start(move |_| answer("译文"));
+        let endpoint = endpoint_of(&server);
+        let segments = segments_from("First paragraph.\n\nSecond paragraph.");
+        let jobs = (0..2).map(|i| build_job(&segments, i)).collect::<Vec<_>>();
+
+        translate_all(&endpoint, jobs, 2, true, |_| {})
+            .await
+            .expect("translate");
+        translate_one(&endpoint, &segments, 0, true)
+            .await
+            .expect("translate one");
+
+        assert_eq!(server.requests().len(), 3, "正常的译文不该重来");
+    }
+
+    #[tokio::test]
+    async fn no_retry_when_the_provider_cannot_switch_thinking() {
+        let server = MockServer::start(move |_| answer(RUNAWAY));
+        let endpoint = endpoint_of(&server);
+        let segments = segments_from("Introduction text.\n\n3. METHODOLOGY");
+
+        let translated = translate_one(&endpoint, &segments, 1, false)
+            .await
+            .expect("translate one");
+
+        assert_eq!(translated, RUNAWAY);
+        assert_eq!(server.requests().len(), 1, "换不了思考方式就无从重来");
+    }
+
+    #[tokio::test]
+    async fn whole_paper_retries_suspicious_segments_too() {
+        let server = MockServer::start(move |request| {
+            let body = request.json();
+            let is_heading = body["messages"][1]["content"]
+                .as_str()
+                .is_some_and(|text| text.contains("第 2 段"));
+            match (is_heading, is_thinking_off(request)) {
+                (true, true) => answer(RUNAWAY),
+                (true, false) => answer("3. 方法"),
+                (false, _) => answer("译文"),
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        let segments = segments_from("Introduction text.\n\n3. METHODOLOGY");
+        let jobs = (0..2).map(|i| build_job(&segments, i)).collect::<Vec<_>>();
+
+        let mut outcomes = Vec::new();
+        translate_all(&endpoint, jobs, 2, true, |outcome| outcomes.push(outcome))
+            .await
+            .expect("translate");
+
+        outcomes.sort_by_key(|outcome| outcome.index);
+        let translated = outcomes
+            .iter()
+            .map(|outcome| outcome.translated.clone().expect("ok"))
+            .collect::<Vec<_>>();
+        assert_eq!(translated, ["译文", "3. 方法"]);
+        // 标题那一段问了两次。
+        assert_eq!(server.requests().len(), 3);
     }
 
     #[test]
