@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
   renameCollection: vi.fn(),
   deleteCollectionPreview: vi.fn(),
   deleteCollection: vi.fn(),
+  movePaper: vi.fn(),
+}));
+
+vi.mock("../../../api/library", () => ({
+  movePaper: mocks.movePaper,
 }));
 
 vi.mock("../../../api/collections", () => ({
@@ -227,3 +232,63 @@ describe("LibrarySidebar", () => {
 function selectes(selects: unknown[][] | undefined) {
   return (selects ?? []).map((args) => args[0]);
 }
+
+describe("T3.3 拖拽移动", () => {
+  function fakeDataTransfer(carry: Record<string, string>) {
+    return {
+      getData: (type: string) => carry[type] ?? "",
+      setData: (type: string, value: string) => {
+        carry[type] = value;
+      },
+      effectAllowed: "all",
+    };
+  }
+
+  it("树节点接收 drop：读取拖拽数据并 emit drop-paper", async () => {
+    const node = { id: 5, name: "目标目录", children: [] };
+    const wrapper = mount(CollectionTreeNode, {
+      props: { node, selected: { kind: "all" } },
+    });
+    await wrapper
+      .find('[data-testid="collection-node-5"]')
+      .trigger("drop", { dataTransfer: fakeDataTransfer({ "application/x-paper-id": "7" }) });
+    expect(wrapper.emitted("drop-paper")?.[0]).toEqual([5, 7]);
+  });
+
+  it("拖到目录节点：调用 movePaper 并 emit changed（列表刷新）", async () => {
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    await wrapper
+      .find('[data-testid="collection-node-1"]')
+      .trigger("drop", { dataTransfer: fakeDataTransfer({ "application/x-paper-id": "7" }) });
+    await flushPromises();
+
+    expect(mocks.movePaper).toHaveBeenCalledWith(7, 1);
+    expect(wrapper.emitted("changed")).toBeTruthy();
+  });
+
+  it("拖到「未分组」：movePaper 目标为 null", async () => {
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    await wrapper
+      .find('[data-testid="scope-unassigned"]')
+      .trigger("drop", { dataTransfer: fakeDataTransfer({ "application/x-paper-id": "9" }) });
+    await flushPromises();
+
+    expect(mocks.movePaper).toHaveBeenCalledWith(9, null);
+  });
+
+  it("drop 携带非文献数据时不调 movePaper", async () => {
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    await wrapper
+      .find('[data-testid="scope-unassigned"]')
+      .trigger("drop", { dataTransfer: fakeDataTransfer({ "text/plain": "not a paper" }) });
+    await flushPromises();
+
+    expect(mocks.movePaper).not.toHaveBeenCalled();
+  });
+});

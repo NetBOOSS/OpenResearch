@@ -44,6 +44,11 @@ export function deletePaper(id: number): Promise<void> {
   return invoke("delete_paper", { id });
 }
 
+/** 移动文献到目录（targetCollectionId 为 null = 未分组） */
+export function movePaper(paperId: number, targetCollectionId: number | null): Promise<void> {
+  return invoke("move_paper", { paperId, targetCollection: targetCollectionId });
+}
+
 /** 编辑表单可修改的字段 */
 export interface PaperUpdateInput {
   title: string;

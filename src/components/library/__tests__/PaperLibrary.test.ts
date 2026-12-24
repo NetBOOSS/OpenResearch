@@ -244,3 +244,23 @@ describe("PaperLibrary T3.2：范围、进度、排序、删除", () => {
     expect(wrapper.find('[data-testid="paper-row-7"]').exists()).toBe(true);
   });
 });
+
+describe("PaperLibrary T3.3：行拖拽", () => {
+  it("dragstart 把文献 id 写入 dataTransfer", async () => {
+    mocks.listPapers.mockResolvedValue([paper({ id: 7, title: "Drag me" })]);
+    const carry: Record<string, string> = {};
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="paper-row-7"]').trigger("dragstart", {
+      dataTransfer: {
+        setData: (type: string, value: string) => {
+          carry[type] = value;
+        },
+        effectAllowed: "",
+      },
+    });
+
+    expect(carry["application/x-paper-id"]).toBe("7");
+  });
+});

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 目录树节点：选中、新建子目录、重命名（内联输入）、删除（向上请求二次确认）。
- * 递归渲染子节点。
+ * 目录树节点：选中、新建子目录、重命名（内联输入）、删除（向上请求二次确认）、
+ * 接收文献拖放（T3.3）。递归渲染子节点。
  */
 import { ref } from "vue";
 import type { CollectionTreeNodeData, PaperScope } from "../../api/collections";
@@ -17,11 +17,27 @@ const emit = defineEmits<{
   "create-child": [parentId: number, name: string];
   rename: [id: number, name: string];
   "delete-request": [id: number];
+  /** 有文献被拖放到本目录 */
+  "drop-paper": [collectionId: number, paperId: number];
 }>();
 
 /** 本节点的内联输入状态：null=空闲，"create"=新建子目录，"rename"=重命名 */
 const editing = ref<null | "create" | "rename">(null);
 const draft = ref("");
+/** 拖拽悬停高亮 */
+const dropHover = ref(false);
+
+/** 与 PaperLibrary 约定的拖拽数据类型 */
+const PAPER_DRAG_TYPE = "application/x-paper-id";
+
+function onDrop(event: DragEvent) {
+  dropHover.value = false;
+  const raw = event.dataTransfer?.getData(PAPER_DRAG_TYPE) ?? "";
+  const paperId = Number(raw);
+  if (Number.isInteger(paperId) && paperId > 0) {
+    emit("drop-paper", props.node.id, paperId);
+  }
+}
 
 function beginCreate() {
   editing.value = "create";
@@ -52,9 +68,12 @@ function isSelected(): boolean {
   <li class="tree-node">
     <div
       class="node-row"
-      :class="{ selected: isSelected() }"
+      :class="{ selected: isSelected(), 'drop-hover': dropHover }"
       :data-testid="`collection-node-${node.id}`"
       @click="emit('select', { kind: 'collection', id: node.id })"
+      @dragover.prevent="dropHover = true"
+      @dragleave="dropHover = false"
+      @drop.prevent="onDrop"
     >
       <span class="node-name">{{ node.name }}</span>
       <span class="node-actions" @click.stop>
@@ -111,6 +130,7 @@ function isSelected(): boolean {
         @create-child="(parentId, name) => emit('create-child', parentId, name)"
         @rename="(id, name) => emit('rename', id, name)"
         @delete-request="(id) => emit('delete-request', id)"
+        @drop-paper="(collectionId, paperId) => emit('drop-paper', collectionId, paperId)"
       />
     </ul>
   </li>
@@ -139,6 +159,11 @@ function isSelected(): boolean {
 .node-row.selected {
   background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
   color: var(--color-accent);
+}
+
+.node-row.drop-hover {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
 }
 
 .node-name {

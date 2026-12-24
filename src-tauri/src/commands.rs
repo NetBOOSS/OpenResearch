@@ -58,6 +58,17 @@ pub fn delete_paper(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     crate::paper::list::delete_paper_record(&conn, id, &root)
 }
 
+/// 移动文献到目录（target_collection 为 null = 未分组）。
+#[tauri::command]
+pub fn move_paper(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    target_collection: Option<i64>,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::r#move::move_paper_record(&conn, paper_id, target_collection)
+}
+
 /// 更新文献元数据（T2.5 编辑表单保存）。
 #[tauri::command]
 pub fn update_paper(

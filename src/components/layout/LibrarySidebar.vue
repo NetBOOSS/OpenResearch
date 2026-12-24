@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * 左栏：文献库目录树（T3.1）。
- * 固定项「全部文献」「未分组」+ 用户目录树；支持新建/重命名/删除（二次确认+级联提示）。
+ * 固定项「全部文献」「未分组」+ 用户目录树；支持新建/重命名/删除（二次确认+级联提示）、
+ * 接收文献拖放移动（T3.3，拖到「未分组」= 移出目录）。
  */
 import { computed, onMounted, ref } from "vue";
 import {
@@ -15,6 +16,7 @@ import {
   listCollections,
   renameCollection,
 } from "../../api/collections";
+import { movePaper } from "../../api/library";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
 
@@ -79,6 +81,30 @@ async function handleRename(id: number, name: string) {
     emit("changed");
   } catch (e) {
     errorMessage.value = `重命名失败：${String(e)}`;
+  }
+}
+
+/** 与 PaperLibrary 约定的拖拽数据类型 */
+const PAPER_DRAG_TYPE = "application/x-paper-id";
+/** 「未分组」固定项悬停高亮 */
+const unassignedDropHover = ref(false);
+
+/** 文献拖放到某目录（target null = 移到未分组）。 */
+async function handleDropPaper(targetCollection: number | null, paperId: number) {
+  try {
+    await movePaper(paperId, targetCollection);
+    emit("changed");
+  } catch (e) {
+    errorMessage.value = `移动文献失败：${String(e)}`;
+  }
+}
+
+function onUnassignedDrop(event: DragEvent) {
+  unassignedDropHover.value = false;
+  const raw = event.dataTransfer?.getData(PAPER_DRAG_TYPE) ?? "";
+  const paperId = Number(raw);
+  if (Number.isInteger(paperId) && paperId > 0) {
+    void handleDropPaper(null, paperId);
   }
 }
 
@@ -190,9 +216,12 @@ async function confirmDelete() {
       </div>
       <div
         class="fixed-item"
-        :class="{ selected: isUnassigned }"
+        :class="{ selected: isUnassigned, 'drop-hover': unassignedDropHover }"
         data-testid="scope-unassigned"
         @click="emit('select', { kind: 'unassigned' })"
+        @dragover.prevent="unassignedDropHover = true"
+        @dragleave="unassignedDropHover = false"
+        @drop.prevent="onUnassignedDrop"
       >
         未分组
       </div>
@@ -207,6 +236,7 @@ async function confirmDelete() {
           @create-child="handleCreateChild"
           @rename="handleRename"
           @delete-request="requestDelete"
+          @drop-paper="(collectionId, paperId) => handleDropPaper(collectionId, paperId)"
         />
       </ul>
 
@@ -260,6 +290,11 @@ async function confirmDelete() {
 .fixed-item.selected {
   background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
   color: var(--color-accent);
+}
+
+.fixed-item.drop-hover {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -2px;
 }
 
 .tree-root {

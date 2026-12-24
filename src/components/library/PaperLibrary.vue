@@ -215,6 +215,16 @@ async function confirmDelete() {
 function progressText(paper: PaperRecord): string {
   return paper.progressPercent === null ? "—" : `${paper.progressPercent}%`;
 }
+
+/** 与目录树节点约定的拖拽数据类型 */
+const PAPER_DRAG_TYPE = "application/x-paper-id";
+
+function onRowDragStart(paperId: number, event: DragEvent) {
+  event.dataTransfer?.setData(PAPER_DRAG_TYPE, String(paperId));
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+  }
+}
 </script>
 
 <template>
@@ -274,7 +284,14 @@ function progressText(paper: PaperRecord): string {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="paper in sortedPapers" :key="paper.id" :data-testid="`paper-row-${paper.id}`">
+        <tr
+          v-for="paper in sortedPapers"
+          :key="paper.id"
+          :data-testid="`paper-row-${paper.id}`"
+          draggable="true"
+          :data-paper-id="paper.id"
+          @dragstart="onRowDragStart(paper.id, $event)"
+        >
           <td class="col-title">
             {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
           </td>
