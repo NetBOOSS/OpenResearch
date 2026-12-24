@@ -1,0 +1,214 @@
+# M5 提交泄漏自查
+
+- 范围：`git log -p 32cf15f..ecf0775`（M5 的全部 16 个提交，含新增与删除行；其中 5f5eef6 已先行合入 main）
+  加上 `docs/reports/assets/` 下全部 15 个 M5 证据文件的全文
+- 执行时间：2026-12-25 06:59 CST，分支 `feature/T6.6-rendering`
+- 做法：对补丁全文与证据文件全文匹配多种密钥形态。命中行只打印脱敏后的样子（12 位以上的连续字母数字串只留前 4 位），
+  所以这份记录本身也不可能带出什么。Cargo.lock / pnpm-lock.yaml 的校验和不在扫描范围（它们不是凭据）。
+- **结论：四种密钥形态全部零命中。** 唯一的非零命中是 `git log` 每个提交头自带的提交哈希（16 个提交 16 个）。
+
+## 提交列表
+
+```
+ecf0775 test(ai): keep the browser shim page that goes with the local bridge
+5a1c051 test(ai): let the bridge reopen a database to simulate restarting the app
+77a4c6f perf(ai): warm the local model at app start, not only when a paper opens
+493a861 test(ai): local bridge that drives the real command bodies from a browser
+7893915 fix(ai): give the model a spread of the paper when a question matches no paragraph
+92e99b7 fix(translate): retry runaway or untranslated paragraphs with thinking
+8e72d28 fix(library): send import outcomes with camelCase field names
+c3f2379 feat(ai): keep the local model warm while a paper is open
+02f5acb perf(ai): translate without thinking and warm the local model
+ebb513f fix(db): fail loudly on re-entrant database locks
+e0a560d feat(reader): full-paper translation view with paragraph-aligned compare mode
+8d807f5 feat(reader): selection actions for translation, explanation and questions
+b769fd1 feat(ai): chat panel bound to the open paper with streamed answers
+b3065a2 feat(reader): extract readable paragraphs from PDF text
+4c0acaa feat(ai): render model output with sanitized markdown, code highlight and KaTeX
+5f5eef6 feat(ai): chat sessions, context assembly and full-paper translation engine
+```
+
+## api_key.md 的跟踪状态（M5 期间没有读过这个文件，这里只看 git 认不认识它）
+
+```
+git ls-files --error-unmatch api_key.md
+  error: pathspec 'api_key.md' did not match any file(s) known to git
+  Did you forget to 'git add'?
+git check-ignore -v api_key.md
+  .gitignore:39:api_key.md	api_key.md
+git log --oneline --all -- api_key.md | wc -l
+  0   # 该文件在全部历史的任何分支上都没有被提交过
+```
+
+## M5 期间的模型请求去了哪里
+
+全部发往本机：应用的模型配置指向本机的记日志代理（127.0.0.1:18001），代理转给本地 Splash（127.0.0.1:18000）。
+代理日志里每个请求的 path 只有 `/v1/chat/completions` 与 `/v1/models` 两种，没有任何云端地址。
+桥用的是临时数据库，里面预置的配置 Key 是空串。三家云端的 Key 一个都没有用到，`api_key.md` 一次也没有打开过。
+
+## 扫描输出（脚本原样输出）
+
+```
+范围 32cf15f..ecf0775：16 个提交
+  ecf0775 test(ai): keep the browser shim page that goes with the local bridge
+  5a1c051 test(ai): let the bridge reopen a database to simulate restarting the app
+  77a4c6f perf(ai): warm the local model at app start, not only when a paper opens
+  493a861 test(ai): local bridge that drives the real command bodies from a browser
+  7893915 fix(ai): give the model a spread of the paper when a question matches no paragraph
+  92e99b7 fix(translate): retry runaway or untranslated paragraphs with thinking
+  8e72d28 fix(library): send import outcomes with camelCase field names
+  c3f2379 feat(ai): keep the local model warm while a paper is open
+  02f5acb perf(ai): translate without thinking and warm the local model
+  ebb513f fix(db): fail loudly on re-entrant database locks
+  e0a560d feat(reader): full-paper translation view with paragraph-aligned compare mode
+  8d807f5 feat(reader): selection actions for translation, explanation and questions
+  b769fd1 feat(ai): chat panel bound to the open paper with streamed answers
+  b3065a2 feat(reader): extract readable paragraphs from PDF text
+  4c0acaa feat(ai): render model output with sanitized markdown, code highlight and KaTeX
+  5f5eef6 feat(ai): chat sessions, context assembly and full-paper translation engine
+
+===== git log -p 32cf15f..ecf0775：12475 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 16
+  api_key\.md                        命中 0
+  其中 40 位十六进制串的出处：{'commit 头': 16}
+  自检（必然出现的词的命中数）： {'api_key': 7, 'PaperRecord': 18, 'model_providers': 2, 'translate_paper': 24, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 5, 'thinking': 67, '窗口': 14, 'Finished': 0, '127.0.0.1': 11}
+
+===== docs/reports/assets/m5-ab-thinking.txt：33 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 8, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-chat-30pages.json：46 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 1, '已译': 0, 'thinking': 0, '窗口': 1, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-proxy-30pages.txt：61 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 6, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-proxy-phase1.txt：15 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 2, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-proxy-phase1.jsonl：115 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 115, '已译': 0, 'thinking': 115, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-proxy-cold-after-appwarm.jsonl：4 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 4, '已译': 0, 'thinking': 4, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-proxy-cold-before-appwarm.jsonl：4 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 4, '已译': 0, 'thinking': 4, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-30pages-part1.json：269 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 4, '"seq"': 0, '已译': 4, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-30pages-part2.json：149 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 2, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-cold-after-appwarm.json：58 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 2, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-cold-before-appwarm.json：47 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 2, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-phase1.json：394 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 3, 'injected': 0, '"seq"': 0, '已译': 2, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-smoke-phase2.json：112 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 1, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-translate-view-scroll.txt：39 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 2, 'thinking': 0, '窗口': 3, 'Finished': 0, '127.0.0.1': 0}
+
+===== docs/reports/assets/m5-verify.txt：120 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 2, '127.0.0.1': 0}
+```

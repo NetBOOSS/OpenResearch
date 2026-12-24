@@ -1,0 +1,112 @@
+{
+  "steps": [
+    {
+      "name": "第二阶段开始",
+      "at": "2026-12-24T21:57:11.620Z",
+      "epochMs": 1798149431620
+    },
+    {
+      "name": "重启后：文献还在库里",
+      "at": "2026-12-24T21:57:11.621Z",
+      "ok": true,
+      "stepMs": 0,
+      "papersInLibrary": 1,
+      "paperId": 1,
+      "title": "TA-KAND: Two-stage Attention Triple Enhancement and U-KAN based Diffusion For Few-shot Knowledge Graph Completion"
+    },
+    {
+      "name": "重启后：对话历史可回看",
+      "at": "2026-12-24T21:57:13.187Z",
+      "ok": true,
+      "stepMs": 0,
+      "storedMessages": 6,
+      "roles": [
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+        "user",
+        "assistant"
+      ],
+      "renderedMessages": 6,
+      "firstUserBubble": "你请用 Markdown 回答：(1) 写出 softmax 的独立公式，以及注意力权重的行内公式；",
+      "reasoningStoredChars": 2581,
+      "katexInLastAnswer": 6,
+      "codeBlocksInLastAnswer": 0,
+      "emptyHintGone": true
+    },
+    {
+      "name": "重启后：译文缓存直接显示，不重译",
+      "at": "2026-12-24T21:57:13.544Z",
+      "ok": true,
+      "stepMs": 0,
+      "shownMs": 52,
+      "rows": 91,
+      "doneRows": 91,
+      "progressText": "已译 91 / 91 段",
+      "startLabel": "已全部译完",
+      "startDisabled": true,
+      "translating": false,
+      "jobRoundCounters": [
+        0,
+        0
+      ],
+      "storedSegments": 91,
+      "storedDone": 91,
+      "firstRow": {
+        "source": "TA-KAND: TWO-STAGE ATTENTION TRIPLE ENHANCEMENT AND U-KAN BASED",
+        "translation": "TA-KAND：基于两阶段注意力三重增强与 U-KAN 的\n"
+      }
+    },
+    {
+      "name": "重启后：清空会话（界面，带二次确认）",
+      "at": "2026-12-24T21:57:13.960Z",
+      "ok": true,
+      "stepMs": 0,
+      "dialogText": "清空会话将删除这篇文献的全部对话历史，不可恢复。取消清空",
+      "renderedMessages": 0,
+      "storedAfter": 0
+    },
+    {
+      "name": "修复验证：导入结果带 paperId，标题修正真的会改标题",
+      "at": "2026-12-24T21:57:14.087Z",
+      "ok": true,
+      "stepMs": 0,
+      "outcome": {
+        "paperId": 2,
+        "status": "added"
+      },
+      "wireHasSnakeCase": false,
+      "titleBefore": "Graph Neural Networks",
+      "refined": true,
+      "titleAfter": "Graph Neural Networks Meet Knowledge Graphs: A Short Survey",
+      "refinedAgain": false
+    },
+    {
+      "name": "清理冒烟用的文献",
+      "at": "2026-12-24T21:57:14.091Z",
+      "ok": true,
+      "stepMs": 0,
+      "papersLeft": 0,
+      "translationsAfter": 0,
+      "chatAfter": 0
+    },
+    {
+      "name": "清理：恢复使用中的模型配置与并发度，删除临时配置",
+      "at": "2026-12-24T21:57:14.094Z",
+      "ok": true,
+      "stepMs": 0,
+      "activeAfter": 1,
+      "restoredAsBefore": true,
+      "concurrencyAfter": "3",
+      "tempDeleted": true,
+      "providersAfter": 1
+    },
+    {
+      "name": "第二阶段完成",
+      "at": "2026-12-24T21:57:14.094Z",
+      "paperId": 1,
+      "epochMs": 1798149434094
+    }
+  ]
+}

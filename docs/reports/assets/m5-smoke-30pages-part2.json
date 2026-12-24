@@ -1,0 +1,149 @@
+{
+  "steps": [
+    {
+      "name": "30 页第 2 部分开始",
+      "at": "2026-12-24T22:47:24.102Z",
+      "epochMs": 1798152444102,
+      "viewport": "1440x900",
+      "paperId": 1
+    },
+    {
+      "name": "进程重启后：打开文献与对照视图，缓存直接显示",
+      "at": "2026-12-24T22:47:31.756Z",
+      "ok": true,
+      "stepMs": 0,
+      "pageIndicator": "1 / 30",
+      "textLayerMs": 2285,
+      "perf": "load=2121ms parse=55ms render=2219ms total=4395ms",
+      "reopenMs": 150,
+      "rows": 849,
+      "doneRows": 849,
+      "progressText": "已译 849 / 849 段",
+      "startLabel": "已全部译完",
+      "startDisabled": true,
+      "translating": false,
+      "storedSegments": 849,
+      "stillIdleAfter5s": true,
+      "pendingMarkers": 0,
+      "failedMarkers": 0
+    },
+    {
+      "name": "进程重启后：段落一一对应、左右对齐",
+      "at": "2026-12-24T22:47:31.768Z",
+      "ok": true,
+      "stepMs": 0,
+      "segments": 849,
+      "rows": 849,
+      "sourceAligned": 849,
+      "sourceNotAligned": [],
+      "topsOnSameLine": 849,
+      "targetIdentical": 731,
+      "targetSameTextIgnoringMarks": 112,
+      "targetRenderedByKaTeX": 6,
+      "unexplained": []
+    },
+    {
+      "name": "进程重启后：滚动流畅度与视图切换",
+      "at": "2026-12-24T22:47:40.400Z",
+      "ok": true,
+      "stepMs": 0,
+      "scroll": {
+        "scrolledPx": 92007,
+        "frames": 433,
+        "avgFrameMs": 7,
+        "medianFrameMs": 7,
+        "p95FrameMs": 8,
+        "maxFrameMs": 9,
+        "framesOver34ms": 0
+      },
+      "pure": {
+        "ms": 309,
+        "sources": 0,
+        "rows": 849,
+        "renderedTargets": 849
+      },
+      "compare": {
+        "ms": 303,
+        "sources": 849,
+        "rows": 849
+      },
+      "elementsInView": 6316,
+      "heapUsedMBRightAfter": 254,
+      "heapUsedMBAfter5s": 254
+    },
+    {
+      "name": "缓存：同一全文再译一次（应零请求）",
+      "at": "2026-12-24T22:47:42.753Z",
+      "ok": true,
+      "stepMs": 0,
+      "fullTextChars": 165888,
+      "paragraphsInFullText": 843,
+      "segmentsInCache": 849,
+      "events": [],
+      "elapsedMs": 23,
+      "sameAsCache": true
+    },
+    {
+      "name": "缓存：改 1 段后只重译该段",
+      "at": "2026-12-24T22:47:43.956Z",
+      "ok": true,
+      "stepMs": 0,
+      "paragraphIndex": 413,
+      "ownerSegment": 419,
+      "segmentEvents": 1,
+      "eventSegmentIndexes": [
+        419
+      ],
+      "elapsedMs": 1202,
+      "segmentsBefore": 849,
+      "segmentsAfter": 849,
+      "segmentsChanged": 1,
+      "changed": [
+        {
+          "index": 419,
+          "source": true,
+          "translation": true
+        }
+      ],
+      "onlyOwnerChanged": true,
+      "ownerSourceGrewByChars": 47,
+      "ownerSourceTail": "oken queries and keys.) This sentence was revised for the cache check.",
+      "ownerTranslationBefore": "图 14：轻量级掩码解码器的细节。一个两层解码器通过交叉注意力同时更新图像嵌入和提示词元（prompt token）。随后对图像嵌入进行上采样，并利用更新后的输",
+      "ownerTranslationAfter": "ompt token）。随后对图像嵌入进行上采样，并利用更新后的输出词元动态地预测掩码。（为保持图示清晰，此处未予标出：在每个注意力层中，都会将位置编码加到图像嵌入上，并将完整的原始提示词元（包括位置编码）重新加到词元的查询和键上。）本句已为缓存检查作了修订。"
+    },
+    {
+      "name": "缓存：改回原文同样只重译该段",
+      "at": "2026-12-24T22:47:44.993Z",
+      "ok": true,
+      "stepMs": 0,
+      "ownerSegment": 419,
+      "segmentEvents": 1,
+      "eventSegmentIndexes": [
+        419
+      ],
+      "elapsedMs": 1037,
+      "identicalToOriginal": false,
+      "segmentsDifferentFromOriginal": 0,
+      "onlyOwnerMayDiffer": true
+    },
+    {
+      "name": "进程重启后：再次重开视图与缓存一致",
+      "at": "2026-12-24T22:47:45.518Z",
+      "ok": true,
+      "stepMs": 0,
+      "reopenMs": 122,
+      "rows": 849,
+      "doneRows": 849,
+      "failedMarkers": 0,
+      "pendingMarkers": 0,
+      "progressText": "已译 849 / 849 段"
+    },
+    {
+      "name": "30 页第二部分完成",
+      "at": "2026-12-24T22:47:45.519Z",
+      "paperId": 1,
+      "openedAt": -1,
+      "epochMs": 1798152465519
+    }
+  ]
+}

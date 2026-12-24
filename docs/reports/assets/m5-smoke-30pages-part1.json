@@ -1,0 +1,269 @@
+{
+  "steps": [
+    {
+      "name": "30 页第 1 部分开始",
+      "at": "2026-12-24T22:35:16.917Z",
+      "epochMs": 1798151716917,
+      "viewport": "1440x900",
+      "paperId": -1
+    },
+    {
+      "name": "30 页：准备（导入并打开）",
+      "at": "2026-12-24T22:35:19.356Z",
+      "ok": true,
+      "stepMs": 0,
+      "concurrencyBefore": "3",
+      "importStatus": "duplicate",
+      "paperId": 1,
+      "title": "Segment Anything",
+      "pageIndicator": "1 / 30",
+      "textLayerMs": 2146,
+      "perf": "load=2038ms parse=54ms render=2131ms total=4223ms"
+    },
+    {
+      "name": "30 页：整篇翻译（并发 3；开始前注入 3 次失败）",
+      "at": "2026-12-24T22:42:41.574Z",
+      "ok": true,
+      "stepMs": 0,
+      "initial": {
+        "progressText": "",
+        "startLabel": "翻译全文",
+        "startDisabled": false,
+        "rows": 0,
+        "emptyHint": "这篇文献还没有整篇翻译。 点「翻译全文」开始：按段落逐段翻译，进度实时显示。译完的段落会缓存下来， 下次打开不用重译。"
+      },
+      "injected": 3,
+      "listMs": 219,
+      "rowsAtList": 849,
+      "firstDoneMs": 554,
+      "totalMs": 442153,
+      "segments": 849,
+      "byStatus": {
+        "failed": 3,
+        "done": 846
+      },
+      "progressText": "已译 846 / 849 段",
+      "startLabelAfter": "翻译剩余 3 段",
+      "error": "",
+      "failures": {},
+      "failedRows": [
+        {
+          "index": 0,
+          "text": "翻译失败：模型服务内部出错，请稍后重试。（服务返回：injected by the smoke proxy）"
+        },
+        {
+          "index": 1,
+          "text": "翻译失败：模型服务内部出错，请稍后重试。（服务返回：injected by the smoke proxy）"
+        },
+        {
+          "index": 2,
+          "text": "翻译失败：模型服务内部出错，请稍后重试。（服务返回：injected by the smoke proxy）"
+        }
+      ],
+      "rowsInDom": 849,
+      "renderedKatex": 11,
+      "longTasks": {
+        "observed": true,
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0,
+        "over100ms": 0
+      },
+      "heapUsedMB": 50,
+      "timelineSamples": 89,
+      "timeline": [
+        {
+          "atMs": 554,
+          "progress": "已翻译 5 / 849 段",
+          "percent": "1",
+          "done": 2,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 30584,
+          "progress": "已翻译 84 / 849 段",
+          "percent": "10",
+          "done": 81,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 60608,
+          "progress": "已翻译 196 / 849 段",
+          "percent": "23",
+          "done": 193,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 90656,
+          "progress": "已翻译 242 / 849 段",
+          "percent": "29",
+          "done": 239,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 120701,
+          "progress": "已翻译 271 / 849 段",
+          "percent": "32",
+          "done": 268,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 150733,
+          "progress": "已翻译 303 / 849 段",
+          "percent": "36",
+          "done": 300,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 180756,
+          "progress": "已翻译 330 / 849 段",
+          "percent": "39",
+          "done": 327,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 210809,
+          "progress": "已翻译 377 / 849 段",
+          "percent": "44",
+          "done": 374,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 240841,
+          "progress": "已翻译 430 / 849 段",
+          "percent": "51",
+          "done": 427,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 270875,
+          "progress": "已翻译 460 / 849 段",
+          "percent": "54",
+          "done": 457,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 300935,
+          "progress": "已翻译 563 / 849 段",
+          "percent": "66",
+          "done": 560,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 330985,
+          "progress": "已翻译 627 / 849 段",
+          "percent": "74",
+          "done": 624,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 361024,
+          "progress": "已翻译 671 / 849 段",
+          "percent": "79",
+          "done": 668,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 391062,
+          "progress": "已翻译 724 / 849 段",
+          "percent": "85",
+          "done": 721,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 421108,
+          "progress": "已翻译 815 / 849 段",
+          "percent": "96",
+          "done": 812,
+          "failed": 3,
+          "running": 0
+        },
+        {
+          "atMs": 441149,
+          "progress": "已译 846 / 849 段",
+          "percent": "100",
+          "done": 846,
+          "failed": 3,
+          "running": 0
+        }
+      ],
+      "samples": [
+        {
+          "source": "Segment Anything",
+          "translation": ""
+        },
+        {
+          "source": "Alexander Kirillov1,2,4 Eric Mintun2 Nikhila Ravi1,2 Hanzi Mao2 Chloe Rolland3 Laura Gustafson3 Tete",
+          "translation": ""
+        },
+        {
+          "source": "1 project lead 2joint first author 3equal contribution 4directional lead",
+          "translation": ""
+        }
+      ]
+    },
+    {
+      "name": "30 页：失败的段在界面上逐个重译",
+      "at": "2026-12-24T22:42:45.128Z",
+      "ok": true,
+      "stepMs": 0,
+      "retried": [
+        {
+          "index": 0,
+          "ms": 229,
+          "translation": "分割一切模型"
+        },
+        {
+          "index": 1,
+          "ms": 2538,
+          "translation": "Alexander Kirillov1,2,4 Eric Mintun2 Nikhila Ravi1,2 Hanzi Mao2 Chloe Rolland3 Laura Gusta"
+        },
+        {
+          "index": 2,
+          "ms": 276,
+          "translation": "1 项目负责人 2 共同第一作者 3 同等贡献 4 方向负责人"
+        }
+      ],
+      "byStatusAfter": {
+        "done": 849
+      },
+      "failedMarkersLeft": 0,
+      "progressText": "已译 849 / 849 段"
+    },
+    {
+      "name": "30 页：关掉视图再打开（同一次运行里）",
+      "at": "2026-12-24T22:42:45.656Z",
+      "ok": true,
+      "stepMs": 0,
+      "pdfBack": {
+        "translateViewGone": true,
+        "pagesRendered": 1
+      },
+      "reopenMs": 120,
+      "rows": 849,
+      "doneRows": 849,
+      "progressText": "已译 849 / 849 段",
+      "translating": false
+    },
+    {
+      "name": "30 页第一部分完成",
+      "at": "2026-12-24T22:42:45.656Z",
+      "paperId": 1,
+      "epochMs": 1798152165656
+    }
+  ]
+}

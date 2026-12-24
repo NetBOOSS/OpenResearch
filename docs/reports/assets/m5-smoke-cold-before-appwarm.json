@@ -1,0 +1,47 @@
+{
+  "steps": [
+    {
+      "name": "冷启动：开始",
+      "at": "2026-12-24T22:07:50.310Z",
+      "epochMs": 1798150070310
+    },
+    {
+      "name": "冷启动：导入",
+      "at": "2026-12-24T22:07:50.425Z",
+      "outcome": {
+        "existingId": 3,
+        "status": "duplicate"
+      },
+      "paperId": 3
+    },
+    {
+      "name": "冷启动：打开后立即划选摘要翻译",
+      "at": "2026-12-24T22:07:54.509Z",
+      "ok": true,
+      "perf": "load=42ms parse=58ms render=135ms total=235ms",
+      "textLayerMs": 166,
+      "selectedAfterOpenMs": 193,
+      "sourceChars": 361,
+      "firstCharMs": 3399,
+      "firstCharAfterOpenMs": 3881,
+      "startsWithin3s": false,
+      "totalMs": 3688,
+      "state": "译文",
+      "translation": "摘要 知识图谱因其具有强大的表示能力，已成为智能问答、推荐系统等应用的基础设施。然而，现实世界中的知识是异质的，导致关系上呈现出显著的长尾分布。以往的研究主要基于度量匹配（metric matching）或元",
+      "chatMessages": 0
+    },
+    {
+      "name": "冷启动：紧接着第二次划选（模型已热）",
+      "at": "2026-12-24T22:07:57.722Z",
+      "ok": true,
+      "firstCharMs": 176,
+      "totalMs": 176
+    },
+    {
+      "name": "冷启动：完成",
+      "at": "2026-12-24T22:07:57.723Z",
+      "epochMs": 1798150077723,
+      "paperId": 3
+    }
+  ]
+}

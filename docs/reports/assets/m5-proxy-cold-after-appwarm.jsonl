@@ -1,0 +1,4 @@
+{"seq": 410, "at": "06:27:16.767", "kind": "warm", "stream": false, "thinkingOff": true, "maxTokens": 1, "promptChars": 238, "ttfbMs": 3392, "totalMs": 3392, "status": 200, "contentChars": 0, "reasoningChars": 0}
+{"seq": 411, "at": "06:27:16.795", "kind": "warm", "stream": false, "thinkingOff": true, "maxTokens": 1, "promptChars": 238, "ttfbMs": 3420, "totalMs": 3420, "status": 200, "contentChars": 0, "reasoningChars": 0}
+{"seq": 412, "at": "06:27:19.204", "kind": "selection-translate", "stream": true, "thinkingOff": true, "maxTokens": null, "promptChars": 590, "ttfbMs": 956, "totalMs": 1415, "status": 200, "contentChars": 0, "reasoningChars": 0}
+{"seq": 413, "at": "06:27:23.673", "kind": "selection-translate", "stream": true, "thinkingOff": true, "maxTokens": null, "promptChars": 294, "ttfbMs": 11, "totalMs": 198, "status": 200, "contentChars": 0, "reasoningChars": 0}

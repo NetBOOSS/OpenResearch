@@ -1,0 +1,39 @@
+M5 对照视图：滚动流畅度与段落对齐实测
+======================================
+
+时间：2026-12-25 06:13。文献 TA-KAND（4 页、91 段），整篇翻译刚通过界面发起并跑完（「已译 91 / 91 段」）。
+环境：联调桥页面（smoke-bridge.html + examples/m5_ui_bridge.rs，前端代码与真实应用是同一套，命令落到真实的
+      Rust 命令本体和本地模型服务），Playwright 驱动的 headless Chromium，视口 1440×900。
+      不是 Tauri 的 WebKit 窗口——会话锁屏，真窗口里的页面被挂起，见验收报告第〇节。
+
+做法：在页面里执行一段脚本——让唯一的滚动容器在 3 秒内从顶滚到底，每一帧记一次
+      requestAnimationFrame 的时间戳，统计相邻帧的间隔；同时逐行比较原文栏与译文栏的顶边位置。
+
+    const scroller = document.querySelector('[data-testid="translate-scroll"]');
+    const height = scroller.scrollHeight - scroller.clientHeight;
+    // 3 秒线性滚完；每帧 push(rAF 时间戳)，gaps = 相邻时间戳之差
+    // 对每一行：|source.top - target.top| <= 1 记为对齐
+
+结果（脚本原样返回）：
+
+    {
+      "translating": "false", "loading": "false", "progress": "已译 91 / 91 段",
+      "rows": 91, "done": 91, "sourceAndTargetOnSameLine": 91,
+      "scrolledPx": 10249, "durationMs": 3000,
+      "frames": 433, "avgFrameMs": 7, "medianFrameMs": 7, "p95FrameMs": 9, "maxFrameMs": 9,
+      "framesOver34ms": 0,
+      "katex": 68, "scrollContainersInsideView": 0
+    }
+
+怎么读：
+
+- rows = done = 91：91 段全部译完并渲染在对照视图里，其中 68 处公式已由 KaTeX 排版。
+- sourceAndTargetOnSameLine = 91：91 行里每一行的原文栏与译文栏顶边都在同一高度（误差 ≤ 1 px），逐段对齐。
+- scrollContainersInsideView = 0：视图里只有 translate-scroll 这一个滚动容器。左右两栏在同一个滚动流里，
+  「滚动联动」是结构上成立的，不靠监听滚动事件去拖动另一个容器，也就没有联动滞后或错位的可能。
+- 3 秒滚完 10249 px：共 433 帧，帧间隔平均 7 ms、中位数 7 ms、p95 9 ms、最长 9 ms，没有一帧超过 34 ms
+  （按 60 帧/秒算，掉一帧的间隔是 33 ms）。
+
+局限：headless Chromium 的 requestAnimationFrame 不与真实显示器垂直同步，帧间隔的绝对值（约 144 帧/秒）
+      不代表真机帧率；它说明的是这 91 行、68 个公式的页面在整段滚动过程中没有出现长帧。
+      Tauri 窗口（WebKit）里的实际手感本次没能测，列为遗留。

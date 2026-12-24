@@ -1,0 +1,58 @@
+{
+  "steps": [
+    {
+      "name": "冷启动：开始",
+      "at": "2026-12-24T22:27:16.799Z",
+      "epochMs": 1798151236799,
+      "appStartAt": "2026-12-24T22:27:16.772Z",
+      "scriptStartedAfterAppStartMs": -1798151236745,
+      "delayMs": 2000
+    },
+    {
+      "name": "冷启动：导入",
+      "at": "2026-12-24T22:27:18.813Z",
+      "outcome": {
+        "existingId": 3,
+        "status": "duplicate"
+      },
+      "paperId": 3,
+      "afterAppStartMs": -1798151234731
+    },
+    {
+      "name": "冷启动：打开文献",
+      "at": "2026-12-24T22:27:19.178Z",
+      "paperId": 3,
+      "textLayerMs": 155,
+      "afterAppStartMs": -1798151234366
+    },
+    {
+      "name": "冷启动：启动后等 2000 ms 再打开文献、划选摘要翻译",
+      "at": "2026-12-24T22:27:20.642Z",
+      "ok": true,
+      "textLayerMs": 155,
+      "chatMessages": 0,
+      "perf": "load=39ms parse=65ms render=141ms total=245ms",
+      "sourceChars": 361,
+      "selectedAfterOpenMs": 179,
+      "firstCharMs": 1136,
+      "firstCharAfterOpenMs": 1315,
+      "firstCharAfterAppStartMs": -1798151233207,
+      "startsWithin3s": true,
+      "totalMs": 1440,
+      "state": "译文",
+      "translation": "摘要 知识图谱因其具有强大的表达能力，已成为智能问答、推荐系统等应用的基础设施。然而，现实世界中的知识是异质的，导致关系上呈现出显著的长尾分布。以往的研究主要基于度量匹配（metric matching）或元（meta）"
+    },
+    {
+      "name": "冷启动：紧接着第二次划选（模型已热）",
+      "at": "2026-12-24T22:27:23.839Z",
+      "ok": true,
+      "firstCharMs": 169
+    },
+    {
+      "name": "冷启动：完成",
+      "at": "2026-12-24T22:27:23.839Z",
+      "epochMs": 1798151243839,
+      "paperId": 3
+    }
+  ]
+}

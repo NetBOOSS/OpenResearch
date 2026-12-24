@@ -1,0 +1,394 @@
+{
+  "steps": [
+    {
+      "name": "第一阶段开始",
+      "at": "2026-12-24T21:53:46.026Z",
+      "epochMs": 1798149226026,
+      "viewport": "1440x900"
+    },
+    {
+      "name": "准备",
+      "at": "2026-12-24T21:53:46.172Z",
+      "ok": true,
+      "stepMs": 0,
+      "providersBefore": 1,
+      "previousActiveProviderId": 1,
+      "previousConcurrency": null,
+      "tempProviderId": 2,
+      "importStatus": "added",
+      "paperId": 1,
+      "historyAtStart": 0
+    },
+    {
+      "name": "打开文献",
+      "at": "2026-12-24T21:53:46.528Z",
+      "ok": true,
+      "stepMs": 0,
+      "title": "TA-KAND: Two-stage Attention Triple Enhancement and U-KAN based Diffusion For Fe",
+      "pageIndicator": "1 / 4",
+      "perf": "load=40ms parse=61ms render=130ms total=231ms",
+      "textLayerMs": 152
+    },
+    {
+      "name": "T6.1 划选摘要翻译（打开后立即）",
+      "at": "2026-12-24T21:53:47.327Z",
+      "ok": true,
+      "stepMs": 0,
+      "source": "ABSTRACT Knowledge Graphs have become fundamental infrastructure for applications such as intelligent question answering and recommender systems due to their expressive representation. Nevertheless, real-world knowledge is heterogeneous, lead- ing to a pronounced long-tailed distribution over relations. Previous studies mainly based on metric matching or meta",
+      "sourceChars": 361,
+      "firstCharMs": 167,
+      "startsWithin3s": true,
+      "totalMs": 535,
+      "state": "译文",
+      "translation": "摘要 知识图谱因其具有强大的表达能力，已成为智能问答、推荐系统等应用的基础设施。然而，现实世界中的知识是异质的，导致关系上呈现出显著的长尾分布。以往的研究主要基于度量匹配（metric matching）或元（meta）",
+      "translationChars": 110,
+      "rawDollarLeft": false,
+      "selectionRect": "378,303 402x115",
+      "overlayRect": "389,426 380x209",
+      "viewport": "1440x900",
+      "chatMessagesAfterTranslate": 0
+    },
+    {
+      "name": "T6.1 划选翻译（预热完成后）",
+      "at": "2026-12-24T21:53:55.770Z",
+      "ok": true,
+      "stepMs": 0,
+      "waitedMs": 8000,
+      "source": "Knowledge Graphs have become fundamental infrastructure",
+      "sourceChars": 55,
+      "firstCharMs": 167,
+      "startsWithin3s": true,
+      "totalMs": 167,
+      "state": "译文",
+      "translation": "知识图谱已成为基础性基础设施",
+      "translationChars": 14,
+      "rawDollarLeft": false,
+      "selectionRect": "378,326 392x20",
+      "overlayRect": "384,214 380x104",
+      "viewport": "1440x900",
+      "chatMessagesAfterTranslate": 0
+    },
+    {
+      "name": "T6.2 划选解释与提问",
+      "at": "2026-12-24T21:53:55.997Z",
+      "ok": true,
+      "stepMs": 0,
+      "source": "for applications such as intelligent question answering and",
+      "explainDraft": "请解释第 1 页的这段内容：\n\n> for applications such as intelligent question answering and",
+      "explainHasSelection": true,
+      "explainHasPageMark": true,
+      "askDraft": "请结合第 1 页的这段内容回答下面的问题：\n\n> for applications such as intelligent question answering and\n\n",
+      "askHasSelection": true,
+      "askHasPageMark": true,
+      "inputFocusedAfterPrefill": true
+    },
+    {
+      "name": "T6.3/T6.6 对话：公式与代码",
+      "at": "2026-12-24T21:54:04.594Z",
+      "ok": true,
+      "stepMs": 0,
+      "question": "请用 Markdown 回答：(1) 写出 softmax 的独立公式，以及注意力权重的行内公式；(2) 给一个 3 行左右的 Python 代码块演示怎么算；(3) 最后用一句话总结。",
+      "firstCharMs": 3835,
+      "firstReasoningMs": 165,
+      "totalMs": 7771,
+      "userBubble": "你请用 Markdown 回答：(1) 写出 softmax 的独立公式，以及注意力权重的行内公式；(2) 给一个 3 行左右的 Python 代码块演示怎么算；(3) 最后用一句话总结。",
+      "answerMarkdown": "## 1. 公式\n\n### 1.1 softmax（独立/独立成行公式）\n\n$$\n\\mathrm{softmax}(\\mathbf{z})_i \\;=\\; \\frac{\\exp(z_i)}{\\sum_{j=1}^{n}\\exp(z_j)},\\qquad i = 1,2,\\dots,n\n$$\n\n> 实际实现中通常先做平移 $\\mathbf{z} \\leftarrow \\mathbf{z} - \\max_j z_j$ 以保证数值稳定（不改变结果）。\n\n### 1.2 注意力权重（行内公式）\n\n行内写作：$\\alpha_{ij} = \\mathrm{softmax}_j\\!\\big(e_{ij}\\big)$，其中 $e_{ij} = \\dfrac{\\mathbf{q}_i^\\top \\mathbf{k}_j}{\\sqrt{d_k}}$，即缩放点积注意力 $\\mathrm{Attn}(Q,K,V)=\\mathrm{softmax}\\big(QK^\\top/\\sqrt{d_k}\\big)V$。\n\n每行权重满足 $\\alpha_{ij} \\ge 0$ 且 $\\sum_{j}\\alpha_{ij} = 1$，因此可作为对邻居（三元组）特征加权聚合的系数——这正是本文两阶段注意力增强模块里做“三元组打分—加权”的数学基础。\n\n## 2. 代码（约 3 行）\n\n```python\nimport numpy as np\ndef attn(scores, mask=None):            # scores: (B, n_query, n_key)\n    if mask is not None: scores = np.where(mask, scores, -np.inf)\n    e = np.exp(scores - scores.max(-1, keepdims=True)); return e / e.sum(-1, keepdims=True)\n```\n\n三行分别对应：**平移取最大值 → 取指数 → 按行归一化**，返回值每行和为 1，可直接与 value 矩阵相乘得到注意力输出。\n\n## 3. 一句话总结\n\nsoftmax 把任意实数分数变成一组和为 1 的非负权重，行内的 $\\alpha_{ij}=\\mathrm{softmax}_j(e_{ij})$ 就是注意力权重，代码里“减最大值、取指数、行归一化”三步即为它的标准实现。",
+      "katexInline": 8,
+      "katexDisplay": 1,
+      "katexError": 0,
+      "codeBlocks": [
+        "language-python hljs"
+      ],
+      "highlightedTokens": 21,
+      "rawDollarLeft": false,
+      "rawBacktickLeft": false,
+      "rawHeadingMarksLeft": false,
+      "reasoningPresent": true,
+      "reasoningOpenByDefault": false,
+      "reasoningLength": 1313,
+      "reasoningLeakedIntoBody": false,
+      "generatingLabelGone": true,
+      "stickToBottomGap": 0
+    },
+    {
+      "name": "T6.3 对话：当前页上下文",
+      "at": "2026-12-24T21:54:08.190Z",
+      "ok": true,
+      "stepMs": 0,
+      "pageIndicator": "4 / 4",
+      "lastPageChars": 4514,
+      "question": "只根据当前这一页（第 4 页）的内容回答：这一页里出现了哪些方法、模型、数据集或指标的名字（专有名词、缩写）？列出 6 个左右，用顿号分隔，不要解释。",
+      "totalMs": 2134,
+      "answer": "Wikidata、Entity-DuET、RecDAP、FiLM、KAN（Kolmogorov–Arnold Networks）、FlashAttention、Adam、GLIDE",
+      "candidatesOnLastPageOnly": [
+        "Entity-duet",
+        "AAAI",
+        "EMNLP",
+        "Yuan-Fang",
+        "SIGIR",
+        "Relation-based",
+        "EMNLP-IJCNLP",
+        "McGrew"
+      ],
+      "candidatesTotal": 8,
+      "mentioned": [
+        "Entity-duet"
+      ],
+      "mentionedCount": 1,
+      "mentionsLastPageOnlyTerm": true
+    },
+    {
+      "name": "T6.3 对话：补充全文",
+      "at": "2026-12-24T21:54:16.500Z",
+      "ok": true,
+      "stepMs": 0,
+      "attachLabel": "✓ 已补充全文",
+      "question": "这篇论文在方法部分提出了什么？核心方法或模型叫什么名字？用了哪些数据集或基准？分三点简要回答。",
+      "totalMs": 7861,
+      "answer": "## 1. 方法部分提出了什么\n\n核心是把**两阶段注意力三元组增强**与**基于 U-Net + KAN 的扩散模型**结合：\n\n- **第一阶段/第二阶段注意力**：先用注意力刻画头实体与邻居的交互（$h_{nbr} = \\mathrm{softmax}(Q_1K_1^\\top)V_1$），再通过可训练矩阵 $W^{2Q},W^{2K},W^{2V}$ 做第二阶段注意力（对尾实体同理），得到**增强的实体表示**；文中称由此得到一个**统一的三元组潜表示 $z$**。\n- **扩散式补全**：以增强的头实体/关系和任务关系为条件，对**被污染的尾实体**做去噪，在**去噪过程中把 Kolmogorov–Arnold Networks (KAN) 嵌入 U-Net 主干的 bottleneck**，形成所谓 **U-KAN** 架构，用于在少样本条件下生成/判别缺失尾实体。\n- **训练方式**：对每个任务关系 $r$ 从正例查询集 $Q_r$ 中采样构造 $n$ 个污染负样本进行去噪训练（类似 DDPM 的前向加噪—反向去噪范式）。\n\n## 2. 核心方法/模型名称\n\n**TA-KAND** —— 取自 **TA**（Two-stage Attention 三元组增强）+ **KAN**（U-KAN 扩散去噪网络），面向 **少样本知识图谱补全（FKGC）**。\n\n## 3. 数据集/基准\n\n⚠️ 这一条无法从当前可见内容确认：参考文献页（第 4 页）和节选正文中**没有出现具体数据集名称**，只能看出评测设置的信息——\n\n- 实验在**两个数据集**上进行（\"performs better on both datasets across all metrics\"）；\n- 对比**七个 FKGC 基线方法**（如 GMatching、FAAN、ReCDAP 等）；\n- 指标为 **MRR、Hits@10、Hits@5、Hits@1**，另有消融变体表（Variants）。\n\n从基线构成（GMatching、FAAN、ReCDAP 等）看，应属于 FKGC 领域常用基",
+      "candidateTermsFromEarlierPages": [
+        "TA-KAND",
+        "TWO-STAGE",
+        "TRIPLE",
+        "ENHANCEMENT",
+        "U-KAN",
+        "ABSTRACT",
+        "INTRODUCTION",
+        "KGs",
+        "KGE",
+        "FKGC",
+        "GMatching",
+        "FSRL",
+        "LSTM",
+        "FAAN",
+        "ReCDAP",
+        "MetaR",
+        "GANA",
+        "TransH",
+        "Two-stage",
+        "Kolmogorov-Arnold",
+        "U-Net",
+        "NELL",
+        "BACKGROUND",
+        "MLP",
+        "METHODOLOGY"
+      ],
+      "termsMentioned": [
+        "TA-KAND",
+        "TWO-STAGE",
+        "U-KAN",
+        "FKGC",
+        "GMatching",
+        "FAAN",
+        "ReCDAP",
+        "Two-stage",
+        "U-Net",
+        "Two-Stage",
+        "MRR"
+      ],
+      "mentionedCount": 11,
+      "mentionsEarlierPageTerm": true,
+      "attachResetAfterSend": true,
+      "messagesInConversation": 6
+    },
+    {
+      "name": "T6.4/T6.5 对照视图：整篇翻译",
+      "at": "2026-12-24T21:54:57.636Z",
+      "ok": true,
+      "stepMs": 0,
+      "initial": {
+        "progressText": "",
+        "startLabel": "翻译全文",
+        "startDisabled": false,
+        "rows": 0,
+        "concurrency": "3",
+        "pdfScrollHidden": true
+      },
+      "listMs": 52,
+      "firstDoneMs": 326,
+      "midway": {
+        "atMs": 20328,
+        "progressText": "已翻译 40 / 91 段",
+        "percent": "44",
+        "rows": 91,
+        "doneRows": 40
+      },
+      "totalMs": 41083,
+      "segments": 91,
+      "done": 91,
+      "failed": 0,
+      "pendingOrRunning": 0,
+      "rowsInDom": 91,
+      "sourceAlignedRows": 91,
+      "targetRowsChecked": 71,
+      "targetRowsMatched": 65,
+      "rowsWithMathNotCompared": 20,
+      "firstMismatch": {
+        "index": 7,
+        "kind": "target",
+        "dom": "引言 重译",
+        "cache": "1. 引言"
+      },
+      "progressText": "已译 91 / 91 段",
+      "startLabelAfter": "已全部译完",
+      "error": "",
+      "failures": {},
+      "renderedKatex": 70,
+      "renderedCode": 0,
+      "samples": [
+        {
+          "source": "TA-KAND: TWO-STAGE ATTENTION TRIPLE ENHANCEMENT AND U-KAN BASED",
+          "translation": "TA-KAND：基于两阶段注意力三重增强与 U-KAN 的",
+          "status": "done"
+        },
+        {
+          "source": "DIFFUSION FOR FEW-SHOT KNOWLEDGE GRAPH COMPLETION",
+          "translation": "面向少样本知识图谱补全的扩散模型",
+          "status": "done"
+        },
+        {
+          "source": "Xinyu Gao",
+          "translation": "高欣宇",
+          "status": "done"
+        },
+        {
+          "source": "Shanghai Jiao Tong University, Shanghai, China",
+          "translation": "上海交通大学，上海，中国",
+          "status": "done"
+        },
+        {
+          "source": "ABSTRACT",
+          "translation": "摘要",
+          "status": "done"
+        },
+        {
+          "source": "Knowledge Graphs have become fundamental infrastructure for applications such as intelligent question answerin",
+          "translation": "知识图谱（Knowledge Graphs）因其具有强大的表达能力，已成为智能问答、推荐系统等应用的基础设施。然而，现实世界中的知识是异质的，导致关系上呈现明显的长尾分布。以往的研究主要基于度量匹配或元学习。然而，这些方",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "name": "T6.5 对照与纯译文切换、重开视图",
+      "at": "2026-12-24T21:54:59.242Z",
+      "ok": true,
+      "stepMs": 0,
+      "rowsBefore": 91,
+      "pure": {
+        "sources": 0,
+        "indexes": 0,
+        "rows": 91,
+        "renderedTargets": 91
+      },
+      "compare": {
+        "sources": 91,
+        "rows": 91
+      },
+      "pdfBack": {
+        "translateViewGone": true,
+        "pdfScrollVisible": true,
+        "pagesRendered": 4
+      },
+      "reopened": {
+        "reopenMs": 50,
+        "rows": 91,
+        "doneRows": 91,
+        "progressText": "已译 91 / 91 段",
+        "startLabel": "已全部译完",
+        "startDisabled": true,
+        "translating": false
+      },
+      "retryOneMs": 523,
+      "retryOneText": "TA-KAND：基于两阶段注意力三重增强与 U-KAN 的"
+    },
+    {
+      "name": "缓存：再次翻译同一全文（应零请求）",
+      "at": "2026-12-24T21:54:59.394Z",
+      "ok": true,
+      "stepMs": 0,
+      "paragraphsInFullText": 91,
+      "events": [],
+      "elapsedMs": 3,
+      "segments": 91,
+      "sameAsCache": true
+    },
+    {
+      "name": "缓存：改一段后只重译该段",
+      "at": "2026-12-24T21:55:00.226Z",
+      "ok": true,
+      "stepMs": 0,
+      "target": 22,
+      "events": [
+        {
+          "done": 0,
+          "error": null,
+          "ok": true,
+          "segmentIndex": -1,
+          "total": 1,
+          "translated": null
+        },
+        {
+          "done": 1,
+          "error": null,
+          "ok": true,
+          "segmentIndex": 22,
+          "total": 1,
+          "translated": "在本节中，我们介绍 TA-KAND，它由三个组件构成：(1) 两阶段注意力增强器（Two-Stage Attention Enhancer），在改进实体对嵌入的同时，蒸馏任务特定关系的语义知识；(2) 扩散处理器（Diffusion Processor），以 U-KAN 作为其骨干网络，用于建模正、负潜在三元组规则的分布；(3) 打分器（Scorer），利用生成的潜在压缩表示来推断查询中正确的尾实体。该句已为缓存检查作了修订。"
+        }
+      ],
+      "segmentEvents": 1,
+      "onlyTargetRetranslated": true,
+      "elapsedMs": 830,
+      "otherSegmentsChanged": 0,
+      "targetBefore": {
+        "sourceTail": "ssion representation to infer the correct tail in the query.",
+        "translationHead": "在本节中，我们介绍 TA-KAND，它由三个组件构成：(1) 两阶段注意力增强器（Two-Stage Attention Enhancer）"
+      },
+      "targetAfter": {
+        "sourceTail": "in the query. This sentence was revised for the cache check.",
+        "translationTail": "r），以 U-KAN 作为其骨干网络，用于建模正、负潜在三元组规则的分布；(3) 打分器（Scorer），利用生成的潜在压缩表示来推断查询中正确的尾实体。该句已为缓存检查作了修订。"
+      }
+    },
+    {
+      "name": "缓存：改回原文同样只重译该段",
+      "at": "2026-12-24T21:55:00.980Z",
+      "ok": true,
+      "stepMs": 0,
+      "target": 22,
+      "segmentEvents": 1,
+      "onlyTarget": true,
+      "elapsedMs": 754
+    },
+    {
+      "name": "单段耗时样本",
+      "at": "2026-12-24T21:55:03.167Z",
+      "ok": true,
+      "stepMs": 0,
+      "samples": [
+        {
+          "segment": 3,
+          "ms": 98,
+          "chars": 12
+        },
+        {
+          "segment": 8,
+          "ms": 1268,
+          "chars": 381
+        },
+        {
+          "segment": 13,
+          "ms": 815,
+          "chars": 239
+        }
+      ],
+      "meanMs": 727,
+      "segmentsInCache": 91
+    },
+    {
+      "name": "第一阶段完成",
+      "at": "2026-12-24T21:55:03.167Z",
+      "paperId": 1,
+      "epochMs": 1798149303167
+    }
+  ]
+}
