@@ -1,0 +1,362 @@
+import { describe, expect, it } from "vitest";
+import {
+  itemsToText,
+  joinPages,
+  normalizeSelection,
+  type PageBounds,
+  type PageTextSource,
+  pageTexts,
+  pagesToText,
+  type TextItem,
+} from "../text";
+
+/** 构造一个文字片段：未旋转，位于 (x, y)，行尾在 endX（默认按每字符 5pt 估）。 */
+function item(
+  x: number,
+  y: number,
+  text: string,
+  options: { endX?: number; size?: number; eol?: boolean } = {},
+): TextItem {
+  const size = options.size ?? 10;
+  return {
+    str: text,
+    transform: [size, 0, 0, size, x, y],
+    width: (options.endX ?? x + text.length * 5) - x,
+    height: size,
+    hasEOL: options.eol ?? true,
+  };
+}
+
+/** 栏宽 108–504 的正文行（字号 10）。 */
+function bodyLine(y: number, text: string, endX = 504, x = 108): TextItem {
+  return item(x, y, text, { endX });
+}
+
+/** 美国信纸页面（PDF 用户空间，原点在左下）。 */
+const LETTER: PageBounds = { top: 792, bottom: 0 };
+
+const paragraphsOf = (items: TextItem[], bounds?: PageBounds) =>
+  itemsToText(items, bounds).split("\n\n");
+
+describe("itemsToText：拼行", () => {
+  it("同一行的片段按间隙拼接：词间补空格，字距之内直接相连", () => {
+    const text = itemsToText([
+      item(54, 600, "Atten", { endX: 84, eol: false }),
+      item(84.2, 600, "tion", { endX: 104, eol: false }),
+      item(107, 600, "is", { endX: 117, eol: false }),
+      item(120, 600, "all you need", { endX: 190 }),
+    ]);
+    expect(text).toBe("Attention is all you need");
+  });
+
+  it("上下标并回它所在的行，不另成一行", () => {
+    const text = itemsToText([
+      item(54, 600, "x", { endX: 60, eol: false }),
+      item(60.5, 603.6, "2", { size: 7, endX: 64.5, eol: false }),
+      item(64.5, 600, " + y is the", { endX: 110, eol: false }),
+      item(113, 600, "solution of the linear system.", { endX: 240 }),
+    ]);
+    expect(text).toBe("x2 + y is the solution of the linear system.");
+  });
+
+  it("旋转过的文字（arXiv 侧边水印、竖排表头）不要", () => {
+    const watermark: TextItem = {
+      str: "arXiv:1706.03762v7 [cs.CL] 2 Aug 2023",
+      transform: [0, 9, -9, 0, 20, 400],
+      width: 250,
+      height: 9,
+      hasEOL: false,
+    };
+    const text = itemsToText([
+      watermark,
+      bodyLine(600, "We propose a new simple network architecture."),
+    ]);
+    expect(text).toBe("We propose a new simple network architecture.");
+  });
+
+  it("脚注编号并回它标注的那行脚注开头", () => {
+    const text = itemsToText([
+      bodyLine(600, "The source code is released publicly for reproducibility."),
+      item(120.7, 85.6, "1", { size: 6, endX: 123.6, eol: false }),
+      item(124.1, 81.8, "The source code is available", { size: 9, endX: 234, eol: false }),
+      item(236.3, 81.8, "https://github.com/THUDM/CogKR", { size: 9, endX: 377.5 }),
+    ]);
+    expect(text.split("\n\n")).toHaveLength(2);
+    expect(text).toContain("1 The source code is available https://github.com/THUDM/CogKR");
+  });
+});
+
+describe("itemsToText：断段", () => {
+  it("上一行没排满（段落的最后一行）之后另起一段", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "Inferring new facts with explainable reasoning has received much attention."),
+      bodyLine(588, "However, few studies have focused on relation types unseen in the original"),
+      bodyLine(576, "knowledge graph. We address this setting.", 300),
+      bodyLine(560, "A typical knowledge graph is far from completion due to the arbitrary."),
+    ]);
+    expect(paragraphs).toEqual([
+      "Inferring new facts with explainable reasoning has received much attention. However, few studies have focused on relation types unseen in the original knowledge graph. We address this setting.",
+      "A typical knowledge graph is far from completion due to the arbitrary.",
+    ]);
+  });
+
+  it("行距突然拉大（段间空行）也分段，哪怕上一行排满了", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "first line of paragraph one is full"),
+      bodyLine(588, "second line of paragraph one is full"),
+      bodyLine(576, "third line of paragraph one happens to end exactly at the edge"),
+      bodyLine(552, "first line of paragraph two is full"),
+    ]);
+    expect(paragraphs).toHaveLength(2);
+  });
+
+  it("标题与正文字号不同，分段（行距、行首都看不出分别时也靠字号认出来）", () => {
+    const paragraphs = paragraphsOf([
+      item(108, 679, "Attention Is All You Need", { endX: 500, size: 17 }),
+      bodyLine(662, "The dominant sequence transduction models are based on recurrent."),
+      bodyLine(650, "We propose a new simple network architecture, the Transformer.", 300),
+    ]);
+    expect(paragraphs).toEqual([
+      "Attention Is All You Need",
+      "The dominant sequence transduction models are based on recurrent. We propose a new simple network architecture, the Transformer.",
+    ]);
+  });
+
+  it("下一行跑到了上一行上方（换了栏）：分段", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "left column first line of a paragraph", 298),
+      bodyLine(588, "left column second line of it.", 298),
+      bodyLine(700, "right column starts a new paragraph here", 504, 316),
+      bodyLine(688, "right column continues the same paragraph.", 504, 316),
+    ]);
+    expect(paragraphs).toEqual([
+      "left column first line of a paragraph left column second line of it.",
+      "right column starts a new paragraph here right column continues the same paragraph.",
+    ]);
+  });
+
+  it("行尾的断词接回一个词", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "Most methods model support triples as single determinis-"),
+      bodyLine(588, "tic embeddings, limiting their ability to capture diversity.", 300),
+    ]);
+    expect(paragraphs).toEqual([
+      "Most methods model support triples as single deterministic embeddings, limiting their ability to capture diversity.",
+    ]);
+  });
+
+  it("居中的多行标题不被拆开", () => {
+    const paragraphs = paragraphsOf([
+      item(112, 679, "Cognitive Knowledge Graph Reasoning for One-shot", {
+        endX: 499.9,
+        size: 17.2,
+      }),
+      item(232, 659, "Relational Learning", { endX: 379.7, size: 17.2 }),
+      item(157, 603.3, "Zhengxiao Du, Chang Zhou, Ming Ding", { endX: 450 }),
+    ]);
+    expect(paragraphs).toEqual([
+      "Cognitive Knowledge Graph Reasoning for One-shot Relational Learning",
+      "Zhengxiao Du, Chang Zhou, Ming Ding",
+    ]);
+  });
+
+  it("段首缩进的段落：缩进的第一行与回到栏边的第二行是同一段", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(
+        600,
+        "Most methods model support triples as single embeddings, limiting",
+        559,
+        330.2,
+      ),
+      bodyLine(588, "their ability to capture the diversity of complex relations.", 559, 315.2),
+      bodyLine(576, "To address this, some studies do other things.", 378.3, 315.2),
+      bodyLine(561, "To address these challenges, we introduce a conjugate relation", 559, 330.2),
+      bodyLine(549, "modeling framework for few-shot knowledge graph completion.", 559, 315.2),
+    ]);
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0]).toMatch(/^Most methods .* other things\.$/);
+    expect(paragraphs[1]).toMatch(/^To address these challenges, .* completion\.$/);
+  });
+
+  it("居中的「Abstract」与后面的正文分开", () => {
+    const paragraphs = paragraphsOf([
+      item(275, 560, "Abstract", { endX: 337 }),
+      bodyLine(545, "Inferring new facts with explainable reasoning has received much."),
+      bodyLine(533, "However, few studies have focused on relation types unseen.", 300),
+    ]);
+    expect(paragraphs).toEqual([
+      "Abstract",
+      "Inferring new facts with explainable reasoning has received much. However, few studies have focused on relation types unseen.",
+    ]);
+  });
+
+  it("标题块里作者、各单位各占一段（行距很紧、行首是上标编号）", () => {
+    const paragraphs = paragraphsOf([
+      item(157.2, 603.3, "Zhengxiao Du, Chang Zhou, Ming Ding, Hongxia Yang", { endX: 450 }),
+      item(159.8, 599.1, "1", { size: 7, endX: 163.8, eol: false }),
+      item(166, 595.5, "Department of Computer Science and Technology", { endX: 400, eol: false }),
+      item(403, 595.5, "Tsinghua University", { endX: 480 }),
+      item(159.8, 588.2, "2", { size: 7, endX: 163.8, eol: false }),
+      item(166, 584.6, "DAMO Academy", { endX: 241 }),
+    ]);
+    expect(paragraphs).toEqual([
+      "Zhengxiao Du, Chang Zhou, Ming Ding, Hongxia Yang",
+      "1 Department of Computer Science and Technology Tsinghua University",
+      "2 DAMO Academy",
+    ]);
+  });
+
+  it("居中堆叠、行距比正文还紧的两行（单位、邮箱）各成一段", () => {
+    const paragraphs = paragraphsOf([
+      item(200, 603.3, "Massachusetts Institute of Technology", { endX: 412 }),
+      item(245, 595.5, "Cambridge, MA 02139, USA", { endX: 367 }),
+    ]);
+    expect(paragraphs).toEqual([
+      "Massachusetts Institute of Technology",
+      "Cambridge, MA 02139, USA",
+    ]);
+  });
+
+  it("表格的数据行逐行保留，不并成一段", () => {
+    const paragraphs = paragraphsOf([
+      item(315, 500, "Model", { endX: 350 }),
+      item(315, 492, "NELL-One MRR Hit@10 Hit@5 Hit@1", { endX: 559 }),
+      item(315, 480, "TransE(2013) 0.168 0.345 0.186 0.082", { endX: 559 }),
+      item(315, 468, "DistMult(2015) 0.214 0.319 0.246 0.140", { endX: 559 }),
+    ]);
+    expect(paragraphs).toEqual([
+      "Model",
+      "NELL-One MRR Hit@10 Hit@5 Hit@1",
+      "TransE(2013) 0.168 0.345 0.186 0.082",
+      "DistMult(2015) 0.214 0.319 0.246 0.140",
+    ]);
+  });
+
+  it("正文行里夹着几个引用号、年份，不算表格行", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "while aligning training with the evaluation protocol. It also yields."),
+      bodyLine(588, "gradient-based meta-learners [16, 23, 24]. As we show in Section 4, MOCHI"),
+      bodyLine(576, "is both competitive and substantially more training-efficient.", 300),
+    ]);
+    expect(paragraphs).toHaveLength(1);
+  });
+});
+
+describe("itemsToText：页眉页脚与公式碎片", () => {
+  it("页边带里的页眉、页码不要", () => {
+    const text = itemsToText(
+      [
+        item(316, 750, "SMITH ET AL.: ATTENTION IS ALL YOU NEED", { endX: 559 }),
+        bodyLine(600, "The dominant sequence transduction models are based on recurrent."),
+        bodyLine(588, "We propose the Transformer, based solely on attention mechanisms.", 300),
+        item(303.5, 42.1, "2", { endX: 308.5 }),
+      ],
+      LETTER,
+    );
+    expect(text.split("\n\n")).toEqual([
+      "The dominant sequence transduction models are based on recurrent. We propose the Transformer, based solely on attention mechanisms.",
+    ]);
+  });
+
+  it("正文靠页底（页边带之外）照常保留", () => {
+    const text = itemsToText(
+      [bodyLine(81.8, "The source code is available at the listed repository address.")],
+      LETTER,
+    );
+    expect(text).toContain("The source code is available");
+  });
+
+  it("公式碎片不要；带词的公式说明保留", () => {
+    expect(itemsToText([bodyLine(500, "∑")])).toBe("");
+    expect(itemsToText([bodyLine(500, ")]")])).toBe("");
+    expect(itemsToText([bodyLine(500, "max θ Er∈R [ pθ (ˆt|ˆh, (hr , tr )) ]")])).toBe("");
+    expect(itemsToText([bodyLine(500, "GM")])).toBe("");
+    expect(itemsToText([bodyLine(500, "1 8")])).toBe("");
+    expect(itemsToText([bodyLine(500, "where Dr = {(h, t)|(h, r, t) ∈ G} is the set.")])).toContain(
+      "where Dr = {(h, t)|(h, r, t) ∈ G} is the set.",
+    );
+    // 纯数字的表格行保留（至少三个数）。
+    expect(itemsToText([bodyLine(500, "0.1 0.2 0.3 0.4")])).toBe("0.1 0.2 0.3 0.4");
+    expect(itemsToText([bodyLine(500, "Abstract")])).toBe("Abstract");
+  });
+
+  it("中文正文保留，换行处不补空格", () => {
+    const paragraphs = paragraphsOf([
+      bodyLine(600, "知识图谱补全旨在从已有三元组中推断出缺失的实体或关系。现有方法"),
+      bodyLine(588, "大多依赖嵌入，在少样本场景下表现有限。", 300),
+    ]);
+    expect(paragraphs).toEqual([
+      "知识图谱补全旨在从已有三元组中推断出缺失的实体或关系。现有方法大多依赖嵌入，在少样本场景下表现有限。",
+    ]);
+  });
+});
+
+describe("pageTexts：整篇", () => {
+  /** 一页：顶部一条期刊页眉 + 两行正文（每页相同），外加这一页自己的零碎。 */
+  function page(extra: TextItem[] = []): PageTextSource {
+    return {
+      bounds: LETTER,
+      items: [
+        item(316, 735, "SMITH ET AL.: A JOURNAL ARTICLE TITLE", { endX: 559 }),
+        bodyLine(600, "Knowledge graph completion aims to infer missing entities."),
+        bodyLine(588, "Existing embedding methods map entities into a vector space.", 300),
+        ...extra,
+      ],
+    };
+  }
+
+  it("每页同一位置都出现的页眉被去掉；只出现一次的页脚文字保留", () => {
+    const pages = [
+      page([item(108, 52.1, "Preprint. Under review.", { endX: 192 })]),
+      page([item(303.5, 42.1, "2", { endX: 308.5 })]),
+      page([item(303.5, 42.1, "3", { endX: 308.5 })]),
+    ];
+    const texts = pageTexts(pages);
+    expect(texts).toHaveLength(3);
+    for (const [index, text] of texts.entries()) {
+      expect(text).not.toContain("SMITH ET AL.");
+      expect(text).toContain("Knowledge graph completion");
+      // 页码在页边带里，本来就不留；第一页的页脚只出现一次，不当作页眉页脚。
+      const footer = "Preprint. Under review.";
+      if (index === 0) {
+        expect(text).toContain(footer);
+      } else {
+        expect(text).not.toContain(footer);
+      }
+    }
+    expect(pagesToText(pages)).toBe(texts.join("\n\n"));
+  });
+
+  it("页眉只在一半不到的页面上出现时不当作页眉", () => {
+    const texts = pageTexts([
+      page(),
+      page(),
+      page([item(108, 52.1, "Received June 2026.", { endX: 220 })]),
+    ]);
+    expect(texts[2]).toContain("Received June 2026.");
+  });
+
+  it("各页之间空一行，空页跳过", () => {
+    expect(joinPages(["第一页", "", "  ", "第三页"])).toBe("第一页\n\n第三页");
+  });
+});
+
+describe("normalizeSelection", () => {
+  it("去掉按版面的硬换行与行尾断词", () => {
+    expect(normalizeSelection("the optimiza-\ntion of attention\nmechanisms")).toBe(
+      "the optimization of attention mechanisms",
+    );
+  });
+
+  it("汉字之间、全角标点旁边不补空格；汉字与英文相邻时补一个", () => {
+    expect(normalizeSelection("机器学习\n是人工\n智能的核心")).toBe("机器学习是人工智能的核心");
+    expect(normalizeSelection("基于\nTransformer 架构")).toBe("基于 Transformer 架构");
+    expect(normalizeSelection("如图\n3 所示，结果\n（见表 1）稳")).toBe(
+      "如图 3 所示，结果（见表 1）稳",
+    );
+  });
+
+  it("多余空白折叠", () => {
+    expect(normalizeSelection("  a   b \n\n c  ")).toBe("a b c");
+  });
+});
