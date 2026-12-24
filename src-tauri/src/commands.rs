@@ -82,6 +82,17 @@ pub fn read_paper(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// 保存阅读进度（前端防抖后调用）。
+#[tauri::command]
+pub fn update_reading_progress(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    current_page: i64,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::progress::update_reading_progress(&conn, paper_id, current_page)
+}
+
 /// 更新文献元数据（T2.5 编辑表单保存）。
 #[tauri::command]
 pub fn update_paper(

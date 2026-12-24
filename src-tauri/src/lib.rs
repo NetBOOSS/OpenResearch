@@ -40,6 +40,7 @@ pub fn run() {
             commands::delete_paper,
             commands::move_paper,
             commands::read_paper,
+            commands::update_reading_progress,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

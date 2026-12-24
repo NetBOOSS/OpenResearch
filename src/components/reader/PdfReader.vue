@@ -104,6 +104,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   resizeObserver?.disconnect();
+  // 冲刷未保存的阅读进度（不等结果）。
+  void flushProgress();
   void pdfDestroy?.();
 });
 
@@ -305,7 +307,42 @@ function onKeydown(event: KeyboardEvent) {
 // 单页模式下页码变化时保持 key 更新（PdfPage 以 pageNumber 为 key 重挂载）。
 watch(currentPageNumber, () => {
   pageNumberInput.value = "";
+  scheduleProgressSave();
 });
+
+// ---------- 阅读进度（T4.4：防抖 2s 保存，卸载时冲刷） ----------
+let progressTimer: ReturnType<typeof setTimeout> | null = null;
+/** 最近一次已保存（或初始恢复）的页码。 */
+let lastSavedPage = props.paper.currentPage || 1;
+
+function scheduleProgressSave() {
+  if (props.devSourceUrl || currentPageNumber.value === lastSavedPage) {
+    return;
+  }
+  if (progressTimer !== null) {
+    clearTimeout(progressTimer);
+  }
+  progressTimer = setTimeout(() => void flushProgress(), 2000);
+}
+
+async function flushProgress() {
+  if (progressTimer !== null) {
+    clearTimeout(progressTimer);
+    progressTimer = null;
+  }
+  const page = currentPageNumber.value;
+  if (props.devSourceUrl || page === lastSavedPage) {
+    return;
+  }
+  lastSavedPage = page;
+  try {
+    const { updateReadingProgress } = await import("../../api/library");
+    await updateReadingProgress(props.paper.id, page);
+  } catch {
+    // 保存失败静默：下次翻页/关闭时再试（lastSavedPage 不回退）。
+    lastSavedPage = -1;
+  }
+}
 </script>
 
 <template>

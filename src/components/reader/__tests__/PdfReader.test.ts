@@ -1,15 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import PdfReader from "../PdfReader.vue";
 import type { PaperRecord } from "../../../api/library";
+
+// 每个用例结束后自动卸载组件（清理全局 keydown 监听，避免用例间串扰）。
+enableAutoUnmount(afterEach);
 
 const mocks = vi.hoisted(() => ({
   readPaper: vi.fn(),
   loadPdf: vi.fn(),
+  updateReadingProgress: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   readPaper: mocks.readPaper,
+  updateReadingProgress: mocks.updateReadingProgress,
 }));
 
 vi.mock("../../../reader/pdfjs", () => ({
@@ -58,6 +63,7 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
+  mocks.updateReadingProgress.mockResolvedValue(undefined);
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
     destroy: () => Promise.resolve(),
@@ -264,5 +270,61 @@ describe("PdfReader T4.3：书签导航", () => {
 
     expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+  });
+});
+
+describe("PdfReader T4.4：阅读进度防抖保存", () => {
+  it("翻页后 2s 防抖保存一次，连续翻页只存最后一页", async () => {
+    vi.useFakeTimers();
+    try {
+      mount(PdfReader, { props: { paper: paper({}) } });
+      await flushPromises();
+      expect(mocks.updateReadingProgress).not.toHaveBeenCalled();
+
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+      await flushPromises();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+      await flushPromises();
+      // 未到防抖窗口不保存。
+      expect(mocks.updateReadingProgress).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(2100);
+      await flushPromises();
+      expect(mocks.updateReadingProgress).toHaveBeenCalledTimes(1);
+      expect(mocks.updateReadingProgress).toHaveBeenCalledWith(7, 3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("卸载时冲刷未保存的进度", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    expect(mocks.updateReadingProgress).not.toHaveBeenCalled();
+
+    wrapper.unmount();
+    await flushPromises();
+    expect(mocks.updateReadingProgress).toHaveBeenCalledWith(7, 2);
+  });
+
+  it("dev 通道（devSourceUrl）不保存进度", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      }),
+    );
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}), devSourceUrl: "/tmp-perf/x.pdf" },
+    });
+    await flushPromises();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    wrapper.unmount();
+    await flushPromises();
+    expect(mocks.updateReadingProgress).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

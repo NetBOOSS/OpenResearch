@@ -6,4 +6,5 @@ pub mod import;
 pub mod list;
 pub mod metadata;
 pub mod r#move;
+pub mod progress;
 pub mod read;

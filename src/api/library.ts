@@ -54,6 +54,11 @@ export function readPaper(paperId: number): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>("read_paper", { paperId });
 }
 
+/** 保存阅读进度（当前页） */
+export function updateReadingProgress(paperId: number, currentPage: number): Promise<void> {
+  return invoke("update_reading_progress", { paperId, currentPage });
+}
+
 /** 编辑表单可修改的字段 */
 export interface PaperUpdateInput {
   title: string;
