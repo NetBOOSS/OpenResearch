@@ -1,0 +1,246 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { TranslationProgress, TranslationSegment } from "../../api/translation";
+
+const mocks = vi.hoisted(() => ({
+  getPaperTranslation: vi.fn(),
+  translatePaper: vi.fn(),
+  retryTranslationSegment: vi.fn(),
+  getTranslationConcurrency: vi.fn(),
+  setTranslationConcurrency: vi.fn(),
+}));
+
+vi.mock("../../api/translation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/translation")>();
+  return { ...actual, ...mocks };
+});
+
+/** store 是模块级单例：每个用例前取一份干净的实例。 */
+async function freshStore() {
+  vi.resetModules();
+  return import("../translationStore");
+}
+
+const segment = (
+  index: number,
+  overrides: Partial<TranslationSegment> = {},
+): TranslationSegment => ({
+  paperId: 7,
+  segmentIndex: index,
+  sourceText: `段落 ${index}`,
+  translatedText: "",
+  status: "pending",
+  model: "",
+  updatedAt: "",
+  ...overrides,
+});
+
+const finished = (index: number, text: string): TranslationSegment =>
+  segment(index, { translatedText: text, status: "done", model: "qwen", updatedAt: "t" });
+
+const fullText = vi.fn(async () => "全文文本");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getTranslationConcurrency.mockResolvedValue(3);
+  mocks.setTranslationConcurrency.mockResolvedValue(undefined);
+  mocks.retryTranslationSegment.mockResolvedValue(finished(1, "重译后的第二段"));
+  fullText.mockResolvedValue("全文文本");
+});
+
+describe("openTranslation：缓存优先（T6.4 重开不重译）", () => {
+  it("读出已缓存的译文直接显示，不发起翻译；并发度来自设置", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "第一段"), finished(1, "第二段")]);
+    const store = await freshStore();
+
+    await store.openTranslation(7);
+
+    const job = store.jobOf(7);
+    expect(job.segments.map((s) => s.translatedText)).toEqual(["第一段", "第二段"]);
+    expect(job.loading).toBe(false);
+    expect(job.translating).toBe(false);
+    expect(store.concurrency.value).toBe(3);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("还没有缓存时是空列表；缓存读不出来时给出原因", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const store = await freshStore();
+    await store.openTranslation(8);
+    expect(store.jobOf(8).segments).toEqual([]);
+
+    mocks.getPaperTranslation.mockRejectedValue(new Error("no ipc"));
+    await store.openTranslation(9);
+    expect(store.jobOf(9).error).toContain("读取翻译缓存失败");
+    expect(store.jobOf(9).loading).toBe(false);
+  });
+});
+
+describe("startTranslation：逐段翻译与进度（T6.4）", () => {
+  it("提取全文后发起整篇翻译；每段完成即显示译文，失败的段记下原因", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1), segment(2)]);
+    /** 后端推进度用的回调与结束用的 resolve，由假实现交出来。 */
+    let report: ((progress: TranslationProgress) => void) | undefined;
+    let finish: (segments: TranslationSegment[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _text: string, onProgress: (p: TranslationProgress) => void) =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          report = onProgress;
+          finish = resolve;
+        }),
+    );
+
+    const running = store.startTranslation(7, fullText);
+    expect(store.jobOf(7).translating).toBe(true);
+    expect(store.jobOf(7).extracting).toBe(true);
+
+    await vi.waitFor(() => expect(report).toBeDefined());
+    expect(fullText).toHaveBeenCalledTimes(1);
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function));
+    expect(store.jobOf(7).extracting).toBe(false);
+    // 后端还没切分段落之前不读缓存（读了也是旧的）。
+    expect(mocks.getPaperTranslation).not.toHaveBeenCalled();
+    expect(store.jobOf(7).segments).toEqual([]);
+
+    // 开场事件：段落已切好并写入缓存，这时读出来就是这一轮的段（待译状态）。
+    report?.({ done: 0, total: 3, segmentIndex: -1, ok: true, error: null, translated: null });
+    await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(3));
+    expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 3]);
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "pending", "pending"]);
+
+    report?.({
+      done: 1,
+      total: 3,
+      segmentIndex: 0,
+      ok: true,
+      error: null,
+      translated: "第一段译文",
+    });
+    report?.({
+      done: 2,
+      total: 3,
+      segmentIndex: 1,
+      ok: false,
+      error: "请求超时",
+      translated: null,
+    });
+
+    const job = store.jobOf(7);
+    expect([job.done, job.total]).toEqual([2, 3]);
+    expect(job.segments.map((s) => s.status)).toEqual(["done", "failed", "pending"]);
+    expect(job.segments[0]?.translatedText).toBe("第一段译文");
+    expect(job.failures[1]).toBe("请求超时");
+    expect(job.translating).toBe(true);
+
+    // 整篇结束：以后端返回的完整列表为准。
+    finish([
+      finished(0, "第一段译文"),
+      segment(1, { status: "failed" }),
+      finished(2, "第三段译文"),
+    ]);
+    await running;
+    expect(store.jobOf(7).translating).toBe(false);
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["done", "failed", "done"]);
+    expect(store.jobOf(7).segments[2]?.translatedText).toBe("第三段译文");
+    // 这一轮结束，进度不再指着上一轮的计数（改由段落状态说话）。
+    expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 0]);
+  });
+
+  it("同一篇文献同一时间只跑一轮；视图关了再开进度不丢", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const resolvers: Array<(segments: TranslationSegment[]) => void> = [];
+    mocks.translatePaper.mockImplementation(
+      () => new Promise<TranslationSegment[]>((r) => resolvers.push(r)),
+    );
+
+    const running = store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+    await store.startTranslation(7, fullText);
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
+
+    // 对照视图重新打开：只是重读缓存，不影响进行中的翻译。
+    await store.openTranslation(7);
+    expect(store.jobOf(7).translating).toBe(true);
+
+    resolvers[0]?.([finished(0, "译文")]);
+    await running;
+    expect(store.jobOf(7).translating).toBe(false);
+    expect(store.jobOf(7).segments[0]?.translatedText).toBe("译文");
+  });
+
+  it("失败时给出原因，并恢复到可再次开始的状态", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.translatePaper.mockRejectedValue({
+      kind: "notConfigured",
+      message: "尚未启用任何模型服务。",
+    });
+
+    await store.startTranslation(7, fullText);
+
+    expect(store.jobOf(7).error).toBe("未配置：尚未启用任何模型服务。");
+    expect(store.jobOf(7).translating).toBe(false);
+    expect(store.jobOf(7).extracting).toBe(false);
+
+    mocks.translatePaper.mockResolvedValue([finished(0, "译文")]);
+    await store.startTranslation(7, fullText);
+    expect(store.jobOf(7).error).toBe("");
+    expect(store.jobOf(7).segments).toHaveLength(1);
+  });
+
+  it("全文提取失败也算这一轮失败", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    fullText.mockRejectedValueOnce(new Error("文档未加载"));
+
+    await store.startTranslation(7, fullText);
+
+    expect(store.jobOf(7).error).toContain("文档未加载");
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(store.jobOf(7).translating).toBe(false);
+  });
+});
+
+describe("retrySegment：单段重译", () => {
+  it("失败段重译后换成新的译文", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([
+      finished(0, "第一段"),
+      segment(1, { status: "failed" }),
+    ]);
+    await store.openTranslation(7);
+    store.jobOf(7).failures[1] = "请求超时";
+
+    const retrying = store.retrySegment(7, 1);
+    expect(store.jobOf(7).retrying[1]).toBe(true);
+    await retrying;
+
+    expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 1);
+    const job = store.jobOf(7);
+    expect(job.segments[1]).toMatchObject({ status: "done", translatedText: "重译后的第二段" });
+    expect(job.failures[1]).toBeUndefined();
+    expect(job.retrying[1]).toBeUndefined();
+  });
+
+  it("重译失败时给出是哪一段", async () => {
+    const store = await freshStore();
+    mocks.retryTranslationSegment.mockRejectedValue("超时");
+    await store.retrySegment(7, 4);
+    expect(store.jobOf(7).error).toBe("第 5 段重译失败：超时");
+  });
+});
+
+describe("并发度设置", () => {
+  it("保存到设置；保存失败时给出原因", async () => {
+    const store = await freshStore();
+    await store.saveConcurrency(3);
+    expect(store.concurrency.value).toBe(3);
+    expect(mocks.setTranslationConcurrency).toHaveBeenCalledWith(3);
+
+    mocks.setTranslationConcurrency.mockRejectedValue("数据库正忙");
+    await store.saveConcurrency(1);
+    expect(store.concurrency.value).toBe(1);
+    expect(store.concurrencyError.value).toBe("保存并发度失败：数据库正忙");
+  });
+});

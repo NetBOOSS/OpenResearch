@@ -24,6 +24,11 @@ const mocks = vi.hoisted(() => ({
   clearChat: vi.fn(),
   streamChat: vi.fn(),
   streamTranslation: vi.fn(),
+  getPaperTranslation: vi.fn(),
+  getTranslationConcurrency: vi.fn(),
+  translatePaper: vi.fn(),
+  retryTranslationSegment: vi.fn(),
+  setTranslationConcurrency: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
@@ -33,6 +38,11 @@ vi.mock("../../../api/library", () => ({
 
 vi.mock("../../../api/chat", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/chat")>();
+  return { ...actual, ...mocks };
+});
+
+vi.mock("../../../api/translation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/translation")>();
   return { ...actual, ...mocks };
 });
 
@@ -619,5 +629,29 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
       pageText: "",
       fullText: "",
     });
+  });
+});
+
+describe("PdfReader M5：对照翻译入口（T6.5）", () => {
+  it("点「对照翻译」切到对照视图：PDF 滚动区只是隐藏、原样保留；再点切回来", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("看原文");
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    const scroll = wrapper.find('[data-testid="reader-scroll"]');
+    expect(scroll.exists()).toBe(true);
+    expect(scroll.isVisible()).toBe(false);
+
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
   });
 });

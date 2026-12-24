@@ -1,0 +1,86 @@
+/**
+ * 整篇翻译（T6.4 / T6.5）：对 Tauri 命令的薄封装（便于测试 mock）。
+ */
+
+import { Channel, invoke } from "@tauri-apps/api/core";
+
+/** 一段的缓存状态（与 Rust 端 TranslationSegment 对应） */
+export interface TranslationSegment {
+  paperId: number;
+  segmentIndex: number;
+  sourceText: string;
+  /** 还没译出来时为空串 */
+  translatedText: string;
+  status: "pending" | "running" | "done" | "failed";
+  model: string;
+  updatedAt: string;
+}
+
+/**
+ * 翻译进度事件（与 Rust 端 TranslationProgress 对应）。
+ * 开场事件（段落刚切好、还没开始译）的 segmentIndex 是 -1。
+ */
+export interface TranslationProgress {
+  done: number;
+  total: number;
+  segmentIndex: number;
+  ok: boolean;
+  /** 失败时的简短原因 */
+  error: string | null;
+  /** 成功时这一段的译文 */
+  translated: string | null;
+}
+
+/** 设置表里的并发度键（与 Rust 端 SETTING_CONCURRENCY 一致）。 */
+const SETTING_CONCURRENCY = "translation_concurrency";
+
+/** 默认同时翻译的段数（与 Rust 端 DEFAULT_CONCURRENCY 一致）。 */
+export const DEFAULT_CONCURRENCY = 2;
+
+/** 界面上可选的并发段数。 */
+export const CONCURRENCY_CHOICES = [1, 2, 3, 4];
+
+/** 读出整篇翻译的缓存（按段序升序）；还没有翻译过时为空数组 */
+export function getPaperTranslation(paperId: number): Promise<TranslationSegment[]> {
+  return invoke<TranslationSegment[]>("get_paper_translation", { paperId });
+}
+
+/**
+ * 整篇翻译：后端按段落切分，只译缓存里没有的、原文变了的和上次失败的段。
+ * 每段完成经 `onProgress` 通知一次（这一段的译文随事件一起到达）。开始前先发一条
+ * segmentIndex 为 -1 的开场事件：收到它时缓存里已经是这一轮的段落列表（待译状态）。
+ * resolve 全部段落（含缓存）。
+ */
+export function translatePaper(
+  paperId: number,
+  fullText: string,
+  onProgress: (progress: TranslationProgress) => void,
+): Promise<TranslationSegment[]> {
+  const channel = new Channel<TranslationProgress>();
+  channel.onmessage = onProgress;
+  return invoke<TranslationSegment[]>("translate_paper", {
+    paperId,
+    fullText,
+    onProgress: channel,
+  });
+}
+
+/** 单段重译（失败段 / 想重译的段），返回这一段的最新状态 */
+export function retryTranslationSegment(
+  paperId: number,
+  segmentIndex: number,
+): Promise<TranslationSegment> {
+  return invoke<TranslationSegment>("retry_translation_segment", { paperId, segmentIndex });
+}
+
+/** 同时翻译的段数（读不到或设置非法时用默认值）。 */
+export async function getTranslationConcurrency(): Promise<number> {
+  const value = await invoke<string | null>("get_setting", { key: SETTING_CONCURRENCY });
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 8 ? parsed : DEFAULT_CONCURRENCY;
+}
+
+/** 保存同时翻译的段数。 */
+export function setTranslationConcurrency(value: number): Promise<void> {
+  return invoke("set_setting", { key: SETTING_CONCURRENCY, value: String(value) });
+}

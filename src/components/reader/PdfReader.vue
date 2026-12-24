@@ -11,6 +11,7 @@ import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
+import TranslateView from "./TranslateView.vue";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import { itemsToText, type PageBounds, pagesToText, type TextItem } from "../../reader/text";
@@ -112,6 +113,10 @@ function onSelectionAction(
     prefillFromSelection(kind, text, anchor.pageNumber);
   }
 }
+
+// ---------- 对照视图（T6.5）----------
+/** 是否在看整篇翻译（原文对照）；PDF 滚动区此时隐藏但保留。 */
+const translateOpen = ref(false);
 
 /** 滚动时选区已经离开原位：关掉翻译浮层（连同还在路上的译文）。 */
 function onReaderScroll() {
@@ -438,6 +443,17 @@ async function flushProgress() {
       </span>
 
       <button
+        type="button"
+        class="tool-btn"
+        :class="{ active: translateOpen }"
+        data-testid="translate-toggle"
+        :title="translateOpen ? '回到 PDF 原文' : '查看整篇翻译（原文对照）'"
+        @click="translateOpen = !translateOpen"
+      >
+        {{ translateOpen ? "看原文" : "对照翻译" }}
+      </button>
+
+      <button
         v-if="outlineItems.length > 0"
         type="button"
         class="tool-btn"
@@ -535,7 +551,7 @@ async function flushProgress() {
     <div v-else class="reader-body">
       <!-- 书签侧栏（无书签时整个入口不渲染） -->
       <aside
-        v-if="outlineOpen && outlineItems.length > 0"
+        v-if="outlineOpen && outlineItems.length > 0 && !translateOpen"
         class="outline-panel"
         data-testid="outline-panel"
       >
@@ -551,8 +567,12 @@ async function flushProgress() {
         </ul>
       </aside>
 
+      <!-- 对照视图（T6.5）：整篇翻译；PDF 滚动区保留在原地只是隐藏，切回来时不重新出图 -->
+      <TranslateView v-if="translateOpen" :paper-id="paper.id" :get-full-text="fullTextOf" />
+
       <!-- 连续滚动：全部页占位，按需渲染 -->
       <div
+        v-show="!translateOpen"
         ref="scrollEl"
         class="reader-scroll"
         :class="{ single: mode === 'single' }"

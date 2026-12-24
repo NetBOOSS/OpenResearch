@@ -441,10 +441,13 @@ pub async fn translate_selection(
 pub struct TranslationProgress {
     pub done: usize,
     pub total: usize,
+    /// 对应的段；开场事件（段落刚切好、还没译）为 -1。
     pub segment_index: i64,
     pub ok: bool,
     /// 失败时的简短原因。
     pub error: Option<String>,
+    /// 成功时这一段的译文：界面据此逐段显示，不必等整篇结束。
+    pub translated: Option<String>,
 }
 
 /// 整篇翻译（T6.4）：切分入缓存、并发翻译、逐段推进度。
@@ -492,13 +495,23 @@ pub async fn translate_paper(
 
     let mut done = 0usize;
     if total > 0 {
+        // 「开场」事件：段落已切好并写入缓存（待译状态）。前端收到后把列表读出来，
+        // 译文一到就能逐段显示。segment_index 为 -1 表示它不对应任何段。
+        let _ = on_progress.send(TranslationProgress {
+            done: 0,
+            total,
+            segment_index: -1,
+            ok: true,
+            error: None,
+            translated: None,
+        });
         let model = endpoint.model.clone();
         let state_for_progress = state.clone();
         crate::translate::translate_all(&endpoint, jobs, concurrency, move |outcome| {
             done += 1;
-            let (ok, error) = match &outcome.translated {
-                Ok(_) => (true, None),
-                Err(e) => (false, Some(e.message.clone())),
+            let (ok, error, translated) = match &outcome.translated {
+                Ok(text) => (true, None, Some(text.clone())),
+                Err(e) => (false, Some(e.message.clone()), None),
             };
             if let Ok(conn) = state_for_progress.db.lock() {
                 match outcome.translated.as_deref() {
@@ -527,6 +540,7 @@ pub async fn translate_paper(
                 segment_index: outcome.index as i64,
                 ok,
                 error,
+                translated,
             });
         })
         .await?;
