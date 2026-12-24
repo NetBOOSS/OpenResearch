@@ -1,10 +1,11 @@
-//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动）。
+//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动，M4 模型服务）。
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
 use tauri::State;
+use tauri::ipc::Channel;
 
 use crate::paper::list::{PaperRecord, PaperScope};
 
@@ -210,4 +211,37 @@ pub fn delete_model_provider(state: State<'_, AppState>, id: i64) -> Result<(), 
 #[tauri::command]
 pub fn default_provider_base_url(provider_type: String) -> String {
     crate::provider::default_base_url(&provider_type).to_string()
+}
+
+/// 用「使用中」的配置发起流式对话（T5.3）：增量经 `onEvent` 推给前端，返回完整结果。
+///
+/// 读配置只在这一步同步完成，数据库锁不会跨 await 持有——网络请求期间不挡其它命令。
+#[tauri::command]
+pub async fn chat_stream(
+    state: State<'_, AppState>,
+    messages: Vec<crate::llm::ChatMessage>,
+    on_event: Channel<crate::llm::StreamEvent>,
+) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
+    let endpoint = active_endpoint(&state)?;
+    let options = crate::llm::ChatOptions::default();
+    crate::llm::chat_stream(&endpoint, &messages, &options, |event| {
+        // 前端已经离开页面时发送会失败；流照常读完，结果仍然返回。
+        let _ = on_event.send(event);
+    })
+    .await
+}
+
+/// 当前使用中的配置转成调用端点。同步函数：返回时数据库锁已经释放。
+fn active_endpoint(
+    state: &State<'_, AppState>,
+) -> Result<crate::llm::Endpoint, crate::llm::LlmError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+    match crate::provider::get_active_provider(&conn) {
+        Ok(Some(provider)) => Ok(crate::llm::Endpoint::from(&provider)),
+        Ok(None) => Err(crate::llm::LlmError::not_configured()),
+        Err(message) => Err(crate::llm::LlmError::api(message)),
+    }
 }

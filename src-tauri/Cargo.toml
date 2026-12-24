@@ -27,6 +27,8 @@ tauri-plugin-dialog = "2.9.0"
 sha2 = "0.11.3"
 lopdf = "0.48.0"
 pdf-extract = "0.12.1"
+# OpenAI 兼容接口调用（流式 SSE 用 Response::chunk 逐块读取）；默认特性含 rustls 与系统代理
+reqwest = { version = "0.13", features = ["json"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -39,3 +41,5 @@ strip = true
 
 [dev-dependencies]
 tempfile = "3.27.0"
+# 仅测试用：驱动 async 单测的 tokio 运行时（与 tauri 共用同一份 tokio）
+tokio = { version = "1", features = ["rt", "macros", "time"] }
