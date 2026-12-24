@@ -9,9 +9,8 @@ pub mod settings;
 pub mod storage;
 pub mod translate;
 
-use std::sync::Mutex;
-
 use commands::AppState;
+use db::Db;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -33,7 +32,7 @@ pub fn run() {
                 .map_err(|e| format!("执行数据库迁移失败：{e}"))?;
 
             app.manage(AppState {
-                db: Mutex::new(conn),
+                db: Db::new(conn),
                 default_library_root: app_data.join("library"),
             });
             Ok(())

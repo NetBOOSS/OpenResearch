@@ -1,18 +1,17 @@
 //! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/列表/删除/移动，M4 模型服务）。
 
 use std::path::PathBuf;
-use std::sync::Mutex;
 
-use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 use tauri::ipc::Channel;
 
+use crate::db::Db;
 use crate::paper::list::{PaperRecord, PaperScope};
 
 /// 应用全局状态：数据库连接 + 默认库根目录。
 pub struct AppState {
-    pub db: Mutex<Connection>,
+    pub db: Db,
     pub default_library_root: PathBuf,
 }
 
