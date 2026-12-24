@@ -1,12 +1,18 @@
 //! 对话上下文的组装（T6.3）：文献元数据 + 当前页文本 + 可选的全文节选。
 //!
-//! 「补充全文」不整篇塞进去：按与提问相关的段落节选，超长时截到字符预算
-//!（[`FULL_TEXT_BUDGET_CHARS`]），并明确告诉模型这是节选。
+//! 「补充全文」不整篇塞进去：超过字符预算（[`FULL_TEXT_BUDGET_CHARS`]）时给节选——
+//! 与问题相关的段落整段，加上全文各处的段落开头——并明确告诉模型这是节选。
 
 use crate::llm::prompts;
 
 /// 「补充全文」的字符预算（约 1.5k–4k token，视语言而定）。
 pub const FULL_TEXT_BUDGET_CHARS: usize = 6000;
+
+/// 节选里的「段落开头」截到这么长：看得出这一段讲什么就好，不占满预算。
+const HEAD_CHARS: usize = 160;
+
+/// 段与段之间的「……（中略）」连同空行的大致开销，算预算时预留。
+const SEPARATOR_CHARS: usize = 10;
 
 /// 组装 system prompt 所需的文献信息。
 #[derive(Debug, Clone, Default)]
@@ -37,7 +43,9 @@ pub fn build_system_prompt(
         Some((query, text)) => {
             let excerpt = select_relevant_paragraphs(text, query, FULL_TEXT_BUDGET_CHARS);
             format!(
-                "\n【全文节选（与问题按相关性挑选，约 {} 字，非完整全文）】\n{excerpt}\n",
+                "\n【全文节选（约 {} 字，非完整全文）】\n\
+                 整段给出的是与问题相关的段落；以「…」结尾的是全文各处段落的开头，用来看论文结构。\n\
+                 {excerpt}\n",
                 excerpt.chars().count()
             )
         }
@@ -65,11 +73,18 @@ pub fn build_system_prompt(
     .to_string()
 }
 
-/// 按与查询的相关性挑选段落，总量不超过 `budget` 字符。
+/// 挑出随「补充全文」附上的节选，总量不超过 `budget` 字符。
 ///
-/// 打分很朴素：查询词（英文词 + CJK 字）在段中出现的次数。命中的段按
-/// 出现顺序优先入选；预算有剩余再补上下相邻的段；一个都不命中时取开头。
-/// 这不是检索系统，只是给模型「大概率相关的材料」。
+/// 按优先级分三步：
+/// 1. 整篇放得下就整篇给——节选只是为了省上下文，不是目的。
+/// 2. 与问题相关的段整段给。打分很朴素：查询词（英文词 + CJK 词）在段里出现的次数。
+///    这不是检索系统，只是「大概率相关的材料」。
+/// 3. 相关材料没占到预算的一半时，用**全文各处的段落开头**把预算补上。
+///
+/// 第 3 步是给跨语言提问兜底：中文问题问英文论文时，第 2 步常常一段都命不中
+///（词面没有交集）。以前这时只给开头一段，模型等于没看到全文，会老实回答
+///「方法部分不在所给材料里」——真实冒烟里就是这样。各处都给一点开头，
+/// 模型至少知道每一段在讲什么，再结合当前页回答。
 pub fn select_relevant_paragraphs(full_text: &str, query: &str, budget: usize) -> String {
     let paragraphs: Vec<&str> = full_text
         .split("\n\n")
@@ -78,6 +93,11 @@ pub fn select_relevant_paragraphs(full_text: &str, query: &str, budget: usize) -
         .collect();
     if paragraphs.is_empty() {
         return String::new();
+    }
+    let joined_len = paragraphs.iter().map(|p| p.chars().count()).sum::<usize>()
+        + 2 * paragraphs.len().saturating_sub(1);
+    if joined_len <= budget {
+        return paragraphs.join("\n\n");
     }
 
     let terms = query_terms(query);
@@ -88,47 +108,62 @@ pub fn select_relevant_paragraphs(full_text: &str, query: &str, budget: usize) -
         .collect();
     scored.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
 
-    let mut chosen = vec![false; paragraphs.len()];
+    // (段序, 这一段给出去的文字)；最后按原文顺序排。
+    let mut pieces: Vec<(usize, String)> = Vec::new();
+    let mut taken = vec![false; paragraphs.len()];
     let mut used = 0usize;
-    let pick = |index: usize, used: &mut usize, chosen: &mut Vec<bool>| {
-        if chosen[index] {
-            return;
-        }
-        let cost = paragraphs[index].chars().count();
-        if *used + cost > budget && *used > 0 {
-            return; // 放不下就不放；至少保住开头一段（见下）。
-        }
-        chosen[index] = true;
-        *used += cost;
-    };
-
-    // 只按命中排序入选，不自动补相邻段：补出来的段落常常与问题无关，
-    // 宁可少给材料也不让模型被无关内容带偏（「按相关段截断」）。
     for (index, score) in scored {
         if score == 0 || used >= budget {
             break;
         }
-        pick(index, &mut used, &mut chosen);
+        let cost = paragraphs[index].chars().count();
+        if used + cost > budget {
+            continue; // 整段放不下就跳过：它的开头会在下一步补上。
+        }
+        taken[index] = true;
+        used += cost;
+        pieces.push((index, paragraphs[index].to_string()));
     }
-    if used == 0 {
-        // 一个都没选中：开头即摘要，先给摘要。
-        pick(0, &mut used, &mut chosen);
-    }
-
-    let mut sections: Vec<String> = Vec::new();
-    let mut skipped_any = false;
-    for (index, paragraph) in paragraphs.iter().enumerate() {
-        if chosen[index] {
-            if skipped_any {
-                sections.push("……（中略）".to_string());
-                skipped_any = false;
-            }
-            sections.push((*paragraph).to_string());
-        } else {
-            skipped_any = true;
+    if used * 2 < budget {
+        // spread 已经按「每段开头 HEAD_CHARS 字 + 分隔符」算过名额，这里不用再记账。
+        for index in spread(&taken, budget - used) {
+            taken[index] = true;
+            pieces.push((index, head_of(paragraphs[index])));
         }
     }
+
+    pieces.sort_by_key(|(index, _)| *index);
+    let mut sections: Vec<String> = Vec::new();
+    let mut previous: Option<usize> = None;
+    for (index, text) in pieces {
+        if previous.is_some_and(|last| last + 1 != index) {
+            sections.push("……（中略）".to_string());
+        }
+        sections.push(text);
+        previous = Some(index);
+    }
     sections.join("\n\n")
+}
+
+/// 全文各处的段落开头：在还没入选的段里等间隔地取——从第一段起，铺到全文结尾为止，
+/// 多出来的名额留给开头（摘要在那里）。`remaining` 是还剩多少字符预算。
+fn spread(taken: &[bool], remaining: usize) -> Vec<usize> {
+    let rest: Vec<usize> = (0..taken.len()).filter(|&index| !taken[index]).collect();
+    let capacity = remaining / (HEAD_CHARS + 1 + SEPARATOR_CHARS);
+    if capacity == 0 {
+        return Vec::new();
+    }
+    let stride = rest.len().div_ceil(capacity).max(1);
+    rest.iter().step_by(stride).copied().collect()
+}
+
+/// 段落开头：超过 [`HEAD_CHARS`] 就截断，并带上省略号。
+fn head_of(paragraph: &str) -> String {
+    let mut head: String = paragraph.chars().take(HEAD_CHARS).collect();
+    if head.chars().count() < paragraph.chars().count() {
+        head.push('…');
+    }
+    head
 }
 
 /// 查询词：英文按词、CJK 按单字，小写化；去掉太短的噪声。
@@ -231,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn full_text_excerpt_prefers_relevant_paragraphs() {
+    fn full_text_that_fits_is_given_whole() {
         let full = "Introduction talks about apples and history.\n\n\
                     Methods describe the attention mechanism in detail, with softmax.\n\n\
                     Results show accuracy numbers for the attention model.\n\n\
@@ -243,15 +278,106 @@ mod tests {
             Some(("attention mechanism 的 softmax 是怎么算的？", full)),
         );
         assert!(prompt.contains("全文节选"), "{prompt}");
-        assert!(prompt.contains("attention mechanism"), "{prompt}");
-        assert!(prompt.contains("softmax"));
+        // 放得下就不挑：节选只是为了省上下文，相关段落、无关段落都整段给。
+        for fragment in [
+            "apples and history",
+            "attention mechanism",
+            "softmax",
+            "References list many",
+        ] {
+            assert!(prompt.contains(fragment), "{prompt}");
+        }
         assert!(
-            !prompt.contains("apples and history"),
-            "未命中段不该入选：{prompt}"
+            select_relevant_paragraphs(full, "完全无关的查询", 6000)
+                == full
+                    .split("\n\n")
+                    .map(str::trim)
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+        );
+    }
+
+    /// 60 段、每段近 300 字的「论文」：段首与段尾各带段号，方便看节选取到了哪些段、取全了没有。
+    fn long_paper() -> Vec<String> {
+        (0..60)
+            .map(|i| format!("START {i:02} x{} END {i:02}", "x".repeat(280)))
+            .collect()
+    }
+
+    /// 节选里出现的段号（按 START 标记数）。
+    fn starts_in(excerpt: &str) -> Vec<usize> {
+        let mut found = Vec::new();
+        let mut rest = excerpt;
+        while let Some(at) = rest.find("START ") {
+            let digits: String = rest[at + 6..].chars().take(2).collect();
+            found.push(digits.parse().expect("段号"));
+            rest = &rest[at + 6..];
+        }
+        found
+    }
+
+    #[test]
+    fn question_in_another_language_still_gets_a_spread_of_the_paper() {
+        let full = long_paper().join("\n\n");
+        // 中文问题在英文论文里一个词都命不中——这是读者最常见的问法。
+        let excerpt = select_relevant_paragraphs(&full, "这篇论文的方法和实验是什么？", 6000);
+
+        let starts = starts_in(&excerpt);
+        assert!(
+            excerpt.chars().count() <= 6000,
+            "{}",
+            excerpt.chars().count()
+        );
+        assert!(!starts.is_empty(), "至少要有段落开头");
+        assert!(starts[0] <= 2, "要从论文开头（摘要）起：{starts:?}");
+        assert!(
+            starts.iter().any(|n| (25..=35).contains(n)),
+            "中段也要有：{starts:?}"
         );
         assert!(
-            !prompt.contains("References list many"),
-            "未命中段不该入选：{prompt}"
+            *starts.last().expect("non-empty") >= 55,
+            "结尾也要有：{starts:?}"
+        );
+        // 给的是段落开头：截断处带省略号，段尾不会出现。
+        assert!(excerpt.contains("START 00 xxx"), "{excerpt}");
+        assert!(!excerpt.contains("END 00"), "{excerpt}");
+    }
+
+    #[test]
+    fn a_small_relevant_hit_sits_whole_among_the_heads() {
+        let mut paragraphs = long_paper();
+        paragraphs[20] = "NEEDLE paragraph about datasets, short.".to_string();
+        let full = paragraphs.join("\n\n");
+        let excerpt = select_relevant_paragraphs(&full, "NEEDLE datasets", 6000);
+
+        // 命中的段整段给（后面不是省略号），其余是各处段落开头。
+        assert!(
+            excerpt.contains("NEEDLE paragraph about datasets, short.\n\n"),
+            "{excerpt}"
+        );
+        assert!(starts_in(&excerpt).len() >= 20, "{excerpt}");
+    }
+
+    #[test]
+    fn relevant_paragraphs_keep_their_budget_and_come_whole() {
+        let mut paragraphs: Vec<String> = (0..20)
+            .map(|i| format!("FILLER {i:02} {}", "y".repeat(280)))
+            .collect();
+        paragraphs[7] = format!("TARGET {}", "z".repeat(2400));
+        paragraphs[13] = format!("TARGET {}", "w".repeat(2400));
+        let full = paragraphs.join("\n\n");
+        let excerpt = select_relevant_paragraphs(&full, "TARGET", 6000);
+
+        assert!(excerpt.contains(&paragraphs[7]));
+        assert!(excerpt.contains(&paragraphs[13]));
+        assert!(
+            !excerpt.contains("FILLER"),
+            "相关材料已占大半预算，不再补段落开头：{excerpt}"
+        );
+        assert!(
+            excerpt.chars().count() <= 6000,
+            "{}",
+            excerpt.chars().count()
         );
     }
 
@@ -288,7 +414,8 @@ mod tests {
     #[test]
     fn skipped_middle_is_marked() {
         let full = "alpha relevant intro.\n\nbeta filler one.\n\ngamma relevant end.";
-        let excerpt = select_relevant_paragraphs(full, "alpha gamma", 500);
+        // 预算只够放命中的两段：中间那段只能跳过，要标出来。
+        let excerpt = select_relevant_paragraphs(full, "alpha gamma", 45);
         assert!(
             excerpt.contains("alpha") && excerpt.contains("gamma"),
             "{excerpt}"
