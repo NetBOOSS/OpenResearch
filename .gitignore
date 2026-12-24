@@ -31,3 +31,4 @@ coverage
 *.sln
 *.sw?
 *.local
+public/tmp-perf/

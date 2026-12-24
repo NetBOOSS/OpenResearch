@@ -38,6 +38,11 @@ const editing = ref<PaperRecord | null>(null);
 /** 待删除的文献（null = 确认框关闭） */
 const deleting = ref<PaperRecord | null>(null);
 
+const emit = defineEmits<{
+  /** 点击行：打开阅读 */
+  open: [paper: PaperRecord];
+}>();
+
 /** 排序状态：null = 默认（添加时间倒序） */
 const sortKey = ref<SortKey>(null);
 const sortDir = ref<"asc" | "desc">("asc");
@@ -328,6 +333,8 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           :data-testid="`paper-row-${paper.id}`"
           draggable="true"
           :data-paper-id="paper.id"
+          class="clickable-row"
+          @click="emit('open', paper)"
           @dragstart="onRowDragStart(paper.id, $event)"
         >
           <td class="col-title">
@@ -342,7 +349,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
               type="button"
               class="edit-btn"
               :data-testid="`edit-button-${paper.id}`"
-              @click="editing = paper"
+              @click.stop="editing = paper"
             >
               编辑
             </button>
@@ -350,7 +357,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
               type="button"
               class="edit-btn delete"
               :data-testid="`delete-button-${paper.id}`"
-              @click="deleting = paper"
+              @click.stop="deleting = paper"
             >
               删除
             </button>
@@ -515,6 +522,10 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 
 .paper-table tbody tr:hover {
   background-color: var(--color-surface-hover);
+}
+
+.clickable-row {
+  cursor: pointer;
 }
 
 .col-title {

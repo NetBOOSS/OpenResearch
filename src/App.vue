@@ -1,16 +1,41 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import type { PaperScope } from "./api/collections";
+import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
 import ReaderPane from "./components/layout/ReaderPane.vue";
 import AiPanel from "./components/layout/AiPanel.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
+import PdfReader from "./components/reader/PdfReader.vue";
 
 /** 右侧 AI 栏展开状态（收起后保留窄竖栏入口） */
 const aiPanelOpen = ref(true);
 
 /** 当前文献列表范围（全部 / 某目录 / 未分组），由左栏目录树驱动 */
 const selectedScope = ref<PaperScope>({ kind: "all" });
+
+/** 正在阅读的文献（null = 显示文献列表） */
+const readingPaper = ref<PaperRecord | null>(null);
+
+/** dev/性能实测通道：?pdf=<url> 直接进阅读器（浏览器里无 Tauri IPC 时用）。 */
+const devPdfUrl =
+  typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("pdf") : null;
+if (devPdfUrl) {
+  readingPaper.value = {
+    id: -1,
+    collectionId: null,
+    title: decodeURIComponent(devPdfUrl.split("/").pop() ?? "dev"),
+    authors: "",
+    year: null,
+    journal: "",
+    remarks: "",
+    filePath: "",
+    currentPage: 1,
+    totalPages: null,
+    progressPercent: null,
+    createdAt: "",
+  };
+}
 
 /** 列表组件引用（目录树增删改后强制刷新） */
 const paperLibrary = ref<InstanceType<typeof PaperLibrary> | null>(null);
@@ -28,7 +53,18 @@ function onTreeChanged() {
       @changed="onTreeChanged"
     />
     <ReaderPane>
-      <PaperLibrary ref="paperLibrary" :scope="selectedScope" />
+      <PdfReader
+        v-if="readingPaper !== null"
+        :paper="readingPaper"
+        :dev-source-url="devPdfUrl ?? undefined"
+        @close="readingPaper = null"
+      />
+      <PaperLibrary
+        v-else
+        ref="paperLibrary"
+        :scope="selectedScope"
+        @open="readingPaper = $event"
+      />
     </ReaderPane>
     <AiPanel v-model:open="aiPanelOpen" />
   </div>

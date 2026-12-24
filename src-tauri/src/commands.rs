@@ -69,6 +69,19 @@ pub fn move_paper(
     crate::paper::r#move::move_paper_record(&conn, paper_id, target_collection)
 }
 
+/// 读取文献 PDF 的原始字节（pdf.js 渲染用，原始 IPC 通道不经过 JSON）。
+#[tauri::command]
+pub fn read_paper(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<tauri::ipc::Response, String> {
+    let conn = state.db.lock().expect("db lock");
+    let root = crate::storage::prepare_library(&conn, &state.default_library_root)
+        .map_err(|e| e.to_string())?;
+    let bytes = crate::paper::read::read_paper_bytes(&conn, &root, paper_id)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// 更新文献元数据（T2.5 编辑表单保存）。
 #[tauri::command]
 pub fn update_paper(

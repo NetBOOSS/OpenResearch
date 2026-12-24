@@ -49,6 +49,11 @@ export function movePaper(paperId: number, targetCollectionId: number | null): P
   return invoke("move_paper", { paperId, targetCollection: targetCollectionId });
 }
 
+/** 读取文献 PDF 原始字节（pdf.js 渲染用，走原始 IPC 通道） */
+export function readPaper(paperId: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("read_paper", { paperId });
+}
+
 /** 编辑表单可修改的字段 */
 export interface PaperUpdateInput {
   title: string;
