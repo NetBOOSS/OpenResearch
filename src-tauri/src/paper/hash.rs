@@ -47,9 +47,15 @@ mod tests {
 
         let ha = sha256_hex(&a).expect("hash");
         let hb = sha256_hex(&b).expect("hash");
-        assert_eq!(ha, hb, "same content must hash equal regardless of file name");
+        assert_eq!(
+            ha, hb,
+            "same content must hash equal regardless of file name"
+        );
         assert_eq!(ha.len(), 64);
-        assert!(ha.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(
+            ha.chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
 
         let mut f3 = std::fs::File::create(dir.path().join("c.bin")).expect("create");
         f3.write_all(b"different").expect("write");

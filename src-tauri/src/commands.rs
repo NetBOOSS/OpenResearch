@@ -31,7 +31,10 @@ pub struct PaperListItem {
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
 #[tauri::command]
-pub fn import_pdfs(state: State<'_, AppState>, paths: Vec<String>) -> Vec<crate::paper::import::ImportOutcome> {
+pub fn import_pdfs(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Vec<crate::paper::import::ImportOutcome> {
     let conn = state.db.lock().expect("db lock");
     let root = match crate::storage::prepare_library(&conn, &state.default_library_root) {
         Ok(root) => root,
@@ -39,7 +42,9 @@ pub fn import_pdfs(state: State<'_, AppState>, paths: Vec<String>) -> Vec<crate:
             let message = e.to_string();
             return paths
                 .into_iter()
-                .map(|_| crate::paper::import::ImportOutcome::Failed { message: message.clone() })
+                .map(|_| crate::paper::import::ImportOutcome::Failed {
+                    message: message.clone(),
+                })
                 .collect();
         }
     };
@@ -76,5 +81,6 @@ pub fn list_papers(state: State<'_, AppState>) -> Result<Vec<PaperListItem>, Str
             })
         })
         .map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
 }

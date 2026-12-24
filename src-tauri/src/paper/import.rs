@@ -37,21 +37,33 @@ pub fn import_pdf(conn: &Connection, library_root: &Path, src_path: &Path) -> Im
 
 fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> ImportOutcome {
     let Some(file_name) = src_path.file_name() else {
-        return ImportOutcome::Failed { message: "路径没有文件名".to_string() };
+        return ImportOutcome::Failed {
+            message: "路径没有文件名".to_string(),
+        };
     };
     let file_size = match std::fs::metadata(src_path) {
         Ok(meta) if meta.is_file() => meta.len(),
-        _ => return ImportOutcome::Failed { message: "不是可读的文件".to_string() },
+        _ => {
+            return ImportOutcome::Failed {
+                message: "不是可读的文件".to_string(),
+            };
+        }
     };
 
     let hash = match sha256_hex(src_path) {
         Ok(hash) => hash,
-        Err(e) => return ImportOutcome::Failed { message: format!("读取文件失败：{e}") },
+        Err(e) => {
+            return ImportOutcome::Failed {
+                message: format!("读取文件失败：{e}"),
+            };
+        }
     };
 
     // 目录兜底：即使调用方没先跑 prepare_library 也不会因缺目录而失败。
     if let Err(e) = storage::ensure_library_dirs(library_root) {
-        return ImportOutcome::Failed { message: format!("创建库目录失败：{e}") };
+        return ImportOutcome::Failed {
+            message: format!("创建库目录失败：{e}"),
+        };
     }
 
     // 内容查重：同一份文件（无论文件名）只入库一次。
@@ -70,14 +82,19 @@ fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> 
     let dest_abs = destination_path(library_root, &hash, Path::new(file_name));
 
     if let Err(e) = std::fs::copy(src_path, &dest_abs) {
-        return ImportOutcome::Failed { message: format!("复制入库失败：{e}") };
+        return ImportOutcome::Failed {
+            message: format!("复制入库失败：{e}"),
+        };
     }
 
     let meta = extract_metadata(src_path);
     let relative_path = format!(
         "{}/{}",
         PAPERS_SUBDIR,
-        dest_abs.file_name().and_then(|n| n.to_str()).unwrap_or_default()
+        dest_abs
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
     );
 
     let insert = conn.execute(
@@ -96,10 +113,14 @@ fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> 
     if let Err(e) = insert {
         // 写库失败：删除已复制的文件，不留半成品。
         let _ = std::fs::remove_file(&dest_abs);
-        return ImportOutcome::Failed { message: format!("写入数据库失败：{e}") };
+        return ImportOutcome::Failed {
+            message: format!("写入数据库失败：{e}"),
+        };
     }
 
-    ImportOutcome::Added { paper_id: conn.last_insert_rowid() }
+    ImportOutcome::Added {
+        paper_id: conn.last_insert_rowid(),
+    }
 }
 
 /// 目标文件名规则：保留原文件名；若 papers/ 里已有同名但内容不同的文件，
@@ -153,7 +174,8 @@ mod tests {
         let src_dir = base.join("downloads");
         std::fs::create_dir_all(&src_dir).expect("create src dir");
         let conn = Connection::open(base.join("library.db")).expect("open db");
-        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
         (conn, library_root, src_dir)
     }
@@ -178,7 +200,11 @@ mod tests {
         // papers/ 目录出现文件，DB 有一条记录且相对路径指向它。
         let papers = storage::papers_dir(&root);
         let entries: Vec<_> = std::fs::read_dir(&papers).expect("read dir").collect();
-        assert_eq!(entries.len(), 1, "papers dir should contain the imported file");
+        assert_eq!(
+            entries.len(),
+            1,
+            "papers dir should contain the imported file"
+        );
         assert_eq!(papers_count(&conn), 1);
 
         let (path, hash, size): (String, String, i64) = conn
@@ -189,7 +215,10 @@ mod tests {
             )
             .expect("query");
         assert!(path.starts_with("papers/"), "relative path: {path}");
-        assert!(root.join(&path).is_file(), "relative path must resolve under root");
+        assert!(
+            root.join(&path).is_file(),
+            "relative path must resolve under root"
+        );
         assert_eq!(hash, sha256_hex(&src).expect("hash"));
         assert_eq!(size, std::fs::metadata(&src).expect("meta").len() as i64);
     }
@@ -200,14 +229,22 @@ mod tests {
         let (conn, root, src_dir) = setup_at(dir.path());
         let src = make_pdf(&src_dir, "Same.pdf", b"unique-content-2");
 
-        assert!(matches!(import_pdf(&conn, &root, &src), ImportOutcome::Added { .. }));
+        assert!(matches!(
+            import_pdf(&conn, &root, &src),
+            ImportOutcome::Added { .. }
+        ));
         let second = import_pdf(&conn, &root, &src);
         let ImportOutcome::Duplicate { existing_id } = second else {
             panic!("expected Duplicate, got {second:?}");
         };
         assert_eq!(existing_id, 1);
         assert_eq!(papers_count(&conn), 1);
-        assert_eq!(std::fs::read_dir(storage::papers_dir(&root)).expect("read").count(), 1);
+        assert_eq!(
+            std::fs::read_dir(storage::papers_dir(&root))
+                .expect("read")
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -219,7 +256,10 @@ mod tests {
         std::fs::create_dir_all(&second_dir).expect("dir");
         let second = make_pdf(&second_dir, "totally-different-name.pdf", b"identical-body");
 
-        assert!(matches!(import_pdf(&conn, &root, &first), ImportOutcome::Added { .. }));
+        assert!(matches!(
+            import_pdf(&conn, &root, &first),
+            ImportOutcome::Added { .. }
+        ));
         assert!(matches!(
             import_pdf(&conn, &root, &second),
             ImportOutcome::Duplicate { .. }
@@ -238,9 +278,15 @@ mod tests {
         let first = make_pdf(&dir_a, "paper.pdf", b"content-one");
         let second = make_pdf(&dir_b, "paper.pdf", b"content-two");
 
-        assert!(matches!(import_pdf(&conn, &root, &first), ImportOutcome::Added { .. }));
+        assert!(matches!(
+            import_pdf(&conn, &root, &first),
+            ImportOutcome::Added { .. }
+        ));
         let outcome = import_pdf(&conn, &root, &second);
-        assert!(matches!(outcome, ImportOutcome::Added { .. }), "got {outcome:?}");
+        assert!(
+            matches!(outcome, ImportOutcome::Added { .. }),
+            "got {outcome:?}"
+        );
 
         assert_eq!(papers_count(&conn), 2);
         let names: Vec<String> = std::fs::read_dir(storage::papers_dir(&root))
@@ -249,12 +295,17 @@ mod tests {
             .collect();
         assert_eq!(names.len(), 2);
         assert!(names.iter().any(|n| n == "paper.pdf"));
-        let renamed = names.iter().find(|n| *n != "paper.pdf").expect("renamed copy");
+        let renamed = names
+            .iter()
+            .find(|n| *n != "paper.pdf")
+            .expect("renamed copy");
         let prefix = &renamed[..8];
         assert!(
             renamed.ends_with("-paper.pdf")
                 && prefix.len() == 8
-                && prefix.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+                && prefix
+                    .chars()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
             "renamed copy should start with 8-char lowercase hash prefix: {renamed}"
         );
     }
@@ -269,7 +320,35 @@ mod tests {
         let outcome = import_pdf(&conn, &root, &root.join("ghost.pdf"));
         assert!(matches!(outcome, ImportOutcome::Failed { .. }));
         assert_eq!(papers_count(&conn), 0);
-        assert_eq!(std::fs::read_dir(storage::papers_dir(&root)).expect("read").count(), 0);
+        assert_eq!(
+            std::fs::read_dir(storage::papers_dir(&root))
+                .expect("read")
+                .count(),
+            0
+        );
     }
 
+    #[test]
+    fn import_extracts_metadata_into_record() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, _src_dir) = setup_at(dir.path());
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1706.03762.pdf");
+
+        let outcome = import_pdf(&conn, &root, &fixture);
+        let ImportOutcome::Added { paper_id } = outcome else {
+            panic!("expected Added, got {outcome:?}");
+        };
+
+        let (title, authors, year, pages): (String, String, Option<i64>, Option<i64>) = conn
+            .query_row(
+                "SELECT title, authors, year, total_pages FROM papers WHERE id = ?1",
+                [paper_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .expect("query");
+        assert_eq!(title, "Attention Is All You Need");
+        assert!(authors.contains("Vaswani"), "authors: {authors}");
+        assert_eq!(year, Some(2017));
+        assert_eq!(pages, Some(15));
+    }
 }

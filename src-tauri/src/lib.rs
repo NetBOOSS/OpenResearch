@@ -19,8 +19,7 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .map_err(|e| format!("无法定位应用数据目录：{e}"))?;
-            std::fs::create_dir_all(&app_data)
-                .map_err(|e| format!("创建应用数据目录失败：{e}"))?;
+            std::fs::create_dir_all(&app_data).map_err(|e| format!("创建应用数据目录失败：{e}"))?;
 
             let conn = db::open(&app_data.join("library.db"))
                 .map_err(|e| format!("打开数据库失败：{e}"))?;

@@ -27,7 +27,9 @@ pub fn resolve_library_root(
             |row| row.get::<_, String>(0),
         )
         .optional()?;
-    Ok(override_value.map(PathBuf::from).unwrap_or_else(|| default_root.to_path_buf()))
+    Ok(override_value
+        .map(PathBuf::from)
+        .unwrap_or_else(|| default_root.to_path_buf()))
 }
 
 /// 写入库根目录覆盖值（settings upsert）。

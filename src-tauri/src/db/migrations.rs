@@ -28,7 +28,10 @@ pub fn run_migrations(conn: &Connection) -> Result<(), rusqlite::Error> {
         // Mutex<Connection> 场景拿不到 &mut，用 unchecked_transaction（语义同事务）。
         let tx = conn.unchecked_transaction()?;
         tx.execute_batch(sql)?;
-        tx.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])?;
+        tx.execute(
+            "INSERT INTO schema_migrations(version) VALUES (?1)",
+            [version],
+        )?;
         tx.commit()?;
     }
     Ok(())
@@ -52,7 +55,9 @@ mod tests {
         let mut stmt = conn
             .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
             .expect("prepare");
-        let rows = stmt.query_map([], |row| row.get::<_, String>(0)).expect("query");
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .expect("query");
         rows.map(|r| r.expect("row")).collect()
     }
 
@@ -73,7 +78,10 @@ mod tests {
             "settings",
             "schema_migrations",
         ] {
-            assert!(tables.iter().any(|t| t == expected), "missing table {expected}");
+            assert!(
+                tables.iter().any(|t| t == expected),
+                "missing table {expected}"
+            );
         }
     }
 
@@ -86,9 +94,11 @@ mod tests {
         run_migrations(&conn).expect("second run");
 
         let count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM schema_migrations WHERE version = 1", [], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 1",
+                [],
+                |r| r.get(0),
+            )
             .expect("query");
         assert_eq!(count, 1, "version 1 should be recorded exactly once");
     }
@@ -122,7 +132,10 @@ mod tests {
             "created_at",
             "updated_at",
         ] {
-            assert!(columns.iter().any(|c| c == expected), "papers missing column {expected}");
+            assert!(
+                columns.iter().any(|c| c == expected),
+                "papers missing column {expected}"
+            );
         }
     }
 
@@ -130,7 +143,8 @@ mod tests {
     fn foreign_key_cascade_on_papers_deletes_notes() {
         let path = temp_db();
         let conn = Connection::open(&path).expect("open");
-        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
         run_migrations(&conn).expect("run");
 
         conn.execute_batch(
@@ -144,6 +158,9 @@ mod tests {
         let notes_left: i64 = conn
             .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
             .expect("query");
-        assert_eq!(notes_left, 0, "notes should cascade-delete with their paper");
+        assert_eq!(
+            notes_left, 0,
+            "notes should cascade-delete with their paper"
+        );
     }
 }
