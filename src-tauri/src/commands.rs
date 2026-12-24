@@ -153,3 +153,17 @@ pub fn delete_collection(state: State<'_, AppState>, id: i64) -> Result<(), Stri
         .map_err(|e| e.to_string())?;
     crate::collection::delete_collection(&conn, id, &root)
 }
+
+/// 读取设置（未设置返回 null，前端给默认值）。
+#[tauri::command]
+pub fn get_setting(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::settings::get_setting(&conn, &key)
+}
+
+/// 写入设置。
+#[tauri::command]
+pub fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::settings::set_setting(&conn, &key, &value)
+}

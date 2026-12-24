@@ -2,6 +2,7 @@ pub mod collection;
 pub mod commands;
 pub mod db;
 pub mod paper;
+pub mod settings;
 pub mod storage;
 
 use std::sync::Mutex;
@@ -41,6 +42,8 @@ pub fn run() {
             commands::move_paper,
             commands::read_paper,
             commands::update_reading_progress,
+            commands::get_setting,
+            commands::set_setting,
             commands::list_collections,
             commands::create_collection,
             commands::rename_collection,

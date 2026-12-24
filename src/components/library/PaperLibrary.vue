@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
+import { refinePaperTitle } from "../../reader/title-refine";
 import {
   type ImportOutcome,
   type PaperRecord,
@@ -193,10 +194,31 @@ async function runImport(paths: string[]) {
     const outcomes = await importPdfs(pdfs);
     notices.value = outcomes.map(describeOutcome);
     await refresh();
+    // 字号线索的标题修正（开关式增强，后台跑不阻塞导入完成）。
+    void refineTitlesAfterImport(outcomes);
   } catch (e) {
     notices.value = [{ kind: "error", text: `导入失败：${String(e)}` }];
   } finally {
     busy.value = false;
+  }
+}
+
+/** 对刚导入的文献按首页字号修正截断标题；有修改才再刷一次列表。 */
+async function refineTitlesAfterImport(outcomes: ImportOutcome[]) {
+  const addedIds = new Set(
+    outcomes.filter((o) => o.status === "added").map((o) => (o as { paperId: number }).paperId),
+  );
+  if (addedIds.size === 0) {
+    return;
+  }
+  let changed = false;
+  for (const paper of papers.value) {
+    if (addedIds.has(paper.id)) {
+      changed = (await refinePaperTitle(paper)) || changed;
+    }
+  }
+  if (changed) {
+    await refresh();
   }
 }
 
