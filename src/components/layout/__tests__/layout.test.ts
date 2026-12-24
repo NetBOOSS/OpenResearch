@@ -6,9 +6,7 @@ import AiPanel from "../AiPanel.vue";
 describe("App 三栏布局壳", () => {
   it("渲染文献库侧栏、阅读区与 AI 栏三个区域", () => {
     const wrapper = mount(App);
-    expect(
-      wrapper.find('[data-testid="library-sidebar"]').exists(),
-    ).toBe(true);
+    expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="reader-pane"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
@@ -30,21 +28,15 @@ describe("App 三栏布局壳", () => {
 
   it("点击收起按钮折叠 AI 栏，出现窄竖栏入口", async () => {
     const wrapper = mount(App);
-    await wrapper
-      .find('[data-testid="ai-panel-collapse"]')
-      .trigger("click");
+    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
   });
 
   it("点击展开按钮恢复 AI 栏", async () => {
     const wrapper = mount(App);
-    await wrapper
-      .find('[data-testid="ai-panel-collapse"]')
-      .trigger("click");
-    await wrapper
-      .find('[data-testid="ai-panel-expand"]')
-      .trigger("click");
+    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
+    await wrapper.find('[data-testid="ai-panel-expand"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(false);
   });
@@ -62,9 +54,7 @@ describe("AiPanel 组件", () => {
 
   it("open=true 时点击收起按钮发出 update:open=false", async () => {
     const wrapper = mount(AiPanel, { props: { open: true } });
-    await wrapper
-      .find('[data-testid="ai-panel-collapse"]')
-      .trigger("click");
+    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
     expect(wrapper.emitted("update:open")?.[0]).toEqual([false]);
   });
 });
