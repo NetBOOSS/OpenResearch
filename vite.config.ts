@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 // @ts-expect-error type error without @types/node package
@@ -28,5 +29,11 @@ export default defineConfig(() => ({
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
+  },
+
+  // vitest（单元测试）：组件测试跑在 jsdom 环境
+  test: {
+    environment: "jsdom",
+    include: ["src/**/__tests__/**/*.test.ts"],
   },
 }));

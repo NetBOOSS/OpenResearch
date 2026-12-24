@@ -55,3 +55,48 @@ body,
 * {
   box-sizing: border-box;
 }
+
+/* 三栏布局公共样式（左目录树 / 中阅读区 / 右 AI 栏共用） */
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pane-header h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pane-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 12px;
+}
+
+.placeholder-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.pane-toggle {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pane-toggle:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
