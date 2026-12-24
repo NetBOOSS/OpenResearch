@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { NoteRecord } from "../../api/annotations";
+
+const mocks = vi.hoisted(() => ({
+  listNotes: vi.fn(),
+  createNote: vi.fn(),
+  updateNote: vi.fn(),
+  deleteNote: vi.fn(),
+}));
+
+vi.mock("../../api/annotations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/annotations")>();
+  return { ...actual, ...mocks };
+});
+
+/** store 是模块级单例：每个用例前取一份干净的实例。 */
+async function freshStore() {
+  vi.resetModules();
+  return import("../annotationStore");
+}
+
+const record = (overrides: Partial<NoteRecord> = {}): NoteRecord => ({
+  id: 1,
+  paperId: 7,
+  page: 1,
+  posX: 0.25,
+  posY: 0.1,
+  color: "#ffd54a",
+  content: "",
+  createdAt: "2026-12-25 08:00:00",
+  ...overrides,
+});
+
+const created = (page: number, overrides: Partial<NoteRecord> = {}): NoteRecord =>
+  record({ page, id: page * 10, ...overrides });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.listNotes.mockResolvedValue([]);
+  mocks.createNote.mockImplementation(async (_paperId: number, input: { page: number }) =>
+    record({ page: input.page, id: 100 + input.page }),
+  );
+  mocks.updateNote.mockImplementation(async (id: number, input: Partial<NoteRecord>) =>
+    record({ id, ...input }),
+  );
+  mocks.deleteNote.mockResolvedValue(undefined);
+});
+
+describe("loadNotes / notesOf", () => {
+  it("读出后按后端给的顺序缓存；加载过一次的文献再读会覆盖", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([created(2), created(1)]);
+
+    await store.loadNotes(7);
+    expect(store.notesOf(7).map((note) => note.page)).toEqual([2, 1]);
+    expect(store.noteStore.loading[7]).toBe(false);
+
+    mocks.listNotes.mockResolvedValue([created(1)]);
+    await store.loadNotes(7);
+    expect(store.notesOf(7)).toHaveLength(1);
+    expect(store.notesOf(9)).toEqual([]);
+  });
+
+  it("读不出来时给出原因，不炸", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockRejectedValue(new Error("no ipc"));
+    await store.loadNotes(7);
+    expect(store.noteStore.error).toContain("读取备注失败");
+    expect(store.notesOf(7)).toEqual([]);
+  });
+});
+
+describe("createNoteAt：插入后保持（页, 创建顺序）有序", () => {
+  it("新备注插到列表正确位置并返回；后端拒绝时置错误并抛出", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([created(1), created(3)]);
+    await store.loadNotes(7);
+
+    const note = await store.createNoteAt(7, 2, 0.5, 0.4);
+    expect(note.page).toBe(2);
+    const pages = store.notesOf(7).map((note) => note.page);
+    expect(pages).toEqual([1, 2, 3]);
+
+    mocks.createNote.mockRejectedValue(new Error("不支持的颜色"));
+    await expect(store.createNoteAt(7, 4, 0.1, 0.1)).rejects.toThrow("不支持的颜色");
+    expect(store.noteStore.error).toContain("添加备注失败");
+    expect(store.notesOf(7)).toHaveLength(3);
+  });
+});
+
+describe("编辑 / 拖动 / 删除", () => {
+  it("saveNoteContent、setNoteColor、moveNote 用后端返回的记录替换本地", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5, content: "旧" })]);
+    await store.loadNotes(7);
+
+    mocks.updateNote.mockResolvedValue(
+      record({ id: 5, content: "新", posX: 0.9, color: "#90caf9" }),
+    );
+    await store.saveNoteContent(5, "新");
+    let note = store.notesOf(7)[0];
+    expect(note.content).toBe("新");
+    expect(note.posX).toBe(0.9);
+    expect(note.color).toBe("#90caf9");
+
+    mocks.updateNote.mockResolvedValue(record({ id: 5, posX: 0.1, posY: 0.2, content: "新" }));
+    await store.moveNote(5, 0.1, 0.2);
+    note = store.notesOf(7)[0];
+    expect([note.posX, note.posY]).toEqual([0.1, 0.2]);
+    expect(note.content).toBe("新");
+  });
+
+  it("编辑不存在的备注与后端失败都不动缓存，只记原因", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5, content: "在" })]);
+    await store.loadNotes(7);
+
+    await store.saveNoteContent(999, "不在");
+    expect(store.notesOf(7)[0].content).toBe("在");
+    expect(store.noteStore.error).toBe("");
+
+    mocks.updateNote.mockRejectedValue(new Error("no ipc"));
+    await store.saveNoteContent(5, "改");
+    expect(store.notesOf(7)[0].content).toBe("在");
+    expect(store.noteStore.error).toContain("保存备注失败");
+  });
+
+  it("removeNote 删掉本地缓存；重复删同一个 id 不抛错", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5 }), record({ id: 6 })]);
+    await store.loadNotes(7);
+
+    await store.removeNote(5);
+    expect(store.notesOf(7).map((note) => note.id)).toEqual([6]);
+
+    await store.removeNote(5);
+    expect(store.notesOf(7)).toHaveLength(1);
+    expect(store.noteStore.error).toBe("");
+  });
+
+  it("出错后，下一次成功的操作把错误清掉", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5 })]);
+    await store.loadNotes(7);
+
+    mocks.updateNote.mockRejectedValueOnce(new Error("no ipc"));
+    await store.saveNoteContent(5, "改");
+    expect(store.noteStore.error).toContain("保存备注失败");
+
+    await store.saveNoteContent(5, "改");
+    expect(store.noteStore.error).toBe("");
+  });
+});

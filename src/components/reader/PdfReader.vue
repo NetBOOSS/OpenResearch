@@ -12,6 +12,8 @@ import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslateView from "./TranslateView.vue";
+import AnnotationBox from "./AnnotationBox.vue";
+import type { NoteRecord } from "../../api/annotations";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import { itemsToText, type PageBounds, pagesToText, type TextItem } from "../../reader/text";
@@ -23,6 +25,16 @@ import {
   selection,
   translateSelection,
 } from "../../ai/store";
+import {
+  createNoteAt,
+  loadNotes,
+  moveNote,
+  noteStore,
+  notesOf,
+  removeNote,
+  saveNoteContent,
+  setNoteColor,
+} from "../../reader/annotationStore";
 
 const props = defineProps<{
   paper: PaperRecord;
@@ -97,6 +109,13 @@ const zoomPercent = computed(() => `${Math.round(effectiveScale.value * 100)}%`)
 
 const pageCount = computed(() => pdfDoc.value?.numPages ?? 0);
 
+/** 这一模式下该出图的页：连续滚动是全部页，单页模式只有当前页。 */
+const renderedPages = computed(() =>
+  mode.value === "single"
+    ? [currentPageNumber.value]
+    : Array.from({ length: pageCount.value }, (_, i) => i + 1),
+);
+
 // ---------- 生命周期 ----------
 let resizeObserver: ResizeObserver | null = null;
 
@@ -118,10 +137,273 @@ function onSelectionAction(
 /** 是否在看整篇翻译（原文对照）；PDF 滚动区此时隐藏但保留。 */
 const translateOpen = ref(false);
 
+function toggleTranslateView() {
+  translateOpen.value = !translateOpen.value;
+  if (translateOpen.value) {
+    // 插入备注要点的是 PDF 页面，页面已经藏起来了就先退出插入模式。
+    annotateMode.value = false;
+  }
+}
+
+// ---------- 页内原位备注（T7.1 / T7.2）----------
+/** 备注侧栏是否展开。 */
+const annotationsOpen = ref(false);
+/** 插入模式：点页面任意位置插一条备注；Esc 或再点一次工具栏退出。 */
+const annotateMode = ref(false);
+/** 正在编辑的备注（同一时间只有一条）。 */
+const editingNoteId = ref<number | null>(null);
+/** 从侧栏跳过来时闪一下的那条。 */
+const highlightNoteId = ref<number | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+let jumpTimer: ReturnType<typeof setTimeout> | null = null;
+
+const notes = computed(() => notesOf(props.paper.id));
+
+const notesByPage = computed(() => {
+  const groups = new Map<number, NoteRecord[]>();
+  for (const note of notes.value) {
+    const list = groups.get(note.page);
+    if (list) {
+      list.push(note);
+    } else {
+      groups.set(note.page, [note]);
+    }
+  }
+  return [...groups.entries()].map(([page, list]) => ({ page, notes: list }));
+});
+
+function notesForPage(pageNumber: number): NoteRecord[] {
+  return notesByPage.value.find((group) => group.page === pageNumber)?.notes ?? [];
+}
+
+/** 工具栏「备注」：开 / 关侧栏；插入模式中点它是「退出插入」。 */
+function toggleAnnotations() {
+  if (annotateMode.value) {
+    annotateMode.value = false;
+    return;
+  }
+  annotationsOpen.value = !annotationsOpen.value;
+}
+
+/** 侧栏里的「在页面上添加」：进 / 出插入模式。侧栏保持打开，新加的备注直接出现在列表里。 */
+function toggleAnnotateMode() {
+  annotateMode.value = !annotateMode.value;
+  if (annotateMode.value) {
+    translateOpen.value = false;
+  }
+}
+
+function clearNoteError() {
+  noteStore.error = "";
+}
+
+function clamp01(value: number) {
+  return Math.min(Math.max(value, 0), 1);
+}
+
+/** 上一次插入的位置：双击同一个点只插一条。 */
+let lastInsert: { page: number; x: number; y: number; at: number } | null = null;
+
+/** 从侧栏跳到备注所在页：连续模式把框滚到视口中间，停下后闪一下；单页模式切到那一页再闪。 */
+function jumpToNote(note: NoteRecord) {
+  clearNoteTimers();
+  highlightNoteId.value = null;
+  currentPageNumber.value = clampPage(note.page);
+  if (mode.value === "continuous") {
+    const el = noteBoxOf(note.id);
+    if (el) {
+      // 连续模式下所有页都在文档里，框一定找得到：一次滚动直接到位。
+      landOn(note.page, note.id);
+      el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      return;
+    }
+  }
+  // 单页模式：页码已经切过去，等新页面挂出来、框出现，再滚过去高亮。
+  const reveal = (triesLeft: number) => {
+    const el = noteBoxOf(note.id);
+    if (!el) {
+      if (triesLeft > 0) {
+        jumpTimer = setTimeout(() => reveal(triesLeft - 1), 100);
+      }
+      return;
+    }
+    el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    flashNote(note.id);
+  };
+  jumpTimer = setTimeout(() => reveal(15), 150);
+}
+
+function noteBoxOf(id: number): HTMLElement | null {
+  return scrollEl.value?.querySelector(`[data-testid="note-box-${id}"]`) ?? null;
+}
+
+function flashNote(id: number) {
+  highlightNoteId.value = id;
+  highlightTimer = setTimeout(() => {
+    highlightNoteId.value = null;
+  }, 1600);
+}
+
+function clearNoteTimers() {
+  if (jumpTimer !== null) {
+    clearTimeout(jumpTimer);
+    jumpTimer = null;
+  }
+  if (highlightTimer !== null) {
+    clearTimeout(highlightTimer);
+    highlightTimer = null;
+  }
+}
+
+// ---------- 跳转落点 ----------
+/**
+ * 「到达第 landingPage 页」的一次滚动（页码跳转、书签、备注侧栏）。
+ * 滚动途中会路过别的页面，目标页旁边的页也会露头，它们的 visible 事件不该改页码：
+ * 实测往下滚到第 7 页靠下的备注时，第 8 页的页头最后进入视口，页码会显示成 8。
+ * 所以滚动途中忽略 visible，滚动停下（最后一次 scroll 之后 180ms）再以目标页为准。
+ */
+let landingPage: number | null = null;
+/** 到位后要闪一下的备注（从侧栏跳过来时）。 */
+let landingNoteId: number | null = null;
+let landingTimer: ReturnType<typeof setTimeout> | null = null;
+
+function landOn(page: number, noteId: number | null = null) {
+  landingPage = page;
+  landingNoteId = noteId;
+  armLanding();
+}
+
+function armLanding() {
+  if (landingTimer !== null) {
+    clearTimeout(landingTimer);
+  }
+  landingTimer = setTimeout(finishLanding, 180);
+}
+
+function finishLanding() {
+  landingTimer = null;
+  const page = landingPage;
+  const noteId = landingNoteId;
+  landingPage = null;
+  landingNoteId = null;
+  if (page === null || mode.value !== "continuous") {
+    return;
+  }
+  // 没等滚完就自己滚走了：不硬改回目标页，按视口中线所在的页算。
+  currentPageNumber.value = pageIsInView(page) ? page : (pageAtViewportMiddle() ?? page);
+  if (noteId !== null) {
+    flashNote(noteId);
+  }
+}
+
+/** 这一页有没有露在滚动区里。 */
+function pageIsInView(page: number): boolean {
+  const scroller = scrollEl.value;
+  const el = scroller?.querySelector(`[data-testid="pdf-page-${page}"]`);
+  if (!scroller || !el) {
+    return false;
+  }
+  const box = scroller.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  return rect.height > 0 && rect.bottom > box.top && rect.top < box.bottom;
+}
+
+/** 滚动区竖向中线落在哪一页（落在页间空隙上算下面那一页）。 */
+function pageAtViewportMiddle(): number | null {
+  const scroller = scrollEl.value;
+  if (!scroller || scroller.clientHeight === 0) {
+    return null;
+  }
+  const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
+  let nearestBelow: number | null = null;
+  let nearestGap = Infinity;
+  for (const el of scroller.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]')) {
+    const rect = el.getBoundingClientRect();
+    const page = Number(el.dataset.pageNumber);
+    if (rect.top <= middle && middle < rect.bottom) {
+      return page;
+    }
+    const gap = rect.top >= middle ? rect.top - middle : middle - rect.bottom;
+    if (gap < nearestGap) {
+      nearestGap = gap;
+      nearestBelow = page;
+    }
+  }
+  return nearestBelow;
+}
+
+function onLayerClick(event: MouseEvent, pageNumber: number) {
+  if (!annotateMode.value) {
+    return;
+  }
+  const layer = event.currentTarget as HTMLElement | null;
+  if (!layer) {
+    return;
+  }
+  const rect = layer.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) {
+    return;
+  }
+  const x = clamp01((event.clientX - rect.left) / rect.width);
+  const y = clamp01((event.clientY - rect.top) / rect.height);
+  // 双击（或手抖连点两下）同一个点只插一条：两条叠在一起，下面那条就找不回来了。
+  const last = lastInsert;
+  if (
+    last &&
+    last.page === pageNumber &&
+    Math.abs(last.x - x) < 0.01 &&
+    Math.abs(last.y - y) < 0.01 &&
+    performance.now() - last.at < 500
+  ) {
+    return;
+  }
+  lastInsert = { page: pageNumber, x, y, at: performance.now() };
+  // 插入模式保持开启，方便连续加几条；新插入的这条直接进入编辑。
+  void createNoteAt(props.paper.id, pageNumber, x, y)
+    .then((note) => {
+      editingNoteId.value = note.id;
+    })
+    .catch(() => undefined);
+}
+
+function endEditing() {
+  editingNoteId.value = null;
+}
+
+function onNoteSave(id: number, content: string) {
+  void saveNoteContent(id, content);
+  endEditing();
+}
+
+function onNoteMoved(id: number, posX: number, posY: number) {
+  void moveNote(id, posX, posY);
+}
+
+function onNoteRemove(id: number) {
+  if (editingNoteId.value === id) {
+    endEditing();
+  }
+  if (highlightNoteId.value === id) {
+    highlightNoteId.value = null;
+  }
+  void removeNote(id);
+}
+
+/** 侧栏里显示的一句话摘要。 */
+function noteSnippet(note: NoteRecord): string {
+  const first = note.content.split("\n").find((line) => line.trim() !== "") ?? "";
+  const text = first.trim();
+  return text === "" ? "（空备注）" : text.length > 40 ? `${text.slice(0, 40)}…` : text;
+}
+
 /** 滚动时选区已经离开原位：关掉翻译浮层（连同还在路上的译文）。 */
 function onReaderScroll() {
   if (selection.open) {
     closeSelectionTranslation();
+  }
+  if (landingPage !== null) {
+    // 跳转的滚动还在走：重新计时，停下来 180ms 后才算到位。
+    armLanding();
   }
 }
 
@@ -172,6 +454,7 @@ async function extractFullText(): Promise<string> {
 
 onMounted(() => {
   void open();
+  void loadNotes(props.paper.id);
   registerReader({
     currentPage: () => currentPageNumber.value,
     pageText: pageTextOf,
@@ -191,6 +474,11 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   resizeObserver?.disconnect();
   registerReader(null);
+  clearNoteTimers();
+  if (landingTimer !== null) {
+    clearTimeout(landingTimer);
+    landingTimer = null;
+  }
   // 冲刷未保存的阅读进度（不等结果）。
   void flushProgress();
   void pdfDestroy?.();
@@ -227,7 +515,10 @@ async function open() {
     loading.value = false;
     // 恢复到上次的页（连续模式下滚动过去）。
     if (restored > 1) {
-      requestAnimationFrame(() => scrollToPage(restored, false));
+      requestAnimationFrame(() => {
+        landOn(restored);
+        scrollToPage(restored, false);
+      });
     }
   } catch (e) {
     errorMessage.value = `PDF 加载失败：${String(e)}`;
@@ -299,6 +590,7 @@ function goToPage(n: number) {
   const target = clampPage(n);
   currentPageNumber.value = target;
   if (mode.value === "continuous") {
+    landOn(target);
     scrollToPage(target, true);
   }
 }
@@ -326,9 +618,9 @@ function submitPageNumber() {
   pageNumberInput.value = "";
 }
 
-/** PdfPage 进入视口：更新当前页码（连续模式）。 */
+/** PdfPage 进入视口：更新当前页码（连续模式）。跳转的滚动途中不算，见 landOn。 */
 function onPageVisible(pageNumber: number) {
-  if (mode.value === "continuous") {
+  if (mode.value === "continuous" && landingPage === null) {
     currentPageNumber.value = pageNumber;
   }
 }
@@ -362,7 +654,10 @@ function switchMode() {
   mode.value = mode.value === "continuous" ? "single" : "continuous";
   if (mode.value === "continuous") {
     // 回到当前页。
-    requestAnimationFrame(() => scrollToPage(currentPageNumber.value, false));
+    requestAnimationFrame(() => {
+      landOn(currentPageNumber.value);
+      scrollToPage(currentPageNumber.value, false);
+    });
   }
 }
 
@@ -385,6 +680,11 @@ function onKeydown(event: KeyboardEvent) {
       break;
     case "-":
       zoomOut();
+      break;
+    case "Escape":
+      if (annotateMode.value) {
+        annotateMode.value = false;
+      }
       break;
     default:
       break;
@@ -448,9 +748,24 @@ async function flushProgress() {
         :class="{ active: translateOpen }"
         data-testid="translate-toggle"
         :title="translateOpen ? '回到 PDF 原文' : '查看整篇翻译（原文对照）'"
-        @click="translateOpen = !translateOpen"
+        @click="toggleTranslateView"
       >
         {{ translateOpen ? "看原文" : "对照翻译" }}
+      </button>
+
+      <button
+        type="button"
+        class="tool-btn"
+        :class="{ active: annotationsOpen || annotateMode }"
+        data-testid="annotations-toggle"
+        :title="
+          annotateMode
+            ? '正在添加备注：点击页面插入，再点这里或按 Esc 退出'
+            : '查看这篇文献的备注，或在页面上添加'
+        "
+        @click="toggleAnnotations"
+      >
+        {{ annotateMode ? "添加备注中…" : notes.length > 0 ? `备注 ${notes.length}` : "备注" }}
       </button>
 
       <button
@@ -567,6 +882,63 @@ async function flushProgress() {
         </ul>
       </aside>
 
+      <!-- 备注侧栏（T7.2）：这篇文献的全部备注按页分组，点击跳转 -->
+      <aside
+        v-if="annotationsOpen && !translateOpen"
+        class="annotations-panel"
+        data-testid="annotations-panel"
+      >
+        <div class="annotations-head">
+          <h3>备注（{{ notes.length }}）</h3>
+          <button
+            type="button"
+            class="tool-btn annotation-add"
+            :class="{ active: annotateMode }"
+            data-testid="annotation-add"
+            :title="annotateMode ? '退出添加' : '点页面上的任意位置插一条备注'"
+            @click="toggleAnnotateMode"
+          >
+            {{ annotateMode ? "完成添加" : "在页面上添加" }}
+          </button>
+        </div>
+        <div v-if="annotateMode" class="annotations-hint" data-testid="annotations-hint">
+          点页面上的任意位置插入备注，可以连续添加；Esc 或点「完成添加」退出。
+        </div>
+        <div
+          v-if="noteStore.error !== ''"
+          class="annotations-error"
+          data-testid="annotations-error"
+        >
+          {{ noteStore.error }}
+          <button
+            type="button"
+            class="annotation-error-close"
+            title="关掉提示"
+            @click="clearNoteError"
+          >
+            ×
+          </button>
+        </div>
+        <div v-if="notes.length === 0" class="annotations-empty" data-testid="annotations-empty">
+          还没有备注。点「在页面上添加」，再点页面上的任意位置。
+        </div>
+        <template v-for="group in notesByPage" :key="group.page">
+          <div class="annotations-page">第 {{ group.page }} 页</div>
+          <button
+            v-for="note in group.notes"
+            :key="note.id"
+            type="button"
+            class="annotation-item"
+            :data-testid="`annotation-item-${note.id}`"
+            :title="`跳到第 ${note.page} 页的这条备注`"
+            @click="jumpToNote(note)"
+          >
+            <span class="annotation-dot" :style="{ background: note.color }"></span>
+            <span class="annotation-snippet">{{ noteSnippet(note) }}</span>
+          </button>
+        </template>
+      </aside>
+
       <!-- 对照视图（T6.5）：整篇翻译；PDF 滚动区保留在原地只是隐藏，切回来时不重新出图 -->
       <TranslateView v-if="translateOpen" :paper-id="paper.id" :get-full-text="fullTextOf" />
 
@@ -579,28 +951,40 @@ async function flushProgress() {
         data-testid="reader-scroll"
         @scroll="onReaderScroll"
       >
-        <template v-if="mode === 'continuous'">
-          <PdfPage
-            v-for="n in pageCount"
-            :key="n"
-            :get-page="getPage"
-            :page-number="n"
-            :scale="effectiveScale"
-            @visible="onPageVisible"
-            @rendered="onRendered"
-          />
-        </template>
-
-        <!-- 单页模式：只渲染当前页 -->
-        <template v-else>
-          <PdfPage
-            :key="currentPageNumber"
-            :get-page="getPage"
-            :page-number="currentPageNumber"
-            :scale="effectiveScale"
-            @rendered="onRendered"
-          />
-        </template>
+        <!-- 连续滚动：全部页占位，按需渲染；单页模式：只渲染当前页（key 带模式，切页即重挂） -->
+        <PdfPage
+          v-for="n in renderedPages"
+          :key="`${mode}-${n}`"
+          :get-page="getPage"
+          :page-number="n"
+          :scale="effectiveScale"
+          @visible="onPageVisible"
+          @rendered="onRendered"
+        >
+          <template #overlay="{ pageNumber }">
+            <div
+              class="annotation-layer"
+              :class="{ inserting: annotateMode }"
+              :data-testid="`annotation-layer-${pageNumber}`"
+              :title="annotateMode ? '点击插入备注' : undefined"
+              @click="onLayerClick($event, pageNumber)"
+            >
+              <AnnotationBox
+                v-for="note in notesForPage(pageNumber)"
+                :key="note.id"
+                :note="note"
+                :editing="editingNoteId === note.id"
+                :highlight="highlightNoteId === note.id"
+                @edit="editingNoteId = note.id"
+                @done="endEditing"
+                @save="onNoteSave(note.id, $event)"
+                @recolor="setNoteColor(note.id, $event)"
+                @remove="onNoteRemove(note.id)"
+                @moved="(posX, posY) => onNoteMoved(note.id, posX, posY)"
+              />
+            </div>
+          </template>
+        </PdfPage>
       </div>
     </div>
 
@@ -752,6 +1136,128 @@ async function flushProgress() {
 .outline-root {
   margin: 0;
   padding: 0;
+}
+
+.annotations-panel {
+  width: 240px;
+  flex: 0 0 240px;
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  overflow: auto;
+  padding: 10px 8px;
+}
+
+.annotations-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.annotations-head h3 {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.annotation-add {
+  flex: 0 0 auto;
+}
+
+.annotations-empty {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.annotations-hint {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.annotations-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a43030;
+  background-color: color-mix(in srgb, #d04545 12%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.annotation-error-close {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.annotations-page {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.annotation-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  font-size: 12px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.annotation-item:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.annotation-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.annotation-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annotation-layer {
+  position: absolute;
+  inset: 0;
+  /* 默认不挡文本选择；插入模式才接住点击 */
+  pointer-events: none;
+  z-index: 2;
+}
+
+.annotation-layer.inserting {
+  pointer-events: auto;
+  cursor: crosshair;
 }
 
 .reader-scroll {
