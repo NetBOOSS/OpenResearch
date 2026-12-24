@@ -1,3 +1,4 @@
+pub mod collection;
 pub mod commands;
 pub mod db;
 pub mod paper;
@@ -35,7 +36,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::import_pdfs,
             commands::list_papers,
-            commands::update_paper
+            commands::update_paper,
+            commands::list_collections,
+            commands::create_collection,
+            commands::rename_collection,
+            commands::delete_collection_preview,
+            commands::delete_collection
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

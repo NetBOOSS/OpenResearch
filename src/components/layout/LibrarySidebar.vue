@@ -1,5 +1,150 @@
 <script setup lang="ts">
-// 左栏：文献库目录树占位（M2 实现真实树）。
+/**
+ * 左栏：文献库目录树（T3.1）。
+ * 固定项「全部文献」「未分组」+ 用户目录树；支持新建/重命名/删除（二次确认+级联提示）。
+ */
+import { computed, onMounted, ref } from "vue";
+import {
+  type CollectionTreeNodeData,
+  type DeletePreview,
+  type PaperScope,
+  buildCollectionTree,
+  createCollection,
+  deleteCollection,
+  deleteCollectionPreview,
+  listCollections,
+  renameCollection,
+} from "../../api/collections";
+import ConfirmDialog from "../common/ConfirmDialog.vue";
+import CollectionTreeNode from "../library/CollectionTreeNode.vue";
+
+const props = defineProps<{
+  /** 当前选中的范围（高亮） */
+  selected: PaperScope;
+}>();
+
+const emit = defineEmits<{
+  /** 切换列表范围 */
+  select: [scope: PaperScope];
+  /** 目录树发生增删改（列表可能需要刷新） */
+  changed: [];
+}>();
+
+const tree = ref<CollectionTreeNodeData[]>([]);
+const errorMessage = ref("");
+/** 根级新建输入 */
+const creatingAtRoot = ref(false);
+const rootDraft = ref("");
+/** 删除确认状态 */
+const deleteTarget = ref<{ id: number; name: string } | null>(null);
+const deletePreview = ref<DeletePreview | null>(null);
+
+const isAll = computed(() => props.selected.kind === "all");
+const isUnassigned = computed(() => props.selected.kind === "unassigned");
+
+onMounted(refresh);
+
+async function refresh() {
+  try {
+    const collections = await listCollections();
+    tree.value = buildCollectionTree(collections);
+  } catch (e) {
+    errorMessage.value = `加载目录失败：${String(e)}`;
+  }
+}
+
+async function handleCreateChild(parentId: number | null, name: string) {
+  try {
+    await createCollection(parentId, name);
+    await refresh();
+    emit("changed");
+  } catch (e) {
+    errorMessage.value = `新建目录失败：${String(e)}`;
+  }
+}
+
+async function commitRootCreate() {
+  const name = rootDraft.value.trim();
+  creatingAtRoot.value = false;
+  if (name === "") {
+    return;
+  }
+  await handleCreateChild(null, name);
+}
+
+async function handleRename(id: number, name: string) {
+  try {
+    await renameCollection(id, name);
+    await refresh();
+    emit("changed");
+  } catch (e) {
+    errorMessage.value = `重命名失败：${String(e)}`;
+  }
+}
+
+async function requestDelete(id: number) {
+  try {
+    const preview = await deleteCollectionPreview(id);
+    const node = findNode(tree.value, id);
+    deleteTarget.value = { id, name: node?.name ?? "" };
+    deletePreview.value = preview;
+  } catch (e) {
+    errorMessage.value = `查询删除影响失败：${String(e)}`;
+  }
+}
+
+function findNode(nodes: CollectionTreeNodeData[], id: number): CollectionTreeNodeData | null {
+  for (const node of nodes) {
+    if (node.id === id) {
+      return node;
+    }
+    const found = findNode(node.children, id);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+const deleteMessage = computed(() => {
+  if (!deletePreview.value || !deleteTarget.value) {
+    return "";
+  }
+  const { subdirectoryCount, paperCount } = deletePreview.value;
+  const lines = [`确定删除目录「${deleteTarget.value.name}」吗？`];
+  if (subdirectoryCount > 0) {
+    lines.push(`将连带删除 ${subdirectoryCount} 个子目录。`);
+  }
+  if (paperCount > 0) {
+    lines.push(`将连带删除 ${paperCount} 篇文献及其 PDF 文件与备注，不可恢复。`);
+  }
+  if (subdirectoryCount === 0 && paperCount === 0) {
+    lines.push("该目录为空目录。");
+  }
+  return lines.join("\n");
+});
+
+async function confirmDelete() {
+  const target = deleteTarget.value;
+  if (!target) {
+    return;
+  }
+  try {
+    await deleteCollection(target.id);
+    deleteTarget.value = null;
+    deletePreview.value = null;
+    // 删掉的是当前选中的目录时，退回「全部文献」。
+    if (props.selected.kind === "collection" && props.selected.id === target.id) {
+      emit("select", { kind: "all" });
+    }
+    await refresh();
+    emit("changed");
+  } catch (e) {
+    errorMessage.value = `删除目录失败：${String(e)}`;
+    deleteTarget.value = null;
+    deletePreview.value = null;
+  }
+}
 </script>
 
 <template>
@@ -10,10 +155,79 @@
   >
     <header class="pane-header">
       <h2>文献库</h2>
+      <button
+        type="button"
+        class="pane-toggle"
+        data-testid="create-root-collection"
+        title="新建根目录"
+        @click="creatingAtRoot = true"
+      >
+        +
+      </button>
     </header>
-    <div class="pane-body">
-      <p class="placeholder-hint">目录树占位（M2 实现）</p>
+
+    <div v-if="creatingAtRoot" class="inline-edit">
+      <input
+        v-model="rootDraft"
+        type="text"
+        class="inline-input"
+        data-testid="root-collection-input"
+        placeholder="新目录名"
+        @keyup.enter="commitRootCreate"
+        @keyup.esc="creatingAtRoot = false"
+        @blur="commitRootCreate"
+      />
     </div>
+
+    <div class="pane-body tree-body">
+      <div
+        class="fixed-item"
+        :class="{ selected: isAll }"
+        data-testid="scope-all"
+        @click="emit('select', { kind: 'all' })"
+      >
+        全部文献
+      </div>
+      <div
+        class="fixed-item"
+        :class="{ selected: isUnassigned }"
+        data-testid="scope-unassigned"
+        @click="emit('select', { kind: 'unassigned' })"
+      >
+        未分组
+      </div>
+
+      <ul class="tree-root">
+        <CollectionTreeNode
+          v-for="node in tree"
+          :key="node.id"
+          :node="node"
+          :selected="selected"
+          @select="(scope) => emit('select', scope)"
+          @create-child="handleCreateChild"
+          @rename="handleRename"
+          @delete-request="requestDelete"
+        />
+      </ul>
+
+      <p v-if="tree.length === 0" class="placeholder-hint tree-empty">还没有目录，点 + 新建</p>
+      <p v-if="errorMessage !== ''" class="error-text" data-testid="sidebar-error">
+        {{ errorMessage }}
+      </p>
+    </div>
+
+    <ConfirmDialog
+      :open="deleteTarget !== null"
+      title="删除目录"
+      :message="deleteMessage"
+      confirm-text="删除"
+      danger
+      @confirm="confirmDelete"
+      @cancel="
+        deleteTarget = null;
+        deletePreview = null;
+      "
+    />
   </aside>
 </template>
 
@@ -24,5 +238,57 @@
   overflow: hidden;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
+}
+
+.tree-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fixed-item {
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fixed-item:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.fixed-item.selected {
+  background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: var(--color-accent);
+}
+
+.tree-root {
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.tree-empty {
+  margin-top: 8px;
+}
+
+.error-text {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #d04545;
+}
+
+.inline-edit {
+  padding: 4px 8px;
+}
+
+.inline-input {
+  width: 100%;
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text);
+  background-color: var(--color-bg);
 }
 </style>

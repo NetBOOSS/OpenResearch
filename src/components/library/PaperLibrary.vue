@@ -53,6 +53,9 @@ onUnmounted(() => {
   unlistenDrag?.();
 });
 
+/** 暴露给父组件：目录树变化后强制刷新列表。 */
+defineExpose({ refresh });
+
 async function refresh() {
   try {
     papers.value = await listPapers();

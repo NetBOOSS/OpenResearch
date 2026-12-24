@@ -1,4 +1,4 @@
-//! 暴露给前端的 Tauri 命令（M1：导入、列表、编辑）。
+//! 暴露给前端的 Tauri 命令（M1 导入/编辑，M2 目录树/删除/移动）。
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -98,4 +98,50 @@ pub fn update_paper(
 ) -> Result<(), String> {
     let conn = state.db.lock().expect("db lock");
     crate::paper::edit::update_paper_record(&conn, id, &title, &authors, year, &journal, &remarks)
+}
+
+/// 全部目录（T3.1 目录树）。
+#[tauri::command]
+pub fn list_collections(
+    state: State<'_, AppState>,
+) -> Result<Vec<crate::collection::Collection>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::collection::list_collections(&conn)
+}
+
+/// 新建目录（parent_id 为 null 时建在根级）。
+#[tauri::command]
+pub fn create_collection(
+    state: State<'_, AppState>,
+    parent_id: Option<i64>,
+    name: String,
+) -> Result<crate::collection::Collection, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::collection::create_collection(&conn, parent_id, &name)
+}
+
+/// 重命名目录。
+#[tauri::command]
+pub fn rename_collection(state: State<'_, AppState>, id: i64, name: String) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::collection::rename_collection(&conn, id, &name)
+}
+
+/// 删除目录前的级联影响预览（二次确认提示用）。
+#[tauri::command]
+pub fn delete_collection_preview(
+    state: State<'_, AppState>,
+    id: i64,
+) -> Result<crate::collection::DeletePreview, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::collection::delete_preview(&conn, id)
+}
+
+/// 删除目录及其子树（级联删除文献记录与库内文件）。
+#[tauri::command]
+pub fn delete_collection(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    let root = crate::storage::prepare_library(&conn, &state.default_library_root)
+        .map_err(|e| e.to_string())?;
+    crate::collection::delete_collection(&conn, id, &root)
 }
