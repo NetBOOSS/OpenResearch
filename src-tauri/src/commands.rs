@@ -233,8 +233,8 @@ pub async fn chat_stream(
     .await
 }
 
-/// [`chat_stream`] 的本体。
-async fn run_chat_stream(
+/// [`chat_stream`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_chat_stream(
     app: &AppState,
     messages: Vec<crate::llm::ChatMessage>,
     on_event: impl FnMut(crate::llm::StreamEvent),
@@ -388,9 +388,9 @@ pub async fn send_chat_message(
     .await
 }
 
-/// [`send_chat_message`] 的本体。
+/// [`send_chat_message`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
 #[allow(clippy::too_many_arguments)]
-async fn run_send_chat_message(
+pub async fn run_send_chat_message(
     app: &AppState,
     paper_id: i64,
     user_content: String,
@@ -479,8 +479,8 @@ pub async fn translate_selection(
     .await
 }
 
-/// [`translate_selection`] 的本体。
-async fn run_translate_selection(
+/// [`translate_selection`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_translate_selection(
     app: &AppState,
     text: String,
     on_event: impl FnMut(crate::llm::StreamEvent),
@@ -517,8 +517,8 @@ pub async fn warm_model(state: State<'_, AppState>) -> Result<(), crate::llm::Ll
     run_warm_model(&state).await
 }
 
-/// [`warm_model`] 的本体。
-async fn run_warm_model(app: &AppState) -> Result<(), crate::llm::LlmError> {
+/// [`warm_model`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_warm_model(app: &AppState) -> Result<(), crate::llm::LlmError> {
     let provider = active_provider(app)?;
     if !crate::provider::accepts_thinking_switch(&provider.provider_type) {
         return Ok(());
@@ -573,8 +573,8 @@ pub async fn translate_paper(
     .await
 }
 
-/// [`translate_paper`] 的本体。
-async fn run_translate_paper(
+/// [`translate_paper`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_translate_paper(
     app: &AppState,
     paper_id: i64,
     full_text: String,
@@ -701,8 +701,8 @@ pub async fn retry_translation_segment(
     run_retry_translation_segment(&state, paper_id, segment_index).await
 }
 
-/// [`retry_translation_segment`] 的本体。
-async fn run_retry_translation_segment(
+/// [`retry_translation_segment`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_retry_translation_segment(
     app: &AppState,
     paper_id: i64,
     segment_index: i64,

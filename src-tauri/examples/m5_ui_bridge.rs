@@ -1,0 +1,376 @@
+//! 本地联调桥（验收取证用，不是应用的一部分）。
+//!
+//! 让前端不经 Tauri 也能调到**真正的命令本体**：前端照常 `invoke`，浏览器里的一层垫片把调用
+//! 转成 `POST /invoke {cmd, args}` 发到这里；这里直接调 `commands::run_*`（async 命令的本体），
+//! 同步命令则照 `commands.rs` 里的一行本体去调库函数，流式事件按 Tauri `Channel` 的约定逐条推回。
+//!
+//! 用途：拿不到可见窗口时（例如会话锁屏——WebView 页面是 hidden，不渲染，定时器被挂起），
+//! 在普通浏览器里把整条界面链路跑一遍：真实的 Rust 逻辑、真实的模型服务、真实的前端。
+//! 不覆盖的只有 Tauri 自己那层 IPC 传输（参数名映射、`Channel` 的原生通道）。
+//!
+//! 数据库是临时目录里的一份新库，进程退出即消失——不碰用户的应用数据库。
+//!
+//! 用法：`cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名]`
+
+use std::future::Future;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::Path;
+use std::sync::Arc;
+
+use paper_reader_lib::chat;
+use paper_reader_lib::commands::{self, AppState};
+use paper_reader_lib::db::Db;
+use paper_reader_lib::paper::list::PaperScope;
+use paper_reader_lib::provider::ProviderInput;
+use paper_reader_lib::{collection, llm, provider, settings, translate};
+use rusqlite::Connection;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+/// 会话 id 与应用里一致（一期：一篇文献一个会话）。
+const SESSION: &str = "default";
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let port: u16 = args
+        .next()
+        .map(|value| value.parse().expect("监听端口要是数字"))
+        .unwrap_or(18002);
+    let base_url = args
+        .next()
+        .unwrap_or_else(|| "http://127.0.0.1:18000/v1".to_string());
+    let model = args.next().unwrap_or_else(|| "test-model".to_string());
+
+    // 全新的临时库：迁移跑全，预置一份指向给定模型服务的配置并启用。
+    let dir = tempfile::tempdir().expect("临时目录");
+    let conn = paper_reader_lib::db::open(&dir.path().join("library.db")).expect("打开数据库");
+    paper_reader_lib::db::migrations::run_migrations(&conn).expect("迁移");
+    let saved = provider::save_provider(
+        &conn,
+        None,
+        &ProviderInput {
+            name: "bridge".into(),
+            provider_type: "splash".into(),
+            base_url,
+            api_key: Some(String::new()),
+            model,
+        },
+    )
+    .expect("预置模型配置");
+    provider::set_active_provider(&conn, saved.id).expect("启用模型配置");
+
+    let app = Arc::new(AppState {
+        db: Db::new(conn),
+        default_library_root: dir.path().join("library"),
+    });
+    let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
+    eprintln!(
+        "bridge listening on http://127.0.0.1:{port} (db: {})",
+        dir.path().display()
+    );
+    // 临时目录要活到进程结束。
+    let _keep = dir;
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let app = Arc::clone(&app);
+        std::thread::spawn(move || {
+            let _ = serve(stream, app);
+        });
+    }
+}
+
+/// 一次调用的应答通道：JSON 行，一行一块，边产生边推。
+struct Reply<'a> {
+    stream: &'a mut TcpStream,
+    /// 流式事件要送到的 Channel（前端 `transformCallback` 发的编号）。
+    channel: Option<u64>,
+    index: u64,
+}
+
+impl Reply<'_> {
+    fn line(&mut self, value: &Value) {
+        // 写失败多半是页面关了：后面的写入一样会失败，不必逐次处理。
+        let text = value.to_string();
+        let _ = write!(self.stream, "{:x}\r\n{text}\n\r\n", text.len() + 1);
+        let _ = self.stream.flush();
+    }
+
+    /// 推一条流式事件（与 Tauri `Channel::send` 的前端约定一致：`{index, message}`）。
+    fn event<T: Serialize>(&mut self, message: &T) {
+        let Some(channel) = self.channel else {
+            return;
+        };
+        self.line(&json!({
+            "type": "event",
+            "channel": channel,
+            "index": self.index,
+            "message": serde_json::to_value(message).unwrap_or(Value::Null),
+        }));
+        self.index += 1;
+    }
+
+    /// Channel 结束（与 Tauri 一致：`{index, end: true}`）。
+    fn close_channel(&mut self) {
+        if let Some(channel) = self.channel {
+            self.line(&json!({
+                "type": "event",
+                "channel": channel,
+                "index": self.index,
+                "end": true,
+            }));
+        }
+    }
+}
+
+/// `__CHANNEL__:<id>` → 编号。
+fn channel_of(value: &Value) -> Option<u64> {
+    value.as_str()?.strip_prefix("__CHANNEL__:")?.parse().ok()
+}
+
+fn serve(mut stream: TcpStream, app: Arc<AppState>) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut request_line = String::new();
+    reader.read_line(&mut request_line)?;
+    let mut length = 0usize;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line)? == 0 || line == "\r\n" {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().unwrap_or(0);
+        }
+    }
+    let mut body = vec![0u8; length];
+    reader.read_exact(&mut body)?;
+
+    stream.write_all(
+        b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n\
+          Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+    )?;
+    let request: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let cmd = request["cmd"].as_str().unwrap_or_default().to_string();
+    let args = request["args"].clone();
+    let mut reply = Reply {
+        stream: &mut stream,
+        channel: None,
+        index: 0,
+    };
+    dispatch(&app, &cmd, &args, &mut reply);
+    stream.write_all(b"0\r\n\r\n")?;
+    stream.flush()
+}
+
+/// 调用结束时前端拿到的东西。
+enum Delivered {
+    /// 命令的返回值。
+    Value(Value),
+    /// `read_paper` 的原始字节（Tauri 里走的是不经 JSON 的原始通道）。
+    Bytes(Vec<u8>),
+}
+
+fn settle<T: Serialize, E: Serialize>(result: Result<T, E>) -> Result<Delivered, Value> {
+    result
+        .map(|value| Delivered::Value(serde_json::to_value(value).unwrap_or(Value::Null)))
+        .map_err(|error| serde_json::to_value(error).unwrap_or(Value::Null))
+}
+
+/// 被拒绝的原因与 Tauri 一致：字符串错误原样，结构化错误（LlmError）是对象。
+fn finish(reply: &mut Reply<'_>, outcome: Result<Delivered, Value>) {
+    reply.close_channel();
+    match outcome {
+        Ok(Delivered::Value(value)) => reply.line(&json!({ "type": "ok", "value": value })),
+        Ok(Delivered::Bytes(bytes)) => {
+            let value = serde_json::to_value(bytes).unwrap_or(Value::Null);
+            reply.line(&json!({ "type": "bytes", "value": value }))
+        }
+        Err(error) => reply.line(&json!({ "type": "err", "error": error })),
+    }
+}
+
+fn busy() -> Value {
+    Value::String("数据库正忙，请稍后重试。".to_string())
+}
+
+fn reason(error: impl std::fmt::Display) -> Value {
+    Value::String(error.to_string())
+}
+
+fn dispatch(app: &AppState, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
+    // 插件调用（事件监听之类）在桥里不存在：当作成功，前端才不会卡在启动流程上。
+    if cmd.starts_with("plugin:") {
+        return finish(reply, Ok(Delivered::Value(json!(0))));
+    }
+    let arg = |name: &str| args.get(name).cloned().unwrap_or(Value::Null);
+    let num = |name: &str| arg(name).as_i64().unwrap_or_default();
+    let text = |name: &str| arg(name).as_str().unwrap_or_default().to_string();
+    // 先取好 Channel 编号：后面的闭包只管往外推事件。
+    reply.channel = ["onEvent", "onProgress"]
+        .iter()
+        .find_map(|name| channel_of(&arg(name)));
+
+    let outcome = match cmd {
+        // ---------- M5：流式 / 耗时的命令本体 ----------
+        "send_chat_message" => settle(run(commands::run_send_chat_message(
+            app,
+            num("paperId"),
+            text("userContent"),
+            num("pageNumber"),
+            text("pageText"),
+            arg("fullText").as_str().map(str::to_string),
+            |event| reply.event(&event),
+        ))),
+        "translate_selection" => settle(run(commands::run_translate_selection(
+            app,
+            text("text"),
+            |event| reply.event(&event),
+        ))),
+        "chat_stream" => {
+            let messages =
+                serde_json::from_value::<Vec<llm::ChatMessage>>(arg("messages")).map_err(reason);
+            match messages {
+                Ok(messages) => settle(run(commands::run_chat_stream(app, messages, |event| {
+                    reply.event(&event)
+                }))),
+                Err(error) => Err(error),
+            }
+        }
+        "warm_model" => settle(run(commands::run_warm_model(app))),
+        "translate_paper" => settle(run(commands::run_translate_paper(
+            app,
+            num("paperId"),
+            text("fullText"),
+            |progress| reply.event(&progress),
+        ))),
+        "retry_translation_segment" => settle(run(commands::run_retry_translation_segment(
+            app,
+            num("paperId"),
+            num("segmentIndex"),
+        ))),
+
+        // ---------- 同步命令 ----------
+        "read_paper" => {
+            let result = app.db.lock().map_err(|_| busy()).and_then(|conn| {
+                sync_command(app, &conn, cmd, args)
+                    .and_then(|value| serde_json::from_value::<Vec<u8>>(value).map_err(reason))
+            });
+            result.map(Delivered::Bytes)
+        }
+        _ => app
+            .db
+            .lock()
+            .map_err(|_| busy())
+            .and_then(|conn| sync_command(app, &conn, cmd, args))
+            .map(Delivered::Value),
+    };
+    finish(reply, outcome);
+}
+
+/// 跑一个 async 命令本体：每个连接一个线程，就在这个线程上等它完成。
+fn run<F: Future>(task: F) -> F::Output {
+    tauri::async_runtime::block_on(task)
+}
+
+/// 同步命令的本体，逐条照 `commands.rs`（调用方已拿着数据库锁）。
+fn sync_command(
+    app: &AppState,
+    conn: &Connection,
+    cmd: &str,
+    args: &Value,
+) -> Result<Value, Value> {
+    let arg = |name: &str| args.get(name).cloned().unwrap_or(Value::Null);
+    let num = |name: &str| arg(name).as_i64().unwrap_or_default();
+    let text = |name: &str| arg(name).as_str().unwrap_or_default().to_string();
+    let library_root = || {
+        paper_reader_lib::storage::prepare_library(conn, &app.default_library_root).map_err(reason)
+    };
+    match cmd {
+        "list_papers" => {
+            let scope = serde_json::from_value::<PaperScope>(arg("scope")).map_err(reason)?;
+            json_of(paper_reader_lib::paper::list::list_papers_by_scope(
+                conn, &scope,
+            ))
+        }
+        "import_pdfs" => {
+            let paths = serde_json::from_value::<Vec<String>>(arg("paths")).map_err(reason)?;
+            let root = library_root()?;
+            let outcomes = paths
+                .iter()
+                .map(|path| {
+                    paper_reader_lib::paper::import::import_pdf(conn, &root, Path::new(path))
+                })
+                .collect::<Vec<_>>();
+            json_of(Ok::<_, String>(outcomes))
+        }
+        "delete_paper" => {
+            let root = library_root()?;
+            json_of(paper_reader_lib::paper::list::delete_paper_record(
+                conn,
+                num("id"),
+                &root,
+            ))
+        }
+        "read_paper" => {
+            let root = library_root()?;
+            json_of(paper_reader_lib::paper::read::read_paper_bytes(
+                conn,
+                &root,
+                num("paperId"),
+            ))
+        }
+        "update_reading_progress" => {
+            json_of(paper_reader_lib::paper::progress::update_reading_progress(
+                conn,
+                num("paperId"),
+                num("currentPage"),
+            ))
+        }
+        "update_paper" => json_of(paper_reader_lib::paper::edit::update_paper_record(
+            conn,
+            num("id"),
+            &text("title"),
+            &text("authors"),
+            arg("year").as_i64(),
+            &text("journal"),
+            &text("remarks"),
+        )),
+        "move_paper" => json_of(paper_reader_lib::paper::r#move::move_paper_record(
+            conn,
+            num("paperId"),
+            arg("targetCollection").as_i64(),
+        )),
+        "list_collections" => json_of(collection::list_collections(conn)),
+        "list_chat_messages" => json_of(chat::list_messages(conn, num("paperId"), SESSION)),
+        "clear_chat" => json_of(chat::clear_messages(conn, num("paperId"), SESSION)),
+        "get_paper_translation" => json_of(translate::list_segments(conn, num("paperId"))),
+        "get_setting" => json_of(settings::get_setting(conn, &text("key"))),
+        "set_setting" => json_of(settings::set_setting(conn, &text("key"), &text("value"))),
+        "list_model_providers" => json_of(provider::list_providers(conn)),
+        "save_model_provider" => {
+            let input = serde_json::from_value::<ProviderInput>(arg("input")).map_err(reason)?;
+            let saved =
+                provider::save_provider(conn, arg("id").as_i64(), &input).map_err(reason)?;
+            let list = provider::list_providers(conn).map_err(reason)?;
+            list.into_iter()
+                .find(|item| item.id == saved.id)
+                .map(|item| serde_json::to_value(item).unwrap_or(Value::Null))
+                .ok_or_else(|| Value::String("保存后读取失败".to_string()))
+        }
+        "set_active_model_provider" => json_of(provider::set_active_provider(conn, num("id"))),
+        "delete_model_provider" => json_of(provider::delete_provider(conn, num("id"))),
+        "default_provider_base_url" => Ok(Value::String(
+            provider::default_base_url(&text("providerType")).to_string(),
+        )),
+        other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
+    }
+}
+
+/// 库函数的结果 → 前端拿到的 JSON（错误原样转成字符串，与 Tauri 对 `Result<_, String>` 的处理一致）。
+fn json_of<T: Serialize, E: std::fmt::Display>(result: Result<T, E>) -> Result<Value, Value> {
+    result
+        .map_err(reason)
+        .and_then(|value| serde_json::to_value(value).map_err(reason))
+}
