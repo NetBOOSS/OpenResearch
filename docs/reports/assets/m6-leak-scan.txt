@@ -101,3 +101,126 @@ git log --oneline --all -- api_key.md | wc -l
   api_key\.md                        命中 0
   自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 8, '窗口': 0, 'Finished': 3, '127.0.0.1': 0}
 ```
+
+
+## 追加：报告提交之后的复查
+
+- 时间：2026-12-25 09:32:00 CST
+- 范围：`git log -p 93e3829..1307924`，共 6 个提交（5 个代码提交 + 报告与点检单的提交，含报告正文与证据文件）；另外把两份文档和 3 个证据文本文件当作普通文件又扫了一遍（不含本文件自己，免得自引用）。
+- 每个被扫描的单元都有自检词命中（下面逐个列出），扫描器是活的。
+
+| 模式 | 全部提交的补丁 | 文档 + 证据文件（按文件再扫一遍） |
+| --- | --- | --- |
+| `sk- 风格（DeepSeek / TokenPlus / OpenAI）` | 0 | 0 |
+| `鉴权头带长令牌` | 0 | 0 |
+| `Authorization: Bearer` | 4 | 0 |
+| `智谱风格（32 位十六进制 + 后缀）` | 0 | 0 |
+| `40 位以上的十六进制串` | 6 | 0 |
+| `api_key\.md` | 9 | 2 |
+
+非零的格子都不是 Key：
+
+- 40 位十六进制串：全是 `git log` 每个提交头自带的提交哈希。
+- `Authorization: Bearer` 只出现在本文件里——每个扫描单元都有一行写着这个模式的名字（「命中 0」的那一行），后面没有令牌。
+  代码提交的补丁里是 0；按文件再扫文档与其它证据文件也是 0（本文件不在那一遍里）。
+- `api_key\.md` 只有文件名：是「M6 没有读过这个文件」的陈述和核对它在 git 里状态的命令。代码提交的补丁里是 0。
+
+逐个单元的自检与命中（自检：有命中的自检词 / 自检词总数；命中：六种模式加起来）：
+
+```
+  [全部提交] git log -p 93e3829..1307924                                  9373 行   自检 12/12   命中 19
+  [按文件] Users/netboss/project/paper_reader/docs/reports/M6-验收报告.md    427 行   自检 5/12   命中 2
+  [按文件] Users/netboss/project/paper_reader/docs/reports/一期验收点检单.md     74 行   自检 1/12   命中 0
+  [按文件] oss/project/paper_reader/docs/reports/assets/m6-smoke.json   2424 行   自检 7/12   命中 0
+  [按文件] per_reader/docs/reports/assets/m6-proxy-quick-answer.jsonl    118 行   自检 3/12   命中 0
+  [按文件] oss/project/paper_reader/docs/reports/assets/m6-verify.txt    165 行   自检 2/12   命中 0
+```
+
+### 这次复查的完整扫描输出
+
+#### 全部提交的补丁
+
+```
+范围 93e3829..1307924：6 个提交
+  1307924 docs: add M6 acceptance report with measured evidence
+  bd19e7d fix(translate): show which segments are being translated
+  ee607f9 feat(chat): quick-answer switch that turns thinking off for any provider
+  83c3042 fix(reader): make fit-width follow the scroll area and keep the reading place
+  173c8f7 feat(reader): on-page text notes with a per-paper list
+  49d9d43 feat(notes): CRUD for page-anchored text notes
+
+===== git log -p 93e3829..1307924：9373 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 4
+      L518: +  Auth****: Bearer              命中 0
+      L532: +  Auth****: Bearer              命中 0
+      L545: +  Auth****: Bearer              命中 0
+      L558: +  Auth****: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 6
+  api_key\.md                        命中 9
+      L166: +| `api_key.md` 只许测试程序运行时读取，不用 shell 打印，输出打码，绝不写进代码 / 日志 / 报告 | ✅ | M6 全程一次都没读；核对它在 git 里的状态只用了 `git ls-files`、`git chec****`、`git log` |
+      L383: +- **没有读 `api_key.md`。** M6 全程一次都没有打开过它，也没有用任何 shell 命令碰它。核对它在 git 里的状态时只用了 `git ls-files`、`git chec****`、`git log`。
+      L479: +## api_key.md 的跟踪状态（M6 期间没有读过这个文件，这里只问 git 认不认识它）
+      L482: +git ls-files --er**** api_key.md
+      L483: +  error: pathspec 'api_key.md' did not match any file(s) known to git
+      L485: +git chec**** -v api_key.md
+      L486: +  .gitignore:39:api_key.md	api_key.md
+      L487: +git log --oneline --all -- api_key.md | wc -l
+      L499: +备注、适宽读数、单页模式那几段不发模型请求。用真实鼠标键盘划选翻译那一步，还有看画面时起的两轮整篇翻译，走的是原有的 `bridge` 配置（直连 127.0.0.1:18000），不经代理，所以不在上面的统计里；目标同样只有本机。临时配置不带 Key，桥用的是临时数据库。三家云端的 Key 一个
+  其中 40 位十六进制串的出处：{'commit 头': 6}
+  自检（必然出现的词的命中数）： {'api_key': 27, 'PaperRecord': 6, 'model_providers': 4, 'translate_paper': 8, 'firstCharMs': 4, 'injected': 10, '"seq"': 135, '已译': 6, 'thinking': 364, '窗口': 35, 'Finished': 11, '127.0.0.1': 27}
+```
+
+#### 文档与证据文件
+
+```
+
+===== /Users/netboss/project/paper_reader/docs/reports/M6-验收报告.md：427 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 2
+      L139: | `api_key.md` 只许测试程序运行时读取，不用 shell 打印，输出打码，绝不写进代码 / 日志 / 报告 | ✅ | M6 全程一次都没读；核对它在 git 里的状态只用了 `git ls-files`、`git chec****`、`git log` |
+      L356: - **没有读 `api_key.md`。** M6 全程一次都没有打开过它，也没有用任何 shell 命令碰它。核对它在 git 里的状态时只用了 `git ls-files`、`git chec****`、`git log`。
+  自检（必然出现的词的命中数）： {'api_key': 2, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 9, '窗口': 14, 'Finished': 2, '127.0.0.1': 4}
+
+===== /Users/netboss/project/paper_reader/docs/reports/一期验收点检单.md：74 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 10, 'Finished': 0, '127.0.0.1': 0}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m6-smoke.json：2424 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 4, '"seq"': 13, '已译': 2, 'thinking': 27, '窗口': 4, 'Finished': 2, '127.0.0.1': 16}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m6-proxy-quick-answer.jsonl：118 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 2, '"seq"': 118, '已译': 0, 'thinking': 218, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m6-verify.txt：165 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 8, '窗口': 0, 'Finished': 3, '127.0.0.1': 0}
+```
