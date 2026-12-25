@@ -13,8 +13,11 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 /** 会话类型：paper = 文献会话（绑定一篇文献）；workspace = 工作台会话（不绑定文献）。 */
 export type SessionKind = "paper" | "workspace";
 
-/** 会话用哪个后端回答：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。 */
-export type SessionBackend = "auto" | "pi" | "direct";
+/**
+ * 会话用哪个后端回答：auto = 科研助手（内置 pi，失败该轮降级直连）；claude = 可选外接的
+ * Claude CLI（同样失败降级直连）；direct = 直连模型。
+ */
+export type SessionBackend = "auto" | "pi" | "claude" | "direct";
 
 /** 一个会话（与 Rust 端 ChatSessionRecord 对应）。 */
 export interface ChatSession {

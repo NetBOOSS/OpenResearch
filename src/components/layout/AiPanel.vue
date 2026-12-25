@@ -59,11 +59,22 @@ async function loadActive() {
   }
 }
 
-// ---------- 回答方式与科研助手状态（二期 B7） ----------
+// ---------- 回答方式与科研助手状态（二期 B7；C5 加可选外接的 Claude CLI） ----------
 
-/** 状态芯片显示的是哪一种状态：进行中这一轮的阶段性状态（启动 / 压缩 / 停止）优先，
- *  其次是 sidecar 自己的状态。 */
-const backendStateKind = computed(() => chat.turnStatus ?? chat.backendState);
+/** 没检测到 Claude CLI：选项灰掉（选不了的轮次会直接降级直连，不如别让人点）。 */
+const claudeMissing = computed(() => chat.claude?.state === "missing");
+
+/** 状态芯片显示的是哪一种状态：进行中这一轮的阶段性状态（启动 / 压缩 / 停止）优先；
+ *  选了 Claude 时其次显示 Claude CLI 的状态，否则是 sidecar 自己的状态。 */
+const backendStateKind = computed(() => {
+  if (chat.turnStatus !== null) {
+    return chat.turnStatus;
+  }
+  if (chat.backend === "claude") {
+    return chat.claude?.state ?? null;
+  }
+  return chat.backendState;
+});
 
 const backendStateText = computed(() => {
   switch (backendStateKind.value) {
@@ -318,6 +329,23 @@ async function onClearConfirmed() {
               @click="setBackend('auto')"
             >
               科研助手
+            </button>
+            <!-- 可选外接的 Claude CLI（二期 C5）：没检测到时灰掉，去设置里填路径。 -->
+            <button
+              type="button"
+              class="backend-option"
+              :class="{ active: chat.backend === 'claude' }"
+              :aria-pressed="chat.backend === 'claude'"
+              data-testid="agent-backend-claude"
+              :disabled="claudeMissing"
+              :title="
+                claudeMissing
+                  ? '未检测到 Claude CLI：在模型服务设置里填写路径，或点「重新探测」'
+                  : '外接的 Claude Code 命令行：由它自己续接这个会话的历史；它没能回答的那一轮自动改走直连模型'
+              "
+              @click="setBackend('claude')"
+            >
+              Claude
             </button>
             <button
               type="button"
@@ -636,6 +664,12 @@ async function onClearConfirmed() {
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
   color: var(--color-text);
   font-weight: 600;
+}
+
+/* 没检测到 Claude CLI 时它的选项灰掉（说明在悬停提示里） */
+.backend-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .backend-state {

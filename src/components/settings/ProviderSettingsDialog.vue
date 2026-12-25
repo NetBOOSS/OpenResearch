@@ -28,6 +28,7 @@ import {
   setActiveModelProvider,
   testProviderConnection,
 } from "../../api/providers";
+import ClaudeCliSettings from "./ClaudeCliSettings.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
 const props = defineProps<{
@@ -728,6 +729,9 @@ async function confirmDelete() {
           </form>
         </section>
       </div>
+
+      <!-- 可选外接的 Claude CLI（二期 C5）：收起时一行，展开后能手填路径、重新探测。 -->
+      <ClaudeCliSettings />
     </div>
   </div>
 

@@ -38,10 +38,13 @@ const waitingText = computed(() => {
   return "正在思考…";
 });
 
-/** 回答用的后端：科研助手（内置）或直连模型；降级来的直连回答标出来。 */
+/** 回答用的后端：科研助手（内置）、Claude（外接 CLI）或直连模型；降级来的直连回答标出来。 */
 const backendText = computed(() => {
   if (props.message.backend === "pi") {
     return "科研助手";
+  }
+  if (props.message.backend === "claude") {
+    return "Claude";
   }
   if (props.message.backend === "direct") {
     return props.message.degraded ? "直连模型（降级）" : "直连模型";

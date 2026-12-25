@@ -503,10 +503,21 @@ pub fn agent_cancel(state: State<'_, AppState>) -> bool {
     state.agent.cancel_current()
 }
 
-/// pi 后端状态（前端显示：就绪 / 启动中 / 重启中 / 已降级 / 未检测到）。
+/// 后端状态（前端显示：就绪 / 启动中 / 重启中 / 已降级 / 未检测到；含可选外接的 Claude CLI）。
 #[tauri::command]
 pub fn agent_backend_status(state: State<'_, AppState>) -> crate::agent::AgentStatus {
+    // 先按设置里的手填路径 / 缓存重探一遍 Claude CLI（几个 stat，很快），状态才跟得上设置页的修改。
+    state.agent.sync_claude(&state.db);
     state.agent.status()
+}
+
+/// 重新探测 Claude CLI（设置页的「重新探测」）：不看旧缓存，按发现顺序从头找；
+/// 固定目录都没有就用登录 shell 探测一次，结果缓存进设置。
+#[tauri::command]
+pub async fn claude_cli_redetect(
+    state: State<'_, AppState>,
+) -> Result<crate::agent::claude::ClaudeStatus, String> {
+    state.agent.redetect_claude(&state.db).await
 }
 
 /// 划选翻译（T6.1）：流式译文，不写会话。

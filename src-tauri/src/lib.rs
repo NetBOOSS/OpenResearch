@@ -60,10 +60,11 @@ pub fn run() {
 
             let logs = app_data.join("logs");
             let _ = std::fs::create_dir_all(&logs);
-            let agent = agent::AgentService::new(sidecar::Supervisor::new(
-                sidecar_binary_path(),
-                logs.join("sidecar.log"),
-            ));
+            let agent = agent::AgentService::with_workspace(
+                sidecar::Supervisor::new(sidecar_binary_path(), logs.join("sidecar.log")),
+                // 可选外接的 Claude CLI 用的空的固定工作目录（二期 C5）。
+                app_data.join("agent-workspace"),
+            );
 
             app.manage(AppState {
                 db: Db::new(conn),
@@ -72,9 +73,11 @@ pub fn run() {
             });
 
             // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
-            // （状态栏显示，轮次自动降级直连）。
+            // （状态栏显示，轮次自动降级直连）。顺带把 Claude CLI 探测一遍。
+            let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                agent.warm_up().await;
+                let state = handle.state::<AppState>();
+                state.agent.warm_up(&state.db).await;
             });
             Ok(())
         })
@@ -106,6 +109,7 @@ pub fn run() {
             commands::agent_send,
             commands::agent_cancel,
             commands::agent_backend_status,
+            commands::claude_cli_redetect,
             commands::translate_selection,
             commands::warm_model,
             commands::translate_paper,

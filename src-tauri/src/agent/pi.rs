@@ -138,6 +138,9 @@ enum Ending {
 }
 
 /// 一条协议消息处理完之后循环该怎么办。
+// `End` 装着完整的 TurnOutcome（两百来个字节），另两支是空的。一轮里它只在栈上过一遍，
+// 为这点差距装箱不值得。
+#[allow(clippy::large_enum_variant)]
 enum Control {
     Keep,
     /// 压缩结束：看门狗重新起算。
@@ -336,6 +339,7 @@ fn outcome_of(progress: &Progress, stop: StopKind, error: Option<String>) -> Tur
         error,
         baseline_tokens: None,
         baseline_message_count: None,
+        agent_session_id: None,
     }
 }
 
@@ -452,6 +456,7 @@ fn on_message(
                 error: if stop == StopKind::Error { error } else { None },
                 baseline_tokens: context_tokens,
                 baseline_message_count,
+                agent_session_id: None,
             };
             // 流中途断掉时 turn_done 的正文可能是空的：用累计的补上。
             if outcome.content.is_empty() {
@@ -482,7 +487,9 @@ mod tests {
 
     fn turn() -> BackendTurn {
         BackendTurn {
+            session_id: 1,
             session_ref: "paper-1".into(),
+            agent_session_id: None,
             agent_system_prompt: "sys".into(),
             direct_system_prompt: "sys".into(),
             history: vec![HistoryWire {
@@ -498,6 +505,8 @@ mod tests {
             },
             endpoint: Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
             quick_answer: false,
+            claude_cli_path: None,
+            claude_shell_cache: None,
         }
     }
 

@@ -214,10 +214,16 @@ pub fn append_message(
     .map_err(|e| format!("保存后读取失败：{e}"))
 }
 
-/// 清空一个会话的消息（压缩状态由调用方一并清掉）。
+/// 清空一个会话的消息（压缩状态由调用方一并清掉）。claude 那边的会话号一并作废：历史
+/// 都没了，下一轮要是还 `--resume`，claude 会记得一份界面上已经看不到的对话。
 pub fn clear_messages(conn: &Connection, session_id: i64) -> Result<(), String> {
     conn.execute(
         "DELETE FROM chat_messages WHERE session_id = ?1",
+        [session_id],
+    )
+    .map_err(|e| format!("清空会话失败：{e}"))?;
+    conn.execute(
+        "UPDATE chat_sessions SET agent_session_id = '' WHERE id = ?1",
         [session_id],
     )
     .map_err(|e| format!("清空会话失败：{e}"))?;
@@ -342,9 +348,11 @@ mod tests {
         let message = &list_messages(&conn, workspace.id).expect("list")[0];
         assert_eq!(message.paper_id, None);
 
-        // 清空只清这个会话。
+        // 清空只清这个会话；claude 那边的会话号一并作废（历史没了，不能再 --resume 接上）。
+        set_session_agent_session_id(&conn, a.id, "claude-1").expect("agent id");
         clear_messages(&conn, a.id).expect("clear");
         assert!(list_messages(&conn, a.id).expect("list").is_empty());
+        assert_eq!(get_session(&conn, a.id).expect("get").agent_session_id, "");
         assert_eq!(list_messages(&conn, b.id).expect("list").len(), 1);
 
         // 不存在的会话写不进去。

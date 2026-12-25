@@ -21,6 +21,8 @@ pub type TurnFuture<'a> =
 #[serde(rename_all = "camelCase")]
 pub enum AgentKind {
     Pi,
+    /// 可选外接的 Claude CLI（二期 C5）。
+    Claude,
     Direct,
 }
 
@@ -28,6 +30,7 @@ impl AgentKind {
     pub fn label(&self) -> &'static str {
         match self {
             AgentKind::Pi => "pi",
+            AgentKind::Claude => "claude",
             AgentKind::Direct => "direct",
         }
     }
@@ -264,7 +267,6 @@ impl AgentEvent {
 }
 
 /// 一轮的输入（应用侧组装；上下文拼装按后端走，见 [`crate::agent`]）。
-/// 会话标识由 `paper_id` 推出（一期一篇文献一个会话），不单独传。
 #[derive(Debug, Clone)]
 pub struct TurnInput {
     /// 会话（chat_sessions.id）；文献上下文从会话里取，工作台会话没有文献。
@@ -282,12 +284,17 @@ pub struct TurnInput {
 ///
 /// 不派生 `Debug`：两个端点字段里有明文 Key。
 pub struct BackendTurn {
+    /// 会话（chat_sessions.id）。
+    pub session_id: i64,
     pub session_ref: String,
+    /// 会话在 claude 那边的号（chat_sessions.agent_session_id）；没用过是 None。
+    pub agent_session_id: Option<String>,
     /// Agent 后端的最小注入：文献元数据 + 当前页原文。
     pub agent_system_prompt: String,
     /// 直连轮的一期注入：当前页全文 + 「补充全文」节选。
     pub direct_system_prompt: String,
-    /// 全量历史（pi 带全量、自己做压缩；直连只取最近 12 条）。
+    /// 全量历史（pi 带全量、自己做压缩；直连只取最近 12 条；claude 只在新起会话的那一轮
+    /// 带上最近 12 条，其余靠它自己的会话记忆）。
     pub history: Vec<HistoryWire>,
     /// 应用持久化的压缩状态（pi 用）。
     pub compaction: CompactionWire,
@@ -297,6 +304,9 @@ pub struct BackendTurn {
     pub endpoint: Endpoint,
     /// 「快速回答」：关思考。只有直连做得到，见 [`crate::agent::AgentService::turn_inner`]。
     pub quick_answer: bool,
+    /// 设置页手填的 Claude CLI 路径、登录 shell 探测的缓存（claude 用，见 [`crate::agent::claude`]）。
+    pub claude_cli_path: Option<String>,
+    pub claude_shell_cache: Option<String>,
 }
 
 /// 一轮的权威结果（事件流之外，命令返回值里再给一份完整的）。
@@ -308,7 +318,7 @@ pub struct TurnOutcome {
     pub reasoning: String,
     pub model: String,
     pub backend: String,
-    /// 该轮是否从 pi 降级到了直连。
+    /// 该轮是否从 Agent（pi / claude）降级到了直连。
     pub degraded: bool,
     pub usage: Option<TurnUsage>,
     /// 失败（出错 / 中途断流）时的原因。
@@ -317,6 +327,9 @@ pub struct TurnOutcome {
     pub baseline_tokens: Option<u64>,
     /// baseline 对应的消息条数。
     pub baseline_message_count: Option<u64>,
+    /// claude 轮读到的会话号（下次 `--resume` 用）；别的后端是 None。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent_session_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

@@ -90,18 +90,21 @@ fn main() {
         db: Db::new(conn),
         default_library_root: root.join("library"),
         // 桥也要真 sidecar：和主应用同一个解析顺序（环境变量 → 主程序同目录 → target/）。
-        agent: paper_reader_lib::agent::AgentService::new(
+        // Claude CLI 的工作目录也在自己的临时数据目录下（<数据库目录>/agent-workspace）。
+        agent: paper_reader_lib::agent::AgentService::with_workspace(
             paper_reader_lib::sidecar::Supervisor::new(
                 paper_reader_lib::sidecar_binary_path(),
                 root.join("sidecar.log"),
             ),
+            root.join("agent-workspace"),
         ),
     });
-    // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来。
+    // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来，
+    // 顺带把 Claude CLI 探测一遍。
     {
-        let agent = Arc::clone(&app.agent);
+        let app = Arc::clone(&app);
         tauri::async_runtime::spawn(async move {
-            agent.warm_up().await;
+            app.agent.warm_up(&app.db).await;
         });
     }
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
@@ -256,9 +259,13 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
         // ---------- M5/B7/C1：流式 / 耗时的命令本体 ----------
         "agent_send" => stream_turn(app, args, reply),
         "agent_cancel" => Ok(Delivered::Value(json!(app.agent.cancel_current()))),
-        "agent_backend_status" => Ok(Delivered::Value(
-            serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
-        )),
+        "agent_backend_status" => {
+            app.agent.sync_claude(&app.db);
+            Ok(Delivered::Value(
+                serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
+            ))
+        }
+        "claude_cli_redetect" => settle(run(app.agent.redetect_claude(&app.db))),
         "translate_selection" => settle(run(commands::run_translate_selection(
             app,
             text("text"),

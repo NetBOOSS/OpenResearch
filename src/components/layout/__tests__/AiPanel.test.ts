@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import AiPanel from "../AiPanel.vue";
 import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
-import type { AgentBackendStatus } from "../../../api/agent";
+import type { AgentBackendStatus, ClaudeCliStatus } from "../../../api/agent";
 import type { ModelProvider } from "../../../api/providers";
 import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
 import type { PaperRecord } from "../../../api/library";
-import { chat, openConversation } from "../../../ai/store";
+import { chat, openConversation, refreshBackendStatus } from "../../../ai/store";
 
 enableAutoUnmount(afterEach);
 
@@ -52,6 +52,14 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
+  claude: {
+    state: "stopped",
+    path: "/tools/claude",
+    source: "fixed",
+    version: "2.1.351 (Claude Code)",
+    pid: null,
+    detail: null,
+  },
 });
 
 function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProvider {
@@ -128,6 +136,55 @@ describe("AiPanel 回答方式与科研助手状态（二期 B7）", () => {
       expect(chip(wrapper).text()).toBe(text);
       expect(chip(wrapper).attributes("data-state")).toBe(state);
     }
+  });
+
+  /** 把后端状态里的 Claude CLI 部分换掉（其余照旧）。 */
+  const withClaude = (claude: Partial<ClaudeCliStatus>): AgentBackendStatus => ({
+    ...sidecar("ready"),
+    claude: { ...sidecar("ready").claude, ...claude },
+  });
+
+  it("Claude 选项（二期 C5）：检测到 CLI 才能选；选了之后芯片改显示 Claude CLI 的状态", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.agentBackendStatus.mockResolvedValue(withClaude({ state: "stopped" }));
+    const wrapper = await mountPanel();
+    const claude = wrapper.find('[data-testid="agent-backend-claude"]');
+    expect(claude.attributes("disabled")).toBeUndefined();
+    // 选的还是科研助手：芯片显示的是 sidecar 的状态。
+    expect(chip(wrapper).text()).toBe("就绪");
+
+    await claude.trigger("click");
+    expect(chat.backend).toBe("claude");
+    expect(claude.attributes("aria-pressed")).toBe("true");
+    // Claude CLI 找到了，但还没有常驻进程。
+    expect(chip(wrapper).text()).toBe("未启动");
+    expect(chip(wrapper).attributes("data-state")).toBe("stopped");
+
+    mocks.agentBackendStatus.mockResolvedValue(withClaude({ state: "ready", pid: 4242 }));
+    await refreshBackendStatus();
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("就绪");
+    expect(chat.claude).toMatchObject({ state: "ready", pid: 4242 });
+  });
+
+  it("没检测到 Claude CLI：选项灰掉、点不动，悬停说明去设置里填路径", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.agentBackendStatus.mockResolvedValue(
+      withClaude({
+        state: "missing",
+        path: "",
+        source: "",
+        detail: "没找到 claude 命令。",
+      }),
+    );
+    const wrapper = await mountPanel();
+    const claude = wrapper.find('[data-testid="agent-backend-claude"]');
+    expect(claude.attributes("disabled")).toBeDefined();
+    expect(claude.attributes("title")).toContain("未检测到 Claude CLI");
+    await claude.trigger("click");
+    expect(chat.backend).toBe("auto");
+    // 选的还是科研助手：芯片不受影响。
+    expect(chip(wrapper).text()).toBe("就绪");
   });
 
   it("读不到状态（不在应用里跑）时不显示芯片，也没有日志入口", async () => {

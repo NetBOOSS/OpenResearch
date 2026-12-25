@@ -33,6 +33,7 @@ import {
   type AgentBackendState,
   type AgentEvent,
   type AgentStatusName,
+  type ClaudeCliStatus,
   agentBackendStatus,
   agentCancel,
   agentSend,
@@ -114,6 +115,8 @@ export interface ChatState {
   backendState: AgentBackendState | null;
   /** 科研助手日志文件的位置（排障入口）；没读到是空串。 */
   sidecarLogPath: string;
+  /** 可选外接的 Claude CLI 的状态（二期 C5）；还没读到是 null。 */
+  claude: ClaudeCliStatus | null;
 }
 
 export type SelectionTranslationStatus = "streaming" | "done" | "error";
@@ -154,6 +157,7 @@ export const chat: ChatState = reactive({
   degradedNotice: "",
   backendState: null,
   sidecarLogPath: "",
+  claude: null,
 });
 
 export const selection: SelectionTranslation = reactive({
@@ -724,8 +728,11 @@ export async function refreshBackendStatus(): Promise<void> {
     const status = await agentBackendStatus();
     state = status.state;
     chat.sidecarLogPath = status.logPath;
+    // 可选外接的 Claude CLI（二期 C5）：老的状态对象里没有就当没读到。
+    chat.claude = status.claude ?? null;
   } catch {
     chat.sidecarLogPath = "";
+    chat.claude = null;
   }
   chat.backendState = state;
   const transitional = state === "starting" || state === "restarting";

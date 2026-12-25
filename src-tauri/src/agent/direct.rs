@@ -86,6 +86,7 @@ async fn run(
                 error: None,
                 baseline_tokens: None,
                 baseline_message_count: None,
+                agent_session_id: None,
             })
         }
         _ = cancel.cancelled() => {
@@ -102,6 +103,7 @@ async fn run(
                 error: None,
                 baseline_tokens: None,
                 baseline_message_count: None,
+                agent_session_id: None,
             })
         }
     }
@@ -116,7 +118,9 @@ mod tests {
 
     fn turn(base_url: &str) -> BackendTurn {
         BackendTurn {
+            session_id: 1,
             session_ref: "paper-1".into(),
+            agent_session_id: None,
             agent_system_prompt: "不该被直连用到".into(),
             direct_system_prompt: "一期注入".into(),
             history: vec![HistoryWire {
@@ -127,6 +131,8 @@ mod tests {
             provider: ProviderWire::default(),
             endpoint: crate::llm::Endpoint::new(base_url, "k", "test-model"),
             quick_answer: false,
+            claude_cli_path: None,
+            claude_shell_cache: None,
         }
     }
 

@@ -34,6 +34,19 @@ vi.mock("../../../api/providers", async (importOriginal) => {
   return { ...actual, ...mocks };
 });
 
+/** Claude CLI 一节（二期 C5）读写的几样；这里只给最小的一份。 */
+const claudeMocks = vi.hoisted(() => ({
+  agentBackendStatus: vi.fn(),
+  claudeCliRedetect: vi.fn(),
+  getClaudeCliPath: vi.fn(),
+  setClaudeCliPath: vi.fn(),
+}));
+
+vi.mock("../../../api/agent", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/agent")>();
+  return { ...actual, ...claudeMocks };
+});
+
 /** 仅存在于测试代码与「后端」里的完整 Key；界面任何时候都不该出现它。 */
 const SECRET = "sk-test-SECRET-0000-wxyz";
 const SECRET_MASKED = "sk-t****wxyz";
@@ -129,6 +142,22 @@ function inputValue(wrapper: ReturnType<typeof mount>, selector: string): string
 }
 
 beforeEach(() => {
+  claudeMocks.getClaudeCliPath.mockResolvedValue("");
+  claudeMocks.setClaudeCliPath.mockResolvedValue(undefined);
+  claudeMocks.agentBackendStatus.mockResolvedValue({
+    state: "stopped",
+    failures: 0,
+    pid: null,
+    logPath: "",
+    claude: {
+      state: "stopped",
+      path: "/tools/claude",
+      source: "fixed",
+      version: "2.1.351 (Claude Code)",
+      pid: null,
+      detail: null,
+    },
+  });
   vi.clearAllMocks();
   backend.rows = [];
   backend.keys = {};
@@ -869,5 +898,23 @@ describe("ProviderSettingsDialog 模型列表", () => {
     finish([MODEL]);
     await flushPromises();
     expect((button.element as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("ProviderSettingsDialog 里的 Claude CLI 一节（二期 C5）", () => {
+  it("底部有一行收起的摘要；点开后能改路径，保存进设置项", async () => {
+    const wrapper = await openDialog();
+    expect(wrapper.find('[data-testid="claude-cli-summary"]').text()).toBe(
+      "已找到 · /tools/claude · 2.1.351 (Claude Code)",
+    );
+    expect(wrapper.find('[data-testid="claude-cli-form"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="claude-cli-toggle"]').trigger("click");
+    await wrapper.find('[data-testid="claude-cli-input"]').setValue("/opt/claude");
+    await wrapper.find('[data-testid="claude-cli-form"]').trigger("submit");
+    await flushPromises();
+    expect(claudeMocks.setClaudeCliPath).toHaveBeenCalledWith("/opt/claude");
+    // 上面的模型服务表单不受影响（两节各管各的）。
+    expect(wrapper.find('[data-testid="provider-form"]').exists()).toBe(false);
   });
 });

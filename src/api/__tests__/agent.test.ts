@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentEvent, AgentBackendStatus, TurnOutcome } from "../agent";
+import type { AgentEvent, AgentBackendStatus, ClaudeCliStatus, TurnOutcome } from "../agent";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
@@ -140,9 +140,53 @@ describe("agent API：停止与状态", () => {
       failures: 1,
       pid: null,
       logPath: "/logs/sidecar.log",
+      claude: {
+        state: "stopped",
+        path: "/tools/claude",
+        source: "fixed",
+        version: "2.1.351 (Claude Code)",
+        pid: null,
+        detail: null,
+      },
     };
     mocks.invoke.mockResolvedValue(status);
     await expect(api.agentBackendStatus()).resolves.toEqual(status as never);
     expect(mocks.invoke).toHaveBeenLastCalledWith("agent_backend_status");
+  });
+});
+
+describe("agent API：Claude CLI（二期 C5）", () => {
+  const cli: ClaudeCliStatus = {
+    state: "stopped",
+    path: "/tools/claude",
+    source: "shell",
+    version: "2.1.351 (Claude Code)",
+    pid: null,
+    detail: null,
+  };
+
+  it("手填的路径存在 claude_cli_path 这个设置项里；没设过读出来是空串", async () => {
+    const api = await import("../agent");
+
+    mocks.invoke.mockResolvedValue("/opt/claude");
+    await expect(api.getClaudeCliPath()).resolves.toBe("/opt/claude");
+    expect(mocks.invoke).toHaveBeenLastCalledWith("get_setting", { key: "claude_cli_path" });
+
+    mocks.invoke.mockResolvedValue(null);
+    await expect(api.getClaudeCliPath()).resolves.toBe("");
+
+    await api.setClaudeCliPath("/opt/claude");
+    expect(mocks.invoke).toHaveBeenLastCalledWith("set_setting", {
+      key: "claude_cli_path",
+      value: "/opt/claude",
+    });
+  });
+
+  it("重新探测调 claude_cli_redetect，返回 CLI 的状态", async () => {
+    const api = await import("../agent");
+    mocks.invoke.mockResolvedValue(cli);
+
+    await expect(api.claudeCliRedetect()).resolves.toEqual(cli as never);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("claude_cli_redetect");
   });
 });

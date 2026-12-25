@@ -126,6 +126,14 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: "",
+  claude: {
+    state: "stopped",
+    path: "/tools/claude",
+    source: "fixed",
+    version: "2.1.351 (Claude Code)",
+    pid: null,
+    detail: null,
+  },
 });
 
 beforeEach(() => {
@@ -406,6 +414,23 @@ describe("ChatPanel：停止、降级与回答的来历（二期 B7）", () => {
     expect(bubbles).toHaveLength(2);
     expect(bubbles[0]?.find('[data-testid="chat-message-meta"]').exists()).toBe(false);
     expect(bubbles[1]?.find('[data-testid="chat-message-backend"]').text()).toBe("科研助手");
+  });
+
+  it("Claude 答的回答标「Claude」和它报的模型名（二期 C5）", async () => {
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+
+    emit({ type: "started", backend: "claude", sessionRef: "1", model: "group/smart-split[1m]" });
+    resolve({ ...answer("claude 的回答"), backend: "claude", model: "group/smart-split[1m]" });
+    await settle(wrapper);
+
+    const bubble = wrapper.find('[data-testid="chat-message-assistant"]');
+    expect(bubble.find('[data-testid="chat-message-backend"]').text()).toBe("Claude");
+    expect(bubble.find('[data-testid="chat-message-model"]').text()).toBe("group/smart-split[1m]");
   });
 
   it("没出字之前的等待文案跟着本轮状态走：启动中、压缩对话历史", async () => {

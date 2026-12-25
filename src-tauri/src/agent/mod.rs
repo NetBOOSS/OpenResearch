@@ -3,25 +3,30 @@
 //! - [`backend`]：`AgentEvent` 与后端契约（[`backend::AgentBackend`]）。
 //! - [`normalize`]：B2 的事件归一化（契约测试用 P2A 的实测时间线）。
 //! - [`pi`]：B3，经 [`crate::sidecar`] 跑 pi（B5 的看门狗也在那）。
+//! - [`claude`]：C5，可选外接的 Claude CLI（常驻进程、`--resume` 续接、发现顺序）。
 //! - [`direct`]：B6，包装现有 `llm` 模块（一期注入）。
 //! - [`store`]：B4，压缩状态随会话持久化。
 //! - [`prompts`]：Agent 轮的最小上下文注入。
 //!
-//! 降级规则（设计 4.6 + B6）：pi 一轮在**没有输出任何正文 / 思考前**失败（sidecar
-//! 起不来、进程被杀、看门狗超时、模型报错）→ 该轮降级直连，直连轮恢复一期注入；已经输出了
-//! 部分文本才失败 → 保留已输出内容并标记「已中断」，不自动重发（避免重复回答）。
+//! 降级规则（设计 4.6 + B6）：Agent 一轮（pi 或 claude）在**没有输出任何正文 / 思考前**失败
+//! （进程起不来、进程被杀、看门狗超时、模型报错、没检测到 Claude CLI）→ 该轮降级直连，直连轮
+//! 恢复一期注入；已经输出了部分文本才失败 → 保留已输出内容并标记「已中断」，不自动重发
+//! （避免重复回答）。
 //! 降级只发生在轮次级，不改会话默认后端；连续 3 次降级提示检查设置。
 //!
 //! 两种单条消息固定走直连，因为只有直连做得到：「快速回答」（pi-ai 的 openai-completions
 //! 关不掉默认就思考的模型）和「补充全文」（Agent 模式停用整篇注入，决策 4）。
 
 pub mod backend;
+pub mod claude;
 pub mod direct;
 pub mod normalize;
 pub mod pi;
 pub mod prompts;
 pub mod store;
 
+use std::future::Future;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -29,9 +34,10 @@ use serde::Serialize;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::backend::{
-    AgentBackend, AgentError, AgentEvent, AgentKind, BackendTurn, EventSink, FailureKind, StopKind,
-    TurnInput, TurnOutcome,
+    AgentBackend, AgentError, AgentEvent, BackendTurn, EventSink, FailureKind, StopKind, TurnInput,
+    TurnOutcome,
 };
+use crate::agent::claude::{ClaudeCli, ClaudeStatus, SETTING_CLI_PATH, SETTING_SHELL_CACHE};
 use crate::agent::direct::DirectBackend;
 use crate::agent::pi::{PiBackend, Watchdog};
 use crate::chat::ChatMessageRecord;
@@ -58,6 +64,8 @@ pub enum BackendChoice {
     Auto,
     /// 用户明确选了 pi（失败同样降级并提示）。
     Pi,
+    /// 用户选了外接的 Claude CLI（失败同样降级并提示）。
+    Claude,
     /// 用户明确选了直连（一期行为 + 一期注入）。
     Direct,
 }
@@ -66,6 +74,7 @@ impl BackendChoice {
     pub fn parse(value: Option<&str>) -> Self {
         match value {
             Some("pi") => BackendChoice::Pi,
+            Some("claude") => BackendChoice::Claude,
             Some("direct") => BackendChoice::Direct,
             _ => BackendChoice::Auto,
         }
@@ -85,39 +94,70 @@ pub struct AgentStatus {
     pub pid: Option<u32>,
     /// sidecar 日志文件（排障入口）。
     pub log_path: String,
+    /// 可选外接的 Claude CLI 的状态（二期 C5）。
+    pub claude: ClaudeStatus,
 }
 
-/// Agent 服务：监督器 + 两个后端 + 当前轮的取消令牌 + 轮次编排。
+/// Agent 服务：监督器 + pi / claude / 直连三个后端 + 当前轮的取消令牌 + 轮次编排。
 pub struct AgentService {
     supervisor: Arc<Supervisor>,
     primary: Box<dyn AgentBackend>,
+    claude: Arc<ClaudeCli>,
     fallback: Box<dyn AgentBackend>,
     current: Mutex<Option<CancellationToken>>,
     /// 同一时刻只跑一轮（sidecar 也是一次只跑一轮）。
     turn_gate: tokio::sync::Mutex<()>,
-    /// 连续降级的轮数；pi 成功一轮就清零。
+    /// 连续降级的轮数；Agent 成功一轮就清零。
     degraded_streak: AtomicU32,
 }
 
 impl AgentService {
     pub fn new(supervisor: Arc<Supervisor>) -> Arc<Self> {
-        Self::with_watchdog(supervisor, Watchdog::default())
+        let workspace = supervisor
+            .log_path()
+            .parent()
+            .map(|dir| dir.join("agent-workspace"))
+            .unwrap_or_else(|| std::env::temp_dir().join("paper-reader-agent-workspace"));
+        Self::build(supervisor, Watchdog::default(), workspace)
     }
 
-    /// 无 sidecar 的实例（测试、联调桥默认）：pi 轮永远走降级直连。
+    /// claude 的工作目录显式给（应用启动路径用 `<应用数据目录>/agent-workspace`）。
+    pub fn with_workspace(supervisor: Arc<Supervisor>, workspace: PathBuf) -> Arc<Self> {
+        Self::build(supervisor, Watchdog::default(), workspace)
+    }
+
+    /// 无 sidecar 的实例（测试用）：pi 轮永远走降级直连。
     pub fn offline() -> Arc<Self> {
-        let log = std::env::temp_dir().join("paper-reader-agent-offline.log");
-        Self::new(Supervisor::new(
-            std::env::temp_dir().join("paper-reader-pi-agent-missing"),
-            log,
-        ))
+        let root = std::env::temp_dir().join(format!(
+            "paper-reader-agent-offline-{}",
+            std::process::id()
+        ));
+        Self::with_workspace(
+            Supervisor::new(root.join("pi-agent-missing"), root.join("offline.log")),
+            root.join("agent-workspace"),
+        )
     }
 
-    /// 测试用：给 pi 的看门狗注入短时限。
+    /// 测试用：给看门狗注入短时限。
+    #[cfg(test)]
     pub(super) fn with_watchdog(supervisor: Arc<Supervisor>, watchdog: Watchdog) -> Arc<Self> {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let unique = COUNTER.fetch_add(1, Ordering::Relaxed) + 1;
+        let workspace = std::env::temp_dir().join(format!(
+            "paper-reader-claude-test-{}-{unique}",
+            std::process::id()
+        ));
+        Self::build(supervisor, watchdog, workspace)
+    }
+
+    fn build(supervisor: Arc<Supervisor>, watchdog: Watchdog, workspace: PathBuf) -> Arc<Self> {
         Arc::new(AgentService {
             supervisor: Arc::clone(&supervisor),
-            primary: Box::new(PiBackend::with_watchdog(supervisor, watchdog)),
+            primary: Box::new(PiBackend::with_watchdog(
+                Arc::clone(&supervisor),
+                watchdog,
+            )),
+            claude: ClaudeCli::new(workspace, watchdog),
             fallback: Box::new(DirectBackend),
             current: Mutex::new(None),
             turn_gate: tokio::sync::Mutex::new(()),
@@ -129,9 +169,72 @@ impl AgentService {
         &self.supervisor
     }
 
+    /// 可选外接的 Claude CLI 后端（状态、设置、测试用的探测位置都从这走）。
+    pub fn claude(&self) -> &ClaudeCli {
+        &self.claude
+    }
+
     /// 应用启动预热（设计 4.5）：拉起 sidecar；失败不致命（状态显示 + 轮次降级）。
-    pub async fn warm_up(&self) {
+    /// 顺带把 Claude CLI 探测一遍（按设置）：固定目录都没有时用登录 shell 探测一次并缓存——
+    /// 那一步要读完全部启动文件，慢，所以放在这个后台任务里做。
+    pub async fn warm_up(&self, db: &Db) {
         let _ = self.supervisor.ensure_started().await;
+        let (path, _) = claude_settings(db).unwrap_or_default();
+        self.claude.configure(path.as_deref(), None);
+        if !self.claude.found() {
+            let found = claude::probe_login_shell().await;
+            self.claude
+                .configure(path.as_deref(), found.as_ref().and_then(|p| p.to_str()));
+            if let Ok(conn) = db.lock() {
+                // 没探到也写：空串等于「没有缓存」。
+                let _ = crate::settings::set_setting(
+                    &conn,
+                    SETTING_SHELL_CACHE,
+                    &found.map(|p| p.display().to_string()).unwrap_or_default(),
+                );
+            }
+        }
+    }
+
+    /// 设置页的「重新探测」：不看旧缓存，从头探一遍；固定目录都没有就用登录 shell 探测一次，
+    /// 结果缓存进设置。
+    pub async fn redetect_claude(&self, db: &Db) -> Result<ClaudeStatus, String> {
+        self.redetect_claude_with(db, claude::probe_login_shell())
+            .await
+    }
+
+    /// [`Self::redetect_claude`] 的本体：登录 shell 探测那一步可以换（测试用）。
+    pub async fn redetect_claude_with(
+        &self,
+        db: &Db,
+        probe: impl Future<Output = Option<PathBuf>>,
+    ) -> Result<ClaudeStatus, String> {
+        let (path, _) = claude_settings(db)?;
+        self.claude.configure(path.as_deref(), None);
+        let mut cached = None;
+        if !self.claude.found() {
+            cached = probe.await;
+            self.claude
+                .configure(path.as_deref(), cached.as_ref().and_then(|p| p.to_str()));
+        }
+        {
+            let conn = db
+                .lock()
+                .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+            crate::settings::set_setting(
+                &conn,
+                SETTING_SHELL_CACHE,
+                &cached.map(|p| p.display().to_string()).unwrap_or_default(),
+            )?;
+        }
+        Ok(self.claude.status())
+    }
+
+    /// 按设置同步 Claude CLI 的探测结果（状态命令来问之前调；几个 stat，很快）。
+    pub fn sync_claude(&self, db: &Db) {
+        if let Ok((path, cache)) = claude_settings(db) {
+            self.claude.configure(path.as_deref(), cache.as_deref());
+        }
     }
 
     pub fn status(&self) -> AgentStatus {
@@ -146,6 +249,7 @@ impl AgentService {
             failures: self.supervisor.failure_count(),
             pid: self.supervisor.pid(),
             log_path: self.supervisor.log_path().display().to_string(),
+            claude: self.claude.status(),
         }
     }
 
@@ -160,9 +264,10 @@ impl AgentService {
         }
     }
 
-    /// 应用退出：优雅停掉 sidecar。
+    /// 应用退出：优雅停掉 sidecar 与 claude 的常驻进程。
     pub async fn shutdown(&self) {
         self.supervisor.shutdown().await;
+        self.claude.shutdown().await;
     }
 
     /// 跑一轮（编排 + 持久化都在这里；事件经 `on_event` 推给前端）。
@@ -208,10 +313,28 @@ impl AgentService {
             return Ok(outcome);
         }
 
-        // pi 轮。跟踪是否已输出过正文 / 思考（降级判据）、累计文本（中断时保留）；
+        // Agent 轮：选了 Claude 走外接的 Claude CLI，其余（默认）走内置的 pi。
+        // 跟踪是否已输出过正文 / 思考（降级判据）、累计文本（中断时保留）、事件里读到的模型名；
         // 压缩一发生就落库（B4 约束 2），这个事件不往前端发。
+        let use_claude = choice == BackendChoice::Claude;
+        // 提示文案的开头与兜底原因：按没能回答的那个 Agent 说。
+        let (lead, fallback) = if use_claude {
+            ("Claude 没能回答", "Claude 轮次失败")
+        } else {
+            ("科研助手没能回答", "科研助手轮次失败")
+        };
+        if use_claude {
+            self.claude
+                .configure(turn.claude_cli_path.as_deref(), turn.claude_shell_cache.as_deref());
+        }
+        let primary: &dyn AgentBackend = if use_claude {
+            self.claude.as_ref()
+        } else {
+            self.primary.as_ref()
+        };
         let saw_output = AtomicBool::new(false);
         let partial = Mutex::new((String::new(), String::new()));
+        let seen_model = Mutex::new(String::new());
         let forward = |event: AgentEvent| {
             match &event {
                 AgentEvent::TextDelta { content } => {
@@ -230,6 +353,9 @@ impl AgentService {
                         .1
                         .push_str(content);
                 }
+                AgentEvent::Started { model, .. } | AgentEvent::Model { name: model } => {
+                    *seen_model.lock().expect("agent model lock") = model.clone();
+                }
                 AgentEvent::Compaction {
                     summary,
                     covered_count,
@@ -243,12 +369,11 @@ impl AgentService {
             }
             on_event(event);
         };
-        let primary = self
-            .primary
+        let run = primary
             .run_turn(&turn, &input.user_content, token, &forward)
             .await;
 
-        match primary {
+        match run {
             // 正常结束或用户停止。
             Ok(outcome) if outcome.stop != StopKind::Error => {
                 self.degraded_streak.store(0, Ordering::Relaxed);
@@ -269,12 +394,13 @@ impl AgentService {
                     ),
                     Err(error) => (error.kind, Some(error.message.clone())),
                 };
-                let reason = reason.unwrap_or_else(|| "pi 轮次失败".to_string());
-                // pi 的报错文案来自服务商，万一回显了 Key：打码（与一期 LlmError 同样的处理）。
+                let reason = reason.unwrap_or_else(|| fallback.to_string());
+                // 报错文案来自服务商，万一回显了 Key：打码（与一期 LlmError 同样的处理）。
                 let reason = crate::llm::error::redact(&reason, &turn.endpoint.api_key);
                 if saw_output.load(Ordering::Relaxed) {
                     // 中途断流：保留已输出内容并标记「已中断」，不自动重发（设计 4.6）。
                     let (content, reasoning) = partial.lock().expect("agent partial lock").clone();
+                    let model = seen_model.lock().expect("agent model lock").clone();
                     on_event(AgentEvent::Failed {
                         kind: kind.label().into(),
                         message: format!("回答中断，已输出的内容已保留（{reason}）。"),
@@ -283,17 +409,18 @@ impl AgentService {
                         stop: StopKind::Interrupted,
                         content,
                         reasoning,
-                        model: turn.provider.model.clone(),
-                        backend: AgentKind::Pi.label().into(),
+                        model,
+                        backend: primary.kind().label().into(),
                         degraded: false,
                         usage: None,
                         error: Some(reason),
                         baseline_tokens: None,
                         baseline_message_count: None,
+                        agent_session_id: None,
                     })
                 } else {
                     let streak = self.degraded_streak.fetch_add(1, Ordering::Relaxed) + 1;
-                    let notice = degrade_notice(kind, &reason, streak);
+                    let notice = degrade_notice(kind, &reason, streak, lead);
                     self.degrade(db, input, &turn, &notice, token, on_event)
                         .await
                 }
@@ -353,6 +480,11 @@ impl AgentService {
                     outcome.baseline_message_count,
                 );
             }
+            // claude 轮：记下 claude 那边的会话号，下次 --resume 续接（停止 / 中断的轮次
+            // 应用这边不入库，claude 那边也不续，两边保持一致）。
+            if let Some(id) = outcome.agent_session_id.as_deref() {
+                let _ = crate::chat::set_session_agent_session_id(&conn, input.session_id, id);
+            }
         }
     }
 
@@ -378,16 +510,29 @@ impl AgentService {
 
 /// 降级提示：原因（模型层的报错多半是服务商的英文原话，前面补一个中文类别才看得懂），
 /// 连续降级到 [`DEGRADED_STREAK_HINT`] 次起再加一句检查设置的建议（设计 4.6）。
-fn degrade_notice(kind: FailureKind, reason: &str, streak: u32) -> String {
+/// `lead` 是提示的开头（「科研助手没能回答」或「Claude 没能回答」）。
+fn degrade_notice(kind: FailureKind, reason: &str, streak: u32, lead: &str) -> String {
     let category = match kind {
         FailureKind::Sidecar => String::new(),
         other => format!("{}：", other.label_cn()),
     };
-    let mut notice = format!("科研助手没能回答（{category}{reason}），这一轮改用直连模型。");
+    let mut notice = format!("{lead}（{category}{reason}），这一轮改用直连模型。");
     if streak >= DEGRADED_STREAK_HINT {
         notice.push_str(&format!(" 已连续 {streak} 次降级，请检查模型服务设置。"));
     }
     notice
+}
+
+/// Claude CLI 的两项设置（手填路径、登录 shell 探测的缓存）；没设过是 None。
+pub fn claude_settings(db: &Db) -> Result<(Option<String>, Option<String>), String> {
+    let conn = db.lock().map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+    let read = |key: &str| {
+        crate::settings::get_setting(&conn, key)
+            .map(|value| value.filter(|value| !value.trim().is_empty()))
+    };
+    let path = read(SETTING_CLI_PATH)?;
+    let cache = read(SETTING_SHELL_CACHE)?;
+    Ok((path, cache))
 }
 
 /// 轮次进行中的标记：正常收尾时 `current` 已被置空；轮次被中途丢弃时这里兜底——
@@ -432,7 +577,15 @@ fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
     let history: Vec<ChatMessageRecord> =
         crate::chat::list_messages(&conn, input.session_id).map_err(AgentError::api)?;
     let provider = active_provider(&conn)?;
+    let setting = |key: &str| {
+        crate::settings::get_setting(&conn, key)
+            .map(|value| value.filter(|value| !value.trim().is_empty()))
+            .map_err(AgentError::api)
+    };
     Ok(BackendTurn {
+        session_id: input.session_id,
+        agent_session_id: (!session.agent_session_id.is_empty())
+            .then(|| session.agent_session_id.clone()),
         agent_system_prompt: prompts::agent_system_prompt(
             paper_context.as_ref(),
             input.page_number,
@@ -460,12 +613,14 @@ fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
         compaction: store::load_compaction(&conn, &session_ref),
         provider: provider_wire(&provider),
         endpoint: Endpoint::from(&provider),
-        session_ref,
         quick_answer: input.quick_answer,
+        claude_cli_path: setting(SETTING_CLI_PATH)?,
+        claude_shell_cache: setting(SETTING_SHELL_CACHE)?,
+        session_ref,
     })
 }
 
-/// 使用中的模型配置（与一期 `send_chat_message` 同源）。
+/// 使用中的模型配置（直连与 pi 轮的降级兜底都走它）。
 fn active_provider(
     conn: &rusqlite::Connection,
 ) -> Result<crate::provider::ModelProvider, AgentError> {
@@ -572,6 +727,8 @@ mod tests {
         };
         let supervisor = supervisor(binary, dir.path());
         let agent = AgentService::with_watchdog(Arc::clone(&supervisor), watchdog);
+        // 本机可能真装了 claude：测试里探测的位置钉死成「哪儿都不看」，只认设置里手填的路径。
+        agent.claude().pin_roots(claude::SearchRoots::default());
         Fixture {
             dir,
             db: Db::new(conn),
@@ -620,6 +777,16 @@ mod tests {
     fn state(db: &Db) -> CompactionWire {
         let conn = db.lock().expect("db");
         store::load_compaction(&conn, "1")
+    }
+
+    /// 起真进程（假的 claude CLI）的用例用这一档：首包、空闲都放宽到 10 秒——起进程的
+    /// 快慢不该决定用例的成败（门禁里出过一次：同一轮里几个起进程的用例一起没等到首包）。
+    fn claude_watchdog() -> Watchdog {
+        Watchdog {
+            first_event: std::time::Duration::from_secs(10),
+            idle: std::time::Duration::from_secs(10),
+            ..Watchdog::fast()
+        }
     }
 
     /// pi 正常一轮：走的是 pi，消息入库，baseline 落库；直连一次都没被调用。
@@ -1013,10 +1180,229 @@ mod tests {
     fn backend_choice_and_session_ref() {
         assert_eq!(BackendChoice::parse(None), BackendChoice::Auto);
         assert_eq!(BackendChoice::parse(Some("pi")), BackendChoice::Pi);
+        assert_eq!(BackendChoice::parse(Some("claude")), BackendChoice::Claude);
         assert_eq!(BackendChoice::parse(Some("direct")), BackendChoice::Direct);
         assert_eq!(BackendChoice::parse(Some("别的")), BackendChoice::Auto);
         // 压缩状态的键是会话 id 的十进制文本（与 0008 的回填一致）。
         assert_eq!(session_ref(12), "12");
         assert_eq!(session_ref(0), "0");
+    }
+
+    // ---------- 可选外接的 Claude CLI（二期 C5） ----------
+
+    /// 把假的 claude CLI 写进 fixture 的目录，并在设置里「手填」它的路径。
+    fn arm_claude_stub(f: &Fixture) -> std::path::PathBuf {
+        let stub = claude::test_support::stub_in(f.dir.path());
+        set_claude_path(f, stub.to_str().expect("utf-8 path"));
+        stub
+    }
+
+    fn set_claude_path(f: &Fixture, path: &str) {
+        let conn = f.db.lock().expect("db");
+        crate::settings::set_setting(&conn, SETTING_CLI_PATH, path).expect("setting");
+    }
+
+    fn degraded_reason(events: &[AgentEvent]) -> Option<String> {
+        events.iter().find_map(|event| match event {
+            AgentEvent::Status { status, reason } if status == "degraded" => reason.clone(),
+            _ => None,
+        })
+    }
+
+    /// 会话里先由别的后端答过，再切到 claude：claude 新起会话的这一轮把此前的对话带过去
+    /// （claude 的会话记忆从这一轮才开始）；应用这边存的仍是用户原话。
+    #[tokio::test]
+    async fn a_claude_turn_hands_over_what_was_said_before() {
+        let f = fixture(None, claude_watchdog()).await;
+        let stub = arm_claude_stub(&f);
+        {
+            let conn = f.db.lock().expect("db");
+            crate::chat::append_message(&conn, 1, "user", "核心贡献是什么？", "").expect("seed");
+            crate::chat::append_message(&conn, 1, "assistant", "一个新的检索框架。", "")
+                .expect("seed");
+        }
+        let (_log, forward) = sink();
+        f.agent
+            .run_turn(&f.db, &input("那它的局限呢？"), BackendChoice::Claude, &forward)
+            .await
+            .expect("claude 轮应成功");
+
+        let sent = claude::test_support::user_texts(&stub);
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].contains("用户：核心贡献是什么？"), "{sent:?}");
+        assert!(sent[0].contains("助手：一个新的检索框架。"), "{sent:?}");
+        assert!(sent[0].ends_with("</prior_conversation>\n\n那它的局限呢？"), "{sent:?}");
+        let stored: Vec<String> = messages(&f.db)
+            .into_iter()
+            .map(|message| message.content)
+            .collect();
+        assert_eq!(
+            stored,
+            [
+                "核心贡献是什么？",
+                "一个新的检索框架。",
+                "那它的局限呢？",
+                "claude 的回答",
+            ]
+        );
+    }
+
+    /// 选了 Claude：走外接的 Claude CLI，pi 的 sidecar 根本不用起；消息入库，claude 那边的
+    /// 会话号记到会话上（下一轮 `--resume`）。
+    #[tokio::test]
+    async fn claude_turn_runs_on_the_cli_and_remembers_its_session() {
+        let f = fixture(None, claude_watchdog()).await;
+        arm_claude_stub(&f);
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("问"), BackendChoice::Claude, &forward)
+            .await
+            .expect("claude 轮应成功");
+
+        assert_eq!(outcome.stop, StopKind::Stop);
+        assert_eq!(outcome.backend, "claude");
+        assert_eq!(outcome.content, "claude 的回答");
+        assert_eq!(outcome.model, "stub-claude");
+        assert!(!outcome.degraded);
+        assert!(
+            f.agent.supervisor().pid().is_none(),
+            "走 Claude 时不该起 pi 的 sidecar"
+        );
+        assert!(f.server.requests().is_empty(), "claude 成功时不该碰直连");
+
+        let stored = messages(&f.db);
+        assert_eq!(
+            stored
+                .iter()
+                .map(|m| (m.role.as_str(), m.content.as_str()))
+                .collect::<Vec<_>>(),
+            [("user", "问"), ("assistant", "claude 的回答")]
+        );
+        {
+            let conn = f.db.lock().expect("db");
+            let session = crate::chat::get_session(&conn, 1).expect("session");
+            assert_eq!(session.agent_session_id, "stub-session-1");
+            assert_eq!(session.backend, "auto", "选后端不改会话上保存的回答方式");
+        }
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(statuses(&events), ["starting", "ready"]);
+        assert_eq!(terminal(&events), ["done:Stop"]);
+        assert_eq!(f.agent.status().claude.state, "ready");
+        f.agent.shutdown().await;
+        assert_eq!(f.agent.status().claude.state, "stopped");
+    }
+
+    /// 没检测到 Claude CLI：这一轮降级直连；降级提示说「Claude」并带原因。
+    #[tokio::test]
+    async fn missing_claude_cli_degrades_to_direct_and_says_why() {
+        let f = fixture(None, Watchdog::fast()).await;
+        set_claude_path(&f, "/nope/claude");
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("这篇讲了什么"), BackendChoice::Claude, &forward)
+            .await
+            .expect("降级轮应成功");
+
+        assert!(outcome.degraded);
+        assert_eq!(outcome.backend, "direct");
+        assert_eq!(outcome.content, "直连的回答");
+        let events = log.lock().expect("events lock").clone();
+        let notice = degraded_reason(&events).expect("degraded notice");
+        assert!(
+            notice.starts_with("Claude 没能回答（未检测到 Claude CLI"),
+            "{notice}"
+        );
+        assert_eq!(f.server.requests().len(), 1);
+        // pi 那边也不该被惊动：没检测到 Claude 不阻塞默认路线，但这一轮选的确实不是 pi。
+        assert!(f.agent.supervisor().pid().is_none());
+        f.agent.shutdown().await;
+    }
+
+    /// claude 自己报错、一个字没输出：降级直连，提示里带中文类别和服务商原话。
+    #[tokio::test]
+    async fn claude_error_without_output_degrades_to_direct() {
+        let f = fixture(None, claude_watchdog()).await;
+        arm_claude_stub(&f);
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("STUB_ERROR"), BackendChoice::Claude, &forward)
+            .await
+            .expect("降级轮应成功");
+
+        assert!(outcome.degraded);
+        assert_eq!(outcome.backend, "direct");
+        let events = log.lock().expect("events lock").clone();
+        let notice = degraded_reason(&events).expect("degraded notice");
+        assert!(notice.contains("鉴权失败：Invalid API key provided"), "{notice}");
+        assert_eq!(terminal(&events), ["done:Stop"]);
+        f.agent.shutdown().await;
+    }
+
+    /// claude 输出了一半进程没了：保留已输出内容、标「已中断」，不自动重发（免得重复回答），
+    /// 也不入库。
+    #[tokio::test]
+    async fn claude_death_after_output_is_interrupted_not_degraded() {
+        let f = fixture(None, claude_watchdog()).await;
+        arm_claude_stub(&f);
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("STUB_DIE"), BackendChoice::Claude, &forward)
+            .await
+            .expect("中断轮以结果交回，不报错");
+
+        assert_eq!(outcome.stop, StopKind::Interrupted);
+        assert_eq!(outcome.backend, "claude");
+        assert_eq!(outcome.content, "半句");
+        assert_eq!(outcome.model, "stub-claude");
+        assert!(!outcome.degraded);
+        assert!(outcome.error.as_deref().unwrap().contains("退出"));
+        assert!(f.server.requests().is_empty(), "已有输出就不改走直连");
+        assert!(messages(&f.db).is_empty(), "中断的轮次不入库");
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(terminal(&events), vec!["failed:sidecar"]);
+        // 没走完的轮次不记 claude 的会话号：下次从头起，和应用这边没入库保持一致。
+        let conn = f.db.lock().expect("db");
+        assert_eq!(
+            crate::chat::get_session(&conn, 1).expect("session").agent_session_id,
+            ""
+        );
+        drop(conn);
+        f.agent.shutdown().await;
+    }
+
+    /// 重新探测：固定目录都没有时用登录 shell 探测一次，结果缓存进设置。
+    #[tokio::test]
+    async fn redetect_caches_the_login_shell_probe() {
+        let f = fixture(None, Watchdog::fast()).await;
+        let stub = claude::test_support::stub_in(f.dir.path());
+
+        // 假的登录 shell 探测结果：找到了就把路径缓存进设置，之后按设置重探也走这一路。
+        let found = stub.clone();
+        let status = f
+            .agent
+            .redetect_claude_with(&f.db, async move { Some(found) })
+            .await
+            .expect("redetect");
+        assert_eq!((status.state, status.source), ("stopped", "shell"));
+        assert_eq!(status.path, stub.display().to_string());
+        let (path, cache) = claude_settings(&f.db).expect("settings");
+        assert_eq!(path, None, "探测不写进「手填路径」");
+        assert_eq!(cache.as_deref(), stub.to_str());
+        f.agent.sync_claude(&f.db);
+        assert_eq!(f.agent.status().claude.source, "shell");
+
+        // 再探一次没探到：缓存清掉，状态回到「未检测到」。
+        let status = f
+            .agent
+            .redetect_claude_with(&f.db, async { None })
+            .await
+            .expect("redetect");
+        assert_eq!(status.state, "missing");
+        assert_eq!(claude_settings(&f.db).expect("settings").1, None);
+        f.agent.shutdown().await;
     }
 }

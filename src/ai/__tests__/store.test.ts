@@ -70,6 +70,14 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
+  claude: {
+    state: "stopped",
+    path: "/tools/claude",
+    source: "fixed",
+    version: "2.1.351 (Claude Code)",
+    pid: null,
+    detail: null,
+  },
 });
 
 /** 文献 7 的一个文献会话（id 自定）。 */
@@ -848,6 +856,25 @@ describe("回答方式与降级（二期 B7）", () => {
     expect(store.chat.session?.backend).toBe("direct");
   });
 
+  it("会话选了 Claude（二期 C5）：请求带 backend=claude，随会话保存，回答上记的是 claude", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    await store.setBackend("claude");
+    expect(mocks.setChatSessionBackend).toHaveBeenCalledWith(1, "claude");
+
+    mocks.agentSend.mockResolvedValue(
+      outcome({ backend: "claude", model: "group/smart-split[1m]" }),
+    );
+    store.chat.draft = "问";
+    await store.send();
+    expect(lastAgentCall().input.backend).toBe("claude");
+    expect(store.chat.messages[1]).toMatchObject({
+      backend: "claude",
+      model: "group/smart-split[1m]",
+      degraded: false,
+    });
+  });
+
   it("降级轮：记下原因给界面提示，回答记为「直连模型（降级）」；下一次发送时提示清掉", async () => {
     mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
@@ -1017,6 +1044,15 @@ describe("科研助手状态（二期 B7）", () => {
     // 稳定之后不再追。
     await vi.advanceTimersByTimeAsync(5000);
     expect(mocks.agentBackendStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("状态里 Claude CLI 的部分一并读进来（二期 C5）；读不到就当没有", async () => {
+    await store.refreshBackendStatus();
+    expect(store.chat.claude).toMatchObject({ state: "stopped", path: "/tools/claude" });
+
+    mocks.agentBackendStatus.mockRejectedValue(new Error("没有 IPC"));
+    await store.refreshBackendStatus();
+    expect(store.chat.claude).toBeNull();
   });
 
   it("读不到状态（不在应用里跑）就当没有：不显示、不留日志位置", async () => {
