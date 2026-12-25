@@ -37,18 +37,18 @@ use crate::agent::pi::{PiBackend, Watchdog};
 use crate::chat::ChatMessageRecord;
 use crate::db::Db;
 use crate::llm::Endpoint;
-use crate::llm::context::{PaperContext, build_system_prompt};
+use crate::llm::context::{PaperContext, build_system_prompt, build_workspace_system_prompt};
 use crate::sidecar::{HistoryWire, ProviderWire, Supervisor};
 
-/// 一期一篇文献一个会话；阶段 C 的会话表沿用这个取值。
-pub const SESSION: &str = "default";
+// 会话由 chat_sessions 表驱动（二期 C1，迁移 0008 把一期「一篇文献一个会话」的 default
+// 历史回填成「历史会话」）；一轮发到哪个会话由 TurnInput::session_id 指定。
 
 /// 连续降级到这个次数，提示里加一句「请检查模型服务设置」。
 const DEGRADED_STREAK_HINT: u32 = 3;
 
-/// 会话标识（压缩状态的键）。
-pub fn session_ref(paper_id: i64) -> String {
-    format!("paper-{paper_id}")
+/// 会话标识（压缩状态的键）：chat_sessions 的 id 本身。
+pub fn session_ref(session_id: i64) -> String {
+    session_id.to_string()
 }
 
 /// 一轮的后端选择。
@@ -333,16 +333,14 @@ impl AgentService {
         if outcome.stop == StopKind::Stop {
             let _ = crate::chat::append_message(
                 &conn,
-                input.paper_id,
-                SESSION,
+                input.session_id,
                 "user",
                 input.user_content.trim(),
                 "",
             );
             let _ = crate::chat::append_message(
                 &conn,
-                input.paper_id,
-                SESSION,
+                input.session_id,
                 "assistant",
                 &outcome.content,
                 &outcome.reasoning,
@@ -409,39 +407,49 @@ impl Drop for Current<'_> {
     }
 }
 
-/// 锁内读齐一轮要用的材料（不跨 await）。
+/// 锁内读齐一轮要用的材料（不跨 await）。文献上下文从会话里取：工作台会话没有文献。
 fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
     let conn = db
         .lock()
         .map_err(|_| AgentError::api("数据库正忙，请稍后重试。"))?;
-    let paper = crate::paper::list::get_paper(&conn, input.paper_id)
-        .map_err(AgentError::api)?
-        .ok_or_else(|| AgentError::api("文献不存在，可能已被删除。"))?;
-    let paper_context = PaperContext {
-        title: paper.title.clone(),
-        authors: paper.authors.clone(),
-        year: paper.year,
-        journal: paper.journal.clone(),
+    let session = crate::chat::get_session(&conn, input.session_id)
+        .ok_or_else(|| AgentError::api("会话不存在，可能已被删除。"))?;
+    let paper_context = match session.paper_id {
+        Some(paper_id) => {
+            let paper = crate::paper::list::get_paper(&conn, paper_id)
+                .map_err(AgentError::api)?
+                .ok_or_else(|| AgentError::api("文献不存在，可能已被删除。"))?;
+            Some(PaperContext {
+                title: paper.title,
+                authors: paper.authors,
+                year: paper.year,
+                journal: paper.journal,
+            })
+        }
+        None => None,
     };
-    let session_ref = session_ref(input.paper_id);
+    let session_ref = session_ref(input.session_id);
     let history: Vec<ChatMessageRecord> =
-        crate::chat::list_messages(&conn, input.paper_id, SESSION).map_err(AgentError::api)?;
+        crate::chat::list_messages(&conn, input.session_id).map_err(AgentError::api)?;
     let provider = active_provider(&conn)?;
     Ok(BackendTurn {
         agent_system_prompt: prompts::agent_system_prompt(
-            &paper_context,
+            paper_context.as_ref(),
             input.page_number,
             &input.page_text,
         ),
-        direct_system_prompt: build_system_prompt(
-            &paper_context,
-            input.page_number,
-            &input.page_text,
-            input
-                .full_text
-                .as_deref()
-                .map(|text| (input.user_content.as_str(), text)),
-        ),
+        direct_system_prompt: match &paper_context {
+            Some(context) => build_system_prompt(
+                context,
+                input.page_number,
+                &input.page_text,
+                input
+                    .full_text
+                    .as_deref()
+                    .map(|text| (input.user_content.as_str(), text)),
+            ),
+            None => build_workspace_system_prompt(),
+        },
         history: history
             .into_iter()
             .map(|record| HistoryWire {
@@ -500,11 +508,24 @@ mod tests {
     }
 
     fn input(text: &str) -> TurnInput {
+        // fixture 的库里 paper 1 的第一个会话，id 恒为 1（全新内存库）。
         TurnInput {
-            paper_id: 1,
+            session_id: 1,
             user_content: text.into(),
             page_number: 3,
             page_text: "第 3 页的原文".into(),
+            full_text: None,
+            quick_answer: false,
+        }
+    }
+
+    /// 工作台会话的输入（fixture 里建的第 2 个会话）。
+    fn workspace_input(text: &str) -> TurnInput {
+        TurnInput {
+            session_id: 2,
+            user_content: text.into(),
+            page_number: 1,
+            page_text: String::new(),
             full_text: None,
             quick_answer: false,
         }
@@ -528,6 +549,9 @@ mod tests {
              VALUES (1, 'Attention Is All You Need', 'papers/a.pdf', 'h', 1, 'Vaswani');",
         )
         .expect("seed");
+        // 文献会话（id 1）+ 工作台会话（id 2）：全新内存库里 id 是确定的。
+        crate::chat::create_session(&conn, "paper", Some(1), "文献会话").expect("会话");
+        crate::chat::create_session(&conn, "workspace", None, "工作台").expect("会话");
         let server = MockServer::start(|_| Scripted::sse(200, sse_answer()));
         let saved = crate::provider::save_provider(
             &conn,
@@ -590,12 +614,12 @@ mod tests {
 
     fn messages(db: &Db) -> Vec<ChatMessageRecord> {
         let conn = db.lock().expect("db");
-        crate::chat::list_messages(&conn, 1, SESSION).expect("messages")
+        crate::chat::list_messages(&conn, 1).expect("messages")
     }
 
     fn state(db: &Db) -> CompactionWire {
         let conn = db.lock().expect("db");
-        store::load_compaction(&conn, "paper-1")
+        store::load_compaction(&conn, "1")
     }
 
     /// pi 正常一轮：走的是 pi，消息入库，baseline 落库；直连一次都没被调用。
@@ -631,6 +655,42 @@ mod tests {
         assert_eq!(statuses(&events), ["starting", "ready", "answering"]);
         assert_eq!(terminal(&events), ["done:Stop"]);
         f.supervisor.shutdown().await;
+    }
+
+    /// 工作台会话（C4）：没有文献上下文，pi 照常答、照常入库；降级轮的直连提示词
+    /// 也是工作台版（不带「当前文献」）。
+    #[tokio::test]
+    async fn workspace_session_turns_without_paper_context() {
+        let f = fixture(Some(Stub::Answer), Watchdog::fast()).await;
+        let (_log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &workspace_input("帮我规划"), BackendChoice::Auto, &forward)
+            .await
+            .expect("一轮应成功");
+        assert_eq!((outcome.stop, outcome.backend.as_str()), (StopKind::Stop, "pi"));
+        {
+            let conn = f.db.lock().expect("db");
+            let stored = crate::chat::list_messages(&conn, 2).expect("messages");
+            assert_eq!(stored.len(), 2);
+            assert_eq!(stored[0].paper_id, None, "工作台会话的消息没有文献");
+        }
+        f.supervisor.shutdown().await;
+
+        let f2 = fixture(Some(Stub::Failing), Watchdog::fast()).await;
+        let (_log2, forward2) = sink();
+        let outcome = f2
+            .agent
+            .run_turn(&f2.db, &workspace_input("再问"), BackendChoice::Auto, &forward2)
+            .await
+            .expect("降级轮应成功");
+        assert!(outcome.degraded);
+        let requests = f2.server.requests();
+        let body = requests[0].json();
+        let system = body["messages"][0]["content"].as_str().expect("system");
+        assert!(system.contains("工作台会话"), "{system}");
+        assert!(!system.contains("当前文献"), "{system}");
+        f2.supervisor.shutdown().await;
     }
 
     /// pi 没输出就报错：该轮降级直连，直连轮带一期注入，界面收到降级原因。
@@ -955,6 +1015,8 @@ mod tests {
         assert_eq!(BackendChoice::parse(Some("pi")), BackendChoice::Pi);
         assert_eq!(BackendChoice::parse(Some("direct")), BackendChoice::Direct);
         assert_eq!(BackendChoice::parse(Some("别的")), BackendChoice::Auto);
-        assert_eq!(session_ref(12), "paper-12");
+        // 压缩状态的键是会话 id 的十进制文本（与 0008 的回填一致）。
+        assert_eq!(session_ref(12), "12");
+        assert_eq!(session_ref(0), "0");
     }
 }

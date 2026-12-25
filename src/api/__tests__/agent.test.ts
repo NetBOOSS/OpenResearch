@@ -40,7 +40,7 @@ describe("agent API：发一轮", () => {
     const onEvent = vi.fn();
     const pending = api.agentSend(
       {
-        paperId: 7,
+        sessionId: 3,
         userContent: "这段什么意思",
         pageNumber: 3,
         pageText: "页文本",
@@ -54,7 +54,7 @@ describe("agent API：发一轮", () => {
     expect(mocks.invoke.mock.calls[0]?.[0]).toBe("agent_send");
     const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(args).toMatchObject({
-      paperId: 7,
+      sessionId: 3,
       userContent: "这段什么意思",
       pageNumber: 3,
       pageText: "页文本",
@@ -66,7 +66,7 @@ describe("agent API：发一轮", () => {
 
     // 每一条事件原样交给回调（归一化是 Rust 端的事，这里不再加工）。
     const events: AgentEvent[] = [
-      { type: "started", backend: "pi", sessionRef: "paper-7", model: "m" },
+      { type: "started", backend: "pi", sessionRef: "3", model: "m" },
       { type: "status", status: "compacting" },
       { type: "reasoningDelta", content: "先想" },
       { type: "textDelta", content: "回答" },
@@ -85,7 +85,7 @@ describe("agent API：发一轮", () => {
     const api = await import("../agent");
     await api.agentSend(
       {
-        paperId: 7,
+        sessionId: 3,
         userContent: "问",
         pageNumber: 1,
         pageText: "",
@@ -108,7 +108,7 @@ describe("agent API：发一轮", () => {
     await expect(
       api.agentSend(
         {
-          paperId: 7,
+          sessionId: 3,
           userContent: "问",
           pageNumber: 1,
           pageText: "",

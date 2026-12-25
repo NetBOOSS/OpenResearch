@@ -342,160 +342,102 @@ fn submitted_api_key(
         .map_err(crate::llm::LlmError::api)
 }
 
-// ---------- M5：对话与翻译 ----------
+// ---------- M5/C1：会话、消息与翻译 ----------
 
-/// 会话固定用 default（一期：一篇文献一个会话）。
-const DEFAULT_SESSION: &str = "default";
+/// 会话列表。给了文献：该文献的会话 + 工作台会话；没给：只有工作台会话。
+#[tauri::command]
+pub fn list_chat_sessions(
+    state: State<'_, AppState>,
+    paper_id: Option<i64>,
+) -> Result<Vec<crate::chat::ChatSessionRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::list_sessions(&conn, paper_id)
+}
 
-/// 组装进上下文的历史消息条数上限：再多对回答帮助有限，还拖慢请求。
-const HISTORY_LIMIT: usize = 12;
+/// 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（不给）；
+/// backend 可选（给了就随会话保存，不给是默认的 auto）。
+#[tauri::command]
+pub fn create_chat_session(
+    state: State<'_, AppState>,
+    kind: String,
+    paper_id: Option<i64>,
+    title: Option<String>,
+    backend: Option<String>,
+) -> Result<crate::chat::ChatSessionRecord, String> {
+    let conn = state.db.lock().expect("db lock");
+    let session = crate::chat::create_session(&conn, &kind, paper_id, title.as_deref().unwrap_or(""))?;
+    match backend {
+        Some(backend) => {
+            crate::chat::set_session_backend(&conn, session.id, &backend)?;
+            crate::chat::get_session(&conn, session.id)
+                .ok_or_else(|| "新建后读取失败".to_string())
+        }
+        None => Ok(session),
+    }
+}
+
+/// 重命名会话。
+#[tauri::command]
+pub fn rename_chat_session(
+    state: State<'_, AppState>,
+    session_id: i64,
+    title: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::rename_session(&conn, session_id, &title)
+}
+
+/// 删除会话（连同消息与压缩状态）。
+#[tauri::command]
+pub fn delete_chat_session(state: State<'_, AppState>, session_id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::agent::store::clear_compaction(&conn, &crate::agent::session_ref(session_id));
+    crate::chat::delete_session(&conn, session_id)
+}
+
+/// 会话的回答方式（随会话保存，选会话时读回）。
+#[tauri::command]
+pub fn set_chat_session_backend(
+    state: State<'_, AppState>,
+    session_id: i64,
+    backend: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::set_session_backend(&conn, session_id, &backend)
+}
 
 /// 历史消息（回看用）。
 #[tauri::command]
 pub fn list_chat_messages(
     state: State<'_, AppState>,
-    paper_id: i64,
+    session_id: i64,
 ) -> Result<Vec<crate::chat::ChatMessageRecord>, String> {
     let conn = state.db.lock().expect("db lock");
-    crate::chat::list_messages(&conn, paper_id, DEFAULT_SESSION)
+    crate::chat::list_messages(&conn, session_id)
 }
 
 /// 清空会话。
 #[tauri::command]
-pub fn clear_chat(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
+pub fn clear_chat(state: State<'_, AppState>, session_id: i64) -> Result<(), String> {
     let conn = state.db.lock().expect("db lock");
-    crate::chat::clear_messages(&conn, paper_id, DEFAULT_SESSION)?;
+    crate::chat::clear_messages(&conn, session_id)?;
     // 压缩状态一并清掉：历史没了，摘要与覆盖条数必然对不上（B4）。
-    crate::agent::store::clear_compaction(&conn, &crate::agent::session_ref(paper_id));
+    crate::agent::store::clear_compaction(&conn, &crate::agent::session_ref(session_id));
     Ok(())
-}
-
-/// 发送一条消息并流式回答（T6.3）。
-///
-/// 上下文 = 文献元数据 + 当前页文本（+ 可选全文节选）+ 最近历史。
-/// 回答完成才把 user / assistant 两条写库；流式增量经 `onEvent` 推送。
-///
-/// `quickAnswer`（T7.3「快速回答」）：让模型不先思考、直接回答。
-// Tauri 命令的参数只能平铺（每个参数对应一个 IPC 参数），拆不成结构体。
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn send_chat_message(
-    state: State<'_, AppState>,
-    paper_id: i64,
-    user_content: String,
-    page_number: i64,
-    page_text: String,
-    /// 点了「补充全文」时是全文文本；平时为 None。
-    full_text: Option<String>,
-    /// 开着「快速回答」时为 true：这次请求关思考。
-    quick_answer: bool,
-    on_event: Channel<crate::llm::StreamEvent>,
-) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
-    run_send_chat_message(
-        &state,
-        paper_id,
-        user_content,
-        page_number,
-        page_text,
-        full_text,
-        quick_answer,
-        |event| {
-            let _ = on_event.send(event);
-        },
-    )
-    .await
-}
-
-/// [`send_chat_message`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
-#[allow(clippy::too_many_arguments)]
-pub async fn run_send_chat_message(
-    app: &AppState,
-    paper_id: i64,
-    user_content: String,
-    page_number: i64,
-    page_text: String,
-    full_text: Option<String>,
-    quick_answer: bool,
-    on_event: impl FnMut(crate::llm::StreamEvent),
-) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
-    let content = user_content.trim().to_string();
-    if content.is_empty() {
-        return Err(crate::llm::LlmError::api("消息内容为空。"));
-    }
-
-    // 同步块：读文献、历史、使用中的配置（锁不跨 await）。
-    let (system, history, endpoint) = {
-        let conn = app
-            .db
-            .lock()
-            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-        let paper = crate::paper::list::get_paper(&conn, paper_id)
-            .map_err(crate::llm::LlmError::api)?
-            .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
-        let context = crate::llm::context::PaperContext {
-            title: paper.title,
-            authors: paper.authors,
-            year: paper.year,
-            journal: paper.journal,
-        };
-        let system = crate::llm::context::build_system_prompt(
-            &context,
-            page_number,
-            &page_text,
-            full_text.as_deref().map(|text| (content.as_str(), text)),
-        );
-        let history = crate::chat::list_messages(&conn, paper_id, DEFAULT_SESSION)
-            .map_err(crate::llm::LlmError::api)?;
-        // 这里还拿着锁：配置只能顺着同一个连接读。
-        let provider = active_provider_with(&conn)?;
-        (system, history, crate::llm::Endpoint::from(&provider))
-    };
-
-    let mut messages = Vec::with_capacity(2 + HISTORY_LIMIT);
-    messages.push(crate::llm::ChatMessage::system(system));
-    for record in history.iter().rev().take(HISTORY_LIMIT).rev() {
-        messages.push(crate::llm::ChatMessage::new(&record.role, &record.content));
-    }
-    messages.push(crate::llm::ChatMessage::user(content.clone()));
-
-    // 默认保留思考（回答更稳）；开着「快速回答」才关。
-    let options = crate::llm::ChatOptions {
-        disable_thinking: quick_answer,
-        ..crate::llm::ChatOptions::default()
-    };
-    let outcome = crate::llm::chat_stream(&endpoint, &messages, &options, on_event).await?;
-
-    // 写库（user 先、assistant 后）；失败不让回答丢失——结果已经返回给前端了。
-    {
-        let conn = app
-            .db
-            .lock()
-            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-        let _ = crate::chat::append_message(&conn, paper_id, DEFAULT_SESSION, "user", &content, "");
-        let _ = crate::chat::append_message(
-            &conn,
-            paper_id,
-            DEFAULT_SESSION,
-            "assistant",
-            &outcome.content,
-            &outcome.reasoning,
-        );
-    }
-    Ok(outcome)
 }
 
 // ---------- 二期 B：Agent 后端（pi 默认，直连兜底） ----------
 
 /// 走 Agent 后端发一条消息并流式接收 `AgentEvent`（B7 的前端只认这一种事件流）。
 ///
-/// 与一期 `send_chat_message` 同参（上下文由前端照旧传），多一个 `backend`
-/// （"pi" | "direct"，缺省自动：pi 失败该轮降级直连）。返回值是这一轮的权威结果；
-/// 一轮恰好一条终止事件（`done` 或 `failed`），出错时命令本身一并 reject。
+/// 上下文由前端照旧传（工作台会话没有页文本）；`backend`（"pi" | "claude" | "direct"，
+/// 缺省自动：pi 失败该轮降级直连）。返回值是这一轮的权威结果；一轮恰好一条终止事件
+/// （`done` 或 `failed`），出错时命令本身一并 reject。
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn agent_send(
     state: State<'_, AppState>,
-    paper_id: i64,
+    session_id: i64,
     user_content: String,
     page_number: i64,
     page_text: String,
@@ -506,7 +448,7 @@ pub async fn agent_send(
 ) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
     run_agent_send(
         &state,
-        paper_id,
+        session_id,
         user_content,
         page_number,
         page_text,
@@ -524,7 +466,7 @@ pub async fn agent_send(
 #[allow(clippy::too_many_arguments)]
 pub async fn run_agent_send(
     app: &AppState,
-    paper_id: i64,
+    session_id: i64,
     user_content: String,
     page_number: i64,
     page_text: String,
@@ -538,7 +480,7 @@ pub async fn run_agent_send(
         return Err(crate::agent::backend::AgentError::api("消息内容为空。"));
     }
     let input = crate::agent::backend::TurnInput {
-        paper_id,
+        session_id,
         user_content: content,
         page_number,
         page_text,
@@ -1035,22 +977,35 @@ mod tests {
         (Arc::new(app), server, dir)
     }
 
-    /// 发一条消息（`quick_answer` 见 [`run_send_chat_message`]），返回回答。
-    fn send_message(app: &Arc<AppState>, quick_answer: bool) -> crate::llm::ChatOutcome {
+    /// 走 Agent 直连后端发一条消息（会话先建好），返回这一轮的权威结果。
+    fn send_direct(
+        app: &Arc<AppState>,
+        session_id: i64,
+        quick_answer: bool,
+    ) -> crate::agent::backend::TurnOutcome {
         let app = Arc::clone(app);
-        run("send_chat_message", move || {
-            tauri::async_runtime::block_on(run_send_chat_message(
+        run("agent_send(direct)", move || {
+            tauri::async_runtime::block_on(run_agent_send(
                 &app,
-                1,
+                session_id,
                 "这篇文章讲什么？".into(),
                 1,
                 "当前页文本".into(),
                 None,
                 quick_answer,
+                Some("direct".into()),
                 |_| {},
             ))
         })
         .expect("send ok")
+    }
+
+    /// 给库里的 1 号文献建一个会话，返回会话 id（全新库里恒为 1）。
+    fn paper_session(app: &Arc<AppState>) -> i64 {
+        let conn = app.db.lock().expect("lock");
+        crate::chat::create_session(&conn, "paper", Some(1), "会话一")
+            .expect("session")
+            .id
     }
 
     /// 在独立线程里跑一个 async 命令本体，限时等它返回。
@@ -1111,12 +1066,14 @@ mod tests {
             ]
         );
 
-        // 发消息：文献、历史、配置在同一把锁里读；回答完成后 user / assistant 两条落库。
-        let outcome = send_message(&app, false);
+        // 走 Agent 直连后端发消息（一期 send_chat_message 已由它接管）：回答完成后
+        // user / assistant 两条落库，历史挂在会话上。
+        let session = paper_session(&app);
+        let outcome = send_direct(&app, session, false);
         assert_eq!(outcome.content, "文献阅读");
         {
             let conn = app.db.lock().expect("lock");
-            let rows = crate::chat::list_messages(&conn, 1, DEFAULT_SESSION).expect("history");
+            let rows = crate::chat::list_messages(&conn, 1).expect("history");
             let roles = rows.iter().map(|m| m.role.as_str()).collect::<Vec<_>>();
             assert_eq!(roles, ["user", "assistant"]);
             assert_eq!(rows[0].content, "这篇文章讲什么？");
@@ -1139,7 +1096,7 @@ mod tests {
         assert_eq!(outcome.content, "文献阅读");
         {
             let conn = app.db.lock().expect("lock");
-            let count = crate::chat::list_messages(&conn, 1, DEFAULT_SESSION).expect("history");
+            let count = crate::chat::list_messages(&conn, 1).expect("history");
             assert_eq!(count.len(), 2, "划选翻译不进会话历史");
         }
 
@@ -1161,9 +1118,10 @@ mod tests {
     #[test]
     fn quick_answer_switches_thinking_off_only_when_asked() {
         let (app, server, _dir) = app_with_mock();
+        let session = paper_session(&app);
 
-        assert_eq!(send_message(&app, false).reasoning, "想一想");
-        assert_eq!(send_message(&app, true).content, "文献阅读");
+        assert_eq!(send_direct(&app, session, false).reasoning, "想一想");
+        assert_eq!(send_direct(&app, session, true).content, "文献阅读");
 
         let requests = server.requests();
         assert_eq!(requests.len(), 2);
@@ -1183,8 +1141,9 @@ mod tests {
     #[test]
     fn cloud_providers_get_their_own_thinking_switch_for_chat_and_translation() {
         let (app, server, _dir) = app_with_provider("deepseek");
+        let session = paper_session(&app);
 
-        send_message(&app, true);
+        send_direct(&app, session, true);
         {
             let app = Arc::clone(&app);
             run("translate_selection", move || {

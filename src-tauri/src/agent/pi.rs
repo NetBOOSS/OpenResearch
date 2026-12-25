@@ -742,9 +742,11 @@ mod tests {
             .await
             .expect_err("进程没了应失败");
         assert_eq!(error.kind, FailureKind::Sidecar);
+        // 看门狗超时归 Timeout 类；这里既要是 Sidecar 类，也要确实早于看门狗时限收口。
+        // 时限拿看门狗自己的首事件时限比，不写死几秒：整套测试并行跑时起 node 会被拖慢。
         assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "不该等 60 秒看门狗"
+            started.elapsed() < Watchdog::default().first_event,
+            "不该等看门狗超时"
         );
         let events = take(&log);
         assert!(events.contains(&AgentEvent::TextDelta {

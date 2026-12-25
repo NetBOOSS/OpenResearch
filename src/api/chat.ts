@@ -1,11 +1,35 @@
 /**
- * AI 对话与划选翻译（T6.1 / T6.3）：对 Tauri 命令的薄封装（便于测试 mock）。
+ * AI 对话与划选翻译（T6.1 / T6.3，二期 C1 起由会话表驱动）：对 Tauri 命令的薄封装（便于测试 mock）。
+ *
+ * 会话分两种：文献会话（绑定一篇文献）和工作台会话（不绑定文献）；消息挂在会话上。
+ * 发送走 Agent 后端（`./agent.ts`），这里只有会话与历史的管理、划选翻译。
  *
  * 流式增量经 Tauri Channel（参数名 onEvent）从 Rust 端推过来；这里是把 Channel
  * 变成回调的地方。命令的返回值是完整结果，流结束后以它为准。
  */
 
 import { Channel, invoke } from "@tauri-apps/api/core";
+
+/** 会话类型：paper = 文献会话（绑定一篇文献）；workspace = 工作台会话（不绑定文献）。 */
+export type SessionKind = "paper" | "workspace";
+
+/** 会话用哪个后端回答：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。 */
+export type SessionBackend = "auto" | "pi" | "direct";
+
+/** 一个会话（与 Rust 端 ChatSessionRecord 对应）。 */
+export interface ChatSession {
+  id: number;
+  /** 文献会话绑定的文献；工作台会话为 null */
+  paperId: number | null;
+  kind: SessionKind;
+  title: string;
+  /** 回答方式随会话保存：切回这个会话时恢复成上次选的 */
+  backend: SessionBackend;
+  /** 外接 agent 的会话号；没用过是空串 */
+  agentSessionId: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 /**
  * 流式事件（与 Rust 端 StreamEvent 对应）：
@@ -28,11 +52,15 @@ export interface ChatOutcome {
 /** 历史消息（与 Rust 端 ChatMessageRecord 对应） */
 export interface ChatMessageRecord {
   id: number;
-  paperId: number;
-  sessionId: string;
+  /** 所属会话 */
+  sessionId: number;
+  /** 冗余的展示字段（工作台会话为 null）；归属以 sessionId 为准 */
+  paperId: number | null;
   role: "user" | "assistant";
   content: string;
   reasoning: string;
+  /** 工具调用记录（阶段 D 写入）；现在是空串 */
+  toolCalls: string;
   createdAt: string;
 }
 
@@ -44,18 +72,47 @@ export interface StreamHandlers {
   onReasoning: (content: string) => void;
 }
 
-/** 发送一条消息所需的输入 */
-export interface ChatInput {
-  paperId: number;
-  userContent: string;
-  /** 读者当前所在页 */
-  pageNumber: number;
-  /** 当前页的文本（上下文） */
-  pageText: string;
-  /** 点了「补充全文」时的全文文本；平时为 null */
-  fullText: string | null;
-  /** 开着「快速回答」时为 true：这次请求让模型不先思考、直接回答（T7.3） */
-  quickAnswer: boolean;
+/**
+ * 会话列表（最近用过的排在前面）。给了文献：这篇文献的会话 + 工作台会话；
+ * 没给（null）：只有工作台会话。
+ */
+export function listChatSessions(paperId: number | null): Promise<ChatSession[]> {
+  return invoke<ChatSession[]>("list_chat_sessions", { paperId });
+}
+
+/** 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（paperId 为 null）。 */
+export function createChatSession(input: {
+  kind: SessionKind;
+  paperId: number | null;
+  title?: string;
+  backend?: SessionBackend;
+}): Promise<ChatSession> {
+  return invoke<ChatSession>("create_chat_session", { ...input });
+}
+
+/** 重命名会话 */
+export function renameChatSession(sessionId: number, title: string): Promise<void> {
+  return invoke("rename_chat_session", { sessionId, title });
+}
+
+/** 删除会话（连同消息） */
+export function deleteChatSession(sessionId: number): Promise<void> {
+  return invoke("delete_chat_session", { sessionId });
+}
+
+/** 保存会话的回答方式 */
+export function setChatSessionBackend(sessionId: number, backend: SessionBackend): Promise<void> {
+  return invoke("set_chat_session_backend", { sessionId, backend });
+}
+
+/** 某个会话的历史消息（按时间升序；还没有对话时为空数组） */
+export function listChatMessages(sessionId: number): Promise<ChatMessageRecord[]> {
+  return invoke<ChatMessageRecord[]>("list_chat_messages", { sessionId });
+}
+
+/** 清空某个会话的消息 */
+export function clearChat(sessionId: number): Promise<void> {
+  return invoke("clear_chat", { sessionId });
 }
 
 /** 建一个把消息转给回调的 Channel */
@@ -69,21 +126,6 @@ function eventChannel(handlers: StreamHandlers): Channel<StreamEvent> {
     }
   };
   return onEvent;
-}
-
-/** 历史消息（按时间升序；还没有对话时为空数组） */
-export function listChatMessages(paperId: number): Promise<ChatMessageRecord[]> {
-  return invoke<ChatMessageRecord[]>("list_chat_messages", { paperId });
-}
-
-/** 清空某篇文献的会话 */
-export function clearChat(paperId: number): Promise<void> {
-  return invoke("clear_chat", { paperId });
-}
-
-/** 发送一条消息并流式接收回答；完成后 resolve 完整结果 */
-export function streamChat(input: ChatInput, handlers: StreamHandlers): Promise<ChatOutcome> {
-  return invoke<ChatOutcome>("send_chat_message", { ...input, onEvent: eventChannel(handlers) });
 }
 
 /** 划选翻译：流式返回译文，不写会话 */

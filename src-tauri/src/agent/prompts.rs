@@ -5,8 +5,16 @@
 
 use crate::llm::context::PaperContext;
 
-/// pi 轮次的角色提示。
-pub fn agent_system_prompt(paper: &PaperContext, page: i64, page_text: &str) -> String {
+/// pi 轮次的角色提示。工作台会话（二期 C4）不带文献上下文，`paper` 为 None。
+pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &str) -> String {
+    let Some(paper) = paper else {
+        return "你是文献阅读器里的科研助手，正在和一个不绑定具体文献的「工作台会话」对话，用中文回答。\n\
+             \n\
+             回答要求：依据对话历史回答；需要事实而对话里没有的就明说，不要臆造；\
+             用户要做文献相关的综合时，提醒他具体结论以原文为准。用户消息里以「> 」开头的\
+             引用块是他粘贴或划选的文字。"
+            .to_string();
+    };
     let page_text = page_text.trim();
     let page_text = if page_text.is_empty() {
         "（本页没有可提取的文本）"
@@ -51,14 +59,19 @@ mod tests {
             year: Some(2017),
             journal: "NeurIPS".into(),
         };
-        let prompt = agent_system_prompt(&paper, 5, "Self-attention computes…");
+        let prompt = agent_system_prompt(Some(&paper), 5, "Self-attention computes…");
         assert!(prompt.contains("Attention Is All You Need"));
         assert!(prompt.contains("第 5 页"));
         assert!(prompt.contains("Self-attention computes"));
         assert!(prompt.contains("不要臆造"));
 
         // 空页文本有明确占位。
-        let empty = agent_system_prompt(&paper, 1, "  ");
+        let empty = agent_system_prompt(Some(&paper), 1, "  ");
         assert!(empty.contains("本页没有可提取的文本"));
+
+        // 工作台会话：不带文献与页面。
+        let workspace = agent_system_prompt(None, 1, "");
+        assert!(workspace.contains("工作台会话"));
+        assert!(!workspace.contains("当前文献"));
     }
 }

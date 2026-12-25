@@ -1,95 +1,262 @@
-//! 对话会话（T6.3）：按文献与 session 保存、回看、清空。
+//! 对话会话（M5 T6.3，二期 C1 起由会话表驱动）。
 //!
-//! 消息成对写入（user 先、assistant 后）；思考内容（reasoning）单独存，
+//! 会话分文献会话（挂在某篇文献下）和工作台会话（不绑定文献）两种；消息成对写入
+//! （user 先、assistant 后），思考内容（reasoning）与工具调用（tool_calls）单独存，
 //! 与正文永不混存。上下文组装见 [`crate::llm::context`]。
 
 use rusqlite::Connection;
 use serde::Serialize;
+
+/// 一个会话。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatSessionRecord {
+    pub id: i64,
+    /// 文献会话挂的文献；工作台会话是 None。
+    pub paper_id: Option<i64>,
+    /// paper | workspace
+    pub kind: String,
+    pub title: String,
+    /// auto | pi | claude | direct（回答方式随会话保存）。
+    pub backend: String,
+    /// 外接 agent 的会话号（claude 的 `--resume`）；没用过是空串。
+    pub agent_session_id: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
 
 /// 一条已保存的消息。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessageRecord {
     pub id: i64,
-    pub paper_id: i64,
-    pub session_id: String,
+    pub session_id: i64,
+    /// 冗余的展示字段（工作台会话为 None）；归属以 session_id 为准。
+    pub paper_id: Option<i64>,
     /// user / assistant
     pub role: String,
     /// 正文（Markdown）。
     pub content: String,
     /// 思考过程；无则为空串。
     pub reasoning: String,
+    /// 工具调用记录（阶段 D 写入）；现在恒为空串。
+    pub tool_calls: String,
     pub created_at: String,
 }
 
-/// 历史消息（按时间升序），供组装对话上下文。
-pub fn list_messages(
+/// 会话的后端取值（与应用层的选择一致）。
+pub const SESSION_BACKENDS: [&str; 4] = ["auto", "pi", "claude", "direct"];
+
+/// 新建会话。文献会话要给 paper_id，工作台会话给 None。
+pub fn create_session(
     conn: &Connection,
-    paper_id: i64,
-    session_id: &str,
-) -> Result<Vec<ChatMessageRecord>, String> {
+    kind: &str,
+    paper_id: Option<i64>,
+    title: &str,
+) -> Result<ChatSessionRecord, String> {
+    if kind != "paper" && kind != "workspace" {
+        return Err(format!("未知的会话类型：{kind}"));
+    }
+    if kind == "paper" && paper_id.is_none() {
+        return Err("文献会话必须绑定一篇文献".to_string());
+    }
+    if kind == "workspace" && paper_id.is_some() {
+        return Err("工作台会话不绑定文献".to_string());
+    }
+    let title = title.trim();
+    let title = if title.is_empty() { "新会话" } else { title };
+    conn.execute(
+        "INSERT INTO chat_sessions(paper_id, kind, title) VALUES (?1, ?2, ?3)",
+        rusqlite::params![paper_id, kind, title],
+    )
+    .map_err(|e| format!("新建会话失败：{e}"))?;
+    fetch_session(conn, conn.last_insert_rowid())
+        .ok_or_else(|| "新建后读取失败".to_string())
+}
+
+/// 会话列表。给了文献：该文献的会话 + 工作台会话；没给：只有工作台会话。
+/// 按最近使用排在前面（updated_at 只有秒级精度，再按 id 排稳序）。
+pub fn list_sessions(
+    conn: &Connection,
+    paper_id: Option<i64>,
+) -> Result<Vec<ChatSessionRecord>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, paper_id, session_id, role, content, reasoning, created_at
-             FROM chat_messages
-             WHERE paper_id = ?1 AND session_id = ?2
-             ORDER BY id",
+            "SELECT id, paper_id, kind, title, backend, agent_session_id, created_at, updated_at
+             FROM chat_sessions
+             WHERE (?1 IS NULL AND kind = 'workspace')
+                OR (?1 IS NOT NULL AND (paper_id = ?1 OR kind = 'workspace'))
+             ORDER BY updated_at DESC, id DESC",
         )
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(rusqlite::params![paper_id, session_id], row_to_record)
+        .query_map(rusqlite::params![paper_id], row_to_session)
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
 
-/// 追加一条消息。
+pub fn get_session(conn: &Connection, id: i64) -> Option<ChatSessionRecord> {
+    fetch_session(conn, id)
+}
+
+/// 重命名会话。
+pub fn rename_session(conn: &Connection, id: i64, title: &str) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("会话名称不能为空".to_string());
+    }
+    let changed = conn
+        .execute(
+            "UPDATE chat_sessions SET title = ?1, updated_at = datetime('now') WHERE id = ?2",
+            rusqlite::params![title, id],
+        )
+        .map_err(|e| format!("重命名失败：{e}"))?;
+    if changed == 0 {
+        return Err(format!("会话不存在：id={id}"));
+    }
+    Ok(())
+}
+
+/// 删除会话（连同消息；压缩状态由调用方一并清掉）。
+pub fn delete_session(conn: &Connection, id: i64) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM chat_messages WHERE session_id = ?1",
+        [id],
+    )
+    .map_err(|e| format!("删除消息失败：{e}"))?;
+    let changed = conn
+        .execute("DELETE FROM chat_sessions WHERE id = ?1", [id])
+        .map_err(|e| format!("删除会话失败：{e}"))?;
+    if changed == 0 {
+        return Err(format!("会话不存在：id={id}"));
+    }
+    Ok(())
+}
+
+/// 会话的回答方式（随会话保存，选会话时读回）。
+pub fn set_session_backend(conn: &Connection, id: i64, backend: &str) -> Result<(), String> {
+    if !SESSION_BACKENDS.contains(&backend) {
+        return Err(format!("未知的回答方式：{backend}"));
+    }
+    let changed = conn
+        .execute(
+            "UPDATE chat_sessions SET backend = ?1 WHERE id = ?2",
+            rusqlite::params![backend, id],
+        )
+        .map_err(|e| format!("保存回答方式失败：{e}"))?;
+    if changed == 0 {
+        return Err(format!("会话不存在：id={id}"));
+    }
+    Ok(())
+}
+
+/// 记下外接 agent 的会话号（claude 的 `--resume` 用）。
+pub fn set_session_agent_session_id(
+    conn: &Connection,
+    id: i64,
+    agent_session_id: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE chat_sessions SET agent_session_id = ?1 WHERE id = ?2",
+        rusqlite::params![agent_session_id, id],
+    )
+    .map_err(|e| format!("保存 agent 会话号失败：{e}"))?;
+    Ok(())
+}
+
+/// 历史消息（按时间升序），供组装对话上下文。
+pub fn list_messages(conn: &Connection, session_id: i64) -> Result<Vec<ChatMessageRecord>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, created_at
+             FROM chat_messages
+             WHERE session_id = ?1
+             ORDER BY id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([session_id], row_to_record)
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
+/// 追加一条消息（会话的 updated_at 一并刷新）。
 pub fn append_message(
     conn: &Connection,
-    paper_id: i64,
-    session_id: &str,
+    session_id: i64,
     role: &str,
     content: &str,
     reasoning: &str,
 ) -> Result<ChatMessageRecord, String> {
     conn.execute(
         "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        rusqlite::params![paper_id, session_id, role, content, reasoning],
+         SELECT s.paper_id, s.id, ?2, ?3, ?4
+         FROM chat_sessions s WHERE s.id = ?1",
+        rusqlite::params![session_id, role, content, reasoning],
     )
     .map_err(|e| format!("保存消息失败：{e}"))?;
-    fetch_last(conn).ok_or_else(|| "保存后读取失败".to_string())
+    if conn.changes() == 0 {
+        return Err(format!("会话不存在：id={session_id}"));
+    }
+    let _ = conn.execute(
+        "UPDATE chat_sessions SET updated_at = datetime('now') WHERE id = ?1",
+        [session_id],
+    );
+    // INSERT…SELECT 不更新 last_insert_rowid：按会话里最大的一条取回。
+    conn.query_row(
+        "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, created_at
+         FROM chat_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
+        [session_id],
+        row_to_record,
+    )
+    .map_err(|e| format!("保存后读取失败：{e}"))
 }
 
-/// 清空会话（按文献 + session）。
-pub fn clear_messages(conn: &Connection, paper_id: i64, session_id: &str) -> Result<(), String> {
+/// 清空一个会话的消息（压缩状态由调用方一并清掉）。
+pub fn clear_messages(conn: &Connection, session_id: i64) -> Result<(), String> {
     conn.execute(
-        "DELETE FROM chat_messages WHERE paper_id = ?1 AND session_id = ?2",
-        rusqlite::params![paper_id, session_id],
+        "DELETE FROM chat_messages WHERE session_id = ?1",
+        [session_id],
     )
     .map_err(|e| format!("清空会话失败：{e}"))?;
     Ok(())
 }
 
-fn fetch_last(conn: &Connection) -> Option<ChatMessageRecord> {
+fn fetch_session(conn: &Connection, id: i64) -> Option<ChatSessionRecord> {
     conn.query_row(
-        "SELECT id, paper_id, session_id, role, content, reasoning, created_at
-         FROM chat_messages WHERE id = last_insert_rowid()",
-        [],
-        row_to_record,
+        "SELECT id, paper_id, kind, title, backend, agent_session_id, created_at, updated_at
+         FROM chat_sessions WHERE id = ?1",
+        [id],
+        row_to_session,
     )
     .ok()
+}
+
+fn row_to_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatSessionRecord> {
+    Ok(ChatSessionRecord {
+        id: row.get(0)?,
+        paper_id: row.get(1)?,
+        kind: row.get(2)?,
+        title: row.get(3)?,
+        backend: row.get(4)?,
+        agent_session_id: row.get(5)?,
+        created_at: row.get(6)?,
+        updated_at: row.get(7)?,
+    })
 }
 
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatMessageRecord> {
     Ok(ChatMessageRecord {
         id: row.get(0)?,
-        paper_id: row.get(1)?,
-        session_id: row.get(2)?,
+        session_id: row.get(1)?,
+        paper_id: row.get(2)?,
         role: row.get(3)?,
         content: row.get(4)?,
         reasoning: row.get(5)?,
-        created_at: row.get(6)?,
+        tool_calls: row.get(6)?,
+        created_at: row.get(7)?,
     })
 }
 
@@ -110,42 +277,93 @@ mod tests {
     }
 
     #[test]
+    fn sessions_crud_and_scoping() {
+        let (conn, _dir) = setup();
+        let paper = create_session(&conn, "paper", Some(1), "第一篇的会话").expect("create");
+        let workspace = create_session(&conn, "workspace", None, "").expect("create");
+        // 空标题用默认名。
+        assert_eq!(workspace.title, "新会话");
+        assert_eq!(paper.kind, "paper");
+        assert_eq!(paper.backend, "auto");
+
+        // 文献视角：该文献的会话 + 工作台会话；无文献视角：只有工作台会话。
+        let for_paper = list_sessions(&conn, Some(1)).expect("list");
+        assert_eq!(for_paper.len(), 2);
+        let workspace_only = list_sessions(&conn, None).expect("list");
+        assert_eq!(workspace_only.len(), 1);
+        assert_eq!(workspace_only[0].id, workspace.id);
+
+        // 最近用的排前面（秒级精度下靠 id 稳序）。
+        append_message(&conn, workspace.id, "user", "你好", "").expect("append");
+        assert_eq!(list_sessions(&conn, Some(1)).expect("list")[0].id, workspace.id);
+
+        rename_session(&conn, paper.id, "改名了").expect("rename");
+        assert_eq!(get_session(&conn, paper.id).expect("get").title, "改名了");
+        assert!(rename_session(&conn, paper.id, "  ").is_err());
+
+        set_session_backend(&conn, paper.id, "claude").expect("backend");
+        set_session_agent_session_id(&conn, paper.id, "abc-123").expect("agent id");
+        let reloaded = get_session(&conn, paper.id).expect("get");
+        assert_eq!((reloaded.backend.as_str(), reloaded.agent_session_id.as_str()), ("claude", "abc-123"));
+        assert!(set_session_backend(&conn, paper.id, "gpt").is_err());
+
+        // 类型约束。
+        assert!(create_session(&conn, "paper", None, "x").is_err());
+        assert!(create_session(&conn, "workspace", Some(1), "x").is_err());
+        assert!(create_session(&conn, "diary", None, "x").is_err());
+    }
+
+    #[test]
     fn messages_roundtrip_in_order_and_per_session() {
         let (conn, _dir) = setup();
-        append_message(&conn, 1, "default", "user", "你好", "").expect("append user");
-        append_message(&conn, 1, "default", "assistant", "pong", "想了一下").expect("append ai");
+        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
+        let b = create_session(&conn, "paper", Some(1), "b").expect("create");
+        append_message(&conn, a.id, "user", "你好", "").expect("append user");
+        append_message(&conn, a.id, "assistant", "pong", "想了一下").expect("append ai");
 
-        let history = list_messages(&conn, 1, "default").expect("list");
+        let history = list_messages(&conn, a.id).expect("list");
         assert_eq!(history.len(), 2);
         assert_eq!(history[0].role, "user");
         assert_eq!(history[0].content, "你好");
         assert_eq!(history[1].reasoning, "想了一下");
+        assert_eq!(history[1].tool_calls, "");
+        assert_eq!(history[1].paper_id, Some(1));
         // id 升序 = 时间顺序。
         assert!(history[0].id < history[1].id);
 
-        // 不同 session 互不干扰。
-        append_message(&conn, 1, "other", "user", "x", "").expect("append");
-        assert_eq!(list_messages(&conn, 1, "other").expect("list").len(), 1);
-        assert_eq!(list_messages(&conn, 1, "default").expect("list").len(), 2);
+        // 不同会话互不干扰。
+        append_message(&conn, b.id, "user", "x", "").expect("append");
+        assert_eq!(list_messages(&conn, b.id).expect("list").len(), 1);
+        assert_eq!(list_messages(&conn, a.id).expect("list").len(), 2);
 
-        // 不存在的文献没有消息（外键保证 paper 必须存在）。
-        assert!(
-            list_messages(&conn, 99, "default")
-                .expect("list")
-                .is_empty()
-        );
+        // 工作台会话：消息的 paper_id 是 NULL。
+        let workspace = create_session(&conn, "workspace", None, "w").expect("create");
+        append_message(&conn, workspace.id, "user", "跨文献的问题", "").expect("append");
+        let message = &list_messages(&conn, workspace.id).expect("list")[0];
+        assert_eq!(message.paper_id, None);
+
+        // 清空只清这个会话。
+        clear_messages(&conn, a.id).expect("clear");
+        assert!(list_messages(&conn, a.id).expect("list").is_empty());
+        assert_eq!(list_messages(&conn, b.id).expect("list").len(), 1);
+
+        // 不存在的会话写不进去。
+        assert!(append_message(&conn, 99, "user", "x", "").is_err());
     }
 
     #[test]
-    fn clear_removes_only_that_session() {
+    fn delete_session_removes_its_messages_only() {
         let (conn, _dir) = setup();
-        append_message(&conn, 1, "default", "user", "a", "").expect("append");
-        append_message(&conn, 1, "default", "assistant", "b", "").expect("append");
-        append_message(&conn, 1, "keep", "user", "c", "").expect("append");
+        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
+        let b = create_session(&conn, "paper", Some(1), "b").expect("create");
+        append_message(&conn, a.id, "user", "a1", "").expect("append");
+        append_message(&conn, b.id, "user", "b1", "").expect("append");
 
-        clear_messages(&conn, 1, "default").expect("clear");
-        assert!(list_messages(&conn, 1, "default").expect("list").is_empty());
-        assert_eq!(list_messages(&conn, 1, "keep").expect("list").len(), 1);
+        delete_session(&conn, a.id).expect("delete");
+        assert!(list_messages(&conn, a.id).expect("list").is_empty());
+        assert_eq!(list_messages(&conn, b.id).expect("list").len(), 1);
+        assert!(get_session(&conn, a.id).is_none());
+        assert!(delete_session(&conn, a.id).is_err());
     }
 
     #[test]
@@ -153,9 +371,22 @@ mod tests {
         let (conn, _dir) = setup();
         conn.execute_batch("PRAGMA foreign_keys = ON;")
             .expect("pragma");
-        append_message(&conn, 1, "default", "user", "a", "").expect("append");
+        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
+        append_message(&conn, a.id, "user", "a", "").expect("append");
+        let workspace = create_session(&conn, "workspace", None, "w").expect("create");
+        append_message(&conn, workspace.id, "user", "w", "").expect("append");
         conn.execute("DELETE FROM papers WHERE id = 1", [])
             .expect("delete");
-        assert!(list_messages(&conn, 1, "default").expect("list").is_empty());
+        // 会话与消息都跟着文献走（外键级联）；工作台会话不受影响。
+        assert!(get_session(&conn, a.id).is_none());
+        let orphans: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM chat_messages WHERE paper_id = 1 OR session_id = ?1",
+                [a.id],
+                |r| r.get(0),
+            )
+            .expect("count");
+        assert_eq!(orphans, 0);
+        assert_eq!(list_messages(&conn, workspace.id).expect("list").len(), 1);
     }
 }

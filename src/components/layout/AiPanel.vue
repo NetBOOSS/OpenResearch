@@ -1,17 +1,22 @@
 <script setup lang="ts">
 // 右栏：AI 助手。M4 起提供模型服务设置入口并显示当前使用中的模型；
-// M5 起里面是对话面板（会话与正在阅读的文献绑定）；
-// 二期 B7 起顶栏可以选「科研助手（内置）/ 直连模型」，并显示科研助手的状态。
+// M5 起里面是对话面板；二期 B7 起顶栏可以选「科研助手（内置）/ 直连模型」，并显示科研助手的状态；
+// 二期 C1 起顶部是会话列表（新建 / 重命名 / 删除，随打开的文献筛过），没有打开文献时是工作台会话。
 // open 为 false 时收起为一条窄竖栏，点击可再展开。
 import { computed, onMounted, ref, watch } from "vue";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
+import type { ChatSession } from "../../api/chat";
 import type { PaperRecord } from "../../api/library";
 import {
   chat,
+  bindContext,
   clearConversation,
-  openConversation,
+  createSession,
+  deleteSession,
   refreshBackendStatus,
+  renameSession,
+  selectSession,
   setBackend,
 } from "../../ai/store";
 import ChatPanel from "../ai/ChatPanel.vue";
@@ -21,7 +26,7 @@ import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 const props = defineProps<{
   /** AI 栏是否展开 */
   open: boolean;
-  /** 正在阅读的文献；null = 显示文献列表，没有可绑定的会话 */
+  /** 正在阅读的文献；null = 显示文献列表，AI 栏是工作台会话 */
   paper?: PaperRecord | null;
 }>();
 
@@ -101,19 +106,65 @@ async function revealSidecarLog() {
 /** 设置对话框开关 */
 const settingsOpen = ref(false);
 
-// ---------- 会话（T6.3） ----------
-/** 关掉文献时会话也跟着解绑；换文献由 ChatPanel 重新挂载时处理。 */
+// ---------- 会话（T6.3，二期 C） ----------
+/** 换文献、关掉文献都经这里重新绑定；面板收起再展开时上下文没变就沿用现有的会话。 */
 watch(
   () => currentPaper.value?.id ?? null,
   (paperId) => {
-    if (paperId === null) {
-      void openConversation(null);
-    }
+    bindContext(paperId);
   },
   { immediate: true },
 );
 
-/** 清空会话的二次确认。 */
+/** 会话列表的范围：开着文献时是「这篇文献的会话 + 工作台会话」，没开文献时只有工作台会话。 */
+const sessionScope = computed(() => (currentPaper.value === null ? "工作台" : "本篇文献 + 工作台"));
+
+/** 正在改名的会话与输入框里的新名字（一次只改一个）。 */
+const renaming = ref<number | null>(null);
+const renameDraft = ref("");
+
+/** 改名输入框一出现就拿到焦点、全选原名（已经拿着焦点时不动，别打断输入）。 */
+function focusRename(element: unknown) {
+  const input = element as HTMLInputElement | null;
+  if (input !== null && document.activeElement !== input) {
+    input.focus();
+    input.select();
+  }
+}
+
+function startRename(item: ChatSession) {
+  renaming.value = item.id;
+  renameDraft.value = item.title;
+}
+
+function cancelRename() {
+  renaming.value = null;
+}
+
+/** Enter 或失焦时提交；名字没改就什么都不发。 */
+async function commitRename(item: ChatSession) {
+  if (renaming.value !== item.id) {
+    return;
+  }
+  renaming.value = null;
+  if (renameDraft.value.trim() === item.title) {
+    return;
+  }
+  await renameSession(item.id, renameDraft.value);
+}
+
+/** 删除会话的二次确认。 */
+const deleteTarget = ref<ChatSession | null>(null);
+
+async function onDeleteConfirmed() {
+  const target = deleteTarget.value;
+  deleteTarget.value = null;
+  if (target !== null) {
+    await deleteSession(target.id);
+  }
+}
+
+/** 清空当前会话的二次确认。 */
 const clearConfirmOpen = ref(false);
 
 async function onClearConfirmed() {
@@ -133,11 +184,11 @@ async function onClearConfirmed() {
       <h2>AI 助手</h2>
       <div class="header-actions">
         <button
-          v-if="currentPaper !== null"
+          v-if="chat.session !== null && !chat.sending"
           type="button"
           class="pane-toggle clear-button"
           data-testid="chat-clear"
-          title="清空这篇文献的对话历史"
+          title="清空这个会话的对话历史"
           aria-label="清空会话"
           @click="clearConfirmOpen = true"
         >
@@ -166,6 +217,92 @@ async function onClearConfirmed() {
       </div>
     </header>
     <div class="pane-body ai-body">
+      <!-- 会话列表（二期 C）：开着文献时是这篇文献的会话 + 工作台会话；没开文献时只有工作台会话。 -->
+      <section class="session-block" data-testid="session-block">
+        <div class="session-header">
+          <span class="session-heading">会话</span>
+          <span class="session-scope" data-testid="session-scope">{{ sessionScope }}</span>
+          <button
+            type="button"
+            class="session-action session-new"
+            data-testid="session-new"
+            title="新建会话"
+            @click="createSession()"
+          >
+            + 新建
+          </button>
+        </div>
+        <ul v-if="chat.sessions.length > 0" class="session-list" data-testid="session-list">
+          <li
+            v-for="item in chat.sessions"
+            :key="item.id"
+            class="session-item"
+            :class="{ current: item.id === chat.session?.id }"
+            :data-session-id="item.id"
+            :data-kind="item.kind"
+          >
+            <input
+              v-if="renaming === item.id"
+              :ref="focusRename"
+              v-model="renameDraft"
+              class="session-rename"
+              data-testid="session-rename-input"
+              aria-label="会话名称"
+              @keydown.enter.prevent="commitRename(item)"
+              @keydown.esc.prevent="cancelRename"
+              @blur="commitRename(item)"
+            />
+            <template v-else>
+              <button
+                type="button"
+                class="session-select"
+                data-testid="session-select"
+                :aria-current="item.id === chat.session?.id ? 'true' : undefined"
+                :title="item.title"
+                @click="selectSession(item.id)"
+              >
+                <span class="session-name">{{ item.title }}</span>
+                <span v-if="item.kind === 'workspace'" class="session-tag">工作台</span>
+                <span
+                  v-if="item.id === chat.turnSessionId"
+                  class="session-running"
+                  data-testid="session-running"
+                >
+                  回答中…
+                </span>
+              </button>
+              <button
+                type="button"
+                class="session-action"
+                data-testid="session-rename"
+                title="重命名会话"
+                aria-label="重命名会话"
+                @click="startRename(item)"
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                class="session-action"
+                data-testid="session-delete"
+                title="删除会话"
+                aria-label="删除会话"
+                @click="deleteTarget = item"
+              >
+                ×
+              </button>
+            </template>
+          </li>
+        </ul>
+        <p v-else class="session-empty" data-testid="session-empty">
+          {{
+            currentPaper === null
+              ? "还没有工作台会话。直接提问，或点「新建」。"
+              : "这篇文献还没有会话。直接提问就会新建一个。"
+          }}
+        </p>
+      </section>
+
       <div class="model-status" data-testid="active-provider">
         <!-- 回答方式（设计 7.6）与科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到；
              这一轮压缩中、停止中时芯片先显示它。 -->
@@ -234,10 +371,8 @@ async function onClearConfirmed() {
         </template>
       </div>
 
-      <ChatPanel v-if="currentPaper !== null" :key="currentPaper.id" :paper-id="currentPaper.id" />
-      <p v-else class="placeholder-hint" data-testid="ai-panel-no-paper">
-        打开一篇文献后，可以就当前页提问；在 PDF 里划选文字，还能翻译、解释、提问。
-      </p>
+      <!-- 对话面板始终在：开着文献是文献会话，没开文献是工作台会话（绑定与切会话见上面的 watch）。 -->
+      <ChatPanel />
     </div>
   </aside>
 
@@ -268,11 +403,21 @@ async function onClearConfirmed() {
   <ConfirmDialog
     :open="clearConfirmOpen"
     title="清空会话"
-    message="将删除这篇文献的全部对话历史，不可恢复。"
+    :message="`将删除「${chat.session?.title ?? ''}」的全部对话历史，不可恢复。`"
     confirm-text="清空"
     danger
     @confirm="onClearConfirmed"
     @cancel="clearConfirmOpen = false"
+  />
+
+  <ConfirmDialog
+    :open="deleteTarget !== null"
+    title="删除会话"
+    :message="`将删除「${deleteTarget?.title ?? ''}」及其全部对话历史，不可恢复。`"
+    confirm-text="删除"
+    danger
+    @confirm="onDeleteConfirmed"
+    @cancel="deleteTarget = null"
   />
 </template>
 
@@ -324,6 +469,138 @@ async function onClearConfirmed() {
 .status-label {
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+
+/* 会话列表（二期 C） */
+.session-block {
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.session-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.session-heading {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.session-scope {
+  flex: 1 1 auto;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+/* 会话多了自己内部滚动，不挤占对话区 */
+.session-list {
+  max-height: 128px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+
+.session-item:hover,
+.session-item.current {
+  background-color: var(--color-surface-hover);
+}
+
+.session-item.current .session-name {
+  font-weight: 600;
+}
+
+.session-select {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-tag,
+.session-running {
+  flex: none;
+  font-size: 10px;
+}
+
+.session-tag {
+  padding: 0 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+}
+
+.session-running {
+  color: var(--color-accent);
+}
+
+.session-action {
+  flex: none;
+  padding: 2px 5px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.session-action:hover {
+  color: var(--color-text);
+}
+
+.session-new {
+  padding: 1px 7px;
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+}
+
+.session-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 2px 6px;
+  padding: 2px 4px;
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.session-empty {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* 回答方式的切换与科研助手状态（二期 B7） */

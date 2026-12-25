@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatOutcome, StreamEvent } from "../chat";
+import type { ChatOutcome, ChatSession, StreamEvent } from "../chat";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
@@ -20,120 +20,69 @@ function lastChannel(): { onmessage?: (message: StreamEvent) => void } {
 
 const outcome: ChatOutcome = { content: "完整回答", reasoning: "思考", finishReason: "stop" };
 
+const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
+  id,
+  paperId: 7,
+  kind: "paper",
+  title: "历史会话",
+  backend: "auto",
+  agentSessionId: "",
+  createdAt: "2026-12-25 10:00:00",
+  updatedAt: "2026-12-25 10:00:00",
+  ...overrides,
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.invoke.mockResolvedValue(outcome);
 });
 
-describe("chat API：历史与清空", () => {
-  it("按文献 id 读历史、清空会话", async () => {
+describe("chat API：会话", () => {
+  it("会话列表按上下文筛：给了文献传 paperId，没开文献传 null", async () => {
     const api = await import("../chat");
+    mocks.invoke.mockResolvedValue([session(1)]);
 
-    await expect(api.listChatMessages(7)).resolves.toEqual(outcome as never);
-    expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_messages", { paperId: 7 });
+    await expect(api.listChatSessions(7)).resolves.toEqual([session(1)]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_sessions", { paperId: 7 });
 
-    await api.clearChat(7);
-    expect(mocks.invoke).toHaveBeenLastCalledWith("clear_chat", { paperId: 7 });
+    await api.listChatSessions(null);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_sessions", { paperId: null });
   });
-});
 
-describe("chat API：发送与流式事件", () => {
-  it("输入按 Rust 端参数名传过去，fullText 为 null 时原样传 null", async () => {
+  it("新建会话：类型、文献、回答方式按 Rust 端参数名传过去", async () => {
     const api = await import("../chat");
 
-    await api.streamChat(
-      {
-        paperId: 7,
-        userContent: "这段什么意思",
-        pageNumber: 3,
-        pageText: "页文本",
-        fullText: null,
-        quickAnswer: false,
-      },
-      { onDelta: vi.fn(), onReasoning: vi.fn() },
-    );
-
-    const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(mocks.invoke.mock.calls[0]?.[0]).toBe("send_chat_message");
-    expect(args).toMatchObject({
-      paperId: 7,
-      userContent: "这段什么意思",
-      pageNumber: 3,
-      pageText: "页文本",
-      fullText: null,
-      quickAnswer: false,
+    await api.createChatSession({ kind: "workspace", paperId: null, backend: "direct" });
+    expect(mocks.invoke).toHaveBeenLastCalledWith("create_chat_session", {
+      kind: "workspace",
+      paperId: null,
+      backend: "direct",
     });
-    expect(args.onEvent).toHaveProperty("onmessage", expect.any(Function));
   });
 
-  it("「快速回答」开着时 quickAnswer 原样传给 Rust 端（T7.3）", async () => {
+  it("重命名、删除、改回答方式、读历史、清空都按会话 id 调命令", async () => {
     const api = await import("../chat");
 
-    await api.streamChat(
-      {
-        paperId: 7,
-        userContent: "问",
-        pageNumber: 1,
-        pageText: "",
-        fullText: null,
-        quickAnswer: true,
-      },
-      { onDelta: vi.fn(), onReasoning: vi.fn() },
-    );
+    await api.renameChatSession(3, "方法对比");
+    expect(mocks.invoke).toHaveBeenLastCalledWith("rename_chat_session", {
+      sessionId: 3,
+      title: "方法对比",
+    });
 
-    const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(args.quickAnswer).toBe(true);
-  });
+    await api.deleteChatSession(3);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("delete_chat_session", { sessionId: 3 });
 
-  it("正文增量进 onDelta，思考过程增量进 onReasoning，互不混入", async () => {
-    const api = await import("../chat");
-    const onDelta = vi.fn();
-    const onReasoning = vi.fn();
+    await api.setChatSessionBackend(3, "direct");
+    expect(mocks.invoke).toHaveBeenLastCalledWith("set_chat_session_backend", {
+      sessionId: 3,
+      backend: "direct",
+    });
 
-    const pending = api.streamChat(
-      {
-        paperId: 7,
-        userContent: "问",
-        pageNumber: 1,
-        pageText: "",
-        fullText: "全文",
-        quickAnswer: false,
-      },
-      { onDelta, onReasoning },
-    );
-    const channel = lastChannel();
-    channel.onmessage?.({ type: "reasoning", content: "先想" });
-    channel.onmessage?.({ type: "delta", content: "回答" });
-    channel.onmessage?.({ type: "delta", content: "的前半" });
-    channel.onmessage?.({ type: "reasoning", content: "一想" });
-    channel.onmessage?.({ type: "done", finishReason: "stop" });
+    await expect(api.listChatMessages(3)).resolves.toEqual(outcome as never);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_messages", { sessionId: 3 });
 
-    expect(onDelta).toHaveBeenCalledTimes(2);
-    expect(onDelta.mock.calls.map((call) => call[0])).toEqual(["回答", "的前半"]);
-    expect(onReasoning).toHaveBeenCalledTimes(2);
-    expect(onReasoning.mock.calls.map((call) => call[0])).toEqual(["先想", "一想"]);
-
-    await expect(pending).resolves.toEqual(outcome);
-  });
-
-  it("命令失败时原样 reject（错误对象由上层转成给用户看的文字）", async () => {
-    const api = await import("../chat");
-    const error = { kind: "notConfigured", message: "尚未启用任何模型服务。", status: null };
-    mocks.invoke.mockRejectedValue(error);
-
-    await expect(
-      api.streamChat(
-        {
-          paperId: 7,
-          userContent: "问",
-          pageNumber: 1,
-          pageText: "",
-          fullText: null,
-          quickAnswer: false,
-        },
-        { onDelta: vi.fn(), onReasoning: vi.fn() },
-      ),
-    ).rejects.toEqual(error);
+    await api.clearChat(3);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("clear_chat", { sessionId: 3 });
   });
 });
 

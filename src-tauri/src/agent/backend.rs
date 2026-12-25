@@ -267,7 +267,8 @@ impl AgentEvent {
 /// 会话标识由 `paper_id` 推出（一期一篇文献一个会话），不单独传。
 #[derive(Debug, Clone)]
 pub struct TurnInput {
-    pub paper_id: i64,
+    /// 会话（chat_sessions.id）；文献上下文从会话里取，工作台会话没有文献。
+    pub session_id: i64,
     pub user_content: String,
     pub page_number: i64,
     pub page_text: String,

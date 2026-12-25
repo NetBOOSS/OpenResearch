@@ -4,7 +4,7 @@ import AiPanel from "../AiPanel.vue";
 import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
 import type { AgentBackendStatus } from "../../../api/agent";
 import type { ModelProvider } from "../../../api/providers";
-import type { ChatMessageRecord } from "../../../api/chat";
+import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
 import type { PaperRecord } from "../../../api/library";
 import { chat, openConversation } from "../../../ai/store";
 
@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   setActiveModelProvider: vi.fn(),
   deleteModelProvider: vi.fn(),
   defaultProviderBaseUrl: vi.fn(),
+  listChatSessions: vi.fn(),
+  createChatSession: vi.fn(),
+  renameChatSession: vi.fn(),
+  deleteChatSession: vi.fn(),
+  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -73,7 +78,12 @@ beforeEach(async () => {
   mocks.defaultProviderBaseUrl.mockResolvedValue("https://api.deepseek.com");
   mocks.clearChat.mockResolvedValue(undefined);
   mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
-  // 会话状态是全局单例：每个用例从「没有打开文献、默认科研助手」开始。
+  mocks.listChatSessions.mockResolvedValue([]);
+  mocks.listChatMessages.mockResolvedValue([]);
+  mocks.renameChatSession.mockResolvedValue(undefined);
+  mocks.deleteChatSession.mockResolvedValue(undefined);
+  mocks.setChatSessionBackend.mockResolvedValue(undefined);
+  // 会话状态是全局单例：每个用例从「没有打开文献、没有会话、默认科研助手」开始。
   chat.backend = "auto";
   chat.turnStatus = null;
   chat.degradedNotice = "";
@@ -223,27 +233,42 @@ describe("AiPanel 模型状态与设置入口", () => {
   });
 });
 
-describe("AiPanel 会话（T6.3）", () => {
+describe("AiPanel 会话列表（二期 C）", () => {
   const history = (): ChatMessageRecord[] => [
     {
       id: 1,
+      sessionId: 1,
       paperId: 7,
-      sessionId: "default",
       role: "user",
       content: "这篇文章的贡献是什么？",
       reasoning: "",
+      toolCalls: "",
       createdAt: "2026-12-25 10:00:00",
     },
     {
       id: 2,
+      sessionId: 1,
       paperId: 7,
-      sessionId: "default",
       role: "assistant",
       content: "贡献有三点。",
       reasoning: "",
+      toolCalls: "",
       createdAt: "2026-12-25 10:00:05",
     },
   ];
+
+  /** 文献 7 的一个文献会话。 */
+  const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
+    id,
+    paperId: 7,
+    kind: "paper",
+    title: `会话${id}`,
+    backend: "auto",
+    agentSessionId: "",
+    createdAt: "2026-12-25 10:00:00",
+    updatedAt: "2026-12-25 10:00:00",
+    ...overrides,
+  });
 
   const paper = (id: number): PaperRecord => ({
     id,
@@ -260,50 +285,170 @@ describe("AiPanel 会话（T6.3）", () => {
     createdAt: "",
   });
 
-  async function mountWithPaper(id = 7) {
-    mocks.listChatMessages.mockResolvedValue(history());
+  const items = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
+    wrapper.findAll('[data-testid="session-list"] > li');
+
+  /** 列表里各项的会话名（不含后面的重命名 / 删除按钮）。 */
+  const names = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
+    items(wrapper).map((item) => item.find(".session-name").text());
+
+  async function mountWithPaper(id = 7, sessions: ChatSession[] = [session(1)]) {
+    mocks.listChatSessions.mockResolvedValue(sessions);
+    // 只有最近用过的那个会话（第一次读）有历史。
+    mocks.listChatMessages.mockResolvedValue([]);
+    mocks.listChatMessages.mockResolvedValueOnce(history());
     const wrapper = mount(AiPanel, { props: { open: true, paper: paper(id) } });
     await flushPromises();
     return wrapper;
   }
 
-  it("打开文献后显示对话面板并读出这篇文献的历史", async () => {
-    const wrapper = await mountWithPaper(7);
+  it("打开文献后：列出这篇文献的会话，打开最近用过的那个并读出它的历史", async () => {
+    const wrapper = await mountWithPaper(7, [session(1), session(2)]);
 
-    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(false);
-    expect(mocks.listChatMessages).toHaveBeenCalledWith(7);
+    expect(mocks.listChatSessions).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("本篇文献 + 工作台");
+    expect(names(wrapper)).toEqual(["会话1", "会话2"]);
+    expect(mocks.listChatMessages).toHaveBeenCalledWith(1);
+    expect(
+      items(wrapper)[0]?.find('[data-testid="session-select"]').attributes("aria-current"),
+    ).toBe("true");
     expect(wrapper.find('[data-testid="chat-message-user"]').text()).toContain(
       "这篇文章的贡献是什么？",
     );
     expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(true);
   });
 
-  it("换一篇文献，会话跟着换", async () => {
-    const wrapper = await mountWithPaper(7);
-    mocks.listChatMessages.mockResolvedValue([]);
-    await wrapper.setProps({ paper: paper(8) });
-    await flushPromises();
+  it("点一项切过去；工作台会话带「工作台」标；正在回答的会话标「回答中…」", async () => {
+    const workspace = session(3, { kind: "workspace", paperId: null, title: "跨文献的想法" });
+    const wrapper = await mountWithPaper(7, [session(1), session(2), workspace]);
+    expect(items(wrapper)[2]?.find(".session-tag").text()).toBe("工作台");
+    expect(items(wrapper)[0]?.find(".session-tag").exists()).toBe(false);
 
-    expect(mocks.listChatMessages).toHaveBeenLastCalledWith(8);
+    await items(wrapper)[1]?.find('[data-testid="session-select"]').trigger("click");
+    await flushPromises();
+    expect(mocks.listChatMessages).toHaveBeenLastCalledWith(2);
+    expect(chat.session?.id).toBe(2);
+    expect(
+      items(wrapper)[1]?.find('[data-testid="session-select"]').attributes("aria-current"),
+    ).toBe("true");
     expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
-    expect(chat.paperId).toBe(8);
+
+    // 那一轮属于会话 2：标在会话 2 上，别的会话不标。
+    chat.turnSessionId = 2;
+    await flushPromises();
+    expect(items(wrapper)[1]?.find('[data-testid="session-running"]').text()).toBe("回答中…");
+    expect(wrapper.findAll('[data-testid="session-running"]')).toHaveLength(1);
   });
 
-  it("关掉文献后会话解绑，回到「先打开一篇」的提示", async () => {
-    const wrapper = await mountWithPaper(7);
+  it("换一篇文献，列表跟着换；关掉文献后是工作台会话（只列工作台会话）", async () => {
+    const wrapper = await mountWithPaper(7, [session(1)]);
+    mocks.listChatSessions.mockResolvedValue([session(5, { paperId: 8 })]);
+    await wrapper.setProps({ paper: paper(8) });
+    await flushPromises();
+    expect(mocks.listChatSessions).toHaveBeenLastCalledWith(8);
+    expect(names(wrapper)).toEqual(["会话5"]);
+    expect(chat.paperId).toBe(8);
+
+    mocks.listChatSessions.mockResolvedValue([]);
     await wrapper.setProps({ paper: null });
     await flushPromises();
-
-    expect(chat.paperId).toBeNull();
-    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(true);
+    expect(mocks.listChatSessions).toHaveBeenLastCalledWith(null);
+    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("工作台");
+    expect(wrapper.find('[data-testid="session-empty"]').text()).toContain("工作台会话");
+    // 工作台会话不绑定文献，对话面板照常在；还没有会话，所以没有「清空」。
+    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(false);
   });
 
-  it("点「清空」先弹确认；确认后清空这篇文献的会话，取消则什么都不动", async () => {
+  it("还没有会话时提示可以直接提问；点「新建」建一个并切过去（开着文献是文献会话）", async () => {
+    mocks.createChatSession.mockResolvedValue(session(9, { title: "新会话" }));
+    const wrapper = await mountWithPaper(7, []);
+    expect(wrapper.find('[data-testid="session-empty"]').text()).toContain("直接提问");
+    expect(wrapper.find('[data-testid="chat-empty"]').text()).toContain("就这篇文献提问");
+
+    await wrapper.find('[data-testid="session-new"]').trigger("click");
+    await flushPromises();
+    expect(mocks.createChatSession).toHaveBeenCalledWith({
+      kind: "paper",
+      paperId: 7,
+      backend: "auto",
+    });
+    expect(names(wrapper)).toEqual(["新会话"]);
+    expect(chat.session?.id).toBe(9);
+    expect(wrapper.find('[data-testid="session-empty"]').exists()).toBe(false);
+  });
+
+  it("没开文献时点「新建」建的是工作台会话", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.createChatSession.mockResolvedValue(
+      session(11, { kind: "workspace", paperId: null, title: "新会话" }),
+    );
+    const wrapper = await mountPanel();
+    expect(wrapper.find('[data-testid="session-empty"]').text()).toContain("还没有工作台会话");
+
+    await wrapper.find('[data-testid="session-new"]').trigger("click");
+    await flushPromises();
+    expect(mocks.createChatSession).toHaveBeenCalledWith({
+      kind: "workspace",
+      paperId: null,
+      backend: "auto",
+    });
+    expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("工作台");
+  });
+
+  it("重命名：点✎ 出现输入框（带着原名），Enter 提交；名字没变不发；Esc 取消", async () => {
+    const wrapper = await mountWithPaper(7, [session(1)]);
+    await wrapper.find('[data-testid="session-rename"]').trigger("click");
+    const input = wrapper.find('[data-testid="session-rename-input"]');
+    expect((input.element as HTMLInputElement).value).toBe("会话1");
+
+    await input.setValue("方法对比");
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(mocks.renameChatSession).toHaveBeenCalledWith(1, "方法对比");
+    expect(names(wrapper)).toEqual(["方法对比"]);
+    expect(wrapper.find('[data-testid="session-rename-input"]').exists()).toBe(false);
+
+    // 名字没改：不发。
+    await wrapper.find('[data-testid="session-rename"]').trigger("click");
+    await wrapper.find('[data-testid="session-rename-input"]').trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(mocks.renameChatSession).toHaveBeenCalledTimes(1);
+
+    // Esc 放弃修改。
+    await wrapper.find('[data-testid="session-rename"]').trigger("click");
+    await wrapper.find('[data-testid="session-rename-input"]').setValue("随手指的");
+    await wrapper
+      .find('[data-testid="session-rename-input"]')
+      .trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="session-rename-input"]').exists()).toBe(false);
+    expect(mocks.renameChatSession).toHaveBeenCalledTimes(1);
+    expect(names(wrapper)).toEqual(["方法对比"]);
+  });
+
+  it("删除：先弹确认（带会话名）；确认后从列表拿掉并换到剩下的会话，取消则什么都不动", async () => {
+    const wrapper = await mountWithPaper(7, [session(1), session(2)]);
+    await wrapper.find('[data-testid="session-delete"]').trigger("click");
+    expect(wrapper.find('[data-testid="confirm-dialog"]').text()).toContain("会话1");
+
+    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
+    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false);
+    expect(mocks.deleteChatSession).not.toHaveBeenCalled();
+    expect(items(wrapper)).toHaveLength(2);
+
+    await wrapper.find('[data-testid="session-delete"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
+    await flushPromises();
+    expect(mocks.deleteChatSession).toHaveBeenCalledWith(1);
+    expect(names(wrapper)).toEqual(["会话2"]);
+    expect(chat.session?.id).toBe(2);
+  });
+
+  it("点「清空」先弹确认；确认后清空当前会话，取消则什么都不动", async () => {
     mocks.clearChat.mockResolvedValue(undefined);
-    const wrapper = await mountWithPaper(7);
+    const wrapper = await mountWithPaper(7, [session(1)]);
 
     await wrapper.find('[data-testid="chat-clear"]').trigger("click");
     expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(true);
@@ -316,18 +461,26 @@ describe("AiPanel 会话（T6.3）", () => {
     await wrapper.find('[data-testid="chat-clear"]').trigger("click");
     await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
     await flushPromises();
-    expect(mocks.clearChat).toHaveBeenCalledWith(7);
+    expect(mocks.clearChat).toHaveBeenCalledWith(1);
     expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="chat-empty"]').exists()).toBe(true);
   });
 
   it("清空失败时在对话区显示原因", async () => {
     mocks.clearChat.mockRejectedValue("数据库正忙");
-    const wrapper = await mountWithPaper(7);
+    const wrapper = await mountWithPaper(7, [session(1)]);
     await wrapper.find('[data-testid="chat-clear"]').trigger("click");
     await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
     await flushPromises();
 
     expect(wrapper.find('[data-testid="chat-error"]').text()).toContain("清空失败：数据库正忙");
+  });
+
+  it("回答进行中不显示「清空」", async () => {
+    const wrapper = await mountWithPaper(7, [session(1)]);
+    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(true);
+    chat.sending = true;
+    await flushPromises();
+    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(false);
   });
 });

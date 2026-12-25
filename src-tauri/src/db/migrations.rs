@@ -12,6 +12,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (5, include_str!("migrations/0005_p2_precompute.sql")),
     (6, include_str!("migrations/0006_p2_fts.sql")),
     (7, include_str!("migrations/0007_agent_state.sql")),
+    (8, include_str!("migrations/0008_agent_sessions.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -222,5 +223,157 @@ mod tests {
             .expect("count");
         assert_eq!(versions, MIGRATIONS.len() as i64);
         assert_eq!(crate::search::search(&conn, "文本检索", 10).expect("search").len(), 1);
+    }
+
+    /// C1 的验收口径：带着一期数据的 0007 库升级到 0008。一期的 default 历史按文献
+    /// 回填成「历史会话」，pi 的压缩状态键跟着换；重放一遍什么都不变。
+    #[test]
+    fn upgrading_a_populated_v7_database_backfills_history_sessions() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+
+        // 老库：建到 0007，两篇文献各有一段 default 历史，其中一篇有压缩状态。
+        // 外键先关着，好种一条文献已不在的孤儿消息（id=4）：升级时应当清掉而不是卡住。
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        // 0006 的回填与触发器要用 fts_bigram：手动应用老迁移前先注册。
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        for &(version, sql) in MIGRATIONS.iter().take(6) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
+                .expect("record version");
+        }
+        conn.execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '第一篇', 'papers/a.pdf', 'h1', 1), (2, '第二篇', 'papers/b.pdf', 'h2', 1);
+             INSERT INTO chat_messages(id, paper_id, session_id, role, content, reasoning)
+                 VALUES (1, 1, 'default', 'user', '问题一', ''),
+                        (2, 1, 'default', 'assistant', '回答一', '思考'),
+                        (3, 2, 'default', 'user', '问题二', ''),
+                        (4, 99, 'default', 'user', '孤儿', '');
+             INSERT INTO agent_session_state(session_id, summary, covered_count, baseline_tokens, baseline_message_count)
+                 VALUES ('paper-1', '已有摘要', 2, 3000, 2);",
+        )
+        .expect("seed v7 data");
+        // 与应用的 db::open 一致：迁移在外键约束开着的情况下执行。
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 每篇有历史的文献一个「历史会话」；没历史的文献不建。
+        let sessions: Vec<(i64, Option<i64>, String, String)> = conn
+            .prepare("SELECT id, paper_id, kind, title FROM chat_sessions ORDER BY id")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(sessions.len(), 2, "只有两篇有历史的文献建会话");
+        assert!(sessions.iter().all(|s| s.2 == "paper" && s.3 == "历史会话"));
+        let session_of = |paper_id: i64| {
+            sessions
+                .iter()
+                .find(|s| s.1 == Some(paper_id))
+                .expect("paper session")
+                .0
+        };
+        let (paper1_session, paper2_session) = (session_of(1), session_of(2));
+
+        // 消息挪进了各自的会话，default 不复存在；行号原样，孤儿消息随搬表清掉。
+        let message_ids: Vec<(i64, i64)> = conn
+            .prepare("SELECT id, session_id FROM chat_messages ORDER BY id")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(message_ids, vec![(1, paper1_session), (2, paper1_session), (3, paper2_session)]);
+
+        // 压缩状态键从 paper-1 换成了会话 id，摘要还在（续接用）。
+        let state: (String, i64) = conn
+            .query_row(
+                "SELECT summary, baseline_tokens FROM agent_session_state WHERE session_id = ?1",
+                [paper1_session.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("state moved");
+        assert_eq!(state, ("已有摘要".to_string(), 3000));
+
+        // 重放（把 0008 的 SQL 原样再跑两遍）：不报错、不多建会话、不丢消息、键不串位。
+        let v8 = MIGRATIONS.iter().find(|m| m.0 == 8).expect("0008 registered").1;
+        conn.execute_batch(v8).expect("replay");
+        conn.execute_batch(v8).expect("replay twice");
+        let sessions_after: i64 = conn
+            .query_row("SELECT COUNT(*) FROM chat_sessions", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(sessions_after, 2);
+        let after: Vec<(i64, i64)> = conn
+            .prepare("SELECT id, session_id FROM chat_messages ORDER BY id")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(after, message_ids);
+        let states: Vec<String> = conn
+            .prepare("SELECT session_id FROM agent_session_state")
+            .expect("prepare")
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(states, vec![paper1_session.to_string()]);
+    }
+
+    /// 空库直接建到 0008：chat_messages 的 paper_id 可空（工作台会话）、tool_calls 列在。
+    #[test]
+    fn fresh_database_has_session_columns() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        run_migrations(&conn).expect("run");
+
+        let columns: Vec<String> = conn
+            .prepare("PRAGMA table_info(chat_messages)")
+            .expect("prepare")
+            .query_map([], |row| row.get::<_, String>(1))
+            .expect("query")
+            .map(|r| r.expect("row"))
+            .collect();
+        assert!(columns.iter().any(|c| c == "tool_calls"));
+        let notnull: i64 = conn
+            .query_row(
+                "SELECT [notnull] FROM pragma_table_info('chat_messages') WHERE name = 'paper_id'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("pragma");
+        assert_eq!(notnull, 0, "paper_id 应可空（工作台会话）");
+
+        // 工作台会话可以写消息（paper_id 为 NULL 不违反外键）。
+        conn.execute_batch(
+            "INSERT INTO chat_sessions(paper_id, kind, title) VALUES (NULL, 'workspace', '工作台');
+             INSERT INTO chat_messages(paper_id, session_id, role, content)
+             SELECT s.paper_id, s.id, 'user', '你好'
+             FROM chat_sessions s WHERE s.kind = 'workspace';",
+        )
+        .expect("workspace insert");
+
+        // 消息同时挂文献和会话两张表的外键（删文献、删会话都会级联清掉消息）。
+        let foreign_tables: Vec<String> = conn
+            .prepare("PRAGMA foreign_key_list(chat_messages)")
+            .expect("prepare")
+            .query_map([], |row| row.get(2))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert!(foreign_tables.contains(&"papers".to_string()), "{foreign_tables:?}");
+        assert!(foreign_tables.contains(&"chat_sessions".to_string()), "{foreign_tables:?}");
     }
 }

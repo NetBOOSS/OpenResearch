@@ -37,10 +37,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-/// 会话 id 与应用里一致（一期：一篇文献一个会话）。
-const SESSION: &str = "default";
-
-/// 验收铺垫用的一条对话历史（`debug_seed_chat`）。
+/// 验收铺垫用的一段对话历史（`debug_seed_chat`）。
 #[derive(serde::Deserialize)]
 struct SeedMessage {
     role: String,
@@ -256,17 +253,7 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
         .find_map(|name| channel_of(&arg(name)));
 
     let outcome = match cmd {
-        // ---------- M5：流式 / 耗时的命令本体 ----------
-        "send_chat_message" => settle(run(commands::run_send_chat_message(
-            app,
-            num("paperId"),
-            text("userContent"),
-            num("pageNumber"),
-            text("pageText"),
-            arg("fullText").as_str().map(str::to_string),
-            arg("quickAnswer").as_bool().unwrap_or(false),
-            |event| reply.event(&event),
-        ))),
+        // ---------- M5/B7/C1：流式 / 耗时的命令本体 ----------
         "agent_send" => stream_turn(app, args, reply),
         "agent_cancel" => Ok(Delivered::Value(json!(app.agent.cancel_current()))),
         "agent_backend_status" => Ok(Delivered::Value(
@@ -337,8 +324,8 @@ fn stream_turn(
     let arg = |name: &str| args.get(name).cloned().unwrap_or(Value::Null);
     let text = |name: &str| arg(name).as_str().unwrap_or_default().to_string();
     // 先把参数取成自有值：任务要 'static，不能借着这一帧的 args。
-    let (paper_id, user_content, page_number, page_text, full_text, quick_answer, backend) = (
-        arg("paperId").as_i64().unwrap_or_default(),
+    let (session_id, user_content, page_number, page_text, full_text, quick_answer, backend) = (
+        arg("sessionId").as_i64().unwrap_or_default(),
         text("userContent"),
         arg("pageNumber").as_i64().unwrap_or_default(),
         text("pageText"),
@@ -352,7 +339,7 @@ fn stream_turn(
     let task = tauri::async_runtime::spawn(async move {
         commands::run_agent_send(
             &app,
-            paper_id,
+            session_id,
             user_content,
             page_number,
             page_text,
@@ -475,20 +462,47 @@ fn sync_command(
             json_of(collection::delete_collection(conn, num("id"), &root))
         }
         "list_collections" => json_of(collection::list_collections(conn)),
-        "list_chat_messages" => json_of(chat::list_messages(conn, num("paperId"), SESSION)),
+        // ---------- C1：会话（逐条照 commands.rs 的本体） ----------
+        "list_chat_sessions" => {
+            json_of(chat::list_sessions(conn, arg("paperId").as_i64()))
+        }
+        "create_chat_session" => {
+            let kind = text("kind");
+            let session = chat::create_session(conn, &kind, arg("paperId").as_i64(), &text("title"));
+            let session = session.and_then(|session| match text("backend") {
+                backend if backend.is_empty() => Ok(session),
+                backend => {
+                    chat::set_session_backend(conn, session.id, &backend)?;
+                    chat::get_session(conn, session.id).ok_or_else(|| "新建后读取失败".to_string())
+                }
+            });
+            json_of(session)
+        }
+        "rename_chat_session" => {
+            json_of(chat::rename_session(conn, num("sessionId"), &text("title")))
+        }
+        "delete_chat_session" => {
+            let session_id = num("sessionId");
+            agent::store::clear_compaction(conn, &agent::session_ref(session_id));
+            json_of(chat::delete_session(conn, session_id))
+        }
+        "set_chat_session_backend" => {
+            json_of(chat::set_session_backend(conn, num("sessionId"), &text("backend")))
+        }
+        "list_chat_messages" => json_of(chat::list_messages(conn, num("sessionId"))),
         // 与 `commands::clear_chat` 一致：压缩状态一并清掉（B4）。
         "clear_chat" => {
-            let paper_id = num("paperId");
-            chat::clear_messages(conn, paper_id, SESSION)
+            let session_id = num("sessionId");
+            chat::clear_messages(conn, session_id)
                 .map_err(reason)
                 .map(|_| {
-                    agent::store::clear_compaction(conn, &agent::session_ref(paper_id));
+                    agent::store::clear_compaction(conn, &agent::session_ref(session_id));
                 })
                 .map(|_| Value::Null)
         }
         // ---------- 验收铺垫（二期 B8）：种一篇文献、种一段对话历史、看压缩状态 ----------
-        // 只在这个联调桥里有。写库必须走应用自己的连接：chat_messages 的 FTS 触发器用到
-        // 应用注册的分词函数，用 sqlite3 命令行插不进去。
+        // 只在这个联调桥里有。写库必须走应用自己的连接：FTS 触发器用到应用注册的分词函数，
+        // 用 sqlite3 命令行插不进去。
         "debug_seed_paper" => conn
             .execute(
                 "INSERT OR IGNORE INTO papers(id, title, file_path, file_hash, file_size, authors, year, journal)
@@ -498,24 +512,21 @@ fn sync_command(
             )
             .map_err(reason)
             .map(|_| Value::Null),
+        // 新建一个会话（给了 paperId 是文献会话，没给是工作台会话）并种入消息，返回这个会话。
         "debug_seed_chat" => {
+            let paper_id = arg("paperId").as_i64();
+            let kind = if paper_id.is_some() { "paper" } else { "workspace" };
+            let session = chat::create_session(conn, kind, paper_id, &text("title")).map_err(reason)?;
             let messages =
                 serde_json::from_value::<Vec<SeedMessage>>(arg("messages")).map_err(reason)?;
             for message in &messages {
-                chat::append_message(
-                    conn,
-                    num("paperId"),
-                    SESSION,
-                    &message.role,
-                    &message.content,
-                    "",
-                )
-                .map_err(reason)?;
+                chat::append_message(conn, session.id, &message.role, &message.content, "")
+                    .map_err(reason)?;
             }
-            Ok(Value::Number(messages.len().into()))
+            Ok(serde_json::to_value(session).unwrap_or(Value::Null))
         }
         "debug_agent_state" => {
-            let state = agent::store::load_compaction(conn, &agent::session_ref(num("paperId")));
+            let state = agent::store::load_compaction(conn, &agent::session_ref(num("sessionId")));
             Ok(serde_json::to_value(state).unwrap_or(Value::Null))
         }
         "get_paper_translation" => json_of(translate::list_segments(conn, num("paperId"))),

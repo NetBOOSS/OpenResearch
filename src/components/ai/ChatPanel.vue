@@ -1,32 +1,35 @@
 <script setup lang="ts">
 /**
- * 右栏对话面板（T6.3，二期 B7）：消息列表 + 输入区。
- * 会话与文献绑定（历史、清空见 src/ai/store.ts）；上下文是文献元数据 + 当前页，
- * 「补充全文」让下一条消息额外带上全文节选。
+ * 右栏对话面板（T6.3，二期 B7、C1）：消息列表 + 输入区，显示 `src/ai/store.ts` 里正在看的会话。
+ * 绑定到哪个上下文（打开的文献 / 工作台）、切会话、读历史都由 AiPanel 经 store 处理，这里只管
+ * 当前会话的呈现。上下文是文献元数据 + 当前页，「补充全文」让下一条消息额外带上全文节选。
  * 回答过程中发送按钮变成「停止」（已输出的文本保留）；这一轮如果从科研助手降级到了
  * 直连模型，面板里给出原因。
  * 「快速回答」（T7.3）是输入区的一个开关：开着时对话请求让模型不先思考。
  * 这两个开关都只有直连模型做得到，开着的那一条会走直连。
+ * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
  */
-import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { chat, openConversation, send, stop, toggleQuickAnswer } from "../../ai/store";
+import { computed, nextTick, ref, watch } from "vue";
+import { chat, send, stop, toggleQuickAnswer } from "../../ai/store";
 import MessageBubble from "./MessageBubble.vue";
-
-const props = defineProps<{
-  /** 会话绑定的文献 */
-  paperId: number;
-}>();
-
-onMounted(() => {
-  // 面板收起再展开会重新挂载：还是同一篇文献就接着用，别打断正在生成的回答。
-  if (chat.paperId !== props.paperId) {
-    void openConversation(props.paperId);
-  }
-});
 
 // ---------- 发送 ----------
 const inputEl = ref<HTMLTextAreaElement | null>(null);
-const canSend = computed(() => !chat.sending && chat.draft.trim() !== "");
+const canSend = computed(
+  () =>
+    !chat.sending &&
+    chat.turnSessionId === null &&
+    !chat.loadingHistory &&
+    chat.draft.trim() !== "",
+);
+
+/** 正在看的是不是工作台会话（不绑定文献）；还没有会话时看上下文有没有开文献。 */
+const workspace = computed(() =>
+  chat.session === null ? chat.paperId === null : chat.session.kind === "workspace",
+);
+
+/** 另一个会话正有一轮在回答：这里要等它结束（全应用单轮）。 */
+const turnElsewhere = computed(() => chat.turnSessionId !== null && !chat.sending);
 
 function submit() {
   if (!canSend.value) {
@@ -115,14 +118,28 @@ watch(
     <p v-if="chat.degradedNotice !== ''" class="chat-notice" data-testid="chat-degraded">
       {{ chat.degradedNotice }}
     </p>
+    <p v-if="turnElsewhere" class="chat-notice" data-testid="chat-turn-elsewhere">
+      另一个会话还在回答，结束或停止之后才能在这里发送。
+      <button type="button" class="notice-stop" data-testid="chat-stop-elsewhere" @click="stop">
+        停止那一轮
+      </button>
+    </p>
 
     <div ref="scrollEl" class="chat-scroll" data-testid="chat-scroll" @scroll="onScroll">
       <p v-if="chat.loadingHistory" class="chat-hint" data-testid="chat-loading">
         正在读取对话历史…
       </p>
       <div v-else-if="chat.messages.length === 0" class="chat-hint" data-testid="chat-empty">
-        <p>可以直接就这篇文献提问，回答会参考你当前所在的页。</p>
-        <p>在 PDF 里划选文字后点「解释」或「提问」，会把选中内容带到这里。</p>
+        <template v-if="workspace">
+          <p>这是工作台会话：不绑定某一篇文献，可以做跨文献综合、梳理写作思路。</p>
+          <p data-testid="chat-empty-workspace">
+            直接提问就会新建一个工作台会话；开着文献时也能在这里继续它。
+          </p>
+        </template>
+        <template v-else>
+          <p>可以直接就这篇文献提问，回答会参考你当前所在的页。</p>
+          <p>在 PDF 里划选文字后点「解释」或「提问」，会把选中内容带到这里。</p>
+        </template>
       </div>
       <MessageBubble v-for="(message, index) in chat.messages" :key="index" :message="message" />
     </div>
@@ -134,7 +151,11 @@ watch(
         class="chat-input"
         rows="2"
         data-testid="chat-input"
-        placeholder="就这篇文献提问…（Enter 发送，Shift+Enter 换行）"
+        :placeholder="
+          workspace
+            ? '在工作台提问…（Enter 发送，Shift+Enter 换行）'
+            : '就这篇文献提问…（Enter 发送，Shift+Enter 换行）'
+        "
         @keydown="onKeydown"
         @input="autoGrow"
       ></textarea>
@@ -240,6 +261,23 @@ watch(
 /* 回答中的「停止」：占着发送按钮的位置 */
 .stop-button {
   min-width: 52px;
+}
+
+/* 「另一个会话还在回答」提示里的停止按钮 */
+.notice-stop {
+  margin-left: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.notice-stop:hover {
+  background-color: var(--color-surface-hover);
 }
 
 .chat-scroll {

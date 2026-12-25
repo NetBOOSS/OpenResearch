@@ -1,5 +1,5 @@
 /**
- * AI 功能的跨组件状态（T6.1–T6.3，二期 B7）：右栏对话、划选翻译浮层，以及阅读器登记进来的
+ * AI 功能的跨组件状态（T6.1–T6.3，二期 B7、C1）：右栏对话、划选翻译浮层，以及阅读器登记进来的
  * 「当前页 / 取文本」能力。
  *
  * PdfReader 和 AiPanel 是布局上的兄弟组件，互相拿不到引用，经由这里通信：
@@ -7,12 +7,25 @@
  *
  * 对话从二期 B 起走 Agent 后端（`src/api/agent.ts`）：默认是内置的科研助手（pi），它没能回答的
  * 那一轮由后端自动改走直连模型；读者也可以直接选直连。两种的回答是同一种事件流。
+ *
+ * 会话（二期 C）：对话由会话表驱动。面板绑定一个上下文——打开的文献（null = 工作台）；
+ * 会话列表随上下文筛过：开着文献时是「这篇文献的会话 + 工作台会话」，没开文献时只有工作台会话。
+ * 会话到第一条消息发出去时才建（不为「打开过」留一串空会话）。
+ * 全应用同一时刻只跑一轮（后端也是单轮）：回答途中可以切到别的会话，那一轮在后台跑完照常入库，
+ * 切回去就看得到；别的会话要等它结束（或先停止）才能发送。
  */
-import { reactive, ref } from "vue";
+import { reactive, ref, toRaw } from "vue";
 import {
   type ChatMessageRecord,
+  type ChatSession,
+  type SessionKind,
   clearChat,
+  createChatSession,
+  deleteChatSession,
   listChatMessages,
+  listChatSessions,
+  renameChatSession,
+  setChatSessionBackend,
   streamTranslation,
 } from "../api/chat";
 import {
@@ -65,12 +78,19 @@ export interface ReaderSource {
 }
 
 export interface ChatState {
-  /** 会话绑定的文献；null = 没有打开文献 */
+  /** 面板绑定的上下文：打开的文献；null = 没有打开文献（工作台） */
   paperId: number | null;
+  /** 当前上下文的会话（最近用过的排在前面） */
+  sessions: ChatSession[];
+  /** 正在看的会话；null = 还没有会话（发第一条消息或点「新建」时才建） */
+  session: ChatSession | null;
   messages: ChatMessage[];
+  /** 正在读会话列表或历史 */
   loadingHistory: boolean;
-  /** 正在等回答 */
+  /** 正在看的这个会话有一轮在回答 */
   sending: boolean;
+  /** 正在回答的那一轮属于哪个会话；没有轮在跑是 null。 */
+  turnSessionId: number | null;
   /** 出错时给用户看的原因（空串 = 没有错误） */
   error: string;
   /** 输入框内容；划选「解释 / 提问」会预填进来 */
@@ -83,7 +103,8 @@ export interface ChatState {
   quickAnswerIgnored: boolean;
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
-  /** 回答用哪个后端：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。 */
+  /** 回答用哪个后端：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。
+   *  随会话保存：切到哪个会话就是那个会话上次选的。 */
   backend: AgentChoice;
   /** 进行中这一轮的阶段性状态（启动中 / 压缩中 / 正在停止）；等首字和出字时是 null。 */
   turnStatus: AgentStatusName | null;
@@ -116,9 +137,12 @@ export const panelOpen = ref(true);
 
 export const chat: ChatState = reactive({
   paperId: null,
+  sessions: [],
+  session: null,
   messages: [],
   loadingHistory: false,
   sending: false,
+  turnSessionId: null,
   error: "",
   draft: "",
   attachFullText: false,
@@ -146,20 +170,37 @@ export const selection: SelectionTranslation = reactive({
 /** 流式增量先攒在这里，隔一段时间刷一次到界面上：不然每个增量都要整段重渲染。 */
 const FLUSH_INTERVAL_MS = 80;
 
+/** 新会话的默认名（后端给的）；拿第一句话当标题时认它。 */
+const DEFAULT_TITLE = "新会话";
+
 let reader: ReaderSource | null = null;
-/** 每切换一次会话加一；晚到的结果据此判断自己是否已经过期。 */
+/** 每切换一次会话加一；晚到的界面更新据此判断自己是否已经过期。 */
 let conversationToken = 0;
+/** 上下文绑定过没有：面板收起再展开不该重新读一遍。 */
+let bound = false;
 let selectionToken = 0;
 let pending = { content: "", reasoning: "", translation: "" };
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** 进行中的那一轮：属于哪个会话、界面上那两条消息、这一轮的阶段性状态。 */
+interface ActiveTurn {
+  sessionId: number;
+  user: ChatMessage;
+  assistant: ChatMessage;
+  quickAnswer: boolean;
+  status: AgentStatusName | null;
+  notice: string;
+}
+let activeTurn: ActiveTurn | null = null;
+
+/** 读者切走之后才失败的那一轮：问题与原因留在这里，切回那个会话时还给他。 */
+const undelivered = new Map<number, { draft: string; error: string }>();
+
 function applyPending() {
   flushTimer = null;
-  const assistant = streamingAssistant();
-  if (assistant && pending.content !== "") {
+  const assistant = activeTurn?.assistant ?? null;
+  if (assistant && assistant.streaming) {
     assistant.content += pending.content;
-  }
-  if (assistant && pending.reasoning !== "") {
     assistant.reasoning += pending.reasoning;
   }
   if (pending.translation !== "") {
@@ -174,10 +215,20 @@ function scheduleFlush() {
   }
 }
 
-/** 正在流式生成的那条回答（没有则返回 null）。 */
-function streamingAssistant(): ChatMessage | null {
-  const last = chat.messages[chat.messages.length - 1];
-  return last && last.role === "assistant" && last.streaming ? last : null;
+/**
+ * 进行中那一轮的界面状态（发送中、阶段性状态、降级提示）只挂在它所属的会话上：
+ * 切到别的会话时这盏灯不跟过去。降级提示在回答结束后留着（标在这一轮的回答上），
+ * 到下一次发送或切会话时才清。
+ */
+function syncTurnState(): void {
+  const turn = activeTurn;
+  const own = turn !== null && turn.sessionId === chat.session?.id;
+  chat.turnSessionId = turn?.sessionId ?? null;
+  chat.sending = own;
+  chat.turnStatus = own ? turn.status : null;
+  if (turn !== null) {
+    chat.degradedNotice = own ? turn.notice : "";
+  }
 }
 
 /** 阅读器挂载时登记；卸载时传 null。 */
@@ -211,30 +262,92 @@ function freshMessage(role: "user" | "assistant", content = ""): ChatMessage {
   };
 }
 
+/** 当前上下文新建的会话是哪一种：开着文献是它的文献会话，没开文献是工作台会话。 */
+function sessionKind(paperId: number | null): SessionKind {
+  return paperId === null ? "workspace" : "paper";
+}
+
+/** 读当前上下文的会话列表；`pick` 为真时接着打开排在最前的那个（最近用过的）。 */
+async function showSessionList(token: number, pick: boolean): Promise<void> {
+  try {
+    const sessions = await listChatSessions(chat.paperId);
+    if (token !== conversationToken) {
+      return;
+    }
+    chat.sessions = sessions;
+    if (!pick) {
+      return;
+    }
+    const first = sessions[0];
+    if (first === undefined) {
+      chat.loadingHistory = false;
+    } else {
+      await showSession(first);
+    }
+  } catch (error) {
+    if (token !== conversationToken) {
+      return;
+    }
+    chat.sessions = [];
+    chat.error = `读取会话列表失败：${describeLlmError(error)}`;
+    chat.loadingHistory = false;
+  }
+}
+
 /**
- * 把对话绑定到一篇文献并读出历史；null 表示没有打开文献。
- * 之前那篇文献还在路上的回答会被作废，不再改动界面。
+ * 把面板绑定到一个上下文并打开它最近用过的会话；null 表示没有打开文献（工作台）。
+ * 之前那个会话还在路上的回答不被打断（后台跑完照常入库），只是不再改动这里的界面。
  */
 export async function openConversation(paperId: number | null): Promise<void> {
+  bound = true;
   const token = ++conversationToken;
   chat.paperId = paperId;
+  chat.session = null;
+  chat.sessions = [];
   chat.messages = [];
   chat.error = "";
-  chat.sending = false;
   chat.draft = "";
   chat.attachFullText = false;
   chat.quickAnswerIgnored = false;
-  chat.turnStatus = null;
+  chat.backend = "auto";
   chat.degradedNotice = "";
-  if (paperId === null) {
-    chat.loadingHistory = false;
-    return;
-  }
   chat.loadingHistory = true;
+  syncTurnState();
+  await showSessionList(token, true);
+}
+
+/** 面板挂载时调用：上下文没变（收起再展开）就沿用现有的，变了才重新绑定。 */
+export function bindContext(paperId: number | null): void {
+  if (!bound || paperId !== chat.paperId) {
+    void openConversation(paperId);
+  }
+}
+
+/** 打开某个会话：回答方式、历史都换成它的。 */
+async function showSession(target: ChatSession): Promise<void> {
+  const token = ++conversationToken;
+  chat.session = target;
+  chat.backend = target.backend;
+  chat.messages = [];
+  // 切走之后才失败的那一轮：问题放回输入框、原因重新显示。
+  const leftover = undelivered.get(target.id);
+  undelivered.delete(target.id);
+  chat.draft = leftover?.draft ?? "";
+  chat.error = leftover?.error ?? "";
+  chat.attachFullText = false;
+  chat.quickAnswerIgnored = false;
+  chat.degradedNotice = "";
+  chat.loadingHistory = true;
+  syncTurnState();
   try {
-    const records = await listChatMessages(paperId);
-    if (token === conversationToken) {
-      chat.messages = records.map(toMessage);
+    const records = await listChatMessages(target.id);
+    if (token !== conversationToken) {
+      return;
+    }
+    chat.messages = records.map(toMessage);
+    // 这个会话正有一轮在回答：进行中的那两条接在历史后面。
+    if (activeTurn?.sessionId === target.id) {
+      chat.messages.push(activeTurn.user, activeTurn.assistant);
     }
   } catch (error) {
     if (token === conversationToken) {
@@ -245,6 +358,121 @@ export async function openConversation(paperId: number | null): Promise<void> {
       chat.loadingHistory = false;
     }
   }
+}
+
+/** 切到列表里的某个会话。 */
+export async function selectSession(sessionId: number): Promise<void> {
+  const target = chat.sessions.find((item) => item.id === sessionId);
+  if (target === undefined) {
+    return;
+  }
+  await showSession(target);
+}
+
+/** 新建一个会话并切过去（开着文献是文献会话，没开文献是工作台会话）。 */
+export async function createSession(): Promise<void> {
+  const token = conversationToken;
+  try {
+    const session = await createChatSession({
+      kind: sessionKind(chat.paperId),
+      paperId: chat.paperId,
+      backend: chat.backend,
+    });
+    if (token !== conversationToken) {
+      return;
+    }
+    chat.sessions = [session, ...chat.sessions.filter((item) => item.id !== session.id)];
+    await showSession(session);
+  } catch (error) {
+    if (token === conversationToken) {
+      chat.error = `新建会话失败：${describeLlmError(error)}`;
+    }
+  }
+}
+
+/** 改会话名。名字没变、或已经不在这个上下文里时什么都不做。 */
+async function tryRename(sessionId: number, title: string): Promise<boolean> {
+  const name = title.trim();
+  if (name === "") {
+    return false;
+  }
+  const patch = (item: ChatSession) => {
+    if (item.id === sessionId) {
+      item.title = name;
+    }
+  };
+  try {
+    await renameChatSession(sessionId, name);
+  } catch {
+    return false;
+  }
+  chat.sessions.forEach(patch);
+  if (chat.session !== null) {
+    patch(chat.session);
+  }
+  return true;
+}
+
+/** 重命名会话；失败时给出原因。 */
+export async function renameSession(sessionId: number, title: string): Promise<void> {
+  const token = conversationToken;
+  if (await tryRename(sessionId, title)) {
+    return;
+  }
+  if (token === conversationToken) {
+    chat.error = "重命名失败：名称不能为空，或会话已经不在了。";
+  }
+}
+
+/** 删除会话（连同消息，调用前自行二次确认）。删的是正在看的就换到剩下的第一个。 */
+export async function deleteSession(sessionId: number): Promise<void> {
+  if (activeTurn?.sessionId === sessionId) {
+    chat.error = "这个会话还在回答，等它结束或先停止再删。";
+    return;
+  }
+  const token = conversationToken;
+  try {
+    await deleteChatSession(sessionId);
+  } catch (error) {
+    if (token === conversationToken) {
+      chat.error = `删除会话失败：${describeLlmError(error)}`;
+    }
+    return;
+  }
+  undelivered.delete(sessionId);
+  if (chat.session?.id !== sessionId) {
+    chat.sessions = chat.sessions.filter((item) => item.id !== sessionId);
+    return;
+  }
+  const rest = chat.sessions.filter((item) => item.id !== sessionId);
+  chat.sessions = rest;
+  if (rest[0] === undefined) {
+    // 这个上下文里没有会话了：回到「发第一条消息时再建」。
+    ++conversationToken;
+    chat.session = null;
+    chat.messages = [];
+    chat.draft = "";
+    chat.error = "";
+    chat.backend = "auto";
+    chat.loadingHistory = false;
+    syncTurnState();
+    return;
+  }
+  await showSession(rest[0]);
+}
+
+/** 新会话的默认名是「新会话」：拿第一句话当标题（只取第一行，超长截断）。 */
+const TITLE_MAX = 24;
+
+function titleFrom(text: string): string {
+  const line =
+    text
+      .split("\n")
+      .find((piece) => piece.trim() !== "")
+      ?.trim() ?? "";
+  // 按字符切：别把一个字切成两半。
+  const chars = Array.from(line);
+  return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX).join("")}…` : chars.join("");
 }
 
 /** 取这一条消息要带的上下文；取不到（阅读器还没就绪）就按「没有」处理。 */
@@ -267,7 +495,7 @@ async function contextFor(attachFullText: boolean): Promise<{
 
 /**
  * 「快速回答」开关：开着时对话请求让模型不先思考、直接回答（更快，但可能更浅）。
- * 只对本次运行有效，重启后回到默认的关。开关本身跨文献保留。
+ * 只对本次运行有效，重启后回到默认的关。开关本身跨会话保留。
  */
 export function toggleQuickAnswer(): void {
   chat.quickAnswer = !chat.quickAnswer;
@@ -280,55 +508,72 @@ function turnStatusOf(status: AgentStatusName): AgentStatusName | null {
 }
 
 /**
- * 发送输入框里的内容并流式接收回答。
+ * 发送输入框里的内容并流式接收回答。还没有会话时先建一个（开着文献是文献会话，
+ * 没开文献是工作台会话）。
  * 失败时这一轮不留在对话里（后端也是回答完成才写库），输入内容放回输入框。
  * 读者停止、中途断流的轮次把已输出的文本留在对话里，但同样不入库。
  */
 export async function send(): Promise<void> {
-  const paperId = chat.paperId;
   const text = chat.draft.trim();
-  if (paperId === null || text === "" || chat.sending) {
+  // 全应用同一时刻只跑一轮：别的会话在回答时这里发不出去。
+  if (text === "" || chat.loadingHistory || activeTurn !== null) {
     return;
   }
   const token = conversationToken;
+  const paperId = chat.paperId;
+  const current = chat.session;
+  // 这是会话里的第一句话吗（还是默认名的新会话拿它当标题）。
+  const firstMessage = chat.messages.length === 0;
+  let sessionTitle = current?.title ?? DEFAULT_TITLE;
   const attachFullText = chat.attachFullText;
   const quickAnswer = chat.quickAnswer;
   const backend = chat.backend;
-  chat.sending = true;
   chat.error = "";
   chat.draft = "";
+  chat.degradedNotice = "";
   chat.attachFullText = false;
   chat.quickAnswerIgnored = false;
-  chat.turnStatus = null;
-  chat.degradedNotice = "";
+  const user = freshMessage("user", text);
   const assistant = reactive<ChatMessage>(freshMessage("assistant"));
-  chat.messages.push(freshMessage("user", text), assistant);
+  chat.messages.push(user, assistant);
+  const turn: ActiveTurn = {
+    sessionId: current?.id ?? -1,
+    user,
+    assistant,
+    quickAnswer,
+    status: null,
+    notice: "",
+  };
+  activeTurn = turn;
+  syncTurnState();
+  let sessionId = current?.id ?? null;
 
   const fail = (error: unknown) => {
-    if (token !== conversationToken) {
-      return;
-    }
     pending.content = "";
     pending.reasoning = "";
-    // 这一轮的两条消息一起撤掉（它们紧挨着排在最后）。
-    const index = chat.messages.indexOf(assistant);
-    const user = index >= 1 ? chat.messages[index - 1] : undefined;
-    if (index >= 0 && user && user.role === "user" && user.content === text) {
+    activeTurn = null;
+    syncTurnState();
+    void refreshBackendStatus();
+    if (token !== conversationToken) {
+      // 读者已经切走：问题与原因留到切回那个会话时再还给他。
+      if (sessionId !== null) {
+        undelivered.set(sessionId, { draft: text, error: `发送失败：${describeLlmError(error)}` });
+      }
+      return;
+    }
+    // 这一轮的两条消息一起撤掉（它们紧挨着排在最后）。列表里读出来的是响应式代理，
+    // 比对要回到原对象。
+    const index = chat.messages.findIndex((item) => toRaw(item) === toRaw(assistant));
+    if (index >= 1 && toRaw(chat.messages[index - 1]) === toRaw(user)) {
       chat.messages.splice(index - 1, 2);
     }
     if (chat.draft === "") {
       chat.draft = text;
     }
     chat.error = `发送失败：${describeLlmError(error)}`;
-    chat.sending = false;
-    chat.turnStatus = null;
-    void refreshBackendStatus();
   };
 
   const onEvent = (event: AgentEvent) => {
-    if (token !== conversationToken) {
-      return;
-    }
     switch (event.type) {
       case "textDelta":
         pending.content += event.content;
@@ -349,11 +594,12 @@ export async function send(): Promise<void> {
       case "status":
         if (event.status === "degraded") {
           assistant.degraded = true;
-          chat.degradedNotice = event.reason ?? "科研助手没能回答，这一轮改用直连模型。";
-          chat.turnStatus = null;
+          turn.notice = event.reason ?? "科研助手没能回答，这一轮改用直连模型。";
+          turn.status = null;
         } else {
-          chat.turnStatus = turnStatusOf(event.status);
+          turn.status = turnStatusOf(event.status);
         }
+        syncTurnState();
         break;
       default:
         // 用量、结束、失败由命令的返回值交代，这里不用记。
@@ -363,28 +609,42 @@ export async function send(): Promise<void> {
 
   try {
     const context = await contextFor(attachFullText);
+    if (sessionId === null) {
+      // 还没有会话：第一条消息发出去时才建。
+      const created = await createChatSession({ kind: sessionKind(paperId), paperId, backend });
+      sessionId = created.id;
+      turn.sessionId = sessionId;
+      sessionTitle = created.title;
+      if (token === conversationToken) {
+        chat.sessions = [created, ...chat.sessions];
+        chat.session = created;
+      }
+      syncTurnState();
+    }
+    // 还是默认名的新会话（不管是点「新建」建的，还是这一条消息建出来的）：第一句话当标题。
+    if (firstMessage && sessionTitle === DEFAULT_TITLE) {
+      void tryRename(sessionId, titleFrom(text));
+    }
     const outcome = await agentSend(
-      { paperId, userContent: text, quickAnswer, backend, ...context },
+      { sessionId, userContent: text, quickAnswer, backend, ...context },
       onEvent,
     );
-    if (token !== conversationToken) {
-      return;
-    }
-    if (outcome.stop === "error") {
-      throw { kind: "other", message: outcome.error ?? "回答失败。" };
-    }
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
     }
     applyPending();
-    finishTurn(assistant, outcome, quickAnswer);
+    if (outcome.stop === "error") {
+      throw { kind: "other", message: outcome.error ?? "回答失败。" };
+    }
+    finishTurn(turn, outcome);
   } catch (error) {
     fail(error);
   }
 }
 
-/** 轮次收尾：以命令返回的权威结果为准。 */
-function finishTurn(assistant: ChatMessage, outcome: TurnOutcome, quickAnswer: boolean): void {
+/** 轮次收尾：以命令返回的权威结果为准（不管读者这会儿在看哪个会话）。 */
+function finishTurn(turn: ActiveTurn, outcome: TurnOutcome): void {
+  const { assistant } = turn;
   // 停止 / 中途断流时结果里是已输出的部分；它为空就沿用界面上已经刷出来的。
   assistant.content = outcome.content || assistant.content;
   assistant.reasoning = outcome.reasoning || assistant.reasoning;
@@ -392,25 +652,30 @@ function finishTurn(assistant: ChatMessage, outcome: TurnOutcome, quickAnswer: b
   assistant.backend = outcome.backend;
   assistant.degraded = outcome.degraded;
   assistant.streaming = false;
-  chat.sending = false;
-  chat.turnStatus = null;
   if (outcome.stop === "aborted") {
     assistant.cut = "stopped";
   } else if (outcome.stop === "interrupted") {
     assistant.cut = "interrupted";
     assistant.cutReason = outcome.error ?? "";
   }
+  activeTurn = null;
   // 开着快速回答却还是等到了思考过程：这家模型服务没理会关思考的请求。
-  chat.quickAnswerIgnored = quickAnswer && assistant.reasoning.trim() !== "";
+  const shown = turn.sessionId === chat.session?.id;
+  chat.quickAnswerIgnored = shown && turn.quickAnswer && assistant.reasoning.trim() !== "";
+  syncTurnState();
   void refreshBackendStatus();
+  // 刚用过的会话排到最前面。
+  void showSessionList(conversationToken, false);
 }
 
-/** 停止当前这一轮：已输出的文本留在对话里（不入库）。 */
+/** 停止进行中的那一轮（不管读者这会儿在看哪个会话）；已输出的文本留在对话里（不入库）。 */
 export async function stop(): Promise<void> {
-  if (!chat.sending) {
+  const turn = activeTurn;
+  if (turn === null) {
     return;
   }
-  chat.turnStatus = "stopping";
+  turn.status = "stopping";
+  syncTurnState();
   try {
     await agentCancel();
   } catch {
@@ -419,11 +684,28 @@ export async function stop(): Promise<void> {
 }
 
 /**
- * 选回答用的后端。只对本次运行有效，重启后回到默认的科研助手
- * （阶段 C 的会话模型会把它随会话保存）。
+ * 选回答用的后端，随会话保存（切回这个会话时恢复）；还没有会话时先记着，
+ * 建会话的时候一并写进去。
  */
-export function setBackend(choice: AgentChoice): void {
+export async function setBackend(choice: AgentChoice): Promise<void> {
+  const token = conversationToken;
   chat.backend = choice;
+  const session = chat.session;
+  if (session === null) {
+    return;
+  }
+  session.backend = choice;
+  const listed = chat.sessions.find((item) => item.id === session.id);
+  if (listed !== undefined) {
+    listed.backend = choice;
+  }
+  try {
+    await setChatSessionBackend(session.id, choice);
+  } catch (error) {
+    if (token === conversationToken) {
+      chat.error = `保存回答方式失败：${describeLlmError(error)}`;
+    }
+  }
 }
 
 const STATUS_POLL_MS = 500;
@@ -456,15 +738,15 @@ export async function refreshBackendStatus(): Promise<void> {
   }
 }
 
-/** 清空当前文献的会话（历史不可恢复，调用前自行二次确认）。 */
+/** 清空正在看的会话（历史不可恢复，调用前自行二次确认）。 */
 export async function clearConversation(): Promise<void> {
-  const paperId = chat.paperId;
-  if (paperId === null) {
+  const session = chat.session;
+  const token = conversationToken;
+  if (session === null) {
     return;
   }
-  const token = conversationToken;
   try {
-    await clearChat(paperId);
+    await clearChat(session.id);
     if (token === conversationToken) {
       chat.messages = [];
     }

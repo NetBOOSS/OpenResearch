@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   updateReadingProgress: vi.fn(),
   savePageTexts: vi.fn(),
   textLayerClass: vi.fn(),
+  listChatSessions: vi.fn(),
+  createChatSession: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -189,6 +191,19 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  // 会话（二期 C）：这些用例只关心页上下文。上下文里先不给会话，发第一条消息时建出文献 7 的一个。
+  mocks.listChatSessions.mockResolvedValue([]);
+  mocks.listChatMessages.mockResolvedValue([]);
+  mocks.createChatSession.mockResolvedValue({
+    id: 1,
+    paperId: 7,
+    kind: "paper",
+    title: "新会话",
+    backend: "auto",
+    agentSessionId: "",
+    createdAt: "2026-12-24 12:00:00",
+    updatedAt: "2026-12-24 12:00:00",
+  });
   // AI 状态是全局单例：每个用例从「没有会话、没有浮层、AI 栏展开」开始。
   await openConversation(null);
   closeSelectionTranslation();

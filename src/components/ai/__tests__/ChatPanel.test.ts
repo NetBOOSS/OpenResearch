@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import type { AgentBackendStatus, AgentEvent, TurnOutcome } from "../../../api/agent";
-import type { ChatMessageRecord } from "../../../api/chat";
+import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
 
 const mocks = vi.hoisted(() => ({
+  listChatSessions: vi.fn(),
+  createChatSession: vi.fn(),
+  renameChatSession: vi.fn(),
+  deleteChatSession: vi.fn(),
+  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -68,10 +73,25 @@ function inputValue(wrapper: VueWrapper): string {
 
 async function mountPanel() {
   const { store, ChatPanel } = await fresh();
-  const wrapper = mount(ChatPanel, { props: { paperId: 7 }, attachTo: document.body });
+  // 面板只管呈现：绑定上下文、打开会话由 AiPanel 经 store 做，这里直接调。
+  await store.openConversation(7);
+  const wrapper = mount(ChatPanel, { attachTo: document.body });
   await settle(wrapper);
   return { wrapper, store };
 }
+
+/** 文献 7 的一个文献会话（列表里排在最前的那个是会话 1）。 */
+const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
+  id,
+  paperId: 7,
+  kind: "paper",
+  title: `会话${id}`,
+  backend: "auto",
+  agentSessionId: "",
+  createdAt: "2026-12-25 10:00:00",
+  updatedAt: "2026-12-25 10:00:00",
+  ...overrides,
+});
 
 const record = (
   id: number,
@@ -80,11 +100,12 @@ const record = (
   reasoning = "",
 ): ChatMessageRecord => ({
   id,
+  sessionId: 1,
   paperId: 7,
-  sessionId: "default",
   role,
   content,
   reasoning,
+  toolCalls: "",
   createdAt: "2026-12-25 10:00:00",
 });
 
@@ -109,7 +130,9 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listChatSessions.mockResolvedValue([session(1)]);
   mocks.listChatMessages.mockResolvedValue([]);
+  mocks.createChatSession.mockResolvedValue(session(9, { title: "新会话" }));
   mocks.clearChat.mockResolvedValue(undefined);
   mocks.agentCancel.mockResolvedValue(true);
   mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
@@ -119,12 +142,13 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("ChatPanel：历史与空状态（T6.3）", () => {
-  it("没有对话时显示引导；绑定文献后读出历史", async () => {
+describe("ChatPanel：历史与空状态（T6.3，二期 C）", () => {
+  it("没有对话时显示引导；打开会话后读出它的历史", async () => {
     mocks.listChatMessages.mockResolvedValue([]);
     const { wrapper } = await mountPanel();
     expect(wrapper.find('[data-testid="chat-empty"]').exists()).toBe(true);
-    expect(mocks.listChatMessages).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="chat-empty"]').text()).toContain("就这篇文献提问");
+    expect(mocks.listChatMessages).toHaveBeenCalledWith(1);
 
     mocks.listChatMessages.mockResolvedValue([
       record(1, "user", "这篇文章的贡献是什么？"),
@@ -140,6 +164,30 @@ describe("ChatPanel：历史与空状态（T6.3）", () => {
       "贡献有三点：",
     );
     expect(second.wrapper.find('[data-testid="chat-empty"]').exists()).toBe(false);
+  });
+
+  it("工作台会话（不绑定文献）：空状态和输入框的提示都说自己是工作台会话", async () => {
+    mocks.listChatSessions.mockResolvedValue([
+      session(4, { kind: "workspace", paperId: null, title: "写作思路" }),
+    ]);
+    const { store, ChatPanel } = await fresh();
+    await store.openConversation(null);
+    const wrapper = mount(ChatPanel, { attachTo: document.body });
+    await settle(wrapper);
+
+    expect(wrapper.find('[data-testid="chat-empty-workspace"]').text()).toContain("工作台会话");
+    expect(wrapper.find('[data-testid="chat-input"]').attributes("placeholder")).toContain(
+      "在工作台提问",
+    );
+    // 开着文献时切到工作台会话，提示一样跟着会话走。
+    mocks.listChatSessions.mockResolvedValue([
+      session(1),
+      session(4, { kind: "workspace", paperId: null, title: "写作思路" }),
+    ]);
+    await store.openConversation(7);
+    await store.selectSession(4);
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
   });
 
   it("读者的提问按纯文本显示，不当 Markdown 渲染", async () => {
@@ -437,8 +485,42 @@ describe("ChatPanel：快速回答（T7.3）", () => {
   });
 });
 
+describe("ChatPanel：别的会话正在回答（二期 C，全应用单轮）", () => {
+  it("面板里说明原因并给出「停止那一轮」；输入留着，停止之后发得出去", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper, store } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("第一个会话的问题");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="chat-turn-elsewhere"]').exists()).toBe(false);
+
+    await store.selectSession(2);
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="chat-turn-elsewhere"]').text()).toContain(
+      "另一个会话还在回答",
+    );
+    // 这里不在「发送中」：没有停止按钮（那一轮的停止在提示里），发送按钮因为有名额占着而是禁用的。
+    expect(wrapper.find('[data-testid="chat-stop"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="chat-input"]').setValue("第二个会话的问题");
+    expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeDefined();
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await flushPromises();
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
+    expect(inputValue(wrapper)).toBe("第二个会话的问题");
+
+    await wrapper.find('[data-testid="chat-stop-elsewhere"]').trigger("click");
+    expect(mocks.agentCancel).toHaveBeenCalledTimes(1);
+    resolve(answer("讲到一半"));
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="chat-turn-elsewhere"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeUndefined();
+  });
+});
+
 describe("ChatPanel：面板收起再展开", () => {
-  it("重新挂载时还是同一篇文献就沿用现有会话，不重新读历史", async () => {
+  it("重新挂载时上下文没变就沿用现有会话，不重新读历史；换了才重新绑定", async () => {
     mocks.listChatMessages.mockResolvedValue([record(1, "user", "旧消息")]);
     const { wrapper, store } = await mountPanel();
     expect(mocks.listChatMessages).toHaveBeenCalledTimes(1);
@@ -446,17 +528,22 @@ describe("ChatPanel：面板收起再展开", () => {
 
     wrapper.unmount();
     const { default: Again } = await import("../ChatPanel.vue");
-    const again = mount(Again, { props: { paperId: 7 } });
+    const again = mount(Again);
+    await settle(again);
+    // 收起再展开：面板自己不动会话（绑定由 AiPanel 做，上下文没变就不重绑）。
+    store.bindContext(7);
     await settle(again);
     expect(mocks.listChatMessages).toHaveBeenCalledTimes(1);
     expect(inputValue(again)).toBe("没发出去的草稿");
 
     // 换了一篇文献才重新绑定。
     again.unmount();
+    mocks.listChatSessions.mockResolvedValue([session(8, { paperId: 8 })]);
     mocks.listChatMessages.mockResolvedValue([]);
-    const other = mount(Again, { props: { paperId: 8 } });
-    await settle(other);
+    store.bindContext(8);
+    await flushPromises();
     expect(mocks.listChatMessages).toHaveBeenLastCalledWith(8);
-    expect(inputValue(other)).toBe("");
+    expect(store.chat.draft).toBe("");
+    expect(store.chat.session?.id).toBe(8);
   });
 });

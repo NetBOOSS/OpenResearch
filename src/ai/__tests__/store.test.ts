@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import type { AgentBackendStatus, AgentEvent, TurnOutcome } from "../../api/agent";
-import type { ChatMessageRecord, ChatOutcome, StreamHandlers } from "../../api/chat";
+import type { ChatMessageRecord, ChatOutcome, ChatSession, StreamHandlers } from "../../api/chat";
 
 const mocks = vi.hoisted(() => ({
+  listChatSessions: vi.fn(),
+  createChatSession: vi.fn(),
+  renameChatSession: vi.fn(),
+  deleteChatSession: vi.fn(),
+  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -33,12 +38,16 @@ type Store = typeof import("../store");
 /** 手动推进流：调用传给 agentSend 的事件回调。 */
 type AgentCall = { input: Record<string, unknown>; onEvent: (event: AgentEvent) => void };
 
-function lastAgentCall(): AgentCall {
-  const call = mocks.agentSend.mock.calls[mocks.agentSend.mock.calls.length - 1];
+function agentCall(index: number): AgentCall {
+  const call = mocks.agentSend.mock.calls[index];
   return {
-    input: call[0] as Record<string, unknown>,
-    onEvent: call[1] as (event: AgentEvent) => void,
+    input: call?.[0] as Record<string, unknown>,
+    onEvent: call?.[1] as (event: AgentEvent) => void,
   };
+}
+
+function lastAgentCall(): AgentCall {
+  return agentCall(mocks.agentSend.mock.calls.length - 1);
 }
 
 const emit = (event: AgentEvent) => lastAgentCall().onEvent(event);
@@ -63,6 +72,19 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
 });
 
+/** 文献 7 的一个文献会话（id 自定）。 */
+const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
+  id,
+  paperId: 7,
+  kind: "paper",
+  title: `会话${id}`,
+  backend: "auto",
+  agentSessionId: "",
+  createdAt: `2026-12-25 10:00:0${id}`,
+  updatedAt: `2026-12-25 10:00:0${id}`,
+  ...overrides,
+});
+
 const record = (
   id: number,
   role: "user" | "assistant",
@@ -70,11 +92,12 @@ const record = (
   reasoning = "",
 ): ChatMessageRecord => ({
   id,
+  sessionId: 1,
   paperId: 7,
-  sessionId: "default",
   role,
   content,
   reasoning,
+  toolCalls: "",
   createdAt: `2026-12-25 10:00:0${id}`,
 });
 
@@ -87,11 +110,38 @@ function reader(page = 3) {
 }
 
 let store: Store;
+/** 新建会话时往后排的 id。 */
+let nextSessionId: number;
+/** 「后端」里已有的会话：没单独设定列表时，列表命令按上下文筛它，新建的会话进这里。 */
+let backendSessions: ChatSession[];
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  nextSessionId = 100;
+  backendSessions = [];
+  mocks.listChatSessions.mockImplementation(async (paperId: number | null) =>
+    backendSessions.filter((item) =>
+      paperId === null
+        ? item.kind === "workspace"
+        : item.paperId === paperId || item.kind === "workspace",
+    ),
+  );
   mocks.listChatMessages.mockResolvedValue([]);
   mocks.clearChat.mockResolvedValue(undefined);
+  mocks.renameChatSession.mockResolvedValue(undefined);
+  mocks.deleteChatSession.mockResolvedValue(undefined);
+  mocks.setChatSessionBackend.mockResolvedValue(undefined);
+  // 新建出来的会话：按传进去的类型、文献、回答方式建，名字是后端给的默认名。
+  mocks.createChatSession.mockImplementation(async (input: Record<string, unknown>) => {
+    const created = session(nextSessionId++, {
+      kind: input.kind as ChatSession["kind"],
+      paperId: (input.paperId ?? null) as number | null,
+      backend: (input.backend ?? "auto") as ChatSession["backend"],
+      title: "新会话",
+    });
+    backendSessions = [created, ...backendSessions];
+    return created;
+  });
   mocks.agentCancel.mockResolvedValue(true);
   mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
   store = await freshStore();
@@ -101,8 +151,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("openConversation：会话与文献绑定", () => {
-  it("读出该文献的历史；正文与思考过程各归各位", async () => {
+describe("openConversation：上下文与会话列表", () => {
+  it("列出这个上下文的会话，打开最近用过的那个；历史里正文与思考过程各归各位", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
     mocks.listChatMessages.mockResolvedValue([
       record(1, "user", "这段什么意思"),
       record(2, "assistant", "意思是……", "先想一想"),
@@ -110,8 +161,11 @@ describe("openConversation：会话与文献绑定", () => {
     await store.openConversation(7);
     await flushPromises();
 
-    expect(mocks.listChatMessages).toHaveBeenCalledWith(7);
+    expect(mocks.listChatSessions).toHaveBeenCalledWith(7);
+    expect(mocks.listChatMessages).toHaveBeenCalledWith(1);
     expect(store.chat.paperId).toBe(7);
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([1, 2]);
+    expect(store.chat.session?.id).toBe(1);
     expect(store.chat.messages.map((m) => [m.role, m.content, m.reasoning])).toEqual([
       ["user", "这段什么意思", ""],
       ["assistant", "意思是……", "先想一想"],
@@ -128,32 +182,190 @@ describe("openConversation：会话与文献绑定", () => {
     });
   });
 
-  it("切到另一篇文献：换掉历史；没有打开文献时清空", async () => {
+  it("切到另一篇文献：换掉会话与历史；没有打开文献时是工作台会话（列表传 null）", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     mocks.listChatMessages.mockResolvedValue([record(1, "user", "第一篇的问题")]);
     await store.openConversation(7);
     store.chat.draft = "残留的草稿";
+    mocks.listChatSessions.mockResolvedValue([session(3, { paperId: 8 })]);
     mocks.listChatMessages.mockResolvedValue([record(9, "user", "第二篇的问题")]);
     await store.openConversation(8);
+    await flushPromises();
 
     expect(store.chat.paperId).toBe(8);
+    expect(store.chat.session?.id).toBe(3);
     expect(store.chat.draft).toBe("");
     expect(store.chat.messages.map((m) => m.content)).toEqual(["第二篇的问题"]);
 
+    mocks.listChatSessions.mockResolvedValue([
+      session(4, { paperId: null, kind: "workspace", title: "跨文献的想法" }),
+    ]);
+    mocks.listChatMessages.mockResolvedValue([]);
     await store.openConversation(null);
     expect(store.chat.paperId).toBeNull();
+    expect(mocks.listChatSessions).toHaveBeenLastCalledWith(null);
+    // 工作台会话不绑定文献，照样能打开。
+    expect(store.chat.session?.kind).toBe("workspace");
     expect(store.chat.messages).toEqual([]);
   });
 
   it("历史读不出来时给出原因，不抛错", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     mocks.listChatMessages.mockRejectedValue({ kind: "api", message: "数据库正忙。" });
     await store.openConversation(7);
     expect(store.chat.error).toBe("读取对话历史失败：接口错误：数据库正忙。");
+    expect(store.chat.loadingHistory).toBe(false);
+  });
+
+  it("会话列表读不出来时给出原因", async () => {
+    mocks.listChatSessions.mockRejectedValue({ kind: "api", message: "数据库正忙。" });
+    await store.openConversation(7);
+    expect(store.chat.error).toBe("读取会话列表失败：接口错误：数据库正忙。");
+    expect(store.chat.sessions).toEqual([]);
+    expect(store.chat.loadingHistory).toBe(false);
+  });
+
+  it("这个上下文还没有会话：不建空的，等第一条消息发出去再建", async () => {
+    await store.openConversation(7);
+    expect(mocks.createChatSession).not.toHaveBeenCalled();
+    expect(store.chat.session).toBeNull();
+    expect(store.chat.loadingHistory).toBe(false);
+  });
+
+  it("bindContext：上下文没变（面板收起再展开）不重新绑定，变了才绑", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    store.bindContext(7);
+    await flushPromises();
+    store.bindContext(7);
+    await flushPromises();
+    expect(mocks.listChatSessions).toHaveBeenCalledTimes(1);
+
+    store.bindContext(8);
+    await flushPromises();
+    expect(mocks.listChatSessions).toHaveBeenCalledTimes(2);
+    expect(mocks.listChatSessions).toHaveBeenLastCalledWith(8);
+  });
+});
+
+describe("会话管理：切换、新建、重命名、删除", () => {
+  it("切会话：回答方式与历史都换成那个会话的", async () => {
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { backend: "direct" }),
+      session(2, { title: "方法对比" }),
+    ]);
+    mocks.listChatMessages.mockImplementation(async (id: number) =>
+      id === 1 ? [record(1, "user", "第一个会话的问题")] : [record(5, "user", "第二个会话的问题")],
+    );
+    await store.openConversation(7);
+    expect(store.chat.backend).toBe("direct");
+
+    await store.selectSession(2);
+    expect(store.chat.session?.title).toBe("方法对比");
+    expect(mocks.listChatMessages).toHaveBeenLastCalledWith(2);
+    expect(store.chat.backend).toBe("auto");
+    expect(store.chat.messages.map((m) => m.content)).toEqual(["第二个会话的问题"]);
+
+    // 列表里没有的 id：什么都不做。
+    await store.selectSession(99);
+    expect(store.chat.session?.id).toBe(2);
+  });
+
+  it("新建会话：开着文献建的是它的文献会话，没开文献建的是工作台会话；建好就切过去", async () => {
+    await store.openConversation(7);
+    await store.createSession();
+    expect(mocks.createChatSession).toHaveBeenLastCalledWith({
+      kind: "paper",
+      paperId: 7,
+      backend: "auto",
+    });
+    expect(store.chat.session).toMatchObject({ id: 100, kind: "paper", title: "新会话" });
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([100]);
+    expect(store.chat.messages).toEqual([]);
+
+    await store.openConversation(null);
+    store.chat.backend = "direct";
+    await store.createSession();
+    expect(mocks.createChatSession).toHaveBeenLastCalledWith({
+      kind: "workspace",
+      paperId: null,
+      backend: "direct",
+    });
+    expect(store.chat.session).toMatchObject({ id: 101, kind: "workspace", paperId: null });
+  });
+
+  it("新建失败时给出原因", async () => {
+    await store.openConversation(7);
+    mocks.createChatSession.mockRejectedValue("数据库正忙");
+    await store.createSession();
+    expect(store.chat.error).toBe("新建会话失败：数据库正忙");
+    expect(store.chat.session).toBeNull();
+  });
+
+  it("重命名会话：列表和当前会话上的名字都改；空名字不发、给出原因", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+
+    await store.renameSession(1, "  方法对比  ");
+    expect(mocks.renameChatSession).toHaveBeenCalledWith(1, "方法对比");
+    expect(store.chat.sessions[0]?.title).toBe("方法对比");
+    expect(store.chat.session?.title).toBe("方法对比");
+
+    await store.renameSession(1, "   ");
+    expect(mocks.renameChatSession).toHaveBeenCalledTimes(1);
+    expect(store.chat.error).toContain("重命名失败");
+  });
+
+  it("删除会话：删的是当前会话就换到剩下的第一个；删最后一个回到「还没有会话」", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    store.chat.draft = "没发出去的草稿";
+
+    await store.deleteSession(1);
+    expect(mocks.deleteChatSession).toHaveBeenCalledWith(1);
+    expect(store.chat.session?.id).toBe(2);
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([2]);
+    expect(store.chat.draft).toBe("");
+
+    await store.deleteSession(2);
+    expect(store.chat.session).toBeNull();
+    expect(store.chat.sessions).toEqual([]);
+    expect(store.chat.messages).toEqual([]);
+  });
+
+  it("删的不是当前会话：只从列表里拿掉；删除失败时给出原因", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    await store.selectSession(2);
+
+    await store.deleteSession(1);
+    expect(store.chat.session?.id).toBe(2);
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([2]);
+
+    mocks.deleteChatSession.mockRejectedValue("数据库正忙");
+    await store.deleteSession(2);
+    expect(store.chat.error).toBe("删除会话失败：数据库正忙");
+    expect(store.chat.session?.id).toBe(2);
+  });
+
+  it("正在回答的会话删不掉", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>(() => undefined));
+    store.chat.draft = "问";
+    void store.send();
+    await flushPromises();
+
+    await store.deleteSession(1);
+    expect(mocks.deleteChatSession).not.toHaveBeenCalled();
+    expect(store.chat.error).toContain("还在回答");
+    expect(store.chat.session?.id).toBe(1);
   });
 });
 
 describe("send：流式对话", () => {
-  it("发出问题后回答逐字长出来；思考过程与正文分开；完成后以完整结果为准", async () => {
+  it("发出问题后回答逐字长出来；思考过程与正文分开；完成后以完整结果为准；请求带的是会话 id", async () => {
     vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     store.registerReader(reader(3));
     let resolve!: (value: TurnOutcome) => void;
@@ -164,9 +376,9 @@ describe("send：流式对话", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     // 上下文来自阅读器：当前页、当前页文本、没点「补充全文」就是 null。默认保留思考。
-    // 默认走科研助手（auto）。
+    // 默认走科研助手（auto）；发到正在看的会话里。
     expect(lastAgentCall().input).toEqual({
-      paperId: 7,
+      sessionId: 1,
       userContent: "这一节讲了什么？",
       pageNumber: 3,
       pageText: "第 3 页的文本",
@@ -176,6 +388,7 @@ describe("send：流式对话", () => {
     });
     expect(store.chat.draft).toBe("");
     expect(store.chat.sending).toBe(true);
+    expect(store.chat.turnSessionId).toBe(1);
     expect(store.chat.messages.map((m) => [m.role, m.streaming])).toEqual([
       ["user", false],
       ["assistant", true],
@@ -200,9 +413,85 @@ describe("send：流式对话", () => {
     expect(answer.reasoning).toBe("先想一下");
     expect(answer.streaming).toBe(false);
     expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBeNull();
+  });
+
+  it("还没有会话时发第一条消息：先建会话再往里发，拿第一句话当标题", async () => {
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.openConversation(7);
+    store.chat.draft = "这篇和上一篇的方法\n有什么区别？";
+
+    await store.send();
+    await flushPromises();
+
+    expect(mocks.createChatSession).toHaveBeenCalledWith({
+      kind: "paper",
+      paperId: 7,
+      backend: "auto",
+    });
+    expect(lastAgentCall().input.sessionId).toBe(100);
+    expect(store.chat.session?.id).toBe(100);
+    expect(store.chat.sessions.map((item) => [item.id, item.title])).toEqual([
+      [100, "这篇和上一篇的方法"],
+    ]);
+    expect(mocks.renameChatSession).toHaveBeenCalledWith(100, "这篇和上一篇的方法");
+  });
+
+  it("自动标题：只取第一行；超过 24 个字截断并加省略号", async () => {
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.openConversation(7);
+    store.chat.draft = "这篇文献的方法和之前读过的几篇相比，创新点分别在哪里？\n再补充一句";
+
+    await store.send();
+
+    const title = mocks.renameChatSession.mock.calls[0]?.[1] ?? "";
+    expect(Array.from(title)).toHaveLength(25);
+    expect(title).toBe("这篇文献的方法和之前读过的几篇相比，创新点分别在…");
+  });
+
+  it("工作台会话：没开文献时发第一条消息建的是工作台会话（不绑定文献）", async () => {
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.openConversation(null);
+    store.chat.draft = "帮我梳理一下写作思路";
+
+    await store.send();
+
+    expect(mocks.createChatSession).toHaveBeenCalledWith({
+      kind: "workspace",
+      paperId: null,
+      backend: "auto",
+    });
+    expect(lastAgentCall().input.sessionId).toBe(100);
+    expect(store.chat.session).toMatchObject({ kind: "workspace", paperId: null });
+    expect(store.chat.paperId).toBeNull();
+  });
+
+  it("点「新建」建的会话（还是默认名）：第一句话发出去时同样拿它当标题", async () => {
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.openConversation(7);
+    await store.createSession();
+    expect(store.chat.session?.title).toBe("新会话");
+
+    store.chat.draft = "这篇文献的实验是怎么设计的";
+    await store.send();
+
+    expect(mocks.renameChatSession).toHaveBeenCalledWith(100, "这篇文献的实验是怎么设计的");
+    expect(store.chat.session?.title).toBe("这篇文献的实验是怎么设计的");
+    expect(store.chat.sessions[0]?.title).toBe("这篇文献的实验是怎么设计的");
+  });
+
+  it("自动标题：会话已经有自己的名字（「历史会话」、改过名的）就不动它", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1, { title: "历史会话" })]);
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.openConversation(7);
+    store.chat.draft = "问一个问题";
+    await store.send();
+    expect(mocks.renameChatSession).not.toHaveBeenCalled();
+    expect(store.chat.session?.title).toBe("历史会话");
   });
 
   it("模型名从事件里读；回答上记下是哪个后端答的", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -210,7 +499,7 @@ describe("send：流式对话", () => {
     const sending = store.send();
     await flushPromises();
 
-    emit({ type: "started", backend: "pi", sessionRef: "paper-7", model: "configured-model" });
+    emit({ type: "started", backend: "pi", sessionRef: "1", model: "configured-model" });
     expect(store.chat.messages[1]).toMatchObject({ backend: "pi", model: "configured-model" });
     // message.model 读到的真实模型名覆盖配置里的。
     emit({ type: "model", name: "real-model" });
@@ -227,6 +516,7 @@ describe("send：流式对话", () => {
   });
 
   it("点了「补充全文」的那一条带上全文，之后恢复为不带", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     store.registerReader(reader(1));
     mocks.agentSend.mockResolvedValue(outcome());
@@ -244,6 +534,7 @@ describe("send：流式对话", () => {
   });
 
   it("阅读器还没登记时也能发送（按没有页文本处理）", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     mocks.agentSend.mockResolvedValue(outcome());
     store.chat.draft = "问题";
@@ -252,6 +543,7 @@ describe("send：流式对话", () => {
   });
 
   it("发送失败：这一轮撤出对话，问题放回输入框，显示原因", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     mocks.listChatMessages.mockResolvedValue([]);
     mocks.agentSend.mockRejectedValue({
@@ -266,9 +558,11 @@ describe("send：流式对话", () => {
     expect(store.chat.draft).toBe("这段什么意思");
     expect(store.chat.error).toBe("发送失败：未配置：尚未启用任何模型服务。");
     expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBeNull();
   });
 
   it("快速回答：默认关（保留思考）；开着时请求带上 quickAnswer，开关跨发送保留", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     mocks.agentSend.mockResolvedValue(outcome());
 
@@ -292,6 +586,7 @@ describe("send：流式对话", () => {
   });
 
   it("开着快速回答、回答却仍然带了思考过程：记下来给界面提示；没带思考或开关关着时不提示", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     store.toggleQuickAnswer();
 
@@ -315,7 +610,8 @@ describe("send：流式对话", () => {
     expect(store.chat.quickAnswerIgnored).toBe(false);
   });
 
-  it("空内容不发送；正在回答时再点发送不重复发", async () => {
+  it("空内容不发送；正在回答时再点发送不重复发；历史还在读的时候也不发", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     store.chat.draft = "   ";
     await store.send();
@@ -333,69 +629,227 @@ describe("send：流式对话", () => {
 
     resolve(outcome());
     await sending;
+
+    store.chat.loadingHistory = true;
+    store.chat.draft = "   ";
+    await store.send();
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
   });
 
-  it("回答还在路上时切到别的文献：晚到的结果不改动新的会话", async () => {
+  it("回答途中切到别的会话：那一轮在后台跑完，晚到的增量与完成不落进新会话；切回去看得到完整回答", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    mocks.listChatMessages.mockResolvedValue([record(5, "user", "第二个会话的旧对话")]);
+    await store.openConversation(7);
+    const resolvers: Array<(value: TurnOutcome) => void> = [];
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => resolvers.push(r)));
+    store.chat.draft = "第一个会话的问题";
+    const first = store.send();
+    await flushPromises();
+
+    await store.selectSession(2);
+    expect(store.chat.session?.id).toBe(2);
+    // 新会话自己不在「发送中」，但那一轮还占着全应用的单轮名额。
+    expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBe(1);
+
+    // 第一个会话的回答这时才到：降级提示、增量与完成都不该落到第二个会话里。
+    agentCall(0).onEvent({
+      type: "status",
+      status: "degraded",
+      reason: "科研助手没能回答，这一轮改用直连模型。",
+    });
+    agentCall(0).onEvent({ type: "textDelta", content: "晚到的增量" });
+    resolvers[0]?.(outcome({ content: "晚到的完整回答", reasoning: "晚到的思考" }));
+    await first;
+    await flushPromises();
+
+    expect(store.chat.session?.id).toBe(2);
+    expect(store.chat.messages.map((m) => [m.content, m.streaming, m.id])).toEqual([
+      ["第二个会话的旧对话", false, 5],
+    ]);
+    expect(store.chat.error).toBe("");
+    expect(store.chat.degradedNotice).toBe("");
+    expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBeNull();
+
+    // 切回第一个会话：那一轮已经入库，读出来就是完整的一问一答。
+    mocks.listChatMessages.mockResolvedValue([
+      record(7, "user", "第一个会话的问题"),
+      record(8, "assistant", "晚到的完整回答"),
+    ]);
+    await store.selectSession(1);
+    expect(store.chat.messages.map((m) => [m.content, m.streaming])).toEqual([
+      ["第一个会话的问题", false],
+      ["晚到的完整回答", false],
+    ]);
+    // 回答完之后会话列表重读过（刚用过的排到最前面）。
+    expect(mocks.listChatSessions).toHaveBeenCalled();
+  });
+
+  it("别的会话在回答时这里发不出去；停止那一轮之后恢复", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "第一个会话的问题";
+    const first = store.send();
+    await flushPromises();
+    await store.selectSession(2);
+
+    store.chat.draft = "第二个会话的问题";
+    await store.send();
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
+    expect(store.chat.draft).toBe("第二个会话的问题");
+
+    // 「停止」取消的是那一轮（不管这会儿在看哪个会话）。
+    await store.stop();
+    expect(mocks.agentCancel).toHaveBeenCalledTimes(1);
+    // 第二个会话的界面上不显示「停止中」。
+    expect(store.chat.turnStatus).toBeNull();
+    resolve(outcome({ stop: "aborted", content: "讲到一半" }));
+    await first;
+    expect(store.chat.turnSessionId).toBeNull();
+
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.send();
+    expect(mocks.agentSend).toHaveBeenCalledTimes(2);
+    expect(lastAgentCall().input.sessionId).toBe(2);
+  });
+
+  it("回答途中切走再切回来：进行中的那两条接在历史后面，回答照常长出来", async () => {
     vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    mocks.listChatMessages.mockResolvedValue([record(5, "user", "更早的问题")]);
+    await store.openConversation(7);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "新的问题";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.selectSession(2);
+    await store.selectSession(1);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(store.chat.sending).toBe(true);
+    expect(store.chat.messages.map((m) => [m.content, m.streaming])).toEqual([
+      ["更早的问题", false],
+      ["新的问题", false],
+      ["", true],
+    ]);
+
+    agentCall(0).onEvent({ type: "textDelta", content: "接着长" });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.chat.messages[2]?.content).toBe("接着长");
+    resolve(outcome({ content: "接着长出来的完整回答。" }));
+    await sending;
+    expect(store.chat.messages[2]).toMatchObject({
+      content: "接着长出来的完整回答。",
+      streaming: false,
+    });
+    expect(store.chat.sending).toBe(false);
+  });
+
+  it("切走之后才失败的那一轮：问题与原因留到切回那个会话时再还给他", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    let reject!: (error: unknown) => void;
+    mocks.agentSend.mockImplementation(
+      () => new Promise<TurnOutcome>((_, fail) => (reject = fail)),
+    );
+    store.chat.draft = "会话一的问题";
+    const sending = store.send();
+    await flushPromises();
+    await store.selectSession(2);
+
+    reject({ kind: "network", message: "连接被拒绝。" });
+    await sending;
+    await flushPromises();
+
+    // 第二个会话里什么都不显示。
+    expect(store.chat.error).toBe("");
+    expect(store.chat.draft).toBe("");
+    expect(store.chat.messages).toEqual([]);
+    expect(store.chat.turnSessionId).toBeNull();
+
+    await store.selectSession(1);
+    expect(store.chat.draft).toBe("会话一的问题");
+    expect(store.chat.error).toBe("发送失败：网络错误：连接被拒绝。");
+    expect(store.chat.messages).toEqual([]);
+  });
+
+  it("回答还在路上时切到别的文献：晚到的结果不改动新的上下文", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     const resolvers: Array<(value: TurnOutcome) => void> = [];
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => resolvers.push(r)));
     store.chat.draft = "第一篇的问题";
     const first = store.send();
-    await vi.advanceTimersByTimeAsync(0);
+    await flushPromises();
 
-    mocks.listChatMessages.mockResolvedValue([record(5, "user", "第二篇的旧对话")]);
+    mocks.listChatSessions.mockResolvedValue([session(3, { paperId: 8 })]);
+    mocks.listChatMessages.mockResolvedValue([record(9, "user", "第二篇的旧对话")]);
     await store.openConversation(8);
-    // 第二篇里已经在等一个新的回答。
-    store.chat.draft = "第二篇的新问题";
-    const second = store.send();
-    await vi.advanceTimersByTimeAsync(0);
-
-    // 第一篇的回答这时才到：增量与完成都不该落到第二篇的会话里。
-    const firstCall = mocks.agentSend.mock.calls[0];
-    (firstCall?.[1] as (event: AgentEvent) => void)({ type: "textDelta", content: "晚到的增量" });
-    resolvers[0]?.(outcome({ content: "晚到的完整回答", reasoning: "晚到的思考" }));
-    await first;
-    await vi.advanceTimersByTimeAsync(200);
 
     expect(store.chat.paperId).toBe(8);
-    expect(store.chat.sending).toBe(true);
+    expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBe(1);
+    agentCall(0).onEvent({ type: "textDelta", content: "晚到的增量" });
+    resolvers[0]?.(outcome({ content: "晚到的完整回答", reasoning: "晚到的思考" }));
+    await first;
+    await flushPromises();
+
     expect(store.chat.messages.map((m) => [m.content, m.reasoning, m.streaming, m.id])).toEqual([
-      ["第二篇的旧对话", "", false, 5],
-      ["第二篇的新问题", "", false, null],
-      ["", "", true, null],
+      ["第二篇的旧对话", "", false, 9],
     ]);
     expect(store.chat.error).toBe("");
-
-    // 第二篇自己的回答照常完成。
-    const secondCall = mocks.agentSend.mock.calls[1];
-    (secondCall?.[1] as (event: AgentEvent) => void)({
-      type: "textDelta",
-      content: "第二篇的回答",
-    });
-    resolvers[1]?.(outcome({ content: "第二篇的回答。" }));
-    await second;
-    expect(store.chat.messages[2]?.content).toBe("第二篇的回答。");
-    expect(store.chat.sending).toBe(false);
+    expect(store.chat.turnSessionId).toBeNull();
+    // 会话列表是第二篇的（只读过第二篇这一种取法）。
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([3]);
   });
 });
 
 describe("回答方式与降级（二期 B7）", () => {
-  it("选了直连模型：请求带 backend=direct；默认是科研助手（auto）", async () => {
+  it("选了直连模型：请求带 backend=direct，并随会话保存；切走再切回来还是直连", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
     await store.openConversation(7);
     mocks.agentSend.mockResolvedValue(outcome({ backend: "direct" }));
 
     expect(store.chat.backend).toBe("auto");
-    store.setBackend("direct");
+    await store.setBackend("direct");
+    expect(mocks.setChatSessionBackend).toHaveBeenCalledWith(1, "direct");
     store.chat.draft = "问";
     await store.send();
     expect(lastAgentCall().input.backend).toBe("direct");
     // 直接选的直连不是降级。
     expect(store.chat.messages[1]).toMatchObject({ backend: "direct", degraded: false });
     expect(store.chat.degradedNotice).toBe("");
+
+    // 回答方式跟着会话走。
+    await store.selectSession(2);
+    expect(store.chat.backend).toBe("auto");
+    await store.selectSession(1);
+    expect(store.chat.backend).toBe("direct");
+  });
+
+  it("还没有会话时选的回答方式先记着，建会话时一并写进去", async () => {
+    await store.openConversation(7);
+    await store.setBackend("direct");
+    expect(mocks.setChatSessionBackend).not.toHaveBeenCalled();
+    expect(store.chat.backend).toBe("direct");
+
+    mocks.agentSend.mockResolvedValue(outcome({ backend: "direct" }));
+    store.chat.draft = "问";
+    await store.send();
+    expect(mocks.createChatSession).toHaveBeenCalledWith({
+      kind: "paper",
+      paperId: 7,
+      backend: "direct",
+    });
+    expect(store.chat.session?.backend).toBe("direct");
   });
 
   it("降级轮：记下原因给界面提示，回答记为「直连模型（降级）」；下一次发送时提示清掉", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -403,7 +857,7 @@ describe("回答方式与降级（二期 B7）", () => {
     const sending = store.send();
     await flushPromises();
 
-    emit({ type: "started", backend: "pi", sessionRef: "paper-7", model: "m" });
+    emit({ type: "started", backend: "pi", sessionRef: "1", model: "m" });
     emit({
       type: "status",
       status: "degraded",
@@ -413,7 +867,7 @@ describe("回答方式与降级（二期 B7）", () => {
       "科研助手没能回答（网络错误：fetch failed），这一轮改用直连模型。",
     );
     expect(store.chat.turnStatus).toBeNull();
-    emit({ type: "started", backend: "direct", sessionRef: "paper-7", model: "m" });
+    emit({ type: "started", backend: "direct", sessionRef: "1", model: "m" });
     emit({ type: "textDelta", content: "直连的回答" });
     resolve(outcome({ content: "直连的回答", backend: "direct", degraded: true }));
     await sending;
@@ -434,6 +888,7 @@ describe("回答方式与降级（二期 B7）", () => {
   });
 
   it("降级提示没有原因时用一句通用的话", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -448,6 +903,7 @@ describe("回答方式与降级（二期 B7）", () => {
 
   it("停止：发出取消请求、状态变成停止中；这一轮以已输出的文本收尾并标「已停止」", async () => {
     vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -480,6 +936,7 @@ describe("回答方式与降级（二期 B7）", () => {
   });
 
   it("取消请求送不出去也不影响：轮次自己结束时界面照样收口", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -496,6 +953,7 @@ describe("回答方式与降级（二期 B7）", () => {
 
   it("中途断流：已输出的文本留在对话里、标「已中断」并带原因，不算发送失败", async () => {
     vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -522,6 +980,7 @@ describe("回答方式与降级（二期 B7）", () => {
   });
 
   it("压缩中 / 启动中是阶段性状态；回到就绪、开始出字时清掉", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
@@ -573,20 +1032,22 @@ describe("科研助手状态（二期 B7）", () => {
 });
 
 describe("clearConversation", () => {
-  it("清空当前文献的会话", async () => {
+  it("清空正在看的会话", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     mocks.listChatMessages.mockResolvedValue([record(1, "user", "旧消息")]);
     await store.openConversation(7);
     await store.clearConversation();
 
-    expect(mocks.clearChat).toHaveBeenCalledWith(7);
+    expect(mocks.clearChat).toHaveBeenCalledWith(1);
     expect(store.chat.messages).toEqual([]);
   });
 
-  it("没有打开文献时什么都不做；清空失败时显示原因", async () => {
-    await store.openConversation(null);
+  it("还没有会话时什么都不做；清空失败时显示原因", async () => {
+    await store.openConversation(7);
     await store.clearConversation();
     expect(mocks.clearChat).not.toHaveBeenCalled();
 
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     mocks.clearChat.mockRejectedValue("数据库正忙");
     await store.clearConversation();

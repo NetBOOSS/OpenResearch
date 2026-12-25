@@ -104,10 +104,12 @@ describe("App 三栏布局壳", () => {
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
 
-  it("没有打开文献时 AI 栏提示先打开一篇", () => {
+  it("没有打开文献时 AI 栏是工作台会话：对话面板在，会话列表的范围是工作台", async () => {
     const wrapper = mount(App);
-    expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(false);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("工作台");
+    expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
   });
 });
 
