@@ -128,3 +128,240 @@ git log --oneline --all -- api_key.md | wc -l
   api_key\.md                        命中 0
   自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 3, '2026-12-25': 0}
 ```
+
+
+## 追加：报告提交之后的复查
+
+- 时间：2026-12-25 19:34:41 CST
+- 范围：`git log -p e05dfc4..ca3922b`，共 13 个提交（12 个代码提交 + 报告与点检单的提交，含报告正文与证据文件）；另外把两份文档和 12 个证据文件（`m7-*`，不含本文件）当作普通文件又扫了一遍。
+- 每个被扫描的单元都有自检词命中（下面逐个列出），扫描器是活的。
+
+| 模式 | 全部提交的补丁 | 文档 + 证据文件（按文件再扫一遍） |
+| --- | --- | --- |
+| `sk- 风格（DeepSeek / TokenPlus / OpenAI）` | 0 | 0 |
+| `鉴权头带长令牌` | 0 | 0 |
+| `Authorization: Bearer` | 5 | 0 |
+| `智谱风格（32 位十六进制 + 后缀）` | 0 | 0 |
+| `40 位以上的十六进制串` | 18 | 5 |
+| `api_key\.md` | 11 | 4 |
+
+非零的格子都不是 Key（下面的扫描输出逐处列了脱敏后的原行，可以对）：
+
+- 三种真正的密钥形态（`sk-` 开头、带长令牌的鉴权头、智谱风格）：每一格都是 0。
+- `Authorization: Bearer` 这个字样：补丁那一格的非零命中全在本文件里——每个扫描单元都有一行写着这个模式的名字（后面跟着「命中 0」），后面没有令牌。按文件再扫文档与其它证据文件时本文件不在那一遍里，所以是 0。
+- 40 位十六进制串：`git log` 每个提交头自带的提交哈希；M7 报告「十」里引用的 .app 二进制和 DMG 的 sha256；构建记录 `m7-build.txt` 里的同样几个 sha256。
+- `api_key\.md`：只有文件名。出现在 M7 报告里（「没有读过这个文件」的陈述、留给 owner 的那条命令）和本文件里（同样的陈述、核对它在 git 里状态的命令及其输出）。12 个代码提交的补丁里是 0（见第一步）。
+
+逐个单元的自检与命中（自检：有命中的自检词 / 自检词总数；命中：六种模式加起来）：
+
+```
+  git log -p e05dfc4..ca3922b                                 14711 行   自检 15/15   命中 34  {'sk- 风格（DeepSeek / TokenPlus / OpenAI）': 0, '鉴权头带长令牌': 0, 'Authorization: Bearer': 5, '智谱风格（32 位十六进制 + 后缀）': 0, '40 位以上的十六进制串': 18, 'api_key\\.md': 11}
+  Users/netboss/project/paper_reader/docs/reports/M7-验收报告.md    305 行   自检 4/15   命中 6  {'sk- 风格（DeepSeek / TokenPlus / OpenAI）': 0, '鉴权头带长令牌': 0, 'Authorization: Bearer': 0, '智谱风格（32 位十六进制 + 后缀）': 0, '40 位以上的十六进制串': 2, 'api_key\\.md': 4}
+  Users/netboss/project/paper_reader/docs/reports/一期验收点检单.md    118 行   自检 2/15   命中 0
+  boss/project/paper_reader/docs/reports/assets/m7-build.txt     23 行   自检 2/15   命中 3  {'sk- 风格（DeepSeek / TokenPlus / OpenAI）': 0, '鉴权头带长令牌': 0, 'Authorization: Bearer': 0, '智谱风格（32 位十六进制 + 后缀）': 0, '40 位以上的十六进制串': 3, 'api_key\\.md': 0}
+  roject/paper_reader/docs/reports/assets/m7-locate-diff.txt     80 行   自检 1/15   命中 0
+  s/project/paper_reader/docs/reports/assets/m7-mutation.txt    199 行   自检 1/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f1.json    325 行   自检 2/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f2.json    228 行   自检 1/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f3.json     94 行   自检 1/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f4.json     96 行   自检 1/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f5.json    206 行   自检 3/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f6.json   2410 行   自检 3/15   命中 0
+  /project/paper_reader/docs/reports/assets/m7-smoke-f8.json    428 行   自检 1/15   命中 0
+  ject/paper_reader/docs/reports/assets/m7-smoke-locate.json   2956 行   自检 1/15   命中 0
+  oss/project/paper_reader/docs/reports/assets/m7-verify.txt    160 行   自检 2/15   命中 0
+```
+
+### 这次复查的完整扫描输出
+
+#### 全部提交的补丁
+
+```
+范围 e05dfc4..ca3922b：13 个提交
+  ca3922b docs: add M7 acceptance report with measured evidence
+  8aa7f05 test(reader): let the placement-mode guard test reach the guard
+  d2830e7 refactor(translate): look the paragraph up by walking the reading order instead of grouping paragraphs into blocks
+  1cfdf73 fix(translate): keep the PDF and the translation in step on resizes and two-column pages
+  7140d5f fix(translate): keep the panel's top segment in step with its own alignment
+  cf4b242 fix(db): recover after a panic that happens while the database lock is held
+  45877cb feat(library): add a row menu with 全文翻译 and 打开
+  d487b12 feat(translate): show the translation next to the PDF and keep them in step
+  c3d85df fix(notes): place a note with one click and type into it
+  dedf6b0 feat(library): let the library sidebar collapse
+  932ac47 fix(reader): show each page from the top in one-page mode
+  9b87484 fix(library): let the new-collection input be cancelled
+  03823af fix(import): stop PDFs that panic the parsers from crashing release builds
+
+===== git log -p e05dfc4..ca3922b：14711 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 5
+      L443: +  Auth****: Bearer              命中 0
+      L457: +  Auth****: Bearer              命中 0
+      L470: +  Auth****: Bearer              命中 0
+      L483: +  Auth****: Bearer              命中 0
+      L500: +  Auth****: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 18
+  api_key\.md                        命中 11
+      L234: +- **没有读 `api_key.md`。** M7 全程一次都没有打开过它，也没有用任何 shell 命令碰它。核对它在 git 里的状态时只用了 `git ls-files`、`git chec****`、`git log`。
+      L242: +- **泄漏自查**：对 M7 全部提交的完整补丁和证据文件匹配六种模式，没有任何一处像 Key。出现过的非零命中都不是 Key：`git log` 每个提交头自带的提交哈希、构建记录里 `.app` 和 DMG 的 sha256、报告里提到的文件名 `api_key.md`。完整记录见 `ass
+      L268: +1. **三家云端真实 Key 的验证没有跑，等 owner 确认。** 用的是现成的检查程序：对 DeepSeek、智谱、TokenPlus 各发两个真实请求（正确的 Key 一次，预期成功；改错一位一次，预期鉴权失败）。Key 只由这个程序在运行时读 `api_key.md`，输出里只有服务商
+      L271: +   cd src-tauri && cargo run --example m4_p**** -- --keys ../api_key.md
+      L402: +## api_key.md 的跟踪状态（M7 期间没有读过这个文件，这里只问 git 认不认识它）
+      L405: +git ls-files --er**** api_key.md
+      L406: +  error: pathspec 'api_key.md' did not match any file(s) known to git
+      L408: +git chec**** -v api_key.md
+      L409: +  .gitignore:39:api_key.md	api_key.md
+      L410: +git log --oneline --all -- api_key.md | wc -l
+      L416: +三家云端的 Key 一个都没有用到：PM 中途恢复的「三家云端真实 Key 验证」在准备脚本时被终端的权限分类器拦下，没有运行，`api_key.md` 一次也没有打开过。
+  其中 40 位十六进制串的出处：{'commit 头': 13, '其它': 5}
+      L289: +| 应用 | `/Users/netboss/project/pape****/src-tauri/target/release/bundle/macos/pape****` | 二进制 14,398,816 字节（整包 13.83 MiB），arm64，0.1.0 / `com.****` | 
+      L290: +| 安装镜像 | `/Users/netboss/project/pape****/src-tauri/target/release/bundle/dmg/pape****` | 7,702,911 字节（7.35 MiB） | sha256 `34a0****` |
+      L359: +sha256 (binary): d1b0****
+      L360: +sha256 (whole .app: every file's sha256, sorted, hashed again): fb0d****
+      L364: +dmg: /Users/netboss/project/pape****/src-tauri/target/release/bundle/dmg/pape****   mtime: 2026-12-25 18:25:24   size: 7702911 bytes   sha256: 34a0**
+  自检（必然出现的词的命中数）： {'api_key': 22, 'PaperRecord': 17, 'model_providers': 5, 'translate_paper': 5, 'firstCharMs': 5, 'injected': 5, '"seq"': 5, '已译': 8, 'thinking': 5, '窗口': 95, 'Finished': 6, '127.0.0.1': 14, '最终门禁': 6, '现实版式': 8, '2026-12-25': 219}
+```
+
+#### 文档与证据文件
+
+```
+
+===== /Users/netboss/project/paper_reader/docs/reports/M7-验收报告.md：305 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 2
+  api_key\.md                        命中 4
+      L199: - **没有读 `api_key.md`。** M7 全程一次都没有打开过它，也没有用任何 shell 命令碰它。核对它在 git 里的状态时只用了 `git ls-files`、`git chec****`、`git log`。
+      L207: - **泄漏自查**：对 M7 全部提交的完整补丁和证据文件匹配六种模式，没有任何一处像 Key。出现过的非零命中都不是 Key：`git log` 每个提交头自带的提交哈希、构建记录里 `.app` 和 DMG 的 sha256、报告里提到的文件名 `api_key.md`。完整记录见 `asse
+      L233: 1. **三家云端真实 Key 的验证没有跑，等 owner 确认。** 用的是现成的检查程序：对 DeepSeek、智谱、TokenPlus 各发两个真实请求（正确的 Key 一次，预期成功；改错一位一次，预期鉴权失败）。Key 只由这个程序在运行时读 `api_key.md`，输出里只有服务商名
+      L236:    cd src-tauri && cargo run --example m4_p**** -- --keys ../api_key.md
+  其中 40 位十六进制串的出处：{'其它': 2}
+      L254: | 应用 | `/Users/netboss/project/pape****/src-tauri/target/release/bundle/macos/pape****` | 二进制 14,398,816 字节（整包 13.83 MiB），arm64，0.1.0 / `com.****` | 二
+      L255: | 安装镜像 | `/Users/netboss/project/pape****/src-tauri/target/release/bundle/dmg/pape****` | 7,702,911 字节（7.35 MiB） | sha256 `34a0****` |
+  自检（必然出现的词的命中数）： {'api_key': 4, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 36, 'Finished': 0, '127.0.0.1': 4, '最终门禁': 0, '现实版式': 0, '2026-12-25': 3}
+
+===== /Users/netboss/project/paper_reader/docs/reports/一期验收点检单.md：118 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 16, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 1}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-build.txt：23 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 3
+  api_key\.md                        命中 0
+  其中 40 位十六进制串的出处：{'其它': 3}
+      L13: sha256 (binary): d1b0****
+      L14: sha256 (whole .app: every file's sha256, sorted, hashed again): fb0d****
+      L18: dmg: /Users/netboss/project/pape****/src-tauri/target/release/bundle/dmg/pape****   mtime: 2026-12-25 18:25:24   size: 7702911 bytes   sha256: 34a0***
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 1, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 2}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-locate-diff.txt：80 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 3, '2026-12-25': 0}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-mutation.txt：199 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 4, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 0}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f1.json：325 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 7, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 36}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f2.json：228 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 22}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f3.json：94 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 7}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f4.json：96 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 11}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f5.json：206 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 1, 'thinking': 0, '窗口': 3, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 16}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f6.json：2410 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 1, 'thinking': 0, '窗口': 2, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 69}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-f8.json：428 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 20}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-smoke-locate.json：2956 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 10}
+
+===== /Users/netboss/project/paper_reader/docs/reports/assets/m7-verify.txt：160 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 1, '现实版式': 0, '2026-12-25': 13}
+```
