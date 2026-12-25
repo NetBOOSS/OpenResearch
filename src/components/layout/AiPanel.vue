@@ -1,11 +1,19 @@
 <script setup lang="ts">
 // 右栏：AI 助手。M4 起提供模型服务设置入口并显示当前使用中的模型；
-// M5 起里面是对话面板（会话与正在阅读的文献绑定）。
+// M5 起里面是对话面板（会话与正在阅读的文献绑定）；
+// 二期 B7 起顶栏可以选「科研助手（内置）/ 直连模型」，并显示科研助手的状态。
 // open 为 false 时收起为一条窄竖栏，点击可再展开。
 import { computed, onMounted, ref, watch } from "vue";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
 import type { PaperRecord } from "../../api/library";
-import { clearConversation, openConversation } from "../../ai/store";
+import {
+  chat,
+  clearConversation,
+  openConversation,
+  refreshBackendStatus,
+  setBackend,
+} from "../../ai/store";
 import ChatPanel from "../ai/ChatPanel.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
@@ -31,7 +39,10 @@ function toggle() {
 /** 当前使用中的模型配置（null = 还没有启用任何配置） */
 const activeProvider = ref<ModelProvider | null>(null);
 
-onMounted(loadActive);
+onMounted(() => {
+  void loadActive();
+  void refreshBackendStatus();
+});
 
 /** 读取使用中的配置；拿不到（如开发服务器里没有 Tauri IPC）就当作未配置。 */
 async function loadActive() {
@@ -40,6 +51,50 @@ async function loadActive() {
     activeProvider.value = providers.find((p) => p.isActive) ?? null;
   } catch {
     activeProvider.value = null;
+  }
+}
+
+// ---------- 回答方式与科研助手状态（二期 B7） ----------
+
+/** 状态芯片显示的是哪一种状态：进行中这一轮的阶段性状态（启动 / 压缩 / 停止）优先，
+ *  其次是 sidecar 自己的状态。 */
+const backendStateKind = computed(() => chat.turnStatus ?? chat.backendState);
+
+const backendStateText = computed(() => {
+  switch (backendStateKind.value) {
+    case "starting":
+      return "启动中…";
+    case "ready":
+      return "就绪";
+    case "restarting":
+      return "重启中…";
+    case "degraded":
+      return "已降级";
+    case "missing":
+      return "未检测到";
+    case "stopped":
+      return "未启动";
+    case "compacting":
+      return "压缩中…";
+    case "stopping":
+      return "停止中…";
+    default:
+      return "";
+  }
+});
+
+/** 没读到 sidecar 状态、这一轮也没有阶段性状态时，芯片不显示。 */
+const showBackendState = computed(() => backendStateText.value !== "");
+
+/** 在 Finder 里显示科研助手的运行日志（排障入口；有记录后文件才会生成）。 */
+async function revealSidecarLog() {
+  if (chat.sidecarLogPath === "") {
+    return;
+  }
+  try {
+    await revealItemInDir(chat.sidecarLogPath);
+  } catch {
+    // 日志还没生成，或不在应用里跑：点了没有反应，不影响别的。
   }
 }
 
@@ -112,6 +167,51 @@ async function onClearConfirmed() {
     </header>
     <div class="pane-body ai-body">
       <div class="model-status" data-testid="active-provider">
+        <!-- 回答方式（设计 7.6）与科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到；
+             这一轮压缩中、停止中时芯片先显示它。 -->
+        <div class="backend-row">
+          <div class="backend-switch" role="group" aria-label="回答方式">
+            <button
+              type="button"
+              class="backend-option"
+              :class="{ active: chat.backend === 'auto' }"
+              :aria-pressed="chat.backend === 'auto'"
+              data-testid="agent-backend-pi"
+              title="内置的科研助手：带着完整的对话历史回答；它没能回答的那一轮自动改走直连模型"
+              @click="setBackend('auto')"
+            >
+              科研助手
+            </button>
+            <button
+              type="button"
+              class="backend-option"
+              :class="{ active: chat.backend === 'direct' }"
+              :aria-pressed="chat.backend === 'direct'"
+              data-testid="agent-backend-direct"
+              title="直接调用模型服务（一期的做法）：只带最近 12 条历史"
+              @click="setBackend('direct')"
+            >
+              直连模型
+            </button>
+          </div>
+          <span
+            v-if="showBackendState"
+            class="backend-state"
+            :data-state="backendStateKind"
+            data-testid="agent-backend-state"
+            >{{ backendStateText }}</span
+          >
+          <button
+            v-if="chat.sidecarLogPath !== ''"
+            type="button"
+            class="log-button"
+            data-testid="agent-log-reveal"
+            title="在 Finder 中显示科研助手的运行日志（有记录后才会生成）"
+            @click="revealSidecarLog"
+          >
+            日志
+          </button>
+        </div>
         <template v-if="activeProvider !== null">
           <span class="status-label">当前模型</span>
           <span class="status-name" data-testid="active-provider-name">
@@ -224,6 +324,73 @@ async function onClearConfirmed() {
 .status-label {
   font-size: 12px;
   color: var(--color-text-secondary);
+}
+
+/* 回答方式的切换与科研助手状态（二期 B7） */
+.backend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.backend-switch {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.backend-option {
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.backend-option + .backend-option {
+  border-left: 1px solid var(--color-border);
+}
+
+.backend-option.active {
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.backend-state {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.backend-state[data-state="degraded"],
+.backend-state[data-state="missing"] {
+  color: #d04545;
+}
+
+.backend-state[data-state="starting"],
+.backend-state[data-state="restarting"],
+.backend-state[data-state="compacting"],
+.backend-state[data-state="stopping"] {
+  color: var(--color-accent);
+}
+
+.log-button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.log-button:hover {
+  color: var(--color-text);
 }
 
 .status-name {

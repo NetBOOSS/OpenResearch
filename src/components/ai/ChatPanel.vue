@@ -1,12 +1,15 @@
 <script setup lang="ts">
 /**
- * 右栏对话面板（T6.3）：消息列表 + 输入区。
+ * 右栏对话面板（T6.3，二期 B7）：消息列表 + 输入区。
  * 会话与文献绑定（历史、清空见 src/ai/store.ts）；上下文是文献元数据 + 当前页，
  * 「补充全文」让下一条消息额外带上全文节选。
+ * 回答过程中发送按钮变成「停止」（已输出的文本保留）；这一轮如果从科研助手降级到了
+ * 直连模型，面板里给出原因。
  * 「快速回答」（T7.3）是输入区的一个开关：开着时对话请求让模型不先思考。
+ * 这两个开关都只有直连模型做得到，开着的那一条会走直连。
  */
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { chat, openConversation, send, toggleQuickAnswer } from "../../ai/store";
+import { chat, openConversation, send, stop, toggleQuickAnswer } from "../../ai/store";
 import MessageBubble from "./MessageBubble.vue";
 
 const props = defineProps<{
@@ -109,6 +112,9 @@ watch(
         ×
       </button>
     </div>
+    <p v-if="chat.degradedNotice !== ''" class="chat-notice" data-testid="chat-degraded">
+      {{ chat.degradedNotice }}
+    </p>
 
     <div ref="scrollEl" class="chat-scroll" data-testid="chat-scroll" @scroll="onScroll">
       <p v-if="chat.loadingHistory" class="chat-hint" data-testid="chat-loading">
@@ -140,7 +146,7 @@ watch(
             :class="{ active: chat.quickAnswer }"
             :aria-pressed="chat.quickAnswer"
             data-testid="chat-quick-answer"
-            title="快速回答：让模型不先思考、直接回答。更快，但可能更浅"
+            title="快速回答：让模型不先思考、直接回答（走直连模型）。更快，但可能更浅"
             @click="toggleQuickAnswer"
           >
             {{ chat.quickAnswer ? "✓ 快速回答" : "快速回答" }}
@@ -152,14 +158,29 @@ watch(
             :class="{ active: chat.attachFullText }"
             :aria-pressed="chat.attachFullText"
             data-testid="chat-attach-fulltext"
-            title="下一条消息附带全文节选（太长时只取与问题相关的段落）"
+            title="下一条消息附带全文节选（走直连模型；太长时只取与问题相关的段落）"
             @click="chat.attachFullText = !chat.attachFullText"
           >
             {{ chat.attachFullText ? "✓ 已补充全文" : "补充全文" }}
           </button>
         </div>
-        <button type="submit" class="send-button" :disabled="!canSend" data-testid="chat-send">
-          {{ chat.sending ? "回答中…" : "发送" }}
+        <button
+          v-if="chat.sending"
+          type="button"
+          class="send-button stop-button"
+          data-testid="chat-stop"
+          @click="stop"
+        >
+          停止
+        </button>
+        <button
+          v-else
+          type="submit"
+          class="send-button"
+          :disabled="!canSend"
+          data-testid="chat-send"
+        >
+          发送
         </button>
       </div>
       <p
@@ -202,6 +223,23 @@ watch(
   line-height: 1;
   padding: 0 2px;
   cursor: pointer;
+}
+
+/* 降级提示：这一轮没走成科研助手，在这里说明原因 */
+.chat-notice {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 回答中的「停止」：占着发送按钮的位置 */
+.stop-button {
+  min-width: 52px;
 }
 
 .chat-scroll {

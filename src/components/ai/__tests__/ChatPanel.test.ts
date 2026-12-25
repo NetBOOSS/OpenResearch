@@ -1,18 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import type { ChatMessageRecord, ChatOutcome, StreamHandlers } from "../../../api/chat";
+import type { AgentBackendStatus, AgentEvent, TurnOutcome } from "../../../api/agent";
+import type { ChatMessageRecord } from "../../../api/chat";
 
 const mocks = vi.hoisted(() => ({
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
-  streamChat: vi.fn(),
   streamTranslation: vi.fn(),
+  agentSend: vi.fn(),
+  agentCancel: vi.fn(),
+  agentBackendStatus: vi.fn(),
 }));
 
 vi.mock("../../../api/chat", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/chat")>();
   return { ...actual, ...mocks };
 });
+
+vi.mock("../../../api/agent", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/agent")>();
+  return { ...actual, ...mocks };
+});
+
+/** 往最近一轮里送一条事件（Rust 端经 Channel 推过来的）。 */
+function emit(event: AgentEvent) {
+  const call = mocks.agentSend.mock.calls[mocks.agentSend.mock.calls.length - 1];
+  (call?.[1] as (event: AgentEvent) => void)(event);
+}
 
 enableAutoUnmount(afterEach);
 
@@ -74,16 +88,31 @@ const record = (
   createdAt: "2026-12-25 10:00:00",
 });
 
-const answer = (content: string, reasoning = ""): ChatOutcome => ({
+/** 一轮的权威结果（命令的返回值）。 */
+const answer = (content: string, reasoning = ""): TurnOutcome => ({
+  stop: "stop",
   content,
   reasoning,
-  finishReason: "stop",
+  model: "test-model",
+  backend: "pi",
+  degraded: false,
+  usage: null,
+  error: null,
+});
+
+const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
+  state,
+  failures: 0,
+  pid: null,
+  logPath: "",
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listChatMessages.mockResolvedValue([]);
   mocks.clearChat.mockResolvedValue(undefined);
+  mocks.agentCancel.mockResolvedValue(true);
+  mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
 });
 
 afterEach(() => {
@@ -146,23 +175,25 @@ describe("ChatPanel：思考过程与正文分开（T6.6）", () => {
 
 describe("ChatPanel：发送与流式回答（T6.3）", () => {
   it("输入后按 Enter 发送；回答逐字出现；完成后撤掉生成中提示", async () => {
-    let resolve!: (outcome: ChatOutcome) => void;
-    mocks.streamChat.mockImplementation(() => new Promise<ChatOutcome>((r) => (resolve = r)));
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
     const { wrapper } = await mountPanel();
 
     await wrapper.find('[data-testid="chat-input"]').setValue("这一节讲了什么？");
     await wrapper.find('[data-testid="chat-input"]').trigger("keydown", { key: "Enter" });
     await settle(wrapper);
 
-    expect(mocks.streamChat).toHaveBeenCalledTimes(1);
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
     expect(inputValue(wrapper)).toBe("");
     expect(wrapper.find('[data-testid="chat-message-user"]').text()).toContain("这一节讲了什么？");
-    expect(wrapper.find('[data-testid="chat-waiting"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[data-testid="chat-waiting"]').text()).toBe("正在思考…");
+    // 回答中发送按钮变成「停止」。
+    expect(wrapper.find('[data-testid="chat-stop"]').text()).toBe("停止");
+    expect(wrapper.find('[data-testid="chat-send"]').exists()).toBe(false);
 
-    const handlers = mocks.streamChat.mock.calls[0]?.[1] as StreamHandlers;
-    handlers.onDelta("讲了");
-    handlers.onDelta("自注意力");
+    emit({ type: "reasoningDelta", content: "先想" });
+    emit({ type: "textDelta", content: "讲了" });
+    emit({ type: "textDelta", content: "自注意力" });
     // 流式增量在 store 里攒 80ms 才刷一次到界面上。
     await new Promise((resolveWait) => setTimeout(resolveWait, 160));
     await settle(wrapper);
@@ -178,7 +209,8 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
       "讲了自注意力机制。",
     );
     expect(wrapper.find('[data-testid="chat-generating"]').exists()).toBe(false);
-    // 回答结束后可以接着发下一条（输入框空着时按钮自然是禁用的）。
+    // 回答结束后发送按钮回来（输入框空着时按钮自然是禁用的）。
+    expect(wrapper.find('[data-testid="chat-stop"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="chat-send"]').text()).toBe("发送");
     await wrapper.find('[data-testid="chat-input"]').setValue("再问一个");
     expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeUndefined();
@@ -191,16 +223,16 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
     await input.trigger("keydown", { key: "Enter", shiftKey: true });
     await input.trigger("keydown", { key: "Enter", isComposing: true });
     await flushPromises();
-    expect(mocks.streamChat).not.toHaveBeenCalled();
+    expect(mocks.agentSend).not.toHaveBeenCalled();
     expect(inputValue(wrapper)).toBe("第一行");
 
     await wrapper.find('[data-testid="chat-form"]').trigger("submit");
     await flushPromises();
-    expect(mocks.streamChat).toHaveBeenCalledTimes(1);
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
   });
 
   it("发送失败：显示原因，问题回到输入框", async () => {
-    mocks.streamChat.mockRejectedValue({ kind: "network", message: "连接被拒绝。" });
+    mocks.agentSend.mockRejectedValue({ kind: "network", message: "连接被拒绝。" });
     const { wrapper } = await mountPanel();
     await wrapper.find('[data-testid="chat-input"]').setValue("这段什么意思");
     await wrapper.find('[data-testid="chat-form"]').trigger("submit");
@@ -215,7 +247,7 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
   });
 
   it("「补充全文」是开关：点亮后下一条消息带全文，发完自动熄灭", async () => {
-    mocks.streamChat.mockResolvedValue(answer("答"));
+    mocks.agentSend.mockResolvedValue(answer("答"));
     const { wrapper } = await mountPanel();
     const attach = wrapper.find('[data-testid="chat-attach-fulltext"]');
     expect(attach.attributes("aria-pressed")).toBe("false");
@@ -229,14 +261,139 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
   });
 });
 
+describe("ChatPanel：停止、降级与回答的来历（二期 B7）", () => {
+  it("回答中点「停止」：发出取消；这一轮以已输出的文本收尾，回答上标「已停止」", async () => {
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("详细讲讲");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+
+    emit({ type: "textDelta", content: "讲到一半" });
+    await new Promise((resolveWait) => setTimeout(resolveWait, 160));
+    await wrapper.find('[data-testid="chat-stop"]').trigger("click");
+    await settle(wrapper);
+    expect(mocks.agentCancel).toHaveBeenCalledTimes(1);
+
+    resolve({ ...answer("讲到一半"), stop: "aborted" });
+    await settle(wrapper);
+
+    const bubble = wrapper.find('[data-testid="chat-message-assistant"]');
+    expect(bubble.find(".md").text()).toBe("讲到一半");
+    expect(bubble.find('[data-testid="chat-message-cut"]').text()).toBe("已停止");
+    expect(wrapper.find('[data-testid="chat-generating"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
+  });
+
+  it("中途断流：已输出的文本留着，回答上标「已中断」并带原因", async () => {
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+
+    emit({ type: "textDelta", content: "前半句" });
+    await new Promise((resolveWait) => setTimeout(resolveWait, 160));
+    resolve({
+      ...answer("前半句"),
+      stop: "interrupted",
+      error: "pi sidecar 进程已退出",
+    });
+    await settle(wrapper);
+
+    const bubble = wrapper.find('[data-testid="chat-message-assistant"]');
+    expect(bubble.find(".md").text()).toBe("前半句");
+    const cut = bubble.find('[data-testid="chat-message-cut"]');
+    expect(cut.text()).toBe("已中断");
+    expect(cut.attributes("title")).toBe("pi sidecar 进程已退出");
+    // 不算发送失败：问题不会被放回输入框。
+    expect(inputValue(wrapper)).toBe("");
+    expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
+  });
+
+  it("这一轮降级了：面板里给出原因，回答记为「直连模型（降级）」和模型名", async () => {
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+
+    emit({ type: "started", backend: "pi", sessionRef: "paper-7", model: "配置里的" });
+    emit({
+      type: "status",
+      status: "degraded",
+      reason: "科研助手没能回答（网络错误：fetch failed），这一轮改用直连模型。",
+    });
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="chat-degraded"]').text()).toContain("fetch failed");
+
+    emit({ type: "started", backend: "direct", sessionRef: "paper-7", model: "配置里的" });
+    emit({ type: "model", name: "真实模型名" });
+    emit({ type: "textDelta", content: "直连的回答" });
+    resolve({ ...answer("直连的回答"), backend: "direct", degraded: true, model: "真实模型名" });
+    await settle(wrapper);
+
+    const bubble = wrapper.find('[data-testid="chat-message-assistant"]');
+    expect(bubble.find('[data-testid="chat-message-backend"]').text()).toBe("直连模型（降级）");
+    expect(bubble.find('[data-testid="chat-message-model"]').text()).toBe("真实模型名");
+  });
+
+  it("回答的来历只标在这一轮的回答上：科研助手答的标「科研助手」，历史消息不标", async () => {
+    mocks.listChatMessages.mockResolvedValue([record(1, "assistant", "旧回答")]);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+    emit({ type: "started", backend: "pi", sessionRef: "paper-7", model: "m" });
+    resolve(answer("新回答"));
+    await settle(wrapper);
+
+    const bubbles = wrapper.findAll('[data-testid="chat-message-assistant"]');
+    expect(bubbles).toHaveLength(2);
+    expect(bubbles[0]?.find('[data-testid="chat-message-meta"]').exists()).toBe(false);
+    expect(bubbles[1]?.find('[data-testid="chat-message-backend"]').text()).toBe("科研助手");
+  });
+
+  it("没出字之前的等待文案跟着本轮状态走：启动中、压缩对话历史", async () => {
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+    const waiting = () => wrapper.find('[data-testid="chat-waiting"]').text();
+
+    expect(waiting()).toBe("正在思考…");
+    emit({ type: "status", status: "starting" });
+    await settle(wrapper);
+    expect(waiting()).toBe("助手启动中…");
+    emit({ type: "status", status: "ready" });
+    emit({ type: "status", status: "compacting" });
+    await settle(wrapper);
+    expect(waiting()).toBe("正在压缩对话历史…");
+    emit({ type: "status", status: "ready" });
+    await settle(wrapper);
+    expect(waiting()).toBe("正在思考…");
+
+    resolve(answer("答"));
+    await settle(wrapper);
+  });
+});
+
 describe("ChatPanel：快速回答（T7.3）", () => {
   /** 第 index 次对话请求带没带「快速回答」。 */
   function quickAnswerOf(index: number): unknown {
-    return (mocks.streamChat.mock.calls[index]?.[0] as Record<string, unknown>).quickAnswer;
+    return (mocks.agentSend.mock.calls[index]?.[0] as Record<string, unknown>).quickAnswer;
   }
 
   it("默认关；旁边常驻「更快但可能更浅」；点一下开、再点关，请求跟着带不带 quickAnswer", async () => {
-    mocks.streamChat.mockResolvedValue(answer("答"));
+    mocks.agentSend.mockResolvedValue(answer("答"));
     const { wrapper } = await mountPanel();
     const toggle = wrapper.find('[data-testid="chat-quick-answer"]');
     expect(toggle.attributes("aria-pressed")).toBe("false");
@@ -264,7 +421,7 @@ describe("ChatPanel：快速回答（T7.3）", () => {
   });
 
   it("开着快速回答、回答却仍然先思考了：给出提示；关掉开关提示消失", async () => {
-    mocks.streamChat.mockResolvedValue(answer("答", "想了想"));
+    mocks.agentSend.mockResolvedValue(answer("答", "想了想"));
     const { wrapper } = await mountPanel();
     await wrapper.find('[data-testid="chat-quick-answer"]').trigger("click");
     await wrapper.find('[data-testid="chat-input"]').setValue("问");

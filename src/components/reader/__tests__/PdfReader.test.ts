@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { nextTick } from "vue";
+import type { TurnOutcome } from "../../../api/agent";
 import PdfReader from "../PdfReader.vue";
 import type { PaperRecord } from "../../../api/library";
 import type { NoteRecord } from "../../../api/annotations";
@@ -32,7 +33,6 @@ const mocks = vi.hoisted(() => ({
   textLayerClass: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
-  streamChat: vi.fn(),
   streamTranslation: vi.fn(),
   getPaperTranslation: vi.fn(),
   getTranslationConcurrency: vi.fn(),
@@ -41,11 +41,24 @@ const mocks = vi.hoisted(() => ({
   setTranslationConcurrency: vi.fn(),
 }));
 
+// 对话现在走 agent_send（二期 B7）：界面上只认它的事件流和权威结果。
+const agentMocks = vi.hoisted(() => ({
+  agentSend: vi.fn(),
+  agentCancel: vi.fn(),
+  agentBackendStatus: vi.fn(),
+}));
+
 const annotationMocks = vi.hoisted(() => ({
   listNotes: vi.fn(),
   createNote: vi.fn(),
   updateNote: vi.fn(),
   deleteNote: vi.fn(),
+}));
+
+vi.mock("../../../api/agent", () => ({
+  agentSend: agentMocks.agentSend,
+  agentCancel: agentMocks.agentCancel,
+  agentBackendStatus: agentMocks.agentBackendStatus,
 }));
 
 vi.mock("../../../api/library", () => ({
@@ -714,6 +727,17 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     "We propose a contrastive objective for this task.",
   ];
   const PAGE_TWO = ["Experiments show consistent improvements on three benchmarks."];
+  /** 一轮正常结束的权威结果（与 Rust 端 TurnOutcome 对应）。 */
+  const answered = (): TurnOutcome => ({
+    stop: "stop",
+    content: "答",
+    reasoning: "",
+    model: "qwen",
+    backend: "direct",
+    degraded: false,
+    usage: null,
+    error: null,
+  });
 
   function docWithText() {
     const pages = [textPage(1, PAGE_ONE), textPage(2, PAGE_TWO), fakePage(3)];
@@ -734,12 +758,12 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     // 翻到第 2 页再提问。
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
     await flushPromises();
-    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    agentMocks.agentSend.mockResolvedValue(answered());
     await openConversation(7);
 
     chat.draft = "这一页讲了什么？";
     await send();
-    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+    expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
       pageNumber: 2,
       pageText: "Experiments show consistent improvements on three benchmarks.",
       fullText: null,
@@ -748,7 +772,7 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     chat.attachFullText = true;
     chat.draft = "全文的方法是什么？";
     await send();
-    expect(mocks.streamChat.mock.calls[1]?.[0].fullText).toBe(
+    expect(agentMocks.agentSend.mock.calls[1]?.[0].fullText).toBe(
       `${PAGE_ONE.join(" ")}\n\n${PAGE_TWO.join(" ")}`,
     );
   });
@@ -762,12 +786,12 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     await flushPromises();
     wrapper.unmount();
 
-    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    agentMocks.agentSend.mockResolvedValue(answered());
     await openConversation(7);
     chat.attachFullText = true;
     chat.draft = "问题";
     await send();
-    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+    expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
       pageNumber: 1,
       pageText: "",
       fullText: null,
@@ -778,12 +802,12 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     // 默认的假页没有 getTextContent。
     mount(PdfReader, { props: { paper: paper({}) } });
     await flushPromises();
-    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+    agentMocks.agentSend.mockResolvedValue(answered());
     await openConversation(7);
     chat.attachFullText = true;
     chat.draft = "问题";
     await send();
-    expect(mocks.streamChat.mock.calls[0]?.[0]).toMatchObject({
+    expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
       pageNumber: 1,
       pageText: "",
       fullText: "",

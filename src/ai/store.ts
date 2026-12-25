@@ -1,18 +1,31 @@
 /**
- * AI 功能的跨组件状态（T6.1–T6.3）：右栏对话、划选翻译浮层，以及阅读器登记进来的
+ * AI 功能的跨组件状态（T6.1–T6.3，二期 B7）：右栏对话、划选翻译浮层，以及阅读器登记进来的
  * 「当前页 / 取文本」能力。
  *
  * PdfReader 和 AiPanel 是布局上的兄弟组件，互相拿不到引用，经由这里通信：
  * 阅读器挂载时登记取文本的能力；划选动作从这里预填输入框或打开翻译浮层。
+ *
+ * 对话从二期 B 起走 Agent 后端（`src/api/agent.ts`）：默认是内置的科研助手（pi），它没能回答的
+ * 那一轮由后端自动改走直连模型；读者也可以直接选直连。两种的回答是同一种事件流。
  */
 import { reactive, ref } from "vue";
 import {
   type ChatMessageRecord,
   clearChat,
   listChatMessages,
-  streamChat,
   streamTranslation,
 } from "../api/chat";
+import {
+  type AgentBackend,
+  type AgentBackendState,
+  type AgentEvent,
+  type AgentStatusName,
+  agentBackendStatus,
+  agentCancel,
+  agentSend,
+  type AgentChoice,
+  type TurnOutcome,
+} from "../api/agent";
 import { describeLlmError } from "../api/providers";
 import { normalizeSelection } from "../reader/text";
 
@@ -26,6 +39,19 @@ export interface ChatMessage {
   reasoning: string;
   /** 正在生成 */
   streaming: boolean;
+  /** 这一轮的回答用的是哪个后端。历史消息里没有记录，为 null。 */
+  backend: AgentBackend | null;
+  /** 科研助手没能回答、这一轮改走了直连。 */
+  degraded: boolean;
+  /** 模型名：从后端事件里读（不写死）。历史消息里没有记录，为空串。 */
+  model: string;
+  /**
+   * 这一轮怎么收的尾。null = 正常结束（或还在生成）；stopped = 读者点了停止；
+   * interrupted = 中途断流。后两种已输出的文本保留，但不入库（下回打开就不在了）。
+   */
+  cut: "stopped" | "interrupted" | null;
+  /** 中途断流的原因（给界面标在回答上）。 */
+  cutReason: string;
 }
 
 /** 阅读器提供给 AI 的上下文来源。 */
@@ -57,6 +83,16 @@ export interface ChatState {
   quickAnswerIgnored: boolean;
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
+  /** 回答用哪个后端：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。 */
+  backend: AgentChoice;
+  /** 进行中这一轮的阶段性状态（启动中 / 压缩中 / 正在停止）；等首字和出字时是 null。 */
+  turnStatus: AgentStatusName | null;
+  /** 这一轮为什么降级（界面提示，空串 = 没降级）。下一次发送时清掉。 */
+  degradedNotice: string;
+  /** 科研助手（sidecar）的状态；还没读到（或不在应用里跑）是 null。 */
+  backendState: AgentBackendState | null;
+  /** 科研助手日志文件的位置（排障入口）；没读到是空串。 */
+  sidecarLogPath: string;
 }
 
 export type SelectionTranslationStatus = "streaming" | "done" | "error";
@@ -89,6 +125,11 @@ export const chat: ChatState = reactive({
   quickAnswer: false,
   quickAnswerIgnored: false,
   focusRequest: 0,
+  backend: "auto",
+  turnStatus: null,
+  degradedNotice: "",
+  backendState: null,
+  sidecarLogPath: "",
 });
 
 export const selection: SelectionTranslation = reactive({
@@ -146,11 +187,27 @@ export function registerReader(source: ReaderSource | null): void {
 
 function toMessage(record: ChatMessageRecord): ChatMessage {
   return {
-    id: record.id,
-    role: record.role,
-    content: record.content,
-    reasoning: record.reasoning,
+    ...freshMessage(record.role, record.content),
+    // 历史里的回答都是入库的完整消息，不是正在生成的那一条。
     streaming: false,
+    id: record.id,
+    reasoning: record.reasoning,
+  };
+}
+
+/** 对话里新出现的一条消息（还没入库）。 */
+function freshMessage(role: "user" | "assistant", content = ""): ChatMessage {
+  return {
+    id: null,
+    role,
+    content,
+    reasoning: "",
+    streaming: role === "assistant",
+    backend: null,
+    degraded: false,
+    model: "",
+    cut: null,
+    cutReason: "",
   };
 }
 
@@ -167,6 +224,8 @@ export async function openConversation(paperId: number | null): Promise<void> {
   chat.draft = "";
   chat.attachFullText = false;
   chat.quickAnswerIgnored = false;
+  chat.turnStatus = null;
+  chat.degradedNotice = "";
   if (paperId === null) {
     chat.loadingHistory = false;
     return;
@@ -215,9 +274,15 @@ export function toggleQuickAnswer(): void {
   chat.quickAnswerIgnored = false;
 }
 
+/** 轮次状态里要给界面看的几种；等首字、出字都不算，降级另有提示。 */
+function turnStatusOf(status: AgentStatusName): AgentStatusName | null {
+  return status === "starting" || status === "compacting" || status === "stopping" ? status : null;
+}
+
 /**
  * 发送输入框里的内容并流式接收回答。
  * 失败时这一轮不留在对话里（后端也是回答完成才写库），输入内容放回输入框。
+ * 读者停止、中途断流的轮次把已输出的文本留在对话里，但同样不入库。
  */
 export async function send(): Promise<void> {
   const paperId = chat.paperId;
@@ -228,22 +293,16 @@ export async function send(): Promise<void> {
   const token = conversationToken;
   const attachFullText = chat.attachFullText;
   const quickAnswer = chat.quickAnswer;
+  const backend = chat.backend;
   chat.sending = true;
   chat.error = "";
   chat.draft = "";
   chat.attachFullText = false;
   chat.quickAnswerIgnored = false;
-  const assistant = reactive<ChatMessage>({
-    id: null,
-    role: "assistant",
-    content: "",
-    reasoning: "",
-    streaming: true,
-  });
-  chat.messages.push(
-    { id: null, role: "user", content: text, reasoning: "", streaming: false },
-    assistant,
-  );
+  chat.turnStatus = null;
+  chat.degradedNotice = "";
+  const assistant = reactive<ChatMessage>(freshMessage("assistant"));
+  chat.messages.push(freshMessage("user", text), assistant);
 
   const fail = (error: unknown) => {
     if (token !== conversationToken) {
@@ -262,42 +321,138 @@ export async function send(): Promise<void> {
     }
     chat.error = `发送失败：${describeLlmError(error)}`;
     chat.sending = false;
+    chat.turnStatus = null;
+    void refreshBackendStatus();
+  };
+
+  const onEvent = (event: AgentEvent) => {
+    if (token !== conversationToken) {
+      return;
+    }
+    switch (event.type) {
+      case "textDelta":
+        pending.content += event.content;
+        scheduleFlush();
+        break;
+      case "reasoningDelta":
+        pending.reasoning += event.content;
+        scheduleFlush();
+        break;
+      case "started":
+        // 降级轮会再发一次（后端换成了直连）：以最后出现的后端为准。
+        assistant.backend = event.backend;
+        assistant.model = event.model;
+        break;
+      case "model":
+        assistant.model = event.name;
+        break;
+      case "status":
+        if (event.status === "degraded") {
+          assistant.degraded = true;
+          chat.degradedNotice = event.reason ?? "科研助手没能回答，这一轮改用直连模型。";
+          chat.turnStatus = null;
+        } else {
+          chat.turnStatus = turnStatusOf(event.status);
+        }
+        break;
+      default:
+        // 用量、结束、失败由命令的返回值交代，这里不用记。
+        break;
+    }
   };
 
   try {
     const context = await contextFor(attachFullText);
-    const outcome = await streamChat(
-      { paperId, userContent: text, quickAnswer, ...context },
-      {
-        onDelta: (delta) => {
-          if (token === conversationToken) {
-            pending.content += delta;
-            scheduleFlush();
-          }
-        },
-        onReasoning: (delta) => {
-          if (token === conversationToken) {
-            pending.reasoning += delta;
-            scheduleFlush();
-          }
-        },
-      },
+    const outcome = await agentSend(
+      { paperId, userContent: text, quickAnswer, backend, ...context },
+      onEvent,
     );
     if (token !== conversationToken) {
       return;
+    }
+    if (outcome.stop === "error") {
+      throw { kind: "other", message: outcome.error ?? "回答失败。" };
     }
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
     }
     applyPending();
-    assistant.content = outcome.content;
-    assistant.reasoning = outcome.reasoning;
-    assistant.streaming = false;
-    chat.sending = false;
-    // 开着快速回答却还是等到了思考过程：这家模型服务没理会关思考的请求。
-    chat.quickAnswerIgnored = quickAnswer && outcome.reasoning.trim() !== "";
+    finishTurn(assistant, outcome, quickAnswer);
   } catch (error) {
     fail(error);
+  }
+}
+
+/** 轮次收尾：以命令返回的权威结果为准。 */
+function finishTurn(assistant: ChatMessage, outcome: TurnOutcome, quickAnswer: boolean): void {
+  // 停止 / 中途断流时结果里是已输出的部分；它为空就沿用界面上已经刷出来的。
+  assistant.content = outcome.content || assistant.content;
+  assistant.reasoning = outcome.reasoning || assistant.reasoning;
+  assistant.model = outcome.model || assistant.model;
+  assistant.backend = outcome.backend;
+  assistant.degraded = outcome.degraded;
+  assistant.streaming = false;
+  chat.sending = false;
+  chat.turnStatus = null;
+  if (outcome.stop === "aborted") {
+    assistant.cut = "stopped";
+  } else if (outcome.stop === "interrupted") {
+    assistant.cut = "interrupted";
+    assistant.cutReason = outcome.error ?? "";
+  }
+  // 开着快速回答却还是等到了思考过程：这家模型服务没理会关思考的请求。
+  chat.quickAnswerIgnored = quickAnswer && assistant.reasoning.trim() !== "";
+  void refreshBackendStatus();
+}
+
+/** 停止当前这一轮：已输出的文本留在对话里（不入库）。 */
+export async function stop(): Promise<void> {
+  if (!chat.sending) {
+    return;
+  }
+  chat.turnStatus = "stopping";
+  try {
+    await agentCancel();
+  } catch {
+    // 取消的请求没送到（比如不在应用里跑）：轮次自己结束时界面照样收口。
+  }
+}
+
+/**
+ * 选回答用的后端。只对本次运行有效，重启后回到默认的科研助手
+ * （阶段 C 的会话模型会把它随会话保存）。
+ */
+export function setBackend(choice: AgentChoice): void {
+  chat.backend = choice;
+}
+
+const STATUS_POLL_MS = 500;
+/** 启动 / 重启都是几秒内的事；读这么多次还没稳定就不再追，等下一轮再读。 */
+const STATUS_POLL_LIMIT = 40;
+let statusTimer: ReturnType<typeof setTimeout> | null = null;
+let statusPolls = 0;
+
+/**
+ * 读科研助手（sidecar）的状态。启动中 / 重启中是过渡态：隔一会儿再读，直到稳定。
+ * 读不到（不在应用里跑）就当没有状态可显示。
+ */
+export async function refreshBackendStatus(): Promise<void> {
+  let state: AgentBackendState | null = null;
+  try {
+    const status = await agentBackendStatus();
+    state = status.state;
+    chat.sidecarLogPath = status.logPath;
+  } catch {
+    chat.sidecarLogPath = "";
+  }
+  chat.backendState = state;
+  const transitional = state === "starting" || state === "restarting";
+  statusPolls = transitional ? statusPolls + 1 : 0;
+  if (transitional && statusPolls <= STATUS_POLL_LIMIT && statusTimer === null) {
+    statusTimer = setTimeout(() => {
+      statusTimer = null;
+      void refreshBackendStatus();
+    }, STATUS_POLL_MS);
   }
 }
 

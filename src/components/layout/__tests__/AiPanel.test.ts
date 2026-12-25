@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import AiPanel from "../AiPanel.vue";
 import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
+import type { AgentBackendStatus } from "../../../api/agent";
 import type { ModelProvider } from "../../../api/providers";
 import type { ChatMessageRecord } from "../../../api/chat";
 import type { PaperRecord } from "../../../api/library";
@@ -17,8 +18,11 @@ const mocks = vi.hoisted(() => ({
   defaultProviderBaseUrl: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
-  streamChat: vi.fn(),
   streamTranslation: vi.fn(),
+  agentSend: vi.fn(),
+  agentCancel: vi.fn(),
+  agentBackendStatus: vi.fn(),
+  revealItemInDir: vi.fn(),
 }));
 
 vi.mock("../../../api/providers", async (importOriginal) => {
@@ -29,6 +33,20 @@ vi.mock("../../../api/providers", async (importOriginal) => {
 vi.mock("../../../api/chat", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/chat")>();
   return { ...actual, ...mocks };
+});
+
+vi.mock("../../../api/agent", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/agent")>();
+  return { ...actual, ...mocks };
+});
+
+vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: mocks.revealItemInDir }));
+
+const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
+  state,
+  failures: 0,
+  pid: null,
+  logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
 });
 
 function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProvider {
@@ -54,8 +72,94 @@ beforeEach(async () => {
   vi.clearAllMocks();
   mocks.defaultProviderBaseUrl.mockResolvedValue("https://api.deepseek.com");
   mocks.clearChat.mockResolvedValue(undefined);
-  // 会话状态是全局单例：每个用例从「没有打开文献」开始。
+  mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
+  // 会话状态是全局单例：每个用例从「没有打开文献、默认科研助手」开始。
+  chat.backend = "auto";
+  chat.turnStatus = null;
+  chat.degradedNotice = "";
   await openConversation(null);
+});
+
+describe("AiPanel 回答方式与科研助手状态（二期 B7）", () => {
+  const chip = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
+    wrapper.find('[data-testid="agent-backend-state"]');
+
+  it("默认选科研助手；点「直连模型」切过去，再点切回来", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    const wrapper = await mountPanel();
+    const pi = wrapper.find('[data-testid="agent-backend-pi"]');
+    const direct = wrapper.find('[data-testid="agent-backend-direct"]');
+    expect(pi.attributes("aria-pressed")).toBe("true");
+    expect(direct.attributes("aria-pressed")).toBe("false");
+
+    await direct.trigger("click");
+    expect(chat.backend).toBe("direct");
+    expect(direct.attributes("aria-pressed")).toBe("true");
+    expect(pi.attributes("aria-pressed")).toBe("false");
+
+    await pi.trigger("click");
+    expect(chat.backend).toBe("auto");
+    expect(pi.attributes("aria-pressed")).toBe("true");
+  });
+
+  it("状态芯片显示科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到", async () => {
+    const cases: Array<[AgentBackendStatus["state"], string]> = [
+      ["ready", "就绪"],
+      ["starting", "启动中…"],
+      ["restarting", "重启中…"],
+      ["degraded", "已降级"],
+      ["missing", "未检测到"],
+      ["stopped", "未启动"],
+    ];
+    for (const [state, text] of cases) {
+      mocks.listModelProviders.mockResolvedValue([]);
+      mocks.agentBackendStatus.mockResolvedValue(sidecar(state));
+      const wrapper = await mountPanel();
+      expect(chip(wrapper).text()).toBe(text);
+      expect(chip(wrapper).attributes("data-state")).toBe(state);
+    }
+  });
+
+  it("读不到状态（不在应用里跑）时不显示芯片，也没有日志入口", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.agentBackendStatus.mockRejectedValue(
+      new Error("window.__TAURI_INTERNALS__ is undefined"),
+    );
+    const wrapper = await mountPanel();
+    expect(chip(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="agent-log-reveal"]').exists()).toBe(false);
+  });
+
+  it("这一轮压缩中、启动中、停止中时，芯片先显示轮次的状态", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    const wrapper = await mountPanel();
+    expect(chip(wrapper).text()).toBe("就绪");
+
+    chat.turnStatus = "compacting";
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("压缩中…");
+    expect(chip(wrapper).attributes("data-state")).toBe("compacting");
+
+    chat.turnStatus = "starting";
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("启动中…");
+
+    chat.turnStatus = "stopping";
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("停止中…");
+
+    chat.turnStatus = null;
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("就绪");
+  });
+
+  it("「日志」在 Finder 里显示科研助手的运行日志", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.revealItemInDir.mockResolvedValue(undefined);
+    const wrapper = await mountPanel();
+    await wrapper.find('[data-testid="agent-log-reveal"]').trigger("click");
+    expect(mocks.revealItemInDir).toHaveBeenCalledWith("/tmp/logs/sidecar.log");
+  });
 });
 
 describe("AiPanel 模型状态与设置入口", () => {
