@@ -1,7 +1,7 @@
 # P2A：pi 技术验证报告（二期阶段 A）
 
 - 日期：2026-12-25　开发：claude worker
-- 分支：`feature/p2-a-spike`（文档提交 `0d91f72` + 本报告、脚本与证据），脚本在 `scripts/spike-pi/`，证据在 `docs/reports/assets/p2a-*.json`
+- 分支：`feature/p2-a-spike`（文档提交 `a94c901` + 本报告、脚本与证据；提交号是 2026-12-25 rebase 到 main `64b25fc` 之后的），脚本在 `scripts/spike-pi/`，证据在 `docs/reports/assets/p2a-*.json`
 - 依据：`docs/二期开发任务清单.md` A1–A9、`docs/design/二期-agent架构.md` v0.2 第 9.1 节
 - **总结论：六条全部「过」，claude 三个子项全部「过」。接法定案：SDK 直嵌 sidecar。建议进 B。**
 - 报告里的每个数字都由 `docs/reports/assets/p2a-*.json` 的证据文件支撑；少数只在控制台出现过的数字会标「控制台记录」。
