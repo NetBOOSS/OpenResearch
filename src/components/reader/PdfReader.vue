@@ -757,6 +757,29 @@ function switchMode() {
   }
 }
 
+/**
+ * 一次一页：换了页（或刚切到这个模式）就从页首开始看。
+ * 滚动位置属于滚动区，不属于页：上一页滚到了下半页，或者从上下滚动滚在中间时切过来，
+ * 这个位置会原样留给新页面，新页面一出来顶部就在视口外面（M7 F8）。
+ */
+watch([mode, currentPageNumber], async () => {
+  if (mode.value !== "single") {
+    return;
+  }
+  await nextTick();
+  if (scrollEl.value) {
+    scrollEl.value.scrollTop = 0;
+    scrollEl.value.scrollLeft = 0;
+  }
+});
+
+/** 工具栏按钮上的一句话说明（按钮文字写的是当前模式）。 */
+const modeHint = computed(() =>
+  mode.value === "continuous"
+    ? "现在是上下滚动：所有页连成一长条，滚动阅读。点一下换成一次一页。"
+    : "现在是一次一页：一屏一页，用 ← → 翻页。点一下换成上下滚动。",
+);
+
 // ---------- 快捷键 ----------
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
@@ -880,10 +903,10 @@ async function flushProgress() {
         type="button"
         class="tool-btn"
         data-testid="mode-toggle"
-        :title="mode === 'continuous' ? '切换到单页模式' : '切换到连续滚动'"
+        :title="modeHint"
         @click="switchMode"
       >
-        {{ mode === "continuous" ? "连续滚动" : "单页" }}
+        {{ mode === "continuous" ? "上下滚动" : "一次一页" }}
       </button>
 
       <div class="zoom-group">
@@ -1366,10 +1389,15 @@ async function flushProgress() {
   overflow-anchor: none;
 }
 
+/* 一次一页：页面居中靠自动外边距，不用 align-items / justify-content 的 center。
+   center 对齐在页面比滚动区高（或宽）的时候，会把超出的一半放到起点之前——页面顶部落在滚动原点
+   上方，怎么滚也回不来，永远被遮着（M7 F8）。自动外边距放得下时居中，放不下时贴着起点。 */
 .reader-scroll.single {
   display: flex;
-  align-items: center;
-  justify-content: center;
+}
+
+.reader-scroll.single > :deep(.pdf-page) {
+  margin: auto;
 }
 
 .perf-timing {

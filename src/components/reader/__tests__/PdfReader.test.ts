@@ -328,6 +328,102 @@ describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
   });
 });
 
+describe("PdfReader M7：阅读模式（F7 文案 / F8 单页从页首开始）", () => {
+  /** jsdom 不排版：给滚动区装一个可读写的滚动位置。 */
+  function trackScroll(scroller: HTMLElement) {
+    const state = { top: 0, left: 0 };
+    for (const [property, key] of [
+      ["scrollTop", "top"],
+      ["scrollLeft", "left"],
+    ] as const) {
+      Object.defineProperty(scroller, property, {
+        configurable: true,
+        get: () => state[key],
+        set: (value: number) => {
+          state[key] = value;
+        },
+      });
+    }
+    return state;
+  }
+
+  it("按钮用直白的说法写当前模式，并用一句话说明；界面里不再出现「连续滚动」", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const button = wrapper.find('[data-testid="mode-toggle"]');
+    expect(button.text()).toBe("上下滚动");
+    expect(button.attributes("title")).toBe(
+      "现在是上下滚动：所有页连成一长条，滚动阅读。点一下换成一次一页。",
+    );
+    expect(wrapper.text()).not.toContain("连续滚动");
+
+    await button.trigger("click");
+    expect(button.text()).toBe("一次一页");
+    expect(button.attributes("title")).toBe(
+      "现在是一次一页：一屏一页，用 ← → 翻页。点一下换成上下滚动。",
+    );
+    expect(wrapper.text()).not.toContain("连续滚动");
+  });
+
+  it("一次一页里翻页后从页首开始：上一页滚到的位置不带给下一页", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const scroll = trackScroll(scroller);
+
+    await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    await flushPromises();
+    // 读者在这一页里往下、往右滚了一段
+    scroll.top = 300;
+    scroll.left = 120;
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+    expect([scroll.top, scroll.left]).toEqual([0, 0]);
+  });
+
+  it("上下滚动时滚在中间，切到一次一页也从页首开始", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const scroll = trackScroll(scroller);
+
+    scroll.top = 3000;
+    await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    await flushPromises();
+    expect(scroller.classList).toContain("single");
+    expect(scroll.top).toBe(0);
+  });
+
+  it("上下滚动模式不动滚动位置（翻页、切回来都由原有的跳转逻辑负责）", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const scroll = trackScroll(scroller);
+
+    scroll.top = 777;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    // 连续模式翻页走 scrollIntoView（jsdom 里没有），不能被这里顺手归零
+    expect(scroll.top).toBe(777);
+  });
+
+  it("一次一页的居中不用 align-items / justify-content 的 center", async () => {
+    // jsdom 不排版，量不出「页面顶部被遮住」。这里守住根因：
+    // center 对齐在页面比滚动区高（或宽）时会把超出的一半放到起点之前，那一半永远滚不回来。
+    const source = (await import("../PdfReader.vue?raw")).default as string;
+    const body = (pattern: RegExp) => source.match(pattern)?.[1] ?? "";
+    const container = body(/\.reader-scroll\.single \{([^}]*)\}/);
+    expect(container).toContain("display: flex");
+    expect(container).not.toMatch(/center/);
+    // 页面靠自动外边距居中：放得下时居中，放不下时贴着起点
+    expect(body(/\.reader-scroll\.single > :deep\(\.pdf-page\) \{([^}]*)\}/)).toContain(
+      "margin: auto",
+    );
+  });
+});
+
 describe("PdfReader T4.3：书签导航", () => {
   function docWithOutline() {
     const doc = fakeDoc(3);
