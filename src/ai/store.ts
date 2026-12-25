@@ -39,9 +39,42 @@ import {
   agentSend,
   type AgentChoice,
   type TurnOutcome,
+  updateUiContext,
 } from "../api/agent";
 import { describeLlmError } from "../api/providers";
 import { normalizeSelection } from "../reader/text";
+
+/** 一条回答里的一次工具调用（卡片）：进行中 ok 还是 null。 */
+export interface ToolCallRecord {
+  /** 后端给的调用 id，结果靠它配回来；历史记录和老后端的事件里没有。 */
+  id?: string;
+  name: string;
+  summary: string;
+  ok: boolean | null;
+  /** 结果的首行：卡片的标题。 */
+  brief: string;
+  /** 结果开头的一段（最多 600 字）：卡片展开后看的摘要。老记录里是空串。 */
+  detail: string;
+}
+
+/**
+ * 结果配回调用（和后端 ToolLedger 同一条规则）：两边都有 id 就按 id——claude 一条消息里
+ * 可以并行调两次同名工具，按名字配会串；没有 id 配最早一个还没结果的同名调用。
+ */
+function attachToolResult(
+  calls: ToolCallRecord[],
+  result: { id: string; name: string; ok: boolean; brief: string; detail: string },
+): void {
+  const pending = (call: ToolCallRecord) => call.ok === null;
+  const call =
+    (result.id === "" ? undefined : calls.find((item) => pending(item) && item.id === result.id)) ??
+    calls.find((item) => pending(item) && item.name === result.name);
+  if (call) {
+    call.ok = result.ok;
+    call.brief = result.brief;
+    call.detail = result.detail;
+  }
+}
 
 /** 对话里的一条消息。 */
 export interface ChatMessage {
@@ -66,6 +99,8 @@ export interface ChatMessage {
   cut: "stopped" | "interrupted" | null;
   /** 中途断流的原因（给界面标在回答上）。 */
   cutReason: string;
+  /** 这一轮调过哪些工具（二期 D5 的卡片）；读者提问恒为空。 */
+  toolCalls: ToolCallRecord[];
 }
 
 /** 阅读器提供给 AI 的上下文来源。 */
@@ -247,7 +282,36 @@ function toMessage(record: ChatMessageRecord): ChatMessage {
     streaming: false,
     id: record.id,
     reasoning: record.reasoning,
+    // 工具卡片记录（二期 D 起落库；老消息是空串）。
+    toolCalls: parseToolCalls(record.toolCalls),
   };
+}
+
+/** 落库的 tool_calls JSON → 卡片记录；解析不了就当没有（老数据 / 空串）。 */
+function parseToolCalls(raw: string): ToolCallRecord[] {
+  if (raw.trim() === "") {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .filter((item): item is ToolCallRecord => {
+        const record = item as Partial<ToolCallRecord>;
+        return typeof record.name === "string";
+      })
+      .map((record) => ({
+        name: record.name,
+        summary: typeof record.summary === "string" ? record.summary : "",
+        ok: typeof record.ok === "boolean" ? record.ok : null,
+        brief: typeof record.brief === "string" ? record.brief : "",
+        detail: typeof record.detail === "string" ? record.detail : "",
+      }));
+  } catch {
+    return [];
+  }
 }
 
 /** 对话里新出现的一条消息（还没入库）。 */
@@ -263,7 +327,21 @@ function freshMessage(role: "user" | "assistant", content = ""): ChatMessage {
     model: "",
     cut: null,
     cutReason: "",
+    toolCalls: [],
   };
+}
+
+/** 上报界面状态（get_session_context 的数据源）。失败不挡对话：吞掉一切错误。 */
+function reportUiContext(input: {
+  paperId: number | null;
+  page: number;
+  selection?: string;
+}): void {
+  try {
+    void updateUiContext(input).catch(() => {});
+  } catch {
+    // 不在 Tauri 环境里（测试 / 桥缺命令）：忽略。
+  }
 }
 
 /** 当前上下文新建的会话是哪一种：开着文献是它的文献会话，没开文献是工作台会话。 */
@@ -595,6 +673,20 @@ export async function send(): Promise<void> {
       case "model":
         assistant.model = event.name;
         break;
+      case "toolCall":
+        assistant.toolCalls.push({
+          // 老后端不带 id：不留空字段，历史记录里读出来的也没有。
+          ...(event.id === "" ? {} : { id: event.id }),
+          name: event.name,
+          summary: event.summary,
+          ok: null,
+          brief: "",
+          detail: "",
+        });
+        break;
+      case "toolResult":
+        attachToolResult(assistant.toolCalls, event);
+        break;
       case "status":
         if (event.status === "degraded") {
           assistant.degraded = true;
@@ -613,6 +705,8 @@ export async function send(): Promise<void> {
 
   try {
     const context = await contextFor(attachFullText);
+    // 界面状态上报（二期 D4）：工具 get_session_context 读的就是它。失败不挡发送。
+    reportUiContext({ paperId, page: context.pageNumber, selection: "" });
     if (sessionId === null) {
       // 还没有会话：第一条消息发出去时才建。
       const created = await createChatSession({ kind: sessionKind(paperId), paperId, backend });
@@ -789,9 +883,14 @@ export function prefillFromSelection(
   text: string,
   pageNumber: number | null,
 ): void {
-  chat.draft = selectionPrompt(kind, normalizeSelection(text), pageNumber);
+  const normalized = normalizeSelection(text);
+  chat.draft = selectionPrompt(kind, normalized, pageNumber);
   chat.focusRequest += 1;
   panelOpen.value = true;
+  // 划选进上下文（二期 D4）：get_session_context 里「用户划选的文字」来自这里。
+  if (pageNumber !== null) {
+    reportUiContext({ paperId: chat.paperId, page: pageNumber, selection: normalized });
+  }
 }
 
 /** 划选后的「翻译」：流式译文显示在贴着选区的浮层里，不写会话。 */

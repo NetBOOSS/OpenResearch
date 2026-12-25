@@ -780,8 +780,8 @@ pub(crate) mod test_support {
             .concat(),
             Stub::Tooling => [
                 format!("{TAKE_ID}\n{BOOKKEEPING}"),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolName":"search_library","args":{"query":"注意力","limit":5}}}"#),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolName":"search_library","isError":false,"durationMs":40}}"#),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolCallId":"tc_1","toolName":"search_library","args":{"query":"注意力","limit":5}}}"#),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolCallId":"tc_1","toolName":"search_library","isError":false,"durationMs":40,"headline":"检索「注意力」命中 1 篇：","excerpt":"检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比"}}"#),
                 emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
                 emit(DELTA),
                 emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),

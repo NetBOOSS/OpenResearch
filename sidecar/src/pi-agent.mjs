@@ -60,7 +60,12 @@ function emitPi(agent, emit) {
     if (event.type === "tool_execution_start") {
       emit({
         type: "pi",
-        event: { type: "tool_execution_start", toolName: event.toolName, args: event.args ?? {} },
+        event: {
+          type: "tool_execution_start",
+          toolCallId: event.toolCallId ?? null,
+          toolName: event.toolName,
+          args: event.args ?? {},
+        },
       });
       return Promise.resolve();
     }
@@ -69,9 +74,14 @@ function emitPi(agent, emit) {
         type: "pi",
         event: {
           type: "tool_execution_end",
+          toolCallId: event.toolCallId ?? null,
           toolName: event.toolName,
           isError: event.isError === true,
           durationMs: event.durationMs ?? null,
+          // 结果的首行（界面上「检索了 3 篇」这类卡片的标题）：模型看到的文本的第一行。
+          headline: headlineOf(event.result),
+          // 结果的开头一段（界面上卡片展开后看的摘要）。
+          excerpt: excerptOf(event.result),
         },
       });
       return Promise.resolve();
@@ -84,6 +94,39 @@ function emitPi(agent, emit) {
     // 其余事件类型不透传（B2 的未知事件容忍在主应用侧实现）。
     return Promise.resolve();
   });
+}
+
+/** 工具结果里给模型看的文本（各文本块用换行拼起来）。出错的结果就是错误文本。 */
+function resultText(result) {
+  const blocks = Array.isArray(result?.content) ? result.content : [];
+  return blocks
+    .filter((block) => block?.type === "text" && typeof block.text === "string")
+    .map((block) => block.text)
+    .join("\n")
+    .trim();
+}
+
+/** 结果的开头一段（≤600 字），截断处补省略号：界面上卡片展开后看的摘要。 */
+const EXCERPT_CHARS = 600;
+function excerptOf(result) {
+  const chars = Array.from(resultText(result));
+  if (chars.length === 0) {
+    return null;
+  }
+  return chars.length > EXCERPT_CHARS
+    ? `${chars.slice(0, EXCERPT_CHARS).join("")}…`
+    : chars.join("");
+}
+
+/** 工具结果的首行（≤80 字）：卡片标题。出错的结果取错误文本。 */
+function headlineOf(result) {
+  const text = resultText(result);
+  if (text === "") {
+    return null;
+  }
+  const line = text.split("\n").find((piece) => piece.trim() !== "") ?? "";
+  const trimmed = line.trim();
+  return trimmed.length > 80 ? `${trimmed.slice(0, 80)}…` : trimmed;
 }
 
 const textOf = (message, type) =>

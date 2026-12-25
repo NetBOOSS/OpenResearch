@@ -5,7 +5,7 @@
 //! 与设计 5.2 的一处偏差：`read_translation` 的入参用段号（`fromSegment` / `toSegment`）
 //! 而不是页码——`translations` 表只有 `segment_index`，没有页映射，按页过滤做不出来。
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::UiContext;
@@ -30,6 +30,8 @@ const PAGE_SPAN_CAP: i64 = 10;
 const META_IDS_CAP: usize = 20;
 /// 给模型看的列表最多列几条。
 const LIST_CAP: usize = 12;
+/// 检索结果里一篇文献最多带几个正文页码（其余的只报总数）。
+const PAGE_HITS_PER_PAPER: usize = 5;
 
 /// 执行一个工具，返回给模型看的文本。参数不对 / 查询出错用 `Err`（会作为错误结果
 /// 回给模型，并落审计）。
@@ -75,8 +77,39 @@ fn query_arg(args: &Value) -> Result<String, String> {
         .ok_or_else(|| "缺少 query 参数（要检索的关键词）".to_string())
 }
 
-/// search_library：先走 FTS5（标题 / 作者 / 期刊 / 备注 / 笔记），没有命中再用 LIKE
-/// 兜底扫正文页（paper_pages）——FTS 索引里没有正文，而「库里哪些文献提到 X」多半问的是正文。
+/// 检索结果里一篇文献一行的用料。
+struct PaperHit {
+    id: i64,
+    title: String,
+    /// 出现的位置：「标题」「第 5 页笔记」「正文第 2、5 页」……同一篇的并在一起。
+    places: Vec<String>,
+    /// 第一条片段（只有元数据被 LIKE 扫到时没有片段，留空）。
+    snippet: String,
+}
+
+/// 同一篇文献的多处命中并成一条。
+fn merge_hit(papers: &mut Vec<PaperHit>, id: i64, title: &str, place: String, snippet: String) {
+    match papers.iter_mut().find(|paper| paper.id == id) {
+        Some(paper) => {
+            if !paper.places.contains(&place) {
+                paper.places.push(place);
+            }
+        }
+        None => papers.push(PaperHit {
+            id,
+            title: title.trim().to_string(),
+            places: vec![place],
+            snippet,
+        }),
+    }
+}
+
+/// search_library：标题 / 作者 / 期刊 / 备注 / 笔记走全文索引（[`crate::search::search`]），
+/// 正文页每次都用 LIKE 扫一遍（索引里没有正文），两边按文献并成一行、带上位置。
+///
+/// 只在索引没命中时才扫正文是不够的：标题里带 X 的文献会把别的文献正文里的 X 挡掉，
+/// 而「库里哪些文献提到 X」多半问的正是正文。索引一条都没命中时，元数据和笔记也用
+/// LIKE 再扫一遍兜底（分词切不中的词，比如单个汉字）。
 fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
     let query = query_arg(args)?;
     let limit = args
@@ -84,49 +117,155 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
         .and_then(Value::as_u64)
         .unwrap_or(8)
         .clamp(1, LIST_CAP as u64) as i64;
+    let needle = format!("%{}%", escape_like(&query));
 
     let hits = crate::search::search(conn, &query, limit).map_err(|e| format!("检索失败：{e}"))?;
-    if !hits.is_empty() {
-        let field_names = [
-            ("title", "标题"),
-            ("authors", "作者"),
-            ("journal", "期刊"),
-            ("remarks", "备注"),
-            ("note", "笔记"),
-        ];
-        let mut out = format!("检索「{query}」命中 {} 条：\n", hits.len());
-        for (index, hit) in hits.iter().take(LIST_CAP).enumerate() {
-            let field_label = field_names
-                .iter()
-                .find(|(key, _)| *key == hit.field)
-                .map(|(_, label)| *label)
-                .unwrap_or("元数据");
-            let where_ = match hit.page {
-                Some(page) => format!("第 {page} 页笔记"),
-                None => field_label.to_string(),
-            };
-            out.push_str(&format!(
-                "{}. 《{}》（id={}，{}）：{}\n",
-                index + 1,
-                hit.title,
-                hit.paper_id,
-                where_,
-                hit.snippet
-            ));
-        }
-        if hits.len() > LIST_CAP {
-            out.push_str("（只列了前 12 条；要更准请换更具体的关键词。）\n");
-        }
-        return Ok(out);
+    let field_names = [
+        ("title", "标题"),
+        ("authors", "作者"),
+        ("journal", "期刊"),
+        ("remarks", "备注"),
+        ("note", "笔记"),
+    ];
+    let mut papers: Vec<PaperHit> = Vec::new();
+    for hit in &hits {
+        let field_label = field_names
+            .iter()
+            .find(|(key, _)| *key == hit.field)
+            .map(|(_, label)| *label)
+            .unwrap_or("元数据");
+        let place = match hit.page {
+            Some(page) => format!("第 {page} 页笔记"),
+            None => field_label.to_string(),
+        };
+        merge_hit(
+            &mut papers,
+            hit.paper_id,
+            &hit.title,
+            place,
+            hit.snippet.clone(),
+        );
+    }
+    for (id, title, place, snippet) in like_over_pages(conn, &needle, &query)? {
+        merge_hit(&mut papers, id, &title, place, snippet);
+    }
+    if hits.is_empty() {
+        like_over_meta_and_notes(conn, &needle, &query, limit, &mut papers)?;
     }
 
-    // LIKE 兜底：元数据 + 笔记 + 正文页。
-    let needle = format!("%{}%", escape_like(&query));
-    let mut lines: Vec<String> = Vec::new();
+    if papers.is_empty() {
+        return Ok(format!(
+            "检索「{query}」没有命中（元数据、笔记、已缓存的正文页里都没有）。"
+        ));
+    }
+    let total = papers.len();
+    let mut out = format!("检索「{query}」命中 {total} 篇：\n");
+    for (index, paper) in papers.iter().take(LIST_CAP).enumerate() {
+        out.push_str(&format!(
+            "{}. 《{}》（id={}，{}）",
+            index + 1,
+            paper.title,
+            paper.id,
+            paper.places.join("；")
+        ));
+        if !paper.snippet.is_empty() {
+            out.push_str(&format!("：{}", paper.snippet));
+        }
+        out.push('\n');
+    }
+    if total > LIST_CAP {
+        out.push_str("（只列了前 12 篇；要更准请换更具体的关键词。）\n");
+    }
+    if hits.is_empty() {
+        out.push_str("（标题和笔记的全文索引没有命中，以上是直接扫出来的。）\n");
+    }
+    Ok(out)
+}
+
+/// 正文页的 LIKE 命中按文献归并后的样子。
+struct PageGroup {
+    id: i64,
+    title: String,
+    /// 带出来的页码（一篇最多 [`PAGE_HITS_PER_PAPER`] 个）。
+    pages: Vec<i64>,
+    /// 这篇一共几页命中（可能比带出来的多）。
+    matches: i64,
+    snippet: String,
+}
+
+/// LIKE 扫正文页：这正是「谁提到过 X」要的出处，所以页码都带上。一篇最多带
+/// [`PAGE_HITS_PER_PAPER`] 个页码，免得一篇长文把整次结果占满；凑够 [`LIST_CAP`] 篇
+/// 就不往下扫了。返回（文献 id，标题，位置说明，片段）。
+fn like_over_pages(
+    conn: &Connection,
+    needle: &str,
+    query: &str,
+) -> Result<Vec<(i64, String, String, String)>, String> {
+    let sql = "SELECT p.id, p.title, pp.page_no, pp.text
+               FROM paper_pages pp JOIN papers p ON p.id = pp.paper_id
+               WHERE pp.text LIKE ?1
+               ORDER BY p.id, pp.page_no";
+    let mut stmt = conn
+        .prepare(sql)
+        .map_err(|e| format!("正文检索失败：{e}"))?;
+    let mut rows = stmt
+        .query(rusqlite::params![needle])
+        .map_err(|e| format!("正文检索失败：{e}"))?;
+    let mut groups: Vec<PageGroup> = Vec::new();
+    while let Some(row) = rows.next().map_err(|e| format!("正文检索失败：{e}"))? {
+        let id: i64 = row.get(0).map_err(|e| format!("正文检索失败：{e}"))?;
+        let page: i64 = row.get(2).map_err(|e| format!("正文检索失败：{e}"))?;
+        if groups.last().is_none_or(|group| group.id != id) {
+            if groups.len() == LIST_CAP {
+                break;
+            }
+            let title: String = row.get(1).map_err(|e| format!("正文检索失败：{e}"))?;
+            let text: String = row.get(3).map_err(|e| format!("正文检索失败：{e}"))?;
+            groups.push(PageGroup {
+                id,
+                title,
+                pages: vec![page],
+                matches: 1,
+                snippet: around(&text, query),
+            });
+            continue;
+        }
+        let group = groups.last_mut().expect("上面刚确认过最后一组是这篇");
+        group.matches += 1;
+        if group.pages.len() < PAGE_HITS_PER_PAPER {
+            group.pages.push(page);
+        }
+    }
+    Ok(groups
+        .into_iter()
+        .map(|group| {
+            let listed = group
+                .pages
+                .iter()
+                .map(|page| page.to_string())
+                .collect::<Vec<_>>()
+                .join("、");
+            let place = if group.matches > group.pages.len() as i64 {
+                format!("正文第 {listed} 页等 {} 页", group.matches)
+            } else {
+                format!("正文第 {listed} 页")
+            };
+            (group.id, group.title, place, group.snippet)
+        })
+        .collect())
+}
+
+/// 全文索引一条都没命中时的兜底：元数据和笔记也用 LIKE 扫一遍，并进 `papers`。
+fn like_over_meta_and_notes(
+    conn: &Connection,
+    needle: &str,
+    query: &str,
+    limit: i64,
+    papers: &mut Vec<PaperHit>,
+) -> Result<(), String> {
     let mut stmt = conn
         .prepare(
-            "SELECT p.id, p.title,
-                    (p.title LIKE ?1) + (p.authors LIKE ?1) + (p.journal LIKE ?1) + (p.remarks LIKE ?1)
+            "SELECT p.id, p.title
              FROM papers p
              WHERE p.title LIKE ?1 OR p.authors LIKE ?1 OR p.journal LIKE ?1 OR p.remarks LIKE ?1
              ORDER BY p.updated_at DESC LIMIT ?2",
@@ -139,11 +278,17 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
         .map_err(|e| format!("兜底检索失败：{e}"))?;
     for row in rows {
         let (id, title) = row.map_err(|e| format!("兜底检索失败：{e}"))?;
-        lines.push(format!("《{}》（id={}，元数据里出现）", title, id));
+        merge_hit(
+            papers,
+            id,
+            &title,
+            "元数据里出现".to_string(),
+            String::new(),
+        );
     }
     let mut stmt = conn
         .prepare(
-            "SELECT p.id, p.title, n.page, n.content
+            "SELECT n.paper_id, p.title, n.page, n.content
              FROM notes n JOIN papers p ON p.id = n.paper_id
              WHERE n.content LIKE ?1 ORDER BY n.page LIMIT ?2",
         )
@@ -160,70 +305,15 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
         .map_err(|e| format!("兜底检索失败：{e}"))?;
     for row in rows {
         let (paper_id, title, page, content) = row.map_err(|e| format!("兜底检索失败：{e}"))?;
-        lines.push(format!(
-            "《{}》（id={}，第 {page} 页笔记）：{}",
-            title,
+        merge_hit(
+            papers,
             paper_id,
-            around(&content, &query)
-        ));
+            &title,
+            format!("第 {page} 页笔记"),
+            around(&content, query),
+        );
     }
-    // 正文页：一篇可能多页命中，按篇聚合，页码都带上（这正是「谁提到过 X」要的出处）。
-    let mut stmt = conn
-        .prepare(
-            "SELECT p.id, p.title, pp.page_no, pp.text
-             FROM paper_pages pp JOIN papers p ON p.id = pp.paper_id
-             WHERE pp.text LIKE ?1
-             ORDER BY p.id, pp.page_no LIMIT ?2",
-        )
-        .map_err(|e| format!("兜底检索失败：{e}"))?;
-    let rows = stmt
-        .query_map(rusqlite::params![needle, LIST_CAP as i64 * 4], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, String>(3)?,
-            ))
-        })
-        .map_err(|e| format!("兜底检索失败：{e}"))?;
-    /// （文献 id，标题，[(页码, 片段)]）
-    type PaperHits = Vec<(i64, String, Vec<(i64, String)>)>;
-    let mut pages_by_paper: PaperHits = Vec::new();
-    for row in rows {
-        let (paper_id, title, page, text) = row.map_err(|e| format!("兜底检索失败：{e}"))?;
-        let snippet = around(&text, &query);
-        match pages_by_paper.last_mut() {
-            Some(entry) if entry.0 == paper_id => entry.2.push((page, snippet)),
-            _ => pages_by_paper.push((paper_id, title, vec![(page, snippet)])),
-        }
-    }
-    for (paper_id, title, pages) in pages_by_paper.iter().take(LIST_CAP) {
-        let page_list: Vec<String> = pages.iter().map(|(page, _)| page.to_string()).collect();
-        let (_, snippet) = &pages[0];
-        lines.push(format!(
-            "《{}》（id={}，第 {} 页）：{}",
-            title,
-            paper_id,
-            page_list.join("、"),
-            snippet
-        ));
-    }
-    if lines.is_empty() {
-        return Ok(format!(
-            "检索「{query}」没有命中（元数据、笔记、已缓存的正文页里都没有）。"
-        ));
-    }
-    let mut out = format!(
-        "检索「{query}」FTS 没有命中，LIKE 兜底命中 {} 条：\n",
-        lines.len()
-    );
-    for (index, line) in lines.iter().take(LIST_CAP).enumerate() {
-        out.push_str(&format!("{}. {line}\n", index + 1));
-    }
-    if lines.len() > LIST_CAP {
-        out.push_str("（只列了前 12 条。）\n");
-    }
-    Ok(out)
+    Ok(())
 }
 
 fn escape_like(text: &str) -> String {
@@ -278,7 +368,8 @@ fn list_collections(conn: &Connection) -> Result<String, String> {
     };
     let mut out = String::from("文献目录：\n");
     out.push_str(&format!("- 未分组（{} 篇）\n", count_of(None)));
-    // 树形输出：按 parent 建层，名字用「父 / 子」拼，深度不设上限（目录一般不深）。
+    // 树形输出：按 parent 建层，深度不设上限（目录一般不深）。顶层目录和「未分组」
+    // 对齐（深度 0），子目录缩进在父目录下面。
     fn walk(
         out: &mut String,
         parent: Option<i64>,
@@ -296,7 +387,7 @@ fn list_collections(conn: &Connection) -> Result<String, String> {
             walk(out, Some(entry.id), depth + 1, all, count_of);
         }
     }
-    walk(&mut out, None, 1, &collections, &count_of);
+    walk(&mut out, None, 0, &collections, &count_of);
     let total: i64 = counts.iter().map(|(_, count)| count).sum();
     out.push_str(&format!("（库里共 {total} 篇文献。）\n"));
     Ok(out)
@@ -318,6 +409,22 @@ fn paper_ids_arg(args: &Value) -> Result<Vec<i64>, String> {
         return Err("paper_ids 要至少给一个有效的文献 id".to_string());
     }
     Ok(parsed)
+}
+
+/// 这篇文献在不在库里，顺便取它在工具输出里的叫法：《标题》（id=N）。
+///
+/// 只写 id 的话模型没法把「读了第 5–7 页」对到文献名上，给出处会缺一半。
+fn require_paper(conn: &Connection, paper_id: i64) -> Result<String, String> {
+    let title: String = conn
+        .query_row(
+            "SELECT title FROM papers WHERE id = ?1",
+            [paper_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("文献不存在：id={paper_id}"))?;
+    Ok(format!("《{}》（id={paper_id}）", title.trim()))
 }
 
 /// get_paper_meta：元数据 + 阅读进度。
@@ -394,6 +501,8 @@ fn read_paper_text(conn: &Connection, args: &Value) -> Result<String, String> {
         .filter(|id| *id > 0)
         .ok_or_else(|| "缺少 paper_id 参数".to_string())?;
     let (from, to) = page_span_arg(args)?;
+    let label = require_paper(conn, paper_id)?;
+    // 总页数可能还不知道（没在阅读器里打开过）：不知道就说未知，不能当成「文献不存在」。
     let total_pages: Option<i64> = conn
         .query_row(
             "SELECT total_pages FROM papers WHERE id = ?1",
@@ -401,21 +510,18 @@ fn read_paper_text(conn: &Connection, args: &Value) -> Result<String, String> {
             |row| row.get(0),
         )
         .map_err(|e| e.to_string())?;
-    if total_pages.is_none() {
-        return Err(format!("文献不存在：id={paper_id}"));
-    }
     let capped_to = (from + PAGE_SPAN_CAP - 1).min(to);
     let pages = crate::paper::pages::page_texts_in_range(conn, paper_id, from, capped_to)?;
     let mut out = String::new();
     if pages.is_empty() {
         out.push_str(&format!(
-            "《id={paper_id}》第 {from}–{capped_to} 页还没有文本缓存。文献要在阅读器里打开过一次才会有页文本。"
+            "{label}第 {from}–{capped_to} 页还没有文本缓存。文献要在阅读器里打开过一次才会有页文本。"
         ));
         return Ok(out);
     }
     let have: Vec<i64> = pages.iter().map(|page| page.page_no).collect();
     out.push_str(&format!(
-        "《id={paper_id}》第 {from}–{capped_to} 页（缓存到第 {} 页，共 {} 页）的原文：\n\n",
+        "{label}第 {from}–{capped_to} 页（缓存到第 {} 页，共 {} 页）的原文：\n\n",
         have.last().unwrap_or(&from),
         total_pages
             .map(|t| t.to_string())
@@ -459,6 +565,7 @@ fn read_notes(conn: &Connection, args: &Value) -> Result<String, String> {
         .get("page")
         .and_then(Value::as_i64)
         .filter(|page| *page > 0);
+    let label = require_paper(conn, paper_id)?;
     let notes = crate::note::list(conn, paper_id)?;
     let picked: Vec<_> = notes
         .iter()
@@ -466,11 +573,11 @@ fn read_notes(conn: &Connection, args: &Value) -> Result<String, String> {
         .collect();
     if picked.is_empty() {
         return Ok(match page {
-            Some(page) => format!("《id={paper_id}》第 {page} 页还没有笔记。"),
-            None => format!("《id={paper_id}》还没有笔记。"),
+            Some(page) => format!("{label}第 {page} 页还没有笔记。"),
+            None => format!("{label}还没有笔记。"),
         });
     }
-    let mut out = String::from("笔记：\n");
+    let mut out = format!("{label}的笔记：\n");
     for note in picked.iter().take(LIST_CAP * 2) {
         out.push_str(&format!(
             "第 {} 页（{}）：{}\n",
@@ -505,9 +612,10 @@ fn read_translation(conn: &Connection, args: &Value) -> Result<String, String> {
         .and_then(Value::as_i64)
         .unwrap_or(i64::MAX)
         .max(from);
+    let label = require_paper(conn, paper_id)?;
     let segments = crate::translate::list_segments(conn, paper_id)?;
     if segments.is_empty() {
-        return Ok(format!("《id={paper_id}》还没有整篇翻译的记录。"));
+        return Ok(format!("{label}还没有整篇翻译的记录。"));
     }
     let picked: Vec<_> = segments
         .iter()
@@ -515,7 +623,7 @@ fn read_translation(conn: &Connection, args: &Value) -> Result<String, String> {
         .collect();
     if picked.is_empty() {
         return Ok(format!(
-            "《id={paper_id}》段 {from}–{to} 之间没有译文段（全文共 {} 段，段号从 0 开始）。",
+            "{label}段 {from}–{to} 之间没有译文段（全文共 {} 段，段号从 0 开始）。",
             segments.len()
         ));
     }
@@ -525,7 +633,7 @@ fn read_translation(conn: &Connection, args: &Value) -> Result<String, String> {
         .count();
     if done == 0 {
         return Ok(format!(
-            "《id={paper_id}》段 {from}–{to} 范围内还没有完成翻译的段（共 {} 段，状态都在 {}）。",
+            "{label}段 {from}–{to} 范围内还没有完成翻译的段（共 {} 段，状态都在 {}）。",
             picked.len(),
             picked
                 .first()
@@ -534,7 +642,7 @@ fn read_translation(conn: &Connection, args: &Value) -> Result<String, String> {
         ));
     }
     let mut out = format!(
-        "《id={paper_id}》的译文（段 {from} 起，范围里 {done}/{} 段已完成）：\n",
+        "{label}的译文（段 {from} 起，范围里 {done}/{} 段已完成）：\n",
         picked.len()
     );
     for segment in picked.iter().take(LIST_CAP) {
@@ -712,41 +820,24 @@ mod tests {
     }
 
     #[test]
-    fn search_hits_fts_first_then_like_over_pages() {
+    fn search_takes_title_and_note_hits_from_the_index() {
         let (conn, _dir) = migrated();
         seed(&conn);
         let ui = UiContext::new();
 
-        // FTS 命中（标题）：走 fts_search 的路径。
+        // 标题：全文索引。
         let text =
             call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
-        assert!(text.contains("基于深度学习的文本检索"), "{text}");
-        assert!(text.contains("id=1"), "{text}");
-
-        // FTS 没有命中的部分词（正文里的英文片段）：LIKE 兜底扫 paper_pages，带页码。
-        let text = call(
-            &conn,
-            &ui,
-            "search_library",
-            json!({ "query": "transduction" }),
-        )
-        .expect("call");
-        assert!(text.contains("LIKE 兜底"), "{text}");
-        assert!(text.contains("Attention Is All You Need"), "{text}");
-        assert!(text.contains("第 5 页"), "{text}");
+        assert!(text.contains("命中 1 篇"), "{text}");
         assert!(
-            text.contains("sequence transduction models"),
-            "片段要带上下文：{text}"
+            text.contains("《基于深度学习的文本检索》（id=1，标题）"),
+            "{text}"
         );
 
-        // 中文词在正文页里（FTS 索引不含正文）：也走兜底。
-        conn.execute(
-            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash) VALUES (1, 4, '这一页讲深度学习的落地。', 'x9')",
-            [],
-        )
-        .expect("page");
-        let text = call(&conn, &ui, "search_library", json!({ "query": "落地" })).expect("call");
-        assert!(text.contains("第 4 页"), "{text}");
+        // 笔记：带页码。
+        let text =
+            call(&conn, &ui, "search_library", json!({ "query": "自注意力" })).expect("call");
+        assert!(text.contains("（id=1，第 2 页笔记）"), "{text}");
 
         // 什么都没有：明说。
         let text =
@@ -758,6 +849,113 @@ mod tests {
     }
 
     #[test]
+    fn body_pages_are_always_scanned_and_merged_per_paper() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+
+        // 索引没命中的英文片段：正文页扫出来，带页码和上下文片段。
+        let text = call(
+            &conn,
+            &ui,
+            "search_library",
+            json!({ "query": "transduction" }),
+        )
+        .expect("call");
+        assert!(
+            text.contains("《Attention Is All You Need》（id=2，正文第 5 页）"),
+            "{text}"
+        );
+        assert!(
+            text.contains("sequence transduction models"),
+            "片段要带上下文：{text}"
+        );
+        assert!(text.contains("全文索引没有命中"), "{text}");
+
+        // 一篇多处命中：页码都带上。
+        let text = call(
+            &conn,
+            &ui,
+            "search_library",
+            json!({ "query": "self-attention" }),
+        )
+        .expect("call");
+        assert!(text.contains("正文第 5、7 页"), "{text}");
+
+        // 标题里带关键词的是甲，正文里带的还有乙：只报甲就把乙漏了，两边都要报。
+        conn.execute(
+            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash)
+             VALUES (2, 9, '早期文本检索的综述。', 'x8')",
+            [],
+        )
+        .expect("page");
+        let text =
+            call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
+        assert!(text.contains("命中 2 篇"), "{text}");
+        assert!(
+            text.contains("《基于深度学习的文本检索》（id=1，标题）"),
+            "{text}"
+        );
+        assert!(
+            text.contains("《Attention Is All You Need》（id=2，正文第 9 页）"),
+            "{text}"
+        );
+        assert!(!text.contains("全文索引没有命中"), "{text}");
+
+        // 同一篇既在标题里、又在正文里：并成一行，两个位置都报。
+        conn.execute(
+            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash)
+             VALUES (1, 4, '本文综述了文本检索的经典方法。', 'x9')",
+            [],
+        )
+        .expect("page");
+        let text =
+            call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
+        assert!(text.contains("（id=1，标题；正文第 4 页）"), "{text}");
+    }
+
+    #[test]
+    fn body_hits_cap_the_pages_listed_per_paper() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        for page in 1..=8 {
+            conn.execute(
+                "INSERT INTO paper_pages(paper_id, page_no, text, text_hash)
+                 VALUES (1, ?1, 'zzq-marker appears here.', ?2)",
+                rusqlite::params![page, format!("m{page}")],
+            )
+            .expect("page");
+        }
+        let text = call(
+            &conn,
+            &UiContext::new(),
+            "search_library",
+            json!({ "query": "zzq-marker" }),
+        )
+        .expect("call");
+        assert!(text.contains("正文第 1、2、3、4、5 页等 8 页"), "{text}");
+    }
+
+    #[test]
+    fn metadata_falls_back_to_like_when_the_index_has_no_hit() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        // 单个汉字切不出 bigram，索引查不到：元数据用 LIKE 兜底也要能查到。
+        let text = call(
+            &conn,
+            &UiContext::new(),
+            "search_library",
+            json!({ "query": "检" }),
+        )
+        .expect("call");
+        assert!(
+            text.contains("《基于深度学习的文本检索》（id=1，元数据里出现）"),
+            "{text}"
+        );
+        assert!(text.contains("全文索引没有命中"), "{text}");
+    }
+
+    #[test]
     fn collections_tree_with_counts() {
         let (conn, _dir) = migrated();
         seed(&conn);
@@ -766,6 +964,9 @@ mod tests {
         assert!(text.contains("综述（1 篇）"), "{text}");
         assert!(text.contains("经典（0 篇）"), "{text}");
         assert!(text.contains("共 2 篇"), "{text}");
+        // 顶层目录和「未分组」对齐，不被缩进成它的子目录；子目录才缩进。
+        assert!(text.contains("\n- 综述（1 篇）"), "{text}");
+        assert!(text.contains("\n  - 经典（0 篇）"), "{text}");
         // 子目录缩进在父目录后面。
         let overview = text.find("综述").expect("综述");
         let classic = text.find("经典").expect("经典");
@@ -801,7 +1002,7 @@ mod tests {
     fn read_pages_caps_at_ten_and_reports_gaps_and_continuation() {
         let (conn, _dir) = migrated();
         seed(&conn);
-        // 只缓存了 5–7 页；要 5–14 页：一次只给 10 页（这里到 14 反而被 10 页上限截到 14？5..=14 是 10 页，正好）。
+        // 只缓存了 5–7 页；要 5–15 页：一次只给 10 页（到第 14 页），缺的页列出来，并提示从第 15 页续读。
         let text = call(
             &conn,
             &UiContext::new(),
@@ -811,6 +1012,11 @@ mod tests {
         .expect("call");
         assert!(text.contains("【第 5 页】"), "{text}");
         assert!(text.contains("【第 7 页】"), "{text}");
+        // 指代文献用《标题》（id=N），不只写 id：模型要靠它给出处。
+        assert!(
+            text.contains("《Attention Is All You Need》（id=2）"),
+            "{text}"
+        );
         assert!(!text.contains("【第 8 页】"), "{text}");
         assert!(text.contains("第 8、9、10"), "缺页要列出来：{text}");
         assert!(
@@ -869,6 +1075,10 @@ mod tests {
         )
         .expect("call");
         assert!(text.contains("第 9 页还没有笔记"), "{text}");
+        assert!(
+            text.contains("《基于深度学习的文本检索》（id=1）"),
+            "{text}"
+        );
         let text = call(
             &conn,
             &UiContext::new(),
@@ -876,7 +1086,38 @@ mod tests {
             json!({ "paper_id": 2 }),
         )
         .expect("call");
-        assert!(text.contains("还没有笔记"), "{text}");
+        assert!(
+            text.contains("《Attention Is All You Need》（id=2）还没有笔记"),
+            "{text}"
+        );
+        // 库里没有的文献如实报错，不说「还没有笔记」。
+        assert!(
+            call(
+                &conn,
+                &UiContext::new(),
+                "read_notes",
+                json!({ "paper_id": 9 })
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn papers_with_an_unknown_page_count_are_still_readable() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        // 联调库里的真实形状：导入过、没在阅读器里打开过，总页数还不知道。
+        conn.execute("UPDATE papers SET total_pages = NULL WHERE id = 2", [])
+            .expect("clear total pages");
+        let text = call(
+            &conn,
+            &UiContext::new(),
+            "read_paper_text",
+            json!({ "paper_id": 2, "from_page": 5, "to_page": 7 }),
+        )
+        .expect("总页数未知也要能读");
+        assert!(text.contains("共 未知 页"), "{text}");
+        assert!(text.contains("【第 5 页】"), "{text}");
     }
 
     #[test]
@@ -890,6 +1131,10 @@ mod tests {
             json!({ "paper_id": 1 }),
         )
         .expect("call");
+        assert!(
+            text.contains("《基于深度学习的文本检索》（id=1）的译文"),
+            "{text}"
+        );
         assert!(text.contains("1/2 段已完成"), "{text}");
         assert!(text.contains("段 0：基于深度学习的检索。"), "{text}");
         assert!(text.contains("段 1：（pending，还没有译文）"), "{text}");
@@ -901,6 +1146,19 @@ mod tests {
         )
         .expect("call");
         assert!(text.contains("还没有整篇翻译的记录"), "{text}");
+        assert!(
+            text.contains("《Attention Is All You Need》（id=2）"),
+            "{text}"
+        );
+        assert!(
+            call(
+                &conn,
+                &UiContext::new(),
+                "read_translation",
+                json!({ "paper_id": 9 })
+            )
+            .is_err()
+        );
     }
 
     #[test]

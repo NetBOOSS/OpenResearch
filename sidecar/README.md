@@ -50,8 +50,9 @@ sidecar → 主应用（stdout，每行一条）：
 蒸馏后的 pi 事件（`pi.event`）只保留前端要用的字段：`agent_start`、`turn_start`、
 `message_update{inner:text_delta/thinking_delta,text_start,delta}`、
 `message_end` / `turn_end` 的 `{stopReason,errorMessage,model,usage,toolCalls}`、
-`agent_end{messageCount}`、`tool_execution_start{toolName,args}`、
-`tool_execution_end{toolName,isError,durationMs}`。原始 `message_update` 带整条 partial
+`agent_end{messageCount}`、`tool_execution_start{toolCallId,toolName,args}`、
+`tool_execution_end{toolCallId,toolName,isError,durationMs,headline,excerpt}`（`headline` 是结果
+文本的首行，界面卡片的标题；`excerpt` 是结果开头 600 字，卡片展开后的摘要）。原始 `message_update` 带整条 partial
 消息，每个增量全量发，管道上吃不消，所以蒸馏在 sidecar 侧做。
 
 ## 工具桥与 mcp-serve（二期 D3/D4）
@@ -61,11 +62,17 @@ sidecar → 主应用（stdout，每行一条）：
 
 - **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 8 个
   `AgentTool` 注册进 Agent 循环；执行时 `src/bridge-client.mjs` 每次调用起一条连接、
-  一行请求一行应答（12 秒上限）。`beforeToolCall` 白名单只放行这 8 个名字。
+  一行请求一行应答（12 秒上限），审计里的调用方是 `pi:<会话号>`。
+  `beforeToolCall` 白名单只放行这 8 个名字。
 - **claude / 外部 Agent 路线**：`--mcp-serve <bridge.runtime 路径>` 以 MCP server 身份
   起来（stdio 上的 JSON-RPC：initialize / tools/list / tools/call / ping），工具调用同样
   经桥进主应用，审计里的调用方是 `mcp`。主应用没开时每个工具都返回明确的错误
   （「请确认文献阅读器开着」），不挂起、不自己拉起应用。
+
+请求一行 JSON：`{id, token, caller, tool, args}`；应答一行：`{id, ok, text, truncated, chars}`。
+`chars` 是截断前的字符数；超过 20,000 时 `text` 被截到上限并带一句缩小范围的提示
+（`truncated: true`）。令牌不符回 `{ok: false, code: "unauthorized"}`；令牌不符与未知工具
+都记审计。
 
 桥侧的令牌校验、审计与 8 个工具的实现见 `src-tauri/src/bridge/`。
 

@@ -52,6 +52,7 @@ pub const SETTING_CLI_PATH: &str = "claude_cli_path";
 pub const SETTING_SHELL_CACHE: &str = "claude_cli_shell_cache";
 
 /// 受控参数组合里 `-p` 之后的部分（设计 4.3）；续接与角色提示另拼。
+/// 二期 D 起有工具桥时再补 `--mcp-config` 与 `--allowedTools`（见 [`ClaudeCli::start`]）。
 const CONTROLLED_ARGS: [&str; 12] = [
     "--input-format",
     "stream-json",
@@ -66,6 +67,11 @@ const CONTROLLED_ARGS: [&str; 12] = [
     "dontAsk",
     "--permission-prompts",
 ];
+
+/// MCP server 的名字：claude 把它的工具暴露成 `mcp__<名字>__<工具名>`。
+const MCP_SERVER_NAME: &str = "paper_reader";
+/// 有工具时放开的名字（只放开这个前缀；`--strict-mcp-config` 之外的用户配置不加载）。
+const MCP_ALLOWED_TOOLS: &str = "mcp__paper_reader__*";
 
 /// 读 CLI 版本、等登录 shell 探测的上限。
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
@@ -323,6 +329,26 @@ struct Progress {
     seen_output: bool,
     /// 收到过这一轮的 init（进程真起来了）。
     got_init: bool,
+    /// 工具调用的 id → 名字（去掉 `mcp__paper_reader__` 前缀后的）：tool_result 只有 id，
+    /// 界面卡片要的是名字。
+    tool_names: std::collections::HashMap<String, String>,
+}
+
+/// 按字符截断（补省略号）。
+pub(super) fn truncate_chars(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        let cut: String = text.chars().take(max).collect();
+        format!("{cut}…")
+    }
+}
+
+/// claude 的工具名（`mcp__paper_reader__search_library`）→ 我们的工具名。
+fn plain_tool_name(name: &str) -> &str {
+    name.strip_prefix("mcp__")
+        .and_then(|rest| rest.split_once("__").map(|(_, tool)| tool))
+        .unwrap_or(name)
 }
 
 fn on_line(line: &str, progress: &mut Progress, on_event: &EventSink<'_>) -> Control {
@@ -371,11 +397,65 @@ fn on_line(line: &str, progress: &mut Progress, on_event: &EventSink<'_>) -> Con
                 });
             }
             // 整条助手消息到了，说明模型出过手（哪怕增量被丢了）。
-            if message["content"]
-                .as_array()
-                .is_some_and(|blocks| !blocks.is_empty())
-            {
-                progress.seen_output = true;
+            if let Some(blocks) = message["content"].as_array() {
+                if !blocks.is_empty() {
+                    progress.seen_output = true;
+                }
+                // 工具调用（二期 D4）：claude 的 MCP 工具名带前缀，界面上用短名。
+                for block in blocks.iter().filter(|block| block["type"] == "tool_use") {
+                    if let Some(name) = block["name"].as_str() {
+                        let plain = plain_tool_name(name).to_string();
+                        let id = block["id"].as_str().unwrap_or_default().to_string();
+                        if !id.is_empty() {
+                            progress.tool_names.insert(id.clone(), plain.clone());
+                        }
+                        progress.seen_output = true;
+                        on_event(AgentEvent::ToolCall {
+                            id,
+                            name: plain,
+                            summary: super::normalize::summarize_args(&block["input"]),
+                        });
+                    }
+                }
+            }
+            Control::Keep
+        }
+        Some("user") => {
+            // claude 回给工具的 user 消息：tool_result 块 = 工具执行完（二期 D5 的卡片）。
+            if let Some(blocks) = value["message"]["content"].as_array() {
+                for block in blocks.iter().filter(|block| block["type"] == "tool_result") {
+                    let id = block["tool_use_id"].as_str().unwrap_or_default();
+                    let name = progress
+                        .tool_names
+                        .get(id)
+                        .cloned()
+                        .unwrap_or_else(|| "工具".to_string());
+                    // 卡片标题：结果文本的首个非空行（截 80 字），和 pi 侧（sidecar 的
+                    // headlineOf）同一口径；没有就只说完成。MCP 把文本并成一段时首尾会带换行，
+                    // 先 trim。
+                    let text = match &block["content"] {
+                        Value::String(text) => Some(text.as_str()),
+                        Value::Array(parts) => parts.iter().find_map(|part| part["text"].as_str()),
+                        _ => None,
+                    }
+                    .map(str::trim);
+                    let headline = text
+                        .and_then(|text| text.lines().map(str::trim).find(|line| !line.is_empty()))
+                        .map(|line| truncate_chars(line, 80))
+                        .unwrap_or_else(|| "完成".to_string());
+                    on_event(AgentEvent::ToolResult {
+                        id: id.to_string(),
+                        name,
+                        ok: !block["is_error"].as_bool().unwrap_or(false),
+                        brief: headline,
+                        // 卡片展开后看的摘要：结果的开头一段（和 pi 侧同一口径）。
+                        detail: text
+                            .map(|text| {
+                                truncate_chars(text, crate::agent::backend::TOOL_DETAIL_CHARS)
+                            })
+                            .unwrap_or_default(),
+                    });
+                }
             }
             Control::Keep
         }
@@ -479,6 +559,8 @@ struct Resident {
     lines: mpsc::UnboundedReceiver<String>,
     /// 进程还活着（活着才留着给下一轮用）。
     alive: bool,
+    /// 这个进程带没带工具（--mcp-config）：有没有工具的进程不能混用（工具集变了）。
+    tools: bool,
 }
 
 impl Resident {
@@ -910,6 +992,28 @@ impl ClaudeCli {
         let mut args: Vec<String> = vec!["-p".into()];
         args.extend(CONTROLLED_ARGS.iter().map(|arg| (*arg).to_string()));
         args.push("none".into());
+        // 工具（二期 D4）：--mcp-config 指到 sidecar 的 mcp-serve 子命令，它再经工具桥
+        // 调主应用。真 CLI 在 dontAsk 下会拒未列名的工具（D 阶段 spike 实测），要配
+        // --allowedTools 放开这个前缀；--strict-mcp-config 保证只加载这一份配置。
+        let tools = turn.bridge_runtime.is_some();
+        if let Some(runtime) = turn.bridge_runtime.as_deref() {
+            let config_file = self.sibling("claude-mcp.json");
+            let config = json!({
+                "mcpServers": {
+                    MCP_SERVER_NAME: {
+                        "command": crate::sidecar_binary_path().display().to_string(),
+                        "args": ["--mcp-serve", runtime],
+                    }
+                }
+            });
+            std::fs::write(&config_file, config.to_string()).map_err(|error| {
+                AgentError::sidecar(format!("写不了 Claude 的 MCP 配置：{error}"))
+            })?;
+            args.push("--mcp-config".into());
+            args.push(config_file.display().to_string());
+            args.push("--allowedTools".into());
+            args.push(MCP_ALLOWED_TOOLS.into());
+        }
         if let Some(id) = &turn.agent_session_id {
             args.extend(["--resume".into(), id.clone()]);
         }
@@ -957,6 +1061,7 @@ impl ClaudeCli {
             stdin,
             lines,
             alive: true,
+            tools,
         })
     }
 
@@ -974,6 +1079,7 @@ impl ClaudeCli {
             resident.session_id == turn.session_id
                 && resident.cli.path == cli.path
                 && resident.claude_session_id == turn.agent_session_id
+                && resident.tools == turn.bridge_runtime.is_some()
         });
         let fresh = !reuse;
         let mut resident = if reuse {
@@ -1128,6 +1234,7 @@ mod tests {
             claude_shell_cache: None,
             max_output_tokens: None,
             bridge_runtime: None,
+            direct_read_timeout: None,
         }
     }
 
@@ -1828,6 +1935,144 @@ mod tests {
         assert!(
             fixture.backend.status().pid.is_none(),
             "卡住的进程应当已经被杀掉"
+        );
+    }
+
+    /// D4：turn 带了工具桥运行时文件时，参数里补 --mcp-config（指到 sidecar 的
+    /// mcp-serve）与 --allowedTools；没带时两样都没有。配置文件写在工作目录外面。
+    #[tokio::test]
+    async fn a_bridge_runtime_adds_the_mcp_config_and_allowed_tools() {
+        let fixture = setup();
+        let runtime = fixture.dir.path().join("bridge.runtime");
+        std::fs::write(&runtime, r#"{"socket":"/tmp/none.sock","token":"t"}"#).expect("runtime");
+        let mut with_tools = turn(1, None);
+        with_tools.bridge_runtime = Some(runtime.display().to_string());
+        let (_log, forward) = sink();
+        fixture
+            .backend
+            .run_turn(&with_tools, "问", &CancellationToken::new(), &forward)
+            .await
+            .expect("turn ok");
+
+        let log = fixture.stub_log();
+        let args = &log[0];
+        assert!(
+            args.contains("--mcp-config"),
+            "参数里缺 --mcp-config：{args}"
+        );
+        assert!(
+            args.contains("--allowedTools mcp__paper_reader__*"),
+            "参数里缺 --allowedTools：{args}"
+        );
+        let config_text =
+            std::fs::read_to_string(fixture.dir.path().join("claude-mcp.json")).expect("mcp 配置");
+        let config: serde_json::Value = serde_json::from_str(&config_text).expect("json");
+        let server = &config["mcpServers"]["paper_reader"];
+        assert!(
+            server["command"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("pi-agent"),
+            "command 要指到 sidecar 产物：{server}"
+        );
+        assert_eq!(server["args"][0], "--mcp-serve");
+        assert!(
+            server["args"][1]
+                .as_str()
+                .unwrap_or_default()
+                .ends_with("bridge.runtime"),
+            "args 要带运行时文件：{server}"
+        );
+
+        // 没带运行时文件的轮：不带 MCP 参数；带过工具的常驻进程也不复用（换了进程）。
+        std::fs::remove_file(fixture.dir.path().join("claude-mcp.json")).expect("删配置");
+        let (_log2, forward2) = sink();
+        fixture
+            .backend
+            .run_turn(&turn(1, None), "问", &CancellationToken::new(), &forward2)
+            .await
+            .expect("turn 2");
+        let second = &fixture.stub_log()[3];
+        assert!(
+            !second.contains("--mcp-config"),
+            "不该带 MCP 参数：{second}"
+        );
+        assert!(
+            std::fs::read(fixture.dir.path().join("claude-mcp.json")).is_err(),
+            "没工具的轮不该再写配置"
+        );
+    }
+
+    /// D5：claude 的 tool_use / tool_result 行 → 卡片事件（名字去掉前缀，结果按 id 配对）。
+    #[test]
+    fn tool_use_and_tool_result_lines_map_to_card_events() {
+        let mut progress = Progress::default();
+        let (log, forward) = sink();
+        let keep = on_line(
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"tu_1","name":"mcp__paper_reader__search_library","input":{"query":"注意力","limit":5}}]}}"#,
+            &mut progress,
+            &forward,
+        );
+        assert!(matches!(keep, Control::Keep));
+        let keep = on_line(
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu_1","content":[{"type":"text","text":"检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比"}],"is_error":false}]}}"#,
+            &mut progress,
+            &forward,
+        );
+        assert!(matches!(keep, Control::Keep));
+
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(events.len(), 2);
+        match &events[0] {
+            AgentEvent::ToolCall { id, name, summary } => {
+                assert_eq!(id, "tu_1", "调用带 claude 的 tool_use id");
+                assert_eq!(name, "search_library", "名字要去掉 mcp 前缀");
+                assert!(summary.contains("query=注意力"), "{summary}");
+            }
+            other => panic!("第一条该是 ToolCall：{other:?}"),
+        }
+        match &events[1] {
+            AgentEvent::ToolResult {
+                id,
+                ok,
+                name,
+                brief,
+                detail,
+            } => {
+                assert_eq!(id, "tu_1", "结果带同一个 id，配对靠它");
+                assert!(ok);
+                assert_eq!(name, "search_library");
+                assert_eq!(
+                    brief, "检索「注意力」命中 1 篇：",
+                    "brief 只取结果的首行：{brief}"
+                );
+                // 展开后看的摘要是结果的开头一段，换行保留。
+                assert!(
+                    detail.contains("\n1. 《Deep Residual Learning for Image Recognition》"),
+                    "{detail}"
+                );
+            }
+            other => panic!("第二条该是 ToolResult：{other:?}"),
+        }
+        assert!(progress.seen_output, "工具调用也算模型出过手");
+
+        // 结果内容是纯字符串（MCP 把文本并成了一段）时也一样：首个非空行。
+        let (log, forward) = sink();
+        let keep = on_line(
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu_9","content":"\n\n第 5 页的原文：\nWe propose…","is_error":false}]}}"#,
+            &mut progress,
+            &forward,
+        );
+        assert!(matches!(keep, Control::Keep));
+        let events = log.lock().expect("events lock").clone();
+        assert!(
+            matches!(
+                &events[..],
+                [AgentEvent::ToolResult { id, name, brief, ok, detail }]
+                    if id == "tu_9" && name == "工具" && brief == "第 5 页的原文：" && *ok
+                        && detail == "第 5 页的原文：\nWe propose…"
+            ),
+            "{events:?}"
         );
     }
 

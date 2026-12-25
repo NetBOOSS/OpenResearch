@@ -74,6 +74,7 @@ async fn full_check(label: &str, base_url: &str) {
         disable_thinking: false,
         max_tokens: Some(32),
         temperature: Some(0.0),
+        read_timeout: None,
         timeout: Duration::from_secs(120),
     };
 
@@ -100,6 +101,7 @@ async fn full_check(label: &str, base_url: &str) {
         disable_thinking: false,
         max_tokens: Some(512),
         temperature: Some(0.0),
+        read_timeout: None,
         timeout: Duration::from_secs(120),
     };
 

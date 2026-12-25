@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
   agentBackendStatus: vi.fn(),
+  updateUiContext: vi.fn(),
 }));
 
 vi.mock("../../api/chat", async (importOriginal) => {
@@ -152,6 +153,12 @@ beforeEach(async () => {
   });
   mocks.agentCancel.mockResolvedValue(true);
   mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
+  mocks.updateUiContext.mockResolvedValue({
+    paperId: null,
+    page: 1,
+    selection: "",
+    updatedUnix: 0,
+  });
   store = await freshStore();
 });
 
@@ -367,6 +374,199 @@ describe("会话管理：切换、新建、重命名、删除", () => {
     expect(mocks.deleteChatSession).not.toHaveBeenCalled();
     expect(store.chat.error).toContain("还在回答");
     expect(store.chat.session?.id).toBe(1);
+  });
+});
+
+describe("工具调用卡片与界面状态上报（二期 D5/D4）", () => {
+  it("一轮里的事件配成卡片：进行中、没有 id 时按名字配上结果；发送前上报界面状态", async () => {
+    vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    store.registerReader(reader(3));
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "库里哪些文献提到注意力？";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // 发送前上报界面状态（get_session_context 的数据源）。
+    expect(mocks.updateUiContext).toHaveBeenCalledWith({ paperId: 7, page: 3, selection: "" });
+
+    emit({ type: "toolCall", id: "", name: "search_library", summary: "query=注意力" });
+    emit({
+      type: "toolCall",
+      id: "",
+      name: "read_paper_text",
+      summary: "paper_id=2 from_page=5",
+    });
+    const last = () => store.chat.messages[store.chat.messages.length - 1]!;
+    let answer = last();
+    expect(answer.toolCalls).toEqual([
+      { name: "search_library", summary: "query=注意力", ok: null, brief: "", detail: "" },
+      {
+        name: "read_paper_text",
+        summary: "paper_id=2 from_page=5",
+        ok: null,
+        brief: "",
+        detail: "",
+      },
+    ]);
+
+    // 结果按名字配对（不依赖顺序）：先回 read_paper_text 再回 search_library。
+    emit({
+      type: "toolResult",
+      id: "",
+      name: "read_paper_text",
+      ok: true,
+      brief: "《Deep Residual Learning》（id=2）第 5–14 页的原文：",
+      detail: "《Deep Residual Learning》（id=2）第 5–14 页的原文：\n\n【第 5 页】\nThe dominant…",
+    });
+    emit({
+      type: "toolResult",
+      id: "",
+      name: "search_library",
+      ok: true,
+      brief: "检索「注意力」命中 3 条：",
+      detail:
+        "检索「注意力」命中 3 条：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比…",
+    });
+    answer = last();
+    expect(answer.toolCalls.map((call) => [call.name, call.ok, call.brief])).toEqual([
+      ["search_library", true, "检索「注意力」命中 3 条："],
+      ["read_paper_text", true, "《Deep Residual Learning》（id=2）第 5–14 页的原文："],
+    ]);
+    // 结果摘要（卡片展开后看的）跟着各自的结果走。
+    expect(answer.toolCalls.map((call) => call.detail)).toEqual([
+      "检索「注意力」命中 3 条：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比…",
+      "《Deep Residual Learning》（id=2）第 5–14 页的原文：\n\n【第 5 页】\nThe dominant…",
+    ]);
+
+    emit({ type: "textDelta", content: "有 3 篇。" });
+    await vi.advanceTimersByTimeAsync(0);
+    resolve(outcome());
+    await sending;
+    await flushPromises();
+  });
+
+  it("同名工具的并行调用：结果按 id 配回各自的调用", async () => {
+    vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    store.registerReader(reader(3));
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "和注意力相关的都找出来";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(0);
+    const last = () => store.chat.messages[store.chat.messages.length - 1]!;
+    const cards = () =>
+      last().toolCalls.map((call) => [call.summary, call.ok, call.brief, call.detail]);
+
+    emit({ type: "toolCall", id: "a", name: "search_library", summary: "query=注意力" });
+    emit({ type: "toolCall", id: "b", name: "search_library", summary: "query=attention" });
+    // 结果倒着回来：按 id 各回各家（只按名字先来先配会串）。
+    emit({
+      type: "toolResult",
+      id: "b",
+      name: "search_library",
+      ok: false,
+      brief: "令牌不符，已拒绝。",
+      detail: "令牌不符，已拒绝。bridge.runtime 随每次应用启动更新，请重新读取。",
+    });
+    emit({
+      type: "toolResult",
+      id: "a",
+      name: "search_library",
+      ok: true,
+      brief: "检索「注意力」命中 1 篇：",
+      detail:
+        "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）…",
+    });
+    expect(cards()).toEqual([
+      [
+        "query=注意力",
+        true,
+        "检索「注意力」命中 1 篇：",
+        "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）…",
+      ],
+      [
+        "query=attention",
+        false,
+        "令牌不符，已拒绝。",
+        "令牌不符，已拒绝。bridge.runtime 随每次应用启动更新，请重新读取。",
+      ],
+    ]);
+
+    // 结果顺着回来也一样（只按名字倒着配会串）。
+    emit({ type: "toolCall", id: "c", name: "search_library", summary: "query=自注意力" });
+    emit({ type: "toolCall", id: "d", name: "search_library", summary: "query=self-attention" });
+    emit({
+      type: "toolResult",
+      id: "c",
+      name: "search_library",
+      ok: true,
+      brief: "检索「自注意力」命中 1 篇：",
+      detail: "摘要 c",
+    });
+    emit({
+      type: "toolResult",
+      id: "d",
+      name: "search_library",
+      ok: true,
+      brief: "检索「self-attention」命中 1 篇：",
+      detail: "摘要 d",
+    });
+    expect(cards().slice(2)).toEqual([
+      ["query=自注意力", true, "检索「自注意力」命中 1 篇：", "摘要 c"],
+      ["query=self-attention", true, "检索「self-attention」命中 1 篇：", "摘要 d"],
+    ]);
+
+    resolve(outcome());
+    await sending;
+    await flushPromises();
+  });
+
+  it("历史里的 toolCalls JSON 还原成卡片；坏数据当没有", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    const withTools = record(2, "assistant", "有 3 篇。");
+    withTools.toolCalls = JSON.stringify([
+      {
+        name: "search_library",
+        summary: "query=注意力",
+        ok: true,
+        brief: "检索「注意力」命中 3 条：",
+        detail: "检索「注意力」命中 3 条：\n1. 《甲》…",
+      },
+      // 阶段 D 早期落库的记录没有 detail：当空串，卡片照常显示。
+      { name: "read_notes", summary: "paper_id=2", ok: false, brief: "还没有笔记。" },
+    ]);
+    const broken = record(4, "assistant", "旧回答");
+    broken.toolCalls = "{not json";
+    mocks.listChatMessages.mockResolvedValue([record(1, "user", "问"), withTools, broken]);
+    await store.openConversation(7);
+    await flushPromises();
+
+    expect(store.chat.messages[1].toolCalls).toHaveLength(2);
+    expect(store.chat.messages[1].toolCalls[0]).toMatchObject({
+      name: "search_library",
+      ok: true,
+      brief: "检索「注意力」命中 3 条：",
+      detail: "检索「注意力」命中 3 条：\n1. 《甲》…",
+    });
+    expect(store.chat.messages[1].toolCalls[1].detail).toBe("");
+    expect(store.chat.messages[2].toolCalls).toEqual([]);
+    expect(store.chat.messages[0].toolCalls).toEqual([]);
+  });
+
+  it("划选「提问」预填时把选区也上报", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    store.prefillFromSelection("ask", "注意力的实现细节", 5);
+    expect(mocks.updateUiContext).toHaveBeenLastCalledWith({
+      paperId: 7,
+      page: 5,
+      selection: "注意力的实现细节",
+    });
   });
 });
 

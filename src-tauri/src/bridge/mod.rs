@@ -91,18 +91,34 @@ pub struct Bridge {
 
 impl Bridge {
     /// 在 `data_dir` 里起服务端：绑 socket、写运行时文件、进入接受连接的循环。
+    ///
+    /// listener 必须在 tokio 运行时里绑（要挂到 reactor 上），而调用方都在同步线程上
+    /// （主应用 setup、联调桥例子）。所以整个启动过程交给 tauri 的全局运行时，这里只等
+    /// 「绑好了没有」的结果：返回 `Ok` 时运行时文件一定已经可读，调用方可以立刻引用。
     pub fn start(data_dir: &Path, db: Arc<Db>, ui: Arc<UiContext>) -> Result<Self, String> {
         let socket_path = data_dir.join(SOCKET_FILE);
         let runtime_path = data_dir.join(RUNTIME_FILE);
         // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
         let _ = std::fs::remove_file(&socket_path);
         let token = new_token()?;
-        let listener = tokio::net::UnixListener::bind(&socket_path)
-            .map_err(|e| format!("绑定工具桥的 socket 失败：{e}"))?;
-        write_runtime(&runtime_path, &socket_path, &token)?;
         let cancel = CancellationToken::new();
         let task_cancel = cancel.clone();
+        let (bound_tx, bound_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let task_socket_path = socket_path.clone();
+        let task_runtime_path = runtime_path.clone();
         tauri::async_runtime::spawn(async move {
+            let listener = match tokio::net::UnixListener::bind(&task_socket_path) {
+                Ok(listener) => listener,
+                Err(e) => {
+                    let _ = bound_tx.send(Err(format!("绑定工具桥的 socket 失败：{e}")));
+                    return;
+                }
+            };
+            if let Err(e) = write_runtime(&task_runtime_path, &task_socket_path, &token) {
+                let _ = bound_tx.send(Err(e));
+                return;
+            }
+            let _ = bound_tx.send(Ok(()));
             loop {
                 tokio::select! {
                     _ = task_cancel.cancelled() => break,
@@ -117,6 +133,11 @@ impl Bridge {
                 }
             }
         });
+        match bound_rx.recv() {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Err(e),
+            Err(_) => return Err("工具桥的启动任务意外退出".to_string()),
+        }
         Ok(Bridge {
             runtime_path,
             socket_path,

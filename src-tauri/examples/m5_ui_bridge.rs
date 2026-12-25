@@ -486,12 +486,11 @@ fn sync_command(
         }
         "list_collections" => json_of(collection::list_collections(conn)),
         // ---------- C1：会话（逐条照 commands.rs 的本体） ----------
-        "list_chat_sessions" => {
-            json_of(chat::list_sessions(conn, arg("paperId").as_i64()))
-        }
+        "list_chat_sessions" => json_of(chat::list_sessions(conn, arg("paperId").as_i64())),
         "create_chat_session" => {
             let kind = text("kind");
-            let session = chat::create_session(conn, &kind, arg("paperId").as_i64(), &text("title"));
+            let session =
+                chat::create_session(conn, &kind, arg("paperId").as_i64(), &text("title"));
             let session = session.and_then(|session| match text("backend") {
                 backend if backend.is_empty() => Ok(session),
                 backend => {
@@ -509,9 +508,11 @@ fn sync_command(
             agent::store::clear_compaction(conn, &agent::session_ref(session_id));
             json_of(chat::delete_session(conn, session_id))
         }
-        "set_chat_session_backend" => {
-            json_of(chat::set_session_backend(conn, num("sessionId"), &text("backend")))
-        }
+        "set_chat_session_backend" => json_of(chat::set_session_backend(
+            conn,
+            num("sessionId"),
+            &text("backend"),
+        )),
         "list_chat_messages" => json_of(chat::list_messages(conn, num("sessionId"))),
         // 与 `commands::clear_chat` 一致：压缩状态一并清掉（B4）。
         "clear_chat" => {
@@ -525,21 +526,49 @@ fn sync_command(
         }
         // ---------- 验收铺垫（二期 B8）：种一篇文献、种一段对话历史、看压缩状态 ----------
         // 只在这个联调桥里有。写库必须走应用自己的连接：FTS 触发器用到应用注册的分词函数，
-        // 用 sqlite3 命令行插不进去。
-        "debug_seed_paper" => conn
-            .execute(
+        // 用 sqlite3 命令行插不进去。缺省还是《Attention Is All You Need》；给了 title / fileHash
+        // 就按给的种（二期 D 的桥实测要第二篇文献：file_hash 唯一，同一条种不进两行）。
+        "debug_seed_paper" => {
+            let given_or = |name: &str, default: &str| {
+                let given = text(name);
+                if given.is_empty() {
+                    default.to_string()
+                } else {
+                    given
+                }
+            };
+            let file_hash = given_or("fileHash", "p2b-attention");
+            let file_path = if file_hash == "p2b-attention" {
+                "papers/attention.pdf".to_string()
+            } else {
+                format!("papers/{file_hash}.pdf")
+            };
+            conn.execute(
                 "INSERT OR IGNORE INTO papers(id, title, file_path, file_hash, file_size, authors, year, journal)
-                 VALUES (?1, 'Attention Is All You Need', 'papers/attention.pdf', 'p2b-attention', 1,
-                         'Vaswani et al.', 2017, 'NeurIPS')",
-                [num("id")],
+                 VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7)",
+                [
+                    num("id").to_string(),
+                    given_or("title", "Attention Is All You Need"),
+                    file_path,
+                    file_hash,
+                    given_or("authors", "Vaswani et al."),
+                    arg("year").as_i64().unwrap_or(2017).to_string(),
+                    given_or("journal", "NeurIPS"),
+                ],
             )
             .map_err(reason)
-            .map(|_| Value::Null),
+            .map(|_| Value::Null)
+        }
         // 新建一个会话（给了 paperId 是文献会话，没给是工作台会话）并种入消息，返回这个会话。
         "debug_seed_chat" => {
             let paper_id = arg("paperId").as_i64();
-            let kind = if paper_id.is_some() { "paper" } else { "workspace" };
-            let session = chat::create_session(conn, kind, paper_id, &text("title")).map_err(reason)?;
+            let kind = if paper_id.is_some() {
+                "paper"
+            } else {
+                "workspace"
+            };
+            let session =
+                chat::create_session(conn, kind, paper_id, &text("title")).map_err(reason)?;
             let messages =
                 serde_json::from_value::<Vec<SeedMessage>>(arg("messages")).map_err(reason)?;
             for message in &messages {
@@ -560,11 +589,22 @@ fn sync_command(
             let paper_id = arg("paperId").as_i64();
             let page = num("page");
             let selection = arg("selection").as_str().map(str::to_string);
-            Ok(serde_json::to_value(app.ui.update(paper_id, page, selection.as_deref().unwrap_or("")))
-                .unwrap_or(Value::Null))
+            Ok(serde_json::to_value(app.ui.update(
+                paper_id,
+                page,
+                selection.as_deref().unwrap_or(""),
+            ))
+            .unwrap_or(Value::Null))
         }
-        "debug_bridge_audit" => {
-            json_of(paper_reader_lib::bridge::list_audit(conn, num("limit")))
+        "debug_bridge_audit" => json_of(paper_reader_lib::bridge::list_audit(conn, num("limit"))),
+        // 模拟应用退出（和 lib.rs 的 RunEvent::Exit 做的一样）：停工具桥——删掉运行时文件
+        // 与 socket 文件——收掉 sidecar 常驻进程，然后退出。只在这个联调桥里有。
+        "debug_shutdown" => {
+            if let Some(bridge) = app.tool_bridge.as_ref() {
+                bridge.shutdown();
+            }
+            tauri::async_runtime::block_on(app.agent.shutdown());
+            std::process::exit(0);
         }
         "list_model_providers" => json_of(provider::list_providers(conn)),
         "save_model_provider" => {
@@ -603,24 +643,23 @@ fn sync_command(
 
         // ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------
         "save_page_texts" => {
-            let pages = serde_json::from_value::<Vec<paper_reader_lib::paper::pages::PageTextInput>>(
-                arg("pages"),
-            )
-            .map_err(reason)?;
+            let pages =
+                serde_json::from_value::<Vec<paper_reader_lib::paper::pages::PageTextInput>>(arg(
+                    "pages",
+                ))
+                .map_err(reason)?;
             json_of(paper_reader_lib::paper::pages::save_page_texts(
                 conn,
                 num("paperId"),
                 &pages,
             ))
         }
-        "get_page_texts" => {
-            json_of(paper_reader_lib::paper::pages::page_texts_in_range(
-                conn,
-                num("paperId"),
-                num("fromPage"),
-                num("toPage"),
-            ))
-        }
+        "get_page_texts" => json_of(paper_reader_lib::paper::pages::page_texts_in_range(
+            conn,
+            num("paperId"),
+            num("fromPage"),
+            num("toPage"),
+        )),
         "backfill_page_texts" => {
             let root = library_root()?;
             json_of(paper_reader_lib::paper::pages::backfill_page_texts(
@@ -632,7 +671,9 @@ fn sync_command(
         "fts_search" => json_of(paper_reader_lib::search::search(
             conn,
             &text("query"),
-            arg("limit").as_i64().unwrap_or(paper_reader_lib::search::DEFAULT_LIMIT),
+            arg("limit")
+                .as_i64()
+                .unwrap_or(paper_reader_lib::search::DEFAULT_LIMIT),
         )),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }

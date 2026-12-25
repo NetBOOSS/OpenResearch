@@ -56,8 +56,11 @@ async fn run(
     let options = ChatOptions {
         // 配置里填了「最大输出」才带 max_tokens（二期 C6）；没填不带，用服务端默认值。
         max_tokens: turn.max_output_tokens,
+        temperature: None,
         disable_thinking: turn.quick_answer,
-        ..ChatOptions::default()
+        // 降级轮给更短的读超时（D 的顺手项：Agent 已经等过一次失败，别再等满 120 秒）。
+        read_timeout: turn.direct_read_timeout,
+        timeout: crate::llm::DEFAULT_TIMEOUT,
     };
 
     // 局部累计：取消时保留已输出文本（B5）。
@@ -137,6 +140,7 @@ mod tests {
             claude_shell_cache: None,
             max_output_tokens: None,
             bridge_runtime: None,
+            direct_read_timeout: None,
         }
     }
 
@@ -263,5 +267,26 @@ mod tests {
             .await
             .expect("直连轮应成功");
         assert_eq!(server.requests()[0].json()["max_tokens"], 4_096);
+    }
+
+    /// D 的顺手项：降级轮给直连的读超时收紧（黑洞端点不再等满 120 秒）。
+    #[tokio::test]
+    async fn a_short_direct_timeout_fails_fast_on_a_hanging_endpoint() {
+        let server = MockServer::start(|_| Scripted::hanging());
+        let backend = DirectBackend;
+        let forward = |_event: AgentEvent| {};
+        let mut turn = turn(&server.base_url);
+        turn.direct_read_timeout = Some(std::time::Duration::from_millis(300));
+        let started = std::time::Instant::now();
+        let error = backend
+            .run_turn(&turn, "问", &CancellationToken::new(), &forward)
+            .await
+            .expect_err("挂住的端点该按超时收口");
+        assert_eq!(error.kind.label(), "timeout");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "300 毫秒的超时不该等到 5 秒：{:?}",
+            started.elapsed()
+        );
     }
 }

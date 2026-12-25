@@ -511,6 +511,7 @@ mod tests {
             claude_shell_cache: None,
             max_output_tokens: None,
             bridge_runtime: None,
+            direct_read_timeout: None,
         }
     }
 

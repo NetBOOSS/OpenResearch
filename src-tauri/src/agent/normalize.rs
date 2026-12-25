@@ -117,7 +117,7 @@ impl Normalizer {
                 let name = event["toolName"].as_str().unwrap_or_default().to_string();
                 let summary = summarize_args(&event["args"]);
                 out.push(AgentEvent::ToolCall {
-                    id: String::new(),
+                    id: event["toolCallId"].as_str().unwrap_or_default().to_string(),
                     name,
                     summary,
                 });
@@ -125,12 +125,24 @@ impl Normalizer {
             "tool_execution_end" => {
                 let name = event["toolName"].as_str().unwrap_or_default().to_string();
                 let ok = !event["isError"].as_bool().unwrap_or(false);
-                let brief = match event["durationMs"].as_u64() {
-                    Some(ms) => format!("{name} · {ms} ms"),
-                    None => name,
-                };
+                // 一句话结果：sidecar 给了结果首行就用它（界面的卡片标题），
+                // 没给退回「工具名 · 耗时」。
+                let brief = event["headline"]
+                    .as_str()
+                    .filter(|headline| !headline.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| match event["durationMs"].as_u64() {
+                        Some(ms) => format!("{name} · {ms} ms"),
+                        None => name.clone(),
+                    });
                 out.push(AgentEvent::ToolResult {
-                    id: String::new(),
+                    id: event["toolCallId"].as_str().unwrap_or_default().to_string(),
+                    // 摘要再截一道（sidecar 已经截过；防它哪天不截了）。
+                    detail: super::claude::truncate_chars(
+                        event["excerpt"].as_str().unwrap_or_default(),
+                        crate::agent::backend::TOOL_DETAIL_CHARS,
+                    ),
+                    name,
                     ok,
                     brief,
                 });
@@ -142,8 +154,8 @@ impl Normalizer {
     }
 }
 
-/// 工具参数的短摘要（供界面「正在检索文献库…」这类文案）。
-fn summarize_args(args: &Value) -> String {
+/// 工具参数的短摘要（供界面「正在检索文献库…」这类文案）。claude 后端也用它。
+pub(crate) fn summarize_args(args: &Value) -> String {
     match args {
         Value::Null => String::new(),
         Value::Object(map) if !map.is_empty() => {
@@ -424,6 +436,92 @@ mod tests {
         assert!(is_model_output(&event(
             r#"{ "type": "tool_execution_start" }"#
         )));
+    }
+
+    /// 结果事件：id、结果首行（卡片标题）、结果开头一段（卡片展开后的摘要）都带出来；
+    /// 老 sidecar 不给 headline / excerpt / id 时退回「工具名 · 耗时」，摘要为空。
+    #[test]
+    fn tool_result_carries_id_headline_and_excerpt() {
+        let mut normalizer = Normalizer::new();
+        let end = serde_json::json!({
+            "type": "tool_execution_end",
+            "toolCallId": "tc_7",
+            "toolName": "read_paper_text",
+            "isError": false,
+            "durationMs": 12,
+            "headline": "《Attention Is All You Need》（id=1）第 5–7 页的原文：",
+            "excerpt": "《Attention Is All You Need》（id=1）第 5–7 页的原文：\n\n【第 5 页】\nThe dominant…",
+        });
+        let out = push_all(&mut normalizer, &[end]);
+        match out.as_slice() {
+            [
+                AgentEvent::ToolResult {
+                    id,
+                    name,
+                    ok,
+                    brief,
+                    detail,
+                },
+            ] => {
+                assert_eq!(id, "tc_7");
+                assert_eq!(name, "read_paper_text");
+                assert!(ok);
+                assert_eq!(
+                    brief,
+                    "《Attention Is All You Need》（id=1）第 5–7 页的原文："
+                );
+                assert!(detail.contains("【第 5 页】"), "{detail}");
+            }
+            other => panic!("应是一条 ToolResult，得到 {other:?}"),
+        }
+
+        // 摘要超长：截到上限。
+        let long = serde_json::json!({
+            "type": "tool_execution_end",
+            "toolName": "read_paper_text",
+            "excerpt": "长".repeat(5_000),
+        });
+        let out = push_all(&mut normalizer, &[long]);
+        match out.as_slice() {
+            [AgentEvent::ToolResult { detail, brief, .. }] => {
+                assert_eq!(
+                    detail.chars().count(),
+                    crate::agent::backend::TOOL_DETAIL_CHARS + 1
+                );
+                assert!(detail.ends_with('…'));
+                assert_eq!(
+                    brief, "read_paper_text",
+                    "没有 headline、没有耗时：只剩工具名"
+                );
+            }
+            other => panic!("应是一条 ToolResult，得到 {other:?}"),
+        }
+
+        // 老 sidecar：没有 id、headline、excerpt。
+        let plain = serde_json::json!({
+            "type": "tool_execution_end",
+            "toolName": "search_library",
+            "isError": true,
+            "durationMs": 40,
+        });
+        let out = push_all(&mut normalizer, &[plain]);
+        match out.as_slice() {
+            [
+                AgentEvent::ToolResult {
+                    id,
+                    ok,
+                    brief,
+                    detail,
+                    ..
+                },
+            ] => {
+                assert_eq!(id, "");
+                assert!(!ok);
+                assert_eq!(brief, "search_library · 40 ms");
+                assert_eq!(detail, "");
+            }
+            other => panic!("应是一条 ToolResult，得到 {other:?}"),
+        }
     }
 
     #[test]

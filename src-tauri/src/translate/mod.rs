@@ -310,6 +310,7 @@ fn options(disable_thinking: bool) -> ChatOptions {
         max_tokens: None,
         temperature: Some(0.1),
         disable_thinking,
+        read_timeout: None,
         timeout: std::time::Duration::from_secs(300),
     }
 }

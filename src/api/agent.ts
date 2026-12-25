@@ -22,6 +22,17 @@ export type AgentEvent =
   | { type: "status"; status: AgentStatusName; reason?: string }
   | { type: "textDelta"; content: string }
   | { type: "reasoningDelta"; content: string }
+  | { type: "toolCall"; id: string; name: string; summary: string }
+  | {
+      type: "toolResult";
+      id: string;
+      name: string;
+      ok: boolean;
+      /** 结果的首行：卡片的标题 */
+      brief: string;
+      /** 结果开头的一段（最多 600 字）：卡片展开后看的摘要；没有是空串 */
+      detail: string;
+    }
   | { type: "usage"; input: number; output: number }
   | { type: "model"; name: string }
   | { type: "done"; stop: "stop" | "aborted" }
@@ -135,4 +146,28 @@ export function setClaudeCliPath(path: string): Promise<void> {
 /** 重新探测 Claude CLI：按发现顺序从头找，固定目录都没有时用登录 shell 探测一次并缓存。 */
 export function claudeCliRedetect(): Promise<ClaudeCliStatus> {
   return invoke<ClaudeCliStatus>("claude_cli_redetect");
+}
+
+/** 界面当前的状态快照（与 Rust 端 bridge::UiSnapshot 对应，二期 D4）。 */
+export interface UiContextSnapshot {
+  paperId: number | null;
+  page: number;
+  selection: string;
+  updatedUnix: number;
+}
+
+/**
+ * 上报界面当前状态（打开的文献 / 页码 / 划选）：`get_session_context` 工具的数据源。
+ * 发送与划选预填时上报即可——工具只在对话进行中被问到，取最近一次上报就够新。
+ */
+export function updateUiContext(input: {
+  paperId: number | null;
+  page: number;
+  selection?: string;
+}): Promise<UiContextSnapshot> {
+  return invoke<UiContextSnapshot>("update_ui_context", {
+    paperId: input.paperId,
+    page: input.page,
+    selection: input.selection ?? "",
+  });
 }

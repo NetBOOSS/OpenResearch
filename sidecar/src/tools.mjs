@@ -23,14 +23,18 @@ const definitions = [
     name: "search_library",
     label: "检索文献库",
     description:
-      "在文献库里检索：标题、作者、期刊、备注、笔记；全文索引没命中时会兜底扫已缓存的正文页。" +
-      "回答「我库里有哪些文献提到 X」「找一下关于 Y 的论文」这类问题先用它，" +
-      "返回文献标题、id 和出处（笔记命中带页码）。",
+      "在文献库里检索：标题、作者、期刊、备注、笔记走全文索引，已缓存的正文页每次都扫。" +
+      "结果按文献列，带出现的位置（标题 / 第几页笔记 / 正文第几页）。" +
+      "回答「我库里有哪些文献提到 X」「找一下关于 Y 的论文」这类问题先用它。" +
+      "关键词按原文匹配、不分语言：中文词查不到英文文献里对应的词，必要时中英文各查一次。",
     parameters: {
       type: "object",
       properties: {
         query: { type: "string", description: "关键词；多个词按空格分开（都出现才算命中）" },
-        limit: { type: "integer", description: "最多返回几条（默认 8，至多 12）" },
+        limit: {
+          type: "integer",
+          description: "全文索引最多取几条命中（默认 8，至多 12）",
+        },
       },
       required: ["query"],
     },

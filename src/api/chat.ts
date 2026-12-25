@@ -62,7 +62,10 @@ export interface ChatMessageRecord {
   role: "user" | "assistant";
   content: string;
   reasoning: string;
-  /** 工具调用记录（阶段 D 写入）；现在是空串 */
+  /**
+   * 工具调用记录（二期 D 起写入）：JSON 数组文本 {name, summary, ok, brief, detail}
+   * （brief 是结果首行，detail 是结果开头的一段）；没有是空串
+   */
   toolCalls: string;
   createdAt: string;
 }

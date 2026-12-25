@@ -29,6 +29,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -53,6 +54,10 @@ use crate::sidecar::{HistoryWire, ProviderWire, Supervisor};
 
 /// 连续降级到这个次数，提示里加一句「请检查模型服务设置」。
 const DEGRADED_STREAK_HINT: u32 = 3;
+
+/// 降级直连轮的读超时（D 的顺手项）：Agent 那边已经等过一次失败，直连兜底不再等满
+/// 默认的 120 秒——黑洞端点的整轮等待从 180 秒收到 90 秒左右。
+const DEGRADE_DIRECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// 会话标识（压缩状态的键）：chat_sessions 的 id 本身。
 pub fn session_ref(session_id: i64) -> String {
@@ -351,9 +356,8 @@ impl AgentService {
         let saw_output = AtomicBool::new(false);
         let partial = Mutex::new((String::new(), String::new()));
         let seen_model = Mutex::new(String::new());
-        // 这一轮的工具调用记录（二期 D5）：配对规则是「brief 以工具名开头」——pi 的
-        // tool_execution_end 只有 name/isError/durationMs，归一化后的 brief 正好以它开头。
-        let tool_calls: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+        // 这一轮的工具调用记录（二期 D5）：调用与结果配成对再落库，规则见 [`ToolLedger`]。
+        let tool_calls = Mutex::new(ToolLedger::default());
         let forward = |event: AgentEvent| {
             match &event {
                 AgentEvent::TextDelta { content } => {
@@ -375,23 +379,23 @@ impl AgentService {
                 AgentEvent::Started { model, .. } | AgentEvent::Model { name: model } => {
                     *seen_model.lock().expect("agent model lock") = model.clone();
                 }
-                AgentEvent::ToolCall { name, summary, .. } => {
-                    tool_calls.lock().expect("agent tools lock").push(json!({
-                        "name": name,
-                        "summary": summary,
-                        "ok": Value::Null,
-                        "brief": "",
-                    }));
+                AgentEvent::ToolCall { id, name, summary } => {
+                    tool_calls
+                        .lock()
+                        .expect("agent tools lock")
+                        .call(id, name, summary);
                 }
-                AgentEvent::ToolResult { ok, brief, .. } => {
-                    let mut list = tool_calls.lock().expect("agent tools lock");
-                    if let Some(entry) = list.iter_mut().rev().find(|entry| {
-                        entry["ok"].is_null()
-                            && brief.starts_with(entry["name"].as_str().unwrap_or("\u{0}"))
-                    }) {
-                        entry["ok"] = json!(ok);
-                        entry["brief"] = json!(brief);
-                    }
+                AgentEvent::ToolResult {
+                    id,
+                    name,
+                    ok,
+                    brief,
+                    detail,
+                } => {
+                    tool_calls
+                        .lock()
+                        .expect("agent tools lock")
+                        .result(id, name, *ok, brief, detail);
                 }
                 AgentEvent::Compaction {
                     summary,
@@ -414,8 +418,8 @@ impl AgentService {
             // 正常结束或用户停止。
             Ok(outcome) if outcome.stop != StopKind::Error => {
                 self.degraded_streak.store(0, Ordering::Relaxed);
-                let tools = tool_calls.lock().expect("agent tools lock").clone();
-                self.persist(db, input, &turn, &outcome, &tools_json(&tools));
+                let tool_calls_json = tool_calls.lock().expect("agent tools lock").records_json();
+                self.persist(db, input, &turn, &outcome, &tool_calls_json);
                 Ok(outcome)
             }
             failed => {
@@ -466,7 +470,8 @@ impl AgentService {
         }
     }
 
-    /// 该轮降级直连（B6）：提示原因 + 直连 + 一期注入。
+    /// 该轮降级直连（B6）：提示原因 + 直连 + 一期注入。降级轮用更短的直连超时
+    /// （[`DEGRADE_DIRECT_TIMEOUT`]）——这轮已经等过一次失败了。
     async fn degrade(
         &self,
         db: &Db,
@@ -477,9 +482,11 @@ impl AgentService {
         on_event: &EventSink<'_>,
     ) -> Result<TurnOutcome, AgentError> {
         on_event(AgentEvent::status("degraded", Some(notice.to_string())));
+        let mut direct_turn = turn.clone();
+        direct_turn.direct_read_timeout = Some(DEGRADE_DIRECT_TIMEOUT);
         let outcome = self
             .fallback
-            .run_turn(turn, &input.user_content, token, on_event)
+            .run_turn(&direct_turn, &input.user_content, token, on_event)
             .await?;
         let outcome = TurnOutcome {
             degraded: true,
@@ -570,12 +577,67 @@ fn degrade_notice(kind: FailureKind, reason: &str, streak: u32, lead: &str) -> S
     notice
 }
 
-/// 工具调用记录 → 落库的 JSON 文本（空表落空串，历史里读出来好判）。
-fn tools_json(tools: &[Value]) -> String {
-    if tools.is_empty() {
-        String::new()
-    } else {
-        Value::Array(tools.to_vec()).to_string()
+/// 一轮里的工具调用账本（二期 D5）：界面上一张卡片 = 一次调用 + 它的结果，所以结果
+/// 事件要配回各自的调用，整轮结束再落库。
+#[derive(Default)]
+struct ToolLedger(Vec<Value>);
+
+impl ToolLedger {
+    fn call(&mut self, id: &str, name: &str, summary: &str) {
+        self.0.push(json!({
+            "id": id,
+            "name": name,
+            "summary": summary,
+            "ok": Value::Null,
+            "brief": "",
+            "detail": "",
+        }));
+    }
+
+    /// 结果配回调用。两边都有 id 就按 id——claude 一条消息里可以并行调两次同名工具，
+    /// 按名字配会串；没有 id（老 sidecar）配最早一个还没结果的同名调用（pi 串行执行）。
+    fn result(&mut self, id: &str, name: &str, ok: bool, brief: &str, detail: &str) {
+        let unresolved = |entry: &Value| entry["ok"].is_null();
+        let index = if id.is_empty() {
+            None
+        } else {
+            self.0
+                .iter()
+                .position(|entry| unresolved(entry) && entry["id"] == id)
+        };
+        let index = index.or_else(|| {
+            self.0
+                .iter()
+                .position(|entry| unresolved(entry) && entry["name"] == name)
+        });
+        if let Some(entry) = index.and_then(|index| self.0.get_mut(index)) {
+            entry["ok"] = json!(ok);
+            entry["brief"] = json!(brief);
+            entry["detail"] = json!(detail);
+        }
+    }
+
+    /// 落库的 JSON 文本（空账本落空串，历史里读出来好判）。只带界面要的五个字段
+    /// （配对用的 id 不落库）。`detail` 是结果开头的一段：卡片展开后看的摘要，
+    /// 重新打开会话时也从这里还原。
+    fn records_json(&self) -> String {
+        if self.0.is_empty() {
+            return String::new();
+        }
+        let records: Vec<Value> = self
+            .0
+            .iter()
+            .map(|entry| {
+                json!({
+                    "name": entry["name"],
+                    "summary": entry["summary"],
+                    "ok": entry["ok"],
+                    "brief": entry["brief"],
+                    "detail": entry["detail"],
+                })
+            })
+            .collect();
+        Value::Array(records).to_string()
     }
 }
 
@@ -681,6 +743,7 @@ fn prepare(
         claude_shell_cache: setting(SETTING_SHELL_CACHE)?,
         session_ref,
         bridge_runtime,
+        direct_read_timeout: None,
     })
 }
 
@@ -929,7 +992,7 @@ mod tests {
     }
 
     /// 工具轮（二期 D5）：事件流里有 ToolCall / ToolResult 卡片，助手消息的 tool_calls
-    /// 落库成 JSON（名称、参数摘要、结果与耗时），用户消息不带。
+    /// 落库成 JSON（名称、参数摘要、结果首行、结果摘要），用户消息不带。
     #[tokio::test]
     async fn a_tool_turn_persists_the_call_records() {
         let f = fixture(Some(Stub::Tooling), Watchdog::fast()).await;
@@ -958,10 +1021,39 @@ mod tests {
             .expect("应有 ToolCall 事件");
         assert_eq!(call.0, "search_library");
         assert!(call.1.contains("query=注意力"), "{}", call.1);
-        assert!(events.iter().any(|event| matches!(
-            event,
-            AgentEvent::ToolResult { ok: true, brief, .. } if brief.contains("search_library") && brief.contains("40")
-        )));
+        // 结果卡片的标题是工具返回文本的首行，展开后看的摘要是结果的开头一段；
+        // 调用与结果带的是同一个 id。
+        let tool_events: Vec<&AgentEvent> = events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    AgentEvent::ToolCall { .. } | AgentEvent::ToolResult { .. }
+                )
+            })
+            .collect();
+        assert_eq!(tool_events.len(), 2, "{tool_events:?}");
+        match (&tool_events[0], &tool_events[1]) {
+            (
+                AgentEvent::ToolCall { id, name, summary },
+                AgentEvent::ToolResult {
+                    id: result_id,
+                    name: result_name,
+                    ok,
+                    brief,
+                    detail,
+                },
+            ) => {
+                assert_eq!((id.as_str(), name.as_str()), ("tc_1", "search_library"));
+                assert!(summary.contains("query=注意力"), "{summary}");
+                assert_eq!(result_id, "tc_1");
+                assert_eq!(result_name, "search_library");
+                assert!(ok);
+                assert_eq!(brief, "检索「注意力」命中 1 篇：");
+                assert!(detail.contains("第 5 页笔记"), "{detail}");
+            }
+            other => panic!("该是先调用后结果：{other:?}"),
+        }
 
         // 落库：助手消息的 tool_calls 是配好对的 JSON。
         let stored = messages(&f.db);
@@ -978,7 +1070,68 @@ mod tests {
                 .expect("summary")
                 .contains("注意力")
         );
-        assert!(records[0]["brief"].as_str().expect("brief").contains("40"));
+        assert_eq!(records[0]["brief"], "检索「注意力」命中 1 篇：");
+        assert!(
+            records[0]["detail"]
+                .as_str()
+                .expect("detail")
+                .contains("第 5 页笔记")
+        );
+        // 落库的只有界面要的五个字段（配对用的 id 不落库）。
+        assert_eq!(records[0].as_object().expect("object").len(), 5);
+    }
+
+    /// 配对规则：两边都有 id 按 id（claude 一条消息里并行的同名调用），没有 id 配最早一个
+    /// 还没结果的同名调用（老 sidecar / pi 串行执行）。
+    #[test]
+    fn tool_records_pair_by_id_then_by_name() {
+        let mut ledger = ToolLedger::default();
+        assert_eq!(ledger.records_json(), "", "空账本落空串");
+        ledger.call("a", "search_library", "query=注意力");
+        ledger.call("b", "search_library", "query=attention");
+        // 结果按调用顺序回来：按 id 各回各家，按名字倒着配就会串。
+        ledger.result(
+            "a",
+            "search_library",
+            true,
+            "检索「注意力」命中 1 篇：",
+            "摘要甲",
+        );
+        ledger.result("b", "search_library", false, "令牌不符，已拒绝。", "");
+        // 没有 id 的：按名字配最早一个没结果的。
+        ledger.call("", "read_notes", "paper_id=2");
+        ledger.call("", "read_notes", "paper_id=9");
+        ledger.result("", "read_notes", true, "《甲》的笔记：", "");
+        ledger.result("", "read_notes", false, "文献不存在：id=9", "");
+        // 结果先到、调用后到，或者名字对不上：不新建记录。
+        ledger.result("zzz", "read_paper_text", true, "先到的结果", "先到的摘要");
+        ledger.call("", "read_paper_text", "paper_id=1");
+        let records: Vec<Value> =
+            serde_json::from_str(&ledger.records_json()).expect("tool_calls 是 JSON");
+        assert_eq!(records.len(), 5);
+        let briefs: Vec<&str> = records
+            .iter()
+            .map(|record| record["brief"].as_str().expect("brief"))
+            .collect();
+        assert_eq!(
+            briefs,
+            [
+                "检索「注意力」命中 1 篇：",
+                "令牌不符，已拒绝。",
+                "《甲》的笔记：",
+                "文献不存在：id=9",
+                "",
+            ]
+        );
+        assert_eq!(records[0]["detail"], "摘要甲");
+        assert_eq!(records[1]["detail"], "");
+        assert_eq!(records[0]["ok"], serde_json::json!(true));
+        assert_eq!(records[1]["ok"], serde_json::json!(false));
+        // 没配上对的调用：ok 仍是 null（界面上显示进行中），摘要为空。
+        assert_eq!(records[4]["ok"], Value::Null);
+        assert_eq!(records[4]["detail"], "");
+        // 落库的字段只有界面要的五个。
+        assert_eq!(records[0].as_object().expect("object").len(), 5);
     }
 
     /// pi 正常一轮：走的是 pi，消息入库，baseline 落库；直连一次都没被调用。

@@ -189,6 +189,9 @@ impl std::fmt::Display for AgentError {
 /// 一轮**恰好一条**终止事件：`Done`（正常结束或用户停止）或 `Failed`（出错 / 中途断流）。
 /// `Started` 由后端在轮次开始时发（带配置的模型名）；随后从 pi 的 `message.model` 读到的
 /// 真实模型名经 `Model` 校正（B3：模型名不写死）。
+/// 工具结果摘要（卡片展开后看的那段）最多多长。sidecar 已经截过一次，这里再兜一道。
+pub(crate) const TOOL_DETAIL_CHARS: usize = 600;
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(
     tag = "type",
@@ -225,8 +228,12 @@ pub enum AgentEvent {
     },
     ToolResult {
         id: String,
+        name: String,
         ok: bool,
+        /// 一句话结果（结果文本的首行）；没有时退回「工具名 · 耗时」。
         brief: String,
+        /// 结果开头的一段（卡片展开后看的摘要，最多 [`TOOL_DETAIL_CHARS`] 个字符）；没有就空。
+        detail: String,
     },
     /// 写工具的确认（阶段 E 起用）。
     PermissionRequest {
@@ -282,7 +289,8 @@ pub struct TurnInput {
 
 /// 一轮开始前应用备齐的材料（设计 7.3：拼装按后端走），各后端各取所需。
 ///
-/// 不派生 `Debug`：两个端点字段里有明文 Key。
+/// 不派生 `Debug`：两个端点字段里有明文 Key（降级轮要改直连超时，所以 `Clone`）。
+#[derive(Clone)]
 pub struct BackendTurn {
     /// 会话（chat_sessions.id）。
     pub session_id: i64,
@@ -313,6 +321,11 @@ pub struct BackendTurn {
     /// 工具桥运行时文件的路径（二期 D）：pi 的 turn 消息带着它，claude 的 `--mcp-config`
     /// 引用它。没起桥是 None（那一轮没有工具）。
     pub bridge_runtime: Option<String>,
+    /// 降级直连轮的读超时（D 的顺手项）：Agent 已经等过一次失败（pi 首包看门狗 60 秒），
+    /// 直连兜底再按默认 120 秒等下去，黑洞端点的整轮要 180 秒；降级路径上收紧到 30 秒
+    /// （只收紧「等下一块」的间隔，正常流式回答不受总时长限制）。
+    /// None = 正常直连轮，用默认读超时。
+    pub direct_read_timeout: Option<std::time::Duration>,
 }
 
 /// 一轮的权威结果（事件流之外，命令返回值里再给一份完整的）。

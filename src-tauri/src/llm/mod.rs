@@ -175,6 +175,9 @@ pub struct ChatOptions {
     /// 让思考模型直接给正文、不先输出思考过程。具体发哪个参数由端点的
     /// [`ThinkingStyle`] 决定。
     pub disable_thinking: bool,
+    /// 读超时（相邻两次读到数据之间的上限；也是等首块的上限）。None = 默认 120 秒。
+    /// 降级直连轮用它收紧（二期 D 的顺手项）。
+    pub read_timeout: Option<Duration>,
     /// 非流式请求的总超时（流式请求只受连接/读取超时约束）。
     pub timeout: Duration,
 }
@@ -185,6 +188,7 @@ impl Default for ChatOptions {
             max_tokens: None,
             temperature: None,
             disable_thinking: false,
+            read_timeout: None,
             timeout: DEFAULT_TIMEOUT,
         }
     }
@@ -255,6 +259,18 @@ fn client_for(base_url: &str) -> &'static reqwest::Client {
     } else {
         proxied_client()
     }
+}
+
+/// 带自定读超时的客户端（降级直连轮用，二期 D 的顺手项）：代理规则与共享客户端一致。
+/// 每次现建一个——降级轮很少见，不值得为它常驻连接池。
+fn client_for_with_read_timeout(base_url: &str, read: Duration) -> reqwest::Client {
+    let mut builder = client_builder().read_timeout(read);
+    if is_local(base_url) {
+        builder = builder.no_proxy();
+    }
+    builder
+        .build()
+        .expect("reqwest client with rustls must build")
 }
 
 /// BaseURL 指向本机（localhost / 回环地址 / 0.0.0.0）。
@@ -499,6 +515,7 @@ pub async fn test_connection_with(endpoint: &Endpoint, timeout: Duration) -> Con
         max_tokens: Some(8),
         temperature: None,
         disable_thinking: false,
+        read_timeout: None,
         timeout,
     };
     let started = Instant::now();
@@ -568,14 +585,16 @@ pub async fn chat_stream<F>(
 where
     F: FnMut(StreamEvent),
 {
-    chat_stream_via(
-        client_for(&endpoint.base_url),
-        endpoint,
-        messages,
-        options,
-        on_event,
-    )
-    .await
+    // 读超时按调用给的来（None = 默认 120 秒）：降级轮收紧，正常轮不变。
+    let owned;
+    let client: &reqwest::Client = match options.read_timeout {
+        Some(read) if read != READ_TIMEOUT => {
+            owned = client_for_with_read_timeout(&endpoint.base_url, read);
+            &owned
+        }
+        _ => client_for(&endpoint.base_url),
+    };
+    chat_stream_via(client, endpoint, messages, options, on_event).await
 }
 
 async fn chat_stream_via<F>(
@@ -817,6 +836,7 @@ mod tests {
         let server = MockServer::start(move |_| Scripted::sse(200, vec![FRAMES.as_bytes()]));
         let options = ChatOptions {
             disable_thinking: false,
+            read_timeout: None,
             max_tokens: Some(64),
             temperature: Some(0.2),
             timeout: Duration::from_secs(5),
@@ -984,6 +1004,7 @@ mod tests {
             let endpoint = api(&server).with_thinking_style(style);
             let options = ChatOptions {
                 disable_thinking: true,
+                read_timeout: None,
                 ..ChatOptions::default()
             };
             chat_once(&endpoint, &user_prompt(), &options)
@@ -1049,6 +1070,7 @@ mod tests {
         let server = picky_server(Scripted::json(200, PONG));
         let options = ChatOptions {
             disable_thinking: true,
+            read_timeout: None,
             ..ChatOptions::default()
         };
         let outcome = chat_once(&api(&server), &user_prompt(), &options)
@@ -1075,6 +1097,7 @@ mod tests {
         let server = picky_server(Scripted::sse(200, [FRAMES]));
         let options = ChatOptions {
             disable_thinking: true,
+            read_timeout: None,
             ..ChatOptions::default()
         };
         let (result, events) = collect_with(&api(&server), &options).await;
@@ -1093,6 +1116,7 @@ mod tests {
         });
         let options = ChatOptions {
             disable_thinking: true,
+            read_timeout: None,
             ..ChatOptions::default()
         };
         let error = chat_once(&api(&server), &user_prompt(), &options)
@@ -1109,6 +1133,7 @@ mod tests {
         });
         let options = ChatOptions {
             disable_thinking: true,
+            read_timeout: None,
             ..ChatOptions::default()
         };
         let error = chat_once(&api(&server), &user_prompt(), &options)
@@ -1321,6 +1346,7 @@ mod tests {
         let server = MockServer::start(move |_| Scripted::hanging());
         let options = ChatOptions {
             disable_thinking: false,
+            read_timeout: None,
             timeout: Duration::from_millis(300),
             ..ChatOptions::default()
         };
@@ -1561,6 +1587,7 @@ mod tests {
     fn request_body_is_openai_compatible() {
         let options = ChatOptions {
             disable_thinking: false,
+            read_timeout: None,
             max_tokens: Some(8),
             temperature: Some(0.1),
             timeout: DEFAULT_TIMEOUT,

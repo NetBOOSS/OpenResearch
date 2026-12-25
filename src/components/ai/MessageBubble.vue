@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
- * 对话里的一条消息（T6.3 / T6.6，二期 B7）。
+ * 对话里的一条消息（T6.3 / T6.6，二期 B7、D5）。
  * 回答按 Markdown 渲染（代码高亮 + 公式）；思考过程折叠在单独一栏，不进正文。
+ * 这一轮调过的工具排成小卡片（「检索了 3 篇」这类），可展开看参数与一句话结果。
  * 读者的提问按纯文本显示。
  * 回答下方标出它是哪个后端、哪个模型答的（从后端事件里读，不写死）；
  * 读者停止、中途断流的回答保留已输出文本，并标「已停止」「已中断」。
  */
 import { computed, defineAsyncComponent, ref } from "vue";
-import { chat, type ChatMessage } from "../../ai/store";
+import { chat, type ChatMessage, type ToolCallRecord } from "../../ai/store";
 
 // 渲染库（marked / KaTeX / highlight.js）不小，等出现第一条回答时再加载。
 const MarkdownContent = defineAsyncComponent(() => import("../../ai/MarkdownContent.vue"));
@@ -17,6 +18,8 @@ const props = defineProps<{
 }>();
 
 const reasoningOpen = ref(false);
+/** 展开了哪几张工具卡片（按下标）。 */
+const openTools = ref<number[]>([]);
 
 const isAssistant = computed(() => props.message.role === "assistant");
 /** 还在生成、一个字都没出来：显示等待提示。 */
@@ -51,6 +54,33 @@ const backendText = computed(() => {
   }
   return "";
 });
+
+/** 工具名 → 卡片上的动作名。 */
+const TOOL_LABELS: Record<string, string> = {
+  search_library: "检索文献库",
+  list_collections: "查看文献目录",
+  get_paper_meta: "查看文献信息",
+  read_paper_text: "读取文献原文",
+  read_notes: "读取笔记",
+  read_translation: "读取译文",
+  get_reading_status: "查看阅读状态",
+  get_session_context: "查看当前上下文",
+};
+
+/** 卡片的一句话标题：动作名 + 结果首行（例如「检索文献库 · 检索「注意力」命中 3 条」）。 */
+function toolTitle(call: ToolCallRecord): string {
+  const label = TOOL_LABELS[call.name] ?? call.name;
+  if (call.ok === null) {
+    return `${label}…`;
+  }
+  return call.brief === "" ? label : `${label} · ${call.brief}`;
+}
+
+function toggleTool(index: number): void {
+  openTools.value = openTools.value.includes(index)
+    ? openTools.value.filter((open) => open !== index)
+    : [...openTools.value, index];
+}
 </script>
 
 <template>
@@ -77,6 +107,48 @@ const backendText = computed(() => {
       <pre v-if="reasoningOpen" class="reasoning-body" data-testid="reasoning-body">{{
         message.reasoning
       }}</pre>
+    </section>
+
+    <!-- 工具调用卡片（二期 D5）：一行一张，点了展开参数、结果和结果摘要 -->
+    <section
+      v-if="isAssistant && message.toolCalls.length > 0"
+      class="tool-calls"
+      data-testid="tool-calls"
+    >
+      <div v-for="(call, index) in message.toolCalls" :key="index" class="tool-call">
+        <button
+          type="button"
+          class="tool-call-toggle"
+          :data-testid="`tool-call-${index}`"
+          :class="{ error: call.ok === false, pending: call.ok === null }"
+          :aria-expanded="openTools.includes(index)"
+          @click="toggleTool(index)"
+        >
+          <span class="reasoning-arrow" aria-hidden="true">{{
+            openTools.includes(index) ? "▾" : "▸"
+          }}</span>
+          {{ toolTitle(call) }}
+        </button>
+        <dl v-if="openTools.includes(index)" class="tool-call-detail">
+          <div class="tool-call-row">
+            <dt>工具</dt>
+            <dd>{{ call.name }}</dd>
+          </div>
+          <div v-if="call.summary !== ''" class="tool-call-row">
+            <dt>参数</dt>
+            <dd>{{ call.summary }}</dd>
+          </div>
+          <div class="tool-call-row">
+            <dt>结果</dt>
+            <dd>{{ call.ok === null ? "进行中…" : call.ok ? "完成" : "失败" }}</dd>
+          </div>
+          <!-- 结果摘要：工具返回文本的开头一段，换行保留 -->
+          <div v-if="call.detail !== ''" class="tool-call-row">
+            <dt>摘要</dt>
+            <dd class="tool-call-excerpt" data-testid="tool-call-detail">{{ call.detail }}</dd>
+          </div>
+        </dl>
+      </div>
     </section>
 
     <div class="message-body">
@@ -220,5 +292,64 @@ const backendText = computed(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--color-text-secondary);
+}
+
+/* 工具调用卡片（二期 D5） */
+.tool-calls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.tool-call-toggle {
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  font-size: 12px;
+  font-family: inherit;
+  text-align: left;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tool-call-toggle:hover {
+  color: var(--color-text);
+}
+
+.tool-call-toggle.error {
+  color: #d04545;
+}
+
+.tool-call-toggle.pending {
+  color: var(--color-text-secondary);
+}
+
+.tool-call-detail {
+  margin: 2px 0 4px 12px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--color-border);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.tool-call-row {
+  display: flex;
+  gap: 8px;
+}
+
+.tool-call-row dt {
+  flex: none;
+}
+
+.tool-call-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tool-call-excerpt {
+  white-space: pre-wrap;
 }
 </style>
