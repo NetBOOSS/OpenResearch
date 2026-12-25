@@ -1,0 +1,24 @@
+{
+  "name": "paper-reader-sidecar",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "文献阅读器的 pi sidecar：stdio 上的行式 JSON 协议，pi-agent-core 驱动 Agent 循环（二期 B0/B3/B4）",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "zsh build.sh",
+    "ensure": "zsh build.sh --ensure",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.11.0",
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@earendil-works/pi-mcp": "1.11.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.2"
+  }
+}

@@ -11,8 +11,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run && pnpm --dir sidecar test",
     "test:watch": "vitest",
+    "sidecar:build": "pnpm --dir sidecar run build",
+    "sidecar:ensure": "pnpm --dir sidecar run ensure",
     "typecheck": "vue-tsc --noEmit",
     "check:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust"

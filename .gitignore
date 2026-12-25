@@ -41,6 +41,8 @@ public/tmp-perf/
 scripts/spike-pi/tauri-mini/src-tauri/binaries/
 scripts/spike-pi/tauri-mini/src-tauri/icons/
 scripts/spike-pi/tauri-mini/src-tauri/gen/
+# B0：pi sidecar 的 SEA 产物（sidecar/build.sh 生成，100MB 级）
+src-tauri/binaries/
 
 # secrets — never commit
 api_key.md
