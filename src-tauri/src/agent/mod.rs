@@ -41,6 +41,7 @@ use crate::agent::claude::{ClaudeCli, ClaudeStatus, SETTING_CLI_PATH, SETTING_SH
 use crate::agent::direct::DirectBackend;
 use crate::agent::pi::{PiBackend, Watchdog};
 use crate::chat::ChatMessageRecord;
+use crate::provider::DEFAULT_CONTEXT_WINDOW;
 use crate::db::Db;
 use crate::llm::Endpoint;
 use crate::llm::context::{PaperContext, build_system_prompt, build_workspace_system_prompt};
@@ -613,6 +614,7 @@ fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
         compaction: store::load_compaction(&conn, &session_ref),
         provider: provider_wire(&provider),
         endpoint: Endpoint::from(&provider),
+        max_output_tokens: provider.max_output_tokens.map(|value| value as u32),
         quick_answer: input.quick_answer,
         claude_cli_path: setting(SETTING_CLI_PATH)?,
         claude_shell_cache: setting(SETTING_SHELL_CACHE)?,
@@ -638,8 +640,10 @@ fn provider_wire(provider: &crate::provider::ModelProvider) -> ProviderWire {
         api_key: (!provider.api_key.is_empty()).then(|| provider.api_key.clone()),
         model: provider.model.clone(),
         provider_type: Some(provider.provider_type.clone()),
-        context_window: None,
-        max_tokens: None,
+        // 窗口随每轮传给 sidecar（没填按缺省），压缩阈值不再靠 sidecar 里写死的数；
+        // 最大输出没填时不传：sidecar 按 8192 兜底（二期 C6 之前的现状）。
+        context_window: Some(provider.context_window.unwrap_or(DEFAULT_CONTEXT_WINDOW) as u64),
+        max_tokens: provider.max_output_tokens.map(|value| value as u32),
     }
 }
 
@@ -717,6 +721,8 @@ mod tests {
                 base_url: server.base_url.clone(),
                 api_key: Some("sk-secret-1234567890".into()),
                 model: "test-model".into(),
+                context_window: None,
+                max_output_tokens: None,
             },
         )
         .expect("模型配置");
@@ -787,6 +793,71 @@ mod tests {
             idle: std::time::Duration::from_secs(10),
             ..Watchdog::fast()
         }
+    }
+
+    /// C6：上下文窗口随每轮传给 sidecar——配置里没填按缺省 131072，填了用填的；
+    /// 最大输出没填不传（sidecar 按 8192 兜底，现状），填了照传。
+    #[test]
+    fn provider_wire_carries_the_configured_limits() {
+        let base = crate::provider::ModelProvider {
+            id: 1,
+            name: "p".into(),
+            provider_type: "custom".into(),
+            base_url: "http://127.0.0.1:9/v1".into(),
+            api_key: String::new(),
+            model: "m".into(),
+            is_active: true,
+            context_window: None,
+            max_output_tokens: None,
+        };
+        let unset = provider_wire(&base);
+        assert_eq!((unset.context_window, unset.max_tokens), (Some(131_072), None));
+        let set = crate::provider::ModelProvider {
+            context_window: Some(262_144),
+            max_output_tokens: Some(4_096),
+            ..base
+        };
+        let wire = provider_wire(&set);
+        assert_eq!((wire.context_window, wire.max_tokens), (Some(262_144), Some(4_096)));
+    }
+
+    /// C6：配置里填了「最大输出」，直连轮的请求就带 max_tokens；没填不带（现状）。
+    #[tokio::test]
+    async fn direct_turns_send_the_configured_max_output() {
+        let f = fixture(None, Watchdog::fast()).await;
+        let (_log, forward) = sink();
+        f.agent
+            .run_turn(&f.db, &input("问"), BackendChoice::Direct, &forward)
+            .await
+            .expect("直连轮应成功");
+        let body = f.server.requests()[0].json();
+        assert!(body.get("max_tokens").is_none(), "没填时不该带：{body}");
+
+        {
+            let conn = f.db.lock().expect("db");
+            let current = crate::provider::get_active_provider(&conn)
+                .expect("active")
+                .expect("配置");
+            crate::provider::save_provider(
+                &conn,
+                Some(current.id),
+                &crate::provider::ProviderInput {
+                    name: current.name,
+                    provider_type: current.provider_type,
+                    base_url: current.base_url,
+                    api_key: None,
+                    model: current.model,
+                    context_window: Some(8_192),
+                    max_output_tokens: Some(64),
+                },
+            )
+            .expect("save");
+        }
+        f.agent
+            .run_turn(&f.db, &input("再问"), BackendChoice::Direct, &forward)
+            .await
+            .expect("直连轮应成功");
+        assert_eq!(f.server.requests()[1].json()["max_tokens"], 64);
     }
 
     /// pi 正常一轮：走的是 pi，消息入库，baseline 落库；直连一次都没被调用。

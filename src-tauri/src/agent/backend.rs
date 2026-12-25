@@ -307,6 +307,9 @@ pub struct BackendTurn {
     /// 设置页手填的 Claude CLI 路径、登录 shell 探测的缓存（claude 用，见 [`crate::agent::claude`]）。
     pub claude_cli_path: Option<String>,
     pub claude_shell_cache: Option<String>,
+    /// 模型配置里填的「最大输出」（token 数）：直连轮的 max_tokens。没填是 None——
+    /// 请求里不带，用服务端默认值（二期 C6 之前的现状）。
+    pub max_output_tokens: Option<u32>,
 }
 
 /// 一轮的权威结果（事件流之外，命令返回值里再给一份完整的）。

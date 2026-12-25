@@ -60,6 +60,9 @@ const form = reactive({
   baseUrl: "",
   apiKey: "",
   model: "",
+  /** 上下文窗口、最大输出（token 数）：输入框里是文本，空串 = 不设 */
+  contextWindow: "",
+  maxOutputTokens: "",
 });
 const formError = ref("");
 const saving = ref(false);
@@ -94,8 +97,35 @@ const baseUrlError = computed(() => {
   }
   return "";
 });
+/** token 数输入框的值：空串 = 不设（null）；不是整数返回 undefined。 */
+function tokenCount(raw: string): number | null | undefined {
+  const text = raw.trim();
+  if (text === "") {
+    return null;
+  }
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) {
+    return undefined;
+  }
+  return Number(text);
+}
+const contextWindowError = computed(() => {
+  const value = tokenCount(form.contextWindow);
+  // 下限与后端一致（provider::MIN_CONTEXT_WINDOW）：再小的话压缩阈值算出来是负数。
+  return value === undefined || (value !== null && value < 1024)
+    ? "上下文窗口要填 1024 以上的整数（token 数），留空用缺省"
+    : "";
+});
+const maxOutputError = computed(() => {
+  const value = tokenCount(form.maxOutputTokens);
+  return value === undefined || value === 0 ? "最大输出要填正整数（token 数），留空用缺省" : "";
+});
 const canSave = computed(
-  () => nameError.value === "" && baseUrlError.value === "" && !saving.value,
+  () =>
+    nameError.value === "" &&
+    baseUrlError.value === "" &&
+    contextWindowError.value === "" &&
+    maxOutputError.value === "" &&
+    !saving.value,
 );
 const modelMissing = computed(() => form.model.trim() === "");
 /** 下拉框当前选中的值：模型名不在列表里时为空（显示提示项） */
@@ -186,6 +216,8 @@ function formInput(): ProviderInput {
     baseUrl: form.baseUrl.trim(),
     apiKey: currentApiKey(),
     model: form.model.trim(),
+    contextWindow: tokenCount(form.contextWindow) ?? null,
+    maxOutputTokens: tokenCount(form.maxOutputTokens) ?? null,
   };
 }
 
@@ -216,6 +248,8 @@ async function startCreate() {
   form.name = "";
   form.apiKey = "";
   form.model = "";
+  form.contextWindow = "";
+  form.maxOutputTokens = "";
   await applyPreset("deepseek");
 }
 
@@ -257,6 +291,8 @@ function startEdit(provider: ModelProvider) {
   form.baseUrl = provider.baseUrl;
   form.apiKey = "";
   form.model = provider.model;
+  form.contextWindow = provider.contextWindow === null ? "" : String(provider.contextWindow);
+  form.maxOutputTokens = provider.maxOutputTokens === null ? "" : String(provider.maxOutputTokens);
 }
 
 function clearForm() {
@@ -271,6 +307,8 @@ function clearForm() {
   form.apiKey = "";
   form.model = "";
   form.baseUrl = "";
+  form.contextWindow = "";
+  form.maxOutputTokens = "";
 }
 
 async function submit() {
@@ -396,6 +434,8 @@ async function testItem(provider: ModelProvider) {
         // 已保存的 Key 由后端自己取，前端只说「保持原样」。
         apiKey: null,
         model: provider.model,
+        contextWindow: provider.contextWindow,
+        maxOutputTokens: provider.maxOutputTokens,
       },
       provider.id,
     );
@@ -686,6 +726,55 @@ async function confirmDelete() {
               </span>
             </div>
 
+            <div class="limits-row">
+              <label class="field">
+                <span class="field-label" for="provider-context-window-input">
+                  上下文窗口（token）
+                </span>
+                <input
+                  id="provider-context-window-input"
+                  v-model="form.contextWindow"
+                  type="text"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  placeholder="留空 131072"
+                  data-testid="provider-context-window"
+                />
+                <span
+                  v-if="contextWindowError !== ''"
+                  class="field-error"
+                  data-testid="provider-context-window-error"
+                >
+                  {{ contextWindowError }}
+                </span>
+                <span v-else class="field-hint" data-testid="provider-context-window-hint">
+                  模型能装下的 token 数。填准了，科研助手压缩对话的时机才对
+                </span>
+              </label>
+              <label class="field">
+                <span class="field-label" for="provider-max-output-input">最大输出（token）</span>
+                <input
+                  id="provider-max-output-input"
+                  v-model="form.maxOutputTokens"
+                  type="text"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  placeholder="留空按默认"
+                  data-testid="provider-max-output"
+                />
+                <span
+                  v-if="maxOutputError !== ''"
+                  class="field-error"
+                  data-testid="provider-max-output-error"
+                >
+                  {{ maxOutputError }}
+                </span>
+                <span v-else class="field-hint" data-testid="provider-max-output-hint">
+                  一次回答最多生成多少 token。留空时直连请求不带这个上限，科研助手按 8192
+                </span>
+              </label>
+            </div>
+
             <p v-if="formError !== ''" class="error-text" data-testid="provider-form-error">
               {{ formError }}
             </p>
@@ -952,6 +1041,18 @@ h3 {
   border-color: var(--color-accent);
   color: var(--color-accent);
   background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.limits-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .limits-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .field-hint {

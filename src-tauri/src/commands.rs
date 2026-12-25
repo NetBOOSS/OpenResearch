@@ -976,6 +976,8 @@ mod tests {
                 base_url: server.base_url.clone(),
                 api_key: Some(String::new()),
                 model: "m".into(),
+                context_window: None,
+                max_output_tokens: None,
             },
         )
         .expect("save provider");

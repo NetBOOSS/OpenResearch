@@ -68,6 +68,8 @@ function row(id: number, overrides: Partial<ModelProvider> = {}): ModelProvider 
     baseUrl: "https://api.deepseek.com",
     apiKeyMasked: SECRET_MASKED,
     model: "deepseek-chat",
+    contextWindow: null,
+    maxOutputTokens: null,
     isActive: false,
     ...overrides,
   };
@@ -123,6 +125,8 @@ function installBackend() {
     target.providerType = input.providerType;
     target.baseUrl = input.baseUrl;
     target.model = input.model;
+    target.contextWindow = input.contextWindow;
+    target.maxOutputTokens = input.maxOutputTokens;
     if (input.apiKey !== null) {
       backend.keys[target.id] = input.apiKey;
       target.apiKeyMasked = maskKeyForDisplay(input.apiKey);
@@ -271,6 +275,8 @@ describe("ProviderSettingsDialog 新建", () => {
       baseUrl: DEFAULT_URLS.deepseek,
       apiKey: SECRET,
       model: "deepseek-reasoner",
+      contextWindow: null,
+      maxOutputTokens: null,
     });
 
     // 列表里有了新配置，Key 是打码串；完整 Key 不在任何 DOM 里。
@@ -543,6 +549,8 @@ describe("ProviderSettingsDialog 测试连接", () => {
       baseUrl: DEFAULT_URLS.deepseek,
       apiKey: SECRET,
       model: "deepseek-chat",
+      contextWindow: null,
+      maxOutputTokens: null,
     });
 
     const result = wrapper.find('[data-testid="provider-test-result"]');
@@ -735,6 +743,8 @@ describe("ProviderSettingsDialog 测试连接", () => {
         baseUrl: DEFAULT_URLS.deepseek,
         apiKey: null,
         model: "deepseek-chat",
+        contextWindow: null,
+        maxOutputTokens: null,
       },
       1,
     );
@@ -916,5 +926,70 @@ describe("ProviderSettingsDialog 里的 Claude CLI 一节（二期 C5）", () =>
     expect(claudeMocks.setClaudeCliPath).toHaveBeenCalledWith("/opt/claude");
     // 上面的模型服务表单不受影响（两节各管各的）。
     expect(wrapper.find('[data-testid="provider-form"]').exists()).toBe(false);
+  });
+});
+
+describe("ProviderSettingsDialog 上下文窗口与最大输出（二期 C6）", () => {
+  it("留空提交 null；填了提交数字；坏值报错且不能保存", async () => {
+    const wrapper = await openCreateForm();
+    const save = wrapper.find('[data-testid="provider-save"]');
+    // 两个框都空着：可以保存，提交的是 null。
+    expect(inputValue(wrapper, '[data-testid="provider-context-window"]')).toBe("");
+    expect(inputValue(wrapper, '[data-testid="provider-max-output"]')).toBe("");
+    expect((save.element as HTMLButtonElement).disabled).toBe(false);
+
+    await wrapper.find('[data-testid="provider-context-window"]').setValue("1023");
+    expect(wrapper.find('[data-testid="provider-context-window-error"]').text()).toContain(
+      "1024 以上",
+    );
+    await wrapper.find('[data-testid="provider-max-output"]').setValue("abc");
+    expect(wrapper.find('[data-testid="provider-max-output-error"]').text()).toContain("正整数");
+    expect((save.element as HTMLButtonElement).disabled).toBe(true);
+    // 0 也不是合法的最大输出。
+    await wrapper.find('[data-testid="provider-max-output"]').setValue("0");
+    expect(wrapper.find('[data-testid="provider-max-output-error"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="provider-context-window"]').setValue("262144");
+    await wrapper.find('[data-testid="provider-max-output"]').setValue("512");
+    expect(wrapper.find('[data-testid="provider-context-window-error"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="provider-max-output-error"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="provider-context-window-hint"]').text()).toContain("压缩");
+    expect((save.element as HTMLButtonElement).disabled).toBe(false);
+    await save.trigger("submit");
+    await flushPromises();
+
+    const input = (mocks.saveModelProvider.mock.calls[0] as [number | null, ProviderInput])[1];
+    expect(input.contextWindow).toBe(262144);
+    expect(input.maxOutputTokens).toBe(512);
+    // 保存后回到编辑态，回填的还是刚存进去的值。
+    expect(inputValue(wrapper, '[data-testid="provider-context-window"]')).toBe("262144");
+    expect(inputValue(wrapper, '[data-testid="provider-max-output"]')).toBe("512");
+  });
+
+  it("新建时两个框留空保存：提交的是 null", async () => {
+    const wrapper = await openCreateForm();
+    await wrapper.find('[data-testid="provider-save"]').trigger("submit");
+    await flushPromises();
+    const input = (mocks.saveModelProvider.mock.calls[0] as [number | null, ProviderInput])[1];
+    expect(input.contextWindow).toBeNull();
+    expect(input.maxOutputTokens).toBeNull();
+  });
+
+  it("编辑时回填已保存的值；清掉再保存就回到缺省", async () => {
+    seed(1, { contextWindow: 262144, maxOutputTokens: 4096 });
+    const wrapper = await openDialog();
+    await wrapper.find('[data-testid="provider-edit-1"]').trigger("click");
+    expect(inputValue(wrapper, '[data-testid="provider-context-window"]')).toBe("262144");
+    expect(inputValue(wrapper, '[data-testid="provider-max-output"]')).toBe("4096");
+
+    await wrapper.find('[data-testid="provider-context-window"]').setValue("");
+    await wrapper.find('[data-testid="provider-max-output"]').setValue("");
+    await wrapper.find('[data-testid="provider-save"]').trigger("submit");
+    await flushPromises();
+
+    const input = (mocks.saveModelProvider.mock.calls[0] as [number, ProviderInput])[1];
+    expect(input.contextWindow).toBeNull();
+    expect(input.maxOutputTokens).toBeNull();
+    expect(backend.rows[0]?.contextWindow).toBeNull();
   });
 });

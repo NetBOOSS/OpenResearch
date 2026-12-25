@@ -19,6 +19,10 @@ export interface ModelProvider {
   apiKeyMasked: string;
   /** 模型名；留空表示尚未选择（启用前必须补上） */
   model: string;
+  /** 上下文窗口（token 数）；没填为 null（按缺省 131072） */
+  contextWindow: number | null;
+  /** 单次回答的最大输出（token 数）；没填为 null（按各家现状） */
+  maxOutputTokens: number | null;
   isActive: boolean;
 }
 
@@ -30,6 +34,10 @@ export interface ProviderInput {
   /** null = 编辑时保持原 Key；"" = 清空；其他 = 替换为新 Key */
   apiKey: string | null;
   model: string;
+  /** 上下文窗口（token 数）；null = 不设，按缺省 */
+  contextWindow: number | null;
+  /** 单次回答的最大输出（token 数）；null = 不设，按各家现状 */
+  maxOutputTokens: number | null;
 }
 
 /** 预设的界面元信息（默认 BaseURL 由 Rust 端提供，见 defaultProviderBaseUrl） */

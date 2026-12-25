@@ -70,6 +70,8 @@ function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProv
     baseUrl: "https://api.deepseek.com",
     apiKeyMasked: "sk-t****wxyz",
     model: "deepseek-chat",
+    contextWindow: null,
+    maxOutputTokens: null,
     isActive: false,
     ...overrides,
   };

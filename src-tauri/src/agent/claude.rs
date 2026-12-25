@@ -1116,6 +1116,7 @@ mod tests {
             agent_session_id: agent_session_id.map(str::to_string),
             claude_cli_path: None,
             claude_shell_cache: None,
+            max_output_tokens: None,
         }
     }
 

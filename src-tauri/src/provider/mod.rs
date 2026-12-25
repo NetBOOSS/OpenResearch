@@ -16,6 +16,11 @@ pub const PROVIDER_TYPES: [&str; 6] = [
     "custom",
 ];
 
+/// 上下文窗口没填时的缺省值（token 数）：应用随每轮传给 sidecar，压缩阈值按它算（二期 C6）。
+pub const DEFAULT_CONTEXT_WINDOW: i64 = 131_072;
+/// 上下文窗口允许的最小值：再小的话压缩阈值算出来是负数，等于每一轮都在压缩。
+pub const MIN_CONTEXT_WINDOW: i64 = 1024;
+
 /// 预设类型的默认 BaseURL（OpenAI 兼容端点）。
 pub fn default_base_url(provider_type: &str) -> &'static str {
     match provider_type {
@@ -63,6 +68,10 @@ pub struct ModelProvider {
     pub base_url: String,
     pub api_key: String,
     pub model: String,
+    /// 上下文窗口（token 数）；没填是 None（按 [`DEFAULT_CONTEXT_WINDOW`]）。
+    pub context_window: Option<i64>,
+    /// 单次回答的最大输出（token 数）；没填是 None（按各家现状）。
+    pub max_output_tokens: Option<i64>,
     pub is_active: bool,
 }
 
@@ -77,6 +86,10 @@ pub struct ModelProviderPublic {
     /// 打码显示（如 "sk****abcd"）；空 Key 为空串。
     pub api_key_masked: String,
     pub model: String,
+    /// 上下文窗口（token 数）；没填是 None。
+    pub context_window: Option<i64>,
+    /// 单次回答的最大输出（token 数）；没填是 None。
+    pub max_output_tokens: Option<i64>,
     pub is_active: bool,
 }
 
@@ -89,6 +102,12 @@ pub struct ProviderInput {
     pub base_url: String,
     pub api_key: Option<String>,
     pub model: String,
+    /// 上下文窗口、最大输出（token 数）：null = 不设，按缺省。保存时以表单为准
+    /// （这点与 api_key 不同：表单清掉就是清掉）。旧调用方不带这两个字段也能解析。
+    #[serde(default)]
+    pub context_window: Option<i64>,
+    #[serde(default)]
+    pub max_output_tokens: Option<i64>,
 }
 
 /// 新建或更新配置。返回完整配置。
@@ -113,18 +132,35 @@ pub fn save_provider(
     }
     // 模型名允许留空保存（如本地引擎未启动时先建配置）；启用前必须补上，见 set_active_provider。
     let model = input.model.trim();
+    let context_window = match input.context_window {
+        None => None,
+        Some(value) if value >= MIN_CONTEXT_WINDOW => Some(value),
+        Some(_) => {
+            return Err(format!(
+                "上下文窗口要填 {MIN_CONTEXT_WINDOW} 以上的整数（token 数），留空用缺省"
+            ))
+        }
+    };
+    let max_output_tokens = match input.max_output_tokens {
+        None => None,
+        Some(value) if value > 0 && value <= i64::from(u32::MAX) => Some(value),
+        Some(_) => return Err("最大输出要填正整数（token 数），留空用缺省".to_string()),
+    };
 
     match id {
         None => {
             conn.execute(
-                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model,
+                                             context_window, max_output_tokens)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 rusqlite::params![
                     name,
                     input.provider_type,
                     base_url,
                     input.api_key.clone().unwrap_or_default().trim(),
-                    model
+                    model,
+                    context_window,
+                    max_output_tokens
                 ],
             )
             .map_err(|e| format!("保存配置失败：{e}"))?;
@@ -138,6 +174,7 @@ pub fn save_provider(
                     "UPDATE model_providers
                      SET name = ?1, provider_type = ?2, base_url = ?3,
                          api_key = COALESCE(?4, api_key), model = ?5,
+                         context_window = ?7, max_output_tokens = ?8,
                          updated_at = datetime('now')
                      WHERE id = ?6",
                     rusqlite::params![
@@ -146,7 +183,9 @@ pub fn save_provider(
                         base_url,
                         input.api_key.as_deref().map(str::trim),
                         model,
-                        id
+                        id,
+                        context_window,
+                        max_output_tokens
                     ],
                 )
                 .map_err(|e| format!("更新配置失败：{e}"))?;
@@ -162,7 +201,7 @@ pub fn save_provider(
 pub fn list_providers(conn: &Connection) -> Result<Vec<ModelProviderPublic>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, name, provider_type, base_url, api_key, model, is_active, created_at
+            "SELECT id, name, provider_type, base_url, api_key, model, is_active, context_window, max_output_tokens, created_at
              FROM model_providers ORDER BY created_at, id",
         )
         .map_err(|e| e.to_string())?;
@@ -207,7 +246,7 @@ pub fn delete_provider(conn: &Connection, id: i64) -> Result<(), String> {
 /// 当前使用中的配置（无则 None）。
 pub fn get_active_provider(conn: &Connection) -> Result<Option<ModelProvider>, String> {
     let mut stmt = conn
-        .prepare("SELECT id, name, provider_type, base_url, api_key, model, is_active FROM model_providers WHERE is_active = 1")
+        .prepare("SELECT id, name, provider_type, base_url, api_key, model, is_active, context_window, max_output_tokens FROM model_providers WHERE is_active = 1")
         .map_err(|e| e.to_string())?;
     let mut rows = stmt
         .query_map([], row_to_provider)
@@ -241,7 +280,7 @@ pub fn effective_api_key(
 /// 按 id 读取配置；不存在返回 None。完整 Key 只留在 Rust 侧。
 pub fn get_provider(conn: &Connection, id: i64) -> Option<ModelProvider> {
     conn.query_row(
-        "SELECT id, name, provider_type, base_url, api_key, model, is_active FROM model_providers WHERE id = ?1",
+        "SELECT id, name, provider_type, base_url, api_key, model, is_active, context_window, max_output_tokens FROM model_providers WHERE id = ?1",
         [id],
         row_to_provider,
     )
@@ -257,6 +296,8 @@ fn row_to_provider(row: &rusqlite::Row<'_>) -> rusqlite::Result<ModelProvider> {
         api_key: row.get(4)?,
         model: row.get(5)?,
         is_active: row.get::<_, i64>(6)? != 0,
+        context_window: row.get(7)?,
+        max_output_tokens: row.get(8)?,
     })
 }
 
@@ -268,6 +309,8 @@ fn to_public(p: &ModelProvider) -> ModelProviderPublic {
         base_url: p.base_url.clone(),
         api_key_masked: mask_key(&p.api_key),
         model: p.model.clone(),
+        context_window: p.context_window,
+        max_output_tokens: p.max_output_tokens,
         is_active: p.is_active,
     }
 }
@@ -296,6 +339,8 @@ impl std::fmt::Debug for ModelProvider {
             .field("base_url", &self.base_url)
             .field("api_key", &secret_state(&self.api_key))
             .field("model", &self.model)
+            .field("context_window", &self.context_window)
+            .field("max_output_tokens", &self.max_output_tokens)
             .field("is_active", &self.is_active)
             .finish()
     }
@@ -309,6 +354,8 @@ impl std::fmt::Debug for ProviderInput {
             .field("base_url", &self.base_url)
             .field("api_key", &self.api_key.as_deref().map(secret_state))
             .field("model", &self.model)
+            .field("context_window", &self.context_window)
+            .field("max_output_tokens", &self.max_output_tokens)
             .finish()
     }
 }
@@ -340,6 +387,8 @@ mod tests {
             base_url: "https://api.deepseek.com/".to_string(),
             api_key: api_key.map(str::to_string),
             model: "deepseek-chat".to_string(),
+            context_window: None,
+            max_output_tokens: None,
         }
     }
 
@@ -407,6 +456,8 @@ mod tests {
                 base_url: "https://api.deepseek.com".into(),
                 api_key: None,
                 model: "deepseek-reasoner".into(),
+                context_window: None,
+                max_output_tokens: None,
             },
         )
         .expect("update");
@@ -432,6 +483,8 @@ mod tests {
                     base_url: "  ".into(),
                     api_key: Some("k".into()),
                     model: "m".into(),
+                    context_window: None,
+                    max_output_tokens: None,
                 },
             )
             .is_err()
@@ -446,6 +499,8 @@ mod tests {
                     base_url: "https://x.com".into(),
                     api_key: Some("k".into()),
                     model: "m".into(),
+                    context_window: None,
+                    max_output_tokens: None,
                 },
             )
             .is_err()
@@ -460,6 +515,8 @@ mod tests {
                     base_url: "ftp://x.com".into(),
                     api_key: Some("k".into()),
                     model: "m".into(),
+                    context_window: None,
+                    max_output_tokens: None,
                 },
             )
             .is_err()
@@ -524,6 +581,8 @@ mod tests {
                 base_url: "http://127.0.0.1:18000/v1".into(),
                 api_key: None,
                 model: "  ".into(),
+                context_window: None,
+                max_output_tokens: None,
             },
         )
         .expect("save with empty model");
@@ -591,5 +650,55 @@ mod tests {
         delete_provider(&conn, b.id).expect("delete inactive");
         assert!(get_provider(&conn, b.id).is_none());
         assert!(delete_provider(&conn, 999).is_err());
+    }
+
+    #[test]
+    fn limits_are_optional_validated_and_roundtripped() {
+        let (conn, _dir) = setup();
+        // 不给：两列都是 NULL（按缺省）；旧调用方不带这两个字段也解析得出来。
+        let legacy: ProviderInput = serde_json::from_str(
+            r#"{"name":"旧调用方","providerType":"custom","baseUrl":"https://x.com","apiKey":null,"model":"m"}"#,
+        )
+        .expect("旧调用方的入参应当能解析");
+        assert_eq!((legacy.context_window, legacy.max_output_tokens), (None, None));
+        let plain = save_provider(&conn, None, &legacy).expect("save");
+        assert_eq!((plain.context_window, plain.max_output_tokens), (None, None));
+        assert_eq!((plain.name.as_str(), plain.model.as_str()), ("旧调用方", "m"));
+
+        // 给了：原样存取；前端拿到的是同样两个值。
+        let mut form = input("带限", Some("k"));
+        form.context_window = Some(262_144);
+        form.max_output_tokens = Some(4_096);
+        let saved = save_provider(&conn, None, &form).expect("save");
+        assert_eq!(
+            (saved.context_window, saved.max_output_tokens),
+            (Some(262_144), Some(4_096))
+        );
+        let public = &list_providers(&conn).expect("list")[1];
+        assert_eq!(
+            (public.context_window, public.max_output_tokens),
+            (Some(262_144), Some(4_096))
+        );
+
+        // 改：表单里清掉 = 回到缺省。
+        let cleared = save_provider(&conn, Some(saved.id), &input("带限", None)).expect("update");
+        assert_eq!((cleared.context_window, cleared.max_output_tokens), (None, None));
+
+        // 校验：上下文窗口低于下限、最大输出不是正整数，都拒绝、都不落库。
+        for (window, output) in
+            [(Some(1023), None), (Some(-1), None), (None, Some(0)), (None, Some(-8))]
+        {
+            let mut bad = input("坏值", Some("k"));
+            bad.context_window = window;
+            bad.max_output_tokens = output;
+            assert!(save_provider(&conn, None, &bad).is_err(), "{window:?} / {output:?}");
+        }
+        // 下限本身、1 都收。
+        let mut edge = input("边界", Some("k"));
+        edge.context_window = Some(MIN_CONTEXT_WINDOW);
+        edge.max_output_tokens = Some(1);
+        let saved = save_provider(&conn, None, &edge).expect("save");
+        assert_eq!((saved.context_window, saved.max_output_tokens), (Some(1024), Some(1)));
+        assert_eq!(list_providers(&conn).expect("list").len(), 3);
     }
 }

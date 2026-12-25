@@ -80,6 +80,8 @@ fn main() {
                 base_url,
                 api_key: Some(String::new()),
                 model,
+                context_window: None,
+                max_output_tokens: None,
             },
         )
         .expect("预置模型配置");

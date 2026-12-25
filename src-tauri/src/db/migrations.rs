@@ -13,6 +13,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (6, include_str!("migrations/0006_p2_fts.sql")),
     (7, include_str!("migrations/0007_agent_state.sql")),
     (8, include_str!("migrations/0008_agent_sessions.sql")),
+    (9, include_str!("migrations/0009_p2c_provider_limits.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -375,5 +376,71 @@ mod tests {
             .expect("rows");
         assert!(foreign_tables.contains(&"papers".to_string()), "{foreign_tables:?}");
         assert!(foreign_tables.contains(&"chat_sessions".to_string()), "{foreign_tables:?}");
+    }
+
+    /// model_providers 上 C6 的两列（名字、是否非空）。
+    fn provider_limit_columns(conn: &Connection) -> Vec<(String, i64)> {
+        conn.prepare("PRAGMA table_info(model_providers)")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get::<_, String>(1)?, row.get::<_, i64>(3)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows")
+            .into_iter()
+            .filter(|(name, _)| name == "context_window" || name == "max_output_tokens")
+            .collect()
+    }
+
+    /// C6 的验收口径：带着数据的 0008 库升级到 0009——存量配置的两个新列都是 NULL（按缺省），
+    /// 别的字段原样；再跑一遍迁移什么都不变。
+    #[test]
+    fn upgrading_a_v8_database_adds_nullable_provider_limits() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        // 0006 的回填与触发器要用 fts_bigram：手动应用老迁移前先注册。
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        for &(version, sql) in MIGRATIONS.iter().take(7) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
+                .expect("record version");
+        }
+        assert!(provider_limit_columns(&conn).is_empty(), "0008 还没有这两列");
+        conn.execute_batch(
+            "INSERT INTO model_providers(name, provider_type, base_url, api_key, model, is_active)
+             VALUES ('旧配置', 'splash', 'http://127.0.0.1:18000/v1', '', 'old-model', 1);",
+        )
+        .expect("seed v8 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        let columns = vec![("context_window".to_string(), 0), ("max_output_tokens".to_string(), 0)];
+        assert_eq!(provider_limit_columns(&conn), columns, "两列都在、都可空");
+        let provider = crate::provider::get_active_provider(&conn)
+            .expect("active")
+            .expect("配置");
+        assert_eq!(provider.model, "old-model");
+        assert_eq!((provider.context_window, provider.max_output_tokens), (None, None));
+
+        run_migrations(&conn).expect("replay");
+        assert_eq!(provider_limit_columns(&conn), columns);
+    }
+
+    /// 空库直接建到 0009：同样两列、同样可空。
+    #[test]
+    fn fresh_database_has_nullable_provider_limits() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        run_migrations(&conn).expect("run");
+        assert_eq!(
+            provider_limit_columns(&conn),
+            vec![("context_window".to_string(), 0), ("max_output_tokens".to_string(), 0)]
+        );
     }
 }

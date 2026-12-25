@@ -54,6 +54,8 @@ async fn run(
     }
     messages.push(ChatMessage::user(text.to_string()));
     let options = ChatOptions {
+        // 配置里填了「最大输出」才带 max_tokens（二期 C6）；没填不带，用服务端默认值。
+        max_tokens: turn.max_output_tokens,
         disable_thinking: turn.quick_answer,
         ..ChatOptions::default()
     };
@@ -133,6 +135,7 @@ mod tests {
             quick_answer: false,
             claude_cli_path: None,
             claude_shell_cache: None,
+            max_output_tokens: None,
         }
     }
 
@@ -195,6 +198,8 @@ mod tests {
         assert_eq!(messages[1]["role"], "user");
         assert_eq!(messages[1]["content"], "上一问");
         assert_eq!(messages[2]["content"], "问");
+        // 没填「最大输出」：请求里不带 max_tokens（二期 C6 之前的现状）。
+        assert!(body.get("max_tokens").is_none(), "{body}");
     }
 
     #[tokio::test]
@@ -243,5 +248,19 @@ mod tests {
             .expect_err("连不上应失败");
         assert_eq!(error.kind, crate::agent::backend::FailureKind::Network);
         assert!(error.message.contains("无法连接"), "{}", error.message);
+    }
+
+    #[tokio::test]
+    async fn the_configured_max_output_becomes_max_tokens() {
+        let server = MockServer::start(|_| Scripted::sse(200, sse_deltas()));
+        let backend = DirectBackend;
+        let forward = |_event: AgentEvent| {};
+        let mut turn = turn(&server.base_url);
+        turn.max_output_tokens = Some(4_096);
+        backend
+            .run_turn(&turn, "问", &CancellationToken::new(), &forward)
+            .await
+            .expect("直连轮应成功");
+        assert_eq!(server.requests()[0].json()["max_tokens"], 4_096);
     }
 }
