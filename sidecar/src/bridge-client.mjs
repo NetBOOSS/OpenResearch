@@ -1,0 +1,70 @@
+/**
+ * 工具桥的客户端（二期 D3/D4）：sidecar 里的 AgentTool 与 mcp-serve 都经它调主应用。
+ *
+ * 发现入口只有运行时文件（bridge.runtime，主应用启动时写、退出时删）：内容是
+ * { socket, token }。每次调用单独起一条连接（本机 Unix socket 的连接开销很小，
+ * 换来的是不用管断线重连的状态）；一行请求、一行应答，带 12 秒上限，免得桥那头
+ * 卡住把整轮对话拖死。
+ */
+import { createConnection } from "node:net";
+import { readFileSync } from "node:fs";
+
+/** 单次调用的上限；到点按失败交回（Agent 循环会把它变成错误的工具结果）。 */
+export const CALL_TIMEOUT_MS = 12_000;
+
+/** 读运行时文件（每调用都重读：令牌随应用启动更新，缓存的会失效）。 */
+export function readRuntime(path) {
+  const raw = JSON.parse(readFileSync(path, "utf8"));
+  if (!raw || typeof raw.socket !== "string" || typeof raw.token !== "string") {
+    throw new Error("运行时文件的内容不对（要 { socket, token }）");
+  }
+  return raw;
+}
+
+/** 调一个工具： resolves 应答对象（{ ok, text, … } 或 { ok: false, error }）。 */
+export function callBridge(runtimePath, caller, tool, args, timeoutMs = CALL_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    let runtime;
+    try {
+      runtime = readRuntime(runtimePath);
+    } catch (error) {
+      reject(new Error(`读不到工具桥的运行时文件（${error.message}）。请确认文献阅读器开着。`));
+      return;
+    }
+    const socket = createConnection(runtime.socket);
+    const request = JSON.stringify({
+      id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      token: runtime.token,
+      caller,
+      tool,
+      args: args ?? {},
+    });
+    let buffer = "";
+    const timer = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`工具 ${tool} 超过 ${timeoutMs} 毫秒没有应答`));
+    }, timeoutMs);
+    socket.on("connect", () => {
+      socket.write(`${request}\n`);
+    });
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString("utf8");
+      const newline = buffer.indexOf("\n");
+      if (newline === -1) {
+        return;
+      }
+      const line = buffer.slice(0, newline).trim();
+      clearTimeout(timer);
+      socket.destroy();
+      try {
+        resolve(JSON.parse(line));
+      } catch (error) {
+        reject(new Error(`工具桥的应答解析不了：${error.message}`));
+      }
+    });
+    socket.on("error", (error) => {
+      clearTimeout(timer);
+      reject(new Error(`连不上工具桥（${error.message}）。请确认文献阅读器开着。`));
+    });
+  });
+}

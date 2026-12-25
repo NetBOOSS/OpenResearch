@@ -1,9 +1,13 @@
-# pi sidecar（二期 B0/B3/B4）
+# pi sidecar（二期 B0/B3/B4，D 起带工具与 mcp-serve）
 
 主应用（Tauri/Rust）与 pi 之间的桥：一个 Node SEA 单文件可执行，由主应用作为子进程拉起，
 双方在 **stdio 上按行交换 JSON**。pi 的 Agent 循环跑在这里（`@earendil-works/pi-agent-core`
 与 `pi-ai`，压缩函数取自 `pi-coding-agent`），配置与历史每轮由主应用传入，会话与压缩状态
 都由主应用持有（应用是唯一权威，sidecar 无状态）。
+
+二期 D 起 sidecar 还承担两件事：**8 个只读工具**（`AgentTool` 定义在 `src/tools.mjs`，
+执行经本机 Unix socket 的工具桥进主应用，见下）与 **`--mcp-serve` 子命令**（以 MCP server
+身份在 stdio 上服务同一批工具；claude 经 `--mcp-config` 用它，三期里外部 Agent 也用它）。
 
 ## 构建（B0 产物管线）
 
@@ -25,12 +29,12 @@ SEA 识别失效、二进制退化成普通 node（P2A 报告「五」踩过）�
 
 主应用 → sidecar（stdin，每行一条）：
 
-| 消息       | 字段                                                                                                                                                                                                                  | 说明                                                                                                                 |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `selftest` | —                                                                                                                                                                                                                     | 自检（不联网），回 `selftest_ok`                                                                                     |
-| `turn`     | `id`、`provider{baseUrl,apiKey,model,providerType,contextWindow?,maxTokens?}`、`systemPrompt`、`messages[{role,content}]`（全量历史）、`compaction{summary,coveredCount,baselineTokens,baselineMessageCount}`、`text` | 跑一轮；一次只允许一轮。没有思考开关：sidecar 一律不请求推理参数，关思考（一期的「快速回答」）由应用把那一轮改走直连 |
-| `cancel`   | `id`                                                                                                                                                                                                                  | 取消进行中的那轮（不杀进程）                                                                                         |
-| `shutdown` | —                                                                                                                                                                                                                     | 优雅退出                                                                                                             |
+| 消息       | 字段                                                                                                                                                                                                                                                                                                         | 说明                                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `selftest` | —                                                                                                                                                                                                                                                                                                            | 自检（不联网），回 `selftest_ok`                                                                                     |
+| `turn`     | `id`、`provider{baseUrl,apiKey,model,providerType,contextWindow?,maxTokens?}`、`systemPrompt`、`messages[{role,content}]`（全量历史）、`compaction{summary,coveredCount,baselineTokens,baselineMessageCount}`、`text`、`sessionRef`（审计里的调用方）、`bridgeRuntime`（工具桥运行时文件路径；给了才有工具） | 跑一轮；一次只允许一轮。没有思考开关：sidecar 一律不请求推理参数，关思考（一期的「快速回答」）由应用把那一轮改走直连 |
+| `cancel`   | `id`                                                                                                                                                                                                                                                                                                         | 取消进行中的那轮（不杀进程）                                                                                         |
+| `shutdown` | —                                                                                                                                                                                                                                                                                                            | 优雅退出                                                                                                             |
 
 sidecar → 主应用（stdout，每行一条）：
 
@@ -49,6 +53,21 @@ sidecar → 主应用（stdout，每行一条）：
 `agent_end{messageCount}`、`tool_execution_start{toolName,args}`、
 `tool_execution_end{toolName,isError,durationMs}`。原始 `message_update` 带整条 partial
 消息，每个增量全量发，管道上吃不消，所以蒸馏在 sidecar 侧做。
+
+## 工具桥与 mcp-serve（二期 D3/D4）
+
+工具本体全在主应用（Rust）里；sidecar 只是消费方。发现入口是运行时文件
+`bridge.runtime`（主应用启动时写、0600，内容 `{socket, token}`，退出即删）：
+
+- **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 8 个
+  `AgentTool` 注册进 Agent 循环；执行时 `src/bridge-client.mjs` 每次调用起一条连接、
+  一行请求一行应答（12 秒上限）。`beforeToolCall` 白名单只放行这 8 个名字。
+- **claude / 外部 Agent 路线**：`--mcp-serve <bridge.runtime 路径>` 以 MCP server 身份
+  起来（stdio 上的 JSON-RPC：initialize / tools/list / tools/call / ping），工具调用同样
+  经桥进主应用，审计里的调用方是 `mcp`。主应用没开时每个工具都返回明确的错误
+  （「请确认文献阅读器开着」），不挂起、不自己拉起应用。
+
+桥侧的令牌校验、审计与 8 个工具的实现见 `src-tauri/src/bridge/`。
 
 ## 压缩（B4，src/compaction.mjs）
 

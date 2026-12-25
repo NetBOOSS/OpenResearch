@@ -15,6 +15,7 @@
 import process from "node:process";
 import { readFileSync } from "node:fs";
 import { flushAndExit, log, readLines, send } from "./protocol.mjs";
+import { runMcpServe } from "./mcp-serve.mjs";
 import { runTurn } from "./pi-agent.mjs";
 
 /** 各依赖的版本（有的包不暴露 package.json 子路径，按文件读；SEA 里读不到就报 bundled）。 */
@@ -72,11 +73,25 @@ function startTurn(turn) {
 }
 
 async function main() {
-  const args = new Set(process.argv.slice(2));
-  if (args.has("--selftest")) {
+  const args = process.argv.slice(2);
+  if (args.includes("--selftest")) {
     process.stdout.write(
       `${JSON.stringify({ ok: true, mode: "--selftest", versions: versions() })}\n`,
     );
+    return;
+  }
+  // mcp-serve 子命令（二期 D4）：以 MCP server 的身份在 stdio 上服务 8 个只读工具，
+  // 调用经工具桥进主应用（claude 的 --mcp-config 指到这里，三期里外部 Agent 也用它）。
+  // stdout 从这里起归 MCP 协议，不能再发 ready。
+  const mcpServeIndex = args.indexOf("--mcp-serve");
+  if (mcpServeIndex !== -1) {
+    const runtimePath = args[mcpServeIndex + 1];
+    if (!runtimePath) {
+      process.stderr.write("用法：--mcp-serve <bridge.runtime 的路径>\n");
+      process.exitCode = 2;
+      return;
+    }
+    runMcpServe(runtimePath);
     return;
   }
 
