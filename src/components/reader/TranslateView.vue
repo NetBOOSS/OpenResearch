@@ -111,6 +111,13 @@ function onChangeConcurrency(event: Event) {
 // ---------- 滚动位置 ↔ 段 ----------
 /** 滚到某一段时，让它离面板顶端留这么远。 */
 const SEGMENT_LEAD = 12;
+/**
+ * 判定「哪一段还在留白线下面」时留的容差（像素）。
+ * scrollTop 只能落在整数像素上，而行高常是小数（比如 22.4px）：scrollToSegment 对齐完，那一段的上沿
+ * 常常落在留白线下方零点几像素。不留容差的话，面板会把自己刚对齐到的那一段判成上一段
+ * （实测 PDF 带着面板对齐 9 页，有 2 页如此）。
+ */
+const SEGMENT_TOLERANCE = 1;
 
 const scrollEl = ref<HTMLElement | null>(null);
 /** 上一次报出去的段。面板刚打开、内容刚变长时的那一下不算读者在滚，不报。 */
@@ -126,7 +133,7 @@ function topSegment(): number | null {
   if (!el) {
     return null;
   }
-  const edge = el.getBoundingClientRect().top + SEGMENT_LEAD;
+  const edge = el.getBoundingClientRect().top + SEGMENT_LEAD + SEGMENT_TOLERANCE;
   let last: number | null = null;
   for (const row of el.querySelectorAll<HTMLElement>(".segment-row")) {
     last = Number(row.dataset.segment);

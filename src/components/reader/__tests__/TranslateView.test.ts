@@ -435,6 +435,57 @@ describe("TranslateView：滚动位置 ↔ 段（M7 F6 滚动联动的两头）"
     expect(state.top).toBe(48);
   });
 
+  it("对齐之后那一段的上沿比留白线低了不到 1 像素（scrollTop 只能落整数）：仍然是这一段，不报成上一段", async () => {
+    const { wrapper, panel } = await mountWithSegments();
+    const scroller = panel().element as HTMLElement;
+    const state = { top: 0 };
+    // 浏览器会把 scrollTop 舍入到整数像素。
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => state.top,
+      set: (value: number) => {
+        state.top = Math.round(value);
+      },
+    });
+    // 行高是小数（一行 22.4px 的那种）。
+    stubPanel(() => ({
+      "0": [100 - state.top, 160 - state.top],
+      "1": [160 - state.top, 245.313 - state.top],
+      "2": [245.313 - state.top, 308.188 - state.top],
+      "3": [308.188 - state.top, 371.063 - state.top],
+    }));
+
+    (wrapper.vm as unknown as { scrollToSegment(i: number): void }).scrollToSegment(2);
+    // 想滚 133.313，实际停在 133：第 2 段的上沿落在留白线（12px）下方 0.313px。
+    expect(state.top).toBe(133);
+    await panel().trigger("scroll");
+    await eventFrame();
+    // 这次滚动是我们自己发起的，最上面露出来的仍然是第 2 段：不报 viewing（更不能报成第 1 段）。
+    expect(wrapper.emitted("viewing")).toBeUndefined();
+  });
+
+  it("容差只有 1 像素：上一段的底边明显还在留白线下面时，它仍然算最上面露出来的那一段", async () => {
+    const { wrapper, panel } = await mountWithSegments();
+    let rows: Record<string, [number, number]> = {
+      "0": [88, 114],
+      "1": [114, 180],
+      "2": [180, 250],
+      "3": [250, 320],
+    };
+    stubPanel(() => rows);
+
+    // 面板顶端在 100px，留白线在 112px。第 0 段的底边比留白线低 2px：算它。
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")?.[0]).toEqual([0]);
+
+    // 第 0 段的底边只比留白线低 0.9px（在容差里）：算第 1 段。
+    rows = { "0": [80, 112.9], "1": [112.9, 180], "2": [180, 250], "3": [250, 320] };
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toEqual([[0], [1]]);
+  });
+
   it("点某一段：请阅读器把 PDF 滚到这一段（seek）；点的是重译按钮时不算", async () => {
     const { wrapper } = await mountWithSegments();
 
