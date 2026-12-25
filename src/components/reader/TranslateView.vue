@@ -6,6 +6,7 @@
  * 整个视图只有一个滚动条，所以滚动天然同步。可以切成只看译文。
  *
  * 任务状态在 src/ai/translationStore.ts 里（按文献保存，视图关了再开不丢进度）。
+ * 后端每派发一段推一条「开始」事件：正在译的段显示「翻译中…」，其余显示「等待翻译…」（T7.4）。
  */
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
 import { CONCURRENCY_CHOICES, type TranslationSegment } from "../../api/translation";
@@ -202,9 +203,16 @@ onMounted(() => {
           >
             翻译失败<template v-if="failureOf(segment) !== ''">：{{ failureOf(segment) }}</template>
           </span>
-          <span v-else class="segment-state" data-testid="translate-segment-pending">
-            {{ segment.status === "running" ? "翻译中…" : "等待翻译…" }}
+          <span
+            v-else-if="segment.status === 'running'"
+            class="segment-state running"
+            data-testid="translate-segment-running"
+          >
+            翻译中…
           </span>
+          <span v-else class="segment-state" data-testid="translate-segment-pending"
+            >等待翻译…</span
+          >
           <button
             v-if="segment.status === 'done' || segment.status === 'failed'"
             type="button"
@@ -389,6 +397,39 @@ onMounted(() => {
 
 .segment-state.failed {
   color: #d04545;
+}
+
+/* 正在译的段：强调色，旁边一小条来回伸缩的线——和「等待翻译…」一眼分得开。 */
+.segment-state.running {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-accent);
+}
+
+.segment-state.running::after {
+  content: "";
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: currentColor;
+  transform-origin: left;
+  animation: segment-working 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes segment-working {
+  from {
+    transform: scaleX(0.25);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment-state.running::after {
+    animation: none;
+  }
 }
 
 .segment-retry {

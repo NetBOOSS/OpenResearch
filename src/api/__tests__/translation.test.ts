@@ -48,9 +48,19 @@ describe("translation API", () => {
 
     const channel = args.onProgress as { onmessage?: (p: TranslationProgress) => void };
     channel.onmessage?.({
+      done: 0,
+      total: 2,
+      segmentIndex: 0,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    channel.onmessage?.({
       done: 1,
       total: 2,
       segmentIndex: 0,
+      started: false,
       ok: true,
       error: null,
       translated: "第一段译文",
@@ -59,14 +69,24 @@ describe("translation API", () => {
       done: 2,
       total: 2,
       segmentIndex: 1,
+      started: false,
       ok: false,
       error: "超时",
       translated: null,
     });
-    expect(onProgress).toHaveBeenCalledTimes(2);
-    // 译文随进度事件一起到达，界面不必等整篇结束。
-    expect(onProgress.mock.calls[0]?.[0]).toMatchObject({ ok: true, translated: "第一段译文" });
-    expect(onProgress.mock.calls[1]?.[0]).toMatchObject({ ok: false, error: "超时" });
+    expect(onProgress).toHaveBeenCalledTimes(3);
+    // 译文随进度事件一起到达，界面不必等整篇结束；「开始」事件原样透传（started=true）。
+    expect(onProgress.mock.calls[0]?.[0]).toMatchObject({ started: true, translated: null });
+    expect(onProgress.mock.calls[1]?.[0]).toMatchObject({
+      started: false,
+      ok: true,
+      translated: "第一段译文",
+    });
+    expect(onProgress.mock.calls[2]?.[0]).toMatchObject({
+      started: false,
+      ok: false,
+      error: "超时",
+    });
 
     const result = await pending;
     expect(result.map((s) => s.status)).toEqual(["done", "failed"]);

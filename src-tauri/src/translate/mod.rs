@@ -210,10 +210,18 @@ pub struct SegmentOutcome {
     pub translated: Result<String, LlmError>,
 }
 
+/// 整篇翻译过程中的一个事件（同步回调，按发生顺序）。
+#[derive(Debug, Clone)]
+pub enum SegmentEvent {
+    /// 这一段刚派发出去，开始翻译。界面据此区分「正在译」和「排队中」。
+    Started(usize),
+    /// 这一段完成（或失败）。
+    Done(SegmentOutcome),
+}
+
 /// 翻译全部待译段：最多 `concurrency` 段同时请求，每段完成就同步调用 `on_done`。
 ///
-/// 单段失败不中断整体：失败段标记出来可以单独重译。回调里不要 `await`。
-/// `disable_thinking`：让思考模型直接给译文（见 [`crate::llm::ChatOptions`]）。
+/// 只关心结果时用这个；要知道哪些段正在跑，用 [`translate_all_with_events`]。
 pub async fn translate_all<F>(
     endpoint: &Endpoint,
     jobs: Vec<TranslateJob>,
@@ -223,6 +231,28 @@ pub async fn translate_all<F>(
 ) -> Result<(), LlmError>
 where
     F: FnMut(SegmentOutcome),
+{
+    translate_all_with_events(endpoint, jobs, concurrency, disable_thinking, |event| {
+        if let SegmentEvent::Done(outcome) = event {
+            on_done(outcome);
+        }
+    })
+    .await
+}
+
+/// 同 [`translate_all`]，但每段派发出去时也回调一次（[`SegmentEvent::Started`]）。
+///
+/// 单段失败不中断整体：失败段标记出来可以单独重译。回调里不要 `await`。
+/// `disable_thinking`：让思考模型直接给译文（见 [`crate::llm::ChatOptions`]）。
+pub async fn translate_all_with_events<F>(
+    endpoint: &Endpoint,
+    jobs: Vec<TranslateJob>,
+    concurrency: usize,
+    disable_thinking: bool,
+    mut on_event: F,
+) -> Result<(), LlmError>
+where
+    F: FnMut(SegmentEvent),
 {
     let concurrency = concurrency.max(1);
     let total = jobs.len();
@@ -244,6 +274,7 @@ where
             let system = system.clone();
             in_flight += 1;
             next += 1;
+            on_event(SegmentEvent::Started(job.index));
             tokio::spawn(async move {
                 let translated = translate_text(
                     &endpoint,
@@ -263,7 +294,7 @@ where
             Some(outcome) => {
                 in_flight -= 1;
                 finished += 1;
-                on_done(outcome);
+                on_event(SegmentEvent::Done(outcome));
             }
             None => break,
         }
@@ -611,6 +642,43 @@ mod tests {
                 .iter()
                 .filter(|o| o.index != 1)
                 .all(|o| o.translated.is_ok())
+        );
+    }
+
+    #[tokio::test]
+    async fn segments_report_when_they_start_and_when_they_finish() {
+        // 每个请求都要等一会儿：并发 2 时，第 3 段要等前两段里有一段完成才会派发。
+        let server = MockServer::start(move |_| {
+            let mut scripted = answer("译文");
+            scripted.delay_before = std::time::Duration::from_millis(60);
+            scripted
+        });
+        let endpoint = endpoint_of(&server);
+        let jobs = (0..3)
+            .map(|i| build_job(&segments_from("一段。\n\n二段。\n\n三段。"), i))
+            .collect::<Vec<_>>();
+        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = std::sync::Arc::clone(&events);
+
+        translate_all_with_events(&endpoint, jobs, 2, true, |event| {
+            let label = match &event {
+                SegmentEvent::Started(index) => format!("start {index}"),
+                SegmentEvent::Done(outcome) => format!("done {}", outcome.index),
+            };
+            sink.lock().expect("events lock").push(label);
+        })
+        .await
+        .expect("translate");
+
+        let events = events.lock().expect("events lock").clone();
+        assert_eq!(events.len(), 6, "{events:?}");
+        // 先派发并发度允许的两段；之后每完成一段，才派发下一段。
+        assert_eq!(&events[..2], &["start 0", "start 1"], "{events:?}");
+        assert!(events[2].starts_with("done "), "{events:?}");
+        assert_eq!(events[3], "start 2", "{events:?}");
+        assert!(
+            events[4..].iter().all(|event| event.starts_with("done ")),
+            "{events:?}"
         );
     }
 

@@ -557,6 +557,9 @@ pub struct TranslationProgress {
     pub total: usize,
     /// 对应的段；开场事件（段落刚切好、还没译）为 -1。
     pub segment_index: i64,
+    /// 这一段刚派发出去、还没有结果（T7.4）：界面据此把它标成「翻译中」，
+    /// 和还在排队的段区分开。
+    pub started: bool,
     pub ok: bool,
     /// 失败时的简短原因。
     pub error: Option<String>,
@@ -624,53 +627,69 @@ pub async fn run_translate_paper(
             done: 0,
             total,
             segment_index: -1,
+            started: false,
             ok: true,
             error: None,
             translated: None,
         });
         let model = endpoint.model.clone();
-        crate::translate::translate_all(
+        crate::translate::translate_all_with_events(
             &endpoint,
             jobs,
             concurrency,
             // 译文不需要先思考；服务端不认关思考参数时会自动退回（见 translation_options）。
             true,
-            |outcome| {
-                done += 1;
-                let (ok, error, translated) = match &outcome.translated {
-                    Ok(text) => (true, None, Some(text.clone())),
-                    Err(e) => (false, Some(e.message.clone()), None),
-                };
-                // 这里不在任何同步块里：进度回调每段一次，短暂加锁写库。
-                if let Ok(conn) = app.db.lock() {
-                    match outcome.translated.as_deref() {
-                        Ok(translated) => {
-                            let _ = crate::translate::save_translation(
-                                &conn,
-                                paper_id,
-                                outcome.index as i64,
-                                translated,
-                                &model,
-                            );
-                        }
-                        Err(_) => {
-                            let _ = crate::translate::set_status(
-                                &conn,
-                                paper_id,
-                                outcome.index as i64,
-                                "failed",
-                            );
+            |event| match event {
+                // 这一段开始译了：不发请求、不写库，只告诉界面。
+                crate::translate::SegmentEvent::Started(index) => {
+                    on_progress(TranslationProgress {
+                        done,
+                        total,
+                        segment_index: index as i64,
+                        started: true,
+                        ok: true,
+                        error: None,
+                        translated: None,
+                    })
+                }
+                crate::translate::SegmentEvent::Done(outcome) => {
+                    done += 1;
+                    let (ok, error, translated) = match &outcome.translated {
+                        Ok(text) => (true, None, Some(text.clone())),
+                        Err(e) => (false, Some(e.message.clone()), None),
+                    };
+                    // 这里不在任何同步块里：进度回调每段一次，短暂加锁写库。
+                    if let Ok(conn) = app.db.lock() {
+                        match outcome.translated.as_deref() {
+                            Ok(translated) => {
+                                let _ = crate::translate::save_translation(
+                                    &conn,
+                                    paper_id,
+                                    outcome.index as i64,
+                                    translated,
+                                    &model,
+                                );
+                            }
+                            Err(_) => {
+                                let _ = crate::translate::set_status(
+                                    &conn,
+                                    paper_id,
+                                    outcome.index as i64,
+                                    "failed",
+                                );
+                            }
                         }
                     }
+                    on_progress(TranslationProgress {
+                        done,
+                        total,
+                        segment_index: outcome.index as i64,
+                        started: false,
+                        ok,
+                        error,
+                        translated,
+                    });
                 }
-                on_progress(TranslationProgress {
-                    done,
-                    total,
-                    segment_index: outcome.index as i64,
-                    ok,
-                    error,
-                    translated,
-                });
             },
         )
         .await?;
@@ -1067,6 +1086,7 @@ mod tests {
         done: usize,
         total: usize,
         index: i64,
+        started: bool,
         ok: bool,
     }
 
@@ -1089,6 +1109,7 @@ mod tests {
                             done: event.done,
                             total: event.total,
                             index: event.segment_index,
+                            started: event.started,
                             ok: event.ok,
                         });
                     },
@@ -1107,23 +1128,47 @@ mod tests {
                 .all(|s| s.status == "done" && s.translated_text == "译文"),
             "{segments:?}"
         );
-        // 开场一次（不对应任何段），之后每段完成一次，done 数到 total；
-        // 两段并发，谁先完成不保证。
+        // 开场一次（不对应任何段）。
         assert_eq!(
             marks[0],
             Mark {
                 done: 0,
                 total: 2,
                 index: -1,
+                started: false,
                 ok: true
             }
         );
-        let later = &marks[1..];
+        // 紧接着是「开始」事件：并发度 2，两段一开场就都派出去了（按段序），
+        // 界面据此把这两段标成「翻译中」。
+        assert_eq!(
+            &marks[1..3],
+            &[
+                Mark {
+                    done: 0,
+                    total: 2,
+                    index: 0,
+                    started: true,
+                    ok: true
+                },
+                Mark {
+                    done: 0,
+                    total: 2,
+                    index: 1,
+                    started: true,
+                    ok: true
+                },
+            ],
+            "{marks:?}"
+        );
+        // 之后每段完成一次，done 数到 total；两段并发，谁先完成不保证。
+        let later = &marks[3..];
+        assert_eq!(later.len(), 2, "{marks:?}");
         assert_eq!(later.iter().map(|m| m.done).collect::<Vec<_>>(), [1, 2]);
         let mut indices = later.iter().map(|m| m.index).collect::<Vec<_>>();
         indices.sort_unstable();
         assert_eq!(indices, [0, 1]);
-        assert!(later.iter().all(|m| m.ok), "{later:?}");
+        assert!(later.iter().all(|m| !m.started && m.ok), "{later:?}");
         assert_eq!(server.requests().len(), 2);
 
         // 单段重译：只发这一段的请求，结果写回缓存。

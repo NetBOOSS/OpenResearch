@@ -24,6 +24,11 @@ export interface TranslationProgress {
   done: number;
   total: number;
   segmentIndex: number;
+  /**
+   * 这一段刚开始翻译、还没有结果（T7.4）：界面据此把它标成「翻译中」，
+   * 和还在排队的段区分开。完成事件里是 false。
+   */
+  started: boolean;
   ok: boolean;
   /** 失败时的简短原因 */
   error: string | null;

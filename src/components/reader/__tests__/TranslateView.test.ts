@@ -196,26 +196,74 @@ describe("TranslateView：开始翻译与进度（T6.4）", () => {
 
     // 后端切好段落后先发一条开场事件：这时列表（待译状态）就能读出来。
     mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1)]);
-    report?.({ done: 0, total: 2, segmentIndex: -1, ok: true, error: null, translated: null });
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
     await settle(wrapper);
     expect(sources(wrapper)).toEqual(["Source paragraph 0.", "Source paragraph 1."]);
     expect(
       wrapper.findAll('[data-testid="translate-segment-pending"]').map((el) => el.text()),
     ).toEqual(["等待翻译…", "等待翻译…"]);
 
+    // 后端派发一段推一条「开始」事件（T7.4）：这一段从「等待翻译…」变成「翻译中…」，
+    // 还在排队的照旧。以前只有完成事件，正在跑的和排队的长得一样。
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: 0,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    await settle(wrapper);
+    expect(wrapper.find('[data-testid="translate-segment-running"]').text()).toBe("翻译中…");
+    expect(wrapper.findAll('[data-testid="translate-segment-running"]')).toHaveLength(1);
+    expect(
+      wrapper.findAll('[data-testid="translate-segment-pending"]').map((el) => el.text()),
+    ).toEqual(["等待翻译…"]);
+    expect(wrapper.find('.segment-row[data-segment="0"]').attributes("data-status")).toBe(
+      "running",
+    );
+
     report?.({
       done: 1,
       total: 2,
       segmentIndex: 0,
+      started: false,
       ok: true,
       error: null,
       translated: "第一段译文",
+    });
+    report?.({
+      done: 1,
+      total: 2,
+      segmentIndex: 1,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
     });
     await settle(wrapper);
 
     expect(wrapper.find('[data-testid="translate-progress-text"]').text()).toBe("已翻译 1 / 2 段");
     expect(wrapper.find('[role="progressbar"]').attributes("aria-valuenow")).toBe("50");
     expect(targets(wrapper)).toEqual(["第一段译文"]);
+    // 译完的那段不再挂着「翻译中」；下一段接上了。
+    expect(
+      wrapper.findAll('[data-testid="translate-segment-running"]').map((el) => el.text()),
+    ).toEqual(["翻译中…"]);
+    expect(
+      wrapper
+        .find('.segment-row[data-segment="1"] [data-testid="translate-segment-running"]')
+        .exists(),
+    ).toBe(true);
     expect(wrapper.findAll(".segment-source").map((el) => el.text())).toEqual([
       "Source paragraph 0.",
       "Source paragraph 1.",

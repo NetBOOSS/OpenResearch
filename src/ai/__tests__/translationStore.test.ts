@@ -103,15 +103,39 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobOf(7).segments).toEqual([]);
 
     // 开场事件：段落已切好并写入缓存，这时读出来就是这一轮的段（待译状态）。
-    report?.({ done: 0, total: 3, segmentIndex: -1, ok: true, error: null, translated: null });
+    report?.({
+      done: 0,
+      total: 3,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
     await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(3));
     expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 3]);
     expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "pending", "pending"]);
+
+    // 后端派发一段推一条「开始」事件（T7.4）：这两段是「翻译中」，第三段还在排队。
+    const started = (segmentIndex: number): TranslationProgress => ({
+      done: 0,
+      total: 3,
+      segmentIndex,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    report?.(started(0));
+    report?.(started(1));
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["running", "running", "pending"]);
+    expect(store.jobOf(7).running).toEqual({ 0: true, 1: true });
 
     report?.({
       done: 1,
       total: 3,
       segmentIndex: 0,
+      started: false,
       ok: true,
       error: null,
       translated: "第一段译文",
@@ -120,6 +144,7 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
       done: 2,
       total: 3,
       segmentIndex: 1,
+      started: false,
       ok: false,
       error: "请求超时",
       translated: null,
@@ -130,6 +155,8 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(job.segments.map((s) => s.status)).toEqual(["done", "failed", "pending"]);
     expect(job.segments[0]?.translatedText).toBe("第一段译文");
     expect(job.failures[1]).toBe("请求超时");
+    // 收到结果的段不再算「正在译」。
+    expect(job.running).toEqual({});
     expect(job.translating).toBe(true);
 
     // 整篇结束：以后端返回的完整列表为准。
@@ -144,6 +171,121 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobOf(7).segments[2]?.translatedText).toBe("第三段译文");
     // 这一轮结束，进度不再指着上一轮的计数（改由段落状态说话）。
     expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 0]);
+  });
+
+  it("「开始」事件比段落列表先到也记得住；视图关了再开、列表重读，「翻译中」还在", async () => {
+    const store = await freshStore();
+    let report: ((progress: TranslationProgress) => void) | undefined;
+    let finish: (segments: TranslationSegment[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _text: string, onProgress: (p: TranslationProgress) => void) =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          report = onProgress;
+          finish = resolve;
+        }),
+    );
+    // 第一次读缓存攥在手里：让「开始」事件先于段落列表到达。
+    let releaseList: (segments: TranslationSegment[]) => void = () => undefined;
+    mocks.getPaperTranslation.mockImplementation(
+      () => new Promise<TranslationSegment[]>((resolve) => (releaseList = resolve)),
+    );
+
+    const running = store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(report).toBeDefined());
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    await vi.waitFor(() => expect(mocks.getPaperTranslation).toHaveBeenCalledTimes(1));
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: 1,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    // 列表还没读出来：先记着是哪一段在跑。
+    expect(store.jobOf(7).segments).toEqual([]);
+    expect(store.jobOf(7).running).toEqual({ 1: true });
+
+    releaseList([segment(0), segment(1)]);
+    await vi.waitFor(() =>
+      expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "running"]),
+    );
+
+    // 对照视图重新打开会重读缓存：缓存里没有「正在译」这个状态，按 running 补回去。
+    mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1)]);
+    await store.openTranslation(7);
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "running"]);
+
+    report?.({
+      done: 1,
+      total: 2,
+      segmentIndex: 1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: "第二段译文",
+    });
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "done"]);
+    expect(store.jobOf(7).running).toEqual({});
+
+    finish([segment(0), finished(1, "第二段译文")]);
+    await running;
+  });
+
+  it("这一轮中途失败：还挂着「翻译中」的段退回「等待翻译」", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1)]);
+    let report: ((progress: TranslationProgress) => void) | undefined;
+    let fail: (error: unknown) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _text: string, onProgress: (p: TranslationProgress) => void) =>
+        new Promise<TranslationSegment[]>((_resolve, reject) => {
+          report = onProgress;
+          fail = reject;
+        }),
+    );
+
+    const running = store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(report).toBeDefined());
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(2));
+    for (const segmentIndex of [0, 1]) {
+      report?.({
+        done: 0,
+        total: 2,
+        segmentIndex,
+        started: true,
+        ok: true,
+        error: null,
+        translated: null,
+      });
+    }
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["running", "running"]);
+
+    fail({ kind: "network", message: "连接被拒绝。" });
+    await running;
+
+    expect(store.jobOf(7).error).toContain("连接被拒绝");
+    expect(store.jobOf(7).segments.map((s) => s.status)).toEqual(["pending", "pending"]);
+    expect(store.jobOf(7).running).toEqual({});
+    expect(store.jobOf(7).translating).toBe(false);
   });
 
   it("同一篇文献同一时间只跑一轮；视图关了再开进度不丢", async () => {

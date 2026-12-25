@@ -33,6 +33,8 @@ export interface TranslationJob {
   error: string;
   /** 这一轮里各段的失败原因（缓存里只存状态，不存原因） */
   failures: Record<number, string>;
+  /** 这一轮里正在译的段（收到过「开始」、还没收到结果） */
+  running: Record<number, boolean>;
   /** 正在单独重译的段 */
   retrying: Record<number, boolean>;
 }
@@ -57,6 +59,7 @@ function newJob(): TranslationJob {
     total: 0,
     error: "",
     failures: {},
+    running: {},
     retrying: {},
   };
 }
@@ -69,11 +72,23 @@ export function jobOf(paperId: number): TranslationJob {
   return jobs[paperId];
 }
 
+/**
+ * 把「正在译」落到段落上。缓存里不记这个状态（段落在后端开始译时数据库不动），
+ * 所以它只存在于这一轮的界面状态里：列表重新读出来之后要按 `running` 补回去。
+ */
+function markRunning(job: TranslationJob, segmentIndex: number) {
+  const segment = job.segments[segmentIndex];
+  if (segment && segment.segmentIndex === segmentIndex && segment.status === "pending") {
+    segment.status = "running";
+  }
+}
+
 function applyProgress(job: TranslationJob, update: TranslationProgress) {
   const segment = job.segments[update.segmentIndex];
   if (!segment || segment.segmentIndex !== update.segmentIndex) {
     return;
   }
+  delete job.running[update.segmentIndex];
   if (update.ok && update.translated !== null) {
     segment.translatedText = update.translated;
     segment.status = "done";
@@ -92,6 +107,10 @@ async function loadSegments(paperId: number) {
   for (const update of updates.get(paperId)?.values() ?? []) {
     applyProgress(job, update);
   }
+  // 缓存里没有「正在译」这个状态：这一轮里已经在跑的段补回去。
+  for (const index of Object.keys(job.running)) {
+    markRunning(job, Number(index));
+  }
 }
 
 function onProgress(paperId: number, update: TranslationProgress) {
@@ -101,6 +120,12 @@ function onProgress(paperId: number, update: TranslationProgress) {
   if (update.segmentIndex < 0) {
     // 后端切好段、开始翻译前发来的「开场」事件：这时缓存里就是这一轮的段落（待译状态）。
     void loadSegments(paperId).catch(() => undefined);
+    return;
+  }
+  if (update.started) {
+    // 这一段派出去了。段落列表可能还没读出来（开场事件触发的读取还在路上）：先记着。
+    job.running[update.segmentIndex] = true;
+    markRunning(job, update.segmentIndex);
     return;
   }
   let seen = updates.get(paperId);
@@ -158,9 +183,15 @@ export async function startTranslation(
   } finally {
     job.extracting = false;
     job.translating = false;
-    // 这一轮结束：进度改由缓存里的段落状态说话。
+    // 这一轮结束：进度改由缓存里的段落状态说话。还没收到结果的段不再算「正在译」。
     job.done = 0;
     job.total = 0;
+    for (const index of Object.keys(job.running)) {
+      delete job.running[Number(index)];
+      if (job.segments[Number(index)]?.status === "running") {
+        job.segments[Number(index)]!.status = "pending";
+      }
+    }
     updates.delete(paperId);
   }
 }
