@@ -1,0 +1,64 @@
+{
+  "session": [
+    2,
+    "7f71f62a-1e22-4167-80d5-2d0cd53e30f4"
+  ],
+  "clearedAgentSessionId": "",
+  "turn": {
+    "ok": true,
+    "ms": 2455,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "这个会话刚刚开始，你是第一条消息的发送者——在你之前我没有回复过任何字，所以列表为空。",
+      "agentSessionId": "9613ae3c-0fe9-488b-9e48-e885b09363ab",
+      "error": null,
+      "usage": {
+        "input": 4551,
+        "output": 76
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 79,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 20,
+        "backend": "claude",
+        "model": "",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [
+        "group/smart-split[1m]"
+      ],
+      "textChars": 43,
+      "firstTextMs": 1909,
+      "terminal": "done"
+    },
+    "pidBefore": 93464,
+    "pidAfter": 93516
+  },
+  "newSession": "9613ae3c-0fe9-488b-9e48-e885b09363ab",
+  "history": [
+    [
+      "user",
+      "这个会话开始以来我让你回复过哪些字？按顺序只列出来。"
+    ],
+    [
+      "assistant",
+      "这个会话刚刚开始，你是第一条消息的发送者——在你之前我没有回复过任何字，所以列表为空。"
+    ]
+  ]
+}

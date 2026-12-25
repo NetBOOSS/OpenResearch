@@ -1,0 +1,121 @@
+{
+  "what": "单测的假 CLI（claude.rs 的 STUB）起进程到吐出第一行要多久，串行与并发对比",
+  "limitMs": 400,
+  "cores": 18,
+  "python": "3.9.6",
+  "loadAverageAtStart": [
+    1.58251953125,
+    2.076171875,
+    1.92626953125
+  ],
+  "locations": [
+    {
+      "stubLocation": "/tmp/pr_smoke/p2c（排查专目录）",
+      "warmupMs": 262,
+      "modes": [
+        {
+          "mode": "串行",
+          "concurrency": 1,
+          "spawns": 1000,
+          "measured": 1000,
+          "minMs": 29,
+          "medianMs": 38,
+          "p99Ms": 48,
+          "maxMs": 478,
+          "maxAt": 847,
+          "over200Ms": 1,
+          "over400Ms": 1,
+          "batches": 1000,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 1
+        },
+        {
+          "mode": "8 个同时",
+          "concurrency": 8,
+          "spawns": 300,
+          "measured": 300,
+          "minMs": 25,
+          "medianMs": 30,
+          "p99Ms": 42,
+          "maxMs": 81,
+          "maxAt": 93,
+          "over200Ms": 0,
+          "over400Ms": 0,
+          "batches": 38,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 0
+        },
+        {
+          "mode": "18 个同时",
+          "concurrency": 18,
+          "spawns": 300,
+          "measured": 300,
+          "minMs": 24,
+          "medianMs": 31,
+          "p99Ms": 45,
+          "maxMs": 47,
+          "maxAt": 169,
+          "over200Ms": 0,
+          "over400Ms": 0,
+          "batches": 17,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 0
+        }
+      ]
+    },
+    {
+      "stubLocation": "系统临时目录（单测的夹具就建在这里）",
+      "warmupMs": 25,
+      "modes": [
+        {
+          "mode": "串行",
+          "concurrency": 1,
+          "spawns": 1000,
+          "measured": 1000,
+          "minMs": 24,
+          "medianMs": 36,
+          "p99Ms": 44,
+          "maxMs": 95,
+          "maxAt": 494,
+          "over200Ms": 0,
+          "over400Ms": 0,
+          "batches": 1000,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 0
+        },
+        {
+          "mode": "8 个同时",
+          "concurrency": 8,
+          "spawns": 300,
+          "measured": 300,
+          "minMs": 22,
+          "medianMs": 27,
+          "p99Ms": 38,
+          "maxMs": 39,
+          "maxAt": 280,
+          "over200Ms": 0,
+          "over400Ms": 0,
+          "batches": 38,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 0
+        },
+        {
+          "mode": "18 个同时",
+          "concurrency": 18,
+          "spawns": 300,
+          "measured": 300,
+          "minMs": 23,
+          "medianMs": 30,
+          "p99Ms": 69,
+          "maxMs": 74,
+          "maxAt": 184,
+          "over200Ms": 0,
+          "over400Ms": 0,
+          "batches": 17,
+          "batchesWithSeveralOver200Ms": 0,
+          "mostOver200MsInOneBatch": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "u10AfterReload": {
+    "scope": "本篇文献 + 工作台",
+    "sessions": [
+      "Claude 试问"
+    ],
+    "pressedBackend": "Claude",
+    "chip": "就绪",
+    "historyArticles": 12,
+    "turn": {
+      "firstAnswerMs": 1665,
+      "doneMs": 2191,
+      "text": "好",
+      "backend": "Claude",
+      "model": "group/smart-split[1m]"
+    },
+    "articlesAfter": 14
+  },
+  "u11WorkspaceContext": {
+    "readerOpen": true,
+    "scope": "工作台",
+    "empty": "这是工作台会话：不绑定某一篇文献，可以做跨文献综合、梳理写作思路。 直接提问就会新建一个工作台会话；开着文献时也能在这里继续它。",
+    "emptyWorkspace": "直接提问就会新建一个工作台会话；开着文献时也能在这里继续它。",
+    "sessions": [],
+    "placeholder": "在工作台提问…（Enter 发送，Shift+Enter 换行）",
+    "pressed": [
+      "科研助手"
+    ]
+  },
+  "u11Workspace": {
+    "afterNew": {
+      "scope": "工作台",
+      "sessions": [
+        "新会话工作台 ✎ ×"
+      ]
+    },
+    "first": {
+      "sent": "请用两句话回答：读论文时怎样快速判断一篇文献值不值得精读？",
+      "timeline": [
+        {
+          "at": 0,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": false
+        },
+        {
+          "at": 4,
+          "chip": "就绪",
+          "waiting": "正在思考…",
+          "stop": true
+        },
+        {
+          "at": 166,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": true
+        },
+        {
+          "at": 2166,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": false
+        }
+      ],
+      "firstAnswerMs": 1062,
+      "doneMs": 2190,
+      "answers": [
+        {
+          "backend": "科研助手",
+          "text": "先扫标题、摘要、图表和结论，看它是否正面回应你关心的具体问题、方法或结论是否明确可检验；再快速确认它与你研究的相关度和可信度（发表载体、被引与后续工作的评价、实验或论证是否自洽），据此决定是精读、略读还是只留作参考。"
+        }
+      ],
+      "degraded": null
+    },
+    "second": {
+      "sent": "接着上面，把第一点再展开说一句。",
+      "timeline": [
+        {
+          "at": 0,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": false
+        },
+        {
+          "at": 2,
+          "chip": "就绪",
+          "waiting": "正在思考…",
+          "stop": true
+        },
+        {
+          "at": 240,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": true
+        },
+        {
+          "at": 2861,
+          "chip": "就绪",
+          "waiting": null,
+          "stop": false
+        }
+      ],
+      "firstAnswerMs": 1954,
+      "doneMs": 2881,
+      "answers": [
+        {
+          "backend": "科研助手",
+          "text": "具体做法是：先看摘要末句和结论，弄清它到底宣称贡献了什么——新问题、新方法、新证据还是新的解释框架；然后直接跳到图表，核对结论是不是由数据本身支撑，图表与结论对不上的，问题多半就出在论证环节；最后用引言扫一眼它的问题意识和与前人工作的区分是否讲清楚了。"
+        }
+      ],
+      "degraded": null
+    },
+    "sessionsAfter": [
+      "请用两句话回答：读论文时怎样快速判断一篇文献值不…工作台 ✎ ×"
+    ]
+  }
+}

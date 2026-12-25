@@ -1,0 +1,145 @@
+{
+  "cli": {
+    "detail": null,
+    "path": "/Users/netboss/.local/bin/claude",
+    "pid": null,
+    "source": "fixed",
+    "state": "stopped",
+    "version": "2.1.351 (Claude Code)"
+  },
+  "session": [
+    1,
+    "claude"
+  ],
+  "first": {
+    "ok": true,
+    "ms": 1992,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "好",
+      "agentSessionId": "fe46ad1f-4f0d-4e6f-b10a-1635c304656b",
+      "error": null,
+      "usage": {
+        "input": 4539,
+        "output": 3
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 6,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "claude",
+        "model": "",
+        "sessionRef": "1",
+        "type": "started"
+      },
+      "models": [
+        "group/smart-split[1m]"
+      ],
+      "textChars": 1,
+      "firstTextMs": 1973,
+      "terminal": "done"
+    },
+    "pidBefore": null,
+    "pidAfter": 93347
+  },
+  "process": {
+    "args": "/Users/netboss/.local/bin/claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --strict-mcp-config --tools  --permission-mode dontAsk --permission-prompts none --append-system-prompt-file /tmp/pr_smoke/p2c/db-final-c5/claude-system-prompt.txt",
+    "cwd": "/private/tmp/pr_smoke/p2c/db-final-c5/agent-workspace",
+    "envKeys": [
+      "HOME",
+      "LOGNAME",
+      "PATH",
+      "SHELL",
+      "TMPDIR",
+      "USER"
+    ]
+  },
+  "controlledArgsPresent": [
+    {
+      "arg": "-p",
+      "present": true
+    },
+    {
+      "arg": "--input-format stream-json",
+      "present": true
+    },
+    {
+      "arg": "--output-format stream-json",
+      "present": true
+    },
+    {
+      "arg": "--verbose",
+      "present": true
+    },
+    {
+      "arg": "--include-partial-messages",
+      "present": true
+    },
+    {
+      "arg": "--strict-mcp-config",
+      "present": true
+    },
+    {
+      "arg": "--tools",
+      "present": true
+    },
+    {
+      "arg": "--permission-mode dontAsk",
+      "present": true
+    },
+    {
+      "arg": "--permission-prompts none",
+      "present": true
+    }
+  ],
+  "forbiddenArgsAbsent": [
+    {
+      "arg": "--bare",
+      "absent": true
+    },
+    {
+      "arg": "--model ",
+      "absent": true
+    },
+    {
+      "arg": "--dangerously",
+      "absent": true
+    }
+  ],
+  "appendSystemPrompt": true,
+  "sessionAfter": {
+    "agentSessionId": "fe46ad1f-4f0d-4e6f-b10a-1635c304656b",
+    "backend": "claude",
+    "createdAt": "2026-12-25 21:33:44",
+    "id": 1,
+    "kind": "paper",
+    "paperId": 1,
+    "title": "新会话",
+    "updatedAt": "2026-12-25 21:33:46"
+  },
+  "history": [
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ]
+  ]
+}

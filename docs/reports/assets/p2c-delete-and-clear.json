@@ -1,0 +1,44 @@
+{
+  "before": [
+    2,
+    3,
+    1
+  ],
+  "messagesBefore": 2,
+  "deleted": {
+    "ok": true,
+    "value": null,
+    "events": [],
+    "ms": 2
+  },
+  "after": [
+    2,
+    3
+  ],
+  "historyAfterDelete": {
+    "ok": true,
+    "value": [],
+    "events": [],
+    "ms": 1
+  },
+  "deleteAgain": {
+    "ok": false,
+    "error": "会话不存在：id=1",
+    "events": [],
+    "ms": 1
+  },
+  "messagesKeptBefore": 6,
+  "cleared": {
+    "ok": true,
+    "value": null,
+    "events": [],
+    "ms": 1
+  },
+  "messagesKeptAfter": 0,
+  "stateKeptAfter": {
+    "baselineMessageCount": 0,
+    "baselineTokens": 0,
+    "coveredCount": 0,
+    "summary": null
+  }
+}

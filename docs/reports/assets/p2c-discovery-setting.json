@@ -1,0 +1,35 @@
+{
+  "before": {
+    "detail": null,
+    "path": "/Users/netboss/.local/bin/claude",
+    "pid": null,
+    "source": "fixed",
+    "state": "stopped",
+    "version": "2.1.351 (Claude Code)"
+  },
+  "unusable": {
+    "state": "stopped",
+    "source": "fixed",
+    "detail": "设置里的路径不可用（不是可执行文件）：/nope/claude"
+  },
+  "manual": {
+    "detail": null,
+    "path": "/Users/netboss/.local/bin/claude",
+    "pid": null,
+    "source": "setting",
+    "state": "stopped",
+    "version": "2.1.351 (Claude Code)"
+  },
+  "redetected": {
+    "detail": null,
+    "path": "/Users/netboss/.local/bin/claude",
+    "pid": null,
+    "source": "setting",
+    "state": "stopped",
+    "version": "2.1.351 (Claude Code)"
+  },
+  "back": {
+    "state": "stopped",
+    "source": "fixed"
+  }
+}

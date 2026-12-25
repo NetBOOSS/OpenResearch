@@ -1,0 +1,43 @@
+{
+  "a": 3,
+  "b": 2,
+  "refused": {
+    "ok": false,
+    "error": {
+      "kind": "other",
+      "message": "上一轮还在回答，请先停止。"
+    },
+    "timeline": {
+      "events": 0,
+      "statuses": [],
+      "firstTextMs": null,
+      "terminal": null
+    }
+  },
+  "first": {
+    "ok": true,
+    "ms": 2405,
+    "outcome": {
+      "backend": "pi",
+      "baselineMessageCount": 6,
+      "baselineTokens": 616,
+      "content": "注意力机制的核心思想是：对每个查询向量，用它与一组键向量的相似度（如缩放点积）算出一组权重，再据此对值向量加权求和，从而让输出聚焦于输入中最相关的部分。它抛弃了循环和卷积那种固定的邻域或顺序约束，能在任意两个位置之间建立直接连接，因此更容易捕捉长距离依赖，也便于并行计算，代表作是 2017 年的 Transformer。代价是标准自注意力的计算和显存随序列长度呈平方增长，且本身不含位置信息、需额外注入位置编码，这也催生了前面提到的各类效率与结构上的变体。\n\n以上为通用性概述；具体机制细节与性能结论请以原始论文（如 Vaswani et al., 2017）为准。",
+      "degraded": false,
+      "error": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "reasoning": "The user asks for a three-sentence introduction to attention mechanisms. Keep to three sentences, Chinese, note that conclusions should be verified against original literature where factual claims are needed. Three sentences is fine.",
+      "stop": "stop",
+      "usage": {
+        "input": 310,
+        "output": 210
+      }
+    },
+    "timeline": {
+      "events": 0,
+      "statuses": [],
+      "firstTextMs": null,
+      "terminal": null
+    }
+  },
+  "historyB": 4
+}

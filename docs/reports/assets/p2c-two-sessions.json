@@ -1,0 +1,150 @@
+{
+  "sessions": [
+    3,
+    2,
+    1
+  ],
+  "a": [
+    2,
+    "新会话",
+    "direct"
+  ],
+  "b": [
+    1,
+    "方法对比",
+    "auto"
+  ],
+  "first": {
+    "ok": true,
+    "ms": 467,
+    "outcome": {
+      "backend": "pi",
+      "baselineMessageCount": 2,
+      "baselineTokens": 240,
+      "content": "这篇文献提出的新架构名叫 **Transformer**，它完全基于注意力机制，摒弃了循环和卷积结构（见第 1 页）。",
+      "degraded": false,
+      "error": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "reasoning": "Simple question: The architecture is called the Transformer.",
+      "stop": "stop",
+      "usage": {
+        "input": 6,
+        "output": 42
+      }
+    },
+    "timeline": {
+      "events": 0,
+      "statuses": [],
+      "firstTextMs": null,
+      "terminal": null
+    },
+    "error": null
+  },
+  "second": {
+    "ok": true,
+    "ms": 2130,
+    "outcome": {
+      "backend": "direct",
+      "baselineMessageCount": null,
+      "baselineTokens": null,
+      "content": "1 加 1 等于 2。",
+      "degraded": false,
+      "error": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "reasoning": "The user is asking \"1 plus 1 equals what?\" — a simple question. But the context is strange: there's a document \"Attention Is All You Need\" and \"reader's current page: page 1 (no extractable text)\". The question template is literally `{{question}}` — unfilled. So the user's question is \"1 加 1 等于几？\" and they want a one-sentence answer.\n\nI should just answer simply: 1 加 1 等于 2. Maybe note it's unrelated to the paper. Keep to one sentence.\n\nI should answer in one sentence as requested. Perhaps briefly note the paper context isn't relevant. But instruction: \"请用一句话回答\" — answer in one sentence. So: \"1 加 1 等于 2。\"\n\nI might add a tiny note that this is unrelated to the paper, but that would be a second sentence. I could keep it in one sentence with a clause. Let's do: \"1 加 1 等于 2（这与《Attention Is All You Need》无关，该论文第 1 页也无相关内容）。\" That's still one sentence arguably. Maybe simpler is better — just answer.\n\nI'll answer briefly.",
+      "stop": "stop",
+      "usage": null
+    },
+    "timeline": {
+      "events": 0,
+      "statuses": [],
+      "firstTextMs": null,
+      "terminal": null
+    },
+    "error": null
+  },
+  "followUp": {
+    "ok": true,
+    "ms": 883,
+    "outcome": {
+      "backend": "pi",
+      "baselineMessageCount": 4,
+      "baselineTokens": 339,
+      "content": "你上一个问题原样是：\n\n> 请用一句话回答：这篇文献提出的新架构叫什么名字？",
+      "degraded": false,
+      "error": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "reasoning": "The user asks me to not look at materials, just from memory, repeat their previous question verbatim.\n\nTheir previous question was: \"请用一句话回答：这篇文献提出的新架构叫什么名字？\"\n\nI should just repeat it.\n\nNote: I'm told not to look at materials — but the conversation history is available. I should answer from the conversation history. That's fine.\n\nI should just output the quote.",
+      "stop": "stop",
+      "usage": {
+        "input": 100,
+        "output": 111
+      }
+    },
+    "timeline": {
+      "events": 0,
+      "statuses": [],
+      "firstTextMs": null,
+      "terminal": null
+    },
+    "error": null
+  },
+  "historyA": [
+    [
+      1,
+      2,
+      1,
+      "user",
+      "请用一句话回答：这篇文献提出的新架构叫什么名字？"
+    ],
+    [
+      2,
+      2,
+      1,
+      "assistant",
+      "这篇文献提出的新架构名叫 **Transformer**，它完全基于注意力机制，"
+    ],
+    [
+      5,
+      2,
+      1,
+      "user",
+      "不要看任何材料，只凭记忆回答：我上一个问题问的是什么？原样复述一遍。"
+    ],
+    [
+      6,
+      2,
+      1,
+      "assistant",
+      "你上一个问题原样是：\n\n> 请用一句话回答：这篇文献提出的新架构叫什么名字？"
+    ]
+  ],
+  "historyB": [
+    [
+      3,
+      1,
+      1,
+      "user",
+      "请用一句话回答：1 加 1 等于几？"
+    ],
+    [
+      4,
+      1,
+      1,
+      "assistant",
+      "1 加 1 等于 2。"
+    ]
+  ],
+  "stateA": {
+    "baselineMessageCount": 4,
+    "baselineTokens": 339,
+    "coveredCount": 0,
+    "summary": null
+  },
+  "stateB": {
+    "baselineMessageCount": 0,
+    "baselineTokens": 0,
+    "coveredCount": 0,
+    "summary": null
+  }
+}

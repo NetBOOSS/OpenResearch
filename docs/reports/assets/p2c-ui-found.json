@@ -1,0 +1,366 @@
+{
+  "u2ClaudeResident": {
+    "sent": "只回复一个字：好",
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      },
+      {
+        "at": 2,
+        "chip": "就绪",
+        "waiting": "正在思考…",
+        "stop": true
+      },
+      {
+        "at": 1565,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 1565,
+    "firstText": "好",
+    "doneMs": 2073,
+    "timedOut": false,
+    "newAnswers": 1,
+    "newUsers": 1,
+    "answers": [
+      {
+        "backend": "Claude",
+        "model": "group/smart-split[1m]",
+        "text": "好"
+      }
+    ],
+    "degraded": null,
+    "sessions": [
+      "只回复一个字：好 ✎ ×"
+    ]
+  },
+  "u0AfterNew": {
+    "scope": "本篇文献 + 工作台",
+    "pressed": [
+      "Claude"
+    ],
+    "chip": "就绪",
+    "empty": "可以直接就这篇文献提问，回答会参考你当前所在的页。在 PDF 里划选文字后点「解释」或「提问」，会把选中内容带到这里。",
+    "sessions": [
+      "新会话 ✎ ×",
+      "只回复一个字：好 ✎ ×"
+    ],
+    "messages": 0
+  },
+  "u1ClaudeNewSession": {
+    "sent": "只回复一个字：乙",
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      },
+      {
+        "at": 2,
+        "chip": "就绪",
+        "waiting": "正在思考…",
+        "stop": true
+      },
+      {
+        "at": 1901,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 1901,
+    "firstText": "乙",
+    "doneMs": 2417,
+    "timedOut": false,
+    "newAnswers": 1,
+    "newUsers": 1,
+    "answers": [
+      {
+        "backend": "Claude",
+        "model": "group/smart-split[1m]",
+        "text": "乙"
+      }
+    ],
+    "degraded": null,
+    "sessions": [
+      "只回复一个字：乙 ✎ ×",
+      "只回复一个字：好 ✎ ×"
+    ]
+  },
+  "u3PiAfterClaude": {
+    "sent": "只回复一个字：甲",
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      },
+      {
+        "at": 3,
+        "chip": "就绪",
+        "waiting": "正在思考…",
+        "stop": true
+      },
+      {
+        "at": 204,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": true
+      },
+      {
+        "at": 318,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 318,
+    "firstText": "甲",
+    "doneMs": 838,
+    "timedOut": false,
+    "newAnswers": 1,
+    "newUsers": 1,
+    "answers": [
+      {
+        "backend": "科研助手",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "text": "甲"
+      }
+    ],
+    "degraded": null,
+    "sessions": [
+      "只回复一个字：乙 ✎ ×",
+      "只回复一个字：好 ✎ ×"
+    ]
+  },
+  "u4SwitchSession": {
+    "pressed": [
+      "Claude"
+    ],
+    "chip": "就绪",
+    "sessions": [
+      "只回复一个字：乙 ✎ ×",
+      "只回复一个字：好 ✎ ×"
+    ],
+    "messages": [
+      {
+        "role": "chat-message-user",
+        "backend": null
+      },
+      {
+        "role": "chat-message-assistant",
+        "backend": null,
+        "text": "好"
+      },
+      {
+        "role": "chat-message-user",
+        "backend": null
+      },
+      {
+        "role": "chat-message-assistant",
+        "backend": null,
+        "text": "好"
+      },
+      {
+        "role": "chat-message-user",
+        "backend": null
+      },
+      {
+        "role": "chat-message-assistant",
+        "backend": null,
+        "text": "好"
+      },
+      {
+        "role": "chat-message-user",
+        "backend": null
+      },
+      {
+        "role": "chat-message-assistant",
+        "backend": null,
+        "text": "好"
+      }
+    ]
+  },
+  "u5Direct": {
+    "sent": "请用一句话回答：1 加 1 等于几？",
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      },
+      {
+        "at": 3,
+        "chip": "就绪",
+        "waiting": "正在思考…",
+        "stop": true
+      },
+      {
+        "at": 192,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": true
+      },
+      {
+        "at": 451,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 451,
+    "firstText": "1 加 1 等于 2。",
+    "doneMs": 958,
+    "timedOut": false,
+    "newAnswers": 1,
+    "newUsers": 1,
+    "answers": [
+      {
+        "backend": "直连模型",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "text": "1 加 1 等于 2。"
+      }
+    ],
+    "degraded": null,
+    "sessions": [
+      "只回复一个字：好 ✎ ×",
+      "只回复一个字：乙 ✎ ×"
+    ]
+  },
+  "u6BackToClaude": {
+    "sent": "这个会话里我第一句让你回复什么字？只回复那个字。",
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      },
+      {
+        "at": 3,
+        "chip": "就绪",
+        "waiting": "正在思考…",
+        "stop": true
+      },
+      {
+        "at": 1791,
+        "chip": "就绪",
+        "waiting": null,
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 1791,
+    "firstText": "好",
+    "doneMs": 2314,
+    "timedOut": false,
+    "newAnswers": 1,
+    "newUsers": 1,
+    "answers": [
+      {
+        "backend": "Claude",
+        "model": "group/smart-split[1m]",
+        "text": "好"
+      }
+    ],
+    "degraded": null,
+    "sessions": [
+      "只回复一个字：好 ✎ ×",
+      "只回复一个字：乙 ✎ ×"
+    ]
+  },
+  "u7ClaudePathForm": {
+    "saveEnabledAfterTyping": true,
+    "unusable": {
+      "summary": "常驻进程就绪 · /Users/netboss/.local/bin/claude · 2.1.351 (Claude Code)",
+      "detail": "设置里的路径不可用（不是可执行文件）：/nope/claude",
+      "message": null,
+      "error": null
+    },
+    "cleared": {
+      "summary": "常驻进程就绪 · /Users/netboss/.local/bin/claude · 2.1.351 (Claude Code)",
+      "detail": null,
+      "input": ""
+    }
+  },
+  "u7Settings": {
+    "claudeSummary": "常驻进程就绪 · /Users/netboss/.local/bin/claude · 2.1.351 (Claude Code)",
+    "claudeFormButtons": [
+      "填入当前路径",
+      "重新探测",
+      "保存"
+    ],
+    "claudeInputPlaceholder": "留空 = 自动查找：~/.local/bin、Homebrew、/usr/local/bin、nvm、登录 shell",
+    "redetectKeptSummary": true,
+    "contextWindow": {
+      "placeholder": "留空 131072",
+      "hint": "模型能装下的 token 数。填准了，科研助手压缩对话的时机才对",
+      "invalidValue": "1023",
+      "invalidError": "上下文窗口要填 1024 以上的整数（token 数），留空用缺省",
+      "saveDisabledWhileInvalid": true
+    },
+    "maxOutput": {
+      "placeholder": "留空按默认",
+      "hint": "一次回答最多生成多少 token。留空时直连请求不带这个上限，科研助手按 8192"
+    },
+    "savedThroughUi": {
+      "contextWindow": 1048576,
+      "maxOutputTokens": 8192,
+      "readBack": [
+        {
+          "id": 1,
+          "contextWindow": 1048576,
+          "maxOutputTokens": 8192,
+          "isActive": true
+        }
+      ]
+    }
+  },
+  "u8Rename": {
+    "before": {
+      "value": "只回复一个字：好",
+      "focused": true
+    },
+    "after": {
+      "inputStillThere": false,
+      "sessions": [
+        "Claude 试问 ✎ ×",
+        "只回复一个字：乙 ✎ ×"
+      ]
+    },
+    "stored": [
+      [
+        1,
+        "Claude 试问",
+        "claude"
+      ],
+      [
+        2,
+        "只回复一个字：乙",
+        "auto"
+      ]
+    ]
+  },
+  "u8Delete": {
+    "confirmText": "将删除「只回复一个字：乙」及其全部对话历史，不可恢复。",
+    "cancelKeptSession": true,
+    "afterConfirm": {
+      "dialogStillOpen": false,
+      "sessions": [
+        "Claude 试问 ✎ ×"
+      ],
+      "messages": 12
+    },
+    "deletedSessionMessages": {
+      "type": "ok",
+      "value": []
+    }
+  }
+}

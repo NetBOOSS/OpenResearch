@@ -1,0 +1,223 @@
+{
+  "providersBefore": [
+    {
+      "apiKeyMasked": "",
+      "baseUrl": "http://127.0.0.1:18100/v1",
+      "contextWindow": null,
+      "id": 1,
+      "isActive": true,
+      "maxOutputTokens": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "name": "bridge",
+      "providerType": "splash"
+    }
+  ],
+  "sessionId": 2,
+  "defaults": {
+    "pi": {
+      "backend": "pi",
+      "ms": 239,
+      "content": "好",
+      "degraded": false,
+      "sidecarProvider": [
+        {
+          "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+          "providerType": "splash",
+          "contextWindow": 131072,
+          "maxTokens": null
+        }
+      ],
+      "http": [
+        {
+          "maxTokens": null,
+          "maxCompletionTokens": 8192,
+          "stream": true,
+          "messages": 2
+        }
+      ]
+    },
+    "direct": {
+      "backend": "direct",
+      "ms": 877,
+      "content": "1 加 1 等于 2。",
+      "degraded": false,
+      "sidecarProvider": [],
+      "http": [
+        {
+          "maxTokens": null,
+          "maxCompletionTokens": null,
+          "stream": true,
+          "messages": 4
+        }
+      ]
+    }
+  },
+  "saved": {
+    "apiKeyMasked": "",
+    "baseUrl": "http://127.0.0.1:18100/v1",
+    "contextWindow": 262144,
+    "id": 1,
+    "isActive": true,
+    "maxOutputTokens": 4096,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "name": "bridge",
+    "providerType": "splash"
+  },
+  "set": {
+    "pi": {
+      "backend": "pi",
+      "ms": 249,
+      "content": "好",
+      "degraded": false,
+      "sidecarProvider": [
+        {
+          "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+          "providerType": "splash",
+          "contextWindow": 262144,
+          "maxTokens": 4096
+        }
+      ],
+      "http": [
+        {
+          "maxTokens": null,
+          "maxCompletionTokens": 4096,
+          "stream": true,
+          "messages": 6
+        }
+      ]
+    },
+    "direct": {
+      "backend": "direct",
+      "ms": 246,
+      "content": "2 加 3 等于 5。",
+      "degraded": false,
+      "sidecarProvider": [],
+      "http": [
+        {
+          "maxTokens": 4096,
+          "maxCompletionTokens": null,
+          "stream": true,
+          "messages": 8
+        }
+      ]
+    }
+  },
+  "rejected": {
+    "windowTooSmall": "上下文窗口要填 1024 以上的整数（token 数），留空用缺省",
+    "outputZero": "最大输出要填正整数（token 数），留空用缺省",
+    "outputNegative": "最大输出要填正整数（token 数），留空用缺省"
+  },
+  "afterRejections": [
+    {
+      "apiKeyMasked": "",
+      "baseUrl": "http://127.0.0.1:18100/v1",
+      "contextWindow": 262144,
+      "id": 1,
+      "isActive": true,
+      "maxOutputTokens": 4096,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "name": "bridge",
+      "providerType": "splash"
+    }
+  ],
+  "cleared": {
+    "apiKeyMasked": "",
+    "baseUrl": "http://127.0.0.1:18100/v1",
+    "contextWindow": null,
+    "id": 1,
+    "isActive": true,
+    "maxOutputTokens": null,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "name": "bridge",
+    "providerType": "splash"
+  },
+  "clearedTurns": {
+    "pi": {
+      "backend": "pi",
+      "ms": 156,
+      "content": "好",
+      "degraded": false,
+      "sidecarProvider": [
+        {
+          "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+          "providerType": "splash",
+          "contextWindow": 131072,
+          "maxTokens": null
+        }
+      ],
+      "http": [
+        {
+          "maxTokens": null,
+          "maxCompletionTokens": 8192,
+          "stream": true,
+          "messages": 10
+        }
+      ]
+    },
+    "direct": {
+      "backend": "direct",
+      "ms": 255,
+      "content": "3 加 4 等于 7。",
+      "degraded": false,
+      "sidecarProvider": [],
+      "http": [
+        {
+          "maxTokens": null,
+          "maxCompletionTokens": null,
+          "stream": true,
+          "messages": 12
+        }
+      ]
+    }
+  },
+  "history": [
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "请用一句话回答：1 加 1 等于几？"
+    ],
+    [
+      "assistant",
+      "1 加 1 等于 2。"
+    ],
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "请用一句话回答：2 加 3 等于几？"
+    ],
+    [
+      "assistant",
+      "2 加 3 等于 5。"
+    ],
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "请用一句话回答：3 加 4 等于几？"
+    ],
+    [
+      "assistant",
+      "3 加 4 等于 7。"
+    ]
+  ]
+}

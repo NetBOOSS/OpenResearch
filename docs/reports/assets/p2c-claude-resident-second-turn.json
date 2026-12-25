@@ -1,0 +1,65 @@
+{
+  "session": [
+    1,
+    "fe46ad1f-4f0d-4e6f-b10a-1635c304656b"
+  ],
+  "second": {
+    "ok": true,
+    "ms": 1972,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "好",
+      "agentSessionId": "fe46ad1f-4f0d-4e6f-b10a-1635c304656b",
+      "error": null,
+      "usage": {
+        "input": 77,
+        "output": 9
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 10,
+      "statuses": [
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "claude",
+        "model": "group/smart-split[1m]",
+        "sessionRef": "1",
+        "type": "started"
+      },
+      "models": [],
+      "textChars": 1,
+      "firstTextMs": 1926,
+      "terminal": "done"
+    },
+    "pidBefore": 93347,
+    "pidAfter": 93347
+  },
+  "sameProcess": true,
+  "history": [
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "我上一句让你回复什么字？只回复那个字。"
+    ],
+    [
+      "assistant",
+      "好"
+    ]
+  ]
+}

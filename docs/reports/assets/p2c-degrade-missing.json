@@ -1,0 +1,117 @@
+{
+  "claude": {
+    "detail": "没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。",
+    "path": "",
+    "pid": null,
+    "source": "",
+    "state": "missing",
+    "version": null
+  },
+  "turn": {
+    "ok": true,
+    "ms": 727,
+    "outcome": {
+      "stop": "stop",
+      "backend": "direct",
+      "degraded": true,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "content": "2 加 3 等于 5。",
+      "agentSessionId": null,
+      "error": null,
+      "usage": null
+    },
+    "error": null,
+    "timeline": {
+      "events": 91,
+      "statuses": [
+        [
+          "degraded",
+          "Claude 没能回答（未检测到 Claude CLI：没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。），这一轮改用直连模型。"
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "direct",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "1",
+        "type": "started"
+      },
+      "models": [],
+      "textChars": 11,
+      "firstTextMs": 684,
+      "terminal": "done"
+    },
+    "pidBefore": null,
+    "pidAfter": null
+  },
+  "history": [
+    [
+      "user",
+      "请用一句话回答：2 加 3 等于几？"
+    ],
+    [
+      "assistant",
+      "2 加 3 等于 5。"
+    ]
+  ],
+  "pi": {
+    "ok": true,
+    "ms": 693,
+    "outcome": {
+      "stop": "stop",
+      "backend": "pi",
+      "degraded": false,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "content": "好",
+      "agentSessionId": null,
+      "error": null,
+      "usage": {
+        "input": 29,
+        "output": 57
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 62,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ],
+        [
+          "answering",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [
+        "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+      ],
+      "textChars": 1,
+      "firstTextMs": 670,
+      "terminal": "done"
+    },
+    "pidBefore": null,
+    "pidAfter": null
+  },
+  "piHistory": [
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ]
+  ]
+}

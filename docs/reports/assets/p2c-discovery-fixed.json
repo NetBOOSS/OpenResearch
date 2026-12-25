@@ -1,0 +1,19 @@
+{
+  "claude": {
+    "detail": null,
+    "path": "/Users/netboss/.local/bin/claude",
+    "pid": null,
+    "source": "fixed",
+    "state": "stopped",
+    "version": "2.1.351 (Claude Code)"
+  },
+  "bridgeEnvKeys": [
+    "HOME",
+    "LOGNAME",
+    "PAPER_READER_SIDECAR",
+    "PATH",
+    "SHELL",
+    "TMPDIR",
+    "USER"
+  ]
+}

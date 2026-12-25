@@ -1,0 +1,110 @@
+{
+  "session": 1,
+  "direct": {
+    "ok": true,
+    "ms": 683,
+    "outcome": {
+      "stop": "stop",
+      "backend": "direct",
+      "degraded": false,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "content": "1 加 1 等于 2。",
+      "agentSessionId": null,
+      "error": null,
+      "usage": null
+    },
+    "error": null,
+    "timeline": {
+      "events": 86,
+      "statuses": [],
+      "started": {
+        "at": 23,
+        "backend": "direct",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "1",
+        "type": "started"
+      },
+      "models": [],
+      "textChars": 11,
+      "firstTextMs": 661,
+      "terminal": "done"
+    },
+    "pidBefore": 93347,
+    "pidAfter": 93347
+  },
+  "claudeSessionIdKept": "fe46ad1f-4f0d-4e6f-b10a-1635c304656b",
+  "backToClaude": {
+    "ok": true,
+    "ms": 1660,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "好",
+      "agentSessionId": "fe46ad1f-4f0d-4e6f-b10a-1635c304656b",
+      "error": null,
+      "usage": {
+        "input": 30,
+        "output": 3
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 4,
+      "statuses": [
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 18,
+        "backend": "claude",
+        "model": "group/smart-split[1m]",
+        "sessionRef": "1",
+        "type": "started"
+      },
+      "models": [],
+      "textChars": 1,
+      "firstTextMs": 1644,
+      "terminal": "done"
+    },
+    "pidBefore": 93347,
+    "pidAfter": 93347
+  },
+  "history": [
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "我上一句让你回复什么字？只回复那个字。"
+    ],
+    [
+      "assistant",
+      "好"
+    ],
+    [
+      "user",
+      "请用一句话回答：1 加 1 等于几？"
+    ],
+    [
+      "assistant",
+      "1 加 1 等于 2。"
+    ],
+    [
+      "user",
+      "只回复一个字：好"
+    ],
+    [
+      "assistant",
+      "好"
+    ]
+  ]
+}

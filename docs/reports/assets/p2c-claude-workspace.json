@@ -1,0 +1,29 @@
+{
+  "workspaces": {
+    "db-final-c5": [],
+    "db-final-c5-shell": [],
+    "db-final-ui": []
+  },
+  "stderr": {
+    "db-final-c5": {
+      "lines": 4,
+      "unrecognizedModel": 4,
+      "otherLines": []
+    },
+    "db-final-c5-shell": {
+      "lines": 1,
+      "unrecognizedModel": 1,
+      "otherLines": []
+    },
+    "db-final-ui": {
+      "lines": 3,
+      "unrecognizedModel": 3,
+      "otherLines": []
+    }
+  },
+  "promptFileOutsideWorkspace": {
+    "db-final-c5": true,
+    "db-final-c5-shell": true,
+    "db-final-ui": true
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "what": "C5 第一次提交门禁挂住（取消用例等不到「出字」通知）：留下的夹具、修之前的复现尝试、修之后的回归",
+  "logs": "flake-a.log / flake-b.log / flake-wrap/ / flake-full/（/tmp/pr_smoke/p2c，不入库）",
+  "leftoverFixtures": [
+    {
+      "fixture": ".tmpi5f0D9",
+      "stubWrittenAt": "2026-12-26 05:00:10",
+      "systemPromptFile": true,
+      "workspaceDir": true,
+      "stubLogLines": 0
+    },
+    {
+      "fixture": ".tmpe5rdzj",
+      "stubWrittenAt": "2026-12-26 05:14:13",
+      "systemPromptFile": true,
+      "workspaceDir": true,
+      "stubLogLines": 0
+    }
+  ],
+  "beforeFix": {
+    "moduleRerun": {
+      "tests": 10,
+      "passed": [
+        "agent::claude::tests::clean_env_carries_only_the_launchd_keys",
+        "agent::claude::tests::an_unusable_manual_path_falls_through_and_says_so",
+        "agent::claude::tests::discover_follows_the_documented_order",
+        "agent::claude::tests::a_cli_that_never_inits_or_is_missing_fails_with_a_reason",
+        "agent::claude::tests::a_turn_streams_deltas_and_reports_the_result",
+        "agent::claude::tests::the_login_shell_probe_takes_the_first_line_of_output",
+        "agent::claude::tests::the_resident_process_is_reused_and_resumed_per_session",
+        "agent::claude::tests::status_shows_the_effective_path_and_eventually_the_version"
+      ],
+      "failed": [
+        "agent::claude::tests::death_stall_and_error_each_end_the_turn_once"
+      ],
+      "hung": [
+        {
+          "test": "agent::claude::tests::cancel_kills_the_process_and_keeps_what_was_streamed",
+          "notice": "has been running for over 60 seconds"
+        }
+      ],
+      "timedOutAfterSeconds": 90
+    },
+    "singleTestRerun": {
+      "tests": 1,
+      "passed": [
+        "agent::claude::tests::death_stall_and_error_each_end_the_turn_once"
+      ],
+      "failed": [],
+      "hung": [],
+      "timedOutAfterSeconds": null
+    },
+    "moduleLoop": {
+      "runs": 20,
+      "allFinished": true,
+      "passedEach": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "failedEach": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "filteredOutEach": [
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250,
+        250
+      ]
+    }
+  },
+  "afterFix": {
+    "fullSuiteLoop": {
+      "runs": 10,
+      "allFinished": true,
+      "passedEach": [
+        261,
+        261,
+        261,
+        261,
+        261,
+        261,
+        261,
+        261,
+        261,
+        261
+      ],
+      "failedEach": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "filteredOutEach": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

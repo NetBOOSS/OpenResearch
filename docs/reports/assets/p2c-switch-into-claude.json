@@ -1,0 +1,223 @@
+{
+  "session": 2,
+  "piTurn": {
+    "ok": true,
+    "ms": 1039,
+    "outcome": {
+      "stop": "stop",
+      "backend": "pi",
+      "degraded": false,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "content": "甲",
+      "agentSessionId": null,
+      "error": null,
+      "usage": {
+        "input": 29,
+        "output": 120
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 125,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ],
+        [
+          "answering",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [
+        "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+      ],
+      "textChars": 1,
+      "firstTextMs": 1024,
+      "terminal": "done"
+    },
+    "pidBefore": 93347,
+    "pidAfter": 93347
+  },
+  "claudeTurn": {
+    "ok": true,
+    "ms": 1180,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "甲",
+      "agentSessionId": "7f71f62a-1e22-4167-80d5-2d0cd53e30f4",
+      "error": null,
+      "usage": {
+        "input": 4597,
+        "output": 3
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 6,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "claude",
+        "model": "",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [
+        "group/smart-split[1m]"
+      ],
+      "textChars": 1,
+      "firstTextMs": 1140,
+      "terminal": "done"
+    },
+    "pidBefore": 93347,
+    "pidAfter": 93464
+  },
+  "backToPi": {
+    "ok": true,
+    "ms": 814,
+    "outcome": {
+      "stop": "stop",
+      "backend": "pi",
+      "degraded": false,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "content": "乙",
+      "agentSessionId": null,
+      "error": null,
+      "usage": {
+        "input": 12,
+        "output": 113
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 118,
+      "statuses": [
+        [
+          "starting",
+          null
+        ],
+        [
+          "ready",
+          null
+        ],
+        [
+          "answering",
+          null
+        ]
+      ],
+      "started": {
+        "at": 23,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [
+        "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+      ],
+      "textChars": 1,
+      "firstTextMs": 814,
+      "terminal": "done"
+    },
+    "pidBefore": 93464,
+    "pidAfter": 93464
+  },
+  "claudeAgain": {
+    "ok": true,
+    "ms": 2224,
+    "outcome": {
+      "stop": "stop",
+      "backend": "claude",
+      "degraded": false,
+      "model": "group/smart-split[1m]",
+      "content": "甲",
+      "agentSessionId": "7f71f62a-1e22-4167-80d5-2d0cd53e30f4",
+      "error": null,
+      "usage": {
+        "input": 71,
+        "output": 70
+      }
+    },
+    "error": null,
+    "timeline": {
+      "events": 70,
+      "statuses": [
+        [
+          "ready",
+          null
+        ]
+      ],
+      "started": {
+        "at": 20,
+        "backend": "claude",
+        "model": "group/smart-split[1m]",
+        "sessionRef": "2",
+        "type": "started"
+      },
+      "models": [],
+      "textChars": 1,
+      "firstTextMs": 2180,
+      "terminal": "done"
+    },
+    "pidBefore": 93464,
+    "pidAfter": 93464
+  },
+  "history": [
+    [
+      "user",
+      "只回复一个字：甲"
+    ],
+    [
+      "assistant",
+      "甲"
+    ],
+    [
+      "user",
+      "这个会话里我第一句让你回复什么字？只回复那个字。"
+    ],
+    [
+      "assistant",
+      "甲"
+    ],
+    [
+      "user",
+      "只回复一个字：乙"
+    ],
+    [
+      "assistant",
+      "乙"
+    ],
+    [
+      "user",
+      "我最近一次让你回复什么字？只回复那个字。"
+    ],
+    [
+      "assistant",
+      "甲"
+    ]
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "sessions": {
+    "paper1": [
+      [
+        1,
+        "paper",
+        1,
+        "历史会话",
+        "auto"
+      ]
+    ],
+    "paper2": [
+      [
+        2,
+        "paper",
+        2,
+        "历史会话",
+        "auto"
+      ]
+    ],
+    "workspaceOnly": []
+  },
+  "messages": {
+    "1": [
+      [
+        1,
+        1,
+        1,
+        "user",
+        "问题一",
+        ""
+      ],
+      [
+        2,
+        1,
+        1,
+        "assistant",
+        "回答一",
+        "思考"
+      ]
+    ],
+    "2": [
+      [
+        3,
+        2,
+        2,
+        "user",
+        "问题二",
+        ""
+      ]
+    ]
+  },
+  "state": {
+    "1": {
+      "baselineMessageCount": 2,
+      "baselineTokens": 3000,
+      "coveredCount": 2,
+      "summary": "已有摘要"
+    },
+    "2": {
+      "baselineMessageCount": 0,
+      "baselineTokens": 0,
+      "coveredCount": 0,
+      "summary": null
+    }
+  }
+}

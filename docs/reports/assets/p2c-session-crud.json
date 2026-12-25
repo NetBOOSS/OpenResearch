@@ -1,0 +1,102 @@
+{
+  "initial": [],
+  "created": [
+    [
+      1,
+      "paper",
+      1,
+      "新会话",
+      "auto"
+    ],
+    [
+      2,
+      "paper",
+      1,
+      "新会话",
+      "direct"
+    ],
+    [
+      3,
+      "workspace",
+      null,
+      "新会话",
+      "auto"
+    ]
+  ],
+  "paperWithoutPaper": {
+    "ok": false,
+    "error": "文献会话必须绑定一篇文献",
+    "events": [],
+    "ms": 1
+  },
+  "workspaceWithPaper": {
+    "ok": false,
+    "error": "工作台会话不绑定文献",
+    "events": [],
+    "ms": 1
+  },
+  "badKind": {
+    "ok": false,
+    "error": "未知的会话类型：diary",
+    "events": [],
+    "ms": 0
+  },
+  "renamed": null,
+  "renameEmpty": {
+    "ok": false,
+    "error": "会话名称不能为空",
+    "events": [],
+    "ms": 1
+  },
+  "renameMissing": {
+    "ok": false,
+    "error": "会话不存在：id=9999",
+    "events": [],
+    "ms": 0
+  },
+  "backendOk": {
+    "ok": true,
+    "value": null,
+    "events": [],
+    "ms": 1
+  },
+  "backendBad": {
+    "ok": false,
+    "error": "未知的回答方式：gpt",
+    "events": [],
+    "ms": 0
+  },
+  "forPaper": [
+    [
+      3,
+      "新会话",
+      "auto",
+      "workspace"
+    ],
+    [
+      2,
+      "新会话",
+      "direct",
+      "paper"
+    ],
+    [
+      1,
+      "方法对比",
+      "auto",
+      "paper"
+    ]
+  ],
+  "forOtherPaper": [
+    3
+  ],
+  "workspaceOnly": [
+    3
+  ],
+  "messagesEmpty": [],
+  "messagesMissingSession": {
+    "ok": true,
+    "value": [],
+    "events": [],
+    "ms": 1
+  }
+}

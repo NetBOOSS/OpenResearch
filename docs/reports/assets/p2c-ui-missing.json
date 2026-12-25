@@ -1,0 +1,104 @@
+{
+  "u9MissingCli": {
+    "scope": "本篇文献 + 工作台",
+    "sessions": [
+      "没有 CLI 时的会话 ✎ ×"
+    ],
+    "backends": [
+      {
+        "text": "科研助手",
+        "pressed": "false",
+        "disabled": false,
+        "title": "内置的科研助手：带着完整的对话历史回答；它没能回答的那一轮自动改走直连模型"
+      },
+      {
+        "text": "Claude",
+        "pressed": "true",
+        "disabled": true,
+        "title": "未检测到 Claude CLI：在模型服务设置里填写路径，或点「重新探测」"
+      },
+      {
+        "text": "直连模型",
+        "pressed": "false",
+        "disabled": false,
+        "title": "直接调用模型服务（一期的做法）：只带最近 12 条历史"
+      }
+    ],
+    "chip": "未检测到"
+  },
+  "u9DegradeInUi": {
+    "timeline": [
+      {
+        "at": 0,
+        "chip": "未检测到",
+        "waiting": null,
+        "notice": null,
+        "stop": false
+      },
+      {
+        "at": 3,
+        "chip": "未检测到",
+        "waiting": "正在思考…",
+        "notice": null,
+        "stop": true
+      },
+      {
+        "at": 27,
+        "chip": "未检测到",
+        "waiting": "正在思考…",
+        "notice": "Claude 没能回答（未检测到 Claude CLI：没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。），这一轮改用直连模型。",
+        "stop": true
+      },
+      {
+        "at": 151,
+        "chip": "未检测到",
+        "waiting": null,
+        "notice": "Claude 没能回答（未检测到 Claude CLI：没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。），这一轮改用直连模型。",
+        "stop": true
+      },
+      {
+        "at": 914,
+        "chip": "未检测到",
+        "waiting": null,
+        "notice": "Claude 没能回答（未检测到 Claude CLI：没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。），这一轮改用直连模型。",
+        "stop": false
+      }
+    ],
+    "firstAnswerMs": 914,
+    "doneMs": 1420,
+    "answers": [
+      {
+        "backend": "直连模型（降级）",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "text": "2 加 3 等于 5。"
+      }
+    ],
+    "notice": "Claude 没能回答（未检测到 Claude CLI：没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。），这一轮改用直连模型。",
+    "chip": "未检测到",
+    "claudeDisabled": true
+  },
+  "u9SettingsMissing": {
+    "summary": "未检测到",
+    "formVisible": false,
+    "expanded": {
+      "state": "未检测到",
+      "detail": "没找到 claude 命令。可以安装 Claude Code，或在设置里填写 claude 可执行文件的路径。",
+      "pathShown": false,
+      "inputPlaceholder": "留空 = 自动查找：~/.local/bin、Homebrew、/usr/local/bin、nvm、登录 shell",
+      "buttons": [
+        {
+          "text": "填入当前路径",
+          "disabled": true
+        },
+        {
+          "text": "重新探测",
+          "disabled": false
+        },
+        {
+          "text": "保存",
+          "disabled": true
+        }
+      ]
+    }
+  }
+}
