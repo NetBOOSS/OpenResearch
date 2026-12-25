@@ -1,0 +1,70 @@
+{
+  "context": {
+    "PATH": {
+      "discoveryDirs": [
+        "/usr/bin",
+        "/bin",
+        "/usr/sbin",
+        "/sbin"
+      ],
+      "entryCount": 4
+    },
+    "argv0": "/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/p2a-tauri-mini",
+    "cwd": "/Users/netboss/project/paper_reader/scripts/spike-pi",
+    "envKeys": [
+      "HOME",
+      "USER",
+      "PATH",
+      "__CF_USER_TEXT_ENCODING"
+    ],
+    "exe": "/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/p2a-tauri-mini"
+  },
+  "discovery": {
+    "claude": {
+      "fixedDirs": [
+        "/Users/netboss/.local/bin/claude"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v claude'",
+        "result": "/Users/netboss/.local/bin/claude"
+      },
+      "path": null
+    },
+    "node": {
+      "fixedDirs": [
+        "/Users/netboss/.nvm/versions/node/v26.13.0/bin/node"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v node'",
+        "result": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/node"
+      },
+      "path": null
+    },
+    "pi": {
+      "fixedDirs": [
+        "/Users/netboss/.nvm/versions/node/v26.13.0/bin/pi"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v pi'",
+        "result": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/pi"
+      },
+      "path": null
+    }
+  },
+  "finishedAt": "1798206758558",
+  "sidecar": {
+    "ask": {
+      "exit": 0,
+      "ms": 777,
+      "stderrHead": "",
+      "stdout": "{\"ok\":true,\"ms\":725,\"chars\":91,\"text\":\"知识蒸馏是一种模型压缩技术：通过让小模型（学生）模仿大模型（教师）输出的软概率分布（或中间层特征），将其学到的\\\"暗知识\\\"迁移过来，从而在参数量大幅减少的情况下获得更接近大模型的性能。\"}"
+    },
+    "path": "/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/paper-reader-agent",
+    "selftest": {
+      "exit": 0,
+      "ms": 32,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"mode\":\"--selftest\",\"versions\":{\"node\":\"v26.13.0\",\"pi-agent-core\":\"bundled\",\"pi-ai\":\"bundled\"}}"
+    }
+  }
+}

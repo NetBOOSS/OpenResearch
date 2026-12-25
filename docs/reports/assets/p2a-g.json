@@ -1,0 +1,122 @@
+{
+  "claudeVersion": "2.1.351 (Claude Code)",
+  "workspace": "/tmp/pr_smoke/p2a/agent-workspace",
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--include-partial-messages",
+    "--strict-mcp-config",
+    "--tools",
+    "",
+    "--permission-mode",
+    "dontAsk",
+    "--permission-prompts",
+    "none"
+  ],
+  "envModes": {
+    "clean": {
+      "keyCount": 6,
+      "keys": [
+        "HOME",
+        "LOGNAME",
+        "PATH",
+        "SHELL",
+        "TMPDIR",
+        "USER"
+      ],
+      "claudeRelatedKeys": []
+    },
+    "inherited": {
+      "keyCount": 112,
+      "claudeRelatedKeys": [
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL",
+        "ANTHROPIC_SMALL_FAST_MODEL",
+        "CLAUDECODE",
+        "CLAUDE_CODE_AUTO_MODE_SERVER",
+        "CLAUDE_CODE_CHILD_NOTES_DIR",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_EFFORT_LEVEL",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_FORCE_TERMINAL_IMAGES",
+        "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_MODEL_CAPABILITIES",
+        "CLAUDE_CODE_PLUGIN_DIRS",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+        "CLAUDE_EFFORT",
+        "CLAUDE_PID"
+      ]
+    }
+  },
+  "runs": {
+    "clean": {
+      "exit": 0,
+      "totalMs": 2955,
+      "eventTypes": {
+        "system/hook_started": 5,
+        "system/hook_response": 5,
+        "system/init": 1,
+        "system/status": 1,
+        "stream_event": 6,
+        "assistant": 1,
+        "result/success": 1
+      },
+      "init": {
+        "eventType": "system/init",
+        "model": "group/smart-split[1m]",
+        "tools": [],
+        "mcpServers": [],
+        "permissionMode": "dontAsk"
+      },
+      "sessionId": "62c09e11-df98-4f96-aee0-cd590b2b90f9",
+      "toolUseCount": 0,
+      "answerText": "2",
+      "resultUsage": {
+        "input_tokens": 4412,
+        "output_tokens": 3
+      },
+      "resultDurationMs": 2053,
+      "stderrHead": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}\n"
+    },
+    "inherited": {
+      "exit": 0,
+      "totalMs": 1971,
+      "eventTypes": {
+        "system/hook_started": 5,
+        "system/hook_response": 5,
+        "system/init": 1,
+        "system/status": 1,
+        "stream_event": 6,
+        "assistant": 1,
+        "result/success": 1
+      },
+      "init": {
+        "eventType": "system/init",
+        "model": "group/smart-split[1m]",
+        "tools": [],
+        "mcpServers": [],
+        "permissionMode": "dontAsk"
+      },
+      "sessionId": "ef23b1ea-7b50-4473-930a-123ef373a556",
+      "toolUseCount": 0,
+      "answerText": "2",
+      "resultUsage": {
+        "input_tokens": 4413,
+        "output_tokens": 3
+      },
+      "resultDurationMs": 1108,
+      "stderrHead": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}\n"
+    }
+  },
+  "finishedAt": "2026-12-25T13:19:14.756Z"
+}

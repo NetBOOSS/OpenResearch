@@ -1,0 +1,192 @@
+{
+  "context": {
+    "PATH": {
+      "discoveryDirs": [
+        "~/.local/bin",
+        "~/.nvm/versions/node/v26.13.0/bin",
+        "~/.local/bin",
+        "~/.local/bin",
+        "~/.nvm/versions/node/v26.13.0/bin",
+        "~/.local/bin",
+        "~/.local/bin",
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/bin",
+        "/usr/sbin",
+        "/sbin",
+        "/opt/homebrew/bin",
+        "~/.local/bin",
+        "~/.nvm/versions/node/v26.13.0/bin",
+        "/opt/homebrew/sbin"
+      ],
+      "entryCount": 55
+    },
+    "argv0": "/private/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/p2a-tauri-mini",
+    "cwd": "/",
+    "envKeys": [
+      "OSLogRateLimit",
+      "POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD",
+      "ORCA_RUNTIME_SOURCE_PROFILE_PATH",
+      "CLAUDE_CODE_SESSION_ATTENDED",
+      "PWD",
+      "ORCA_CLAUDE_PROFILE_POINTER",
+      "ORCA_AGENT_HOOK_TRANSPORT",
+      "ORCA_AGENT_HOOK_TOKEN",
+      "ORCA_AGENT_HOOK_PORT",
+      "ANTHROPIC_BASE_URL",
+      "ORCA_PANE_KEY",
+      "ORCA_APP_VERSION",
+      "GRADLE_USER_HOME",
+      "CLAUDE_CODE_MESSAGING_TOKEN",
+      "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+      "HOMEBREW_PREFIX",
+      "INFOPATH",
+      "MANPATH",
+      "ANTHROPIC_DEFAULT_OPUS_MODEL",
+      "MallocNanoZone",
+      "ORCA_TERMINAL_HANDLE",
+      "ORCA_RUNTIME_SOURCE_ID",
+      "ANTHROPIC_SMALL_FAST_MODEL",
+      "USER",
+      "NVM_DIR",
+      "CLAUDE_PID",
+      "CLAUDE_CODE_MODEL_CAPABILITIES",
+      "CLAUDECODE",
+      "ORCA_IMAGE_PROTOCOL",
+      "HOMEBREW_API_DOMAIN",
+      "ORCA_TAB_ID",
+      "ORCA_WORKTREE_ID",
+      "__CFBundleIdentifier",
+      "ORCA_USER_DATA_PATH",
+      "COREPACK_ENABLE_AUTO_PIN",
+      "COMMAND_MODE",
+      "LS_COLORS",
+      "LANG",
+      "JCODE_RUNTIME_DIR",
+      "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+      "LOGNAME",
+      "FORCE_HYPERLINK",
+      "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+      "CLAUDE_CODE_AUTO_MODE_SERVER",
+      "CLAUDE_CODE_PLUGIN_DIRS",
+      "PYENV_SHELL",
+      "ORCA_AGENT_HOOK_ENDPOINT",
+      "ORCA_CLI_BIN_DIR",
+      "ORCA_PROVIDER_HOST",
+      "ORCA_CLAUDE_HOOK_PLUGIN_DIR",
+      "PATH",
+      "ORCA_CODEX_ISOLATE",
+      "CLAUDE_CODE_ENTRYPOINT",
+      "CLAUDE_CODE_SESSION_ID",
+      "ORCA_OMP_FRESH_CONFIG",
+      "TERM",
+      "CLAUDE_CODE_MESSAGING_SOCKET",
+      "PAGER",
+      "SHLVL",
+      "ANDROID_SDK_ROOT",
+      "TERM_PROGRAM_VERSION",
+      "CLAUDE_EFFORT",
+      "CLAUDE_CODE_CHILD_SESSION",
+      "ZSH",
+      "PUB_CACHE",
+      "PUB_HOSTED_URL",
+      "NVM_CD_FLAGS",
+      "SSH_AUTH_SOCK",
+      "NoDefaultCurrentDirectoryInExePath",
+      "HOMEBREW_REPOSITORY",
+      "CLAUDE_CODE_CHILD_NOTES_DIR",
+      "FLUTTER_STORAGE_BASE_URL",
+      "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+      "HOMEBREW_CELLAR",
+      "ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR",
+      "GIT_EDITOR",
+      "ORCA_AGENT_HOOK_ENV",
+      "ORCA_AGENT_HOOK_OPENCODE_TUI",
+      "HOME",
+      "LESS",
+      "HISTFILE",
+      "OLDPWD",
+      "COLORTERM",
+      "ORCA_AGENT_HOOK_VERSION",
+      "ORCA_WSL_HOSTS_GATE_STATE",
+      "_",
+      "ORCA_WORKSPACE_ID",
+      "CLAUDE_CODE_EXECPATH",
+      "FPATH",
+      "PYENV_ROOT",
+      "CLAUDE_CODE_FORCE_TERMINAL_IMAGES",
+      "SHELL",
+      "ORCA_RUNTIME_SOURCE_INCARNATION",
+      "CLAUDE_CODE_EFFORT_LEVEL",
+      "HOMEBREW_BOTTLE_DOMAIN",
+      "ORCA_OMP_STATUS_EXTENSION",
+      "ENABLE_TOOL_SEARCH",
+      "ANTHROPIC_AUTH_TOKEN",
+      "JAVA_HOME",
+      "TERM_PROGRAM",
+      "__CF_USER_TEXT_ENCODING",
+      "NVM_INC",
+      "LSCOLORS",
+      "AI_AGENT",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL",
+      "TMPDIR",
+      "ORCA_CLAUDE_CONFIG_DIR",
+      "ANDROID_HOME",
+      "NVM_BIN",
+      "ORCA_AGENT_PANE",
+      "XPC_SERVICE_NAME",
+      "XPC_FLAGS"
+    ],
+    "exe": "/private/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/p2a-tauri-mini"
+  },
+  "discovery": {
+    "claude": {
+      "fixedDirs": [
+        "/Users/netboss/.local/bin/claude"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v claude'",
+        "result": "/Users/netboss/.local/bin/claude"
+      },
+      "path": "/Users/netboss/.local/bin/claude"
+    },
+    "node": {
+      "fixedDirs": [
+        "/Users/netboss/.nvm/versions/node/v26.13.0/bin/node"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v node'",
+        "result": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/node"
+      },
+      "path": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/node"
+    },
+    "pi": {
+      "fixedDirs": [
+        "/Users/netboss/.nvm/versions/node/v26.13.0/bin/pi"
+      ],
+      "loginShell": {
+        "command": "zsh -l -i -c 'command -v pi'",
+        "result": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/pi"
+      },
+      "path": "/Users/netboss/.nvm/versions/node/v26.13.0/bin/pi"
+    }
+  },
+  "finishedAt": "1798206755735",
+  "sidecar": {
+    "ask": {
+      "exit": 0,
+      "ms": 821,
+      "stderrHead": "",
+      "stdout": "{\"ok\":true,\"ms\":769,\"chars\":66,\"text\":\"知识蒸馏是一种模型压缩技术：通过让小模型（学生）模仿大模型（教师）的输出分布或中间表征，在保持较小规模的同时获得接近教师模型的性能。\"}"
+    },
+    "path": "/private/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app/Contents/MacOS/paper-reader-agent",
+    "selftest": {
+      "exit": 0,
+      "ms": 47,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"mode\":\"--selftest\",\"versions\":{\"node\":\"v26.13.0\",\"pi-agent-core\":\"bundled\",\"pi-ai\":\"bundled\"}}"
+    }
+  }
+}

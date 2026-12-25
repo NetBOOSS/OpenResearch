@@ -1,0 +1,149 @@
+{
+  "provider": "splash-local",
+  "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+  "node": "v26.13.0",
+  "runs": [
+    {
+      "round": 1,
+      "prompt": "用一句话说明什么是梯度下降。",
+      "firstTokenMs": 85,
+      "firstTextDeltaMs": 216,
+      "totalMs": 509,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "usage": {
+        "input": 43,
+        "output": 43,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 13,
+        "totalTokens": 86
+      },
+      "textChars": 47,
+      "summary": {
+        "total": 53,
+        "byType": {
+          "agent_start": 1,
+          "turn_start": 1,
+          "message_start": 2,
+          "message_end": 2,
+          "message_update": 45,
+          "turn_end": 1,
+          "agent_end": 1
+        },
+        "byInner": {
+          "thinking_start": 1,
+          "thinking_delta": 13,
+          "text_start": 1,
+          "text_delta": 28,
+          "thinking_end": 1,
+          "text_end": 1
+        },
+        "usage": {
+          "input": 43,
+          "output": 43,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 13,
+          "totalTokens": 86
+        },
+        "firstTokenMs": 85
+      }
+    },
+    {
+      "round": 2,
+      "prompt": "用一句话说明什么是反向传播。",
+      "firstTokenMs": 37,
+      "firstTextDeltaMs": 141,
+      "totalMs": 628,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "usage": {
+        "input": 11,
+        "output": 52,
+        "cacheRead": 32,
+        "cacheWrite": 0,
+        "reasoning": 12,
+        "totalTokens": 95
+      },
+      "textChars": 60,
+      "summary": {
+        "total": 62,
+        "byType": {
+          "agent_start": 1,
+          "turn_start": 1,
+          "message_start": 2,
+          "message_end": 2,
+          "message_update": 54,
+          "turn_end": 1,
+          "agent_end": 1
+        },
+        "byInner": {
+          "thinking_start": 1,
+          "thinking_delta": 12,
+          "text_start": 1,
+          "text_delta": 38,
+          "thinking_end": 1,
+          "text_end": 1
+        },
+        "usage": {
+          "input": 11,
+          "output": 52,
+          "cacheRead": 32,
+          "cacheWrite": 0,
+          "reasoning": 12,
+          "totalTokens": 95
+        },
+        "firstTokenMs": 37
+      }
+    },
+    {
+      "round": 3,
+      "prompt": "用一句话说明什么是注意力机制。",
+      "firstTokenMs": 33,
+      "firstTextDeltaMs": 202,
+      "totalMs": 921,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "usage": {
+        "input": 11,
+        "output": 75,
+        "cacheRead": 32,
+        "cacheWrite": 0,
+        "reasoning": 19,
+        "totalTokens": 118
+      },
+      "textChars": 98,
+      "summary": {
+        "total": 85,
+        "byType": {
+          "agent_start": 1,
+          "turn_start": 1,
+          "message_start": 2,
+          "message_end": 2,
+          "message_update": 77,
+          "turn_end": 1,
+          "agent_end": 1
+        },
+        "byInner": {
+          "thinking_start": 1,
+          "thinking_delta": 19,
+          "text_start": 1,
+          "text_delta": 54,
+          "thinking_end": 1,
+          "text_end": 1
+        },
+        "usage": {
+          "input": 11,
+          "output": 75,
+          "cacheRead": 32,
+          "cacheWrite": 0,
+          "reasoning": 19,
+          "totalTokens": 118
+        },
+        "firstTokenMs": 33
+      }
+    }
+  ],
+  "finishedAt": "2026-12-25T12:36:49.493Z"
+}

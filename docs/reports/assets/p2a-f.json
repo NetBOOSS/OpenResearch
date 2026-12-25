@@ -1,0 +1,50 @@
+{
+  "piVersion": "1.11.0",
+  "json": {
+    "exit": 0,
+    "totalMs": 748,
+    "lineCount": 72,
+    "eventTypes": {
+      "session": 1,
+      "agent_start": 1,
+      "turn_start": 1,
+      "message_start": 3,
+      "message_end": 3,
+      "message_update": 60,
+      "turn_end": 1,
+      "agent_end": 1,
+      "agent_settled": 1
+    },
+    "sampleEvents": {
+      "session": "{\"type\":\"session\",\"version\":3,\"id\":\"01a2ad3d-0eb9-74c1-8c8c-4f51f91f1f08\",\"timestamp\":\"2026-12-25T12:46:29.562Z\",\"cwd\":\"/Users/netboss/project/paper_reader/scripts/spike-pi\"}",
+      "agent_start": "{\"type\":\"agent_start\"}",
+      "turn_start": "{\"type\":\"turn_start\"}",
+      "message_start": "{\"type\":\"message_start\",\"message\":{\"role\":\"system\",\"content\":\"\",\"sections\":{\"preamble\":\"You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\",\"tools\":\"<tools>\\n(none)\\n\\nAdditional tools may be available.\\n</tools>\",\"rules\":\"<rules>\\n- Be concise in your responses\\n- Show file paths clearly when working with files\\n</rules>\"",
+      "message_end": "{\"type\":\"message_end\",\"message\":{\"role\":\"system\",\"content\":\"\",\"sections\":{\"preamble\":\"You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\",\"tools\":\"<tools>\\n(none)\\n\\nAdditional tools may be available.\\n</tools>\",\"rules\":\"<rules>\\n- Be concise in your responses\\n- Show file paths clearly when working with files\\n</rules>\",\"",
+      "message_update": "{\"type\":\"message_update\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"assistantMessageEvent\":{\"type\":\"thinking_start\",\"contentIndex\":0}}",
+      "turn_end": "{\"type\":\"turn_end\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"The user asks in Chinese: \\\"用一句话说明什么是梯度下降。\\\" — Explain gradient descent in one sentence. Just answer concisely, in Chinese.\",\"thinkingSignature\":\"reasoning_content\"},{\"type\":\"text\",\"text\":\"梯度下降是一种通过反复沿损失函数梯度（负方向）更新参数来寻找函数最小值的迭代优化方法。\"}],\"api\":\"openai-completions\",\"provider\":\"splash-local\",\"model\":\"unsloth/Qwe",
+      "agent_end": "{\"type\":\"agent_end\",\"messages\":[{\"role\":\"system\",\"content\":\"\",\"sections\":{\"preamble\":\"You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.\",\"tools\":\"<tools>\\n(none)\\n\\nAdditional tools may be available.\\n</tools>\",\"rules\":\"<rules>\\n- Be concise in your responses\\n- Show file paths clearly when working with files\\n</rules>\",\"",
+      "agent_settled": "{\"type\":\"agent_settled\",\"aborted\":false}"
+    },
+    "stderrHead": null
+  },
+  "rpcHelpExit": 0,
+  "cliModeFlags": [
+    "  --provider <name>              Provider to search for --model (requires --model)",
+    "  --model <pattern>              Model pattern or ID (supports \"provider/id\" and optional \":<thinking>\")",
+    "  --mode <mode>                  Output mode: text (default), json, or rpc",
+    "  --print, -p                    Non-interactive mode: process prompt and exit",
+    "  --session-dir <dir>            Directory for session storage and lookup (overrides PI_CODING_AGENT_SESSION_DIR and the sessionDir setting)",
+    "  --agent-dir <dir>              Config directory for settings, auth, and resources (overrides PI_CODING_AGENT_DIR)",
+    "  --models <patterns>            Comma-separated model patterns for Ctrl+P cycling",
+    "  pi --provider openai --model gpt-4o-mini \"Help me refactor this code\"",
+    "  pi --model openai/gpt-4o \"Help me refactor this code\"",
+    "  pi --model sonnet:high \"Solve this complex problem\"",
+    "  pi --models claude-sonnet,claude-haiku,gpt-4o",
+    "  pi --models \"github-copilot/*\"",
+    "  pi --models sonnet:high,haiku:low",
+    "  PI_CODING_AGENT_DIR              - Config directory (default: ~/.pi/agent, overridden by --agent-dir)",
+    "  PI_CODING_AGENT_SESSION_DIR      - Session storage directory (overridden by --session-dir)"
+  ],
+  "finishedAt": "2026-12-25T12:46:30.581Z"
+}

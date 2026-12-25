@@ -1,0 +1,112 @@
+{
+  "bundle": {
+    "tool": "esbuild --bundle --platform=node --format=cjs --minify",
+    "bytes": 568437,
+    "mib": 0.54
+  },
+  "sea": {
+    "tool": "node --build-sea（Node 26 内置；postject 1.0.0-alpha.6 的旧注法在 Node 26 上触发 SEA magic 断言，已弃用）",
+    "bytes": 146238576,
+    "mib": 139.46,
+    "nodeBinaryBytes": 147346864,
+    "gzippedBytes": 44059133,
+    "coldStartSelftestMs": {
+      "n": 5,
+      "min": 31,
+      "p50": 32,
+      "max": 34,
+      "all": [
+        31,
+        32,
+        32,
+        32,
+        34
+      ]
+    },
+    "firstRunMs": 816,
+    "stripped": {
+      "recipe": "strip <SEA 产物> && codesign --force --sign -",
+      "bytes": 106877040,
+      "mib": 101.93,
+      "gzippedBytes": 38726734,
+      "coldStartSelftestMs": {
+        "n": 5,
+        "min": 28,
+        "p50": 29,
+        "max": 33,
+        "all": [
+          28,
+          29,
+          29,
+          29,
+          33
+        ]
+      },
+      "firstRunMs": 636
+    }
+  },
+  "plainNodeBundle": {
+    "coldStartSelftestMs": {
+      "n": 5,
+      "min": 29,
+      "p50": 31,
+      "max": 32,
+      "all": [
+        29,
+        30,
+        31,
+        32,
+        32
+      ]
+    }
+  },
+  "fullStack": {
+    "askResult": {
+      "ok": true,
+      "ms": 847,
+      "chars": 89,
+      "text": "知识蒸馏是一种模型压缩技术：通过让小模型（学生）模仿大模型（教师）的输出概率分布或中间特征，将大模型学到的\"暗知识\"迁移给学生，从而在参数量和计算量大幅减少的情况下尽量保持性能。"
+    },
+    "askResultStripped": {
+      "ok": true,
+      "ms": 707,
+      "chars": 75,
+      "text": "知识蒸馏是一种模型压缩技术：用一个大型教师模型的输出（如软概率分布）作为监督信号来训练一个更小的学生模型，使其在保持较小体积的同时逼近教师模型的性能。"
+    }
+  },
+  "tauriBundle": {
+    "app": "/tmp/pr_smoke/p2a/tauri-target/release/bundle/macos/p2a-mini.app",
+    "externalBin": "Contents/MacOS/paper-reader-agent",
+    "builds": {
+      "sea": {
+        "label": "SEA 产物原样打进 .app",
+        "externalBinBytes": 146238576,
+        "appKib": 152708,
+        "appMib": 149.13,
+        "sidecarSelftestMsInsideApp": {
+          "open": 47,
+          "minimalEnv": 32
+        },
+        "sidecarAskInsideApp": {
+          "open": 821,
+          "minimalEnv": 777
+        }
+      },
+      "seaStripped": {
+        "label": "strip + 重签名后的 SEA 打进 .app",
+        "externalBinBytes": 106877040,
+        "appKib": 114272,
+        "appMib": 111.59,
+        "sidecarSelftestMsInsideApp": {
+          "open": 38,
+          "minimalEnv": 31
+        },
+        "sidecarAskInsideApp": {
+          "open": 701,
+          "minimalEnv": 703
+        }
+      }
+    }
+  },
+  "finishedAt": "2026-12-25T13:52:52.593Z"
+}

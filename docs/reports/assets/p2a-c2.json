@@ -1,0 +1,47 @@
+{
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "ok": true,
+  "stopReason": "stop",
+  "errorMessage": null,
+  "maskedKey": "sk-d…168f（35 位）",
+  "firstTokenMs": 338,
+  "firstTextDeltaMs": 338,
+  "totalMs": 632,
+  "usage": {
+    "input": 22,
+    "output": 30,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "reasoning": 0,
+    "totalTokens": 52
+  },
+  "textChars": 52,
+  "summary": {
+    "total": 40,
+    "byType": {
+      "agent_start": 1,
+      "turn_start": 1,
+      "message_start": 2,
+      "message_end": 2,
+      "message_update": 32,
+      "turn_end": 1,
+      "agent_end": 1
+    },
+    "byInner": {
+      "text_start": 1,
+      "text_delta": 30,
+      "text_end": 1
+    },
+    "usage": {
+      "input": 22,
+      "output": 30,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 0,
+      "totalTokens": 52
+    },
+    "firstTokenMs": 338
+  },
+  "finishedAt": "2026-12-25T12:38:46.244Z"
+}

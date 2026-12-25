@@ -1,0 +1,248 @@
+{
+  "rounds": 10,
+  "workspace": "/tmp/pr_smoke/p2a/agent-workspace",
+  "env": {
+    "clean": {
+      "keys": [
+        "HOME",
+        "LOGNAME",
+        "PATH",
+        "SHELL",
+        "TMPDIR",
+        "USER"
+      ],
+      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/Users/netboss/.local/bin"
+    },
+    "inherited": {
+      "keyCount": 112,
+      "claudeRelatedKeys": [
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL",
+        "ANTHROPIC_SMALL_FAST_MODEL",
+        "CLAUDECODE",
+        "CLAUDE_CODE_AUTO_MODE_SERVER",
+        "CLAUDE_CODE_CHILD_NOTES_DIR",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_EFFORT_LEVEL",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_FORCE_TERMINAL_IMAGES",
+        "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+        "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_MODEL_CAPABILITIES",
+        "CLAUDE_CODE_PLUGIN_DIRS",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+        "CLAUDE_EFFORT",
+        "CLAUDE_PID"
+      ]
+    }
+  },
+  "cold": {
+    "stats": {
+      "n": 10,
+      "min": 5476,
+      "p50": 5848,
+      "p95": 8975,
+      "max": 8975,
+      "all": [
+        5742,
+        5476,
+        8975,
+        5922,
+        5562,
+        5922,
+        5848,
+        5951,
+        5565,
+        6596
+      ]
+    },
+    "firstEvent": {
+      "n": 10,
+      "min": 3097,
+      "p50": 3121,
+      "p95": 3130,
+      "max": 3130,
+      "all": [
+        3097,
+        3126,
+        3097,
+        3123,
+        3117,
+        3123,
+        3130,
+        3121,
+        3119,
+        3125
+      ]
+    },
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "sessionId": "7cbbd5e1-55f6-4a17-9da0-c39e79f853df"
+  },
+  "coldInherited": {
+    "stats": {
+      "n": 10,
+      "min": 5492,
+      "p50": 5839,
+      "p95": 6509,
+      "max": 6509,
+      "all": [
+        5959,
+        6080,
+        5839,
+        5778,
+        6509,
+        5794,
+        5492,
+        5683,
+        5926,
+        5868
+      ]
+    },
+    "firstEvent": {
+      "n": 10,
+      "min": 3120,
+      "p50": 3133,
+      "p95": 3138,
+      "max": 3138,
+      "all": [
+        3136,
+        3130,
+        3138,
+        3137,
+        3132,
+        3131,
+        3133,
+        3120,
+        3137,
+        3135
+      ]
+    },
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "resident": {
+    "wallMs": 19097,
+    "exit": 0,
+    "stderrHead": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}\n",
+    "total": {
+      "n": 10,
+      "min": 1658,
+      "p50": 1786,
+      "p95": 2458,
+      "max": 2458,
+      "all": [
+        2458,
+        1842,
+        1786,
+        1672,
+        1766,
+        2009,
+        1658,
+        2044,
+        1713,
+        1859
+      ]
+    },
+    "firstToken": {
+      "n": 10,
+      "min": 1611,
+      "p50": 1676,
+      "p95": 2423,
+      "max": 2423,
+      "all": [
+        2423,
+        1636,
+        1759,
+        1637,
+        1611,
+        1980,
+        1630,
+        2012,
+        1676,
+        1799
+      ]
+    }
+  },
+  "resume": {
+    "stats": {
+      "n": 10,
+      "min": 5236,
+      "p50": 5355,
+      "p95": 7255,
+      "max": 7255,
+      "all": [
+        5355,
+        5437,
+        5236,
+        5327,
+        7255,
+        5849,
+        5363,
+        5245,
+        5355,
+        5362
+      ]
+    },
+    "firstEvent": {
+      "n": 10,
+      "min": 3105,
+      "p50": 3137,
+      "p95": 3193,
+      "max": 3193,
+      "all": [
+        3138,
+        3137,
+        3105,
+        3193,
+        3111,
+        3136,
+        3138,
+        3141,
+        3139,
+        3136
+      ]
+    },
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "finishedAt": "2026-12-25T13:23:48.167Z"
+}

@@ -1,0 +1,346 @@
+{
+  "modelContextWindow": 131072,
+  "scaledWindowForIntegration": 24576,
+  "glue": {
+    "file": "scripts/spike-pi/lib/compaction-glue.mjs",
+    "codeLinesWithoutComments": 119,
+    "reusedFromPiCodingAgent": [
+      "shouldCompact",
+      "estimateTokens",
+      "generateSummaryWithUsage（含官方摘要提示词与会话序列化）",
+      "DEFAULT_COMPACTION_SETTINGS"
+    ]
+  },
+  "library": {
+    "messageCount": 661,
+    "tokensBefore": 125233,
+    "shouldCompact": true,
+    "settings": {
+      "enabled": true,
+      "reserveTokens": 16384,
+      "keepRecentTokens": 20000
+    },
+    "summarizedMessages": 554,
+    "summarizedTokensEstimated": 105043,
+    "keptTailMessages": 106,
+    "summaryChars": 1335,
+    "summaryMs": 12048,
+    "summaryUsage": {
+      "input": 31,
+      "output": 1249,
+      "cacheRead": 230336,
+      "cacheWrite": 0,
+      "totalTokens": 231616
+    },
+    "summaryPromptTokens": 230367,
+    "tokensAfter": 20529,
+    "summaryHead": "## Goal\n用户连续提交编号递增的\"阅读笔记\"（第 1 条 … 第 277 条），请助手记录/确认每条笔记的要点。目前没有要求分析、汇总或产出交付物，只需逐条登记确认。\n\n## Constraints & Preferences\n- 每条笔记单独一条消息提交，格式统一为：\"第 N 条阅读笔记（关于《XXX》）：…\"\n- 每条消息内部正文被逐字重复约 6 次（疑似管道/输入重复，非用户有意强调）\n- 用户未提出任何显式约束、格式要求或语言偏好\n\n## Progress\n### Done\n- [x] 第 1 条至第 277 条阅读笔记已全部收到并逐条确认\n- [x] 助手统一回复模板：\"记下了第 N 条笔记的要点：检索式映射、消融结果与训练细节。\"\n\n### In Progress\n- [ ] 等待第 278 条笔记\n\n### Blocked\n- （无）\n\n## Key Decisions"
+  },
+  "cutSweep": {
+    "messages": 72,
+    "cases": 109,
+    "invalidCuts": 0
+  },
+  "integration": {
+    "officialProportions": {
+      "label": "官方默认等比缩小",
+      "settings": {
+        "enabled": true,
+        "reserveTokens": 3072,
+        "keepRecentTokens": 3750
+      },
+      "threshold": 21504,
+      "rounds": 16,
+      "summaryCalls": 2,
+      "longestConsecutiveCompactions": 1,
+      "providerOverEstimateRatios": [
+        2.62,
+        2.19,
+        2.08,
+        2.06,
+        2.07,
+        2.07,
+        2.07,
+        2.06
+      ],
+      "observations": [
+        {
+          "tokensEstimated": 1013,
+          "tokensBeforeRequest": 1013,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 1013,
+          "providerContextTokens": 2656
+        },
+        {
+          "tokensEstimated": 2399,
+          "tokensBeforeRequest": 3755,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 3755,
+          "providerContextTokens": 5259
+        },
+        {
+          "tokensEstimated": 3745,
+          "tokensBeforeRequest": 6435,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 6435,
+          "providerContextTokens": 7805
+        },
+        {
+          "tokensEstimated": 5043,
+          "tokensBeforeRequest": 9003,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 9003,
+          "providerContextTokens": 10402
+        },
+        {
+          "tokensEstimated": 6285,
+          "tokensBeforeRequest": 11492,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 11492,
+          "providerContextTokens": 13003
+        },
+        {
+          "tokensEstimated": 7458,
+          "tokensBeforeRequest": 13999,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 13999,
+          "providerContextTokens": 15414
+        },
+        {
+          "tokensEstimated": 8643,
+          "tokensBeforeRequest": 16513,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 16513,
+          "providerContextTokens": 17859
+        },
+        {
+          "tokensEstimated": 9848,
+          "tokensBeforeRequest": 19035,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 19035,
+          "providerContextTokens": 20318
+        },
+        {
+          "tokensEstimated": 11082,
+          "tokensBeforeRequest": 21521,
+          "compacted": true,
+          "summarizedMessages": 10,
+          "summaryChars": 4120,
+          "summaryMs": 19513,
+          "summaryUsage": {
+            "input": 12549,
+            "output": 1296,
+            "cacheRead": 64,
+            "cacheWrite": 0,
+            "totalTokens": 13909
+          },
+          "cutAtRole": "user",
+          "summaryUpdated": false,
+          "stallMs": 19513,
+          "tokensSent": 5657,
+          "providerContextTokens": 10860
+        },
+        {
+          "tokensEstimated": 12243,
+          "tokensBeforeRequest": 11955,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 11955,
+          "providerContextTokens": 13348
+        },
+        {
+          "tokensEstimated": 13305,
+          "tokensBeforeRequest": 14349,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 14349,
+          "providerContextTokens": 15705
+        },
+        {
+          "tokensEstimated": 14419,
+          "tokensBeforeRequest": 16809,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 16809,
+          "providerContextTokens": 18187
+        },
+        {
+          "tokensEstimated": 15648,
+          "tokensBeforeRequest": 19368,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 19368,
+          "providerContextTokens": 20654
+        },
+        {
+          "tokensEstimated": 16869,
+          "tokensBeforeRequest": 21857,
+          "compacted": true,
+          "summarizedMessages": 10,
+          "summaryChars": 5265,
+          "summaryMs": 23083,
+          "summaryUsage": {
+            "input": 13445,
+            "output": 2266,
+            "cacheRead": 64,
+            "cacheWrite": 0,
+            "totalTokens": 15775
+          },
+          "cutAtRole": "user",
+          "summaryUpdated": true,
+          "stallMs": 23083,
+          "tokensSent": 5889,
+          "providerContextTokens": 11204
+        },
+        {
+          "tokensEstimated": 17985,
+          "tokensBeforeRequest": 12299,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 12299,
+          "providerContextTokens": 13644
+        },
+        {
+          "tokensEstimated": 18010,
+          "tokensBeforeRequest": 13652,
+          "compacted": false,
+          "summaryReused": true,
+          "stallMs": 0,
+          "tokensSent": 13652,
+          "providerContextTokens": 13830
+        }
+      ],
+      "finalQuestion": "先不要给新笔记。只回答：我们最开始讨论的第一篇论文的标题是什么？",
+      "finalAnswer": "我们最开始讨论的第一篇论文标题是《Attention Is All You Need》（正文里的笔记却标为\"第 2 条《BERT》\"，两者本就不一致）。",
+      "remembersFirstPaper": true
+    },
+    "illProportioned": {
+      "label": "保留量占比过大（反例）",
+      "settings": {
+        "enabled": true,
+        "reserveTokens": 16384,
+        "keepRecentTokens": 3000
+      },
+      "threshold": 8192,
+      "rounds": 6,
+      "summaryCalls": 3,
+      "longestConsecutiveCompactions": 3,
+      "providerOverEstimateRatios": [
+        2.8,
+        2.14,
+        2.07
+      ],
+      "observations": [
+        {
+          "tokensEstimated": 1013,
+          "tokensBeforeRequest": 1013,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 1013,
+          "providerContextTokens": 2832
+        },
+        {
+          "tokensEstimated": 2558,
+          "tokensBeforeRequest": 3931,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 3931,
+          "providerContextTokens": 5472
+        },
+        {
+          "tokensEstimated": 3899,
+          "tokensBeforeRequest": 6648,
+          "compacted": false,
+          "summaryReused": false,
+          "stallMs": 0,
+          "tokensSent": 6648,
+          "providerContextTokens": 8057
+        },
+        {
+          "tokensEstimated": 5202,
+          "tokensBeforeRequest": 9255,
+          "compacted": true,
+          "summarizedMessages": 2,
+          "summaryChars": 1320,
+          "summaryMs": 7795,
+          "summaryUsage": {
+            "input": 380,
+            "output": 888,
+            "cacheRead": 2400,
+            "cacheWrite": 0,
+            "totalTokens": 3668
+          },
+          "cutAtRole": "user",
+          "summaryUpdated": false,
+          "stallMs": 7795,
+          "tokensSent": 4080,
+          "providerContextTokens": 8570
+        },
+        {
+          "tokensEstimated": 6395,
+          "tokensBeforeRequest": 9660,
+          "compacted": true,
+          "summarizedMessages": 2,
+          "summaryChars": 2034,
+          "summaryMs": 11471,
+          "summaryUsage": {
+            "input": 1185,
+            "output": 1514,
+            "cacheRead": 2464,
+            "cacheWrite": 0,
+            "totalTokens": 5163
+          },
+          "cutAtRole": "user",
+          "summaryUpdated": true,
+          "stallMs": 11471,
+          "tokensSent": 4188,
+          "providerContextTokens": 9086
+        },
+        {
+          "tokensEstimated": 7608,
+          "tokensBeforeRequest": 10082,
+          "compacted": true,
+          "summarizedMessages": 2,
+          "summaryChars": 2837,
+          "summaryMs": 10502,
+          "summaryUsage": {
+            "input": 1588,
+            "output": 1860,
+            "cacheRead": 2496,
+            "cacheWrite": 0,
+            "totalTokens": 5944
+          },
+          "cutAtRole": "user",
+          "summaryUpdated": true,
+          "stallMs": 10503,
+          "tokensSent": 4321,
+          "providerContextTokens": 9424
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-12-25T13:45:12.337Z"
+}
