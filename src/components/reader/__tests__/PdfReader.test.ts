@@ -1609,12 +1609,15 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
 
   it("不在放置模式时点页面不会建备注；Esc 或再点工具栏退出放置；侧栏用 × 收起", async () => {
     const wrapper = await openReader();
+    // 点击落在标注层上，位置也算得出来（平时靠样式把点击挡在标注层外面；这里是里面那道保险）。
+    stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1400 } });
     await wrapper
       .find('[data-testid="annotation-layer-1"]')
       .trigger("click", { clientX: 200, clientY: 300 });
     await nextTick();
     expect(annotationMocks.createNote).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid^="note-box-"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
 
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
