@@ -2,9 +2,8 @@
 
 主应用（Tauri/Rust）与 pi 之间的桥：一个 Node SEA 单文件可执行，由主应用作为子进程拉起，
 双方在 **stdio 上按行交换 JSON**。pi 的 Agent 循环跑在这里（`@earendil-works/pi-agent-core`
-
-- `pi-ai`，压缩函数取自 `pi-coding-agent`），配置与历史每轮由主应用传入，会话与压缩状态
-  都由主应用持有（应用是唯一权威，sidecar 无状态）。
+与 `pi-ai`，压缩函数取自 `pi-coding-agent`），配置与历史每轮由主应用传入，会话与压缩状态
+都由主应用持有（应用是唯一权威，sidecar 无状态）。
 
 ## 构建（B0 产物管线）
 
@@ -26,27 +25,27 @@ SEA 识别失效、二进制退化成普通 node（P2A 报告「五」踩过）�
 
 主应用 → sidecar（stdin，每行一条）：
 
-| 消息       | 字段                                                                                                                                                                                                                                          | 说明                             |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `selftest` | —                                                                                                                                                                                                                                             | 自检（不联网），回 `selftest_ok` |
-| `turn`     | `id`、`provider{baseUrl,apiKey,model,providerType,contextWindow?,maxTokens?}`、`systemPrompt`、`messages[{role,content}]`（全量历史）、`compaction{summary,coveredCount,baselineTokens,baselineMessageCount}`、`text`、`thinking("on"/"off")` | 跑一轮；一次只允许一轮           |
-| `cancel`   | `id`                                                                                                                                                                                                                                          | 取消进行中的那轮（不杀进程）     |
-| `shutdown` | —                                                                                                                                                                                                                                             | 优雅退出                         |
+| 消息       | 字段                                                                                                                                                                                                                  | 说明                                                                                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `selftest` | —                                                                                                                                                                                                                     | 自检（不联网），回 `selftest_ok`                                                                                     |
+| `turn`     | `id`、`provider{baseUrl,apiKey,model,providerType,contextWindow?,maxTokens?}`、`systemPrompt`、`messages[{role,content}]`（全量历史）、`compaction{summary,coveredCount,baselineTokens,baselineMessageCount}`、`text` | 跑一轮；一次只允许一轮。没有思考开关：sidecar 一律不请求推理参数，关思考（一期的「快速回答」）由应用把那一轮改走直连 |
+| `cancel`   | `id`                                                                                                                                                                                                                  | 取消进行中的那轮（不杀进程）                                                                                         |
+| `shutdown` | —                                                                                                                                                                                                                     | 优雅退出                                                                                                             |
 
 sidecar → 主应用（stdout，每行一条）：
 
-| 消息                                  | 说明                                                                                                                                                           |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ready`                               | 启动完成（带各依赖版本）                                                                                                                                       |
-| `pi`                                  | 蒸馏后的 pi 事件（见下），主应用侧做事件归一化（B2）                                                                                                           |
-| `compacting` `{on}`                   | 压缩开始 / 结束（界面「压缩中」，看门狗停表）                                                                                                                  |
-| `compaction` `{summary,coveredCount}` | 压缩一发生就发，主应用立刻落库（B4 约束 2）                                                                                                                    |
-| `turn_done`                           | 一轮结束：`stop(stop/aborted/error)`、`content`、`reasoning`、`model`、`contextTokens`（下一轮 baseline 的服务商口径）、`baselineMessageCount`、失败时 `error` |
-| `fatal`                               | 入口级失败                                                                                                                                                     |
+| 消息                                  | 说明                                                                                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`                               | 启动完成（带各依赖版本）                                                                                                                                                                                 |
+| `pi`                                  | 蒸馏后的 pi 事件（见下），主应用侧做事件归一化（B2）                                                                                                                                                     |
+| `compacting` `{on}`                   | 压缩开始 / 结束（界面「压缩中」，看门狗停表）                                                                                                                                                            |
+| `compaction` `{summary,coveredCount}` | 压缩一发生就发，主应用立刻落库（B4 约束 2）                                                                                                                                                              |
+| `turn_done`                           | 一轮结束（权威结果）：`id`、`stop(stop/aborted/error)`、`content`、`reasoning`、`model`、`contextTokens`（下一轮 baseline 的服务商口径）、`baselineMessageCount`、模型层出错时 `error`（pi-ai 给的原因） |
+| `fatal`                               | 入口级失败                                                                                                                                                                                               |
 
 蒸馏后的 pi 事件（`pi.event`）只保留前端要用的字段：`agent_start`、`turn_start`、
 `message_update{inner:text_delta/thinking_delta,text_start,delta}`、
-`message_end{stopReason,model,usage,toolCalls}`、`turn_end{stopReason}`、
+`message_end` / `turn_end` 的 `{stopReason,errorMessage,model,usage,toolCalls}`、
 `agent_end{messageCount}`、`tool_execution_start{toolName,args}`、
 `tool_execution_end{toolName,isError,durationMs}`。原始 `message_update` 带整条 partial
 消息，每个增量全量发，管道上吃不消，所以蒸馏在 sidecar 侧做。
@@ -58,3 +57,15 @@ sidecar → 主应用（stdout，每行一条）：
 baseline）；摘要与覆盖位置由应用持久化、每轮传回；切点只落 user 消息；保留量约阈值 17%；
 压缩期间发 `compacting` 状态。沿自阶段 A 的 `scripts/spike-pi/lib/compaction-glue.mjs`，
 P2A 报告「四」有完整实测。
+
+B8 实测补上的三条（都有单元测试）：
+
+- **分段摘要**。pi-ai 发请求前按「字符数 ÷ 3.5」估输入，估到窗口之外时把输出上限压到
+  1 个 token，摘要请求必然以「撞上限」收场；而摘要没存下来，之后每一轮都重来、每一轮都
+  降级。要摘要的那一段超过一次请求的预算（默认窗口 131,072 时约 11.2 万 token）时，在
+  user 消息处切开，从最早的一段起依次摘要，后一段接着前一段的摘要更新。最多 4 段；再多时
+  留最早的一段与最近的几段，中段的丢掉并在摘要里注明。
+- **撞了输出上限但已经有正文**：当可用的摘要收下，截到 `MAX_SUMMARY_CHARS`（官方一律按
+  失败处理）。正文不足 300 字符仍按失败。
+- **做到一半失败**：已经摘要完的前几段照常生效（摘要与覆盖位置照常交给应用落库），没摘要
+  到的部分原样留在上下文里，下一轮过阈值时接着压。

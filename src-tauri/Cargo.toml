@@ -31,6 +31,8 @@ pdf-extract = "0.12.1"
 reqwest = { version = "0.13", features = ["json"] }
 # 整篇翻译引擎的并发调度（mpsc + spawn）
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "process", "io-util"] }
+# Agent 轮次的取消令牌（B5）
+tokio-util = { version = "0.7", features = ["rt"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

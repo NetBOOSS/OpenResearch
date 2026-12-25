@@ -13,10 +13,11 @@ use tauri::ipc::Channel;
 use crate::db::Db;
 use crate::paper::list::{PaperRecord, PaperScope};
 
-/// 应用全局状态：数据库连接 + 默认库根目录。
+/// 应用全局状态：数据库连接 + 默认库根目录 + Agent 服务（B3 起）。
 pub struct AppState {
     pub db: Db,
     pub default_library_root: PathBuf,
+    pub agent: std::sync::Arc<crate::agent::AgentService>,
 }
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
@@ -363,7 +364,10 @@ pub fn list_chat_messages(
 #[tauri::command]
 pub fn clear_chat(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
     let conn = state.db.lock().expect("db lock");
-    crate::chat::clear_messages(&conn, paper_id, DEFAULT_SESSION)
+    crate::chat::clear_messages(&conn, paper_id, DEFAULT_SESSION)?;
+    // 压缩状态一并清掉：历史没了，摘要与覆盖条数必然对不上（B4）。
+    crate::agent::store::clear_compaction(&conn, &crate::agent::session_ref(paper_id));
+    Ok(())
 }
 
 /// 发送一条消息并流式回答（T6.3）。
@@ -478,6 +482,89 @@ pub async fn run_send_chat_message(
         );
     }
     Ok(outcome)
+}
+
+// ---------- 二期 B：Agent 后端（pi 默认，直连兜底） ----------
+
+/// 走 Agent 后端发一条消息并流式接收 `AgentEvent`（B7 的前端只认这一种事件流）。
+///
+/// 与一期 `send_chat_message` 同参（上下文由前端照旧传），多一个 `backend`
+/// （"pi" | "direct"，缺省自动：pi 失败该轮降级直连）。返回值是这一轮的权威结果；
+/// 一轮恰好一条终止事件（`done` 或 `failed`），出错时命令本身一并 reject。
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn agent_send(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    user_content: String,
+    page_number: i64,
+    page_text: String,
+    full_text: Option<String>,
+    quick_answer: bool,
+    backend: Option<String>,
+    on_event: Channel<crate::agent::backend::AgentEvent>,
+) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
+    run_agent_send(
+        &state,
+        paper_id,
+        user_content,
+        page_number,
+        page_text,
+        full_text,
+        quick_answer,
+        backend,
+        move |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+}
+
+/// [`agent_send`] 的本体（公开：本地联调桥直接调它）。
+#[allow(clippy::too_many_arguments)]
+pub async fn run_agent_send(
+    app: &AppState,
+    paper_id: i64,
+    user_content: String,
+    page_number: i64,
+    page_text: String,
+    full_text: Option<String>,
+    quick_answer: bool,
+    backend: Option<String>,
+    on_event: impl Fn(crate::agent::backend::AgentEvent) + Send + Sync,
+) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
+    let content = user_content.trim().to_string();
+    if content.is_empty() {
+        return Err(crate::agent::backend::AgentError::api("消息内容为空。"));
+    }
+    let input = crate::agent::backend::TurnInput {
+        paper_id,
+        user_content: content,
+        page_number,
+        page_text,
+        full_text,
+        quick_answer,
+    };
+    app.agent
+        .run_turn(
+            &app.db,
+            &input,
+            crate::agent::BackendChoice::parse(backend.as_deref()),
+            &on_event,
+        )
+        .await
+}
+
+/// 停止当前轮（不杀常驻进程，保留已输出文本）。有轮在跑返回 true。
+#[tauri::command]
+pub fn agent_cancel(state: State<'_, AppState>) -> bool {
+    state.agent.cancel_current()
+}
+
+/// pi 后端状态（前端显示：就绪 / 启动中 / 重启中 / 已降级 / 未检测到）。
+#[tauri::command]
+pub fn agent_backend_status(state: State<'_, AppState>) -> crate::agent::AgentStatus {
+    state.agent.status()
 }
 
 /// 划选翻译（T6.1）：流式译文，不写会话。
@@ -943,6 +1030,7 @@ mod tests {
         let app = AppState {
             db: Db::new(conn),
             default_library_root: dir.path().join("library"),
+            agent: crate::agent::AgentService::offline(),
         };
         (Arc::new(app), server, dir)
     }

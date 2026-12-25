@@ -3,7 +3,7 @@
  *
  * 协议（主应用 → sidecar）：
  *   {"type":"selftest"}                                  自检（不联网）
- *   {"type":"turn","id":…,provider,systemPrompt,messages,compaction,text,thinking}   跑一轮
+ *   {"type":"turn","id":…,provider,systemPrompt,messages,compaction,text}   跑一轮
  *   {"type":"cancel","id":…}                             取消进行中的一轮（不杀进程）
  *   {"type":"shutdown"}                                  优雅退出
  *

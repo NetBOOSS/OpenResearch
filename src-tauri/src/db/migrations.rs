@@ -11,6 +11,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     // 0004 留给会话阶段；0005 起是二期前置改造。
     (5, include_str!("migrations/0005_p2_precompute.sql")),
     (6, include_str!("migrations/0006_p2_fts.sql")),
+    (7, include_str!("migrations/0007_agent_state.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。

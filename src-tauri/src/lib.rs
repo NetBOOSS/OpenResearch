@@ -17,6 +17,29 @@ use commands::AppState;
 use db::Db;
 use tauri::Manager;
 
+/// sidecar 可执行的位置：优先环境变量，其次是主程序同目录（tauri 把 externalBin
+/// 拷到那里），再退到 target/<profile>/（cargo run --example 的联调桥用）。
+pub fn sidecar_binary_path() -> std::path::PathBuf {
+    if let Ok(path) = std::env::var("PAPER_READER_SIDECAR") {
+        return std::path::PathBuf::from(path);
+    }
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join("pi-agent"));
+        // target/<profile>/examples/<name> → target/<profile>/pi-agent
+        candidates.push(dir.join("..").join("pi-agent"));
+        // dev 时 tauri 把产物拷到 target/<profile>/；主程序也在那里，上面第一条已覆盖。
+    }
+    for candidate in &candidates {
+        if candidate.is_file() {
+            return candidate.clone();
+        }
+    }
+    candidates.pop().unwrap_or_else(|| std::path::PathBuf::from("pi-agent"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -35,9 +58,23 @@ pub fn run() {
             db::migrations::run_migrations(&conn)
                 .map_err(|e| format!("执行数据库迁移失败：{e}"))?;
 
+            let logs = app_data.join("logs");
+            let _ = std::fs::create_dir_all(&logs);
+            let agent = agent::AgentService::new(sidecar::Supervisor::new(
+                sidecar_binary_path(),
+                logs.join("sidecar.log"),
+            ));
+
             app.manage(AppState {
                 db: Db::new(conn),
                 default_library_root: app_data.join("library"),
+                agent: std::sync::Arc::clone(&agent),
+            });
+
+            // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
+            // （状态栏显示，轮次自动降级直连）。
+            tauri::async_runtime::spawn(async move {
+                agent.warm_up().await;
             });
             Ok(())
         })
@@ -62,6 +99,9 @@ pub fn run() {
             commands::list_chat_messages,
             commands::clear_chat,
             commands::send_chat_message,
+            commands::agent_send,
+            commands::agent_cancel,
+            commands::agent_backend_status,
             commands::translate_selection,
             commands::warm_model,
             commands::translate_paper,
@@ -81,6 +121,13 @@ pub fn run() {
             commands::backfill_page_texts,
             commands::fts_search
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event
+                && let Some(state) = app.try_state::<AppState>()
+            {
+                tauri::async_runtime::block_on(state.agent.shutdown());
+            }
+        });
 }

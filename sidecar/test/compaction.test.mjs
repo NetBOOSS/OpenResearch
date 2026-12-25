@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   MAX_SUMMARY_CHARS,
+  chunkForSummary,
   contextTokens,
   createCompaction,
   tokensOf,
@@ -241,6 +242,248 @@ test("摘要超长时硬截断到上限", async () => {
   const rest = [note(1), reply(1), note(2), reply(2), note(3), reply(3), note(4), reply(4)];
   await comp.transformContext([SYSTEM, ...rest]);
   assert.equal(comp.state.summary.length, MAX_SUMMARY_CHARS);
+});
+
+/** pi 形态的助手回答（分块 content）：走官方摘要函数时要用这一种。 */
+const piReply = (n) => ({
+  role: "assistant",
+  content: [{ type: "text", text: `记下了第 ${n} 条。` }],
+  timestamp: 0,
+});
+
+/** 假的模型服务：不联网，按给定的停止原因与正文应答（走的是官方摘要函数那一层）。 */
+function fakeModelService(text, stopReason) {
+  const calls = [];
+  return {
+    calls,
+    streamFn: (model, context) => {
+      calls.push({ promptChars: context.messages.at(-1).content[0].text.length });
+      return {
+        result: async () => ({
+          role: "assistant",
+          content: text === null ? [] : [{ type: "text", text }],
+          stopReason,
+          usage: { input: 100, output: 200, cacheRead: 0, cacheWrite: 0, totalTokens: 300 },
+          timestamp: 0,
+        }),
+      };
+    },
+  };
+}
+
+test("要摘要的内容一次请求装不下：在 user 消息处分段，从最早的一段起依次摘要", async () => {
+  // 每次调用的摘要都不一样，才看得出后一段拿到的是前一段的结果。
+  const calls = [];
+  const summarize = async (fresh, _model, previous) => {
+    calls.push({
+      count: fresh.length,
+      firstRole: fresh[0].role,
+      firstNote: Number(/第 (\d+) 条/.exec(fresh[0].content)[1]),
+      previous: previous ?? null,
+    });
+    return {
+      text: `（第 ${calls.length} 段的摘要）`,
+      usage: { input: 100, output: 200, cacheRead: 0, cacheWrite: 0, totalTokens: 300 },
+    };
+  };
+  const compacting = [];
+  const comp = createCompaction({
+    model: model(32768),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: null,
+    onStatus: (on) => compacting.push(on),
+    summarize,
+  });
+  const rest = [];
+  for (let n = 1; n <= 40; n += 1) rest.push(note(n), reply(n));
+  await comp.transformContext([SYSTEM, ...rest]);
+
+  // 窗口 32,768：一段的预算约 1.8 万 token，一条笔记约 1,155 token，一段装 15 轮；
+  // 要摘要的是前 39 轮（最后一轮留在尾部）→ 15 + 15 + 9。
+  assert.deepEqual(
+    calls.map((call) => [call.firstNote, call.count]),
+    [
+      [1, 30],
+      [16, 30],
+      [31, 18],
+    ],
+  );
+  assert.deepEqual(
+    calls.map((call) => call.firstRole),
+    ["user", "user", "user"],
+  );
+  assert.deepEqual(
+    calls.map((call) => call.previous),
+    [null, "（第 1 段的摘要）", "（第 2 段的摘要）"],
+  );
+  assert.equal(comp.state.summary, "（第 3 段的摘要）");
+  assert.equal(comp.observations.at(-1).summaryPasses, 3);
+  assert.deepEqual(compacting, [true, false], "整次压缩只报一次开始与结束");
+});
+
+test("分段摘要的预算：按 pi-ai 的估算口径留足输出，每段都装得进窗口", () => {
+  const window = 131072;
+  // 英文长对话：一条 1,900 字符的提问 + 一条 5,500 字符的回答，共 72 轮。
+  const fresh = [];
+  for (let n = 1; n <= 72; n += 1) {
+    fresh.push({ role: "user", content: "x".repeat(1900), timestamp: 0 });
+    fresh.push({
+      role: "assistant",
+      content: [{ type: "text", text: "y".repeat(5500) }],
+      timestamp: 0,
+    });
+  }
+  const { chunks, droppedMessages } = chunkForSummary(fresh, model(window));
+  assert.ok(chunks.length >= 2, "72 轮不该塞进一次请求");
+  assert.equal(droppedMessages, 0);
+  // 首尾相接、不重不漏。
+  assert.deepEqual(chunks.flat(), fresh);
+  for (const chunk of chunks) {
+    assert.equal(chunk[0].role, "user");
+    const estimated = Math.ceil(
+      chunk.reduce(
+        (sum, message) =>
+          sum +
+          32 +
+          (typeof message.content === "string" ? message.content : message.content[0].text).length,
+        0,
+      ) / 3.5,
+    );
+    // pi-ai 给输出留的余量：窗口 − 输入估算 − 4096，至少要放得下模型的输出上限（8,192）。
+    assert.ok(window - estimated - 4096 >= 8192, `这一段估算 ${estimated} token，输出不够`);
+  }
+  // 窗口很小（公式算不出预算）时不逐条消息各发一次：至少 16,000 token 一段。
+  const tiny = chunkForSummary([note(1), piReply(1), note(2), piReply(2)], model(4096));
+  assert.equal(tiny.chunks.length, 1);
+});
+
+test("一轮对话本身就超过一段的预算：把最长的那条截到装得下再送", () => {
+  const huge = { role: "user", content: "长".repeat(300000), timestamp: 0 };
+  const { chunks } = chunkForSummary([huge, piReply(1), note(2), piReply(2)], model(32768));
+  assert.equal(chunks.length, 2);
+  const clipped = chunks[0][0];
+  assert.ok(clipped.content.length < 300000 / 2, `截后仍有 ${clipped.content.length} 字符`);
+  assert.ok(clipped.content.includes("only the first part is included"));
+  assert.equal(chunks[0].length, 2, "这一轮的两条消息在同一个请求里");
+  assert.equal(chunks[1][0].content.slice(0, 6), note(2).content.slice(0, 6));
+});
+
+test("段数超过上限：留最早的一段与最近的几段，中段的丢掉并在摘要里注明", async () => {
+  const calls = [];
+  const summarize = async (fresh) => {
+    calls.push(fresh.length);
+    return { text: "（摘要）", usage: null };
+  };
+  const comp = createCompaction({
+    model: model(8192),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: null,
+    summarize,
+  });
+  // 窗口 8,192 仍然按 16,000 token 一段：一条笔记约 1,155 token，一段装 13 轮；24 轮 → 2 段，不到上限。
+  const rest = [];
+  for (let n = 1; n <= 24; n += 1) rest.push(note(n), reply(n));
+  await comp.transformContext([SYSTEM, ...rest]);
+  assert.equal(calls.length, 2, "两段就该两段，不丢");
+
+  calls.length = 0;
+  const five = [];
+  for (let n = 1; n <= 70; n += 1) five.push(note(n), reply(n));
+  const comp2 = createCompaction({
+    model: model(8192),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: null,
+    summarize: async (fresh) => {
+      calls.push(fresh.length);
+      return { text: "（摘要）", usage: null };
+    },
+  });
+  await comp2.transformContext([SYSTEM, ...five]);
+  assert.equal(calls.length, 4, "最多四段");
+  assert.ok(comp2.state.summary.startsWith("[注意：对话中段有 "), comp2.state.summary);
+});
+
+test("分段摘要做到一半失败：已摘要完的前几段照常生效，剩下的原样留着下一轮再压", async () => {
+  let calls = 0;
+  const compacting = [];
+  const persisted = [];
+  const comp = createCompaction({
+    model: model(32768),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: null,
+    onStatus: (on) => compacting.push(on),
+    onCompaction: (state) => persisted.push(state),
+    summarize: async () => {
+      calls += 1;
+      if (calls === 2) throw new Error("Connection error");
+      return { text: `（第 ${calls} 段的摘要）`, usage: null };
+    },
+  });
+  const rest = [];
+  for (let n = 1; n <= 40; n += 1) rest.push(note(n), reply(n));
+  const result = await comp.transformContext([SYSTEM, ...rest]);
+
+  assert.equal(calls, 2);
+  // 第一段的 30 条消息被摘要覆盖；第 31 条笔记起原样保留（切点仍在 user 消息上）。
+  assert.equal(persisted.length, 1);
+  assert.equal(persisted[0].coveredCount, 30);
+  assert.equal(persisted[0].summary, "（第 1 段的摘要）");
+  assert.ok(result[1].content.includes("<之前对话的机器摘要>"));
+  assert.equal(result[2], rest[30]);
+  assert.equal(result.length, 2 + rest.length - 30);
+  assert.deepEqual(compacting, [true, false]);
+  assert.equal(comp.observations.at(-1).partial, true);
+  assert.equal(comp.observations.at(-1).summaryPasses, 1);
+});
+
+test("第一段摘要就失败：整次压缩报错，什么都不落库", async () => {
+  const compacting = [];
+  let persisted = 0;
+  const comp = createCompaction({
+    model: model(32768),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: null,
+    onStatus: (on) => compacting.push(on),
+    onCompaction: () => (persisted += 1),
+    summarize: async () => {
+      throw new Error("Connection error");
+    },
+  });
+  const rest = [];
+  for (let n = 1; n <= 40; n += 1) rest.push(note(n), reply(n));
+  await assert.rejects(comp.transformContext([SYSTEM, ...rest]), /Connection error/);
+  assert.equal(persisted, 0);
+  assert.equal(comp.state.summary, undefined);
+  assert.deepEqual(compacting, [true, false]);
+});
+
+test("摘要撞了输出上限但已经有正文：收下并截到上限", async () => {
+  const fake = fakeModelService("摘".repeat(MAX_SUMMARY_CHARS + 400), "length");
+  const comp = createCompaction({
+    model: model(4096),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: fake.streamFn,
+  });
+  const rest = [note(1), piReply(1), note(2), piReply(2), note(3), piReply(3), note(4), piReply(4)];
+  await comp.transformContext([SYSTEM, ...rest]);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(comp.state.summary.length, MAX_SUMMARY_CHARS);
+  assert.equal(comp.observations.at(-1).compacted, true);
+});
+
+test("撞了输出上限又几乎没有正文：仍按失败处理，压缩状态复位", async () => {
+  const fake = fakeModelService("## Goal", "length");
+  const compacting = [];
+  const comp = createCompaction({
+    model: model(4096),
+    settings: { enabled: true, reserveTokens: 512, keepRecentTokens: 400 },
+    streamFn: fake.streamFn,
+    onStatus: (on) => compacting.push(on),
+  });
+  const rest = [note(1), piReply(1), note(2), piReply(2), note(3), piReply(3), note(4), piReply(4)];
+  await assert.rejects(comp.transformContext([SYSTEM, ...rest]), /token cap/);
+  assert.equal(comp.state.summary, undefined);
+  assert.deepEqual(compacting, [true, false]);
 });
 
 test("contextTokens：最近的有效助手 usage + 其后估算；无效 usage 跳过", () => {

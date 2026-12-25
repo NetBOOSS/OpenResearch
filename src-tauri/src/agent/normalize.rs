@@ -5,22 +5,42 @@
 //!   `thinking_end` 在流结束时才发，不能当切换信号）。
 //! - `message_end` / `turn_end` 带的是同一条助手消息：`Usage` 只在 `message_end` 发一次；
 //!   模型名从 `message_end` 的 `model` 读，变了才发 `Model`（B3：模型名不写死）。
-//! - `turn_end` 且 stopReason=stop → `Done`；stopReason=error → `Failed`。
+//! - `turn_end` 且 stopReason=stop → `Done`；`message_end` 的 stopReason=error / aborted 且带
+//!   `errorMessage` → `Failed`（按文案分类：认证 / 网络 / 超时）。
 //! - 工具事件带 `toolName` / `isError` / `durationMs`，`summary` / `brief` 自拼。
 //! - **未知事件类型 / 未知 inner 一律忽略**（容忍清单包含 CLI 模式的 `session` /
 //!   `agent_settled`）。归一化吃 `serde_json::Value`，结构不认识也不会崩。
 //!
 //! 与映射表的一处偏差：`Started` 不由归一化发（它需要后端名与会话标识），由后端在
 //! 轮次开始时带配置的模型名发；随后 `message_end` 读到的真实模型名经 `Model` 校正。
+//!
+//! 应用里的收口：归一化照映射表发 `Done` / `Failed`，但 [`super::pi`] 不把它们直接转发——
+//! 一轮恰好一条终止事件，以 `turn_done` 为准，由 [`super::pi`] 与 [`super::AgentService`]
+//! 统一发（否则 `turn_end` 和 `turn_done` 会各发一次）。
 
 use serde_json::Value;
 
-use super::backend::{AgentEvent, FailureKind};
+use super::backend::{AgentEvent, FailureKind, StopKind};
 
 /// 跨事件的小状态：上次读到的模型名。
 #[derive(Debug, Default)]
 pub struct Normalizer {
     last_model: Option<String>,
+}
+
+/// 这一条 pi 事件算不算「模型开始出东西了」。首包看门狗据此停表：`agent_start` /
+/// `turn_start` 是 Agent 循环起步时的记账事件，发请求之前就发了，不算首包。
+pub fn is_model_output(event: &Value) -> bool {
+    matches!(
+        event["type"].as_str(),
+        Some(
+            "message_update"
+                | "message_end"
+                | "turn_end"
+                | "tool_execution_start"
+                | "tool_execution_end"
+        )
+    )
 }
 
 impl Normalizer {
@@ -51,9 +71,7 @@ impl Normalizer {
                             });
                         }
                     }
-                    "text_start" => out.push(AgentEvent::Status {
-                        status: "answering".into(),
-                    }),
+                    "text_start" => out.push(AgentEvent::status("answering", None)),
                     _ => {}
                 }
             }
@@ -74,10 +92,15 @@ impl Normalizer {
                         name: model.to_string(),
                     });
                 }
-                if event["stopReason"].as_str() == Some("error") {
-                    let message = event["errorMessage"].as_str().unwrap_or("模型返回错误");
+                // stopReason=error / aborted 且带 errorMessage：按文案分类（认证 / 网络 / 超时）。
+                // 单纯的 aborted（用户停止）没有 errorMessage，不算失败。
+                if matches!(
+                    event["stopReason"].as_str(),
+                    Some("error") | Some("aborted")
+                ) && let Some(message) = event["errorMessage"].as_str().filter(|m| !m.is_empty())
+                {
                     out.push(AgentEvent::Failed {
-                        kind: FailureKind::Other.label().into(),
+                        kind: FailureKind::from_message(message).label().into(),
                         message: message.to_string(),
                     });
                 }
@@ -85,7 +108,7 @@ impl Normalizer {
             "turn_end" => {
                 if let Some("stop") = event["stopReason"].as_str() {
                     out.push(AgentEvent::Done {
-                        stop: "stop".into(),
+                        stop: StopKind::Stop,
                     });
                 }
                 // aborted / toolUse / error 的结束由后端的 turn_done / 重试逻辑收口。
@@ -293,7 +316,7 @@ mod tests {
         // text_start → Status("answering")，一次。
         let answering = out
             .iter()
-            .filter(|e| matches!(e, AgentEvent::Status { status } if status == "answering"))
+            .filter(|e| matches!(e, AgentEvent::Status { status, .. } if status == "answering"))
             .count();
         assert_eq!(
             answering,
@@ -303,7 +326,7 @@ mod tests {
         // Done 只在 stopReason=stop 的 turn_end 发（一次）；toolUse 的 turn_end 不发。
         let done = out
             .iter()
-            .filter(|e| matches!(e, AgentEvent::Done { stop } if stop == "stop"))
+            .filter(|e| matches!(e, AgentEvent::Done { stop } if *stop == StopKind::Stop))
             .count();
         assert_eq!(done, 1);
 
@@ -353,17 +376,54 @@ mod tests {
     }
 
     #[test]
-    fn error_message_end_maps_to_failed() {
+    fn error_message_end_maps_to_failed_with_a_classified_kind() {
         let mut normalizer = Normalizer::new();
-        let event: Value = serde_json::from_str(
+        let push = |normalizer: &mut Normalizer, text: &str| {
+            let event: Value = serde_json::from_str(text).expect("解析");
+            push_all(normalizer, &[event])
+        };
+        // 停止不带 errorMessage：不是失败。
+        let out = push(
+            &mut normalizer,
+            r#"{ "type": "message_end", "stopReason": "aborted" }"#,
+        );
+        assert!(out.is_empty());
+        let out = push(
+            &mut normalizer,
             r#"{ "type": "message_end", "stopReason": "error", "errorMessage": "401 Unauthorized" }"#,
-        )
-        .expect("解析");
-        let out = push_all(&mut normalizer, &[event]);
+        );
         assert!(matches!(
             out.as_slice(),
-            [AgentEvent::Failed { kind, .. }] if kind == "other"
+            [AgentEvent::Failed { kind, message }] if kind == "auth" && message == "401 Unauthorized"
         ));
+        let out = push(
+            &mut normalizer,
+            r#"{ "type": "message_end", "stopReason": "error", "errorMessage": "fetch failed" }"#,
+        );
+        assert!(matches!(
+            out.as_slice(),
+            [AgentEvent::Failed { kind, .. }] if kind == "network"
+        ));
+    }
+
+    #[test]
+    fn only_model_output_counts_as_the_first_packet() {
+        let event = |text: &str| serde_json::from_str::<Value>(text).expect("解析");
+        // 记账事件不算首包。
+        assert!(!is_model_output(&event(r#"{ "type": "agent_start" }"#)));
+        assert!(!is_model_output(&event(r#"{ "type": "turn_start" }"#)));
+        assert!(!is_model_output(&event(r#"{ "type": "brand_new_event" }"#)));
+        // 模型的第一口输出算：思考流、正文、工具调用、整条消息的收尾。
+        assert!(is_model_output(&event(
+            r#"{ "type": "message_update", "inner": "thinking_start" }"#
+        )));
+        assert!(is_model_output(&event(
+            r#"{ "type": "message_update", "inner": "text_delta", "delta": "你" }"#
+        )));
+        assert!(is_model_output(&event(r#"{ "type": "message_end" }"#)));
+        assert!(is_model_output(&event(
+            r#"{ "type": "tool_execution_start" }"#
+        )));
     }
 
     #[test]

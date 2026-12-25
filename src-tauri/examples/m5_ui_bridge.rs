@@ -18,12 +18,15 @@
 //!    （省略端口时是 18002，垫片页里写死的也是它）
 //! 2. `pnpm dev`，在浏览器里打开 `http://localhost:1420/smoke-bridge.html`
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use paper_reader_lib::agent;
+use paper_reader_lib::agent::backend::AgentEvent;
 use paper_reader_lib::chat;
 use paper_reader_lib::commands::{self, AppState};
 use paper_reader_lib::db::Db;
@@ -36,6 +39,13 @@ use serde_json::{Value, json};
 
 /// 会话 id 与应用里一致（一期：一篇文献一个会话）。
 const SESSION: &str = "default";
+
+/// 验收铺垫用的一条对话历史（`debug_seed_chat`）。
+#[derive(serde::Deserialize)]
+struct SeedMessage {
+    role: String,
+    content: String,
+}
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -82,7 +92,21 @@ fn main() {
     let app = Arc::new(AppState {
         db: Db::new(conn),
         default_library_root: root.join("library"),
+        // 桥也要真 sidecar：和主应用同一个解析顺序（环境变量 → 主程序同目录 → target/）。
+        agent: paper_reader_lib::agent::AgentService::new(
+            paper_reader_lib::sidecar::Supervisor::new(
+                paper_reader_lib::sidecar_binary_path(),
+                root.join("sidecar.log"),
+            ),
+        ),
     });
+    // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来。
+    {
+        let agent = Arc::clone(&app.agent);
+        tauri::async_runtime::spawn(async move {
+            agent.warm_up().await;
+        });
+    }
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
     eprintln!(
         "bridge listening on http://127.0.0.1:{port} (db: {})",
@@ -218,7 +242,7 @@ fn reason(error: impl std::fmt::Display) -> Value {
     Value::String(error.to_string())
 }
 
-fn dispatch(app: &AppState, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
+fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
     // 插件调用（事件监听之类）在桥里不存在：当作成功，前端才不会卡在启动流程上。
     if cmd.starts_with("plugin:") {
         return finish(reply, Ok(Delivered::Value(json!(0))));
@@ -243,6 +267,11 @@ fn dispatch(app: &AppState, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
             arg("quickAnswer").as_bool().unwrap_or(false),
             |event| reply.event(&event),
         ))),
+        "agent_send" => stream_turn(app, args, reply),
+        "agent_cancel" => Ok(Delivered::Value(json!(app.agent.cancel_current()))),
+        "agent_backend_status" => Ok(Delivered::Value(
+            serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
+        )),
         "translate_selection" => settle(run(commands::run_translate_selection(
             app,
             text("text"),
@@ -292,6 +321,68 @@ fn dispatch(app: &AppState, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
 /// 跑一个 async 命令本体：每个连接一个线程，就在这个线程上等它完成。
 fn run<F: Future>(task: F) -> F::Output {
     tauri::async_runtime::block_on(task)
+}
+
+/// Agent 轮次的事件队列：命令本体在异步运行时上推入，桥的连接线程取出写回页面。
+type EventQueue = Arc<Mutex<VecDeque<AgentEvent>>>;
+
+/// Agent 轮次（B7）：命令本体丢到异步运行时上跑，这个线程把事件边到边推回页面——
+/// 与 Tauri 一样是流式的。别的命令用 [`run`] 就行，这里不行：推事件的回调得跨线程，
+/// 而回包的 `TcpStream` 只能在当前线程写，所以两个线程各管一头。
+fn stream_turn(
+    app: &Arc<AppState>,
+    args: &Value,
+    reply: &mut Reply<'_>,
+) -> Result<Delivered, Value> {
+    let arg = |name: &str| args.get(name).cloned().unwrap_or(Value::Null);
+    let text = |name: &str| arg(name).as_str().unwrap_or_default().to_string();
+    // 先把参数取成自有值：任务要 'static，不能借着这一帧的 args。
+    let (paper_id, user_content, page_number, page_text, full_text, quick_answer, backend) = (
+        arg("paperId").as_i64().unwrap_or_default(),
+        text("userContent"),
+        arg("pageNumber").as_i64().unwrap_or_default(),
+        text("pageText"),
+        arg("fullText").as_str().map(str::to_string),
+        arg("quickAnswer").as_bool().unwrap_or(false),
+        arg("backend").as_str().map(str::to_string),
+    );
+    let queued: EventQueue = Arc::default();
+    let sink = Arc::clone(&queued);
+    let app = Arc::clone(app);
+    let task = tauri::async_runtime::spawn(async move {
+        commands::run_agent_send(
+            &app,
+            paper_id,
+            user_content,
+            page_number,
+            page_text,
+            full_text,
+            quick_answer,
+            backend,
+            move |event| sink.lock().expect("event queue").push_back(event),
+        )
+        .await
+    });
+    loop {
+        flush_events(&queued, reply);
+        if task.inner().is_finished() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    flush_events(&queued, reply);
+    match tauri::async_runtime::block_on(task) {
+        Ok(result) => settle(result),
+        Err(_) => Err(Value::String("Agent 轮次的任务异常结束".to_string())),
+    }
+}
+
+fn flush_events(queued: &EventQueue, reply: &mut Reply<'_>) {
+    loop {
+        let next = queued.lock().expect("event queue").pop_front();
+        let Some(event) = next else { break };
+        reply.event(&event);
+    }
 }
 
 /// 同步命令的本体，逐条照 `commands.rs`（调用方已拿着数据库锁）。
@@ -385,7 +476,48 @@ fn sync_command(
         }
         "list_collections" => json_of(collection::list_collections(conn)),
         "list_chat_messages" => json_of(chat::list_messages(conn, num("paperId"), SESSION)),
-        "clear_chat" => json_of(chat::clear_messages(conn, num("paperId"), SESSION)),
+        // 与 `commands::clear_chat` 一致：压缩状态一并清掉（B4）。
+        "clear_chat" => {
+            let paper_id = num("paperId");
+            chat::clear_messages(conn, paper_id, SESSION)
+                .map_err(reason)
+                .map(|_| {
+                    agent::store::clear_compaction(conn, &agent::session_ref(paper_id));
+                })
+                .map(|_| Value::Null)
+        }
+        // ---------- 验收铺垫（二期 B8）：种一篇文献、种一段对话历史、看压缩状态 ----------
+        // 只在这个联调桥里有。写库必须走应用自己的连接：chat_messages 的 FTS 触发器用到
+        // 应用注册的分词函数，用 sqlite3 命令行插不进去。
+        "debug_seed_paper" => conn
+            .execute(
+                "INSERT OR IGNORE INTO papers(id, title, file_path, file_hash, file_size, authors, year, journal)
+                 VALUES (?1, 'Attention Is All You Need', 'papers/attention.pdf', 'p2b-attention', 1,
+                         'Vaswani et al.', 2017, 'NeurIPS')",
+                [num("id")],
+            )
+            .map_err(reason)
+            .map(|_| Value::Null),
+        "debug_seed_chat" => {
+            let messages =
+                serde_json::from_value::<Vec<SeedMessage>>(arg("messages")).map_err(reason)?;
+            for message in &messages {
+                chat::append_message(
+                    conn,
+                    num("paperId"),
+                    SESSION,
+                    &message.role,
+                    &message.content,
+                    "",
+                )
+                .map_err(reason)?;
+            }
+            Ok(Value::Number(messages.len().into()))
+        }
+        "debug_agent_state" => {
+            let state = agent::store::load_compaction(conn, &agent::session_ref(num("paperId")));
+            Ok(serde_json::to_value(state).unwrap_or(Value::Null))
+        }
         "get_paper_translation" => json_of(translate::list_segments(conn, num("paperId"))),
         "get_setting" => json_of(settings::get_setting(conn, &text("key"))),
         "set_setting" => json_of(settings::set_setting(conn, &text("key"), &text("value"))),

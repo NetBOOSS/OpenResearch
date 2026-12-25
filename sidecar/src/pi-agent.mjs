@@ -36,6 +36,8 @@ function emitPi(agent, emit) {
           event: {
             type: event.type,
             stopReason: message.stopReason ?? null,
+            // 出错时的原因（pi-ai 把服务商的报错放在这里）；主应用按文案归类并转给界面。
+            errorMessage: message.errorMessage ?? null,
             model: message.model ?? null,
             usage: message.usage
               ? {
@@ -89,11 +91,45 @@ const textOf = (message, type) =>
     .map((block) => (type === "thinking" ? block.thinking : block.text))
     .join("");
 
+/** 历史里的回答没有服务商用量：给一份全零的（与 pi-agent-core 的空用量同形）。 */
+const ZERO_USAGE = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
 /**
- * @param turn 协议里的 turn 消息（provider / systemPrompt / messages / compaction / text / thinking）
+ * 应用发来的历史是 `{role, content}`（content 是字符串）；换成 pi 自己的消息形态。
+ *
+ * 助手消息必须带 `usage` 和分块后的 `content`：pi-ai 发请求前会扫历史，直接读最近一条助手
+ * 消息的 `usage.totalTokens`（没有这个字段就抛 TypeError，第二轮起整轮报错——B 阶段实测踩到）。
+ * 全零的用量被它当成「没有有效数据」跳过，不会冒充服务商口径。
+ */
+export function toPiMessage(message, model) {
+  const text = typeof message.content === "string" ? message.content : "";
+  if (message.role === "assistant") {
+    return {
+      role: "assistant",
+      content: text === "" ? [] : [{ type: "text", text }],
+      api: model.api,
+      provider: model.provider,
+      model: model.id,
+      usage: { ...ZERO_USAGE, cost: { ...ZERO_USAGE.cost } },
+      stopReason: "stop",
+      timestamp: 0,
+    };
+  }
+  return { role: "user", content: text, timestamp: 0 };
+}
+
+/**
+ * @param turn 协议里的 turn 消息（provider / systemPrompt / messages / compaction / text）
  * @param emit wire 事件回调（compacting / compaction / pi）
  * @param controller { attach(agent) } —— cancel 用
- * @returns turn_done 的载荷（stop / content / reasoning / model / contextTokens / baselineMessageCount）
+ * @returns turn_done 的载荷（stop / content / reasoning / model / contextTokens / baselineMessageCount / error）
  */
 export async function runTurn(turn, emit, controller) {
   const { models, model } = openAICompatible(turn.provider ?? {});
@@ -107,18 +143,15 @@ export async function runTurn(turn, emit, controller) {
     onCompaction: (state) => emit({ type: "compaction", ...state }),
   });
 
-  const history = (turn.messages ?? []).map((message) => ({
-    role: message.role,
-    content: message.content,
-    timestamp: 0,
-  }));
+  const history = (turn.messages ?? []).map((message) => toPiMessage(message, model));
+  // 不带 thinkingLevel：Agent 默认就是 "off"，即不请求任何推理参数——思考模型照常输出
+  // 思考流，非思考模型不会被强加参数。关思考（一期的「快速回答」）由应用把那一轮改走直连。
   const agent = new Agent({
     initialState: {
       model,
       systemPrompt: turn.systemPrompt ?? "",
       messages: history,
       tools: [],
-      thinkingLevel: turn.thinking === "off" ? "off" : undefined,
     },
     streamFn,
     transformContext: compaction.transformContext,
@@ -133,6 +166,8 @@ export async function runTurn(turn, emit, controller) {
     content: textOf(final, "text"),
     reasoning: textOf(final, "thinking"),
     model: final?.model ?? model.id,
+    // 模型层出错时带上 pi-ai 给的原因（没有它主应用只能说「轮次失败」）。
+    error: final?.stopReason === "error" ? (final.errorMessage ?? "模型请求失败") : undefined,
     contextTokens: final?.usage?.totalTokens ?? null,
     // 下一轮 baseline 的消息条数：history + 本轮 user + 本轮 assistant。
     // 中间多出来的消息（工具轮次）不计——应用只把 user / assistant 两条落库。
