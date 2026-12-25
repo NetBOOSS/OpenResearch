@@ -362,6 +362,22 @@ fn sync_command(
             num("paperId"),
             arg("targetCollection").as_i64(),
         )),
+        // 目录树的增删改（M7 F2 起在桥里也能走通整条界面链路）。
+        "create_collection" => json_of(collection::create_collection(
+            conn,
+            arg("parentId").as_i64(),
+            &text("name"),
+        )),
+        "rename_collection" => json_of(collection::rename_collection(
+            conn,
+            num("id"),
+            &text("name"),
+        )),
+        "delete_collection_preview" => json_of(collection::delete_preview(conn, num("id"))),
+        "delete_collection" => {
+            let root = library_root()?;
+            json_of(collection::delete_collection(conn, num("id"), &root))
+        }
         "list_collections" => json_of(collection::list_collections(conn)),
         "list_chat_messages" => json_of(chat::list_messages(conn, num("paperId"), SESSION)),
         "clear_chat" => json_of(chat::clear_messages(conn, num("paperId"), SESSION)),

@@ -2,9 +2,12 @@
 /**
  * 目录树节点：选中、新建子目录、重命名（内联输入）、删除（向上请求二次确认）、
  * 接收文献拖放（T3.3）。递归渲染子节点。
+ *
+ * 内联输入框的交互（聚焦、回车确认、Esc / × 取消、失焦）在 InlineNameInput 里。
  */
 import { ref } from "vue";
 import type { CollectionTreeNodeData, PaperScope } from "../../api/collections";
+import InlineNameInput from "../common/InlineNameInput.vue";
 
 const props = defineProps<{
   node: CollectionTreeNodeData;
@@ -49,14 +52,25 @@ function beginRename() {
   draft.value = props.node.name;
 }
 
+/** 回车（重命名时点外面也算）：有名字、有改动才发出去。 */
 function commit() {
+  const mode = editing.value;
+  if (mode === null) {
+    return;
+  }
   const name = draft.value.trim();
-  if (editing.value === "create" && name !== "") {
+  editing.value = null;
+  if (mode === "create" && name !== "") {
     emit("create-child", props.node.id, name);
-  } else if (editing.value === "rename" && name !== "" && name !== props.node.name) {
+  } else if (mode === "rename" && name !== "" && name !== props.node.name) {
     emit("rename", props.node.id, name);
   }
+}
+
+/** Esc / × / 新建时点外面：输入框关掉，什么都不留（下次打开是空的）。 */
+function cancel() {
   editing.value = null;
+  draft.value = "";
 }
 
 function isSelected(): boolean {
@@ -107,18 +121,16 @@ function isSelected(): boolean {
       </span>
     </div>
 
-    <div v-if="editing !== null" class="inline-edit" @click.stop>
-      <input
-        v-model="draft"
-        type="text"
-        class="inline-input"
-        :data-testid="`collection-input-${node.id}`"
-        :placeholder="editing === 'create' ? '新目录名' : '目录名'"
-        @keyup.enter="commit"
-        @keyup.esc="editing = null"
-        @blur="commit"
-      />
-    </div>
+    <InlineNameInput
+      v-if="editing !== null"
+      v-model="draft"
+      class="node-edit"
+      :test-id="`collection-input-${node.id}`"
+      :placeholder="editing === 'create' ? '新目录名' : '目录名'"
+      :commit-on-blur="editing === 'rename'"
+      @commit="commit"
+      @cancel="cancel"
+    />
 
     <ul v-if="node.children.length > 0" class="tree-children">
       <CollectionTreeNode
@@ -197,19 +209,8 @@ function isSelected(): boolean {
   color: var(--color-text);
 }
 
-.inline-edit {
+.node-edit {
   padding: 2px 6px;
-}
-
-.inline-input {
-  width: 100%;
-  border: 1px solid var(--color-accent);
-  border-radius: 4px;
-  padding: 3px 6px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
 }
 
 .tree-children {

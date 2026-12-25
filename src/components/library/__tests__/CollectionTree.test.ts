@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import CollectionTreeNode from "../CollectionTreeNode.vue";
 import LibrarySidebar from "../../layout/LibrarySidebar.vue";
 import { buildCollectionTree, type Collection } from "../../../api/collections";
+
+// 聚焦类用例会把组件挂到真实文档上（不挂在文档里 focus() 不生效），用完必须摘掉。
+enableAutoUnmount(afterEach);
 
 const mocks = vi.hoisted(() => ({
   listCollections: vi.fn(),
@@ -49,7 +52,9 @@ const treeFixture = [
 ];
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  // resetAllMocks 而不是 clearAllMocks：上一个用例没消费完的 mockResolvedValueOnce 会串到下一个用例，
+  // 一处失败会连带后面全红、看不出真正的问题。
+  Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.listCollections.mockResolvedValue(treeFixture);
 });
 
@@ -95,39 +100,140 @@ describe("CollectionTreeNode", () => {
   });
 
   it("新建子目录：点 + 输入回车 emit create-child", async () => {
-    const wrapper = mount(CollectionTreeNode, {
-      props: { node: node(), selected: { kind: "all" } },
-    });
+    const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    // 一出现焦点就在输入框里：不用先点进去就能打字
+    expect(document.activeElement).toBe(wrapper.find('[data-testid="collection-input-1"]').element);
     await wrapper.find('[data-testid="collection-input-1"]').setValue("新方向");
-    await wrapper.find('[data-testid="collection-input-1"]').trigger("keyup.enter");
+    await wrapper.find('[data-testid="collection-input-1"]').trigger("keydown", { key: "Enter" });
     expect(wrapper.emitted("create-child")?.[0]).toEqual([1, "新方向"]);
   });
 
   it("重命名：预填旧名，回车 emit rename；ESC 取消", async () => {
-    const wrapper = mount(CollectionTreeNode, {
-      props: { node: node(), selected: { kind: "all" } },
-    });
+    const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
     const input = wrapper.find('[data-testid="collection-input-1"]');
     expect((input.element as HTMLInputElement).value).toBe("机器学习");
     await input.setValue("改个名");
-    await input.trigger("keyup.enter");
+    await input.trigger("keydown", { key: "Enter" });
     expect(wrapper.emitted("rename")?.[0]).toEqual([1, "改个名"]);
 
     // ESC 取消不发事件
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
     const input2 = wrapper.find('[data-testid="collection-input-1"]');
-    await input2.trigger("keyup.esc");
+    await input2.setValue("再改");
+    await input2.trigger("keydown", { key: "Escape" });
     expect(wrapper.emitted("rename")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="collection-input-1"]').exists()).toBe(false);
   });
 
   it("删除按钮 emit delete-request", async () => {
-    const wrapper = mount(CollectionTreeNode, {
-      props: { node: node(), selected: { kind: "all" } },
-    });
+    const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-delete-1"]').trigger("click");
     expect(wrapper.emitted("delete-request")?.[0]).toEqual([1]);
+  });
+});
+
+function mountNode() {
+  return mount(CollectionTreeNode, {
+    props: {
+      node: {
+        id: 1,
+        name: "机器学习",
+        children: [
+          { id: 2, name: "Transformer", children: [] },
+          { id: 3, name: "GAN", children: [] },
+        ],
+      },
+      selected: { kind: "all" },
+    },
+    attachTo: document.body,
+  });
+}
+
+describe("M7 F2：新建目录的输入框可以取消", () => {
+  const inputOf = (wrapper: ReturnType<typeof mountNode>) =>
+    wrapper.find('[data-testid="collection-input-1"]');
+
+  it("子目录：× 关掉输入框，不建目录；下次打开是空的", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    await inputOf(wrapper).setValue("敲了一半");
+
+    await wrapper.find('[data-testid="collection-input-1-cancel"]').trigger("click");
+    expect(wrapper.emitted("create-child")).toBeUndefined();
+    expect(inputOf(wrapper).exists()).toBe(false);
+
+    await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    expect((inputOf(wrapper).element as HTMLInputElement).value).toBe("");
+  });
+
+  it("子目录：Esc 取消（输入框出现时没点进去也行）", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    await inputOf(wrapper).trigger("keydown", { key: "Escape" });
+    expect(wrapper.emitted("create-child")).toBeUndefined();
+    expect(inputOf(wrapper).exists()).toBe(false);
+  });
+
+  it("子目录：点外面（失焦）取消，敲了名字也不建", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    await inputOf(wrapper).setValue("点外面之前敲的");
+    await inputOf(wrapper).trigger("blur");
+    expect(wrapper.emitted("create-child")).toBeUndefined();
+    expect(inputOf(wrapper).exists()).toBe(false);
+  });
+
+  it("子目录：什么都没输就回车，只关掉输入框", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-add-1"]').trigger("click");
+    await inputOf(wrapper).trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("create-child")).toBeUndefined();
+    expect(inputOf(wrapper).exists()).toBe(false);
+  });
+
+  it("重命名：点外面算确认，× 才是取消", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
+    await inputOf(wrapper).setValue("点外面确认");
+    await inputOf(wrapper).trigger("blur");
+    expect(wrapper.emitted("rename")?.[0]).toEqual([1, "点外面确认"]);
+
+    await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
+    await inputOf(wrapper).setValue("按 × 取消");
+    await wrapper.find('[data-testid="collection-input-1-cancel"]').trigger("click");
+    expect(wrapper.emitted("rename")).toHaveLength(1);
+  });
+
+  it("根目录：× / Esc / 点外面都不调新建接口，再打开不带旧草稿", async () => {
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" } },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const input = () => wrapper.find('[data-testid="root-collection-input"]');
+    const open = async () => {
+      await wrapper.find('[data-testid="create-root-collection"]').trigger("click");
+      expect(document.activeElement).toBe(input().element);
+    };
+
+    await open();
+    await input().setValue("草稿一");
+    await wrapper.find('[data-testid="root-collection-input-cancel"]').trigger("click");
+    expect(input().exists()).toBe(false);
+
+    await open();
+    expect((input().element as HTMLInputElement).value).toBe("");
+    await input().trigger("keydown", { key: "Escape" });
+    expect(input().exists()).toBe(false);
+
+    await open();
+    await input().setValue("草稿三");
+    await input().trigger("blur");
+    expect(input().exists()).toBe(false);
+
+    expect(mocks.createCollection).not.toHaveBeenCalled();
   });
 });
 
@@ -157,7 +263,9 @@ describe("LibrarySidebar", () => {
 
     await wrapper.find('[data-testid="create-root-collection"]').trigger("click");
     await wrapper.find('[data-testid="root-collection-input"]').setValue("新根");
-    await wrapper.find('[data-testid="root-collection-input"]').trigger("keyup.enter");
+    await wrapper
+      .find('[data-testid="root-collection-input"]')
+      .trigger("keydown", { key: "Enter" });
     await flushPromises();
 
     expect(mocks.createCollection).toHaveBeenCalledWith(null, "新根");

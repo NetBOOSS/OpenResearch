@@ -3,6 +3,8 @@
  * 左栏：文献库目录树（T3.1）。
  * 固定项「全部文献」「未分组」+ 用户目录树；支持新建/重命名/删除（二次确认+级联提示）、
  * 接收文献拖放移动（T3.3，拖到「未分组」= 移出目录）。
+ *
+ * 根级新建的内联输入框：回车才建目录，Esc / × / 点外面都是取消（见 InlineNameInput）。
  */
 import { computed, onMounted, ref } from "vue";
 import {
@@ -18,6 +20,7 @@ import {
 } from "../../api/collections";
 import { movePaper } from "../../api/library";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
 
 const props = defineProps<{
@@ -65,6 +68,12 @@ async function handleCreateChild(parentId: number | null, name: string) {
   }
 }
 
+/** 打开根级新建的输入框：每次都是空的，不带走上一次取消的草稿。 */
+function beginRootCreate() {
+  rootDraft.value = "";
+  creatingAtRoot.value = true;
+}
+
 async function commitRootCreate() {
   const name = rootDraft.value.trim();
   creatingAtRoot.value = false;
@@ -72,6 +81,12 @@ async function commitRootCreate() {
     return;
   }
   await handleCreateChild(null, name);
+}
+
+/** Esc / × / 点外面：关掉输入框，不建目录。 */
+function cancelRootCreate() {
+  creatingAtRoot.value = false;
+  rootDraft.value = "";
 }
 
 async function handleRename(id: number, name: string) {
@@ -186,24 +201,21 @@ async function confirmDelete() {
         class="pane-toggle"
         data-testid="create-root-collection"
         title="新建根目录"
-        @click="creatingAtRoot = true"
+        @click="beginRootCreate"
       >
         +
       </button>
     </header>
 
-    <div v-if="creatingAtRoot" class="inline-edit">
-      <input
-        v-model="rootDraft"
-        type="text"
-        class="inline-input"
-        data-testid="root-collection-input"
-        placeholder="新目录名"
-        @keyup.enter="commitRootCreate"
-        @keyup.esc="creatingAtRoot = false"
-        @blur="commitRootCreate"
-      />
-    </div>
+    <InlineNameInput
+      v-if="creatingAtRoot"
+      v-model="rootDraft"
+      class="root-edit"
+      test-id="root-collection-input"
+      placeholder="新目录名"
+      @commit="commitRootCreate"
+      @cancel="cancelRootCreate"
+    />
 
     <div class="pane-body tree-body">
       <div
@@ -312,18 +324,7 @@ async function confirmDelete() {
   color: #d04545;
 }
 
-.inline-edit {
+.root-edit {
   padding: 4px 8px;
-}
-
-.inline-input {
-  width: 100%;
-  border: 1px solid var(--color-accent);
-  border-radius: 4px;
-  padding: 3px 6px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
 }
 </style>
