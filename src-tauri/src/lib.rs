@@ -1,3 +1,4 @@
+pub mod agent;
 pub mod chat;
 pub mod collection;
 pub mod commands;
@@ -8,6 +9,7 @@ pub mod paper;
 pub mod provider;
 pub mod search;
 pub mod settings;
+pub mod sidecar;
 pub mod storage;
 pub mod translate;
 
