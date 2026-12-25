@@ -5,7 +5,7 @@
  * 这里把两边接起来：
  * - 全文是各页文字拼起来的，所以每页在全文里有一段确定的范围；
  * - 每一段的原文按顺序在全文里找一遍，就得到它在全文里的偏移；
- * - 页文本里记着每个段落开头的偏移和它在页面上的位置（ParagraphAnchor：上沿、下沿、行首横坐标）。
+ * - 页文本里记着每个段落开头的偏移和它在页面上的位置（ParagraphAnchor：上沿、下沿）。
  * 于是「第几段 → 第几页的什么高度」「第几页的什么高度 → 第几段」都能算。
  *
  * 纯函数，脱离 PDF 和网络可单测。页面纵向位置用 PDF 用户空间（原点在左下，越靠上数值越大）。
@@ -28,8 +28,8 @@ export interface Locator {
   segmentPosition(segmentIndex: number): PagePosition | null;
   /**
    * 页面上的这个位置落在第几段；分不出来（还没有段落）时 null。
-   * `nearby` 是此刻正读着的那一段（没有就传 null）：给了它，就先在它所在的那一栏（那一块）里找，
-   * 双栏页面上不会因为滚动了一下就窜到另一栏去。
+   * `nearby` 是此刻正读着的那一段（没有就传 null）：给了它，就从这一段出发顺着阅读顺序找，
+   * 双栏页面上不会因为滚动了一下就窜到同一高度的另一栏去。
    */
   segmentAt(position: PagePosition, nearby?: number | null): number | null;
   /** 页面元素里距顶端 offsetPx 像素的地方（按当前缩放 scale 画的）对应页面上的哪里。 */
@@ -114,10 +114,7 @@ export function createLocator(
     return { page: index + 1, top };
   }
 
-  /** 行首相差不超过这么多（PDF 用户空间）算排在同一块里（同一栏、同一个表格、同一段绕排正文）。两栏之间至少隔着一百多，段首和列表的缩进只有几十。 */
-  const BLOCK_TOLERANCE = 45;
-
-  /** 第 segmentIndex 段开头的段落锚点在某一页里排第几个；这一段不在这一页上时 null。 */
+  /** 第 segmentIndex 段开头的段落锚点在某一页里排第几个；这一段在这一页的前面（或者没有这一段）时 null。 */
   function anchorIndexOf(segmentIndex: number, pageIndex: number): number | null {
     const span = spans[segmentIndex];
     const anchors = pages[pageIndex]?.anchors ?? [];
@@ -140,12 +137,11 @@ export function createLocator(
    * 线落在两段之间的空白里时算前一段（读过的那一段），和滚动跟随的惯例一致。
    *
    * 段落是按阅读顺序排的，版式却不一定是自上而下的：双栏的页面先排完左栏才排右栏，右栏开头比左栏结尾还高；
-   * 表格旁边绕排的正文和表格行并排。在阅读顺序里从头数到线为止，数到的是并排的另一块里的段落。
-   * 所以改成顺着版面走，一块一块来（块 = 行首位置挨着的段落，也就是同一栏、同一个表格）：
-   * - 从正读着的那一段所在的块开始（不知道正读着哪一段时，从这一页的第一块开始）；
-   * - 块里取开头还在线上面的最后一个段落；线后面还有没开始的段落，或者它正被线穿过，就是它；
-   * - 它是这一块的最后一段、又已经整个落到了线上面：这一块读完了，接着看后一块（下一栏）；
-   * - 线比这一块第一段的起点还高：往前面的块里找。
+   * 表格旁边绕排的正文和表格行并排。只看高度会数到并排的另一块里去，所以要从正读着的那一段（nearby）出发，
+   * 顺着阅读顺序走：
+   * - 线比这一段的开头还高（往上滚了）：往回走，走到开头还在线上面的那一段；
+   * - 这一段已经整个落到了线上面（读过了），下一段的开头还在线上面：走到下一段，再看；
+   * - 左栏读完了、下一段是右栏的开头：右栏开头的起点自然还在线上面，就这样走进右栏，停在右栏里正被线穿过的那一段。
    */
   function positionToOffset(position: PagePosition, nearby: number | null): number | null {
     const index = position.page - 1;
@@ -159,60 +155,19 @@ export function createLocator(
       return start;
     }
     const offsetOf = (at: number) => start + (anchors[at]?.offset ?? 0);
-    const startsAbove = (at: number) => (anchors[at]?.top ?? 0) >= position.top;
-    const sameBlock = (at: number, left: number) =>
-      Math.abs((anchors[at]?.left ?? left) - left) <= BLOCK_TOLERANCE;
-    /** 从 from 起连出排在同一块里的段落，返回这一块最后一个段落的下标。 */
-    const blockEnd = (from: number): number => {
-      const left = anchors[from]?.left ?? 0;
-      let end = from;
-      while (end + 1 < anchors.length && sameBlock(end + 1, left)) {
-        end += 1;
-      }
-      return end;
-    };
-
-    // 正读着的那一段所在的块（前后的都要：往上滚时也要在这一块里找）。
-    const origin = nearby === null ? 0 : (anchorIndexOf(nearby, index) ?? 0);
-    const originLeft = anchors[origin]?.left ?? 0;
-    const first = (() => {
-      let at = origin;
-      while (at > 0 && sameBlock(at - 1, originLeft)) {
-        at -= 1;
-      }
-      return at;
-    })();
-    const originEnd = blockEnd(origin);
-
-    /** 上一个读完的块里最后一段：线落在两块之间时算它。 */
-    let passed = -1;
-    for (let from = first, end = originEnd; ; from = end + 1, end = blockEnd(from)) {
-      let found = -1;
-      for (let at = from; at <= end; at += 1) {
-        if (startsAbove(at)) {
-          found = at;
-        }
-      }
-      if (found >= 0) {
-        if (found < end || (anchors[found]?.bottom ?? 0) <= position.top) {
-          return offsetOf(found);
-        }
-        passed = found;
-      } else if (from === first) {
-        for (let at = first - 1; at >= 0; at -= 1) {
-          if (startsAbove(at)) {
-            return offsetOf(at);
-          }
-        }
-        return offsetOf(0);
-      } else {
-        return offsetOf(passed);
-      }
-      if (end + 1 >= anchors.length) {
-        // 这一页的段落都读过了：停在最后一段上。
-        return offsetOf(passed);
-      }
+    /** 这一段的开头还在线上面：到这条线为止，它已经开始了。 */
+    const started = (at: number) => (anchors[at]?.top ?? 0) >= position.top;
+    /** 这一段连最后一行的下沿都到了线上面：到这条线为止，它已经读完了。 */
+    const finished = (at: number) => (anchors[at]?.bottom ?? 0) > position.top;
+    // 从正读着的那一段出发；不知道正读着哪一段、或者那一段在这一页的前面，就从这一页的第一段出发。
+    let at = nearby === null ? 0 : (anchorIndexOf(nearby, index) ?? 0);
+    while (at > 0 && !started(at)) {
+      at -= 1;
     }
+    while (at + 1 < anchors.length && finished(at) && started(at + 1)) {
+      at += 1;
+    }
+    return offsetOf(at);
   }
 
   /** 全文偏移 → 段序号：起点不晚于它的最后一段。 */

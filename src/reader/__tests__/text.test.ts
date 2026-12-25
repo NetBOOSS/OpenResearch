@@ -395,16 +395,16 @@ describe("pageTextIndex：段落锚点（译文 ↔ PDF 滚动联动用）", () 
 
     const first = index[0];
     expect(first?.text).toBeDefined();
-    // 偏移落在各段开头；上沿 = 第一行的基线 + 字号，下沿 = 最后一行的基线往下 0.2 个字号，行首 = 第一行的 x。
+    // 偏移落在各段开头；上沿 = 第一行的基线 + 字号，下沿 = 最后一行的基线往下 0.2 个字号。
     expect(first?.anchors).toEqual([
-      { offset: first?.text.indexOf("First") ?? -1, top: 710, bottom: 698, left: 108 },
-      { offset: first?.text.indexOf("Second") ?? -1, top: 698, bottom: 662, left: 108 },
-      { offset: first?.text.indexOf("Third") ?? -1, top: 640, bottom: 628, left: 108 },
+      { offset: first?.text.indexOf("First") ?? -1, top: 710, bottom: 698 },
+      { offset: first?.text.indexOf("Second") ?? -1, top: 698, bottom: 662 },
+      { offset: first?.text.indexOf("Third") ?? -1, top: 640, bottom: 628 },
     ]);
     expect(
       first?.anchors.map((anchor) => first?.text.slice(anchor.offset, anchor.offset + 6)),
     ).toEqual(["First ", "Second", "Third "]);
-    expect(index[1]?.anchors).toEqual([{ offset: 0, top: 510, bottom: 498, left: 108 }]);
+    expect(index[1]?.anchors).toEqual([{ offset: 0, top: 510, bottom: 498 }]);
     expect(index[2]?.anchors).toEqual([]);
   });
 });

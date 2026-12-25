@@ -3,14 +3,13 @@ import { createLocator, type PagePosition } from "../locate";
 import type { PageTextIndex } from "../text";
 
 /**
- * 一个段落：占 top 到 bottom 这么高，行首在 left。纵向是 PDF 用户空间：越靠上数值越大。
+ * 一个段落：占 top 到 bottom 这么高。纵向是 PDF 用户空间：越靠上数值越大。
  * 一个段落「在线上面」指的是连它最后一行的下沿都比这条线高。
  */
-const paragraph = (offset: number, top: number, bottom: number, left = 108) => ({
+const paragraph = (offset: number, top: number, bottom: number) => ({
   offset,
   top,
   bottom,
-  left,
 });
 
 /**
@@ -84,7 +83,9 @@ describe("createLocator：页面位置 → 第几段", () => {
   it.each([
     ["页首（第一段之前）算第一段", { page: 1, top: 780 }, 0],
     ["第一段中间", { page: 1, top: 650 }, 0],
-    ["第二段开头", { page: 1, top: 500 }, 1],
+    ["两段之间的空白：算前一段（读过的那一段）", { page: 1, top: 510 }, 0],
+    ["线正好压在第二段第一行的上沿：第二段开始了", { page: 1, top: 500 }, 1],
+    ["线正好压在第二段最后一行的下沿：还是第二段", { page: 1, top: 480 }, 1],
     ["第二段下方空白", { page: 1, top: 200 }, 1],
     ["第 2 页", { page: 2, top: 720 }, 2],
     ["第 2 页下方", { page: 2, top: 100 }, 2],
@@ -109,18 +110,18 @@ describe("createLocator：页面位置 → 第几段", () => {
 
 describe("createLocator：页面位置 → 第几段（版式不是自上而下的时候）", () => {
   /**
-   * 一页双栏：左栏 L1–L3（行首 54），右栏 R1–R3（行首 310）。阅读顺序先排完左栏才排右栏，
+   * 一页双栏：左栏 L1–L3，右栏 R1–R3。阅读顺序先排完左栏才排右栏，
    * 所以右栏开头（650）比左栏结尾（520）还高。
    */
   const twoColumns: PageTextIndex = {
     text: "L1.\n\nL2.\n\nL3.\n\nR1.\n\nR2.\n\nR3.",
     anchors: [
-      paragraph(0, 700, 640, 54),
-      paragraph(5, 620, 540, 54),
-      paragraph(10, 520, 300, 54),
-      paragraph(15, 650, 600, 310),
-      paragraph(20, 630, 400, 310),
-      paragraph(25, 380, 100, 310),
+      paragraph(0, 700, 640),
+      paragraph(5, 620, 540),
+      paragraph(10, 520, 300),
+      paragraph(15, 650, 600),
+      paragraph(20, 630, 400),
+      paragraph(25, 380, 100),
     ],
   };
   const names = ["L1.", "L2.", "L3.", "R1.", "R2.", "R3."];
@@ -140,12 +141,14 @@ describe("createLocator：页面位置 → 第几段（版式不是自上而下�
     ]);
   });
 
-  it("不知道正读着哪一段：从这一页的第一块（左栏）开始找，左栏读完了才接右栏", () => {
+  it("不知道正读着哪一段：从这一页的第一段（左栏开头）顺着读，左栏读完了才接右栏", () => {
     const locator = columns();
     // 线穿过 L2。
     expect(locator.segmentAt(at(600))).toBe(L2);
     // 线穿过 L3：同一高度的右栏是 R2，不跳过去。
     expect(locator.segmentAt(at(450))).toBe(L3);
+    // 线正好压在 L3 最后一行的下沿：L3 还没读完，更不跳过去。
+    expect(locator.segmentAt(at(300))).toBe(L3);
     // 线落到了左栏最后一行的下面：接右栏里正被线穿过的那一段。
     expect(locator.segmentAt(at(250))).toBe(R3);
   });
@@ -160,7 +163,7 @@ describe("createLocator：页面位置 → 第几段（版式不是自上而下�
     expect(locator.segmentAt(at(80), R2)).toBe(R3);
   });
 
-  it("线退到了右栏第一段的上面：回到前面的块里正被线穿过（或刚好在线上面）的段落", () => {
+  it("线退到了右栏第一段的上面：往回走，回到前面正被线穿过（或刚好在线上面）的段落", () => {
     const locator = columns();
     // 670 在 L1（700–640）里面。
     expect(locator.segmentAt(at(670), R1)).toBe(L1);
@@ -195,10 +198,10 @@ describe("createLocator：页面位置 → 第几段（版式不是自上而下�
     const besideTable: PageTextIndex = {
       text: "Body one.\n\nRow A.\n\nRow B.\n\nBody two.",
       anchors: [
-        paragraph(0, 720, 400, 310),
-        paragraph(11, 700, 690, 54),
-        paragraph(19, 680, 670, 54),
-        paragraph(27, 390, 300, 310),
+        paragraph(0, 720, 400),
+        paragraph(11, 700, 690),
+        paragraph(19, 680, 670),
+        paragraph(27, 390, 300),
       ],
     };
     const tableNames = ["Body one.", "Row A.", "Row B.", "Body two."];
@@ -210,24 +213,66 @@ describe("createLocator：页面位置 → 第几段（版式不是自上而下�
     expect(locator.segmentAt(at(350), 0)).toBe(3);
   });
 
-  it("块怎么划分：缩进一点（段首缩进、列表）还算同一块，居中的标题、离得远的另一栏不算", () => {
-    const indented: PageTextIndex = {
-      text: "Head.\n\nPlain.\n\nIndented.\n\nFar away.",
+  it("单栏里正读着中间的一段：线往前走了几段、又退回去，都跟着线走", () => {
+    const text = "Head.\n\nPlain.\n\nNext.\n\nLast.";
+    const single: PageTextIndex = {
+      text,
       anchors: [
-        paragraph(0, 700, 690, 250),
-        paragraph(7, 680, 670),
-        paragraph(15, 660, 650, 128),
-        paragraph(26, 640, 630, 54),
+        paragraph(text.indexOf("Head."), 700, 690),
+        paragraph(text.indexOf("Plain."), 680, 670),
+        paragraph(text.indexOf("Next."), 660, 650),
+        paragraph(text.indexOf("Last."), 640, 630),
       ],
     };
-    const indentedNames = ["Head.", "Plain.", "Indented.", "Far away."];
-    const locator = createLocator([indented], [bounds[0]], indentedNames);
-    // Plain 和 Indented（行首只差 20）是同一块。
+    const singleNames = ["Head.", "Plain.", "Next.", "Last."];
+    const locator = createLocator([single], [bounds[0]], singleNames);
+    // 正读着 Plain，线已经走到了 Next（655）和 Last（635）里。
     expect(locator.segmentAt(at(655), 1)).toBe(2);
-    // 这一块都到了线上面：Far away（行首差 54）是另一块，接上它。
     expect(locator.segmentAt(at(635), 1)).toBe(3);
-    // 线比这一块第一段的起点还高：前面是居中的标题 Head。
+    // 线退到了 Plain 的上面（695、685）：回到前面正被线穿过（或刚好在线上面）的段落。
     expect(locator.segmentAt(at(695), 1)).toBe(0);
+    expect(locator.segmentAt(at(685), 1)).toBe(0);
+  });
+
+  it("相邻两段的范围有一点点重叠（公式里的分式、脚注常这样）：线还穿过前一段时算前一段", () => {
+    const text = "Before the fraction.\n\nThe denominator.";
+    const overlapped: PageTextIndex = {
+      text,
+      anchors: [
+        paragraph(text.indexOf("Before"), 500, 480),
+        paragraph(text.indexOf("The denominator"), 483, 400),
+      ],
+    };
+    const locator = createLocator(
+      [overlapped],
+      [bounds[0]],
+      ["Before the fraction.", "The denominator."],
+    );
+    // 482 同时落在两段的范围里（前一段 500–480，后一段 483–400）：还是前一段。
+    expect(locator.segmentAt(at(482))).toBe(0);
+    // 线过了前一段的下沿：后一段。
+    expect(locator.segmentAt(at(479))).toBe(1);
+  });
+
+  it("几列并排的短标注（图里的层标签）在阅读顺序里交错着排：停在线正穿过的那一条上", () => {
+    const text = "Left one.\n\nRight one.\n\nRight two.\n\nLeft two.\n\nRight three.";
+    const labels: PageTextIndex = {
+      text,
+      anchors: [
+        paragraph(text.indexOf("Left one"), 600, 590),
+        paragraph(text.indexOf("Right one"), 700, 690),
+        paragraph(text.indexOf("Right two"), 680, 670),
+        paragraph(text.indexOf("Left two"), 580, 570),
+        paragraph(text.indexOf("Right three"), 660, 650),
+      ],
+    };
+    const labelNames = ["Left one.", "Right one.", "Right two.", "Left two.", "Right three."];
+    const locator = createLocator([labels], [bounds[0]], labelNames);
+    // 575 穿过左列的 Left two。只数「开头还在线上面的最后一段」会数到右列的 Right three（离线 85 点）。
+    expect(locator.segmentAt(at(575))).toBe(3);
+    expect(locator.segmentAt(at(575), 0)).toBe(3);
+    // 正读着右列的 Right two，675 穿过它：停在它上面，不接着往下走到别的列。
+    expect(locator.segmentAt(at(675), 2)).toBe(2);
   });
 });
 

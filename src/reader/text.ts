@@ -31,7 +31,7 @@ export interface PageTextSource {
 }
 
 /**
- * 一个段落开头在页面上的位置。纵向都是 PDF 用户空间（原点在左下，所以越靠上数值越大）。
+ * 一个段落开头在页面上的纵向位置（PDF 用户空间，原点在左下，所以越靠上数值越大）。
  */
 export interface ParagraphAnchor {
   /** 它在页文本里的字符偏移。 */
@@ -40,8 +40,6 @@ export interface ParagraphAnchor {
   top: number;
   /** 最后一行的下沿。有它才知道一个段落是不是已经整个落到了某条线的上面。 */
   bottom: number;
-  /** 第一行的行首横坐标：用它认出段落排在哪一栏（哪一块）里。 */
-  left: number;
 }
 
 /** 一页的文字，外加段落锚点：译文和 PDF 滚动联动时靠它互相找位置（见 locate.ts）。 */
@@ -343,13 +341,14 @@ function isDataRow(line: Line): boolean {
   return numeric >= 4 && numeric / tokens.length >= 0.7;
 }
 
+/** 段落和它在页面上的纵向位置：{ 文字, 第一行上沿, 最后一行下沿 }。 */
+type PlacedParagraph = { text: string; top: number; bottom: number };
+
 /**
  * 行 → 段落（段落之间空一行），每个段落带上它在页面上的位置（见 ParagraphAnchor）。
  * 位置是给译文 ↔ PDF 滚动联动用的（见 locate.ts），文字本身只取 text。
  */
-function paragraphsFromLines(
-  lines: Line[],
-): Array<{ text: string; top: number; bottom: number; left: number }> {
+function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
   const sizes = lines.map((line) => line.size).sort((a, b) => a - b);
   const tolerance = (sizes[Math.floor(sizes.length / 2)] ?? 10) * 0.25;
   const leftEdges = frequentEdges(
@@ -361,7 +360,7 @@ function paragraphsFromLines(
     tolerance,
   );
 
-  const paragraphs: Array<{ text: string; top: number; bottom: number; left: number }> = [];
+  const paragraphs: PlacedParagraph[] = [];
   let paragraph = "";
   let paragraphLeft = 0;
   let paragraphTop = 0;
@@ -405,7 +404,6 @@ function paragraphsFromLines(
         text: paragraph,
         top: paragraphTop,
         bottom: paragraphBottom,
-        left: paragraphLeft,
       });
     }
     paragraph =
@@ -424,7 +422,6 @@ function paragraphsFromLines(
       text: paragraph,
       top: paragraphTop,
       bottom: paragraphBottom,
-      left: paragraphLeft,
     });
   }
   return paragraphs.filter((item) => !isJunk(item.text));
@@ -446,7 +443,6 @@ function indexLines(lines: Line[]): PageTextIndex {
       offset,
       top: paragraph.top,
       bottom: paragraph.bottom,
-      left: paragraph.left,
     };
     offset += paragraph.text.length + 2;
     return anchor;
