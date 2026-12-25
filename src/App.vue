@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
@@ -56,11 +56,33 @@ const paperLibrary = ref<InstanceType<typeof PaperLibrary> | null>(null);
 function onTreeChanged() {
   void paperLibrary.value?.refresh();
 }
+
+/** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
+const SIDEBAR_COLLAPSED_KEY = "paper-reader.sidebar-collapsed";
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const sidebarCollapsed = ref(readSidebarCollapsed());
+
+watch(sidebarCollapsed, (collapsed) => {
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // 存不了只影响「下次打开还记得」，不影响这一次。
+  }
+});
 </script>
 
 <template>
   <div class="app-shell">
     <LibrarySidebar
+      v-model:collapsed="sidebarCollapsed"
       :selected="selectedScope"
       @select="selectedScope = $event"
       @changed="onTreeChanged"

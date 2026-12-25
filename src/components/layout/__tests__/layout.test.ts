@@ -1,18 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import AiPanel from "../AiPanel.vue";
+import LibrarySidebar from "../LibrarySidebar.vue";
 import { panelOpen } from "../../../ai/store";
 
 enableAutoUnmount(afterEach);
 
-const mocks = vi.hoisted(() => ({ startModelWarmUp: vi.fn() }));
+const mocks = vi.hoisted(() => ({ startModelWarmUp: vi.fn(), listCollections: vi.fn() }));
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
 vi.mock("../../../ai/warm", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../ai/warm")>()),
   startModelWarmUp: mocks.startModelWarmUp,
 }));
+
+// 目录树要读目录：给一棵固定的树（没有 Tauri IPC 时 invoke 会直接失败）。
+vi.mock("../../../api/collections", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/collections")>();
+  const tree = [
+    { id: 1, name: "机器学习", parentId: null },
+    { id: 2, name: "Transformer", parentId: 1 },
+  ];
+  mocks.listCollections.mockImplementation(async () => tree);
+  return { ...actual, listCollections: mocks.listCollections };
+});
+const { listCollections } = mocks;
 
 // AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
 beforeEach(() => {
@@ -83,6 +96,63 @@ describe("App 三栏布局壳", () => {
     const wrapper = mount(App);
     expect(wrapper.find('[data-testid="ai-panel-no-paper"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(false);
+  });
+});
+
+describe("M7 F3：左侧目录栏可以收起", () => {
+  const KEY = "paper-reader.sidebar-collapsed";
+
+  beforeEach(() => {
+    localStorage.removeItem(KEY);
+  });
+
+  it("点收起：目录栏换成一条窄栏，阅读区让出位置；再点展开恢复", async () => {
+    const wrapper = mount(App);
+    expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="library-sidebar-collapse"]').trigger("click");
+    expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(false);
+    const rail = wrapper.find('[data-testid="library-sidebar-rail"]');
+    expect(rail.exists()).toBe(true);
+    expect(rail.attributes("style")).toContain("36px");
+
+    await wrapper.find('[data-testid="library-sidebar-expand"]').trigger("click");
+    expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="library-sidebar-rail"]').exists()).toBe(false);
+  });
+
+  it("收起状态记在本地：下次打开应用还是收着的，展开后也记得", async () => {
+    const first = mount(App);
+    await first.find('[data-testid="library-sidebar-collapse"]').trigger("click");
+    expect(localStorage.getItem(KEY)).toBe("1");
+    first.unmount();
+
+    // 模拟退出应用再打开
+    const second = mount(App);
+    expect(second.find('[data-testid="library-sidebar-rail"]').exists()).toBe(true);
+    await second.find('[data-testid="library-sidebar-expand"]').trigger("click");
+    expect(localStorage.getItem(KEY)).toBe("0");
+    second.unmount();
+
+    const third = mount(App);
+    expect(third.find('[data-testid="library-sidebar"]').exists()).toBe(true);
+  });
+
+  it("收起再展开，目录树还在；展开不会再去读一遍目录", async () => {
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "collection", id: 2 }, collapsed: false },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="collection-node-2"]').classes()).toContain("selected");
+
+    await wrapper.setProps({ collapsed: true });
+    expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="library-sidebar-rail"]').exists()).toBe(true);
+    await wrapper.setProps({ collapsed: false });
+
+    // 上一次选中的目录还是高亮的，列表范围也就没变
+    expect(wrapper.find('[data-testid="collection-node-2"]').classes()).toContain("selected");
+    expect(listCollections).toHaveBeenCalledTimes(1);
   });
 });
 

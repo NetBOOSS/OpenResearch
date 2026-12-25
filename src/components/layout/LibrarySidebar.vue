@@ -5,6 +5,9 @@
  * 接收文献拖放移动（T3.3，拖到「未分组」= 移出目录）。
  *
  * 根级新建的内联输入框：回车才建目录，Esc / × / 点外面都是取消（见 InlineNameInput）。
+ *
+ * 可以收起成一条窄栏（collapsed），把宽度让给阅读区；收起只是换一副模板，目录树、
+ * 新建输入框这些状态都还在，展开即恢复。收不收起由 App 记在本地。
  */
 import { computed, onMounted, ref } from "vue";
 import {
@@ -23,16 +26,23 @@ import ConfirmDialog from "../common/ConfirmDialog.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
 
-const props = defineProps<{
-  /** 当前选中的范围（高亮） */
-  selected: PaperScope;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** 当前选中的范围（高亮） */
+    selected: PaperScope;
+    /** 收起成窄栏 */
+    collapsed?: boolean;
+  }>(),
+  { collapsed: false },
+);
 
 const emit = defineEmits<{
   /** 切换列表范围 */
   select: [scope: PaperScope];
   /** 目录树发生增删改（列表可能需要刷新） */
   changed: [];
+  /** v-model:collapsed */
+  "update:collapsed": [value: boolean];
 }>();
 
 const tree = ref<CollectionTreeNodeData[]>([]);
@@ -186,25 +196,60 @@ async function confirmDelete() {
     deletePreview.value = null;
   }
 }
+function toggleCollapsed() {
+  emit("update:collapsed", !props.collapsed);
+}
 </script>
 
 <template>
+  <!-- 收起：一条窄栏，只留展开按钮 -->
+  <div
+    v-if="collapsed"
+    class="library-rail"
+    data-testid="library-sidebar-rail"
+    :style="{ width: '36px', flex: '0 0 36px' }"
+  >
+    <button
+      type="button"
+      class="pane-toggle"
+      data-testid="library-sidebar-expand"
+      title="展开文献库"
+      aria-label="展开文献库"
+      @click="toggleCollapsed"
+    >
+      »
+    </button>
+  </div>
+
   <aside
+    v-else
     class="library-sidebar"
     data-testid="library-sidebar"
     :style="{ width: '260px', flex: '0 0 260px' }"
   >
     <header class="pane-header">
       <h2>文献库</h2>
-      <button
-        type="button"
-        class="pane-toggle"
-        data-testid="create-root-collection"
-        title="新建根目录"
-        @click="beginRootCreate"
-      >
-        +
-      </button>
+      <div class="header-actions">
+        <button
+          type="button"
+          class="pane-toggle"
+          data-testid="create-root-collection"
+          title="新建根目录"
+          @click="beginRootCreate"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          class="pane-toggle"
+          data-testid="library-sidebar-collapse"
+          title="收起文献库"
+          aria-label="收起文献库"
+          @click="toggleCollapsed"
+        >
+          «
+        </button>
+      </div>
     </header>
 
     <InlineNameInput
@@ -280,6 +325,20 @@ async function confirmDelete() {
   overflow: hidden;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
+}
+
+.library-rail {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  background-color: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
 }
 
 .tree-body {
