@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import PaperLibrary from "../PaperLibrary.vue";
 import type { PaperRecord } from "../../../api/library";
@@ -37,6 +37,11 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
     ...overrides,
   };
 }
+
+// 菜单类用例要把组件挂在真实文档上（焦点、点外面）：用完清掉。
+afterEach(() => {
+  document.body.innerHTML = "";
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -325,5 +330,80 @@ describe("PaperLibrary T3.4：检索框", () => {
     expect(rows.length).toBe(2);
     const first = rows[0].text();
     expect(first).toContain("2015");
+  });
+});
+
+describe("PaperLibrary M7 F5：行尾的「…」菜单", () => {
+  function mountList() {
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, title: "第一篇", authors: "张三" }),
+      paper({ id: 2, title: "第二篇", authors: "李四" }),
+    ]);
+    return mount(PaperLibrary, { attachTo: document.body });
+  }
+
+  it("每行末尾有「…」；点它只是展开菜单，不会打开文献", async () => {
+    const wrapper = mountList();
+    await flushPromises();
+
+    const trigger = wrapper.find('[data-testid="row-menu-2-trigger"]');
+    expect(trigger.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="row-menu-1-trigger"]').exists()).toBe(true);
+    await trigger.trigger("click");
+    expect(wrapper.find('[data-testid="row-menu-2-menu"]').exists()).toBe(true);
+    expect(wrapper.emitted("open")).toBeUndefined();
+  });
+
+  it("菜单里是「全文翻译」和「打开」；点「打开」就是普通地打开这一篇", async () => {
+    const wrapper = mountList();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="row-menu-2-trigger"]').trigger("click");
+    const menu = wrapper.find('[data-testid="row-menu-2-menu"]');
+    expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+      "全文翻译",
+      "打开",
+    ]);
+    await wrapper.find('[data-testid="row-menu-2-open"]').trigger("click");
+    expect(wrapper.emitted("open")).toEqual([[expect.objectContaining({ id: 2 }), undefined]]);
+    expect(wrapper.find('[data-testid="row-menu-2-menu"]').exists()).toBe(false);
+  });
+
+  it("点「全文翻译」：带着 translate 打开——进阅读器就直接开始整篇翻译", async () => {
+    const wrapper = mountList();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="row-menu-1-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-1-translate"]').trigger("click");
+    expect(wrapper.emitted("open")).toEqual([
+      [expect.objectContaining({ id: 1 }), { translate: true }],
+    ]);
+  });
+
+  it("点外面、Esc 收起；打开另一行的菜单时这一行的收起", async () => {
+    const wrapper = mountList();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="row-menu-1-trigger"]').trigger("click");
+    // 点另一行的「…」：先按下（第一行的菜单收起），再点开。
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="row-menu-1-menu"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="row-menu-2-trigger"]').trigger("click");
+    expect(wrapper.find('[data-testid="row-menu-2-menu"]').exists()).toBe(true);
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="row-menu-2-menu"]').exists()).toBe(false);
+    // 收起菜单不等于打开文献。
+    expect(wrapper.emitted("open")).toBeUndefined();
+  });
+
+  it("点行本身（不是「…」）照常打开文献", async () => {
+    const wrapper = mountList();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="paper-row-2"]').trigger("click");
+    expect(wrapper.emitted("open")).toEqual([[expect.objectContaining({ id: 2 })]]);
   });
 });

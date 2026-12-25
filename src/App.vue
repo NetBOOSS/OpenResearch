@@ -57,6 +57,22 @@ function onTreeChanged() {
   void paperLibrary.value?.refresh();
 }
 
+/**
+ * 打开文献。行尾「…」菜单的「全文翻译」会带 translate：进阅读器就直接展开译文面板、
+ * 开始整篇翻译（阅读器只认一次，之后收起再展开面板不会重新发起）。
+ */
+const translateOnOpen = ref(false);
+
+function openPaper(paper: PaperRecord, options?: { translate?: boolean }) {
+  translateOnOpen.value = options?.translate === true;
+  readingPaper.value = paper;
+}
+
+function closePaper() {
+  readingPaper.value = null;
+  translateOnOpen.value = false;
+}
+
 /** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
 const SIDEBAR_COLLAPSED_KEY = "paper-reader.sidebar-collapsed";
 
@@ -92,14 +108,10 @@ watch(sidebarCollapsed, (collapsed) => {
         v-if="readingPaper !== null"
         :paper="readingPaper"
         :dev-source-url="devPdfUrl ?? undefined"
-        @close="readingPaper = null"
+        :translate-on-open="translateOnOpen"
+        @close="closePaper"
       />
-      <PaperLibrary
-        v-else
-        ref="paperLibrary"
-        :scope="selectedScope"
-        @open="readingPaper = $event"
-      />
+      <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开 -->
     <AiPanel v-model:open="panelOpen" :paper="readingPaper" />

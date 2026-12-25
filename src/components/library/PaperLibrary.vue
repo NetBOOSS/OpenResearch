@@ -5,6 +5,7 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import ActionMenu, { type ActionMenuItem } from "../common/ActionMenu.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
 import { refinePaperTitle } from "../../reader/title-refine";
@@ -40,9 +41,23 @@ const editing = ref<PaperRecord | null>(null);
 const deleting = ref<PaperRecord | null>(null);
 
 const emit = defineEmits<{
-  /** 点击行：打开阅读 */
-  open: [paper: PaperRecord];
+  /** 点击行：打开阅读；options.translate = 进阅读器就直接开始整篇翻译（行尾菜单的「全文翻译」） */
+  open: [paper: PaperRecord, options?: { translate?: boolean }];
 }>();
+
+/** 行尾「…」菜单里的操作。 */
+const ROW_MENU_ITEMS: ActionMenuItem[] = [
+  {
+    key: "translate",
+    label: "全文翻译",
+    title: "在阅读器里打开，左边 PDF、右边逐段译文，并直接开始整篇翻译",
+  },
+  { key: "open", label: "打开", title: "在阅读器里打开" },
+];
+
+function onRowMenu(paper: PaperRecord, key: string) {
+  emit("open", paper, key === "translate" ? { translate: true } : undefined);
+}
 
 /** 排序状态：null = 默认（添加时间倒序） */
 const sortKey = ref<SortKey>(null);
@@ -383,6 +398,12 @@ function onRowDragStart(paperId: number, event: DragEvent) {
             >
               删除
             </button>
+            <ActionMenu
+              class="row-menu"
+              :items="ROW_MENU_ITEMS"
+              :test-id="`row-menu-${paper.id}`"
+              @select="onRowMenu(paper, $event)"
+            />
           </td>
         </tr>
       </tbody>
@@ -581,8 +602,10 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   white-space: nowrap;
 }
 
-.col-action .edit-btn + .edit-btn {
+.col-action .edit-btn + .edit-btn,
+.col-action .row-menu {
   margin-left: 4px;
+  vertical-align: middle;
 }
 
 .edit-btn.delete {

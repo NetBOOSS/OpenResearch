@@ -1023,6 +1023,48 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     await nextTick();
     expect(view.state.top).toBe(324);
   });
+
+  it("行菜单的「全文翻译」：一打开就是分栏并直接开始翻译；面板收起后再展开不会重新发起", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    let finish: (segments: unknown[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}), translateOnOpen: true },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+    // PDF 还在左边，没有让位给译文。
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…");
+
+    // 这一轮翻译结束。
+    finish([]);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译全文");
+
+    // 收起、再从工具栏展开：只是看译文，不会重新发起。
+    await wrapper.find('[data-testid="translate-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
+  });
+
+  it("没有说 translateOnOpen：打开阅读器不展开译文面板", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
 });
 
 // ---------- M6：页内备注（T7.1 / T7.2） ----------

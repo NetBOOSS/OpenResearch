@@ -59,6 +59,8 @@ const props = defineProps<{
   paper: PaperRecord;
   /** dev/性能实测通道：直接从 URL 取字节（绕过 Tauri IPC），仅浏览器调试用 */
   devSourceUrl?: string;
+  /** 一打开就展开译文面板、直接开始整篇翻译（文献列表行尾菜单的「全文翻译」） */
+  translateOnOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -246,6 +248,8 @@ const translationOnly = ref(false);
 /** PDF 那边正读到的段（译文面板里高亮它）。 */
 const activeSegment = ref<number | null>(null);
 const translatePanel = ref<InstanceType<typeof TranslateView> | null>(null);
+/** 下一次展开译文面板时自动开始翻译。只用一次：面板收起就清掉，再展开不会重新发起。 */
+const autostartTranslation = ref(false);
 
 /** 各页的文字、段落锚点和页面范围：全文提取过一次才有。 */
 let pageIndex: PageTextIndex[] | null = null;
@@ -289,6 +293,7 @@ function closeTranslation() {
   translateOpen.value = false;
   translationOnly.value = false;
   activeSegment.value = null;
+  autostartTranslation.value = false;
 }
 
 /** 这篇文献的翻译任务状态（段落缓存、进度）。 */
@@ -899,6 +904,11 @@ async function open() {
     // 解析书签（T4.3）：无 outline 时入口直接不显示。
     outlineItems.value = await resolveOutline(loaded.doc);
     loading.value = false;
+    if (props.translateOnOpen) {
+      // 文献列表行尾菜单的「全文翻译」：一进来就是分栏，并直接开始整篇翻译。
+      autostartTranslation.value = true;
+      translateOpen.value = true;
+    }
     // 恢复到上次的页（连续模式下滚动过去）。
     if (restored > 1) {
       requestAnimationFrame(() => {
@@ -1368,6 +1378,7 @@ async function flushProgress() {
         :paper-id="paper.id"
         :get-full-text="fullTextOf"
         :active-segment="activeSegment"
+        :autostart="autostartTranslation"
         @viewing="onTranslationViewing"
         @seek="onTranslationSeek"
         @close="toggleTranslateView"

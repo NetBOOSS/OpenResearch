@@ -3,11 +3,16 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import AiPanel from "../AiPanel.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
+import PdfReader from "../../reader/PdfReader.vue";
 import { panelOpen } from "../../../ai/store";
 
 enableAutoUnmount(afterEach);
 
-const mocks = vi.hoisted(() => ({ startModelWarmUp: vi.fn(), listCollections: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  startModelWarmUp: vi.fn(),
+  listCollections: vi.fn(),
+  listPapers: vi.fn(),
+}));
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
 vi.mock("../../../ai/warm", async (importOriginal) => ({
@@ -26,6 +31,13 @@ vi.mock("../../../api/collections", async (importOriginal) => {
   return { ...actual, listCollections: mocks.listCollections };
 });
 const { listCollections } = mocks;
+
+// 文献列表要读列表：默认是空列表，要显示文献的用例自己给。
+vi.mock("../../../api/library", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/library")>();
+  mocks.listPapers.mockResolvedValue([]);
+  return { ...actual, listPapers: mocks.listPapers };
+});
 
 // AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
 beforeEach(() => {
@@ -170,5 +182,44 @@ describe("AiPanel 组件", () => {
     const wrapper = mount(AiPanel, { props: { open: true } });
     await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
     expect(wrapper.emitted("update:open")?.[0]).toEqual([false]);
+  });
+});
+
+describe("M7 F5：行菜单的「全文翻译」把阅读器带起来", () => {
+  const record = {
+    id: 1,
+    collectionId: null,
+    title: "Attention Is All You Need",
+    authors: "",
+    year: 2017,
+    journal: "",
+    remarks: "",
+    filePath: "papers/a.pdf",
+    currentPage: 1,
+    totalPages: 15,
+    progressPercent: null,
+    createdAt: "2026-12-24 12:00:00",
+  };
+
+  it("普通点行：阅读器照常打开；菜单里点「全文翻译」：阅读器被告知一打开就开始翻译", async () => {
+    mocks.listPapers.mockResolvedValue([record]);
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    expect(wrapper.findComponent(PdfReader).props("translateOnOpen")).toBe(false);
+
+    wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    await wrapper.find('[data-testid="row-menu-1-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-1-translate"]').trigger("click");
+    expect(wrapper.findComponent(PdfReader).props("translateOnOpen")).toBe(true);
+
+    // 返回列表，标记清掉：下一篇不会莫名其妙开始翻译。
+    wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    expect(wrapper.findComponent(PdfReader).props("translateOnOpen")).toBe(false);
   });
 });
