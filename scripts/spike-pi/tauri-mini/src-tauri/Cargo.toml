@@ -1,0 +1,15 @@
+[package]
+name = "p2a-tauri-mini"
+version = "0.1.0"
+edition = "2021"
+description = "阶段 A 验证用最小 Tauri 应用：sidecar externalBin + 打包版 CLI 发现顺序"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde_json = "1"
+
+[profile.release]
+# 验证脚本，不追求体积；这里也不设 panic = "abort"（见 M7 的教训）

@@ -36,6 +36,11 @@ coverage
 public/tmp-perf/
 # Playwright 冒烟调试时落在仓库根的快照与脚本副本，不入库
 .playwright-mcp/
+# 阶段 A 探针 app（scripts/spike-pi/tauri-mini）构建时拷入或生成的东西，都不入库：
+# sidecar 可执行文件（100MB 级）、拷自产品 src-tauri/icons 的图标、tauri build 生成的 schemas
+scripts/spike-pi/tauri-mini/src-tauri/binaries/
+scripts/spike-pi/tauri-mini/src-tauri/icons/
+scripts/spike-pi/tauri-mini/src-tauri/gen/
 
 # secrets — never commit
 api_key.md

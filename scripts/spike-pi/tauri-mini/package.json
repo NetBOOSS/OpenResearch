@@ -1,0 +1,12 @@
+{
+  "name": "p2a-tauri-mini",
+  "private": true,
+  "version": "0.0.0",
+  "description": "阶段 A e/h：最小 Tauri 应用，验证 sidecar externalBin 与打包版 .app 里的 CLI 发现",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}
