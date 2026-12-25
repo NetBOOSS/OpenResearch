@@ -19,13 +19,16 @@ pub struct PaperMetadata {
     pub total_pages: Option<i64>,
 }
 
-/// 对一个 PDF 文件做元数据识别。永不失败：识别不出即留空。
+/// 对一个 PDF 文件做元数据识别。永不失败：识别不出即留空；解析器 panic 也降级。
 pub fn extract_metadata(pdf_path: &Path) -> PaperMetadata {
     let mut meta = PaperMetadata::default();
 
-    if let Ok(doc) = lopdf::Document::load(pdf_path) {
-        apply_info_dict(&mut meta, &doc);
-        meta.total_pages = page_count(&doc);
+    // lopdf 与 pdf-extract 一样，对个别 PDF 会直接 panic，一并降级。
+    if let Some((title, authors, year, pages)) = catch_panics(|| info_dict(pdf_path)) {
+        meta.title = title;
+        meta.authors = authors;
+        meta.year = year;
+        meta.total_pages = pages;
     }
 
     let first_page = first_page_text(pdf_path);
@@ -44,6 +47,30 @@ pub fn extract_metadata(pdf_path: &Path) -> PaperMetadata {
         }
     }
     meta
+}
+
+/// 跑一段可能 panic 的第三方解析逻辑，按 `None`（识别失败）降级。
+/// 识别失败在这套流程里是正常路径，所以临时静音 panic 输出，避免吓人的
+/// 崩溃消息刷屏。
+///
+/// 前提：发布构建也是 unwind（`profile.release` 不能设 `panic = "abort"`）。
+/// panic=abort 的构建里 `catch_unwind` 什么都拦不住，panic 直接带崩进程——
+/// M7 F1 的闪退就是这么来的：一篇 Type3 字体缺 Widths 的 PDF 让 pdf-extract
+/// panic（pdf-extract 0.12.1 lib.rs:865），发布版应用当场 SIGABRT。
+fn catch_panics<T>(f: impl FnOnce() -> Option<T> + std::panic::UnwindSafe) -> Option<T> {
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let result = std::panic::catch_unwind(f);
+    std::panic::set_hook(prev_hook);
+    result.ok().flatten()
+}
+
+/// Info 字典里的标题 / 作者 / 年份与页数（lopdf）。任何 panic 由调用方降级。
+fn info_dict(pdf_path: &Path) -> Option<(String, String, Option<i64>, Option<i64>)> {
+    let doc = lopdf::Document::load(pdf_path).ok()?;
+    let mut probe = PaperMetadata::default();
+    apply_info_dict(&mut probe, &doc);
+    Some((probe.title, probe.authors, probe.year, page_count(&doc)))
 }
 
 /// 把 Info 字典里的 Title/Author/CreationDate 填进 meta（有值才覆盖语义由调用方保证：meta 初始为空）。
@@ -105,17 +132,13 @@ fn page_count(doc: &lopdf::Document) -> Option<i64> {
 /// 提取首页文本（pdf-extract 输出以 \f 分页，取第一段）。
 ///
 /// pdf-extract 对个别排版（如 Type3 字体缺 Widths）会直接 panic，
-/// 捕获后按"识别失败"降级；同时临时静音 panic 输出，避免吓人的
-/// 崩溃消息刷屏（识别失败在这套流程里是正常降级路径）。
+/// 按「识别失败」降级（见 [`catch_panics`] 的注释）。
 fn first_page_text(pdf_path: &Path) -> String {
-    let prev_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
-    let result = std::panic::catch_unwind(|| pdf_extract::extract_text(pdf_path));
-    std::panic::set_hook(prev_hook);
-    match result {
-        Ok(Ok(text)) => text.split('\x0C').next().unwrap_or("").to_string(),
-        _ => String::new(),
-    }
+    catch_panics(|| {
+        let text = pdf_extract::extract_text(pdf_path).ok()?;
+        Some(text.split('\x0C').next().unwrap_or("").to_string())
+    })
+    .unwrap_or_default()
 }
 
 /// 解码 PDF 字符串对象：ASCII/UTF-8 直取；UTF-16BE（FE FF 开头）手动解码。
@@ -323,6 +346,52 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
             .join(name)
+    }
+
+    /// M7 F1 的回归：owner 拖进目录时闪退的那篇 PDF（RotatE，arXiv 1902.10197）。
+    /// 它的 Type3 字体缺 Widths，pdf-extract 解析到首页文本时直接 panic
+    /// （pdf-extract 0.12.1 lib.rs:865 "missing width"）。识别必须降级而不是崩：
+    /// 发布构建也得是 unwind，这里的 catch_unwind 才拦得住（见 Cargo.toml 的注释）。
+    #[test]
+    fn the_crashing_paper_panics_the_text_extractor_and_is_degraded() {
+        let path = fixture("1902.10197.pdf");
+        assert!(
+            catch_panics(|| pdf_extract::extract_text(&path).ok().map(|t| t.len())).is_none(),
+            "这篇 PDF 应当让 pdf-extract panic，并被降级成识别失败"
+        );
+        // 整条识别链路不 panic：Info 字典照常读出，首页文本为空。
+        let meta = extract_metadata(&path);
+        assert_eq!(
+            meta.total_pages,
+            Some(18),
+            "页数来自 Info 字典（lopdf），应保留"
+        );
+        assert_eq!(first_page_text(&path), "", "pdf-extract 降级后首页文本为空");
+    }
+
+    #[test]
+    fn catch_panics_returns_none_when_the_closure_panics() {
+        let result: Option<i32> = catch_panics(|| panic!("boom"));
+        assert!(result.is_none());
+    }
+
+    /// 根因的护栏：发布构建一旦改回 `panic = "abort"`，[`catch_panics`] 在正式版里就形同虚设，
+    /// 而 dev / 测试构建一律 unwind，上面的回归测试完全察觉不到。所以直接检查 Cargo.toml。
+    #[test]
+    fn the_release_profile_keeps_unwinding() {
+        let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+            .expect("Cargo.toml readable");
+        let after_release = manifest
+            .split("[profile.release]")
+            .nth(1)
+            .expect("Cargo.toml declares [profile.release]");
+        let section = after_release.split("\n[").next().unwrap_or("");
+        assert!(
+            !section
+                .lines()
+                .any(|line| { line.trim_start().starts_with("panic") }),
+            "[profile.release] 不能设置 panic 策略：abort 会让 catch_unwind 失效，导入时解析器 panic 直接闪退。实际内容：\n{section}"
+        );
     }
 
     /// T2.4 验收：5 篇真实英文论文标题识别 ≥4（这里要求 5/5 固化）。

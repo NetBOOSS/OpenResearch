@@ -34,11 +34,13 @@ tokio = { version = "1", features = ["rt", "sync", "macros", "time"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+# 不要在这里设 panic = "abort"（M7 F1 的教训）：导入时对第三方 PDF 解析器的 panic
+# 用 catch_unwind 降级成「识别失败」，panic=abort 的构建里 catch_unwind 什么都拦不住，
+# 拖进一篇 Type3 字体缺 Widths 的 PDF，应用就直接闪退（SIGABRT）。
 [profile.release]
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
 strip = true
 
 [dev-dependencies]
