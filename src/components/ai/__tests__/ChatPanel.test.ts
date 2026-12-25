@@ -229,6 +229,57 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
   });
 });
 
+describe("ChatPanel：快速回答（T7.3）", () => {
+  /** 第 index 次对话请求带没带「快速回答」。 */
+  function quickAnswerOf(index: number): unknown {
+    return (mocks.streamChat.mock.calls[index]?.[0] as Record<string, unknown>).quickAnswer;
+  }
+
+  it("默认关；旁边常驻「更快但可能更浅」；点一下开、再点关，请求跟着带不带 quickAnswer", async () => {
+    mocks.streamChat.mockResolvedValue(answer("答"));
+    const { wrapper } = await mountPanel();
+    const toggle = wrapper.find('[data-testid="chat-quick-answer"]');
+    expect(toggle.attributes("aria-pressed")).toBe("false");
+    expect(toggle.text()).toBe("快速回答");
+    expect(wrapper.find('[data-testid="chat-quick-answer-note"]').text()).toBe("更快但可能更浅");
+    expect(wrapper.find('[data-testid="chat-quick-answer-ignored"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="chat-input"]').setValue("第一问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await flushPromises();
+    expect(quickAnswerOf(0)).toBe(false);
+
+    await toggle.trigger("click");
+    expect(toggle.attributes("aria-pressed")).toBe("true");
+    expect(toggle.classes()).toContain("active");
+    await wrapper.find('[data-testid="chat-input"]').setValue("第二问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await flushPromises();
+    expect(quickAnswerOf(1)).toBe(true);
+    // 和「补充全文」不同：这是个模式开关，发完不熄灭。
+    expect(toggle.attributes("aria-pressed")).toBe("true");
+
+    await toggle.trigger("click");
+    expect(toggle.attributes("aria-pressed")).toBe("false");
+  });
+
+  it("开着快速回答、回答却仍然先思考了：给出提示；关掉开关提示消失", async () => {
+    mocks.streamChat.mockResolvedValue(answer("答", "想了想"));
+    const { wrapper } = await mountPanel();
+    await wrapper.find('[data-testid="chat-quick-answer"]').trigger("click");
+    await wrapper.find('[data-testid="chat-input"]').setValue("问");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+
+    const hint = wrapper.find('[data-testid="chat-quick-answer-ignored"]');
+    expect(hint.exists()).toBe(true);
+    expect(hint.text()).toContain("仍然先思考");
+
+    await wrapper.find('[data-testid="chat-quick-answer"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-quick-answer-ignored"]').exists()).toBe(false);
+  });
+});
+
 describe("ChatPanel：面板收起再展开", () => {
   it("重新挂载时还是同一篇文献就沿用现有会话，不重新读历史", async () => {
     mocks.listChatMessages.mockResolvedValue([record(1, "user", "旧消息")]);

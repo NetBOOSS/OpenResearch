@@ -240,6 +240,7 @@ fn dispatch(app: &AppState, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
             num("pageNumber"),
             text("pageText"),
             arg("fullText").as_str().map(str::to_string),
+            arg("quickAnswer").as_bool().unwrap_or(false),
             |event| reply.event(&event),
         ))),
         "translate_selection" => settle(run(commands::run_translate_selection(
@@ -383,6 +384,24 @@ fn sync_command(
         "default_provider_base_url" => Ok(Value::String(
             provider::default_base_url(&text("providerType")).to_string(),
         )),
+
+        // ---------- M6：页内备注 ----------
+        "list_notes" => {
+            let input = serde_json::from_value::<i64>(arg("paperId")).map_err(reason)?;
+            json_of(paper_reader_lib::note::list(conn, input))
+        }
+        "create_note" => {
+            let input = serde_json::from_value::<paper_reader_lib::note::NoteInput>(arg("input"))
+                .map_err(reason)?;
+            json_of(paper_reader_lib::note::create(conn, num("paperId"), &input))
+        }
+        "update_note" => {
+            let input =
+                serde_json::from_value::<paper_reader_lib::note::NoteUpdateInput>(arg("input"))
+                    .map_err(reason)?;
+            json_of(paper_reader_lib::note::update(conn, num("id"), &input))
+        }
+        "delete_note" => json_of(paper_reader_lib::note::remove(conn, num("id"))),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }
 }

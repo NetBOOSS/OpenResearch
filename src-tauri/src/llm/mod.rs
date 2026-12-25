@@ -38,6 +38,34 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 /// 连接测试的超时。本地大模型首次加载可能要几十秒，所以放宽到 90 秒。
 pub const TEST_TIMEOUT: Duration = Duration::from_secs(90);
 
+/// 关思考的请求写法。各家 OpenAI 兼容服务认的参数不一样，按服务商类型选
+///（见 [`crate::provider::thinking_style`]）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThinkingStyle {
+    /// OpenAI 的写法：`reasoning_effort: "none"`。Ollama 的兼容端点和多数云端网关也认它。
+    #[default]
+    ReasoningEffort,
+    /// llama.cpp / vLLM 系（Splash）：`chat_template_kwargs: {"enable_thinking": false}`。
+    ChatTemplateKwargs,
+    /// DeepSeek、智谱：`thinking: {"type": "disabled"}`。
+    ThinkingDisabled,
+}
+
+impl ThinkingStyle {
+    /// 把这个写法写进请求体。
+    fn apply(self, body: &mut Value) {
+        match self {
+            ThinkingStyle::ReasoningEffort => body["reasoning_effort"] = json!("none"),
+            ThinkingStyle::ChatTemplateKwargs => {
+                body["chat_template_kwargs"] = json!({ "enable_thinking": false });
+            }
+            ThinkingStyle::ThinkingDisabled => {
+                body["thinking"] = json!({ "type": "disabled" });
+            }
+        }
+    }
+}
+
 /// 调用端点：BaseURL + Key + 模型。含明文 Key，`Debug` 只显示是否已设置。
 #[derive(Clone)]
 pub struct Endpoint {
@@ -45,6 +73,8 @@ pub struct Endpoint {
     pub base_url: String,
     pub api_key: String,
     pub model: String,
+    /// 这家服务关思考认哪个参数（见 [`ThinkingStyle`]）。
+    pub thinking_style: ThinkingStyle,
 }
 
 impl Endpoint {
@@ -57,7 +87,14 @@ impl Endpoint {
             base_url: base_url.into().trim_end_matches('/').to_string(),
             api_key: api_key.into(),
             model: model.into(),
+            thinking_style: ThinkingStyle::default(),
         }
+    }
+
+    /// 指定这家服务关思考的写法。
+    pub fn with_thinking_style(mut self, style: ThinkingStyle) -> Self {
+        self.thinking_style = style;
+        self
     }
 
     /// 拼出接口地址，并顺便校验 BaseURL。
@@ -85,6 +122,7 @@ impl From<&crate::provider::ModelProvider> for Endpoint {
             provider.api_key.clone(),
             provider.model.clone(),
         )
+        .with_thinking_style(crate::provider::thinking_style(&provider.provider_type))
     }
 }
 
@@ -134,9 +172,8 @@ pub struct ChatOptions {
     pub max_tokens: Option<u32>,
     /// 采样温度；None 用服务端默认值。
     pub temperature: Option<f64>,
-    /// 让思考模型直接给正文、不先输出思考过程
-    /// （请求体里带 `chat_template_kwargs.enable_thinking=false`）。
-    /// 只在确认服务端认这个参数时才设——云端服务商可能拒绝未知字段。
+    /// 让思考模型直接给正文、不先输出思考过程。具体发哪个参数由端点的
+    /// [`ThinkingStyle`] 决定。
     pub disable_thinking: bool,
     /// 非流式请求的总超时（流式请求只受连接/读取超时约束）。
     pub timeout: Duration,
@@ -242,6 +279,7 @@ fn request_body(
     messages: &[ChatMessage],
     options: &ChatOptions,
     stream: bool,
+    thinking_style: ThinkingStyle,
 ) -> Result<Value, LlmError> {
     if messages.is_empty() {
         return Err(LlmError::api("对话内容为空，无法发起请求。"));
@@ -266,9 +304,72 @@ fn request_body(
         body["temperature"] = Value::Number(temperature);
     }
     if options.disable_thinking {
-        body["chat_template_kwargs"] = json!({ "enable_thinking": false });
+        thinking_style.apply(&mut body);
     }
     Ok(body)
+}
+
+/// 服务端认为请求参数本身有问题的状态码：多半是不认「关思考」的那个参数。
+fn rejects_parameters(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::BAD_REQUEST
+        || status == reqwest::StatusCode::UNPROCESSABLE_ENTITY
+}
+
+/// 发出对话请求，拿到成功（2xx）的响应；不成功时返回归类后的错误。
+///
+/// 关思考的参数各家写法不一，云端那几家只对照了文档、没法逐一实测。所以留一条退路：
+/// 服务端以 400 / 422 拒绝时，去掉这个参数按普通模式重发一次——最坏是这一次没关成思考，
+/// 而不是请求失败。重发发生在开始生成之前，不计费。
+async fn open_chat(
+    client: &reqwest::Client,
+    endpoint: &Endpoint,
+    messages: &[ChatMessage],
+    options: &ChatOptions,
+    stream: bool,
+) -> Result<reqwest::Response, LlmError> {
+    let url = endpoint.url("/chat/completions")?;
+    let mut response = send(
+        chat_request(client, &url, endpoint, messages, options, stream)?,
+        endpoint,
+    )
+    .await?;
+    if options.disable_thinking && rejects_parameters(response.status()) {
+        let plain = ChatOptions {
+            disable_thinking: false,
+            ..options.clone()
+        };
+        let request = chat_request(client, &url, endpoint, messages, &plain, stream)?;
+        response = send(request, endpoint).await?;
+    }
+    if !response.status().is_success() {
+        return Err(status_error(response, &endpoint.api_key).await);
+    }
+    Ok(response)
+}
+
+/// 组好一个对话请求（还没发出）。流式请求不设总超时：整段生成的时长不可控，
+/// 只靠连接超时和「多久没读到新数据」约束。
+fn chat_request(
+    client: &reqwest::Client,
+    url: &str,
+    endpoint: &Endpoint,
+    messages: &[ChatMessage],
+    options: &ChatOptions,
+    stream: bool,
+) -> Result<reqwest::RequestBuilder, LlmError> {
+    let body = request_body(
+        &endpoint.model,
+        messages,
+        options,
+        stream,
+        endpoint.thinking_style,
+    )?;
+    let request = client.post(url).json(&body);
+    Ok(if stream {
+        request
+    } else {
+        request.timeout(options.timeout)
+    })
 }
 
 /// 带上鉴权头（Key 为空则不带，本地引擎默认无鉴权）并发出请求，把连接层错误归类。
@@ -351,13 +452,7 @@ async fn chat_once_via(
     messages: &[ChatMessage],
     options: &ChatOptions,
 ) -> Result<ChatOutcome, LlmError> {
-    let url = endpoint.url("/chat/completions")?;
-    let body = request_body(&endpoint.model, messages, options, false)?;
-    let request = client.post(&url).timeout(options.timeout).json(&body);
-    let response = send(request, endpoint).await?;
-    if !response.status().is_success() {
-        return Err(status_error(response, &endpoint.api_key).await);
-    }
+    let response = open_chat(client, endpoint, messages, options, false).await?;
     let text = response.text().await.unwrap_or_default();
     parse_chat_completion(&text, &endpoint.api_key)
 }
@@ -493,14 +588,7 @@ async fn chat_stream_via<F>(
 where
     F: FnMut(StreamEvent),
 {
-    let url = endpoint.url("/chat/completions")?;
-    let body = request_body(&endpoint.model, messages, options, true)?;
-    // 流式不设总超时：整段生成的时长不可控，只靠连接超时和「多久没读到新数据」约束。
-    let request = client.post(&url).json(&body);
-    let mut response = send(request, endpoint).await?;
-    if !response.status().is_success() {
-        return Err(status_error(response, &endpoint.api_key).await);
-    }
+    let mut response = open_chat(client, endpoint, messages, options, true).await?;
 
     let mut parser = SseParser::new();
     let mut stream = StreamAccumulator::default();
@@ -659,8 +747,15 @@ mod tests {
     }
 
     async fn collect(endpoint: &Endpoint) -> (Result<ChatOutcome, LlmError>, Vec<StreamEvent>) {
+        collect_with(endpoint, &ChatOptions::default()).await
+    }
+
+    async fn collect_with(
+        endpoint: &Endpoint,
+        options: &ChatOptions,
+    ) -> (Result<ChatOutcome, LlmError>, Vec<StreamEvent>) {
         let mut events = Vec::new();
-        let result = chat_stream(endpoint, &user_prompt(), &ChatOptions::default(), |event| {
+        let result = chat_stream(endpoint, &user_prompt(), options, |event| {
             events.push(event)
         })
         .await;
@@ -860,22 +955,167 @@ mod tests {
         assert!(body.get("chat_template_kwargs").is_none());
     }
 
+    /// 不带关思考参数的选项：任何写法都不该出现在请求体里。
+    fn assert_no_thinking_switch(body: &serde_json::Value) {
+        assert!(body.get("chat_template_kwargs").is_none());
+        assert!(body.get("reasoning_effort").is_none());
+        assert!(body.get("thinking").is_none());
+    }
+
     #[tokio::test]
-    async fn disable_thinking_adds_chat_template_kwargs_only_when_asked() {
+    async fn disable_thinking_uses_the_writing_the_endpoint_specifies() {
+        // (写法, 请求体里该出现的字段)
+        let cases = [
+            (
+                ThinkingStyle::ChatTemplateKwargs,
+                json!({ "chat_template_kwargs": { "enable_thinking": false } }),
+            ),
+            (
+                ThinkingStyle::ReasoningEffort,
+                json!({ "reasoning_effort": "none" }),
+            ),
+            (
+                ThinkingStyle::ThinkingDisabled,
+                json!({ "thinking": { "type": "disabled" } }),
+            ),
+        ];
+        for (style, expected) in cases {
+            let server = MockServer::start(move |_| Scripted::json(200, PONG));
+            let endpoint = api(&server).with_thinking_style(style);
+            let options = ChatOptions {
+                disable_thinking: true,
+                ..ChatOptions::default()
+            };
+            chat_once(&endpoint, &user_prompt(), &options)
+                .await
+                .expect("chat once");
+
+            let body = server.requests()[0].json();
+            for (key, value) in expected.as_object().expect("object") {
+                assert_eq!(&body[key], value, "{style:?}");
+            }
+            // 只发这一种写法，不把几种一起塞给服务端。
+            let sent: Vec<&str> = ["chat_template_kwargs", "reasoning_effort", "thinking"]
+                .into_iter()
+                .filter(|key| body.get(key).is_some())
+                .collect();
+            assert_eq!(
+                sent,
+                Vec::from_iter(
+                    expected
+                        .as_object()
+                        .expect("object")
+                        .keys()
+                        .map(String::as_str)
+                ),
+                "{style:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn thinking_switch_is_sent_only_when_asked() {
         let server = MockServer::start(move |_| Scripted::json(200, PONG));
+        chat_once(
+            &api(&server).with_thinking_style(ThinkingStyle::ChatTemplateKwargs),
+            &user_prompt(),
+            &ChatOptions::default(),
+        )
+        .await
+        .expect("chat once");
+        assert_no_thinking_switch(&server.requests()[0].json());
+    }
+
+    /// 服务端：带着关思考参数的请求一律 400，不带的原样成功（`ok` 是给正常请求的应答脚本）。
+    fn picky_server(ok: Scripted) -> MockServer {
+        MockServer::start(move |request| {
+            let body = request.json();
+            let carries_switch = ["chat_template_kwargs", "reasoning_effort", "thinking"]
+                .iter()
+                .any(|key| body.get(key).is_some());
+            if carries_switch {
+                Scripted::json(
+                    400,
+                    r#"{"error":{"message":"Unrecognized request argument supplied: reasoning_effort"}}"#,
+                )
+            } else {
+                ok.clone()
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn rejected_thinking_switch_is_retried_without_it() {
+        let server = picky_server(Scripted::json(200, PONG));
         let options = ChatOptions {
             disable_thinking: true,
             ..ChatOptions::default()
         };
-        chat_once(&api(&server), &user_prompt(), &options)
+        let outcome = chat_once(&api(&server), &user_prompt(), &options)
             .await
-            .expect("chat once");
+            .expect("falls back to the normal mode");
 
-        let body = server.requests()[0].json();
-        assert_eq!(
-            body["chat_template_kwargs"],
-            json!({ "enable_thinking": false })
-        );
+        // 回答照常拿到；第二次请求没有关思考参数。
+        assert_eq!(outcome.content, "pong");
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].json()["reasoning_effort"], "none");
+        assert_no_thinking_switch(&requests[1].json());
+        // 除了关思考参数，两次请求的其余部分一样（超时、温度这些选项不丢）。
+        let mut first = requests[0].json();
+        first
+            .as_object_mut()
+            .expect("object")
+            .remove("reasoning_effort");
+        assert_eq!(first, requests[1].json());
+    }
+
+    #[tokio::test]
+    async fn rejected_thinking_switch_is_retried_before_the_stream_starts() {
+        let server = picky_server(Scripted::sse(200, [FRAMES]));
+        let options = ChatOptions {
+            disable_thinking: true,
+            ..ChatOptions::default()
+        };
+        let (result, events) = collect_with(&api(&server), &options).await;
+
+        // 退路走通：流是正常开始的，一个增量都没丢。
+        assert_expected(&result, &events);
+        assert_eq!(server.requests().len(), 2);
+        assert_no_thinking_switch(&server.requests()[1].json());
+    }
+
+    #[tokio::test]
+    async fn other_client_errors_are_not_retried() {
+        // 鉴权失败跟关思考参数无关：不重发，错误原样报出来。
+        let server = MockServer::start(move |_| {
+            Scripted::json(401, r#"{"error":{"message":"Authentication Fails"}}"#)
+        });
+        let options = ChatOptions {
+            disable_thinking: true,
+            ..ChatOptions::default()
+        };
+        let error = chat_once(&api(&server), &user_prompt(), &options)
+            .await
+            .expect_err("unauthorized");
+        assert_eq!(error.status, Some(401));
+        assert_eq!(server.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_request_rejected_twice_reports_the_rejection() {
+        let server = MockServer::start(move |_| {
+            Scripted::json(400, r#"{"error":{"message":"context length exceeded"}}"#)
+        });
+        let options = ChatOptions {
+            disable_thinking: true,
+            ..ChatOptions::default()
+        };
+        let error = chat_once(&api(&server), &user_prompt(), &options)
+            .await
+            .expect_err("still rejected");
+        assert!(error.message.contains("context length"), "{error:?}");
+        assert_eq!(server.requests().len(), 2);
     }
 
     const PONG: &str =
@@ -1235,13 +1475,21 @@ mod tests {
         assert!(bad.message.contains("http"), "{}", bad.message);
         assert!(Endpoint::new("not a url", "", "m").url("/models").is_err());
 
-        let empty = request_body("m", &[], &ChatOptions::default(), false).unwrap_err();
+        let empty = request_body(
+            "m",
+            &[],
+            &ChatOptions::default(),
+            false,
+            ThinkingStyle::default(),
+        )
+        .unwrap_err();
         assert!(empty.message.contains("对话内容为空"), "{}", empty.message);
         let no_model = request_body(
             "  ",
             &[ChatMessage::user("hi")],
             &ChatOptions::default(),
             false,
+            ThinkingStyle::default(),
         )
         .unwrap_err();
         assert!(no_model.message.contains("模型名"), "{}", no_model.message);
@@ -1326,6 +1574,7 @@ mod tests {
             ],
             &options,
             true,
+            ThinkingStyle::default(),
         )
         .unwrap();
         assert_eq!(

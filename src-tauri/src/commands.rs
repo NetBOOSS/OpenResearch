@@ -275,11 +275,14 @@ fn active_endpoint(app: &AppState) -> Result<crate::llm::Endpoint, crate::llm::L
     active_provider(app).map(|provider| crate::llm::Endpoint::from(&provider))
 }
 
-/// 划选翻译的请求参数：与逐段翻译一致，低温度求稳；服务商认「不思考」参数时就关掉思考。
-fn selection_translation_options(disable_thinking: bool) -> crate::llm::ChatOptions {
+/// 翻译请求（划选、整篇、单段重译）的参数：与逐段翻译一致，低温度求稳；一律关思考。
+///
+/// 关思考发哪个参数按服务商类型选（`provider::thinking_style`），云端和本地一视同仁；
+/// 服务端不认这个参数时请求层会去掉它重发，见 `llm` 的 `open_chat`。
+fn translation_options() -> crate::llm::ChatOptions {
     crate::llm::ChatOptions {
         temperature: Some(0.1),
-        disable_thinking,
+        disable_thinking: true,
         ..crate::llm::ChatOptions::default()
     }
 }
@@ -363,6 +366,10 @@ pub fn clear_chat(state: State<'_, AppState>, paper_id: i64) -> Result<(), Strin
 ///
 /// 上下文 = 文献元数据 + 当前页文本（+ 可选全文节选）+ 最近历史。
 /// 回答完成才把 user / assistant 两条写库；流式增量经 `onEvent` 推送。
+///
+/// `quickAnswer`（T7.3「快速回答」）：让模型不先思考、直接回答。
+// Tauri 命令的参数只能平铺（每个参数对应一个 IPC 参数），拆不成结构体。
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn send_chat_message(
     state: State<'_, AppState>,
@@ -372,6 +379,8 @@ pub async fn send_chat_message(
     page_text: String,
     /// 点了「补充全文」时是全文文本；平时为 None。
     full_text: Option<String>,
+    /// 开着「快速回答」时为 true：这次请求关思考。
+    quick_answer: bool,
     on_event: Channel<crate::llm::StreamEvent>,
 ) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
     run_send_chat_message(
@@ -381,6 +390,7 @@ pub async fn send_chat_message(
         page_number,
         page_text,
         full_text,
+        quick_answer,
         |event| {
             let _ = on_event.send(event);
         },
@@ -397,6 +407,7 @@ pub async fn run_send_chat_message(
     page_number: i64,
     page_text: String,
     full_text: Option<String>,
+    quick_answer: bool,
     on_event: impl FnMut(crate::llm::StreamEvent),
 ) -> Result<crate::llm::ChatOutcome, crate::llm::LlmError> {
     let content = user_content.trim().to_string();
@@ -439,13 +450,12 @@ pub async fn run_send_chat_message(
     }
     messages.push(crate::llm::ChatMessage::user(content.clone()));
 
-    let outcome = crate::llm::chat_stream(
-        &endpoint,
-        &messages,
-        &crate::llm::ChatOptions::default(),
-        on_event,
-    )
-    .await?;
+    // 默认保留思考（回答更稳）；开着「快速回答」才关。
+    let options = crate::llm::ChatOptions {
+        disable_thinking: quick_answer,
+        ..crate::llm::ChatOptions::default()
+    };
+    let outcome = crate::llm::chat_stream(&endpoint, &messages, &options, on_event).await?;
 
     // 写库（user 先、assistant 后）；失败不让回答丢失——结果已经返回给前端了。
     {
@@ -489,11 +499,8 @@ pub async fn run_translate_selection(
     if source.is_empty() {
         return Err(crate::llm::LlmError::api("没有选中文本。"));
     }
-    let provider = active_provider(app)?;
-    let options = selection_translation_options(crate::provider::accepts_thinking_switch(
-        &provider.provider_type,
-    ));
-    let endpoint = crate::llm::Endpoint::from(&provider);
+    let endpoint = active_endpoint(app)?;
+    let options = translation_options();
     let template = crate::llm::prompts::translation();
     let user = crate::llm::prompts::fill(
         template.user("selection").unwrap_or_default(),
@@ -510,7 +517,7 @@ pub async fn run_translate_selection(
 ///
 /// 本地推理服务闲置一段时间后，第一个请求要先把模型唤醒（实测 3 s 以上才出字），
 /// 之后只要零点几秒。应用一启动就先发一个只出 1 个 token 的划选翻译请求，把服务焐热，
-/// 赶在读者打开文献、划选文字之前。只对本地服务做（云端按 token 计费，不白花）。
+/// 赶在读者打开文献、划选文字之前。只对 Splash 做（云端按 token 计费，不白花）。
 /// 没开服务、没配置都算正常：调用方不必等它，结果也不影响任何功能。
 #[tauri::command]
 pub async fn warm_model(state: State<'_, AppState>) -> Result<(), crate::llm::LlmError> {
@@ -520,7 +527,7 @@ pub async fn warm_model(state: State<'_, AppState>) -> Result<(), crate::llm::Ll
 /// [`warm_model`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
 pub async fn run_warm_model(app: &AppState) -> Result<(), crate::llm::LlmError> {
     let provider = active_provider(app)?;
-    if !crate::provider::accepts_thinking_switch(&provider.provider_type) {
+    if provider.provider_type != "splash" {
         return Ok(());
     }
     let template = crate::llm::prompts::translation();
@@ -535,7 +542,7 @@ pub async fn run_warm_model(app: &AppState) -> Result<(), crate::llm::LlmError> 
     ];
     let options = crate::llm::ChatOptions {
         max_tokens: Some(1),
-        ..selection_translation_options(true)
+        ..translation_options()
     };
     let _ =
         crate::llm::chat_once(&crate::llm::Endpoint::from(&provider), &messages, &options).await;
@@ -581,7 +588,7 @@ pub async fn run_translate_paper(
     mut on_progress: impl FnMut(TranslationProgress),
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
     // 同步块：对齐缓存、读并发度与使用中的配置（锁不跨 await）。
-    let (jobs, endpoint, disable_thinking, concurrency) = {
+    let (jobs, endpoint, concurrency) = {
         let conn = app
             .db
             .lock()
@@ -605,13 +612,7 @@ pub async fn run_translate_paper(
         );
         // 这里还拿着锁：配置只能顺着同一个连接读。
         let provider = active_provider_with(&conn)?;
-        let disable_thinking = crate::provider::accepts_thinking_switch(&provider.provider_type);
-        (
-            jobs,
-            crate::llm::Endpoint::from(&provider),
-            disable_thinking,
-            concurrency,
-        )
+        (jobs, crate::llm::Endpoint::from(&provider), concurrency)
     };
 
     let total = jobs.len();
@@ -632,7 +633,8 @@ pub async fn run_translate_paper(
             &endpoint,
             jobs,
             concurrency,
-            disable_thinking,
+            // 译文不需要先思考；服务端不认关思考参数时会自动退回（见 translation_options）。
+            true,
             |outcome| {
                 done += 1;
                 let (ok, error, translated) = match &outcome.translated {
@@ -707,7 +709,7 @@ pub async fn run_retry_translation_segment(
     paper_id: i64,
     segment_index: i64,
 ) -> Result<crate::translate::TranslationSegment, crate::llm::LlmError> {
-    let (segments, endpoint, disable_thinking) = {
+    let (segments, endpoint) = {
         let conn = app
             .db
             .lock()
@@ -733,42 +735,32 @@ pub async fn run_retry_translation_segment(
             .collect::<Vec<_>>();
         // 这里还拿着锁：配置只能顺着同一个连接读。
         let provider = active_provider_with(&conn)?;
-        let disable_thinking = crate::provider::accepts_thinking_switch(&provider.provider_type);
-        (
-            segments,
-            crate::llm::Endpoint::from(&provider),
-            disable_thinking,
-        )
+        (segments, crate::llm::Endpoint::from(&provider))
     };
 
-    crate::translate::translate_one(
-        &endpoint,
-        &segments,
-        segment_index as usize,
-        disable_thinking,
-    )
-    .await
-    .and_then(|translated| {
-        let conn = app
-            .db
-            .lock()
-            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
-        crate::translate::save_translation(
-            &conn,
-            paper_id,
-            segment_index,
-            &translated,
-            &endpoint.model,
-        )
-        .map_err(crate::llm::LlmError::api)?;
-        crate::translate::list_segments(&conn, paper_id)
-            .map_err(crate::llm::LlmError::api)
-            .and_then(|all| {
-                all.into_iter()
-                    .find(|s| s.segment_index == segment_index)
-                    .ok_or_else(|| crate::llm::LlmError::api("保存后读取段落失败。"))
-            })
-    })
+    crate::translate::translate_one(&endpoint, &segments, segment_index as usize, true)
+        .await
+        .and_then(|translated| {
+            let conn = app
+                .db
+                .lock()
+                .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+            crate::translate::save_translation(
+                &conn,
+                paper_id,
+                segment_index,
+                &translated,
+                &endpoint.model,
+            )
+            .map_err(crate::llm::LlmError::api)?;
+            crate::translate::list_segments(&conn, paper_id)
+                .map_err(crate::llm::LlmError::api)
+                .and_then(|all| {
+                    all.into_iter()
+                        .find(|s| s.segment_index == segment_index)
+                        .ok_or_else(|| crate::llm::LlmError::api("保存后读取段落失败。"))
+                })
+        })
 }
 
 /// 某篇文献的全部备注（按页、创建顺序）。
@@ -847,6 +839,11 @@ mod tests {
     /// 最小可用的应用状态：库里有 1 篇文献，使用中的配置指向 mock 服务（本地引擎类型）。
     /// 返回 `(状态, mock, 临时目录)`——目录要活到测试结束。
     fn app_with_mock() -> (Arc<AppState>, MockServer, tempfile::TempDir) {
+        app_with_provider("splash")
+    }
+
+    /// 同 [`app_with_mock`]，服务商类型可指定（关思考的请求写法跟着类型走）。
+    fn app_with_provider(provider_type: &str) -> (Arc<AppState>, MockServer, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
         let conn = Connection::open(dir.path().join("t.db")).expect("open");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
@@ -861,7 +858,7 @@ mod tests {
             None,
             &crate::provider::ProviderInput {
                 name: "mock".into(),
-                provider_type: "splash".into(),
+                provider_type: provider_type.into(),
                 base_url: server.base_url.clone(),
                 api_key: Some(String::new()),
                 model: "m".into(),
@@ -874,6 +871,24 @@ mod tests {
             default_library_root: dir.path().join("library"),
         };
         (Arc::new(app), server, dir)
+    }
+
+    /// 发一条消息（`quick_answer` 见 [`run_send_chat_message`]），返回回答。
+    fn send_message(app: &Arc<AppState>, quick_answer: bool) -> crate::llm::ChatOutcome {
+        let app = Arc::clone(app);
+        run("send_chat_message", move || {
+            tauri::async_runtime::block_on(run_send_chat_message(
+                &app,
+                1,
+                "这篇文章讲什么？".into(),
+                1,
+                "当前页文本".into(),
+                None,
+                quick_answer,
+                |_| {},
+            ))
+        })
+        .expect("send ok")
     }
 
     /// 在独立线程里跑一个 async 命令本体，限时等它返回。
@@ -935,21 +950,7 @@ mod tests {
         );
 
         // 发消息：文献、历史、配置在同一把锁里读；回答完成后 user / assistant 两条落库。
-        let outcome = {
-            let app = Arc::clone(&app);
-            run("send_chat_message", move || {
-                tauri::async_runtime::block_on(run_send_chat_message(
-                    &app,
-                    1,
-                    "这篇文章讲什么？".into(),
-                    1,
-                    "当前页文本".into(),
-                    None,
-                    |_| {},
-                ))
-            })
-        }
-        .expect("send ok");
+        let outcome = send_message(&app, false);
         assert_eq!(outcome.content, "文献阅读");
         {
             let conn = app.db.lock().expect("lock");
@@ -992,6 +993,72 @@ mod tests {
         let requests = server.requests();
         assert_eq!(requests.len(), before + 1);
         assert_eq!(requests[before].json()["max_tokens"], 1);
+    }
+
+    /// T7.3：对话默认保留思考，开着「快速回答」才关。
+    #[test]
+    fn quick_answer_switches_thinking_off_only_when_asked() {
+        let (app, server, _dir) = app_with_mock();
+
+        assert_eq!(send_message(&app, false).reasoning, "想一想");
+        assert_eq!(send_message(&app, true).content, "文献阅读");
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        // 默认：请求里没有任何关思考的参数，思考过程照常回来。
+        assert!(requests[0].json().get("chat_template_kwargs").is_none());
+        assert!(requests[0].json().get("reasoning_effort").is_none());
+        assert!(requests[0].json().get("thinking").is_none());
+        // 快速回答：Splash 认的是 chat_template_kwargs。
+        assert_eq!(
+            requests[1].json()["chat_template_kwargs"],
+            serde_json::json!({ "enable_thinking": false })
+        );
+    }
+
+    /// T7.3：云端配置下对话和翻译同样关思考，用的是那一家认的参数。
+    ///（M5 时翻译的关思考只对 Splash 发，云端一律不发。）
+    #[test]
+    fn cloud_providers_get_their_own_thinking_switch_for_chat_and_translation() {
+        let (app, server, _dir) = app_with_provider("deepseek");
+
+        send_message(&app, true);
+        {
+            let app = Arc::clone(&app);
+            run("translate_selection", move || {
+                tauri::async_runtime::block_on(run_translate_selection(
+                    &app,
+                    "Selected text".into(),
+                    |_| {},
+                ))
+            })
+        }
+        .expect("translate_selection ok");
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        for request in &requests {
+            assert_eq!(
+                request.json()["thinking"],
+                serde_json::json!({ "type": "disabled" }),
+                "对话和翻译都按 DeepSeek 的写法关思考"
+            );
+            assert!(request.json().get("chat_template_kwargs").is_none());
+        }
+    }
+
+    #[test]
+    fn warm_model_only_reaches_splash() {
+        // 云端按 token 计费：不预热，一个请求都不发。
+        let (app, server, _dir) = app_with_provider("custom");
+        {
+            let app = Arc::clone(&app);
+            run("warm_model", move || {
+                tauri::async_runtime::block_on(run_warm_model(&app))
+            })
+        }
+        .expect("warm_model ok");
+        assert!(server.requests().is_empty());
     }
 
     /// 整篇翻译推来的一次进度。

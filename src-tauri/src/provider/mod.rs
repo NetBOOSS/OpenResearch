@@ -30,12 +30,26 @@ pub fn default_base_url(provider_type: &str) -> &'static str {
     }
 }
 
-/// 这个服务商认不认「先别思考」的请求参数（`chat_template_kwargs.enable_thinking=false`）。
+/// 这个服务商关思考时认哪个请求参数（T7.3）。
 ///
-/// 只对实测确认过的类型返回 true：Splash（llama.cpp 系的本地服务）认；云端服务商
-/// 可能拒绝未知字段，没验证过就不发。
-pub fn accepts_thinking_switch(provider_type: &str) -> bool {
-    provider_type == "splash"
+/// 各家 OpenAI 兼容服务写法不一，没有一个字段能通吃，按类型选：
+///
+/// | 类型 | 参数 | 依据 |
+/// | --- | --- | --- |
+/// | splash | `chat_template_kwargs.enable_thinking=false` | M5 在 Splash 上实测 |
+/// | deepseek、zhipu | `thinking: {"type":"disabled"}` | 两家的接口文档（DeepSeek 另认 `reasoning_effort: "none"`） |
+/// | 其余（ollama、tokenplus、custom） | `reasoning_effort: "none"` | OpenAI 的写法；Ollama 的兼容端点也认 |
+///
+/// 云端那几档只对照了文档，没有用真实 Key 实测过。所以请求层留了退路：服务端以 400 / 422
+/// 拒绝时，去掉这个参数按普通模式重发（见 `llm` 的 `open_chat`）——最坏是没关成思考，
+/// 不是请求失败。
+pub fn thinking_style(provider_type: &str) -> crate::llm::ThinkingStyle {
+    use crate::llm::ThinkingStyle;
+    match provider_type {
+        "splash" => ThinkingStyle::ChatTemplateKwargs,
+        "deepseek" | "zhipu" => ThinkingStyle::ThinkingDisabled,
+        _ => ThinkingStyle::ReasoningEffort,
+    }
 }
 
 /// 完整配置（仅 Rust 侧使用，含明文 Key）。
@@ -330,10 +344,43 @@ mod tests {
     }
 
     #[test]
-    fn only_splash_accepts_the_thinking_switch() {
-        assert!(accepts_thinking_switch("splash"));
-        for other in ["deepseek", "zhipu", "tokenplus", "ollama", "custom", ""] {
-            assert!(!accepts_thinking_switch(other), "{other}");
+    fn thinking_switch_follows_the_provider_type() {
+        use crate::llm::ThinkingStyle;
+        assert_eq!(thinking_style("splash"), ThinkingStyle::ChatTemplateKwargs);
+        for eastern in ["deepseek", "zhipu"] {
+            assert_eq!(
+                thinking_style(eastern),
+                ThinkingStyle::ThinkingDisabled,
+                "{eastern}"
+            );
+        }
+        for other in ["tokenplus", "ollama", "custom", "", "something-new"] {
+            assert_eq!(
+                thinking_style(other),
+                ThinkingStyle::ReasoningEffort,
+                "{other}"
+            );
+        }
+    }
+
+    #[test]
+    fn endpoint_takes_the_thinking_style_from_the_provider() {
+        use crate::llm::ThinkingStyle;
+        let (conn, _dir) = setup();
+        for (provider_type, style) in [
+            ("splash", ThinkingStyle::ChatTemplateKwargs),
+            ("deepseek", ThinkingStyle::ThinkingDisabled),
+            ("custom", ThinkingStyle::ReasoningEffort),
+        ] {
+            let mut form = input("配", Some("sk-1234567890abc"));
+            form.provider_type = provider_type.to_string();
+            let saved = save_provider(&conn, None, &form).expect("save");
+            let loaded = get_provider(&conn, saved.id).expect("saved provider");
+            assert_eq!(
+                crate::llm::Endpoint::from(&loaded).thinking_style,
+                style,
+                "{provider_type}"
+            );
         }
     }
 

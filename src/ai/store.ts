@@ -51,6 +51,10 @@ export interface ChatState {
   draft: string;
   /** 下一条消息是否附带全文节选；只在紧接着的那一条上生效 */
   attachFullText: boolean;
+  /** 「快速回答」（T7.3）：开着时对话请求让模型不先思考。默认关，保留思考。 */
+  quickAnswer: boolean;
+  /** 开着快速回答，但最近一条回答仍然带了思考过程：这家模型服务多半不支持关思考。 */
+  quickAnswerIgnored: boolean;
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
 }
@@ -82,6 +86,8 @@ export const chat: ChatState = reactive({
   error: "",
   draft: "",
   attachFullText: false,
+  quickAnswer: false,
+  quickAnswerIgnored: false,
   focusRequest: 0,
 });
 
@@ -160,6 +166,7 @@ export async function openConversation(paperId: number | null): Promise<void> {
   chat.sending = false;
   chat.draft = "";
   chat.attachFullText = false;
+  chat.quickAnswerIgnored = false;
   if (paperId === null) {
     chat.loadingHistory = false;
     return;
@@ -200,6 +207,15 @@ async function contextFor(attachFullText: boolean): Promise<{
 }
 
 /**
+ * 「快速回答」开关：开着时对话请求让模型不先思考、直接回答（更快，但可能更浅）。
+ * 只对本次运行有效，重启后回到默认的关。开关本身跨文献保留。
+ */
+export function toggleQuickAnswer(): void {
+  chat.quickAnswer = !chat.quickAnswer;
+  chat.quickAnswerIgnored = false;
+}
+
+/**
  * 发送输入框里的内容并流式接收回答。
  * 失败时这一轮不留在对话里（后端也是回答完成才写库），输入内容放回输入框。
  */
@@ -211,10 +227,12 @@ export async function send(): Promise<void> {
   }
   const token = conversationToken;
   const attachFullText = chat.attachFullText;
+  const quickAnswer = chat.quickAnswer;
   chat.sending = true;
   chat.error = "";
   chat.draft = "";
   chat.attachFullText = false;
+  chat.quickAnswerIgnored = false;
   const assistant = reactive<ChatMessage>({
     id: null,
     role: "assistant",
@@ -249,7 +267,7 @@ export async function send(): Promise<void> {
   try {
     const context = await contextFor(attachFullText);
     const outcome = await streamChat(
-      { paperId, userContent: text, ...context },
+      { paperId, userContent: text, quickAnswer, ...context },
       {
         onDelta: (delta) => {
           if (token === conversationToken) {
@@ -276,6 +294,8 @@ export async function send(): Promise<void> {
     assistant.reasoning = outcome.reasoning;
     assistant.streaming = false;
     chat.sending = false;
+    // 开着快速回答却还是等到了思考过程：这家模型服务没理会关思考的请求。
+    chat.quickAnswerIgnored = quickAnswer && outcome.reasoning.trim() !== "";
   } catch (error) {
     fail(error);
   }

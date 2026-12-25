@@ -119,7 +119,7 @@ describe("send：流式对话", () => {
     const sending = store.send();
     await vi.advanceTimersByTimeAsync(0);
 
-    // 上下文来自阅读器：当前页、当前页文本、没点「补充全文」就是 null。
+    // 上下文来自阅读器：当前页、当前页文本、没点「补充全文」就是 null。默认保留思考。
     const { input, handlers } = lastChatCall();
     expect(input).toEqual({
       paperId: 7,
@@ -127,6 +127,7 @@ describe("send：流式对话", () => {
       pageNumber: 3,
       pageText: "第 3 页的文本",
       fullText: null,
+      quickAnswer: false,
     });
     expect(store.chat.draft).toBe("");
     expect(store.chat.sending).toBe(true);
@@ -196,6 +197,61 @@ describe("send：流式对话", () => {
     expect(store.chat.draft).toBe("这段什么意思");
     expect(store.chat.error).toBe("发送失败：未配置：尚未启用任何模型服务。");
     expect(store.chat.sending).toBe(false);
+  });
+
+  it("快速回答：默认关（保留思考）；开着时请求带上 quickAnswer，开关跨发送保留", async () => {
+    await store.openConversation(7);
+    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "", finishReason: "stop" });
+
+    expect(store.chat.quickAnswer).toBe(false);
+    store.chat.draft = "第一问";
+    await store.send();
+    expect(lastChatCall().input.quickAnswer).toBe(false);
+
+    store.toggleQuickAnswer();
+    expect(store.chat.quickAnswer).toBe(true);
+    store.chat.draft = "第二问";
+    await store.send();
+    store.chat.draft = "第三问";
+    await store.send();
+    expect(
+      mocks.streamChat.mock.calls.map((call) => (call[0] as Record<string, unknown>).quickAnswer),
+    ).toEqual([false, true, true]);
+
+    store.toggleQuickAnswer();
+    expect(store.chat.quickAnswer).toBe(false);
+  });
+
+  it("开着快速回答、回答却仍然带了思考过程：记下来给界面提示；没带思考或开关关着时不提示", async () => {
+    await store.openConversation(7);
+    store.toggleQuickAnswer();
+
+    // 这家服务没理会关思考的请求。
+    mocks.streamChat.mockResolvedValue({
+      content: "答",
+      reasoning: "想了想",
+      finishReason: "stop",
+    });
+    store.chat.draft = "问";
+    await store.send();
+    expect(store.chat.quickAnswerIgnored).toBe(true);
+
+    // 下一问没有思考过程：提示撤掉。
+    mocks.streamChat.mockResolvedValue({ content: "答", reasoning: "  ", finishReason: "stop" });
+    store.chat.draft = "再问";
+    await store.send();
+    expect(store.chat.quickAnswerIgnored).toBe(false);
+
+    // 开关关着时带回思考是正常的，不算「没理会」。
+    store.toggleQuickAnswer();
+    mocks.streamChat.mockResolvedValue({
+      content: "答",
+      reasoning: "想了想",
+      finishReason: "stop",
+    });
+    store.chat.draft = "三问";
+    await store.send();
+    expect(store.chat.quickAnswerIgnored).toBe(false);
   });
 
   it("空内容不发送；正在回答时再点发送不重复发", async () => {

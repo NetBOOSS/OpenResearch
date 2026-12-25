@@ -48,6 +48,7 @@ describe("chat API：发送与流式事件", () => {
         pageNumber: 3,
         pageText: "页文本",
         fullText: null,
+        quickAnswer: false,
       },
       { onDelta: vi.fn(), onReasoning: vi.fn() },
     );
@@ -60,8 +61,28 @@ describe("chat API：发送与流式事件", () => {
       pageNumber: 3,
       pageText: "页文本",
       fullText: null,
+      quickAnswer: false,
     });
     expect(args.onEvent).toHaveProperty("onmessage", expect.any(Function));
+  });
+
+  it("「快速回答」开着时 quickAnswer 原样传给 Rust 端（T7.3）", async () => {
+    const api = await import("../chat");
+
+    await api.streamChat(
+      {
+        paperId: 7,
+        userContent: "问",
+        pageNumber: 1,
+        pageText: "",
+        fullText: null,
+        quickAnswer: true,
+      },
+      { onDelta: vi.fn(), onReasoning: vi.fn() },
+    );
+
+    const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(args.quickAnswer).toBe(true);
   });
 
   it("正文增量进 onDelta，思考过程增量进 onReasoning，互不混入", async () => {
@@ -70,7 +91,14 @@ describe("chat API：发送与流式事件", () => {
     const onReasoning = vi.fn();
 
     const pending = api.streamChat(
-      { paperId: 7, userContent: "问", pageNumber: 1, pageText: "", fullText: "全文" },
+      {
+        paperId: 7,
+        userContent: "问",
+        pageNumber: 1,
+        pageText: "",
+        fullText: "全文",
+        quickAnswer: false,
+      },
       { onDelta, onReasoning },
     );
     const channel = lastChannel();
@@ -95,7 +123,14 @@ describe("chat API：发送与流式事件", () => {
 
     await expect(
       api.streamChat(
-        { paperId: 7, userContent: "问", pageNumber: 1, pageText: "", fullText: null },
+        {
+          paperId: 7,
+          userContent: "问",
+          pageNumber: 1,
+          pageText: "",
+          fullText: null,
+          quickAnswer: false,
+        },
         { onDelta: vi.fn(), onReasoning: vi.fn() },
       ),
     ).rejects.toEqual(error);

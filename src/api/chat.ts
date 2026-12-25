@@ -54,6 +54,8 @@ export interface ChatInput {
   pageText: string;
   /** 点了「补充全文」时的全文文本；平时为 null */
   fullText: string | null;
+  /** 开着「快速回答」时为 true：这次请求让模型不先思考、直接回答（T7.3） */
+  quickAnswer: boolean;
 }
 
 /** 建一个把消息转给回调的 Channel */
@@ -91,7 +93,7 @@ export function streamTranslation(text: string, handlers: StreamHandlers): Promi
 
 /**
  * 预热本地模型服务（T6.1）：发一个只出 1 个 token 的请求，把闲置时被卸掉的模型唤醒。
- * 本地服务唤醒后零点几秒就出字，冷启动要多等 3 秒以上。云端配置下后端什么都不发。
+ * 本地服务唤醒后零点几秒就出字，冷启动要多等 3 秒以上。只有 Splash 配置会发，云端配置什么都不发。
  */
 export function warmModel(): Promise<void> {
   return invoke("warm_model");

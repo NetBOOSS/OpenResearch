@@ -622,14 +622,13 @@ mod tests {
                 r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
             )
         });
-        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "", "test-model");
         let segments = segments_from("一段。\n\n二段。");
         let jobs = (0..2).map(|i| build_job(&segments, i)).collect::<Vec<_>>();
 
-        translate_all(&endpoint, jobs, 2, true, |_| {})
+        translate_all(&endpoint_of(&server), jobs, 2, true, |_| {})
             .await
             .expect("translate");
-        translate_one(&endpoint, &segments, 0, true)
+        translate_one(&endpoint_of(&server), &segments, 0, true)
             .await
             .expect("translate one");
 
@@ -655,6 +654,17 @@ mod tests {
             })
             .to_string(),
         )
+    }
+
+    /// 按 Splash 的写法关思考的端点（`chat_template_kwargs`）。
+    fn endpoint_of(server: &MockServer) -> Endpoint {
+        Endpoint::new(format!("{}/v1", server.base_url), "", "test-model")
+            .with_thinking_style(crate::llm::ThinkingStyle::ChatTemplateKwargs)
+    }
+
+    /// 这条请求带没带「不思考」。
+    fn is_thinking_off(request: &RecordedRequest) -> bool {
+        request.json().get("chat_template_kwargs").is_some()
     }
 
     const HEADING: &str = "3. METHODOLOGY";
@@ -700,14 +710,6 @@ mod tests {
                 "{translated}"
             );
         }
-    }
-
-    fn endpoint_of(server: &MockServer) -> Endpoint {
-        Endpoint::new(format!("{}/v1", server.base_url), "", "test-model")
-    }
-
-    fn is_thinking_off(request: &RecordedRequest) -> bool {
-        request.json().get("chat_template_kwargs").is_some()
     }
 
     #[tokio::test]
@@ -774,7 +776,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn no_retry_when_the_provider_cannot_switch_thinking() {
+    async fn no_retry_when_thinking_was_not_disabled() {
         let server = MockServer::start(move |_| answer(RUNAWAY));
         let endpoint = endpoint_of(&server);
         let segments = segments_from("Introduction text.\n\n3. METHODOLOGY");
@@ -784,7 +786,11 @@ mod tests {
             .expect("translate one");
 
         assert_eq!(translated, RUNAWAY);
-        assert_eq!(server.requests().len(), 1, "换不了思考方式就无从重来");
+        assert_eq!(
+            server.requests().len(),
+            1,
+            "这次本来就是开着思考译的，无从重来"
+        );
     }
 
     #[tokio::test]

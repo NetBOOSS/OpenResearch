@@ -3,9 +3,10 @@
  * 右栏对话面板（T6.3）：消息列表 + 输入区。
  * 会话与文献绑定（历史、清空见 src/ai/store.ts）；上下文是文献元数据 + 当前页，
  * 「补充全文」让下一条消息额外带上全文节选。
+ * 「快速回答」（T7.3）是输入区的一个开关：开着时对话请求让模型不先思考。
  */
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { chat, openConversation, send } from "../../ai/store";
+import { chat, openConversation, send, toggleQuickAnswer } from "../../ai/store";
 import MessageBubble from "./MessageBubble.vue";
 
 const props = defineProps<{
@@ -132,21 +133,42 @@ watch(
         @input="autoGrow"
       ></textarea>
       <div class="composer-actions">
-        <button
-          type="button"
-          class="attach-button"
-          :class="{ active: chat.attachFullText }"
-          :aria-pressed="chat.attachFullText"
-          data-testid="chat-attach-fulltext"
-          title="下一条消息附带全文节选（太长时只取与问题相关的段落）"
-          @click="chat.attachFullText = !chat.attachFullText"
-        >
-          {{ chat.attachFullText ? "✓ 已补充全文" : "补充全文" }}
-        </button>
+        <div class="composer-toggles">
+          <button
+            type="button"
+            class="attach-button"
+            :class="{ active: chat.quickAnswer }"
+            :aria-pressed="chat.quickAnswer"
+            data-testid="chat-quick-answer"
+            title="快速回答：让模型不先思考、直接回答。更快，但可能更浅"
+            @click="toggleQuickAnswer"
+          >
+            {{ chat.quickAnswer ? "✓ 快速回答" : "快速回答" }}
+          </button>
+          <span class="quick-answer-note" data-testid="chat-quick-answer-note">更快但可能更浅</span>
+          <button
+            type="button"
+            class="attach-button"
+            :class="{ active: chat.attachFullText }"
+            :aria-pressed="chat.attachFullText"
+            data-testid="chat-attach-fulltext"
+            title="下一条消息附带全文节选（太长时只取与问题相关的段落）"
+            @click="chat.attachFullText = !chat.attachFullText"
+          >
+            {{ chat.attachFullText ? "✓ 已补充全文" : "补充全文" }}
+          </button>
+        </div>
         <button type="submit" class="send-button" :disabled="!canSend" data-testid="chat-send">
           {{ chat.sending ? "回答中…" : "发送" }}
         </button>
       </div>
+      <p
+        v-if="chat.quickAnswerIgnored"
+        class="quick-answer-ignored"
+        data-testid="chat-quick-answer-ignored"
+      >
+        开着快速回答，但当前模型服务仍然先思考了：它可能不支持关闭思考。
+      </p>
     </form>
   </section>
 </template>
@@ -233,6 +255,28 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
+}
+
+.composer-toggles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 「快速回答」旁边的标注：常驻，开之前就看得到取舍 */
+.quick-answer-note {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.quick-answer-ignored {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .attach-button,
