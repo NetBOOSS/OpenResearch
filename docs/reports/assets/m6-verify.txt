@@ -1,0 +1,165 @@
+M6 最终门禁输出（命令与关键行摘录）
+======================================================================================================
+
+跑在 feature/T7-annotations 的最后一个代码提交 bd19e7d 上（2026-12-25 09:13:23 – 09:13:52 CST，13 步全部退出码 0；依赖都有缓存，所以快）；
+此后只追加验收报告与证据文件。M6 的 5 个提交每次提交时都各自过了一遍提交门禁（见文末）。
+
+提交门禁的形状（每次提交一条命令，任何一步红了就不会走到 git commit）：
+
+  set -o pipefail
+  pnpm verify > /tmp/pr_verify.log 2>&1 &&
+    (cd src-tauri && cargo test > /tmp/pr_cargotest.log 2>&1) &&
+    test -z "$(git grep --cached -I -lE 'sk-[a-z0-9]{16,}|Bearer [A-Za-z0-9._-]{12,}' -- . ':!src-tauri/Cargo.lock' ':!pnpm-lock.yaml')" &&
+    git add -- <文件> &&
+    test -z "$(git grep --cached ... 同上 ...)" &&
+    git commit -q -F <提交信息文件>
+
+每一步的退出码（zsh /tmp/pr_tools/m6_verify.sh，每步的完整输出各写一个日志，这里只摘关键行）：
+
+  prettier exit=0
+  eslint exit=0
+  vue-tsc exit=0
+  vitest exit=0
+  clippy exit=0
+  pnpm-verify exit=0
+  cargo-test exit=0
+  cargo-test-examples exit=0
+  cargo-fmt exit=0
+  cargo-build-examples exit=0
+  pnpm-build exit=0
+  clippy-release exit=0
+  cargo-test-release exit=0
+
+------------------------------------------------------------------------------------------------------
+$ pnpm verify            # prettier --check → eslint → vue-tsc → vitest → cargo clippy --all-targets -D warnings
+
+$ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+（无输出 = 没有问题）
+$ vue-tsc --noEmit
+（无输出）
+$ vitest run
+ Test Files  24 passed (24)
+      Tests  352 passed (352)
+$ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.57s
+
+------------------------------------------------------------------------------------------------------
+$ cargo test             # 在 src-tauri 下
+
+     Running unittests src/lib.rs (target/debug/build/paper_reader/9a03be7031dda6dc/out/paper_reader_lib-9a03be7031dda6dc)
+test result: ok. 173 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.84s
+     Running unittests src/main.rs (target/debug/build/paper_reader/3395a4e736655e22/out/paper_reader-3395a4e736655e22)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Doc-tests paper_reader_lib
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo test --examples
+     Running unittests examples/m2_smoke.rs            test result: ok. 0 passed
+     Running unittests examples/m4_llm_smoke.rs        test result: ok. 0 passed
+     Running unittests examples/m4_provider_check.rs   test result: ok. 6 passed; 0 failed   （M4 留下的 6 个）
+     Running unittests examples/m5_ui_bridge.rs        test result: ok. 0 passed
+
+$ cargo fmt --check      # 无输出，退出码 0
+
+$ cargo build --examples
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.12s
+
+------------------------------------------------------------------------------------------------------
+$ pnpm build
+✓ built in 191ms
+（有 2 类告警，M5 及以前就有：单文件超过 500 kB 的提示；src/api/library.ts 既被动态导入又被静态导入。没有错误。）
+
+------------------------------------------------------------------------------------------------------
+发布构建里才会编译的代码路径（Db 在调试构建里 panic、在发布构建里返回 Reentrant 错误，两边各有一半分支；这段代码 M6 没改，照 M5 的做法再跑一遍）
+
+$ cargo clippy --release --all-targets --config profile.release.lto=false --config profile.release.opt-level=1 -- -D warnings
+    Checking paper_reader v0.1.0 (/Users/netboss/project/paper_reader/src-tauri)
+    Finished `release` profile [optimized] target(s] in 1.46s
+
+$ cargo test --release --lib --config profile.release.lto=false --config profile.release.opt-level=1 -- db::tests commands::tests
+test commands::tests::warm_model_only_reaches_splash ... ok
+test db::tests::reentrant_lock_is_an_error_in_release_builds ... ok
+test commands::tests::cloud_providers_get_their_own_thinking_switch_for_chat_and_translation ... ok
+test commands::tests::quick_answer_switches_thinking_off_only_when_asked ... ok
+test commands::tests::chat_commands_reach_the_model_and_come_back ... ok
+test commands::tests::paper_translation_commands_reach_the_model_and_come_back ... ok
+test db::tests::separate_databases_are_not_reentrant ... ok
+test db::tests::guard_borrows_the_connection_and_unlocks_on_drop ... ok
+test db::tests::another_thread_waits_for_the_lock_without_being_mistaken_for_a_reentry ... ok
+test result: ok. 9 passed; 0 failed; 164 filtered out; finished in 0.28s
+
+（关掉 lto、把 opt-level 降到 1 只是为了省时间，被检查的代码与正式发布构建是同一份。）
+
+------------------------------------------------------------------------------------------------------
+几个有代表性的测试名（都取自上面的 cargo test 输出）
+
+test note::tests::create_rejects_bad_color_page_and_position ... ok
+test note::tests::cascade_delete_with_paper ... ok
+test commands::tests::quick_answer_switches_thinking_off_only_when_asked ... ok
+test commands::tests::cloud_providers_get_their_own_thinking_switch_for_chat_and_translation ... ok
+test llm::tests::disable_thinking_uses_the_writing_the_endpoint_specifies ... ok
+test llm::tests::rejected_thinking_switch_is_retried_without_it ... ok
+test llm::tests::other_client_errors_are_not_retried ... ok
+test provider::tests::thinking_switch_follows_the_provider_type ... ok
+test translate::tests::segments_report_when_they_start_and_when_they_finish ... ok
+test translate::tests::no_retry_when_thinking_was_not_disabled ... ok
+test db::tests::reentrant_lock_panics_in_debug_builds - should panic ... ok
+
+------------------------------------------------------------------------------------------------------
+前端测试按文件（pnpm exec vitest run --reporter=json，逐文件数 assertionResults）
+
+   47  components/reader/__tests__/PdfReader.test.ts       阅读器（M3–M5 的 27 个 + M6 的 20 个：页内备注 14、适宽与阅读位置 6）
+   45  components/settings/__tests__/ProviderSettingsDialog.test.ts   （M4）
+   35  ai/__tests__/render.test.ts                         T6.6 渲染：Markdown / 公式 / 代码 / 消毒
+   26  reader/__tests__/text.test.ts                       PDF 文本提取与段落还原
+   20  ai/__tests__/store.test.ts                          划选、预填、会话（M5 的 18 个 + 快速回答 2 个）
+   18  components/library/__tests__/PaperLibrary.test.ts   （M1）
+   16  components/reader/__tests__/AnnotationBox.test.ts   M6 备注框：比例定位、编辑、两步删除、拖动
+   15  components/library/__tests__/CollectionTree.test.ts （M2）
+   13  api/__tests__/providers.test.ts                     （M4）
+   11  ai/__tests__/translationStore.test.ts               整篇翻译状态（M5 的 9 个 + 「翻译中」2 个）
+   10  components/ai/__tests__/ChatPanel.test.ts           对话栏（M5 的 8 个 + 快速回答开关与提示 2 个）
+   10  components/layout/__tests__/AiPanel.test.ts         （M4；M5 改为按文献开会话）
+   10  components/layout/__tests__/layout.test.ts          三栏布局壳；应用启动即预热、卸载时停
+   10  components/reader/__tests__/TranslateView.test.ts   对照视图（M5 的 10 个，按「开始」事件改了断言）
+    9  ai/__tests__/warm.test.ts                           本地模型预热与保温
+    9  components/reader/__tests__/TranslateOverlay.test.ts   划选翻译浮层
+    8  ai/__tests__/MarkdownContent.test.ts                链接放行与消毒后的增强渲染
+    8  components/library/__tests__/PaperEditDialog.test.ts （M1）
+    8  reader/__tests__/title-refine.test.ts               （M3）
+    7  reader/__tests__/annotationStore.test.ts            M6 备注缓存：读入、有序插入、编辑 / 拖动 / 删除、出错后清掉
+    6  api/__tests__/chat.test.ts                          Channel 封装（M5 的 5 个 + quickAnswer 透传 1 个）
+    6  components/reader/__tests__/SelectionToolbar.test.ts   划选浮条
+    4  api/__tests__/translation.test.ts                   Channel 封装、并发度设置、进度事件多带一个 started
+    1  reader/__tests__/title-refine.real.test.ts          （M3）
+  ---
+  352  合计，24 个文件，全部通过（M5 结束时 302 个，+50）
+
+Rust 测试按模块（cargo test 的 lib 单元测试，173 个）
+
+   38  llm            SSE 流式、请求体、错误分类、连接测试（M5 的 33 个 + 关思考的三种写法、被服务端拒绝后的退路 5 个）
+   17  translate      缓存对齐、并发上限、失败不中断、可疑译文（M5 的 16 个 + 逐段的「开始 / 完成」事件 1 个）
+   13  llm::sse       分片重组
+   11  llm::context   对话上下文
+   11  provider       配置存取、打码（M5 的 10 个 + 按服务商类型选关思考的写法 1 个）
+    9  paper::metadata （M3）
+    8  note           M6 备注：按页排序、非法颜色 / 页码被拒、位置钳回页内、只改给出的字段、长度上限、随文献级联删除、不碰别的文献
+    7  paper::import  导入（含 IPC 契约：结果字段名 camelCase）
+    5  commands       命令本体对着 mock 服务跑通（M5 的 2 个 + 快速回答只在要求时生效、云端式配置的关思考、预热只发给 Splash 3 个）
+    5  llm::error      错误类别与脱敏（M4）
+    5  llm::prompts    提示词模板解析与填充
+    5  llm::segment    段落切分与预算
+    5  storage         （M1）
+    4  db              锁不可重入：调试构建 panic、发布构建报错、双实例不误报、跨线程等待
+    4  db::migrations  迁移幂等（M1–M5）
+    4  collection      （M2）
+    4  paper::list     （M1）
+    3  chat            会话历史的追加、读取、清空与随文献级联删除
+    3  paper::edit / paper::progress / paper::read   （M1）
+    2  paper::hash / paper::move / settings          （M1、M4）
+  ---
+  173  合计（M5 结束时 155 个，+18：note 8、llm 5、commands 3、translate 1、provider 1）

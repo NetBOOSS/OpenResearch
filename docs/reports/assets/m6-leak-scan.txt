@@ -1,0 +1,103 @@
+# M6 提交泄漏自查
+
+- 范围：`git log -p 93e3829..bd19e7d`（M6 的全部 5 个代码提交，含新增与删除行），加上 3 个证据文本文件的全文
+- 执行时间：2026-12-25 09:31:14 CST，分支 `feature/T7-annotations` @ `bd19e7d`
+- 做法：对补丁全文与证据文件全文匹配多种密钥形态。命中行只打印脱敏后的样子（12 位以上的连续字母数字串只留前 4 位），所以这份记录本身也不可能带出什么。Cargo.lock / pnpm-lock.yaml 的校验和不在扫描模式里（它们不是凭据）。
+- **结论：四种密钥形态在代码提交的补丁和证据文件里全部零命中。** 唯一的非零命中是 `git log` 每个提交头自带的提交哈希。
+- 自检：每个被扫描的单元都有自检词命中（见各单元最后一行），扫描器是活的。
+
+## 提交列表
+
+```
+bd19e7d fix(translate): show which segments are being translated
+ee607f9 feat(chat): quick-answer switch that turns thinking off for any provider
+83c3042 fix(reader): make fit-width follow the scroll area and keep the reading place
+173c8f7 feat(reader): on-page text notes with a per-paper list
+49d9d43 feat(notes): CRUD for page-anchored text notes
+```
+
+## api_key.md 的跟踪状态（M6 期间没有读过这个文件，这里只问 git 认不认识它）
+
+```
+git ls-files --error-unmatch api_key.md
+  error: pathspec 'api_key.md' did not match any file(s) known to git
+  Did you forget to 'git add'?
+git check-ignore -v api_key.md
+  .gitignore:39:api_key.md	api_key.md
+git log --oneline --all -- api_key.md | wc -l
+  0   # 该文件在全部历史的任何分支上都没有被提交过
+```
+
+## M6 期间的模型请求去了哪里
+
+全部发往本机：AI 链路那一段，应用里临时建的三个配置指向本机的记日志代理（127.0.0.1:18001），代理转给本地 Splash（127.0.0.1:18000）。代理日志里每个请求的 path 统计如下，没有任何云端地址：
+
+```
+{"/v1/chat/completions": 128}
+```
+
+备注、适宽读数、单页模式那几段不发模型请求。用真实鼠标键盘划选翻译那一步，还有看画面时起的两轮整篇翻译，走的是原有的 `bridge` 配置（直连 127.0.0.1:18000），不经代理，所以不在上面的统计里；目标同样只有本机。临时配置不带 Key，桥用的是临时数据库。三家云端的 Key 一个都没有用到，`api_key.md` 一次也没有打开过。
+
+## 截图
+
+按约定证据用命令输出，不放截图。冒烟时在 Chromium 里存过 5 张画面（备注、编辑、快速回答、翻译中、深色模式），只留在本机 `/tmp/pr_smoke/m6/screenshots/`，没有进仓库；它们来自 Chromium，不是真实应用的 WebView。
+
+## 扫描输出（脚本原样输出）
+
+```
+范围 93e3829..bd19e7d：5 个提交
+  bd19e7d fix(translate): show which segments are being translated
+  ee607f9 feat(chat): quick-answer switch that turns thinking off for any provider
+  83c3042 fix(reader): make fit-width follow the scroll area and keep the reading place
+  173c8f7 feat(reader): on-page text notes with a per-paper list
+  49d9d43 feat(notes): CRUD for page-anchored text notes
+
+===== git log -p 93e3829..bd19e7d：6004 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 5
+  api_key\.md                        命中 0
+  其中 40 位十六进制串的出处：{'commit 头': 5}
+  自检（必然出现的词的命中数）： {'api_key': 9, 'PaperRecord': 2, 'model_providers': 0, 'translate_paper': 4, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 96, '窗口': 3, 'Finished': 0, '127.0.0.1': 0}
+```
+
+
+```
+
+===== docs/reports/assets/m6-smoke.json：2424 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 4, '"seq"': 13, '已译': 2, 'thinking': 27, '窗口': 4, 'Finished': 2, '127.0.0.1': 16}
+```
+
+
+```
+
+===== docs/reports/assets/m6-proxy-quick-answer.jsonl：118 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 2, '"seq"': 118, '已译': 0, 'thinking': 218, '窗口': 0, 'Finished': 0, '127.0.0.1': 0}
+```
+
+
+```
+
+===== docs/reports/assets/m6-verify.txt：165 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 8, '窗口': 0, 'Finished': 3, '127.0.0.1': 0}
+```

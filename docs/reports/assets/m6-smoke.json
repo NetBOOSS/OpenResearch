@@ -1,0 +1,2424 @@
+{
+ "about": [
+  "M6 冒烟证据（2026-12-25，时间都是 UTC）。跑法：Chromium（Playwright）→ vite 开发服务器 → 联调桥（src-tauri/examples/m5_ui_bridge.rs）→ 真实的 Rust 命令本体 + 临时数据库。",
+  "不是 Tauri 真窗口：整个任务期间会话锁屏，真实 WebView 的页面被挂起，跑不了需要交互的冒烟。所以这里不覆盖 Tauri IPC 传输层、WebKit 渲染和窗口事件。",
+  "每个阶段只收完整跑完的那一遍。脚本自己没跑完的那几次（同步连点缩放把页面卡死、漏了一个引号、没等浮层渲染）不算证据。",
+  "模型请求只发到本机的 Splash（127.0.0.1:18000），经一个只记请求元数据的本机代理（127.0.0.1:18001）；没有用任何云端 Key。临时配置不带 Key。"
+ ],
+ "environment": {
+  "viewport": "1440x900",
+  "page": "http://localhost:1420/smoke-bridge.html",
+  "bridge": "127.0.0.1:18002，数据库目录 /tmp/pr_smoke/bridge-m6（临时）",
+  "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M @ Splash 127.0.0.1:18000",
+  "proxy": "127.0.0.1:18001 → 18000；日志 /tmp/pr_smoke/m6/proxy.jsonl，只记元数据",
+  "bridgeRestart": {
+   "why": "T7.1 的验收项是「重启后备注位置内容不丢」：停掉桥进程，再用同一个数据库目录起一个新的，页面重新加载。",
+   "before": {
+    "pid": 50939,
+    "started": "2026-12-25T00:16:20Z"
+   },
+   "after": {
+    "pid": 56465,
+    "started": "2026-12-25T00:40:12Z"
+   },
+   "pageReloadedAt": "2026-12-25T00:40:24.975Z"
+  },
+  "papers": {
+   "5": "GraphARC（12 页）：备注、对话、划选翻译",
+   "4": "Mochi（23 页）：适宽与阅读位置的读数",
+   "3": "TA-KAND（4 页，91 段）：整篇翻译的状态采样",
+   "1": "ReCDAP（5 页，169 段）、2（Cognitive Knowledge Graph Reasoning，13 页，226 段）：看画面时顺手起了整篇翻译，跑完了但没有采样，不作为证据"
+  }
+ },
+ "phase1_notes": {
+  "steps": [
+   {
+    "name": "第一阶段开始",
+    "at": "2026-12-25T00:38:21.097Z",
+    "paperId": 5,
+    "viewport": "1440x900"
+   },
+   {
+    "name": "准备：清掉这篇文献上一次留下的备注",
+    "at": "2026-12-25T00:38:21.106Z",
+    "ok": true,
+    "stepMs": 8,
+    "removed": 3,
+    "remaining": 0,
+    "activeProvider": "bridge"
+   },
+   {
+    "name": "打开文献",
+    "at": "2026-12-25T00:38:22.963Z",
+    "ok": true,
+    "stepMs": 1857,
+    "title": "GraphARC: A Comprehensive Benchmark for Graph-Based Abstract",
+    "pageIndicator": "2 / 12",
+    "perf": "load=213ms parse=56ms render=309ms total=578ms",
+    "openMs": 1543,
+    "zoom": "132%",
+    "fitActive": true,
+    "scrollerWidth": 840,
+    "pageWidth": 808,
+    "horizontalOverflow": false,
+    "toolbarLabel": "备注"
+   },
+   {
+    "name": "T7.1 插入备注：点页面上的位置，新备注直接进入编辑",
+    "at": "2026-12-25T00:38:23.801Z",
+    "ok": true,
+    "stepMs": 837,
+    "noteId": 7,
+    "clickedAt": {
+     "x": 0.18,
+     "y": 0.22
+    },
+    "stored": {
+     "page": 2,
+     "posX": 0.1795774647887324,
+     "posY": 0.21904761904761905,
+     "color": "#ffd54a",
+     "content": "实验设置要看这一段：数据集划分和评测指标。"
+    },
+    "contentSaved": true,
+    "anchorOnPage": {
+     "anchor": "0.1795774647887324,0.21904761904761905",
+     "measuredX": 0.1796,
+     "measuredY": 0.219,
+     "insidePage": true,
+     "boxSize": "200x73",
+     "layerSize": "568x735"
+    },
+    "toolbarLabel": "添加备注中…",
+    "sidebarItem": "实验设置要看这一段：数据集划分和评测指标。",
+    "stillInserting": true
+   },
+   {
+    "name": "T7.1 双击同一个点只插一条",
+    "at": "2026-12-25T00:38:25.126Z",
+    "ok": true,
+    "stepMs": 1324,
+    "before": 1,
+    "after": 2,
+    "inserted": 1
+   },
+   {
+    "name": "T7.1 第二条：另一页、靠近右下角，换一种颜色",
+    "at": "2026-12-25T00:38:26.330Z",
+    "ok": true,
+    "stepMs": 1204,
+    "noteId": 9,
+    "stored": {
+     "page": 4,
+     "posX": 0.8186619718309859,
+     "posY": 0.8789115646258503
+    },
+    "anchorOnPage": {
+     "anchor": "0.8186619718309859,0.8789115646258503",
+     "measuredX": 0.6373,
+     "measuredY": 0.8789,
+     "insidePage": true,
+     "boxSize": "200x55",
+     "layerSize": "568x735"
+    }
+   },
+   {
+    "name": "T7.1 换色",
+    "at": "2026-12-25T00:38:26.494Z",
+    "ok": true,
+    "stepMs": 164,
+    "before": "#ffd54a",
+    "after": "#90caf9",
+    "cssVariable": "#90caf9",
+    "borderColor": "rgb(144, 202, 249)",
+    "backgroundColor": "color(srgb 0.895529 0.950118 0.994353)",
+    "sidebarDot": "rgb(144, 202, 249)"
+   },
+   {
+    "name": "T7.1 Esc 取消编辑：改了一半的内容不存",
+    "at": "2026-12-25T00:38:26.603Z",
+    "ok": true,
+    "stepMs": 108,
+    "editingEnded": true,
+    "contentBefore": "实验设置要看这一段：数据集划分和评测指标。",
+    "contentAfter": "实验设置要看这一段：数据集划分和评测指标。"
+   },
+   {
+    "name": "T7.1 拖动：按住头部拖 160×120px，松手才保存",
+    "at": "2026-12-25T00:38:27.974Z",
+    "ok": true,
+    "stepMs": 1370,
+    "before": {
+     "posX": 0.1795774647887324,
+     "posY": 0.21904761904761905
+    },
+    "duringDrag": {
+     "anchorAtHalfway": "0.3204,0.3007",
+     "draggingClass": true,
+     "storedThen": {
+      "posX": 0.1795774647887324,
+      "posY": 0.21904761904761905
+     }
+    },
+    "after": {
+     "posX": 0.4613,
+     "posY": 0.3823
+    },
+    "expected": {
+     "posX": 0.4613,
+     "posY": 0.3823
+    },
+    "afterDrag": {
+     "anchor": "0.4613,0.3823",
+     "measuredX": 0.4613,
+     "measuredY": 0.3823,
+     "insidePage": true,
+     "boxSize": "200x73",
+     "layerSize": "568x735"
+    },
+    "draggingCleared": true
+   },
+   {
+    "name": "T7.2 侧栏按页分组，点击跳到备注所在页并高亮",
+    "at": "2026-12-25T00:38:32.346Z",
+    "ok": true,
+    "stepMs": 4372,
+    "toolbar": "备注 3",
+    "groups": [
+     "第 2 页",
+     "第 4 页"
+    ],
+    "items": [
+     "实验设置要看这一段：数据集划分和评测指标。",
+     "（空备注）",
+     "结论里和假设 2 矛盾的地方。"
+    ],
+    "jumpDown": {
+     "indicator": "4 / 12",
+     "highlighted": true,
+     "geometry": {
+      "anchor": "0.8186619718309859,0.8789115646258503",
+      "measuredX": 0.6373,
+      "measuredY": 0.8789,
+      "insidePage": true,
+      "boxSize": "200x55",
+      "layerSize": "568x735"
+     },
+     "boxCenterOffsetFromScrollerMiddle": 0
+    },
+    "jumpUp": {
+     "indicator": "2 / 12",
+     "highlighted": true,
+     "geometry": {
+      "anchor": "0.4613,0.3823",
+      "measuredX": 0.4613,
+      "measuredY": 0.3823,
+      "insidePage": true,
+      "boxSize": "200x73",
+      "layerSize": "568x735"
+     },
+     "boxCenterOffsetFromScrollerMiddle": 0
+    },
+    "notesInDb": [
+     {
+      "id": 7,
+      "page": 2
+     },
+     {
+      "id": 8,
+      "page": 2
+     },
+     {
+      "id": 9,
+      "page": 4
+     }
+    ]
+   },
+   {
+    "name": "T7.1 缩放：换三种比例，备注在页面上的比例位置不变",
+    "at": "2026-12-25T00:38:38.296Z",
+    "ok": true,
+    "stepMs": 5950,
+    "samples": [
+     {
+      "to": {
+       "clicks": 1,
+       "reached": 100
+      },
+      "label": "100%",
+      "zoom": 100,
+      "pageSize": "612x792",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "612x792"
+       },
+       "9": {
+        "anchor": "0.8186619718309859,0.8789115646258503",
+        "measuredX": 0.6634,
+        "measuredY": 0.8789,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "612x792"
+       }
+      }
+     },
+     {
+      "to": {
+       "clicks": 3,
+       "reached": 160
+      },
+      "label": "160%",
+      "zoom": 160,
+      "pageSize": "979x1267",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "979x1267"
+       },
+       "9": {
+        "anchor": "0.8186619718309859,0.8789115646258503",
+        "measuredX": 0.7896,
+        "measuredY": 0.8789,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "979x1267"
+       }
+      }
+     },
+     {
+      "to": {
+       "clicks": 5,
+       "reached": 60
+      },
+      "label": "60%",
+      "zoom": 60,
+      "pageSize": "367x475",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4387,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "367x475"
+       },
+       "9": {
+        "anchor": "0.8186619718309859,0.8789115646258503",
+        "measuredX": 0.4387,
+        "measuredY": 0.8653,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "367x475"
+       }
+      }
+     },
+     {
+      "label": "适宽",
+      "zoom": 93,
+      "pageSize": "",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "568x735"
+       },
+       "9": {
+        "anchor": "0.8186619718309859,0.8789115646258503",
+        "measuredX": 0.6373,
+        "measuredY": 0.8789,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "568x735"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "T7.1 删除要点两下：第一下只提示，第二下才删",
+    "at": "2026-12-25T00:38:39.727Z",
+    "ok": true,
+    "stepMs": 1430,
+    "countBefore": 3,
+    "afterFirst": {
+     "stillInDb": 3,
+     "label": "删除？",
+     "title": "再点一次确认删除",
+     "sidebarItem": true
+    },
+    "countAfter": 2,
+    "boxGone": true,
+    "sidebarItemGone": true,
+    "toolbarLabel": "备注 2"
+   },
+   {
+    "name": "删文献时备注一并删掉（命令层）",
+    "at": "2026-12-25T00:38:40.058Z",
+    "ok": true,
+    "stepMs": 331,
+    "importStatus": "added",
+    "tempPaper": 6,
+    "createdId": 10,
+    "notesBeforeDelete": 1,
+    "notesAfterDelete": 0
+   },
+   {
+    "name": "非法输入被拒（命令层）",
+    "at": "2026-12-25T00:38:40.062Z",
+    "ok": true,
+    "stepMs": 4,
+    "attempts": {
+     "调色板以外的颜色": "rejected: 不支持的颜色：#ff0000",
+     "页码 0": "rejected: 备注的页码不合法。",
+     "位置越界（钳回页内）": "accepted: posX=1 posY=0",
+     "正文超过 2000 字": "rejected: 备注太长（最多 2000 个字符）。",
+     "文献不存在": "rejected: 文献不存在，可能已被删除。",
+     "改一条不存在的备注": "rejected: 备注不存在，可能已被删除。"
+    },
+    "clampedThenRemoved": 1
+   },
+   {
+    "name": "第一阶段完成",
+    "at": "2026-12-25T00:38:40.063Z",
+    "paperId": 5,
+    "notesLeftForRestartCheck": [
+     {
+      "color": "#ffd54a",
+      "content": "实验设置要看这一段：数据集划分和评测指标。",
+      "createdAt": "2026-12-25 00:38:23",
+      "id": 7,
+      "page": 2,
+      "paperId": 5,
+      "posX": 0.4613,
+      "posY": 0.3823
+     },
+     {
+      "color": "#ffd54a",
+      "content": "",
+      "createdAt": "2026-12-25 00:38:24",
+      "id": 8,
+      "page": 2,
+      "paperId": 5,
+      "posX": 0.5985915492957746,
+      "posY": 0.4993197278911565
+     }
+    ]
+   }
+  ]
+ },
+ "phase2_afterBridgeRestart": {
+  "steps": [
+   {
+    "name": "第二阶段开始",
+    "at": "2026-12-25T00:40:33.571Z",
+    "paperId": 5,
+    "viewport": "1440x900",
+    "pageLoadedAt": "2026-12-25T00:40:24.975Z",
+    "notesInDbBeforeOpen": [
+     {
+      "id": 7,
+      "page": 2,
+      "posX": 0.4613,
+      "posY": 0.3823,
+      "color": "#ffd54a",
+      "content": "实验设置要看这一段：数据集划分和评测指标。"
+     },
+     {
+      "id": 8,
+      "page": 2,
+      "posX": 0.5985915492957746,
+      "posY": 0.4993197278911565,
+      "color": "#ffd54a",
+      "content": ""
+     }
+    ],
+    "otherPaperNotes": 3
+   },
+   {
+    "name": "重启后打开文献：回到上次读到的页",
+    "at": "2026-12-25T00:40:35.399Z",
+    "ok": true,
+    "stepMs": 1827,
+    "openMs": 1825,
+    "pageIndicatorAtOpen": "4 / 12",
+    "perf": "load=207ms parse=54ms render=298ms total=559ms",
+    "zoom": "132%",
+    "fitActive": true,
+    "scrollerWidth": 840,
+    "pageWidth": 808,
+    "horizontalOverflow": false,
+    "toolbarLabel": "备注 2",
+    "sidebarOpen": false,
+    "rowProgress": "GraphARC: A Comprehensive Benchmark for Graph-Based Abstract"
+   },
+   {
+    "name": "备注还在：条数、内容、颜色、位置与重启前一致",
+    "at": "2026-12-25T00:40:36.059Z",
+    "ok": true,
+    "stepMs": 660,
+    "db": [
+     {
+      "id": 7,
+      "page": 2,
+      "posX": 0.4613,
+      "posY": 0.3823,
+      "color": "#ffd54a",
+      "content": "实验设置要看这一段：数据集划分和评测指标。"
+     },
+     {
+      "id": 8,
+      "page": 2,
+      "posX": 0.5985915492957746,
+      "posY": 0.4993197278911565,
+      "color": "#ffd54a",
+      "content": ""
+     }
+    ],
+    "toolbarLabel": "备注 2",
+    "groups": [
+     "第 2 页"
+    ],
+    "sidebarItems": [
+     "实验设置要看这一段：数据集划分和评测指标。",
+     "（空备注）"
+    ],
+    "sidebarDots": [
+     "rgb(255, 213, 74)",
+     "rgb(255, 213, 74)"
+    ],
+    "boxesOnPage": {
+     "7": {
+      "anchor": "0.4613,0.3823",
+      "measuredX": 0.4613,
+      "measuredY": 0.3823,
+      "insidePage": true,
+      "boxSize": "200x73",
+      "layerSize": "568x735"
+     },
+     "8": {
+      "anchor": "0.5985915492957746,0.4993197278911565",
+      "measuredX": 0.5986,
+      "measuredY": 0.4993,
+      "insidePage": true,
+      "boxSize": "200x55",
+      "layerSize": "568x735"
+     }
+    },
+    "boxesElsewhere": []
+   },
+   {
+    "name": "只显示这篇文献的备注（另一篇的备注不串）",
+    "at": "2026-12-25T00:40:36.064Z",
+    "ok": true,
+    "stepMs": 5,
+    "thisPaper": {
+     "id": 5,
+     "notes": [
+      7,
+      8
+     ]
+    },
+    "otherPaper": {
+     "id": 4,
+     "notes": 3
+    },
+    "everyNoteBelongsToThisPaper": true
+   },
+   {
+    "name": "重启后跳转仍然正确：从第 1 页跳到备注所在页并高亮",
+    "at": "2026-12-25T00:40:38.669Z",
+    "ok": true,
+    "stepMs": 2605,
+    "before": "1 / 12",
+    "indicator": "2 / 12",
+    "highlighted": true,
+    "boxCenterOffsetFromScrollerMiddle": 0,
+    "geometry": {
+     "anchor": "0.4613,0.3823",
+     "measuredX": 0.4613,
+     "measuredY": 0.3823,
+     "insidePage": true,
+     "boxSize": "200x73",
+     "layerSize": "568x735"
+    }
+   },
+   {
+    "name": "重启后缩放：比例位置不变，侧栏开关也不变",
+    "at": "2026-12-25T00:40:44.575Z",
+    "ok": true,
+    "stepMs": 5905,
+    "samples": [
+     {
+      "to": {
+       "clicks": 1,
+       "reached": 100
+      },
+      "label": "100%",
+      "zoom": 100,
+      "pageSize": "612x792",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "612x792"
+       },
+       "8": {
+        "anchor": "0.5985915492957746,0.4993197278911565",
+        "measuredX": 0.5986,
+        "measuredY": 0.4993,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "612x792"
+       }
+      }
+     },
+     {
+      "to": {
+       "clicks": 2,
+       "reached": 140
+      },
+      "label": "140%",
+      "zoom": 140,
+      "pageSize": "856x1108",
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "856x1108"
+       },
+       "8": {
+        "anchor": "0.5985915492957746,0.4993197278911565",
+        "measuredX": 0.5986,
+        "measuredY": 0.4993,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "856x1108"
+       }
+      }
+     },
+     {
+      "label": "适宽（侧栏开）",
+      "zoom": 93,
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "568x735"
+       },
+       "8": {
+        "anchor": "0.5985915492957746,0.4993197278911565",
+        "measuredX": 0.5986,
+        "measuredY": 0.4993,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "568x735"
+       }
+      }
+     },
+     {
+      "label": "适宽（侧栏关）",
+      "zoom": 132,
+      "sidebarOpen": false,
+      "boxes": {
+       "7": {
+        "anchor": "0.4613,0.3823",
+        "measuredX": 0.4613,
+        "measuredY": 0.3823,
+        "insidePage": true,
+        "boxSize": "200x73",
+        "layerSize": "808x1045"
+       },
+       "8": {
+        "anchor": "0.5985915492957746,0.4993197278911565",
+        "measuredX": 0.5986,
+        "measuredY": 0.4993,
+        "insidePage": true,
+        "boxSize": "200x55",
+        "layerSize": "808x1045"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "name": "重启后编辑：改正文并存库，条数不变",
+    "at": "2026-12-25T00:40:44.641Z",
+    "ok": true,
+    "stepMs": 65,
+    "prefilled": "实验设置要看这一段：数据集划分和评测指标。",
+    "before": {
+     "id": 7,
+     "content": "实验设置要看这一段：数据集划分和评测指标。",
+     "posX": 0.4613,
+     "posY": 0.3823
+    },
+    "after": {
+     "id": 7,
+     "content": "实验设置要看这一段：数据集划分和评测指标。（重启后补一句）",
+     "posX": 0.4613,
+     "posY": 0.3823
+    },
+    "countBefore": 2,
+    "countAfter": 2,
+    "bodyText": "实验设置要看这一段：数据集划分和评测指标。（重启后补一句）",
+    "sidebarItem": "实验设置要看这一段：数据集划分和评测指标。（重启后补一句）"
+   },
+   {
+    "name": "第二阶段完成",
+    "at": "2026-12-25T00:40:44.643Z",
+    "paperId": 5,
+    "notesLeft": [
+     {
+      "id": 7,
+      "page": 2,
+      "posX": 0.4613,
+      "posY": 0.3823,
+      "color": "#ffd54a",
+      "content": "实验设置要看这一段：数据集划分和评测指标。（重启后补一句）"
+     },
+     {
+      "id": 8,
+      "page": 2,
+      "posX": 0.5985915492957746,
+      "posY": 0.4993197278911565,
+      "color": "#ffd54a",
+      "content": ""
+     }
+    ]
+   }
+  ]
+ },
+ "fitWidthAndReadingPosition": {
+  "steps": [
+   {
+    "name": "适宽与阅读位置：开始",
+    "at": "2026-12-25T01:05:22.306Z",
+    "paperId": 4,
+    "viewport": "1440x900"
+   },
+   {
+    "name": "适宽与阅读位置：读数",
+    "at": "2026-12-25T01:05:38.150Z",
+    "opened": {
+     "zoom": "132%",
+     "fitActive": true,
+     "sidebarOpen": false,
+     "scrollerWidth": 840,
+     "pageWidth": 808,
+     "horizontalOverflow": false,
+     "indicator": "6 / 23",
+     "readingPage": 5,
+     "readingOffset": 0.851
+    },
+    "fitFollowsSidebar": {
+     "beforeToggle": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "10 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.4
+     },
+     "sidebarOn": {
+      "zoom": "93%",
+      "fitActive": true,
+      "sidebarOpen": true,
+      "scrollerWidth": 600,
+      "pageWidth": 568,
+      "horizontalOverflow": false,
+      "indicator": "10 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.4,
+      "repaintedPages": [
+       10,
+       11
+      ]
+     },
+     "sidebarOff": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "10 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.4,
+      "repaintedPages": [
+       10,
+       11
+      ]
+     }
+    },
+    "manualZoom": {
+     "steps": [
+      {
+       "button": "zoom-in",
+       "zoom": "152%",
+       "fitActive": false,
+       "sidebarOpen": false,
+       "scrollerWidth": 840,
+       "pageWidth": 930,
+       "horizontalOverflow": true,
+       "indicator": "10 / 23",
+       "readingPage": 10,
+       "readingOffset": 0.4,
+       "repaintedPages": [
+        10,
+        11
+       ]
+      },
+      {
+       "button": "zoom-in",
+       "zoom": "172%",
+       "fitActive": false,
+       "sidebarOpen": false,
+       "scrollerWidth": 840,
+       "pageWidth": 1052,
+       "horizontalOverflow": true,
+       "indicator": "10 / 23",
+       "readingPage": 10,
+       "readingOffset": 0.4,
+       "repaintedPages": [
+        10,
+        11
+       ]
+      },
+      {
+       "button": "zoom-out",
+       "zoom": "152%",
+       "fitActive": false,
+       "sidebarOpen": false,
+       "scrollerWidth": 840,
+       "pageWidth": 930,
+       "horizontalOverflow": true,
+       "indicator": "10 / 23",
+       "readingPage": 10,
+       "readingOffset": 0.4,
+       "repaintedPages": [
+        10,
+        11
+       ]
+      },
+      {
+       "button": "zoom-out",
+       "zoom": "132%",
+       "fitActive": false,
+       "sidebarOpen": false,
+       "scrollerWidth": 840,
+       "pageWidth": 808,
+       "horizontalOverflow": false,
+       "indicator": "10 / 23",
+       "readingPage": 10,
+       "readingOffset": 0.4,
+       "repaintedPages": [
+        10,
+        11
+       ]
+      },
+      {
+       "button": "zoom-out",
+       "zoom": "112%",
+       "fitActive": false,
+       "sidebarOpen": false,
+       "scrollerWidth": 840,
+       "pageWidth": 685,
+       "horizontalOverflow": false,
+       "indicator": "10 / 23",
+       "readingPage": 10,
+       "readingOffset": 0.4,
+       "repaintedPages": [
+        10,
+        11
+       ]
+      }
+     ],
+     "backToFit": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "10 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.4
+     }
+    },
+    "currentPageIsDirectionFree": {
+     "half": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "10 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.5
+     },
+     "fromAbove": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "11 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.75
+     },
+     "below": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "11 / 23",
+      "readingPage": 11,
+      "readingOffset": 0.5
+     },
+     "fromBelow": {
+      "zoom": "132%",
+      "fitActive": true,
+      "sidebarOpen": false,
+      "scrollerWidth": 840,
+      "pageWidth": 808,
+      "horizontalOverflow": false,
+      "indicator": "11 / 23",
+      "readingPage": 10,
+      "readingOffset": 0.75
+     }
+    }
+   },
+   {
+    "name": "适宽与阅读位置：完成",
+    "at": "2026-12-25T01:05:38.151Z",
+    "paperId": 4
+   }
+  ]
+ },
+ "phase3_ai": {
+  "steps": [
+   {
+    "name": "第三阶段开始",
+    "at": "2026-12-25T00:49:05.576Z",
+    "paperId": 5,
+    "translatePaperId": 3,
+    "viewport": "1440x900",
+    "pageLoadedAt": "2026-12-25T00:48:58.478Z",
+    "providersAtStart": [
+     {
+      "id": 1,
+      "name": "bridge",
+      "type": "splash",
+      "baseUrl": "http://127.0.0.1:18000/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     },
+     {
+      "id": 2,
+      "name": "M6 proxy splash",
+      "type": "splash",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     },
+     {
+      "id": 3,
+      "name": "M6 proxy deepseek-style",
+      "type": "deepseek",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     },
+     {
+      "id": 4,
+      "name": "M6 proxy custom-style",
+      "type": "custom",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": true
+     }
+    ]
+   },
+   {
+    "name": "准备：打开文献，AI 栏展开，记下当前使用的配置",
+    "at": "2026-12-25T00:49:07.231Z",
+    "ok": true,
+    "stepMs": 1653,
+    "openMs": 1336,
+    "pageIndicator": "2 / 12",
+    "activeProviderAtStart": {
+     "id": 4,
+     "name": "M6 proxy custom-style",
+     "type": "custom",
+     "baseUrl": "http://127.0.0.1:18001/v1",
+     "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+     "isActive": true
+    },
+    "original": {
+     "id": 1,
+     "name": "bridge",
+     "type": "splash",
+     "baseUrl": "http://127.0.0.1:18000/v1",
+     "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+     "isActive": false
+    },
+    "panelName": "M6 proxy custom-style",
+    "panelModel": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+   },
+   {
+    "name": "建三个临时配置（都指向记日志的本机代理，模型沿用当前配置）",
+    "at": "2026-12-25T00:49:07.453Z",
+    "ok": true,
+    "stepMs": 222,
+    "created": [
+     {
+      "id": 5,
+      "name": "M6 proxy splash",
+      "type": "splash",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     },
+     {
+      "id": 6,
+      "name": "M6 proxy deepseek-style",
+      "type": "deepseek",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     },
+     {
+      "id": 7,
+      "name": "M6 proxy custom-style",
+      "type": "custom",
+      "baseUrl": "http://127.0.0.1:18001/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": false
+     }
+    ],
+    "leftoversRemoved": 3,
+    "keysStored": [
+     false,
+     false,
+     false
+    ]
+   },
+   {
+    "name": "T7.3 开关默认是关：保留思考；旁边写明取舍",
+    "at": "2026-12-25T00:49:07.453Z",
+    "ok": true,
+    "stepMs": 0,
+    "label": "快速回答",
+    "active": false,
+    "ariaPressed": "false",
+    "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+    "note": "更快但可能更浅",
+    "hintHidden": true
+   },
+   {
+    "name": "切到 splash 风格的临时配置",
+    "at": "2026-12-25T00:49:07.664Z",
+    "ok": true,
+    "stepMs": 210,
+    "active": {
+     "id": 5,
+     "name": "M6 proxy splash",
+     "type": "splash",
+     "baseUrl": "http://127.0.0.1:18001/v1",
+     "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+     "isActive": true
+    },
+    "panelName": "M6 proxy custom-style"
+   },
+   {
+    "name": "先问一句热身（不计入对比）：默认状态下回答带思考过程",
+    "at": "2026-12-25T00:49:08.961Z",
+    "ok": true,
+    "stepMs": 1297,
+    "question": "用一句话概括这篇论文的题目。",
+    "sentAt": "2026-12-25T00:49:07.758Z",
+    "doneAt": "2026-12-25T00:49:08.959Z",
+    "firstReasoningMs": 165,
+    "firstContentMs": 615,
+    "totalMs": 989,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 147,
+    "stored": {
+     "reasoningChars": 266,
+     "contentChars": 147
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "快速回答",
+     "active": false,
+     "ariaPressed": "false",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy splash",
+    "answerPreview": "《GraphARC: A Comprehensive Benchmark for Graph-Based Abstract Reasoning》——即“Grap"
+   },
+   {
+    "name": "T7.3 splash 配置 · 快速回答关：保留思考",
+    "at": "2026-12-25T00:49:11.697Z",
+    "ok": true,
+    "stepMs": 2736,
+    "question": "这篇论文研究什么问题？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:09.055Z",
+    "doneAt": "2026-12-25T00:49:11.695Z",
+    "firstReasoningMs": 163,
+    "firstContentMs": 852,
+    "totalMs": 2427,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 259,
+    "stored": {
+     "reasoningChars": 409,
+     "contentChars": 267
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "快速回答",
+     "active": false,
+     "ariaPressed": "false",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy splash",
+    "answerPreview": "这篇论文提出了 GraphARC——一个把 ARC（抽象与推理语料库）的\"少样本规则推断\"范式从网格视觉谜题扩展到图结构上的综合基准。它关注的核心问题是：大语言"
+   },
+   {
+    "name": "T7.3 点一下开关",
+    "at": "2026-12-25T00:49:11.827Z",
+    "ok": true,
+    "stepMs": 130,
+    "label": "✓ 快速回答",
+    "active": true,
+    "ariaPressed": "true",
+    "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+    "note": "更快但可能更浅"
+   },
+   {
+    "name": "T7.3 splash 配置 · 快速回答开：不先思考，更快",
+    "at": "2026-12-25T00:49:13.036Z",
+    "ok": true,
+    "stepMs": 1209,
+    "question": "这篇论文的主要贡献是什么？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:11.916Z",
+    "doneAt": "2026-12-25T00:49:13.034Z",
+    "firstReasoningMs": null,
+    "firstContentMs": 154,
+    "totalMs": 908,
+    "sawGenerating": true,
+    "reasoningSectionShown": false,
+    "contentChars": 167,
+    "stored": {
+     "reasoningChars": 0,
+     "contentChars": 171
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy splash",
+    "answerPreview": "这篇论文提出了 GraphARC，一个专为图结构抽象推理设计的综合基准。其主要贡献包括三点：(1) 一个可扩展的任务生成框架，能够在多种图族和任意规模下生成多样"
+   },
+   {
+    "name": "T7.3 退路：服务端不认关思考参数（代理注入 400）时，去掉参数重发，回答照常到达",
+    "at": "2026-12-25T00:49:16.273Z",
+    "ok": true,
+    "stepMs": 3236,
+    "armed": "/__reject_switch?n=1 → opaque",
+    "question": "这篇论文用了什么方法？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:13.122Z",
+    "doneAt": "2026-12-25T00:49:16.271Z",
+    "firstReasoningMs": 158,
+    "firstContentMs": 1285,
+    "totalMs": 2940,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 308,
+    "stored": {
+     "reasoningChars": 661,
+     "contentChars": 313
+    },
+    "ignoredHint": true,
+    "ignoredHintText": "开着快速回答，但当前模型服务仍然先思考了：它可能不支持关闭思考。",
+    "error": "",
+    "toggle": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy splash",
+    "answerPreview": "这是一篇基准测试（benchmark）论文，核心方法是任务生成 + 评测而非提出新模型：作者构建了一个可扩展的任务生成框架，在多种图族（如树图等）上按任意规模自"
+   },
+   {
+    "name": "T7.3 deepseek 风格配置 · 关",
+    "at": "2026-12-25T00:49:20.740Z",
+    "ok": true,
+    "stepMs": 4466,
+    "question": "这篇论文在哪些数据集上做实验？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:16.689Z",
+    "doneAt": "2026-12-25T00:49:20.738Z",
+    "firstReasoningMs": 163,
+    "firstContentMs": 2247,
+    "totalMs": 3835,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 283,
+    "stored": {
+     "reasoningChars": 1236,
+     "contentChars": 288
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "快速回答",
+     "active": false,
+     "ariaPressed": "false",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy deepseek-style",
+    "answerPreview": "从本页内容看，这篇论文并没有在已有的公开数据集上做实验，而是自己构建了一个新的基准 GraphARC：它提供了一套可扩展的任务生成框架，能够在多种图族（图 fa"
+   },
+   {
+    "name": "T7.3 deepseek 风格配置 · 开",
+    "at": "2026-12-25T00:49:25.384Z",
+    "ok": true,
+    "stepMs": 4644,
+    "question": "这篇论文的评测指标有哪些？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:21.155Z",
+    "doneAt": "2026-12-25T00:49:25.382Z",
+    "firstReasoningMs": 149,
+    "firstContentMs": 2539,
+    "totalMs": 4014,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 244,
+    "stored": {
+     "reasoningChars": 1087,
+     "contentChars": 270
+    },
+    "ignoredHint": true,
+    "ignoredHintText": "开着快速回答，但当前模型服务仍然先思考了：它可能不支持关闭思考。",
+    "error": "",
+    "toggle": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy deepseek-style",
+    "answerPreview": "从本页（第2页）能看到的信息来看，论文并未在这一页给出具体指标公式，而是说明了 GraphARC 设计的两条互补评测流程：\n\n端到端任务评测：直接考察模型完成完"
+   },
+   {
+    "name": "T7.3 custom 风格配置 · 关",
+    "at": "2026-12-25T00:49:28.257Z",
+    "ok": true,
+    "stepMs": 2873,
+    "question": "这篇论文有哪些相关工作？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:25.804Z",
+    "doneAt": "2026-12-25T00:49:28.255Z",
+    "firstReasoningMs": 159,
+    "firstContentMs": 865,
+    "totalMs": 2247,
+    "sawGenerating": true,
+    "reasoningSectionShown": true,
+    "contentChars": 269,
+    "stored": {
+     "reasoningChars": 198,
+     "contentChars": 277
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "快速回答",
+     "active": false,
+     "ariaPressed": "false",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy custom-style",
+    "answerPreview": "这篇论文的相关工作主要分为两支。一支围绕 ARC 抽象推理挑战：从 Chollet 提出的 ARC 及其后续 ARC-AGI-1、ARC-AGI-2，到面向语言"
+   },
+   {
+    "name": "T7.3 custom 风格配置 · 开",
+    "at": "2026-12-25T00:49:30.855Z",
+    "ok": true,
+    "stepMs": 2597,
+    "question": "这篇论文有什么局限？用两三句话回答。",
+    "sentAt": "2026-12-25T00:49:28.677Z",
+    "doneAt": "2026-12-25T00:49:30.853Z",
+    "firstReasoningMs": null,
+    "firstContentMs": 152,
+    "totalMs": 1964,
+    "sawGenerating": true,
+    "reasoningSectionShown": false,
+    "contentChars": 274,
+    "stored": {
+     "reasoningChars": 0,
+     "contentChars": 295
+    },
+    "ignoredHint": false,
+    "ignoredHintText": "",
+    "error": "",
+    "toggle": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "activeProvider": "M6 proxy custom-style",
+    "answerPreview": "根据目前可见的内容，该论文存在以下局限：\n\n仅评估了通用LLM：论文选择直接在文本编码的图上评估通用LLM，而非图神经网络（GNN）或专门的图推理模型，这限制了"
+   },
+   {
+    "name": "划选翻译 · custom 风格配置（云端式的配置：请求也带关思考参数）",
+    "at": "2026-12-25T00:49:32.034Z",
+    "ok": true,
+    "stepMs": 1178,
+    "pageNumber": 2,
+    "sourceChars": 321,
+    "sourcePreview": "Saku Peltonen, August Bøgh Rønberg, Andreas Plesner, and Roger Wattenh",
+    "statesSeen": [
+     "正在翻译…",
+     "翻译中…",
+     "译文"
+    ],
+    "firstContentMs": 169,
+    "totalMs": 748,
+    "sentAt": "2026-12-25T00:49:31.124Z",
+    "doneAt": "2026-12-25T00:49:31.871Z",
+    "state": "译文",
+    "translationChars": 154,
+    "translationPreview": "Saku Peltonen、August Bøgh Rønberg、Andreas Plesner 与 Roger Wattenhofer\n图 1：GraphA",
+    "failure": "",
+    "activeProvider": "M6 proxy custom-style",
+    "toggleUnaffected": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    }
+   },
+   {
+    "name": "划选翻译 · splash 配置",
+    "at": "2026-12-25T00:49:32.988Z",
+    "ok": true,
+    "stepMs": 953,
+    "pageNumber": 2,
+    "sourceChars": 238,
+    "sourcePreview": "nodes. The example on the right-hand side shows a task where edges bet",
+    "statesSeen": [
+     "正在翻译…",
+     "翻译中…",
+     "译文"
+    ],
+    "firstContentMs": 186,
+    "totalMs": 528,
+    "sentAt": "2026-12-25T00:49:32.305Z",
+    "doneAt": "2026-12-25T00:49:32.832Z",
+    "state": "译文",
+    "translationChars": 83,
+    "translationPreview": "节点。右侧的示例展示了一项任务，其中不同颜色节点之间的边被移除。以及提示选项。我们还为大语言模型（LLM）设计了两条互补的评测流程：一条用于衡量模型在完整……上",
+    "failure": "",
+    "activeProvider": "M6 proxy splash",
+    "toggleUnaffected": {
+     "label": "✓ 快速回答",
+     "active": true,
+     "ariaPressed": "true",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    }
+   },
+   {
+    "name": "T7.4 整篇翻译：正在译的段显示「翻译中…」，其余显示「等待翻译…」",
+    "at": "2026-12-25T00:50:23.119Z",
+    "ok": true,
+    "stepMs": 50130,
+    "openMs": 1163,
+    "pageIndicator": "1 / 4",
+    "before": {
+     "cachedSegments": 0,
+     "startLabel": "翻译全文",
+     "progress": "",
+     "concurrency": "3"
+    },
+    "armed": "/__fail?n=1 → opaque",
+    "translateStartedAt": "2026-12-25T00:49:35.046Z",
+    "translateFinishedAt": "2026-12-25T00:50:22.805Z",
+    "elapsedMs": 47759,
+    "sawTranslating": true,
+    "labelWhileTranslating": "翻译中…",
+    "runningLabel": "翻译中…",
+    "pendingLabel": "等待翻译…",
+    "samples": 454,
+    "samplesWithRunning": 454,
+    "firstRunningMs": 102,
+    "maxRunning": 3,
+    "maxPending": 87,
+    "gapSamples": 0,
+    "longestGapMs": 0,
+    "pathCounts": {
+     "running→done": 3,
+     "failed": 1,
+     "pending→running→done": 87
+    },
+    "finalCounts": {
+     "running": 0,
+     "pending": 0,
+     "done": 90,
+     "failed": 1
+    },
+    "finalStartLabel": "翻译剩余 1 段",
+    "finalProgress": "已译 90 / 91 段",
+    "error": "",
+    "storedSegments": 91,
+    "storedStatuses": {
+     "done": 90,
+     "failed": 1
+    },
+    "leftoverRunningMarkers": 0,
+    "leftoverPendingMarkers": 0,
+    "traces": [
+     "第 1 段：running→done",
+     "第 2 段：running→done",
+     "第 3 段：failed",
+     "第 4 段：running→done",
+     "第 5 段：pending→running→done",
+     "第 6 段：pending→running→done"
+    ],
+    "timeline": [
+     {
+      "s": 0,
+      "running": 3,
+      "pending": 87,
+      "done": 0,
+      "failed": 1,
+      "progress": "已翻译 1 / 91 段"
+     },
+     {
+      "s": 1,
+      "running": 3,
+      "pending": 82,
+      "done": 5,
+      "failed": 1,
+      "progress": "已翻译 6 / 91 段"
+     },
+     {
+      "s": 2,
+      "running": 3,
+      "pending": 80,
+      "done": 7,
+      "failed": 1,
+      "progress": "已翻译 8 / 91 段"
+     },
+     {
+      "s": 3,
+      "running": 3,
+      "pending": 77,
+      "done": 10,
+      "failed": 1,
+      "progress": "已翻译 11 / 91 段"
+     },
+     {
+      "s": 4,
+      "running": 3,
+      "pending": 76,
+      "done": 11,
+      "failed": 1,
+      "progress": "已翻译 12 / 91 段"
+     },
+     {
+      "s": 5,
+      "running": 3,
+      "pending": 73,
+      "done": 14,
+      "failed": 1,
+      "progress": "已翻译 15 / 91 段"
+     },
+     {
+      "s": 6,
+      "running": 3,
+      "pending": 70,
+      "done": 17,
+      "failed": 1,
+      "progress": "已翻译 18 / 91 段"
+     },
+     {
+      "s": 7,
+      "running": 3,
+      "pending": 68,
+      "done": 19,
+      "failed": 1,
+      "progress": "已翻译 20 / 91 段"
+     },
+     {
+      "s": 8,
+      "running": 3,
+      "pending": 65,
+      "done": 22,
+      "failed": 1,
+      "progress": "已翻译 23 / 91 段"
+     },
+     {
+      "s": 9,
+      "running": 3,
+      "pending": 65,
+      "done": 22,
+      "failed": 1,
+      "progress": "已翻译 23 / 91 段"
+     },
+     {
+      "s": 10,
+      "running": 3,
+      "pending": 64,
+      "done": 23,
+      "failed": 1,
+      "progress": "已翻译 24 / 91 段"
+     },
+     {
+      "s": 11,
+      "running": 3,
+      "pending": 64,
+      "done": 23,
+      "failed": 1,
+      "progress": "已翻译 24 / 91 段"
+     },
+     {
+      "s": 12,
+      "running": 3,
+      "pending": 64,
+      "done": 23,
+      "failed": 1,
+      "progress": "已翻译 24 / 91 段"
+     },
+     {
+      "s": 13,
+      "running": 3,
+      "pending": 62,
+      "done": 25,
+      "failed": 1,
+      "progress": "已翻译 26 / 91 段"
+     },
+     {
+      "s": 14,
+      "running": 3,
+      "pending": 62,
+      "done": 25,
+      "failed": 1,
+      "progress": "已翻译 26 / 91 段"
+     },
+     {
+      "s": 15,
+      "running": 3,
+      "pending": 59,
+      "done": 28,
+      "failed": 1,
+      "progress": "已翻译 29 / 91 段"
+     },
+     {
+      "s": 16,
+      "running": 3,
+      "pending": 57,
+      "done": 30,
+      "failed": 1,
+      "progress": "已翻译 31 / 91 段"
+     },
+     {
+      "s": 17,
+      "running": 3,
+      "pending": 55,
+      "done": 32,
+      "failed": 1,
+      "progress": "已翻译 33 / 91 段"
+     },
+     {
+      "s": 18,
+      "running": 3,
+      "pending": 53,
+      "done": 34,
+      "failed": 1,
+      "progress": "已翻译 35 / 91 段"
+     },
+     {
+      "s": 19,
+      "running": 3,
+      "pending": 51,
+      "done": 36,
+      "failed": 1,
+      "progress": "已翻译 37 / 91 段"
+     },
+     {
+      "s": 20,
+      "running": 3,
+      "pending": 50,
+      "done": 37,
+      "failed": 1,
+      "progress": "已翻译 38 / 91 段"
+     },
+     {
+      "s": 21,
+      "running": 3,
+      "pending": 46,
+      "done": 41,
+      "failed": 1,
+      "progress": "已翻译 42 / 91 段"
+     },
+     {
+      "s": 22,
+      "running": 3,
+      "pending": 44,
+      "done": 43,
+      "failed": 1,
+      "progress": "已翻译 44 / 91 段"
+     },
+     {
+      "s": 23,
+      "running": 3,
+      "pending": 43,
+      "done": 44,
+      "failed": 1,
+      "progress": "已翻译 45 / 91 段"
+     },
+     {
+      "s": 24,
+      "running": 3,
+      "pending": 40,
+      "done": 47,
+      "failed": 1,
+      "progress": "已翻译 48 / 91 段"
+     },
+     {
+      "s": 25,
+      "running": 3,
+      "pending": 39,
+      "done": 48,
+      "failed": 1,
+      "progress": "已翻译 49 / 91 段"
+     },
+     {
+      "s": 26,
+      "running": 3,
+      "pending": 39,
+      "done": 48,
+      "failed": 1,
+      "progress": "已翻译 49 / 91 段"
+     },
+     {
+      "s": 27,
+      "running": 3,
+      "pending": 37,
+      "done": 50,
+      "failed": 1,
+      "progress": "已翻译 51 / 91 段"
+     },
+     {
+      "s": 28,
+      "running": 3,
+      "pending": 30,
+      "done": 57,
+      "failed": 1,
+      "progress": "已翻译 58 / 91 段"
+     },
+     {
+      "s": 29,
+      "running": 3,
+      "pending": 24,
+      "done": 63,
+      "failed": 1,
+      "progress": "已翻译 64 / 91 段"
+     },
+     {
+      "s": 30,
+      "running": 3,
+      "pending": 22,
+      "done": 65,
+      "failed": 1,
+      "progress": "已翻译 66 / 91 段"
+     },
+     {
+      "s": 31,
+      "running": 3,
+      "pending": 20,
+      "done": 67,
+      "failed": 1,
+      "progress": "已翻译 68 / 91 段"
+     },
+     {
+      "s": 32,
+      "running": 3,
+      "pending": 16,
+      "done": 71,
+      "failed": 1,
+      "progress": "已翻译 72 / 91 段"
+     },
+     {
+      "s": 33,
+      "running": 3,
+      "pending": 13,
+      "done": 74,
+      "failed": 1,
+      "progress": "已翻译 75 / 91 段"
+     },
+     {
+      "s": 34,
+      "running": 3,
+      "pending": 13,
+      "done": 74,
+      "failed": 1,
+      "progress": "已翻译 75 / 91 段"
+     },
+     {
+      "s": 35,
+      "running": 3,
+      "pending": 13,
+      "done": 74,
+      "failed": 1,
+      "progress": "已翻译 75 / 91 段"
+     },
+     {
+      "s": 36,
+      "running": 3,
+      "pending": 13,
+      "done": 74,
+      "failed": 1,
+      "progress": "已翻译 75 / 91 段"
+     },
+     {
+      "s": 37,
+      "running": 3,
+      "pending": 11,
+      "done": 76,
+      "failed": 1,
+      "progress": "已翻译 77 / 91 段"
+     },
+     {
+      "s": 38,
+      "running": 3,
+      "pending": 9,
+      "done": 78,
+      "failed": 1,
+      "progress": "已翻译 79 / 91 段"
+     },
+     {
+      "s": 39,
+      "running": 3,
+      "pending": 8,
+      "done": 79,
+      "failed": 1,
+      "progress": "已翻译 80 / 91 段"
+     },
+     {
+      "s": 40,
+      "running": 3,
+      "pending": 6,
+      "done": 81,
+      "failed": 1,
+      "progress": "已翻译 82 / 91 段"
+     },
+     {
+      "s": 41,
+      "running": 3,
+      "pending": 4,
+      "done": 83,
+      "failed": 1,
+      "progress": "已翻译 84 / 91 段"
+     },
+     {
+      "s": 42,
+      "running": 3,
+      "pending": 4,
+      "done": 83,
+      "failed": 1,
+      "progress": "已翻译 84 / 91 段"
+     },
+     {
+      "s": 43,
+      "running": 3,
+      "pending": 3,
+      "done": 84,
+      "failed": 1,
+      "progress": "已翻译 85 / 91 段"
+     },
+     {
+      "s": 44,
+      "running": 3,
+      "pending": 1,
+      "done": 86,
+      "failed": 1,
+      "progress": "已翻译 87 / 91 段"
+     },
+     {
+      "s": 45,
+      "running": 3,
+      "pending": 0,
+      "done": 87,
+      "failed": 1,
+      "progress": "已翻译 88 / 91 段"
+     },
+     {
+      "s": 46,
+      "running": 2,
+      "pending": 0,
+      "done": 88,
+      "failed": 1,
+      "progress": "已翻译 89 / 91 段"
+     },
+     {
+      "s": 47,
+      "running": 2,
+      "pending": 0,
+      "done": 88,
+      "failed": 1,
+      "progress": "已翻译 89 / 91 段"
+     }
+    ]
+   },
+   {
+    "name": "T7.4 失败的那一段单独重译：不再显示「翻译中…」",
+    "at": "2026-12-25T00:50:23.599Z",
+    "ok": true,
+    "stepMs": 479,
+    "segment": 3,
+    "failureText": "翻译失败：模型服务内部出错，请稍后重试。（服务返回：injected by the smoke proxy）",
+    "retryingBefore": 0,
+    "statusAfter": "done",
+    "retryMs": 478,
+    "finalStartLabel": "已全部译完",
+    "finalProgress": "已译 91 / 91 段",
+    "error": ""
+   },
+   {
+    "name": "收尾：开关回到关，并发度与配置复原，临时配置删除",
+    "at": "2026-12-25T00:50:24.259Z",
+    "ok": true,
+    "stepMs": 659,
+    "toggle": {
+     "label": "快速回答",
+     "active": false,
+     "ariaPressed": "false",
+     "title": "快速回答：让模型不先思考、直接回答。更快，但可能更浅",
+     "note": "更快但可能更浅"
+    },
+    "concurrencyRestoredTo": "2",
+    "active": "bridge",
+    "providersAfter": [
+     {
+      "id": 1,
+      "name": "bridge",
+      "type": "splash",
+      "baseUrl": "http://127.0.0.1:18000/v1",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "isActive": true
+     }
+    ],
+    "tempProvidersGone": true
+   },
+   {
+    "name": "第三阶段完成",
+    "at": "2026-12-25T00:50:24.259Z",
+    "translateStartedAt": "2026-12-25T00:49:35.046Z",
+    "translateFinishedAt": "2026-12-25T00:50:22.805Z",
+    "finishedAt": "2026-12-25T00:50:24.259Z"
+   }
+  ]
+ },
+ "phase3_quickAnswerAfterReload": {
+  "steps": [
+   {
+    "name": "重新加载之后：快速回答开关回到默认的关",
+    "at": "2026-12-25T00:54:11.080Z",
+    "pageLoadedAt": "2026-12-25T00:53:43.662Z",
+    "label": "快速回答",
+    "active": false,
+    "ariaPressed": "false",
+    "note": "更快但可能更浅",
+    "hintShown": false,
+    "provider": "bridge",
+    "pageIndicator": "2 / 12",
+    "notesToolbar": "备注 2"
+   }
+  ]
+ },
+ "phase3_proxyLogJoined": {
+  "proxyRequestsInRun": 118,
+  "steps": [
+   {
+    "step": "第三阶段开始"
+   },
+   {
+    "step": "准备：打开文献，AI 栏展开，记下当前使用的配置"
+   },
+   {
+    "step": "建三个临时配置（都指向记日志的本机代理，模型沿用当前配置）"
+   },
+   {
+    "step": "T7.3 开关默认是关：保留思考；旁边写明取舍"
+   },
+   {
+    "step": "切到 splash 风格的临时配置"
+   },
+   {
+    "step": "先问一句热身（不计入对比）：默认状态下回答带思考过程",
+    "requests": [
+     {
+      "seq": 11,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_off": false,
+      "messages": 2,
+      "prompt_chars": 4055,
+      "status": 200,
+      "ttfb_ms": 9,
+      "total_ms": 950,
+      "out": {
+       "content_chars": 147,
+       "reasoning_chars": 266,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 splash 配置 · 快速回答关：保留思考",
+    "requests": [
+     {
+      "seq": 12,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_off": false,
+      "messages": 2,
+      "prompt_chars": 4060,
+      "status": 200,
+      "ttfb_ms": 5,
+      "total_ms": 2394,
+      "out": {
+       "content_chars": 267,
+       "reasoning_chars": 409,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 点一下开关"
+   },
+   {
+    "step": "T7.3 splash 配置 · 快速回答开：不先思考，更快",
+    "requests": [
+     {
+      "seq": 13,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "chat_template_kwargs",
+      "thinking_off": true,
+      "messages": 2,
+      "prompt_chars": 4062,
+      "status": 200,
+      "ttfb_ms": 6,
+      "total_ms": 879,
+      "out": {
+       "content_chars": 171,
+       "reasoning_chars": 0,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 退路：服务端不认关思考参数（代理注入 400）时，去掉参数重发，回答照常到达",
+    "requests": [
+     {
+      "seq": 14,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "chat_template_kwargs",
+      "thinking_off": true,
+      "messages": 2,
+      "prompt_chars": 4060,
+      "injected": "reject_switch",
+      "status": 400,
+      "total_ms": 0
+     },
+     {
+      "seq": 15,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_off": false,
+      "messages": 2,
+      "prompt_chars": 4060,
+      "status": 200,
+      "ttfb_ms": 7,
+      "total_ms": 2904,
+      "out": {
+       "content_chars": 313,
+       "reasoning_chars": 661,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 deepseek 风格配置 · 关",
+    "requests": [
+     {
+      "seq": 16,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_off": false,
+      "messages": 2,
+      "prompt_chars": 4064,
+      "status": 200,
+      "ttfb_ms": 7,
+      "total_ms": 3803,
+      "out": {
+       "content_chars": 288,
+       "reasoning_chars": 1236,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 deepseek 风格配置 · 开",
+    "requests": [
+     {
+      "seq": 17,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "thinking",
+      "thinking_off": false,
+      "thinking": {
+       "type": "disabled"
+      },
+      "messages": 2,
+      "prompt_chars": 4062,
+      "status": 200,
+      "ttfb_ms": 8,
+      "total_ms": 3996,
+      "out": {
+       "content_chars": 270,
+       "reasoning_chars": 1087,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 custom 风格配置 · 关",
+    "requests": [
+     {
+      "seq": 18,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_off": false,
+      "messages": 2,
+      "prompt_chars": 4061,
+      "status": 200,
+      "ttfb_ms": 6,
+      "total_ms": 2214,
+      "out": {
+       "content_chars": 277,
+       "reasoning_chars": 198,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.3 custom 风格配置 · 开",
+    "requests": [
+     {
+      "seq": 19,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "reasoning_effort",
+      "thinking_off": false,
+      "reasoning_effort": "none",
+      "messages": 2,
+      "prompt_chars": 4059,
+      "status": 200,
+      "ttfb_ms": 7,
+      "total_ms": 1942,
+      "out": {
+       "content_chars": 295,
+       "reasoning_chars": 0,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "划选翻译 · custom 风格配置（云端式的配置：请求也带关思考参数）",
+    "requests": [
+     {
+      "seq": 20,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "reasoning_effort",
+      "thinking_off": false,
+      "reasoning_effort": "none",
+      "messages": 2,
+      "prompt_chars": 552,
+      "status": 200,
+      "ttfb_ms": 9,
+      "total_ms": 722,
+      "out": {
+       "content_chars": 155,
+       "reasoning_chars": 0,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "划选翻译 · splash 配置",
+    "requests": [
+     {
+      "seq": 21,
+      "path": "/v1/chat/completions",
+      "stream": true,
+      "thinking_switch": "chat_template_kwargs",
+      "thinking_off": true,
+      "messages": 2,
+      "prompt_chars": 469,
+      "status": 200,
+      "ttfb_ms": 7,
+      "total_ms": 506,
+      "out": {
+       "content_chars": 83,
+       "reasoning_chars": 0,
+       "done": 1
+      }
+     }
+    ]
+   },
+   {
+    "step": "T7.4 整篇翻译：正在译的段显示「翻译中…」，其余显示「等待翻译…」",
+    "paperTranslation": {
+     "requests": 106,
+     "firstAttempts": 91,
+     "injectedFailures": 1,
+     "retriedWithThinking": 15,
+     "forwarded": 105,
+     "statuses": {
+      "500": 1,
+      "200": 105
+     },
+     "requestShapes": {
+      "thinking_switch=chat_template_kwargs thinking_off=True": 91,
+      "thinking_switch=None thinking_off=False": 15
+     },
+     "maxInFlight": 3,
+     "segmentMs": {
+      "min": 137,
+      "median": 793,
+      "max": 10863
+     },
+     "firstAttemptMs": {
+      "n": 90,
+      "min": 137,
+      "median": 596,
+      "max": 10863
+     },
+     "rethinkMs": {
+      "n": 15,
+      "min": 1025,
+      "median": 3276,
+      "max": 7895
+     },
+     "first": {
+      "seq": 22,
+      "path": "/v1/chat/completions",
+      "stream": false,
+      "thinking_switch": "chat_template_kwargs",
+      "thinking_off": true,
+      "messages": 2,
+      "prompt_chars": 345,
+      "injected": true,
+      "status": 500,
+      "total_ms": 0
+     }
+    }
+   },
+   {
+    "step": "T7.4 失败的那一段单独重译：不再显示「翻译中…」",
+    "requests": [
+     {
+      "seq": 128,
+      "path": "/v1/chat/completions",
+      "stream": false,
+      "thinking_switch": "chat_template_kwargs",
+      "thinking_off": true,
+      "messages": 2,
+      "prompt_chars": 345,
+      "status": 200,
+      "ttfb_ms": 217,
+      "total_ms": 217,
+      "out": {
+       "content_chars": 14,
+       "reasoning_chars": 0
+      }
+     }
+    ]
+   },
+   {
+    "step": "收尾：开关回到关，并发度与配置复原，临时配置删除"
+   },
+   {
+    "step": "第三阶段完成"
+   }
+  ],
+  "unmatchedRequests": []
+ },
+ "phase4_trustedInput": {
+  "about": [
+   "前面的脚本用的是脚本合成的事件（dispatchEvent / el.click）。这里换成 Playwright 的真实鼠标与键盘（浏览器自己生成的受信事件），把最容易受渲染引擎影响的几个动作再走一遍：拖动、打字、点页面插入、划选翻译。",
+   "划选那一步顺带验证了：备注图层不挡文字选择（在备注框以外的位置拖动鼠标，选区照常出来）。"
+  ],
+  "steps": [
+   {
+    "name": "真实鼠标与键盘输入（Playwright 的受信事件）",
+    "at": "2026-12-25T01:10:37.067Z",
+    "drag": {
+     "before": {
+      "posX": 0.5985915492957746,
+      "posY": 0.4993197278911565
+     },
+     "mid": {
+      "anchor": "0.669,0.5265",
+      "dragging": true,
+      "textSelectedByDrag": 0
+     },
+     "storedUnchangedMidDrag": true,
+     "after": {
+      "posX": 0.757,
+      "posY": 0.5605
+     },
+     "expected": {
+      "posX": 0.757,
+      "posY": 0.5605
+     },
+     "dom": {
+      "anchor": "0.757,0.5605",
+      "draggingCleared": true,
+      "measured": [
+       0.6373,
+       0.5605
+      ],
+      "layer": [
+       568,
+       735
+      ]
+     }
+    },
+    "typing": {
+     "dom": {
+      "editing": false,
+      "body": "真实键盘输入的备注",
+      "sidebarItem": "真实键盘输入的备注"
+     },
+     "stored": "真实键盘输入的备注"
+    },
+    "insert": {
+     "mode": {
+      "inserting": true,
+      "x": 658,
+      "y": 163.2,
+      "fx": 0.25,
+      "fy": 0.12,
+      "inView": true
+     },
+     "focusedAfterClick": "note-box-12/note-text",
+     "created": {
+      "id": 12,
+      "page": 2,
+      "posX": 0.25,
+      "posY": 0.11972789115646258,
+      "content": "真实点击插入的备注"
+     },
+     "insertingAfterEsc": false,
+     "removed": {
+      "firstClickLabel": "删除？",
+      "idsLeft": [
+       7,
+       8
+      ]
+     }
+    },
+    "selection": {
+     "freeSpans": 43,
+     "selected": {
+      "chars": 1531,
+      "toolbar": true,
+      "start": "ation pipelines for LLMs: one that measures perfor"
+     },
+     "overlay": {
+      "state": "译文",
+      "sourceChars": 1516,
+      "translationChars": 627,
+      "failure": ""
+     },
+     "totalMs": 3086
+    }
+   }
+  ]
+ },
+ "extraProbes": {
+  "steps": [
+   {
+    "name": "单页模式下从侧栏跳到备注所在页",
+    "at": "2026-12-25T01:07:34.305Z",
+    "singleMode": {
+     "afterSwitch": {
+      "indicator": "2 / 12",
+      "pagesInDom": 1,
+      "boxesInDom": 2
+     },
+     "onPage1": {
+      "indicator": "1 / 12",
+      "boxesInDom": 0,
+      "renderedPages": [
+       "1:true"
+      ]
+     },
+     "afterJump": {
+      "indicator": "2 / 12",
+      "boxShown": true,
+      "boxInsideScroller": true,
+      "highlightSeen": true,
+      "pagesInDom": [
+       "2"
+      ],
+      "anchor": "0.4613,0.3823"
+     }
+    },
+    "backToContinuous": {
+     "indicator": "2 / 12",
+     "pagesInDom": 12
+    }
+   },
+   {
+    "name": "窗口最小（960×600）时三栏同开的布局",
+    "at": "2026-12-25T01:08:01.326Z",
+    "allOpen": {
+     "viewport": "960x600",
+     "library": 260,
+     "notesOpen": true,
+     "aiOpen": true,
+     "aiRail": false,
+     "scrollerWidth": 120,
+     "pageWidth": 183,
+     "pageHeight": 237,
+     "zoom": "30%",
+     "fitActive": true,
+     "horizontalOverflow": true,
+     "noteBox": "171x91",
+     "noteBoxInsidePage": true,
+     "toolbarWrapped": 40
+    },
+    "notesClosed": {
+     "viewport": "960x600",
+     "library": 260,
+     "notesOpen": false,
+     "aiOpen": true,
+     "aiRail": false,
+     "scrollerWidth": 360,
+     "pageWidth": 328,
+     "pageHeight": 424,
+     "zoom": "54%",
+     "fitActive": true,
+     "horizontalOverflow": false,
+     "noteBox": "200x73",
+     "noteBoxInsidePage": true,
+     "toolbarWrapped": 40
+    },
+    "aiCollapsed": {
+     "viewport": "960x600",
+     "library": 260,
+     "notesOpen": true,
+     "aiOpen": false,
+     "aiRail": true,
+     "scrollerWidth": 424,
+     "pageWidth": 391,
+     "pageHeight": 507,
+     "zoom": "64%",
+     "fitActive": true,
+     "horizontalOverflow": false,
+     "noteBox": "200x73",
+     "noteBoxInsidePage": true,
+     "toolbarWrapped": 40
+    }
+   },
+   {
+    "name": "默认窗口（1280×800）时三栏同开的布局",
+    "at": "2026-12-25T01:08:30.765Z",
+    "viewport": "1280x800",
+    "allOpen": {
+     "notesOpen": true,
+     "aiOpen": true,
+     "scrollerWidth": 440,
+     "pageWidth": 408,
+     "zoom": "67%",
+     "horizontalOverflow": false
+    },
+    "notesClosed": {
+     "notesOpen": false,
+     "aiOpen": true,
+     "scrollerWidth": 680,
+     "pageWidth": 648,
+     "zoom": "106%",
+     "horizontalOverflow": false
+    }
+   }
+  ]
+ }
+}
