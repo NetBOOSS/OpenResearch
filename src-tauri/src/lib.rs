@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod bridge;
 pub mod chat;
 pub mod collection;
 pub mod commands;
@@ -37,7 +38,9 @@ pub fn sidecar_binary_path() -> std::path::PathBuf {
             return candidate.clone();
         }
     }
-    candidates.pop().unwrap_or_else(|| std::path::PathBuf::from("pi-agent"))
+    candidates
+        .pop()
+        .unwrap_or_else(|| std::path::PathBuf::from("pi-agent"))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,11 +68,28 @@ pub fn run() {
                 // 可选外接的 Claude CLI 用的空的固定工作目录（二期 C5）。
                 app_data.join("agent-workspace"),
             );
+            // 工具桥（二期 D3）：sidecar / claude 的 mcp-serve 都经它调主应用的只读工具。
+            // 起失败不致命（Agent 退化为没有工具），但要在状态里看得到。
+            let shared_db = std::sync::Arc::new(Db::new(conn));
+            let ui = std::sync::Arc::new(bridge::UiContext::new());
+            let tool_bridge = bridge::Bridge::start(
+                &app_data,
+                std::sync::Arc::clone(&shared_db),
+                std::sync::Arc::clone(&ui),
+            )
+            .inspect_err(|error| eprintln!("工具桥起不来（Agent 退化为没有工具）：{error}"))
+            .ok();
+            if let Some(bridge) = &tool_bridge {
+                // turn 消息与 claude 的 --mcp-config 都要引用运行时文件。
+                agent.set_bridge_runtime(Some(bridge.runtime_path().to_path_buf()));
+            }
 
             app.manage(AppState {
-                db: Db::new(conn),
+                db: shared_db,
                 default_library_root: app_data.join("library"),
+                ui,
                 agent: std::sync::Arc::clone(&agent),
+                tool_bridge,
             });
 
             // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
@@ -127,7 +147,8 @@ pub fn run() {
             commands::save_page_texts,
             commands::get_page_texts,
             commands::backfill_page_texts,
-            commands::fts_search
+            commands::fts_search,
+            commands::update_ui_context
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -135,6 +156,10 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event
                 && let Some(state) = app.try_state::<AppState>()
             {
+                // 工具桥的运行时文件与 socket 随应用退出删掉（设计 5.1）。
+                if let Some(bridge) = state.tool_bridge.as_ref() {
+                    bridge.shutdown();
+                }
                 tauri::async_runtime::block_on(state.agent.shutdown());
             }
         });

@@ -96,6 +96,13 @@ pub struct TurnWire {
     pub messages: Vec<HistoryWire>,
     pub compaction: CompactionWire,
     pub text: String,
+    /// 会话标识（`session-<id>`）：工具调用落审计时的调用方。
+    #[serde(default)]
+    pub session_ref: String,
+    /// 工具桥运行时文件的路径（二期 D）：sidecar 里的 AgentTool 经它连主应用；
+    /// None = 这一轮不带工具。
+    #[serde(default)]
+    pub bridge_runtime: Option<String>,
 }
 
 /// 端点配置（来自 model_providers）。
@@ -700,6 +707,8 @@ pub(crate) mod test_support {
         Stubborn,
         /// 先压缩（停顿 0.6 s）再回答。
         Compacting,
+        /// 先调一次工具（tool_execution_start / end）再回答（二期 D5 的卡片与落库）。
+        Tooling,
         /// pi 报错：message_end(stopReason=error) → turn_done(stop=error)。
         Failing,
     }
@@ -766,6 +775,17 @@ pub(crate) mod test_support {
                 emit(r#"{"type":"compacting","on":false}"#),
                 emit(r#"{"type":"compaction","summary":"机器摘要","coveredCount":2}"#),
                 emit(DELTA),
+                done("stop"),
+            ]
+            .concat(),
+            Stub::Tooling => [
+                format!("{TAKE_ID}\n{BOOKKEEPING}"),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolName":"search_library","args":{"query":"注意力","limit":5}}}"#),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolName":"search_library","isError":false,"durationMs":40}}"#),
+                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
+                emit(DELTA),
+                emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
+                emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
                 done("stop"),
             ]
             .concat(),
@@ -1085,6 +1105,8 @@ mod tests {
                 baseline_message_count: 5,
             },
             text: "问".into(),
+            session_ref: String::new(),
+            bridge_runtime: None,
         }
     }
 

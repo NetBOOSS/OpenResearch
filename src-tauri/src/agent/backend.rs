@@ -310,6 +310,9 @@ pub struct BackendTurn {
     /// 模型配置里填的「最大输出」（token 数）：直连轮的 max_tokens。没填是 None——
     /// 请求里不带，用服务端默认值（二期 C6 之前的现状）。
     pub max_output_tokens: Option<u32>,
+    /// 工具桥运行时文件的路径（二期 D）：pi 的 turn 消息带着它，claude 的 `--mcp-config`
+    /// 引用它。没起桥是 None（那一轮没有工具）。
+    pub bridge_runtime: Option<String>,
 }
 
 /// 一轮的权威结果（事件流之外，命令返回值里再给一份完整的）。

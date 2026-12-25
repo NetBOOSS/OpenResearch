@@ -31,6 +31,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
+use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::backend::{
@@ -41,10 +42,10 @@ use crate::agent::claude::{ClaudeCli, ClaudeStatus, SETTING_CLI_PATH, SETTING_SH
 use crate::agent::direct::DirectBackend;
 use crate::agent::pi::{PiBackend, Watchdog};
 use crate::chat::ChatMessageRecord;
-use crate::provider::DEFAULT_CONTEXT_WINDOW;
 use crate::db::Db;
 use crate::llm::Endpoint;
 use crate::llm::context::{PaperContext, build_system_prompt, build_workspace_system_prompt};
+use crate::provider::DEFAULT_CONTEXT_WINDOW;
 use crate::sidecar::{HistoryWire, ProviderWire, Supervisor};
 
 // 会话由 chat_sessions 表驱动（二期 C1，迁移 0008 把一期「一篇文献一个会话」的 default
@@ -110,6 +111,9 @@ pub struct AgentService {
     turn_gate: tokio::sync::Mutex<()>,
     /// 连续降级的轮数；Agent 成功一轮就清零。
     degraded_streak: AtomicU32,
+    /// 工具桥运行时文件的路径（二期 D）：sidecar 的 turn 消息和 claude 的 `--mcp-config`
+    /// 都要引用它。没起桥是 None（Agent 没有工具）。
+    bridge_runtime: Mutex<Option<PathBuf>>,
 }
 
 impl AgentService {
@@ -129,10 +133,8 @@ impl AgentService {
 
     /// 无 sidecar 的实例（测试用）：pi 轮永远走降级直连。
     pub fn offline() -> Arc<Self> {
-        let root = std::env::temp_dir().join(format!(
-            "paper-reader-agent-offline-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("paper-reader-agent-offline-{}", std::process::id()));
         Self::with_workspace(
             Supervisor::new(root.join("pi-agent-missing"), root.join("offline.log")),
             root.join("agent-workspace"),
@@ -154,16 +156,27 @@ impl AgentService {
     fn build(supervisor: Arc<Supervisor>, watchdog: Watchdog, workspace: PathBuf) -> Arc<Self> {
         Arc::new(AgentService {
             supervisor: Arc::clone(&supervisor),
-            primary: Box::new(PiBackend::with_watchdog(
-                Arc::clone(&supervisor),
-                watchdog,
-            )),
+            primary: Box::new(PiBackend::with_watchdog(Arc::clone(&supervisor), watchdog)),
             claude: ClaudeCli::new(workspace, watchdog),
             fallback: Box::new(DirectBackend),
             current: Mutex::new(None),
             turn_gate: tokio::sync::Mutex::new(()),
             degraded_streak: AtomicU32::new(0),
+            bridge_runtime: Mutex::new(None),
         })
+    }
+
+    /// 记下工具桥运行时文件的路径（`lib.rs` 起好桥之后调）。传 None 表示桥不在。
+    pub fn set_bridge_runtime(&self, path: Option<PathBuf>) {
+        *self.bridge_runtime.lock().expect("agent bridge lock") = path;
+    }
+
+    fn bridge_runtime(&self) -> Option<String> {
+        self.bridge_runtime
+            .lock()
+            .expect("agent bridge lock")
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned())
     }
 
     pub fn supervisor(&self) -> &Arc<Supervisor> {
@@ -303,14 +316,14 @@ impl AgentService {
         token: &CancellationToken,
         on_event: &EventSink<'_>,
     ) -> Result<TurnOutcome, AgentError> {
-        let turn = prepare(db, input)?;
+        let turn = prepare(db, input, self.bridge_runtime())?;
         let forced_direct = input.quick_answer || input.full_text.is_some();
         if choice == BackendChoice::Direct || forced_direct {
             let outcome = self
                 .fallback
                 .run_turn(&turn, &input.user_content, token, on_event)
                 .await?;
-            self.persist(db, input, &turn, &outcome);
+            self.persist(db, input, &turn, &outcome, "");
             return Ok(outcome);
         }
 
@@ -325,8 +338,10 @@ impl AgentService {
             ("科研助手没能回答", "科研助手轮次失败")
         };
         if use_claude {
-            self.claude
-                .configure(turn.claude_cli_path.as_deref(), turn.claude_shell_cache.as_deref());
+            self.claude.configure(
+                turn.claude_cli_path.as_deref(),
+                turn.claude_shell_cache.as_deref(),
+            );
         }
         let primary: &dyn AgentBackend = if use_claude {
             self.claude.as_ref()
@@ -336,6 +351,9 @@ impl AgentService {
         let saw_output = AtomicBool::new(false);
         let partial = Mutex::new((String::new(), String::new()));
         let seen_model = Mutex::new(String::new());
+        // 这一轮的工具调用记录（二期 D5）：配对规则是「brief 以工具名开头」——pi 的
+        // tool_execution_end 只有 name/isError/durationMs，归一化后的 brief 正好以它开头。
+        let tool_calls: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let forward = |event: AgentEvent| {
             match &event {
                 AgentEvent::TextDelta { content } => {
@@ -356,6 +374,24 @@ impl AgentService {
                 }
                 AgentEvent::Started { model, .. } | AgentEvent::Model { name: model } => {
                     *seen_model.lock().expect("agent model lock") = model.clone();
+                }
+                AgentEvent::ToolCall { name, summary, .. } => {
+                    tool_calls.lock().expect("agent tools lock").push(json!({
+                        "name": name,
+                        "summary": summary,
+                        "ok": Value::Null,
+                        "brief": "",
+                    }));
+                }
+                AgentEvent::ToolResult { ok, brief, .. } => {
+                    let mut list = tool_calls.lock().expect("agent tools lock");
+                    if let Some(entry) = list.iter_mut().rev().find(|entry| {
+                        entry["ok"].is_null()
+                            && brief.starts_with(entry["name"].as_str().unwrap_or("\u{0}"))
+                    }) {
+                        entry["ok"] = json!(ok);
+                        entry["brief"] = json!(brief);
+                    }
                 }
                 AgentEvent::Compaction {
                     summary,
@@ -378,7 +414,8 @@ impl AgentService {
             // 正常结束或用户停止。
             Ok(outcome) if outcome.stop != StopKind::Error => {
                 self.degraded_streak.store(0, Ordering::Relaxed);
-                self.persist(db, input, &turn, &outcome);
+                let tools = tool_calls.lock().expect("agent tools lock").clone();
+                self.persist(db, input, &turn, &outcome, &tools_json(&tools));
                 Ok(outcome)
             }
             failed => {
@@ -448,13 +485,21 @@ impl AgentService {
             degraded: true,
             ..outcome
         };
-        self.persist(db, input, turn, &outcome);
+        self.persist(db, input, turn, &outcome, "");
         Ok(outcome)
     }
 
-    /// 轮次收尾的持久化：正常结束写两条消息 + pi 的 baseline。停止 / 中断 / 出错的轮次不入库
+    /// 轮次收尾的持久化：正常结束写两条消息 + pi 的 baseline；助手消息带上这一轮的
+    /// 工具调用记录（`tool_calls_json`）。停止 / 中断 / 出错的轮次不入库
     /// （一期同样只在回答完成后写库；部分回答没有「是否完整」的标记，入库会被当成完整回答）。
-    fn persist(&self, db: &Db, input: &TurnInput, turn: &BackendTurn, outcome: &TurnOutcome) {
+    fn persist(
+        &self,
+        db: &Db,
+        input: &TurnInput,
+        turn: &BackendTurn,
+        outcome: &TurnOutcome,
+        tool_calls_json: &str,
+    ) {
         let Ok(conn) = db.lock() else {
             return;
         };
@@ -466,12 +511,13 @@ impl AgentService {
                 input.user_content.trim(),
                 "",
             );
-            let _ = crate::chat::append_message(
+            let _ = crate::chat::append_message_with_tools(
                 &conn,
                 input.session_id,
                 "assistant",
                 &outcome.content,
                 &outcome.reasoning,
+                tool_calls_json,
             );
             if outcome.backend == "pi" {
                 store::save_baseline(
@@ -524,9 +570,20 @@ fn degrade_notice(kind: FailureKind, reason: &str, streak: u32, lead: &str) -> S
     notice
 }
 
+/// 工具调用记录 → 落库的 JSON 文本（空表落空串，历史里读出来好判）。
+fn tools_json(tools: &[Value]) -> String {
+    if tools.is_empty() {
+        String::new()
+    } else {
+        Value::Array(tools.to_vec()).to_string()
+    }
+}
+
 /// Claude CLI 的两项设置（手填路径、登录 shell 探测的缓存）；没设过是 None。
 pub fn claude_settings(db: &Db) -> Result<(Option<String>, Option<String>), String> {
-    let conn = db.lock().map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+    let conn = db
+        .lock()
+        .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
     let read = |key: &str| {
         crate::settings::get_setting(&conn, key)
             .map(|value| value.filter(|value| !value.trim().is_empty()))
@@ -554,7 +611,11 @@ impl Drop for Current<'_> {
 }
 
 /// 锁内读齐一轮要用的材料（不跨 await）。文献上下文从会话里取：工作台会话没有文献。
-fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
+fn prepare(
+    db: &Db,
+    input: &TurnInput,
+    bridge_runtime: Option<String>,
+) -> Result<BackendTurn, AgentError> {
     let conn = db
         .lock()
         .map_err(|_| AgentError::api("数据库正忙，请稍后重试。"))?;
@@ -619,6 +680,7 @@ fn prepare(db: &Db, input: &TurnInput) -> Result<BackendTurn, AgentError> {
         claude_cli_path: setting(SETTING_CLI_PATH)?,
         claude_shell_cache: setting(SETTING_SHELL_CACHE)?,
         session_ref,
+        bridge_runtime,
     })
 }
 
@@ -811,14 +873,20 @@ mod tests {
             max_output_tokens: None,
         };
         let unset = provider_wire(&base);
-        assert_eq!((unset.context_window, unset.max_tokens), (Some(131_072), None));
+        assert_eq!(
+            (unset.context_window, unset.max_tokens),
+            (Some(131_072), None)
+        );
         let set = crate::provider::ModelProvider {
             context_window: Some(262_144),
             max_output_tokens: Some(4_096),
             ..base
         };
         let wire = provider_wire(&set);
-        assert_eq!((wire.context_window, wire.max_tokens), (Some(262_144), Some(4_096)));
+        assert_eq!(
+            (wire.context_window, wire.max_tokens),
+            (Some(262_144), Some(4_096))
+        );
     }
 
     /// C6：配置里填了「最大输出」，直连轮的请求就带 max_tokens；没填不带（现状）。
@@ -858,6 +926,59 @@ mod tests {
             .await
             .expect("直连轮应成功");
         assert_eq!(f.server.requests()[1].json()["max_tokens"], 64);
+    }
+
+    /// 工具轮（二期 D5）：事件流里有 ToolCall / ToolResult 卡片，助手消息的 tool_calls
+    /// 落库成 JSON（名称、参数摘要、结果与耗时），用户消息不带。
+    #[tokio::test]
+    async fn a_tool_turn_persists_the_call_records() {
+        let f = fixture(Some(Stub::Tooling), Watchdog::fast()).await;
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(
+                &f.db,
+                &input("库里哪些文献提到注意力"),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("一轮应成功");
+        assert_eq!(outcome.backend, "pi");
+        assert_eq!(outcome.content, "半句");
+
+        // 事件流：一条 ToolCall（带参数摘要）+ 一条 ToolResult。
+        let events = log.lock().expect("events lock").clone();
+        let call = events
+            .iter()
+            .find_map(|event| match event {
+                AgentEvent::ToolCall { name, summary, .. } => Some((name.clone(), summary.clone())),
+                _ => None,
+            })
+            .expect("应有 ToolCall 事件");
+        assert_eq!(call.0, "search_library");
+        assert!(call.1.contains("query=注意力"), "{}", call.1);
+        assert!(events.iter().any(|event| matches!(
+            event,
+            AgentEvent::ToolResult { ok: true, brief, .. } if brief.contains("search_library") && brief.contains("40")
+        )));
+
+        // 落库：助手消息的 tool_calls 是配好对的 JSON。
+        let stored = messages(&f.db);
+        assert_eq!(stored.len(), 2);
+        assert_eq!(stored[0].tool_calls, "", "用户消息不带工具记录");
+        let records: Vec<serde_json::Value> =
+            serde_json::from_str(&stored[1].tool_calls).expect("tool_calls 是 JSON");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["name"], "search_library");
+        assert_eq!(records[0]["ok"], serde_json::json!(true));
+        assert!(
+            records[0]["summary"]
+                .as_str()
+                .expect("summary")
+                .contains("注意力")
+        );
+        assert!(records[0]["brief"].as_str().expect("brief").contains("40"));
     }
 
     /// pi 正常一轮：走的是 pi，消息入库，baseline 落库；直连一次都没被调用。
@@ -903,10 +1024,18 @@ mod tests {
         let (_log, forward) = sink();
         let outcome = f
             .agent
-            .run_turn(&f.db, &workspace_input("帮我规划"), BackendChoice::Auto, &forward)
+            .run_turn(
+                &f.db,
+                &workspace_input("帮我规划"),
+                BackendChoice::Auto,
+                &forward,
+            )
             .await
             .expect("一轮应成功");
-        assert_eq!((outcome.stop, outcome.backend.as_str()), (StopKind::Stop, "pi"));
+        assert_eq!(
+            (outcome.stop, outcome.backend.as_str()),
+            (StopKind::Stop, "pi")
+        );
         {
             let conn = f.db.lock().expect("db");
             let stored = crate::chat::list_messages(&conn, 2).expect("messages");
@@ -919,7 +1048,12 @@ mod tests {
         let (_log2, forward2) = sink();
         let outcome = f2
             .agent
-            .run_turn(&f2.db, &workspace_input("再问"), BackendChoice::Auto, &forward2)
+            .run_turn(
+                &f2.db,
+                &workspace_input("再问"),
+                BackendChoice::Auto,
+                &forward2,
+            )
             .await
             .expect("降级轮应成功");
         assert!(outcome.degraded);
@@ -1294,7 +1428,12 @@ mod tests {
         }
         let (_log, forward) = sink();
         f.agent
-            .run_turn(&f.db, &input("那它的局限呢？"), BackendChoice::Claude, &forward)
+            .run_turn(
+                &f.db,
+                &input("那它的局限呢？"),
+                BackendChoice::Claude,
+                &forward,
+            )
             .await
             .expect("claude 轮应成功");
 
@@ -1302,7 +1441,10 @@ mod tests {
         assert_eq!(sent.len(), 1);
         assert!(sent[0].contains("用户：核心贡献是什么？"), "{sent:?}");
         assert!(sent[0].contains("助手：一个新的检索框架。"), "{sent:?}");
-        assert!(sent[0].ends_with("</prior_conversation>\n\n那它的局限呢？"), "{sent:?}");
+        assert!(
+            sent[0].ends_with("</prior_conversation>\n\n那它的局限呢？"),
+            "{sent:?}"
+        );
         let stored: Vec<String> = messages(&f.db)
             .into_iter()
             .map(|message| message.content)
@@ -1372,7 +1514,12 @@ mod tests {
         let (log, forward) = sink();
         let outcome = f
             .agent
-            .run_turn(&f.db, &input("这篇讲了什么"), BackendChoice::Claude, &forward)
+            .run_turn(
+                &f.db,
+                &input("这篇讲了什么"),
+                BackendChoice::Claude,
+                &forward,
+            )
             .await
             .expect("降级轮应成功");
 
@@ -1407,7 +1554,10 @@ mod tests {
         assert_eq!(outcome.backend, "direct");
         let events = log.lock().expect("events lock").clone();
         let notice = degraded_reason(&events).expect("degraded notice");
-        assert!(notice.contains("鉴权失败：Invalid API key provided"), "{notice}");
+        assert!(
+            notice.contains("鉴权失败：Invalid API key provided"),
+            "{notice}"
+        );
         assert_eq!(terminal(&events), ["done:Stop"]);
         f.agent.shutdown().await;
     }
@@ -1438,7 +1588,9 @@ mod tests {
         // 没走完的轮次不记 claude 的会话号：下次从头起，和应用这边没入库保持一致。
         let conn = f.db.lock().expect("db");
         assert_eq!(
-            crate::chat::get_session(&conn, 1).expect("session").agent_session_id,
+            crate::chat::get_session(&conn, 1)
+                .expect("session")
+                .agent_session_id,
             ""
         );
         drop(conn);

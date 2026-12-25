@@ -13,11 +13,30 @@ use tauri::ipc::Channel;
 use crate::db::Db;
 use crate::paper::list::{PaperRecord, PaperScope};
 
-/// 应用全局状态：数据库连接 + 默认库根目录 + Agent 服务（B3 起）。
+/// 应用全局状态：数据库连接 + 默认库根目录 + Agent 服务（B3 起）+ 界面状态与工具桥（二期 D）。
 pub struct AppState {
-    pub db: Db,
+    /// 共享的数据库句柄（工具桥的服务端与命令走同一个连接）。
+    pub db: std::sync::Arc<Db>,
     pub default_library_root: PathBuf,
     pub agent: std::sync::Arc<crate::agent::AgentService>,
+    /// 界面当前状态（打开的文献 / 页码 / 划选）：`get_session_context` 工具的数据源。
+    pub ui: std::sync::Arc<crate::bridge::UiContext>,
+    /// 起着的工具桥（二期 D3）。起失败是 None（Agent 退化为没有工具）。
+    pub tool_bridge: Option<crate::bridge::Bridge>,
+}
+
+/// 界面状态上报（二期 D4 `get_session_context` 的数据源）：打开文献 / 翻页 / 划选变化时
+/// 前端调一次。`paper_id` 为 null 表示没开文献；`selection` 给空串清掉划选。
+#[tauri::command]
+pub fn update_ui_context(
+    state: State<'_, AppState>,
+    paper_id: Option<i64>,
+    page: i64,
+    selection: Option<String>,
+) -> crate::bridge::UiSnapshot {
+    state
+        .ui
+        .update(paper_id, page, selection.as_deref().unwrap_or(""))
 }
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
@@ -44,7 +63,12 @@ pub fn import_pdfs(
     paths
         .iter()
         .map(|p| {
-            crate::paper::import::import_pdf(&conn, &root, std::path::Path::new(p), target_collection)
+            crate::paper::import::import_pdf(
+                &conn,
+                &root,
+                std::path::Path::new(p),
+                target_collection,
+            )
         })
         .collect()
 }
@@ -365,12 +389,12 @@ pub fn create_chat_session(
     backend: Option<String>,
 ) -> Result<crate::chat::ChatSessionRecord, String> {
     let conn = state.db.lock().expect("db lock");
-    let session = crate::chat::create_session(&conn, &kind, paper_id, title.as_deref().unwrap_or(""))?;
+    let session =
+        crate::chat::create_session(&conn, &kind, paper_id, title.as_deref().unwrap_or(""))?;
     match backend {
         Some(backend) => {
             crate::chat::set_session_backend(&conn, session.id, &backend)?;
-            crate::chat::get_session(&conn, session.id)
-                .ok_or_else(|| "新建后读取失败".to_string())
+            crate::chat::get_session(&conn, session.id).ok_or_else(|| "新建后读取失败".to_string())
         }
         None => Ok(session),
     }
@@ -983,9 +1007,11 @@ mod tests {
         .expect("save provider");
         crate::provider::set_active_provider(&conn, saved.id).expect("activate");
         let app = AppState {
-            db: Db::new(conn),
+            db: std::sync::Arc::new(Db::new(conn)),
             default_library_root: dir.path().join("library"),
             agent: crate::agent::AgentService::offline(),
+            ui: std::sync::Arc::new(crate::bridge::UiContext::new()),
+            tool_bridge: None,
         };
         (Arc::new(app), server, dir)
     }

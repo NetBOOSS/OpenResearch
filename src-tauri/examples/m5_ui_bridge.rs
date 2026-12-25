@@ -88,8 +88,15 @@ fn main() {
         provider::set_active_provider(&conn, saved.id).expect("启用模型配置");
     }
 
+    // 工具桥（二期 D3）：和主应用一样起在数据目录里（sidecar 与 claude 的 mcp-serve 连它）。
+    let shared_db = Arc::new(Db::new(conn));
+    let ui = Arc::new(paper_reader_lib::bridge::UiContext::new());
+    let tool_bridge =
+        paper_reader_lib::bridge::Bridge::start(&root, Arc::clone(&shared_db), Arc::clone(&ui))
+            .map_err(|e| format!("起工具桥失败：{e}"))
+            .expect("bridge");
     let app = Arc::new(AppState {
-        db: Db::new(conn),
+        db: shared_db,
         default_library_root: root.join("library"),
         // 桥也要真 sidecar：和主应用同一个解析顺序（环境变量 → 主程序同目录 → target/）。
         // Claude CLI 的工作目录也在自己的临时数据目录下（<数据库目录>/agent-workspace）。
@@ -100,7 +107,14 @@ fn main() {
             ),
             root.join("agent-workspace"),
         ),
+        ui,
+        tool_bridge: Some(tool_bridge),
     });
+    app.agent.set_bridge_runtime(
+        app.tool_bridge
+            .as_ref()
+            .map(|bridge| bridge.runtime_path().to_path_buf()),
+    );
     // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来，
     // 顺带把 Claude CLI 探测一遍。
     {
@@ -541,6 +555,17 @@ fn sync_command(
         "get_paper_translation" => json_of(translate::list_segments(conn, num("paperId"))),
         "get_setting" => json_of(settings::get_setting(conn, &text("key"))),
         "set_setting" => json_of(settings::set_setting(conn, &text("key"), &text("value"))),
+        // ---------- 二期 D：界面状态上报与工具桥审计 ----------
+        "update_ui_context" => {
+            let paper_id = arg("paperId").as_i64();
+            let page = num("page");
+            let selection = arg("selection").as_str().map(str::to_string);
+            Ok(serde_json::to_value(app.ui.update(paper_id, page, selection.as_deref().unwrap_or("")))
+                .unwrap_or(Value::Null))
+        }
+        "debug_bridge_audit" => {
+            json_of(paper_reader_lib::bridge::list_audit(conn, num("limit")))
+        }
         "list_model_providers" => json_of(provider::list_providers(conn)),
         "save_model_provider" => {
             let input = serde_json::from_value::<ProviderInput>(arg("input")).map_err(reason)?;

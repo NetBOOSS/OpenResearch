@@ -221,6 +221,8 @@ async fn run(
             messages: turn.history.clone(),
             compaction: turn.compaction.clone(),
             text: text.to_string(),
+            session_ref: turn.session_ref.clone(),
+            bridge_runtime: turn.bridge_runtime.clone(),
         })))
         .await?;
 
@@ -508,6 +510,7 @@ mod tests {
             claude_cli_path: None,
             claude_shell_cache: None,
             max_output_tokens: None,
+            bridge_runtime: None,
         }
     }
 

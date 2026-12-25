@@ -14,6 +14,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (7, include_str!("migrations/0007_agent_state.sql")),
     (8, include_str!("migrations/0008_agent_sessions.sql")),
     (9, include_str!("migrations/0009_p2c_provider_limits.sql")),
+    (10, include_str!("migrations/0010_bridge_audit.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -199,8 +200,11 @@ mod tests {
         .expect("migration bookkeeping");
         for &(version, sql) in MIGRATIONS.iter().take(3) {
             conn.execute_batch(sql).expect("apply old migration");
-            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
-                .expect("record version");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
         }
         conn.execute_batch(
             "INSERT INTO papers(id, title, remarks, file_path, file_hash, file_size)
@@ -223,7 +227,12 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
         assert_eq!(versions, MIGRATIONS.len() as i64);
-        assert_eq!(crate::search::search(&conn, "文本检索", 10).expect("search").len(), 1);
+        assert_eq!(
+            crate::search::search(&conn, "文本检索", 10)
+                .expect("search")
+                .len(),
+            1
+        );
     }
 
     /// C1 的验收口径：带着一期数据的 0007 库升级到 0008。一期的 default 历史按文献
@@ -246,8 +255,11 @@ mod tests {
         crate::search::register_bigram_function(&conn).expect("register fts_bigram");
         for &(version, sql) in MIGRATIONS.iter().take(6) {
             conn.execute_batch(sql).expect("apply old migration");
-            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
-                .expect("record version");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
         }
         conn.execute_batch(
             "PRAGMA foreign_keys = OFF;
@@ -272,7 +284,9 @@ mod tests {
         let sessions: Vec<(i64, Option<i64>, String, String)> = conn
             .prepare("SELECT id, paper_id, kind, title FROM chat_sessions ORDER BY id")
             .expect("prepare")
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
             .expect("query")
             .collect::<Result<Vec<_>, _>>()
             .expect("rows");
@@ -295,7 +309,14 @@ mod tests {
             .expect("query")
             .collect::<Result<Vec<_>, _>>()
             .expect("rows");
-        assert_eq!(message_ids, vec![(1, paper1_session), (2, paper1_session), (3, paper2_session)]);
+        assert_eq!(
+            message_ids,
+            vec![
+                (1, paper1_session),
+                (2, paper1_session),
+                (3, paper2_session)
+            ]
+        );
 
         // 压缩状态键从 paper-1 换成了会话 id，摘要还在（续接用）。
         let state: (String, i64) = conn
@@ -308,7 +329,11 @@ mod tests {
         assert_eq!(state, ("已有摘要".to_string(), 3000));
 
         // 重放（把 0008 的 SQL 原样再跑两遍）：不报错、不多建会话、不丢消息、键不串位。
-        let v8 = MIGRATIONS.iter().find(|m| m.0 == 8).expect("0008 registered").1;
+        let v8 = MIGRATIONS
+            .iter()
+            .find(|m| m.0 == 8)
+            .expect("0008 registered")
+            .1;
         conn.execute_batch(v8).expect("replay");
         conn.execute_batch(v8).expect("replay twice");
         let sessions_after: i64 = conn
@@ -374,15 +399,23 @@ mod tests {
             .expect("query")
             .collect::<Result<Vec<_>, _>>()
             .expect("rows");
-        assert!(foreign_tables.contains(&"papers".to_string()), "{foreign_tables:?}");
-        assert!(foreign_tables.contains(&"chat_sessions".to_string()), "{foreign_tables:?}");
+        assert!(
+            foreign_tables.contains(&"papers".to_string()),
+            "{foreign_tables:?}"
+        );
+        assert!(
+            foreign_tables.contains(&"chat_sessions".to_string()),
+            "{foreign_tables:?}"
+        );
     }
 
     /// model_providers 上 C6 的两列（名字、是否非空）。
     fn provider_limit_columns(conn: &Connection) -> Vec<(String, i64)> {
         conn.prepare("PRAGMA table_info(model_providers)")
             .expect("prepare")
-            .query_map([], |row| Ok((row.get::<_, String>(1)?, row.get::<_, i64>(3)?)))
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(1)?, row.get::<_, i64>(3)?))
+            })
             .expect("query")
             .collect::<Result<Vec<_>, _>>()
             .expect("rows")
@@ -408,10 +441,16 @@ mod tests {
         crate::search::register_bigram_function(&conn).expect("register fts_bigram");
         for &(version, sql) in MIGRATIONS.iter().take(7) {
             conn.execute_batch(sql).expect("apply old migration");
-            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
-                .expect("record version");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
         }
-        assert!(provider_limit_columns(&conn).is_empty(), "0008 还没有这两列");
+        assert!(
+            provider_limit_columns(&conn).is_empty(),
+            "0008 还没有这两列"
+        );
         conn.execute_batch(
             "INSERT INTO model_providers(name, provider_type, base_url, api_key, model, is_active)
              VALUES ('旧配置', 'splash', 'http://127.0.0.1:18000/v1', '', 'old-model', 1);",
@@ -420,13 +459,19 @@ mod tests {
 
         run_migrations(&conn).expect("upgrade");
 
-        let columns = vec![("context_window".to_string(), 0), ("max_output_tokens".to_string(), 0)];
+        let columns = vec![
+            ("context_window".to_string(), 0),
+            ("max_output_tokens".to_string(), 0),
+        ];
         assert_eq!(provider_limit_columns(&conn), columns, "两列都在、都可空");
         let provider = crate::provider::get_active_provider(&conn)
             .expect("active")
             .expect("配置");
         assert_eq!(provider.model, "old-model");
-        assert_eq!((provider.context_window, provider.max_output_tokens), (None, None));
+        assert_eq!(
+            (provider.context_window, provider.max_output_tokens),
+            (None, None)
+        );
 
         run_migrations(&conn).expect("replay");
         assert_eq!(provider_limit_columns(&conn), columns);
@@ -440,7 +485,10 @@ mod tests {
         run_migrations(&conn).expect("run");
         assert_eq!(
             provider_limit_columns(&conn),
-            vec![("context_window".to_string(), 0), ("max_output_tokens".to_string(), 0)]
+            vec![
+                ("context_window".to_string(), 0),
+                ("max_output_tokens".to_string(), 0)
+            ]
         );
     }
 }

@@ -39,7 +39,8 @@ pub struct ChatMessageRecord {
     pub content: String,
     /// 思考过程；无则为空串。
     pub reasoning: String,
-    /// 工具调用记录（阶段 D 写入）；现在恒为空串。
+    /// 工具调用记录（二期 D 起写入）：JSON 数组文本，元素 {name, summary, ok, brief}。
+    /// 只给界面渲染卡片用，不进模型上下文。
     pub tool_calls: String,
     pub created_at: String,
 }
@@ -70,8 +71,7 @@ pub fn create_session(
         rusqlite::params![paper_id, kind, title],
     )
     .map_err(|e| format!("新建会话失败：{e}"))?;
-    fetch_session(conn, conn.last_insert_rowid())
-        .ok_or_else(|| "新建后读取失败".to_string())
+    fetch_session(conn, conn.last_insert_rowid()).ok_or_else(|| "新建后读取失败".to_string())
 }
 
 /// 会话列表。给了文献：该文献的会话 + 工作台会话；没给：只有工作台会话。
@@ -120,11 +120,8 @@ pub fn rename_session(conn: &Connection, id: i64, title: &str) -> Result<(), Str
 
 /// 删除会话（连同消息；压缩状态由调用方一并清掉）。
 pub fn delete_session(conn: &Connection, id: i64) -> Result<(), String> {
-    conn.execute(
-        "DELETE FROM chat_messages WHERE session_id = ?1",
-        [id],
-    )
-    .map_err(|e| format!("删除消息失败：{e}"))?;
+    conn.execute("DELETE FROM chat_messages WHERE session_id = ?1", [id])
+        .map_err(|e| format!("删除消息失败：{e}"))?;
     let changed = conn
         .execute("DELETE FROM chat_sessions WHERE id = ?1", [id])
         .map_err(|e| format!("删除会话失败：{e}"))?;
@@ -182,7 +179,7 @@ pub fn list_messages(conn: &Connection, session_id: i64) -> Result<Vec<ChatMessa
         .map_err(|e| e.to_string())
 }
 
-/// 追加一条消息（会话的 updated_at 一并刷新）。
+/// 追加一条消息（会话的 updated_at 一并刷新）。没有工具调用记录的便捷入口。
 pub fn append_message(
     conn: &Connection,
     session_id: i64,
@@ -190,11 +187,24 @@ pub fn append_message(
     content: &str,
     reasoning: &str,
 ) -> Result<ChatMessageRecord, String> {
+    append_message_with_tools(conn, session_id, role, content, reasoning, "")
+}
+
+/// 追加一条消息，带上这一轮的工具调用记录（`tool_calls` 是 JSON 数组文本，二期 D 起写入；
+/// 界面按它渲染「检索了 3 篇」这类卡片，模型上下文不带它）。
+pub fn append_message_with_tools(
+    conn: &Connection,
+    session_id: i64,
+    role: &str,
+    content: &str,
+    reasoning: &str,
+    tool_calls: &str,
+) -> Result<ChatMessageRecord, String> {
     conn.execute(
-        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning)
-         SELECT s.paper_id, s.id, ?2, ?3, ?4
+        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning, tool_calls)
+         SELECT s.paper_id, s.id, ?2, ?3, ?4, ?5
          FROM chat_sessions s WHERE s.id = ?1",
-        rusqlite::params![session_id, role, content, reasoning],
+        rusqlite::params![session_id, role, content, reasoning, tool_calls],
     )
     .map_err(|e| format!("保存消息失败：{e}"))?;
     if conn.changes() == 0 {
@@ -301,7 +311,10 @@ mod tests {
 
         // 最近用的排前面（秒级精度下靠 id 稳序）。
         append_message(&conn, workspace.id, "user", "你好", "").expect("append");
-        assert_eq!(list_sessions(&conn, Some(1)).expect("list")[0].id, workspace.id);
+        assert_eq!(
+            list_sessions(&conn, Some(1)).expect("list")[0].id,
+            workspace.id
+        );
 
         rename_session(&conn, paper.id, "改名了").expect("rename");
         assert_eq!(get_session(&conn, paper.id).expect("get").title, "改名了");
@@ -310,7 +323,13 @@ mod tests {
         set_session_backend(&conn, paper.id, "claude").expect("backend");
         set_session_agent_session_id(&conn, paper.id, "abc-123").expect("agent id");
         let reloaded = get_session(&conn, paper.id).expect("get");
-        assert_eq!((reloaded.backend.as_str(), reloaded.agent_session_id.as_str()), ("claude", "abc-123"));
+        assert_eq!(
+            (
+                reloaded.backend.as_str(),
+                reloaded.agent_session_id.as_str()
+            ),
+            ("claude", "abc-123")
+        );
         assert!(set_session_backend(&conn, paper.id, "gpt").is_err());
 
         // 类型约束。

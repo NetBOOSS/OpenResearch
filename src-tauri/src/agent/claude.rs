@@ -75,8 +75,7 @@ const KILL_GRACE: Duration = Duration::from_secs(3);
 /// claude 新起会话时带几条此前的对话（与直连轮的 12 条一致）、每条最多带多少字。
 const HANDOFF_LIMIT: usize = 12;
 const HANDOFF_MESSAGE_CHARS: usize = 4000;
-const HANDOFF_HEAD: &str =
-    "<prior_conversation>\n这个会话里此前已经有对话，当作已有的上下文（用户就是我，助手是此前别的模型的回答）：\n";
+const HANDOFF_HEAD: &str = "<prior_conversation>\n这个会话里此前已经有对话，当作已有的上下文（用户就是我，助手是此前别的模型的回答）：\n";
 const HANDOFF_TAIL: &str = "</prior_conversation>\n\n";
 
 // ---------- 发现顺序 ----------
@@ -161,9 +160,8 @@ fn is_executable(path: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).is_ok_and(|meta| {
-            meta.is_file() && meta.permissions().mode() & 0o111 != 0
-        })
+        std::fs::metadata(path)
+            .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
     }
     #[cfg(not(unix))]
     {
@@ -179,7 +177,11 @@ pub fn usable(path: &Path) -> bool {
 /// 发现顺序（设计 4.3）：设置页手填 → `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin`、
 /// nvm 目录 → 登录 shell 探测过的结果（缓存）。前面命中就不往后看。
 /// 手填的路径不可用时照常往后找，并在 `note` 里说明。
-pub fn discover(setting: Option<&str>, shell_cache: Option<&str>, roots: &SearchRoots) -> Discovery {
+pub fn discover(
+    setting: Option<&str>,
+    shell_cache: Option<&str>,
+    roots: &SearchRoots,
+) -> Discovery {
     let mut note = None;
     if let Some(raw) = setting.map(str::trim).filter(|raw| !raw.is_empty()) {
         let path = PathBuf::from(raw);
@@ -294,7 +296,9 @@ async fn version_of(cli: &Path) -> Option<String> {
 
 /// stdout 的一行：一个 JSON 对象；不是的（空行、杂音）忽略。
 fn parse(line: &str) -> Option<Value> {
-    serde_json::from_str::<Value>(line).ok().filter(Value::is_object)
+    serde_json::from_str::<Value>(line)
+        .ok()
+        .filter(Value::is_object)
 }
 
 /// 一行输出处理完之后这一轮该怎么办。
@@ -367,7 +371,10 @@ fn on_line(line: &str, progress: &mut Progress, on_event: &EventSink<'_>) -> Con
                 });
             }
             // 整条助手消息到了，说明模型出过手（哪怕增量被丢了）。
-            if message["content"].as_array().is_some_and(|blocks| !blocks.is_empty()) {
+            if message["content"]
+                .as_array()
+                .is_some_and(|blocks| !blocks.is_empty())
+            {
                 progress.seen_output = true;
             }
             Control::Keep
@@ -496,7 +503,9 @@ impl Resident {
             _ => None,
         };
         self.kill().await;
-        status.map(describe_exit).unwrap_or_else(|| "被终止".to_string())
+        status
+            .map(describe_exit)
+            .unwrap_or_else(|| "被终止".to_string())
     }
 }
 
@@ -653,7 +662,10 @@ async fn drive(
             let what = if after_output {
                 format!("{} 秒没有新事件", watchdog.idle.as_secs_f64())
             } else {
-                format!("{} 秒内没有返回任何内容", watchdog.first_event.as_secs_f64())
+                format!(
+                    "{} 秒内没有返回任何内容",
+                    watchdog.first_event.as_secs_f64()
+                )
             };
             Err(AgentError::new(
                 FailureKind::Timeout,
@@ -665,7 +677,11 @@ async fn drive(
             on_event(AgentEvent::Done {
                 stop: StopKind::Aborted,
             });
-            Ok(outcome_of(&progress, StopKind::Aborted, resident.claude_session_id.clone()))
+            Ok(outcome_of(
+                &progress,
+                StopKind::Aborted,
+                resident.claude_session_id.clone(),
+            ))
         }
     }
 }
@@ -777,12 +793,7 @@ impl ClaudeCli {
     }
 
     fn discovery(&self) -> Discovery {
-        if let Some(found) = self
-            .resolved
-            .lock()
-            .expect("claude resolved lock")
-            .clone()
-        {
+        if let Some(found) = self.resolved.lock().expect("claude resolved lock").clone() {
             return found;
         }
         discover(None, None, &self.search_roots())
@@ -1067,8 +1078,7 @@ done
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-                .expect("chmod");
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
         }
     }
 
@@ -1117,6 +1127,7 @@ mod tests {
             claude_cli_path: None,
             claude_shell_cache: None,
             max_output_tokens: None,
+            bridge_runtime: None,
         }
     }
 
@@ -1192,11 +1203,7 @@ mod tests {
         // 探测的位置钉死成「哪儿都不看」：只认手填的那一个路径（本机可能真装了 claude）。
         backend.pin_roots(SearchRoots::default());
         backend.configure(stub.to_str(), None);
-        Fixture {
-            dir,
-            stub,
-            backend,
-        }
+        Fixture { dir, stub, backend }
     }
 
     impl Fixture {
@@ -1244,9 +1251,8 @@ mod tests {
         assert!(matches!(with_handoff(&[], "问"), Cow::Borrowed("问")));
 
         // 15 条：只带最后 12 条，并说明还有几条没带。
-        let history: Vec<HistoryWire> = (0..15)
-            .map(|n| message("user", &format!("m{n}")))
-            .collect();
+        let history: Vec<HistoryWire> =
+            (0..15).map(|n| message("user", &format!("m{n}"))).collect();
         let sent = with_handoff(&history, "问").into_owned();
         assert!(sent.contains("（更早的 3 条没有带。）"), "{sent}");
         assert!(!sent.contains("m2\n"), "{sent}");
@@ -1255,7 +1261,10 @@ mod tests {
         assert!(sent.ends_with("</prior_conversation>\n\n问"), "{sent}");
 
         // 单条太长：截到上限。
-        let long = vec![message("assistant", &"长".repeat(HANDOFF_MESSAGE_CHARS + 50))];
+        let long = vec![message(
+            "assistant",
+            &"长".repeat(HANDOFF_MESSAGE_CHARS + 50),
+        )];
         let sent = with_handoff(&long, "问").into_owned();
         let capped = format!("助手：{}…\n", "长".repeat(HANDOFF_MESSAGE_CHARS));
         assert!(sent.contains(&capped), "{sent}");
@@ -1288,7 +1297,12 @@ mod tests {
         // 常驻进程的下一轮：只有新问题。
         fixture
             .backend
-            .run_turn(&turn(7, Some("stub-session-1")), "第二轮", &cancel, &forward)
+            .run_turn(
+                &turn(7, Some("stub-session-1")),
+                "第二轮",
+                &cancel,
+                &forward,
+            )
             .await
             .expect("turn 2");
         assert_eq!(user_texts(&fixture.stub)[1], "第二轮");
@@ -1330,15 +1344,24 @@ mod tests {
         };
 
         // 第 2 步：固定目录按顺序找，最前面命中就不往后看。
-        assert_eq!(discover(None, None, &roots), Discovery::Found(DiscoveredCli {
-            path: local.clone(),
-            source: "fixed",
-            note: None,
-        }));
+        assert_eq!(
+            discover(None, None, &roots),
+            Discovery::Found(DiscoveredCli {
+                path: local.clone(),
+                source: "fixed",
+                note: None,
+            })
+        );
         std::fs::remove_file(&local).expect("remove");
-        assert_eq!(discover(None, None, &roots).found_path(), Some(homebrew.clone()));
+        assert_eq!(
+            discover(None, None, &roots).found_path(),
+            Some(homebrew.clone())
+        );
         std::fs::remove_file(&homebrew).expect("remove");
-        assert_eq!(discover(None, None, &roots).found_path(), Some(usr_local.clone()));
+        assert_eq!(
+            discover(None, None, &roots).found_path(),
+            Some(usr_local.clone())
+        );
         std::fs::remove_file(&usr_local).expect("remove");
         // nvm：版本号大的优先。
         let nvm = discover(None, None, &roots);
@@ -1364,8 +1387,14 @@ mod tests {
             })
         );
         // 都没有：没找到，带原因。
-        assert!(matches!(discover(None, None, &roots), Discovery::Missing(_)));
-        assert!(matches!(discover(None, Some("/nope/claude"), &roots), Discovery::Missing(_)));
+        assert!(matches!(
+            discover(None, None, &roots),
+            Discovery::Missing(_)
+        ));
+        assert!(matches!(
+            discover(None, Some("/nope/claude"), &roots),
+            Discovery::Missing(_)
+        ));
     }
 
     impl Discovery {
@@ -1404,7 +1433,10 @@ mod tests {
             other => panic!("应当退回固定目录：{other:?}"),
         }
         // 相对路径不算数。
-        assert!(matches!(discover(Some("claude"), None, &SearchRoots::default()), Discovery::Missing(_)));
+        assert!(matches!(
+            discover(Some("claude"), None, &SearchRoots::default()),
+            Discovery::Missing(_)
+        ));
     }
 
     #[test]
@@ -1454,10 +1486,7 @@ mod tests {
         std::fs::write(&plain, "#!/bin/sh\n").expect("plain file");
         write_script(
             &fake,
-            &format!(
-                "#!/bin/sh\nprintf '%s\\n' '{}'\n",
-                plain.display()
-            ),
+            &format!("#!/bin/sh\nprintf '%s\\n' '{}'\n", plain.display()),
         );
         assert_eq!(probe_with(&fake).await, None);
 
@@ -1484,7 +1513,13 @@ mod tests {
         assert_eq!(outcome.backend, "claude");
         // 模型名以 init 的为准，不被助手消息里的别名改掉。
         assert_eq!(outcome.model, "stub-claude");
-        assert_eq!(outcome.usage, Some(TurnUsage { input: 12, output: 3 }));
+        assert_eq!(
+            outcome.usage,
+            Some(TurnUsage {
+                input: 12,
+                output: 3
+            })
+        );
         assert_eq!(outcome.agent_session_id.as_deref(), Some("stub-session-1"));
 
         let events = take(&log);
@@ -1498,18 +1533,16 @@ mod tests {
         assert_eq!(
             events
                 .iter()
-                .filter(|event| matches!(event, AgentEvent::Model { name } if name == "stub-claude"))
+                .filter(
+                    |event| matches!(event, AgentEvent::Model { name } if name == "stub-claude")
+                )
                 .count(),
             1
         );
         assert!(events.contains(&AgentEvent::ReasoningDelta {
             content: "想一想".into()
         }));
-        assert_eq!(
-            terminal(&events),
-            vec!["done:Stop"],
-            "一轮恰好一条终止事件"
-        );
+        assert_eq!(terminal(&events), vec!["done:Stop"], "一轮恰好一条终止事件");
 
         // 受控参数、干净环境、空工作目录：假 CLI 把它看到的都记下来了。
         let log = fixture.stub_log();
@@ -1528,16 +1561,16 @@ mod tests {
             assert!(args.contains(arg), "参数里缺 {arg}：{args}");
         }
         assert!(!args.contains("--resume"), "第一轮不续接：{args}");
-        assert!(!args.contains("--bare") && !args.contains("--model"), "{args}");
+        assert!(
+            !args.contains("--bare") && !args.contains("--model"),
+            "{args}"
+        );
         assert_eq!(
             std::fs::read_to_string(fixture.dir.path().join("claude-system-prompt.txt"))
                 .expect("prompt file"),
             "你是科研助手"
         );
-        let mut seen: Vec<String> = log[1]
-            .split_whitespace()
-            .map(str::to_string)
-            .collect();
+        let mut seen: Vec<String> = log[1].split_whitespace().map(str::to_string).collect();
         seen.sort();
         // 我们给它的正好是 clean_env 那几个（HOME / USER / LOGNAME / SHELL / TMPDIR / PATH）；
         // sh 自己还会导出 PWD / SHLVL / _，不算。
@@ -1553,9 +1586,13 @@ mod tests {
             .collect();
         expected.sort();
         assert_eq!(carried, expected, "子进程的环境只能是构造出来的那几个变量");
-        assert!(expected.iter().any(|key| key == "PATH") && expected.iter().any(|key| key == "HOME"));
         assert!(
-            !seen.iter().any(|key| key.starts_with("ANTHROPIC") || key.starts_with("CLAUDE")),
+            expected.iter().any(|key| key == "PATH") && expected.iter().any(|key| key == "HOME")
+        );
+        assert!(
+            !seen
+                .iter()
+                .any(|key| key.starts_with("ANTHROPIC") || key.starts_with("CLAUDE")),
             "终端里的 ANTHROPIC_* / CLAUDE_CODE_* 一个都不能带进去：{seen:?}"
         );
         // pwd 给的是物理路径（macOS 上 /var 是 /private/var 的链接）。
@@ -1588,20 +1625,17 @@ mod tests {
         let first_pid = fixture.backend.status().pid.expect("resident pid");
         assert_eq!(fixture.backend.status().state, "ready");
         // 第一轮读到模型名之后进程里就记住了。
-        assert!(take(&log)
-            .iter()
-            .any(|event| matches!(event, AgentEvent::Model { name } if name == "stub-claude")));
+        assert!(
+            take(&log)
+                .iter()
+                .any(|event| matches!(event, AgentEvent::Model { name } if name == "stub-claude"))
+        );
 
         // 同一个会话的下一轮：进程不换，也不往 stdin 之外发历史；上一轮读到的模型名直接带在
         // Started 里（init 再报一次同名，不重复发 Model）。
         fixture
             .backend
-            .run_turn(
-                &turn(1, Some("stub-session-1")),
-                "问二",
-                &cancel,
-                &forward2,
-            )
+            .run_turn(&turn(1, Some("stub-session-1")), "问二", &cancel, &forward2)
             .await
             .expect("turn 2");
         let events = take(&log2);
@@ -1610,19 +1644,18 @@ mod tests {
             session_ref: "1".into(),
             model: "stub-claude".into(),
         }));
-        assert!(!events.iter().any(|event| matches!(event, AgentEvent::Model { .. })));
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, AgentEvent::Model { .. }))
+        );
         assert_eq!(fixture.stub_log().len(), 3, "第二次没有起新进程");
         assert_eq!(fixture.backend.status().pid, Some(first_pid));
 
         // 换会话：换进程，带着那个会话在 claude 那边的号续接。
         fixture
             .backend
-            .run_turn(
-                &turn(2, Some("stub-session-2")),
-                "问三",
-                &cancel,
-                &forward,
-            )
+            .run_turn(&turn(2, Some("stub-session-2")), "问三", &cancel, &forward)
             .await
             .expect("turn 3");
         let log = fixture.stub_log();
@@ -1684,7 +1717,12 @@ mod tests {
         let (log, forward) = sink();
         let error = fixture
             .backend
-            .run_turn(&turn(1, None), "STUB_DIE", &CancellationToken::new(), &forward)
+            .run_turn(
+                &turn(1, None),
+                "STUB_DIE",
+                &CancellationToken::new(),
+                &forward,
+            )
             .await
             .expect_err("dies");
         assert_eq!(error.kind, FailureKind::Sidecar);
@@ -1697,7 +1735,12 @@ mod tests {
         let (log, forward) = sink();
         let error = fixture
             .backend
-            .run_turn(&turn(1, None), "STUB_HANG", &CancellationToken::new(), &forward)
+            .run_turn(
+                &turn(1, None),
+                "STUB_HANG",
+                &CancellationToken::new(),
+                &forward,
+            )
             .await
             .expect_err("stalls");
         assert_eq!(error.kind, FailureKind::Timeout);
@@ -1709,7 +1752,12 @@ mod tests {
         let (log, forward) = sink();
         let error = fixture
             .backend
-            .run_turn(&turn(1, None), "STUB_ERROR", &CancellationToken::new(), &forward)
+            .run_turn(
+                &turn(1, None),
+                "STUB_ERROR",
+                &CancellationToken::new(),
+                &forward,
+            )
             .await
             .expect_err("api error");
         assert_eq!(error.kind, FailureKind::Auth);
@@ -1738,9 +1786,7 @@ mod tests {
         assert_eq!(fixture.backend.status().state, "stopped");
 
         // 没检测到 CLI。
-        fixture
-            .backend
-            .configure(Some("/nope/claude"), None);
+        fixture.backend.configure(Some("/nope/claude"), None);
         assert!(!fixture.backend.found());
         let status = fixture.backend.status();
         assert_eq!(status.state, "missing");
@@ -1750,7 +1796,11 @@ mod tests {
             .run_turn(&turn(1, None), "问", &CancellationToken::new(), &forward)
             .await
             .expect_err("missing");
-        assert!(error.message.contains("未检测到 Claude CLI"), "{}", error.message);
+        assert!(
+            error.message.contains("未检测到 Claude CLI"),
+            "{}",
+            error.message
+        );
     }
 
     /// 一直不出字：首包看门狗到点，卡住的进程被杀，报「N 秒内没有返回任何内容」。
@@ -1769,9 +1819,16 @@ mod tests {
             .await
             .expect_err("never answers");
         assert_eq!(error.kind, FailureKind::Timeout);
-        assert!(error.message.contains("没有返回任何内容"), "{}", error.message);
+        assert!(
+            error.message.contains("没有返回任何内容"),
+            "{}",
+            error.message
+        );
         assert_eq!(fixture.backend.status().state, "stopped");
-        assert!(fixture.backend.status().pid.is_none(), "卡住的进程应当已经被杀掉");
+        assert!(
+            fixture.backend.status().pid.is_none(),
+            "卡住的进程应当已经被杀掉"
+        );
     }
 
     #[tokio::test]
