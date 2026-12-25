@@ -57,7 +57,7 @@ fn main() {
     let mut failed: Vec<String> = Vec::new();
     let mut titles: Vec<(String, String, Option<i64>)> = Vec::new();
     for pdf in &pdfs {
-        match import::import_pdf(&conn, &library_root, pdf) {
+        match import::import_pdf(&conn, &library_root, pdf, None) {
             ImportOutcome::Added { .. } => {
                 added += 1;
             }
@@ -112,7 +112,7 @@ fn main() {
 
     // 2) 查重：重复导入第一个文件。
     if let Some(first) = pdfs.first() {
-        match import::import_pdf(&conn, &library_root, first) {
+        match import::import_pdf(&conn, &library_root, first, None) {
             ImportOutcome::Duplicate { .. } => {
                 println!("重复导入查重：Duplicate ✓（{}）", first.display())
             }

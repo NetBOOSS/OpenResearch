@@ -9,6 +9,7 @@ import ActionMenu, { type ActionMenuItem } from "../common/ActionMenu.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
 import { refinePaperTitle } from "../../reader/title-refine";
+import { formatStoredTimeAsLocal } from "../../time";
 import {
   type ImportOutcome,
   type PaperRecord,
@@ -198,6 +199,11 @@ function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error
   }
 }
 
+/** 导入落点：当前选中的目录；全部文献 / 未分组（及日后的智能视图）时是 null = 未分组。 */
+const importTargetCollectionId = computed<number | null>(() =>
+  props.scope.kind === "collection" ? props.scope.id : null,
+);
+
 async function runImport(paths: string[]) {
   const pdfs = filterPdfPaths(paths);
   if (pdfs.length === 0) {
@@ -206,7 +212,7 @@ async function runImport(paths: string[]) {
   }
   busy.value = true;
   try {
-    const outcomes = await importPdfs(pdfs);
+    const outcomes = await importPdfs(pdfs, importTargetCollectionId.value);
     notices.value = outcomes.map(describeOutcome);
     await refresh();
     // 字号线索的标题修正（开关式增强，后台跑不阻塞导入完成）。
@@ -380,7 +386,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           <td>{{ paper.authors }}</td>
           <td class="col-year">{{ paper.year ?? "—" }}</td>
           <td class="col-progress">{{ progressText(paper) }}</td>
-          <td class="col-date">{{ paper.createdAt }}</td>
+          <td class="col-date">{{ formatStoredTimeAsLocal(paper.createdAt) }}</td>
           <td class="col-action">
             <button
               type="button"

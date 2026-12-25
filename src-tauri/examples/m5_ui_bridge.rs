@@ -320,7 +320,12 @@ fn sync_command(
             let outcomes = paths
                 .iter()
                 .map(|path| {
-                    paper_reader_lib::paper::import::import_pdf(conn, &root, Path::new(path))
+                    paper_reader_lib::paper::import::import_pdf(
+                        conn,
+                        &root,
+                        Path::new(path),
+                        arg("targetCollection").as_i64(),
+                    )
                 })
                 .collect::<Vec<_>>();
             json_of(Ok::<_, String>(outcomes))

@@ -20,10 +20,12 @@ pub struct AppState {
 }
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
+/// `target_collection`：落点目录（None = 未分组；选中目录拖入时由前端传当前范围）。
 #[tauri::command]
 pub fn import_pdfs(
     state: State<'_, AppState>,
     paths: Vec<String>,
+    target_collection: Option<i64>,
 ) -> Vec<crate::paper::import::ImportOutcome> {
     let conn = state.db.lock().expect("db lock");
     let root = match crate::storage::prepare_library(&conn, &state.default_library_root) {
@@ -40,7 +42,9 @@ pub fn import_pdfs(
     };
     paths
         .iter()
-        .map(|p| crate::paper::import::import_pdf(&conn, &root, std::path::Path::new(p)))
+        .map(|p| {
+            crate::paper::import::import_pdf(&conn, &root, std::path::Path::new(p), target_collection)
+        })
         .collect()
 }
 

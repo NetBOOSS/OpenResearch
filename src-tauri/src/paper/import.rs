@@ -30,9 +30,17 @@ pub enum ImportOutcome {
 
 /// 把一个 PDF 文件导入库：查重 → 复制到 papers/ → 提取元数据 → 建记录。
 ///
+/// `target_collection`：导入落点目录（None = 未分组）。目录不存在直接失败，不复制文件——
+/// 选中目录后被别人删掉属竞态，宁可报清楚也不悄悄改投未分组。
+///
 /// 失败时保证不留半成品（复制成功但写库失败会删除已复制的文件）。
-pub fn import_pdf(conn: &Connection, library_root: &Path, src_path: &Path) -> ImportOutcome {
-    let outcome = import_pdf_inner(conn, library_root, src_path);
+pub fn import_pdf(
+    conn: &Connection,
+    library_root: &Path,
+    src_path: &Path,
+    target_collection: Option<i64>,
+) -> ImportOutcome {
+    let outcome = import_pdf_inner(conn, library_root, src_path, target_collection);
     if let ImportOutcome::Failed { message } = &outcome {
         // 带上源文件路径便于用户定位是哪个文件出的问题。
         return ImportOutcome::Failed {
@@ -42,7 +50,27 @@ pub fn import_pdf(conn: &Connection, library_root: &Path, src_path: &Path) -> Im
     outcome
 }
 
-fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> ImportOutcome {
+fn import_pdf_inner(
+    conn: &Connection,
+    library_root: &Path,
+    src_path: &Path,
+    target_collection: Option<i64>,
+) -> ImportOutcome {
+    // 落点目录先验存在：失败在复制之前，papers/ 里不会多出文件。
+    if let Some(id) = target_collection {
+        let exists: Option<i64> = conn
+            .query_row("SELECT id FROM collections WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+            .optional()
+            .unwrap_or(None);
+        if exists.is_none() {
+            return ImportOutcome::Failed {
+                message: format!("目标目录不存在（id={id}），可能已被删除"),
+            };
+        }
+    }
+
     let Some(file_name) = src_path.file_name() else {
         return ImportOutcome::Failed {
             message: "路径没有文件名".to_string(),
@@ -105,9 +133,10 @@ fn import_pdf_inner(conn: &Connection, library_root: &Path, src_path: &Path) -> 
     );
 
     let insert = conn.execute(
-        "INSERT INTO papers(title, authors, year, file_path, file_hash, file_size, total_pages)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO papers(collection_id, title, authors, year, file_path, file_hash, file_size, total_pages)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         rusqlite::params![
+            target_collection,
             meta.title,
             meta.authors,
             meta.year,
@@ -223,7 +252,7 @@ mod tests {
         let (conn, root, src_dir) = setup_at(dir.path());
         let src = make_pdf(&src_dir, "My Paper.pdf", b"unique-content-1");
 
-        let outcome = import_pdf(&conn, &root, &src);
+        let outcome = import_pdf(&conn, &root, &src, None);
         let ImportOutcome::Added { paper_id } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
@@ -262,10 +291,10 @@ mod tests {
         let src = make_pdf(&src_dir, "Same.pdf", b"unique-content-2");
 
         assert!(matches!(
-            import_pdf(&conn, &root, &src),
+            import_pdf(&conn, &root, &src, None),
             ImportOutcome::Added { .. }
         ));
-        let second = import_pdf(&conn, &root, &src);
+        let second = import_pdf(&conn, &root, &src, None);
         let ImportOutcome::Duplicate { existing_id } = second else {
             panic!("expected Duplicate, got {second:?}");
         };
@@ -289,11 +318,11 @@ mod tests {
         let second = make_pdf(&second_dir, "totally-different-name.pdf", b"identical-body");
 
         assert!(matches!(
-            import_pdf(&conn, &root, &first),
+            import_pdf(&conn, &root, &first, None),
             ImportOutcome::Added { .. }
         ));
         assert!(matches!(
-            import_pdf(&conn, &root, &second),
+            import_pdf(&conn, &root, &second, None),
             ImportOutcome::Duplicate { .. }
         ));
         assert_eq!(papers_count(&conn), 1);
@@ -311,10 +340,10 @@ mod tests {
         let second = make_pdf(&dir_b, "paper.pdf", b"content-two");
 
         assert!(matches!(
-            import_pdf(&conn, &root, &first),
+            import_pdf(&conn, &root, &first, None),
             ImportOutcome::Added { .. }
         ));
-        let outcome = import_pdf(&conn, &root, &second);
+        let outcome = import_pdf(&conn, &root, &second, None);
         assert!(
             matches!(outcome, ImportOutcome::Added { .. }),
             "got {outcome:?}"
@@ -349,7 +378,7 @@ mod tests {
         // 生产环境里命令层会先 prepare_library，测试保持同样前置状态。
         storage::ensure_library_dirs(&root).expect("ensure dirs");
 
-        let outcome = import_pdf(&conn, &root, &root.join("ghost.pdf"));
+        let outcome = import_pdf(&conn, &root, &root.join("ghost.pdf"), None);
         assert!(matches!(outcome, ImportOutcome::Failed { .. }));
         assert_eq!(papers_count(&conn), 0);
         assert_eq!(
@@ -366,7 +395,7 @@ mod tests {
         let (conn, root, _src_dir) = setup_at(dir.path());
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1706.03762.pdf");
 
-        let outcome = import_pdf(&conn, &root, &fixture);
+        let outcome = import_pdf(&conn, &root, &fixture, None);
         let ImportOutcome::Added { paper_id } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
@@ -382,5 +411,70 @@ mod tests {
         assert!(authors.contains("Vaswani"), "authors: {authors}");
         assert_eq!(year, Some(2017));
         assert_eq!(pages, Some(15));
+    }
+
+    fn collection_id_of(conn: &Connection, paper_id: i64) -> Option<i64> {
+        conn.query_row(
+            "SELECT collection_id FROM papers WHERE id = ?1",
+            [paper_id],
+            |r| r.get(0),
+        )
+        .expect("query collection_id")
+    }
+
+    /// S1：拖进窗口的落点是当前选中的目录——带目录导入，记录落在那个目录。
+    #[test]
+    fn import_with_target_collection_lands_in_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        conn.execute("INSERT INTO collections(id, name) VALUES (4, '知识图谱')", [])
+            .expect("seed collection");
+        let src = make_pdf(&src_dir, "rotate.pdf", b"unique-content-target");
+
+        let outcome = import_pdf(&conn, &root, &src, Some(4));
+        let ImportOutcome::Added { paper_id } = outcome else {
+            panic!("expected Added, got {outcome:?}");
+        };
+        assert_eq!(collection_id_of(&conn, paper_id), Some(4));
+    }
+
+    /// S1：不带目录（未选中 / 全部文献 / 智能视图）导入，落回未分组。
+    #[test]
+    fn import_without_target_stays_unassigned() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        conn.execute("INSERT INTO collections(id, name) VALUES (4, '知识图谱')", [])
+            .expect("seed collection");
+        let src = make_pdf(&src_dir, "anywhere.pdf", b"unique-content-nocollection");
+
+        let outcome = import_pdf(&conn, &root, &src, None);
+        let ImportOutcome::Added { paper_id } = outcome else {
+            panic!("expected Added, got {outcome:?}");
+        };
+        assert_eq!(collection_id_of(&conn, paper_id), None);
+    }
+
+    /// S1：目录已不存在（选中后被删的竞态）要在复制之前失败，不留文件不留记录。
+    #[test]
+    fn import_with_missing_collection_fails_before_copying() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        // 生产环境里命令层会先 prepare_library，测试保持同样前置状态。
+        storage::ensure_library_dirs(&root).expect("ensure dirs");
+        let src = make_pdf(&src_dir, "stale.pdf", b"unique-content-stale");
+
+        let outcome = import_pdf(&conn, &root, &src, Some(999));
+        let ImportOutcome::Failed { message } = outcome else {
+            panic!("expected Failed, got {outcome:?}");
+        };
+        assert!(message.contains("目标目录不存在"), "message: {message}");
+        assert_eq!(papers_count(&conn), 0);
+        assert_eq!(
+            std::fs::read_dir(storage::papers_dir(&root))
+                .expect("read")
+                .count(),
+            0,
+            "失败必须发生在复制之前，papers/ 不该有文件"
+        );
     }
 }

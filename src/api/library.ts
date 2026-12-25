@@ -29,9 +29,15 @@ export type ImportOutcome =
   | { status: "duplicate"; existingId: number }
   | { status: "failed"; message: string };
 
-/** 批量导入 PDF，返回与输入顺序一致的逐文件结果 */
-export function importPdfs(paths: string[]): Promise<ImportOutcome[]> {
-  return invoke<ImportOutcome[]>("import_pdfs", { paths });
+/**
+ * 批量导入 PDF，返回与输入顺序一致的逐文件结果。
+ * targetCollectionId：落点目录（null = 未分组；拖拽时传当前选中的目录范围）。
+ */
+export function importPdfs(
+  paths: string[],
+  targetCollectionId: number | null,
+): Promise<ImportOutcome[]> {
+  return invoke<ImportOutcome[]>("import_pdfs", { paths, targetCollection: targetCollectionId });
 }
 
 /** 按范围列文献（全部/某目录/未分组，默认按添加时间倒序） */

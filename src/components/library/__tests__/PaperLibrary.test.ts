@@ -3,6 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import PaperLibrary from "../PaperLibrary.vue";
 import type { PaperRecord } from "../../../api/library";
 
+// 添加时间的展示测的是时区转换：固定时区让断言在任何机器上都一致。
+process.env.TZ = "Asia/Shanghai";
+
 const mocks = vi.hoisted(() => ({
   importPdfs: vi.fn(),
   listPapers: vi.fn(),
@@ -93,7 +96,7 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
 
-    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/p1.pdf", "/a/p2.pdf", "/a/p3.pdf"]);
+    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/p1.pdf", "/a/p2.pdf", "/a/p3.pdf"], null);
     const notices = wrapper.findAll('[data-testid="import-notice"]');
     expect(notices).toHaveLength(3);
     expect(notices[0].text()).toBe("导入成功");
@@ -135,7 +138,7 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
 
-    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/paper.PDF"]);
+    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/paper.PDF"], null);
   });
 
   it("取消文件选择时不调用导入", async () => {
@@ -405,5 +408,61 @@ describe("PaperLibrary M7 F5：行尾的「…」菜单", () => {
 
     await wrapper.find('[data-testid="paper-row-2"]').trigger("click");
     expect(wrapper.emitted("open")).toEqual([[expect.objectContaining({ id: 2 })]]);
+  });
+});
+
+describe("PaperLibrary 一期收尾 S1：导入落点跟随选中的目录", () => {
+  async function importViaButton(wrapper: ReturnType<typeof mount>) {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/new.pdf"]);
+    mocks.importPdfs.mockResolvedValue([{ status: "added", paperId: 11 }]);
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+  }
+
+  it("选中某目录时，导入落点带上该目录 id", async () => {
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+
+    await importViaButton(wrapper);
+
+    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/new.pdf"], 3);
+  });
+
+  it("全部文献 / 未分组范围（及日后的智能视图）落点是未分组（null）", async () => {
+    const wrapper = mount(PaperLibrary); // 默认 scope = 全部文献
+    await flushPromises();
+    await importViaButton(wrapper);
+    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/new.pdf"], null);
+
+    await wrapper.setProps({ scope: { kind: "unassigned" } });
+    await flushPromises();
+    await importViaButton(wrapper);
+    expect(mocks.importPdfs).toHaveBeenLastCalledWith(["/a/new.pdf"], null);
+  });
+
+  it("换选别的目录后再导入，落点跟着换", async () => {
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+    await importViaButton(wrapper);
+    expect(mocks.importPdfs).toHaveBeenLastCalledWith(["/a/new.pdf"], 3);
+
+    await wrapper.setProps({ scope: { kind: "collection", id: 8 } });
+    await flushPromises();
+    await importViaButton(wrapper);
+    expect(mocks.importPdfs).toHaveBeenLastCalledWith(["/a/new.pdf"], 8);
+  });
+});
+
+describe("PaperLibrary 一期收尾 S2：添加时间显示本地时间", () => {
+  it("库里的 UTC 时间戳按本地时区显示，不再是原样的 UTC 字符串", async () => {
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, title: "TZ", createdAt: "2026-12-24 12:00:00" }),
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    const row = wrapper.find('[data-testid="paper-row-1"]');
+    expect(row.text()).toContain("2026-12-24 20:00:00"); // UTC+8
+    expect(row.text()).not.toContain("2026-12-24 12:00:00");
   });
 });

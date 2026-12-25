@@ -26,6 +26,12 @@
         const callbacks = new Map();
         let nextId = 1;
 
+        // 验收取证用（不是应用的一部分）：记下事件订阅（事件名 → 回调编号）并暴露回调表。
+        // 浏览器里没有真实的 OS 拖拽，测试靠它把 tauri://drag-* 事件喂给前端自己注册的监听器，
+        // 走的还是应用里那条拖放处理链路。
+        const listens = [];
+        window.__BRIDGE_EVENTS__ = { callbacks, listens };
+
         // 事件插件在真实应用里由 Tauri 注入；退订事件时 @tauri-apps/api 会用到它。桥里没有事件，装作退订成功。
         window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
           unregisterListener() {},
@@ -56,6 +62,9 @@
           invoke: async (cmd, args = {}) => {
             // 插件调用（事件监听之类）在桥里不存在：装作成功。
             if (String(cmd).startsWith("plugin:")) {
+              if (cmd === "plugin:event|listen" && args && typeof args.event === "string") {
+                listens.push({ event: args.event, handler: args.handler });
+              }
               return nextId++;
             }
             const response = await fetch(BRIDGE, {
