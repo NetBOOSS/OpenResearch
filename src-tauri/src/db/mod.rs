@@ -45,8 +45,6 @@ fn thread_token() -> usize {
 /// 拿锁失败的原因。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DbError {
-    /// 上一个拿着锁的线程 panic 了。
-    Poisoned,
     /// 本线程已经拿着这把锁，又来拿。只有发布构建会返回它，调试构建直接 panic。
     Reentrant,
 }
@@ -54,7 +52,6 @@ pub enum DbError {
 impl std::fmt::Display for DbError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Poisoned => f.write_str("数据库正忙，请稍后重试。"),
             Self::Reentrant => f.write_str("数据库操作内部冲突，请稍后重试。"),
         }
     }
@@ -122,22 +119,29 @@ impl Db {
     }
 
     /// 加锁。调用方拿着返回的借用期间不得再调任何会加锁的函数（见类型说明）。
+    ///
+    /// 上一个拿着锁的线程 panic 了也不挡后来的人：连接本身没坏，锁在 unwind 时已经放开；
+    /// 只是它没走完的事务还开着，这里退掉——别让半截写入留到下一次，也别一直占着写锁。
+    /// （发布构建也是 unwind，M7 F1 起这条路径在正式版里走得到；以前它会让每一次数据库操作
+    /// 都报「正忙」，直到重启应用。）
     #[track_caller]
     pub fn lock(&self) -> Result<DbGuard<'_>, DbError> {
         let me = thread_token();
         if self.holder.load(Ordering::Relaxed) == me {
             return DbError::reentrant();
         }
-        match self.inner.lock() {
-            Ok(inner) => {
-                self.holder.store(me, Ordering::Relaxed);
-                Ok(DbGuard {
-                    inner: Some(inner),
-                    holder: &self.holder,
-                })
+        let inner = self.inner.lock().unwrap_or_else(|poisoned| {
+            let conn = poisoned.into_inner();
+            if !conn.is_autocommit() {
+                let _ = conn.execute_batch("ROLLBACK");
             }
-            Err(_) => Err(DbError::Poisoned),
-        }
+            conn
+        });
+        self.holder.store(me, Ordering::Relaxed);
+        Ok(DbGuard {
+            inner: Some(inner),
+            holder: &self.holder,
+        })
     }
 }
 
@@ -202,6 +206,42 @@ mod tests {
             .recv_timeout(Duration::from_secs(5))
             .expect("acquired after drop");
         other.join().expect("other thread finished");
+    }
+
+    /// M7 F1 的后续：发布构建改成 unwind 之后，「拿着锁的时候 panic」不再直接带崩进程，
+    /// 这条路径在正式版里走得到——不能让它把后面的每一次数据库操作都挡在门外。
+    #[test]
+    fn a_panic_while_holding_the_lock_does_not_lock_everyone_out() {
+        let db = Arc::new(db());
+        db.lock()
+            .expect("lock")
+            .execute_batch("CREATE TABLE t(x);")
+            .expect("ddl");
+        let panicked = {
+            let db = Arc::clone(&db);
+            thread::spawn(move || {
+                let conn = db.lock().expect("lock");
+                conn.execute_batch("BEGIN; INSERT INTO t VALUES (1);")
+                    .expect("begin");
+                panic!("boom in the middle of a transaction");
+            })
+        };
+        assert!(panicked.join().is_err(), "那个线程应当 panic 过");
+
+        // 下一个来拿锁的照常拿到；没走完的事务已经退掉，表里没有那一半。
+        let conn = db.lock().expect("lock still works after a panic");
+        assert!(conn.is_autocommit(), "被打断的事务应当已经退掉");
+        let count: i64 = conn
+            .query_row("SELECT count(*) FROM t", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(count, 0);
+        // 连接还能照常读写。
+        conn.execute("INSERT INTO t VALUES (2)", [])
+            .expect("usable");
+        let count: i64 = conn
+            .query_row("SELECT count(*) FROM t", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(count, 1);
     }
 
     #[test]
