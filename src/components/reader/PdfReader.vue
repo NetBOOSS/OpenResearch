@@ -6,7 +6,16 @@
  *
  * 性能打点：字节加载 / 文档解析 / 首页渲染 耗时写入隐藏 DOM（perf-timing）。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import {
+  type ComponentPublicInstance,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
@@ -26,6 +35,7 @@ import {
   translateSelection,
 } from "../../ai/store";
 import {
+  DEFAULT_NOTE_COLOR,
   createNoteAt,
   loadNotes,
   moveNote,
@@ -231,13 +241,54 @@ function toggleTranslateView() {
   }
 }
 
-// ---------- 页内原位备注（T7.1 / T7.2）----------
+// ---------- 页内原位备注（T7.1 / T7.2；M7 F4 改成「放置模式」）----------
 /** 备注侧栏是否展开。 */
 const annotationsOpen = ref(false);
-/** 插入模式：点页面任意位置插一条备注；Esc 或再点一次工具栏退出。 */
+/**
+ * 放置模式：工具栏点「备注」进入，页面上的光标变成十字；在页面上点一下，那个位置出现一条
+ * 新备注的输入框并聚焦。放一条就退出（不再连续点着插入）；Esc 或再点工具栏也可以退出。
+ */
 const annotateMode = ref(false);
 /** 正在编辑的备注（同一时间只有一条）。 */
 const editingNoteId = ref<number | null>(null);
+
+/** 还没存库的新备注：点页面后出现在那个位置、正在输入的那一条。 */
+interface NoteDraft {
+  page: number;
+  x: number;
+  y: number;
+  color: string;
+  /** 正在存库：这时先不收起，等结果 */
+  saving: boolean;
+}
+
+const noteDraft = ref<NoteDraft | null>(null);
+/** 页面上那个草稿框（保存失败时要让它可以再存一次）。 */
+const draftBox = ref<InstanceType<typeof AnnotationBox> | null>(null);
+
+function setDraftBox(el: Element | ComponentPublicInstance | null) {
+  draftBox.value = el as InstanceType<typeof AnnotationBox> | null;
+}
+
+/** 草稿框用的假 id：真正的 id 要等存库之后才有。 */
+const DRAFT_NOTE_ID = -1;
+
+const draftNote = computed<NoteRecord | null>(() => {
+  const draft = noteDraft.value;
+  if (!draft) {
+    return null;
+  }
+  return {
+    id: DRAFT_NOTE_ID,
+    paperId: props.paper.id,
+    page: draft.page,
+    posX: draft.x,
+    posY: draft.y,
+    color: draft.color,
+    content: "",
+    createdAt: "",
+  };
+});
 /** 从侧栏跳过来时闪一下的那条。 */
 const highlightNoteId = ref<number | null>(null);
 let highlightTimer: ReturnType<typeof setTimeout> | null = null;
@@ -262,21 +313,31 @@ function notesForPage(pageNumber: number): NoteRecord[] {
   return notesByPage.value.find((group) => group.page === pageNumber)?.notes ?? [];
 }
 
-/** 工具栏「备注」：开 / 关侧栏；插入模式中点它是「退出插入」。 */
+/**
+ * 工具栏「备注」：开始添加——打开侧栏并进入放置模式；放置中点它是「退出放置」。
+ * 侧栏用它标题栏上的 × 收起。
+ */
 function toggleAnnotations() {
   if (annotateMode.value) {
     annotateMode.value = false;
     return;
   }
-  annotationsOpen.value = !annotationsOpen.value;
+  annotationsOpen.value = true;
+  annotateMode.value = true;
 }
 
-/** 侧栏里的「在页面上添加」：进 / 出插入模式。侧栏保持打开，新加的备注直接出现在列表里。 */
+/** 侧栏里的「在页面上添加」：放置模式的第二个入口，同样放一条就退出。 */
 function toggleAnnotateMode() {
   annotateMode.value = !annotateMode.value;
   if (annotateMode.value) {
     translateOpen.value = false;
   }
+}
+
+/** 收起备注侧栏（顺带退出放置模式）。 */
+function closeAnnotations() {
+  annotationsOpen.value = false;
+  annotateMode.value = false;
 }
 
 function clearNoteError() {
@@ -286,9 +347,6 @@ function clearNoteError() {
 function clamp01(value: number) {
   return Math.min(Math.max(value, 0), 1);
 }
-
-/** 上一次插入的位置：双击同一个点只插一条。 */
-let lastInsert: { page: number; x: number; y: number; at: number } | null = null;
 
 /** 从侧栏跳到备注所在页：连续模式把框滚到视口中间，停下后闪一下；单页模式切到那一页再闪。 */
 function jumpToNote(note: NoteRecord) {
@@ -445,26 +503,57 @@ function onLayerClick(event: MouseEvent, pageNumber: number) {
   if (rect.width === 0 || rect.height === 0) {
     return;
   }
-  const x = clamp01((event.clientX - rect.left) / rect.width);
-  const y = clamp01((event.clientY - rect.top) / rect.height);
-  // 双击（或手抖连点两下）同一个点只插一条：两条叠在一起，下面那条就找不回来了。
-  const last = lastInsert;
-  if (
-    last &&
-    last.page === pageNumber &&
-    Math.abs(last.x - x) < 0.01 &&
-    Math.abs(last.y - y) < 0.01 &&
-    performance.now() - last.at < 500
-  ) {
+  // 放置模式只管这一次点击：放完就退出，页面上接着点的位置不会再冒出输入框。
+  annotateMode.value = false;
+  noteDraft.value = {
+    page: pageNumber,
+    x: clamp01((event.clientX - rect.left) / rect.width),
+    y: clamp01((event.clientY - rect.top) / rect.height),
+    color: DEFAULT_NOTE_COLOR,
+    saving: false,
+  };
+}
+
+/** 草稿里写了东西（Enter / 点别处 / Esc）：连同位置、颜色一起存库。 */
+function onDraftSave(content: string) {
+  const draft = noteDraft.value;
+  if (!draft) {
     return;
   }
-  lastInsert = { page: pageNumber, x, y, at: performance.now() };
-  // 插入模式保持开启，方便连续加几条；新插入的这条直接进入编辑。
-  void createNoteAt(props.paper.id, pageNumber, x, y)
-    .then((note) => {
-      editingNoteId.value = note.id;
+  draft.saving = true;
+  void createNoteAt(props.paper.id, draft.page, draft.x, draft.y, content, draft.color)
+    .then(() => {
+      if (noteDraft.value === draft) {
+        noteDraft.value = null;
+      }
     })
-    .catch(() => undefined);
+    .catch(() => {
+      // 存不进去：草稿留在页面上，写好的字不丢（原因显示在侧栏）；框可以接着改、再存。
+      if (noteDraft.value === draft) {
+        draft.saving = false;
+        draftBox.value?.rearm();
+      }
+    });
+}
+
+/** 草稿框收起（没写内容，或输入法外的 Esc / × / 点别处触发的空保存）：没在存库就丢弃。 */
+function onDraftDone() {
+  const draft = noteDraft.value;
+  if (!draft || draft.saving) {
+    return;
+  }
+  noteDraft.value = null;
+}
+
+function discardDraft() {
+  noteDraft.value = null;
+}
+
+/** 草稿换颜色：先记在草稿上，存库时一起写进去。 */
+function onDraftRecolor(color: string) {
+  if (noteDraft.value) {
+    noteDraft.value.color = color;
+  }
 }
 
 function endEditing() {
@@ -879,12 +968,12 @@ async function flushProgress() {
         data-testid="annotations-toggle"
         :title="
           annotateMode
-            ? '正在添加备注：点击页面插入，再点这里或按 Esc 退出'
-            : '查看这篇文献的备注，或在页面上添加'
+            ? '正在添加备注：点击页面上的位置放一条备注；Esc 或再点这里退出'
+            : '添加备注：点一下，再点页面上的位置。已有的备注点开就能编辑'
         "
         @click="toggleAnnotations"
       >
-        {{ annotateMode ? "添加备注中…" : notes.length > 0 ? `备注 ${notes.length}` : "备注" }}
+        {{ annotateMode ? "点页面放备注…" : notes.length > 0 ? `备注 ${notes.length}` : "备注" }}
       </button>
 
       <button
@@ -1009,19 +1098,38 @@ async function flushProgress() {
       >
         <div class="annotations-head">
           <h3>备注（{{ notes.length }}）</h3>
-          <button
-            type="button"
-            class="tool-btn annotation-add"
-            :class="{ active: annotateMode }"
-            data-testid="annotation-add"
-            :title="annotateMode ? '退出添加' : '点页面上的任意位置插一条备注'"
-            @click="toggleAnnotateMode"
-          >
-            {{ annotateMode ? "完成添加" : "在页面上添加" }}
-          </button>
+          <div class="header-actions">
+            <button
+              type="button"
+              class="tool-btn annotation-add"
+              :class="{ active: annotateMode }"
+              data-testid="annotation-add"
+              :title="annotateMode ? '退出放置' : '点页面上的任意位置放一条备注'"
+              @click="toggleAnnotateMode"
+            >
+              {{ annotateMode ? "退出放置" : "在页面上添加" }}
+            </button>
+            <button
+              type="button"
+              class="pane-toggle annotation-close"
+              data-testid="annotations-close"
+              title="收起备注栏"
+              aria-label="收起备注栏"
+              @click="closeAnnotations"
+            >
+              ×
+            </button>
+          </div>
         </div>
         <div v-if="annotateMode" class="annotations-hint" data-testid="annotations-hint">
-          点页面上的任意位置插入备注，可以连续添加；Esc 或点「完成添加」退出。
+          点页面上的任意位置放一条备注，写完点别处保存；Esc 取消放置。
+        </div>
+        <div
+          v-else-if="noteDraft !== null"
+          class="annotations-hint"
+          data-testid="annotations-draft-hint"
+        >
+          写完点别处或按 Enter 保存；没写内容就收起，不会留下空备注。
         </div>
         <div
           v-if="noteStore.error !== ''"
@@ -1084,9 +1192,23 @@ async function flushProgress() {
               class="annotation-layer"
               :class="{ inserting: annotateMode }"
               :data-testid="`annotation-layer-${pageNumber}`"
-              :title="annotateMode ? '点击插入备注' : undefined"
+              :title="annotateMode ? '点击这个位置放一条备注' : undefined"
               @click="onLayerClick($event, pageNumber)"
             >
+              <!-- 还没存库的新备注：刚点出来的那个位置上的输入框 -->
+              <AnnotationBox
+                v-if="noteDraft !== null && noteDraft.page === pageNumber"
+                :ref="setDraftBox"
+                :note="draftNote!"
+                editing
+                :highlight="false"
+                escape-saves
+                placeholder="写点备注…（Enter 或点别处保存）"
+                @done="onDraftDone"
+                @save="onDraftSave"
+                @recolor="onDraftRecolor"
+                @remove="discardDraft"
+              />
               <AnnotationBox
                 v-for="note in notesForPage(pageNumber)"
                 :key="note.id"
@@ -1282,6 +1404,16 @@ async function flushProgress() {
 
 .annotation-add {
   flex: 0 0 auto;
+}
+
+.annotations-head .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.annotation-close {
+  font-size: 15px;
 }
 
 .annotations-empty {

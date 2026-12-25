@@ -1038,104 +1038,191 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(indicator(wrapper)).toBe("3 / 3");
   });
 
-  it("在页面上添加：进入插入模式后点页面，按点击位置的比例建一条备注并直接进入编辑", async () => {
+  it("点工具栏「备注」进入放置模式；点页面后那个位置出现输入框并聚焦（这时还没建备注）", async () => {
     stubRects({ "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 } });
     const wrapper = await openReader(true);
-    await openPanel(wrapper);
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
 
-    const layer = wrapper.find('[data-testid="annotation-layer-2"]');
-    expect(layer.classes()).toContain("inserting");
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("添加备注中…");
-    // 侧栏保持打开，并说明怎么退出。
+    // 放置模式：页面接住点击（光标是十字），侧栏打开并说明怎么用。
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("点页面放备注…");
     expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="annotations-hint"]').text()).toContain("Esc");
-    expect(wrapper.find('[data-testid="annotation-add"]').text()).toBe("完成添加");
 
     // 点在页面的 (200, 250)px 处 → 比例 (0.25, 0.25)。
-    await layer.trigger("click", { clientX: 300, clientY: 450 });
+    await wrapper
+      .find('[data-testid="annotation-layer-2"]')
+      .trigger("click", { clientX: 300, clientY: 450 });
+    await nextTick();
+    // 这时还没有存库：先出现的是草稿输入框，焦点就在里面。
+    expect(annotationMocks.createNote).not.toHaveBeenCalled();
+    const draft = wrapper.find('[data-testid="annotation-layer-2"] [data-testid="note-box--1"]');
+    expect(draft.exists()).toBe(true);
+    expect(draft.attributes("data-anchor")).toBe("0.25,0.25");
+    const textarea = draft.find('[data-testid="note-text"]');
+    expect(document.activeElement).toBe(textarea.element);
+    expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(true);
+
+    // 放完就退出放置模式：页面上接着点的位置不会再冒出输入框。
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
+    await wrapper.find('[data-testid="annotation-layer-1"]').trigger("click", {
+      clientX: 100,
+      clientY: 100,
+    });
+    expect(wrapper.findAll('[data-testid="note-box--1"]')).toHaveLength(1);
+  });
+
+  it("写完点别处（失焦）：位置、颜色、正文一起存库，草稿收起成一条显示态的备注", async () => {
+    stubRects({ "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 } });
+    const wrapper = await openReader(true);
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    await wrapper
+      .find('[data-testid="annotation-layer-2"]')
+      .trigger("click", { clientX: 300, clientY: 450 });
+    await nextTick();
+    const draft = () => wrapper.find('[data-testid="note-box--1"]');
+
+    await draft().find('[data-testid="note-color-#90caf9"]').trigger("click");
+    await draft().find('[data-testid="note-text"]').setValue("这里要回头再看");
+    // 点别处 = 输入框失焦
+    await draft().find('[data-testid="note-text"]').trigger("blur");
     await flushPromises();
+
     expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
       page: 2,
       posX: 0.25,
       posY: 0.25,
-      color: "#ffd54a",
-      content: "",
+      color: "#90caf9",
+      content: "这里要回头再看",
     });
-    const box = wrapper.find('[data-testid="annotation-layer-2"] [data-testid="note-box-100"]');
-    expect(box.exists()).toBe(true);
+    expect(draft().exists()).toBe(false);
+    // 存好的备注落在同一个位置，是显示态；侧栏同步。
+    const box = boxOf(wrapper, 100);
     expect(box.attributes("data-anchor")).toBe("0.25,0.25");
-    const textarea = box.find('[data-testid="note-text"]');
-    expect(textarea.exists()).toBe(true);
-    expect(document.activeElement).toBe(textarea.element);
-
-    // 插入模式保持开启，可以接着加；侧栏的条目跟着出现。
-    expect(wrapper.find('[data-testid="annotation-layer-2"]').classes()).toContain("inserting");
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("添加备注中…");
-    expect(wrapper.find('[data-testid="annotation-item-100"]').text()).toBe("（空备注）");
-
-    // 写完按 Enter：内容存库，框和侧栏同步。
-    await textarea.setValue("这里要回头再看");
-    await textarea.trigger("keydown", { key: "Enter" });
-    await flushPromises();
-    expect(annotationMocks.updateNote).toHaveBeenCalledWith(100, { content: "这里要回头再看" });
+    expect(box.attributes("style")).toContain("--note-color: #90caf9");
     expect(box.text()).toContain("这里要回头再看");
+    expect(box.find('[data-testid="note-text"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="annotation-item-100"]').text()).toBe("这里要回头再看");
-
-    // 点「完成添加」退出插入模式：工具栏显示条数。
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotation-layer-2"]').classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
-    expect(wrapper.find('[data-testid="annotations-hint"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(false);
   });
 
-  it("同一个点连点两下只插一条；换个点再点是另一条", async () => {
+  it("Enter 和 Esc 同样保存；没写内容就收起，不建空备注；输入法组字时的回车是上屏", async () => {
+    stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
+    const wrapper = await openReader(true);
+    const layer = () => wrapper.find('[data-testid="annotation-layer-1"]');
+    const draftText = () => wrapper.find('[data-testid="note-box--1"] [data-testid="note-text"]');
+    const placeAt = async (x: number, y: number) => {
+      await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+      await layer().trigger("click", { clientX: x, clientY: y });
+      await nextTick();
+    };
+    const input = (page: number, x: number, y: number, content: string) => ({
+      page,
+      posX: x,
+      posY: y,
+      color: "#ffd54a",
+      content,
+    });
+
+    await placeAt(200, 300);
+    await draftText().setValue("回车保存");
+    await draftText().trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, input(1, 0.2, 0.3, "回车保存"));
+
+    await placeAt(300, 400);
+    await draftText().setValue("Esc 保存");
+    await draftText().trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, input(1, 0.3, 0.4, "Esc 保存"));
+
+    // 什么都没写：Enter / Esc / 点别处都只是收起，不建备注。
+    for (const leave of ["Enter", "Escape", "blur"]) {
+      await placeAt(500, 500);
+      await draftText().trigger(leave === "blur" ? "blur" : "keydown", { key: leave });
+      await nextTick();
+      expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
+    }
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
+
+    // 输入法组字中的回车是「上屏」（WebKit 只留 keyCode 229）：框还在，接着写。
+    await placeAt(100, 100);
+    await draftText().setValue("zhong wen");
+    await draftText().trigger("keydown", { key: "Enter", isComposing: true });
+    await draftText().trigger("keydown", { key: "Enter", keyCode: 229 });
+    await nextTick();
+    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(true);
+    await draftText().trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(3);
+  });
+
+  it("草稿框上的 × 是丢弃：页面上不留框，也不调后端", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
     const wrapper = await openReader();
-    await openPanel(wrapper);
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    const layer = wrapper.find('[data-testid="annotation-layer-1"]');
-
-    await layer.trigger("click", { clientX: 200, clientY: 300 });
-    await layer.trigger("click", { clientX: 202, clientY: 299 });
-    await flushPromises();
-    expect(annotationMocks.createNote).toHaveBeenCalledTimes(1);
-
-    await layer.trigger("click", { clientX: 600, clientY: 300 });
-    await flushPromises();
-    expect(annotationMocks.createNote).toHaveBeenCalledTimes(2);
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    await wrapper
+      .find('[data-testid="annotation-layer-1"]')
+      .trigger("click", { clientX: 200, clientY: 300 });
     await nextTick();
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
+    await wrapper
+      .find('[data-testid="note-box--1"] [data-testid="note-text"]')
+      .setValue("不想要了");
+
+    // 和已有备注一样要点两下：第一下只是变红提示。
+    const remove = wrapper.find('[data-testid="note-box--1"] [data-testid="note-delete"]');
+    await remove.trigger("click");
+    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(true);
+    await remove.trigger("click");
+    await nextTick();
+    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
+    expect(annotationMocks.createNote).not.toHaveBeenCalled();
+    expect(annotationMocks.deleteNote).not.toHaveBeenCalled();
   });
 
-  it("不在插入模式时点页面不会建备注；Esc 或再点工具栏退出插入模式", async () => {
+  it("不在放置模式时点页面不会建备注；Esc 或再点工具栏退出放置；侧栏用 × 收起", async () => {
     const wrapper = await openReader();
     await wrapper
       .find('[data-testid="annotation-layer-1"]')
       .trigger("click", { clientX: 200, clientY: 300 });
-    await flushPromises();
+    await nextTick();
     expect(annotationMocks.createNote).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
 
-    await openPanel(wrapper);
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    // Esc 退出放置，侧栏还开着。
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
     expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
 
-    // 插入模式中点工具栏是「退出插入」，不是收侧栏。
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    // 侧栏开着时再点工具栏：重新进入放置。
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    // 放置中点工具栏是「退出放置」，不是收侧栏。
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     await nextTick();
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
 
-    // 再点一次才是收侧栏。
-    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    // 侧栏里的「在页面上添加」是放置模式的第二个入口。
+    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    expect(wrapper.find('[data-testid="annotation-add"]').text()).toBe("退出放置");
+    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
+
+    // 侧栏标题栏上的 × 才是收侧栏（顺带退出放置）。
+    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
+    await wrapper.find('[data-testid="annotations-close"]').trigger("click");
     expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
   });
 
   it("备注框上的编辑、换色、拖动、删除都写回后端，侧栏同步", async () => {
@@ -1143,6 +1230,9 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     seedNotes({ id: 11, page: 1, posX: 0.25, posY: 0.2, content: "旧内容" });
     const wrapper = await openReader();
     await openPanel(wrapper);
+    // 这条用例只动已有的备注：先退出放置模式（工具栏点开侧栏时是顺带进入的）。
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await nextTick();
     const inBox = (selector: string) => wrapper.find(`[data-testid="note-box-11"] ${selector}`);
 
     // 编辑：点正文 → 改 → Enter。
@@ -1201,33 +1291,34 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
   });
 
-  it("后端出错时侧栏给出原因（可以关掉），下一次成功后清掉", async () => {
+  it("后端出错时侧栏给出原因（可以关掉）；草稿带着写好的字留在页面上，再存一次就成了", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
-    const wrapper = await openReader();
-    await openPanel(wrapper);
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    const layer = wrapper.find('[data-testid="annotation-layer-1"]');
+    const wrapper = await openReader(true);
+    const layer = () => wrapper.find('[data-testid="annotation-layer-1"]');
     const error = () => wrapper.find('[data-testid="annotations-error"]');
+    const draftText = () => wrapper.find('[data-testid="note-box--1"] [data-testid="note-text"]');
 
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    await layer().trigger("click", { clientX: 200, clientY: 300 });
+    await nextTick();
     annotationMocks.createNote.mockRejectedValueOnce(new Error("database is locked"));
-    await layer.trigger("click", { clientX: 200, clientY: 300 });
+    await draftText().setValue("写好的字不能丢");
+    await draftText().trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(error().text()).toContain("添加备注失败");
     expect(error().text()).toContain("database is locked");
-    // 失败的插入不会在页面上留下框。
-    expect(
-      wrapper.find('[data-testid="annotation-layer-1"] [data-testid^="note-box-"]').exists(),
-    ).toBe(false);
+    // 存不进去：草稿还在，字也还在。
+    expect(draftText().exists()).toBe(true);
+    expect((draftText().element as HTMLTextAreaElement).value).toBe("写好的字不能丢");
 
     await wrapper.find(".annotation-error-close").trigger("click");
     expect(error().exists()).toBe(false);
 
-    annotationMocks.createNote.mockRejectedValueOnce(new Error("database is locked"));
-    await layer.trigger("click", { clientX: 300, clientY: 300 });
+    // 再存一次（这次成功）：草稿收起，错误提示没有再冒出来。
+    await draftText().trigger("keydown", { key: "Enter" });
     await flushPromises();
-    expect(error().exists()).toBe(true);
-    await layer.trigger("click", { clientX: 600, clientY: 300 });
-    await flushPromises();
+    expect(draftText().exists()).toBe(false);
+    expect(boxOf(wrapper, 100).text()).toContain("写好的字不能丢");
     expect(error().exists()).toBe(false);
   });
 
@@ -1273,13 +1364,12 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
   });
 
-  it("切到对照视图时退出插入模式", async () => {
+  it("切到对照视图时退出放置模式", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const wrapper = await openReader();
     await openPanel(wrapper);
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("添加备注中…");
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("点页面放备注…");
 
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();

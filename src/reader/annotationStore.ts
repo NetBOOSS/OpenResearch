@@ -65,20 +65,25 @@ export async function loadNotes(paperId: number): Promise<void> {
   }
 }
 
-/** 在某一页插入一条备注；返回新记录（界面随即进入编辑）。 */
+/**
+ * 在某一页放一条备注（带正文与颜色），存库后加进本地缓存并返回新记录。
+ * M7 F4 起：读者先在页面上的草稿框里写好，点别处保存时才调到这里——没写内容就不会建出空备注。
+ */
 export async function createNoteAt(
   paperId: number,
   page: number,
   posX: number,
   posY: number,
+  content: string = "",
+  color: string = DEFAULT_NOTE_COLOR,
 ): Promise<NoteRecord> {
   try {
     const created = await createNote(paperId, {
       page,
       posX,
       posY,
-      color: DEFAULT_NOTE_COLOR,
-      content: "",
+      color,
+      content,
     });
     const notes = noteStore.byPaper[paperId] ?? [];
     // 后端按（页, 创建顺序）排序：插到第一条更靠后的备注前面。

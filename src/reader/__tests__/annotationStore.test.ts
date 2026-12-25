@@ -86,6 +86,29 @@ describe("createNoteAt：插入后保持（页, 创建顺序）有序", () => {
     expect(store.noteStore.error).toContain("添加备注失败");
     expect(store.notesOf(7)).toHaveLength(3);
   });
+
+  it("写好的正文和颜色一起存库（M7 F4：读者先在草稿里写，保存时才建这一条）", async () => {
+    const store = await freshStore();
+    const saved = record({
+      id: 103,
+      page: 3,
+      posX: 0.5,
+      posY: 0.4,
+      color: "#90caf9",
+      content: "这里要回头再看",
+    });
+    mocks.createNote.mockResolvedValueOnce(saved);
+    const note = await store.createNoteAt(7, 3, 0.5, 0.4, "这里要回头再看", "#90caf9");
+    expect(mocks.createNote).toHaveBeenCalledWith(7, {
+      page: 3,
+      posX: 0.5,
+      posY: 0.4,
+      color: "#90caf9",
+      content: "这里要回头再看",
+    });
+    expect(note).toEqual(saved);
+    expect(store.notesOf(7)[0]?.content).toBe("这里要回头再看");
+  });
 });
 
 describe("编辑 / 拖动 / 删除", () => {

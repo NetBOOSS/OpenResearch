@@ -4,6 +4,7 @@
  *
  * - 显示态：点正文进入编辑；头部是拖动手把（按住拖到新位置，松手才保存）+ 编辑、删除。
  * - 编辑态：textarea，Enter 或失焦保存，Shift+Enter 换行，Esc 取消；上方一排色点换颜色。
+ *   新备注的草稿（还没存库）反过来：Esc 也保存——它没有「改了一半的旧内容」可退回去。
  * - 拖动中只在本地预览，pointerup 才发出一次 moved（比例坐标），由父组件持久化。
  *
  * 直接父元素必须是页面上的备注图层（PdfReader 渲染）：锚点比例和拖动位移都以它的尺寸换算。
@@ -12,13 +13,19 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import type { NoteRecord } from "../../api/annotations";
 import { NOTE_PALETTE } from "../../reader/annotationStore";
 
-const props = defineProps<{
-  note: NoteRecord;
-  /** 父组件正在编辑这一条（同一时间只有一条在编辑） */
-  editing: boolean;
-  /** 跳转过来时闪一下 */
-  highlight: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    note: NoteRecord;
+    /** 父组件正在编辑这一条（同一时间只有一条在编辑） */
+    editing: boolean;
+    /** 跳转过来时闪一下 */
+    highlight: boolean;
+    /** Esc 也算保存（新备注的草稿）；默认 Esc 是取消这一轮的修改 */
+    escapeSaves?: boolean;
+    placeholder?: string;
+  }>(),
+  { escapeSaves: false, placeholder: "写点备注…（Enter 保存，Shift+Enter 换行，Esc 取消）" },
+);
 
 const emit = defineEmits<{
   edit: [];
@@ -86,14 +93,32 @@ function saveDraft() {
   emit("done");
 }
 
+/**
+ * 保存没成（后端出错）时由父组件调用：框留在原地，输入的文字还在，可以接着改、再存。
+ * 父组件没有留着草稿的时候（已经收起）不要再调。
+ */
+function rearm() {
+  finished = false;
+}
+
+defineExpose({ rearm });
+
 function onTextKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    // 输入法组字时的回车是「上屏」，不是保存。
+    return;
+  }
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
     saveDraft();
   } else if (event.key === "Escape") {
     event.stopPropagation();
-    finished = true;
-    emit("done");
+    if (props.escapeSaves) {
+      saveDraft();
+    } else {
+      finished = true;
+      emit("done");
+    }
   }
 }
 
@@ -276,7 +301,7 @@ function stopClick(event: MouseEvent) {
         class="note-text"
         rows="4"
         maxlength="2000"
-        placeholder="写点备注…（Enter 保存，Shift+Enter 换行，Esc 取消）"
+        :placeholder="props.placeholder"
         data-testid="note-text"
         @blur="saveDraft"
         @keydown="onTextKeydown"

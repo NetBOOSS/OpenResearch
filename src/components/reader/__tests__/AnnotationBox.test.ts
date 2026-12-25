@@ -39,7 +39,15 @@ function stubPageRect(width = 1000, height = 500) {
   } as DOMRect);
 }
 
-function mountBox(noteRecord: NoteRecord, props: { editing?: boolean; highlight?: boolean } = {}) {
+function mountBox(
+  noteRecord: NoteRecord,
+  props: {
+    editing?: boolean;
+    highlight?: boolean;
+    escapeSaves?: boolean;
+    placeholder?: string;
+  } = {},
+) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   return mount(AnnotationBox, {
@@ -47,6 +55,8 @@ function mountBox(noteRecord: NoteRecord, props: { editing?: boolean; highlight?
       note: noteRecord,
       editing: props.editing ?? false,
       highlight: props.highlight ?? false,
+      escapeSaves: props.escapeSaves ?? false,
+      ...(props.placeholder === undefined ? {} : { placeholder: props.placeholder }),
     },
     attachTo: host,
   });
@@ -315,5 +325,64 @@ describe("AnnotationBox：拖动", () => {
     box.unmount();
     const removed = removeSpy.mock.calls.map((call) => call[0]);
     expect(removed).toEqual(["pointermove", "pointerup"]);
+  });
+});
+
+describe("AnnotationBox：新备注的草稿（M7 F4）", () => {
+  const mountDraft = (placeholder?: string) =>
+    mountBox(note({ id: -1, content: "" }), {
+      editing: true,
+      escapeSaves: true,
+      ...(placeholder === undefined ? {} : { placeholder }),
+    });
+  const textOf = (box: VueWrapper) => box.find('[data-testid="note-text"]');
+
+  it("Esc 也保存；没写内容时只结束，不发 save", async () => {
+    const box = mountDraft();
+    const text = textOf(box);
+    await text.setValue("随手记一句");
+    await text.trigger("keydown", { key: "Escape" });
+    expect(box.emitted("save")?.[0]).toEqual(["随手记一句"]);
+    expect(box.emitted("done")).toHaveLength(1);
+
+    const empty = mountDraft();
+    await textOf(empty).trigger("keydown", { key: "Escape" });
+    expect(empty.emitted("save")).toBeUndefined();
+    expect(empty.emitted("done")).toHaveLength(1);
+  });
+
+  it("占位文字可以换成草稿用的说法", () => {
+    const box = mountDraft("写点备注…（Enter 或点别处保存）");
+    expect(textOf(box).attributes("placeholder")).toBe("写点备注…（Enter 或点别处保存）");
+  });
+
+  it("输入法组字时的回车 / Esc 是给输入法的：不保存也不结束", async () => {
+    const box = mountDraft();
+    const text = textOf(box);
+    await text.setValue("zhong wen");
+    await text.trigger("keydown", { key: "Enter", isComposing: true });
+    await text.trigger("keydown", { key: "Escape", isComposing: true });
+    // WebKit 在组字结束的那一下回车上不带 isComposing，只留 keyCode 229。
+    await text.trigger("keydown", { key: "Enter", keyCode: 229 });
+    expect(box.emitted("save")).toBeUndefined();
+    expect(box.emitted("done")).toBeUndefined();
+  });
+
+  it("收尾过一次之后按键不再算数；保存失败时父组件调 rearm()，可以接着再存", async () => {
+    const box = mountDraft();
+    const text = textOf(box);
+    await text.setValue("第一次");
+    await text.trigger("keydown", { key: "Enter" });
+    expect(box.emitted("save")).toHaveLength(1);
+
+    // 已经收尾：之后的 Enter / 失焦不会重复保存。
+    await text.setValue("第二次");
+    await text.trigger("keydown", { key: "Enter" });
+    await text.trigger("blur");
+    expect(box.emitted("save")).toHaveLength(1);
+
+    (box.vm as unknown as { rearm: () => void }).rearm();
+    await text.trigger("keydown", { key: "Enter" });
+    expect(box.emitted("save")?.[1]).toEqual(["第二次"]);
   });
 });
