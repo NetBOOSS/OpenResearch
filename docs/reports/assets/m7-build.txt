@@ -1,0 +1,23 @@
+tauri build exit=0 elapsed=120s
+app bundle step seen: 1   dmg bundle step seen: 1
+compile errors: 0
+      Finished `release` profile [optimized] target(s) in 1m 26s
+         Built application at: /Users/netboss/project/paper_reader/src-tauri/target/release/paper_reader
+no leftover mounted image
+no leftover rw.* files
+--- product ---
+app: /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app
+binary mtime: 2026-12-25 18:24:53   size: 14398816 bytes
+arch: arm64
+version: 0.1.0 / bundle id: com.paperreader.app
+sha256 (binary): d1b00160c125d543cdd75256cf0e0b84b39048f80ebb88682236553280583502
+sha256 (whole .app: every file's sha256, sorted, hashed again): fb0ddd4e429160fb30e2641b8f62f9418b66fba2ac2334ec1e7849e25c17a29b
+unwind symbols: 13 undefined references to _Unwind_*
+panic setting in [profile.release] (non-comment lines mentioning panic): 0   (0 = 没有设，只用 catch_unwind 降级)
+signature: CodeDirectory v=20400 size=111752 flags=0x20002(adhoc,linker-signed) hashes=3489+0 location=embedded Signature=adhoc TeamIdentifier=not set 
+dmg: /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg   mtime: 2026-12-25 18:25:24   size: 7702911 bytes   sha256: 34a02c7e56d5b40e02205ecc85f6fbe18a21b85f6e81534a9f9f44777c873eb1
+--- launch test (fake HOME) ---
+alive after 7s=yes after 10s=yes   log lines=0
+fake db: 81920 bytes; papers=0; migrations=3; providers=0
+owner real db: size+mtime unchanged
+build script exit=0

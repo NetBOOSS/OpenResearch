@@ -1,0 +1,96 @@
+[
+  {
+    "what": "终验（段落查找改写之后的代码上重跑）",
+    "tag": "f4",
+    "steps": [
+      {
+        "name": "没点工具栏时点页面：不出输入框，也没建备注",
+        "at": "2026-12-25T09:30:38.580Z",
+        "noDraft": true,
+        "notPlacing": true,
+        "noNotes": true,
+        "result": "pass"
+      },
+      {
+        "name": "点工具栏「备注」：进入放置模式（十字光标、页面接住点击），侧栏打开并提示",
+        "at": "2026-12-25T09:30:38.598Z",
+        "placing": true,
+        "crosshair": true,
+        "clickable": true,
+        "panelOpen": true,
+        "hasHint": true,
+        "label": true,
+        "result": "pass"
+      },
+      {
+        "name": "页面上点一下：那个位置出现输入框并聚焦；还没存库；放置模式已退出",
+        "at": "2026-12-25T09:30:39.242Z",
+        "draftOpen": true,
+        "focused": true,
+        "nearClick": true,
+        "notSavedYet": true,
+        "placingOff": true,
+        "result": "pass"
+      },
+      {
+        "name": "写完点别处：保存并收起，页面上是显示态的框，侧栏多出这一条",
+        "at": "2026-12-25T09:30:39.874Z",
+        "draftClosed": true,
+        "oneNote": true,
+        "content": true,
+        "onPage2": true,
+        "position": true,
+        "inSidebar": true,
+        "noError": true,
+        "result": "pass"
+      },
+      {
+        "name": "第二条：写完按 Esc 也保存",
+        "at": "2026-12-25T09:30:41.136Z",
+        "twoNotes": true,
+        "content": true,
+        "onPage3": true,
+        "result": "pass"
+      },
+      {
+        "name": "什么都没写就收起：不建空备注",
+        "at": "2026-12-25T09:30:42.188Z",
+        "draftClosed": true,
+        "stillTwo": true,
+        "result": "pass"
+      },
+      {
+        "name": "已有备注点开可编辑：带着原内容，改完 Enter 写回",
+        "at": "2026-12-25T09:30:42.832Z",
+        "prefilled": true,
+        "updated": true,
+        "result": "pass"
+      },
+      {
+        "name": "放置中按 Esc：退出放置，侧栏还开着",
+        "at": "2026-12-25T09:30:43.059Z",
+        "placingOff": true,
+        "panelOpen": true,
+        "label": true,
+        "result": "pass"
+      },
+      {
+        "name": "侧栏标题栏的 ×：收起侧栏",
+        "at": "2026-12-25T09:30:43.077Z",
+        "panelClosed": true,
+        "result": "pass"
+      },
+      {
+        "name": "收尾：删掉测试备注",
+        "at": "2026-12-25T09:30:43.086Z",
+        "notesLeft": 0
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:30:43.086Z",
+        "total": 9,
+        "failed": []
+      }
+    ]
+  }
+]

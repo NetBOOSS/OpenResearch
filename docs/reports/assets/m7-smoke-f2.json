@@ -1,0 +1,228 @@
+[
+  {
+    "what": "修复前：输入框出现后焦点还在「+」上，Esc、打字、点外面都不管用，取消的草稿还在",
+    "tag": "f2repro",
+    "steps": [
+      {
+        "name": "点「+」：输入框出现",
+        "at": "2026-12-25T03:31:53.184Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": false,
+        "activeElement": "BUTTON[create-root-collection]"
+      },
+      {
+        "name": "直接按 Esc",
+        "at": "2026-12-25T03:31:53.184Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": false,
+        "activeElement": "BUTTON[create-root-collection]"
+      },
+      {
+        "name": "直接敲 abc",
+        "at": "2026-12-25T03:31:53.185Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": false,
+        "activeElement": "BUTTON[create-root-collection]"
+      },
+      {
+        "name": "点击列表空白处（输入框外面）",
+        "at": "2026-12-25T03:31:53.187Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": false,
+        "activeElement": "BODY"
+      },
+      {
+        "name": "再点一次「+」",
+        "at": "2026-12-25T03:31:53.202Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": false,
+        "activeElement": "BUTTON[create-root-collection]"
+      },
+      {
+        "name": "点进输入框",
+        "at": "2026-12-25T03:31:53.217Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]"
+      },
+      {
+        "name": "焦点在输入框里时点击外面",
+        "at": "2026-12-25T03:31:53.218Z",
+        "inputOpen": false,
+        "inputValue": null,
+        "inputHasFocus": false,
+        "activeElement": "BODY"
+      },
+      {
+        "name": "输入「草稿」后 Esc 取消",
+        "at": "2026-12-25T03:31:53.249Z",
+        "inputOpen": false,
+        "inputValue": null,
+        "inputHasFocus": false,
+        "activeElement": "BODY"
+      },
+      {
+        "name": "再次点「+」：上一次取消的草稿还在吗",
+        "at": "2026-12-25T03:31:53.272Z",
+        "inputOpen": true,
+        "inputValue": "草稿",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]"
+      },
+      {
+        "name": "此时库里的目录",
+        "at": "2026-12-25T03:31:53.274Z",
+        "collections": [
+          "M7-F1"
+        ]
+      }
+    ]
+  },
+  {
+    "what": "修复后：终验（段落查找改写之后的代码上重跑）",
+    "tag": "f2",
+    "steps": [
+      {
+        "name": "点「+」：输入框出现并直接拿到焦点",
+        "at": "2026-12-25T09:30:15.047Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]",
+        "expected": {
+          "inputOpen": true,
+          "inputHasFocus": true,
+          "inputValue": ""
+        },
+        "result": "pass"
+      },
+      {
+        "name": "不用点进去直接打字",
+        "at": "2026-12-25T09:30:15.050Z",
+        "inputOpen": true,
+        "inputValue": "abc",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]",
+        "expected": {
+          "inputValue": "abc",
+          "inputHasFocus": true
+        },
+        "result": "pass"
+      },
+      {
+        "name": "Esc：输入框关掉",
+        "at": "2026-12-25T09:30:15.052Z",
+        "inputOpen": false,
+        "inputValue": null,
+        "inputHasFocus": false,
+        "activeElement": "BODY",
+        "expected": {
+          "inputOpen": false
+        },
+        "result": "pass"
+      },
+      {
+        "name": "敲了名字后点外面：输入框关掉",
+        "at": "2026-12-25T09:30:15.073Z",
+        "inputOpen": false,
+        "inputValue": null,
+        "inputHasFocus": false,
+        "activeElement": "BODY",
+        "expected": {
+          "inputOpen": false
+        },
+        "result": "pass"
+      },
+      {
+        "name": "点 ×：输入框关掉",
+        "at": "2026-12-25T09:30:15.099Z",
+        "inputOpen": false,
+        "inputValue": null,
+        "inputHasFocus": false,
+        "activeElement": "BODY",
+        "expected": {
+          "inputOpen": false
+        },
+        "result": "pass"
+      },
+      {
+        "name": "再点「+」：输入框是空的（不带旧草稿）",
+        "at": "2026-12-25T09:30:15.114Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]",
+        "expected": {
+          "inputValue": "",
+          "inputHasFocus": true
+        },
+        "result": "pass"
+      },
+      {
+        "name": "输入法组字中的回车 / Esc（含 WebKit 的 keyCode 229）：输入框还在",
+        "at": "2026-12-25T09:30:15.129Z",
+        "inputOpen": true,
+        "inputValue": "",
+        "inputHasFocus": true,
+        "activeElement": "INPUT[root-collection-input]",
+        "expected": {
+          "inputOpen": true
+        },
+        "result": "pass"
+      },
+      {
+        "name": "回车仍然建目录；Esc / 点外面 / × 三次取消都没建",
+        "at": "2026-12-25T09:30:15.151Z",
+        "before": [
+          "机器学习",
+          "GAN",
+          "Transformer"
+        ],
+        "after": [
+          "F2 回车建的",
+          "机器学习",
+          "GAN",
+          "Transformer"
+        ],
+        "added": [
+          "F2 回车建的"
+        ],
+        "result": "pass"
+      },
+      {
+        "name": "子目录：点节点上的 +，输入框出现并拿到焦点",
+        "at": "2026-12-25T09:30:15.190Z",
+        "inputOpen": true,
+        "inputHasFocus": true
+      },
+      {
+        "name": "子目录：Esc 取消后输入框消失",
+        "at": "2026-12-25T09:30:15.196Z",
+        "inputOpen": false,
+        "result": "pass"
+      },
+      {
+        "name": "收尾：删掉测试目录，目录树恢复原样",
+        "at": "2026-12-25T09:30:15.280Z",
+        "restored": true,
+        "collections": [
+          "机器学习",
+          "GAN",
+          "Transformer"
+        ]
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:30:15.281Z",
+        "total": 9,
+        "failed": []
+      }
+    ]
+  }
+]

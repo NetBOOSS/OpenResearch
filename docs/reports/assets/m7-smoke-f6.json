@@ -1,0 +1,2410 @@
+[
+  {
+    "what": "终验（段落查找改写之后的代码上重跑），单栏论文（GAN，190 段）：分栏、两个方向的联动、缩放往返、轻碰、只看译文",
+    "tag": "f6",
+    "steps": [
+      {
+        "name": "点「对照翻译」：PDF 在左、译文面板在右，两边都看得见",
+        "at": "2026-12-25T09:47:50.010Z",
+        "panelShown": true,
+        "pdfShown": true,
+        "label": true,
+        "pdfNarrower": true,
+        "proportion": true,
+        "result": "pass"
+      },
+      {
+        "name": "分栏时的宽度",
+        "at": "2026-12-25T09:47:50.010Z",
+        "before": 840,
+        "split": {
+          "pdfWidth": 470,
+          "panelWidth": 370,
+          "bodyWidth": 840
+        }
+      },
+      {
+        "name": "点「翻译全文」：逐段译出直到全部译完",
+        "at": "2026-12-25T09:48:02.515Z",
+        "progressText": "已译 190 / 190 段",
+        "seconds": 12,
+        "upstreamRequests": 190,
+        "firstTranslation": "【演示译文 3926】Generative Adversarial Nets 的中文译文。\n",
+        "lastTranslation": "【演示译文 4115】[31] Younes, L. (1999). On the converge"
+      },
+      {
+        "name": "译文面板里逐段列出，段数与后端缓存一致，全部译完",
+        "at": "2026-12-25T09:48:02.521Z",
+        "rowsMatch": true,
+        "someSegments": true,
+        "allDone": true,
+        "result": "pass"
+      },
+      {
+        "name": "「原文」开关：打开时每段上方显示原文，关掉就只剩译文",
+        "at": "2026-12-25T09:48:02.562Z",
+        "on": true,
+        "off": true,
+        "result": "pass"
+      },
+      {
+        "name": "滚动 PDF 到第 6 页：译文面板对齐到第 6 页上的那一段（高亮、贴着面板顶端）",
+        "at": "2026-12-25T09:48:08.777Z",
+        "readingPage6": true,
+        "indicator6": true,
+        "activeOnPage6": true,
+        "aligned": true,
+        "result": "pass"
+      },
+      {
+        "name": "PDF → 译文",
+        "at": "2026-12-25T09:48:08.777Z",
+        "activeSegment": 77,
+        "source": "Table 1: Parzen window-based log-likelihood estimates. The reported nu",
+        "activeOffset": 12,
+        "indicator": "6 / 9"
+      },
+      {
+        "name": "点译文里第 8 页的那一段：PDF 翻到第 8 页，这一段的原文就在滚动区顶上",
+        "at": "2026-12-25T09:48:10.024Z",
+        "page8": true,
+        "indicator8": true,
+        "sameSegment": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "点某一段 → PDF",
+        "at": "2026-12-25T09:48:10.024Z",
+        "segment": 154,
+        "source": "3. One can approximately model all conditionals p(xS | x6 S ) where S ",
+        "firstLineTop": 25,
+        "indicator": "8 / 9",
+        "scrollTop": 4097
+      },
+      {
+        "name": "在译文面板里滚到第 5 页的那一段：PDF 跟着滚到第 5 页的同一段",
+        "at": "2026-12-25T09:48:11.033Z",
+        "page5": true,
+        "indicator5": true,
+        "sameSegment": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "译文面板滚动 → PDF",
+        "at": "2026-12-25T09:48:11.033Z",
+        "segment": 53,
+        "source": "Theorem 1. The global minimum of the virtual training criterion C(G) i",
+        "firstLineTop": 25,
+        "indicator": "5 / 9"
+      },
+      {
+        "name": "窗口从 1440 缩到 1280：PDF 还读在这一段，译文面板里还是它",
+        "at": "2026-12-25T09:48:12.557Z",
+        "sameSegment": true,
+        "atTop": true,
+        "indicator": true,
+        "result": "pass"
+      },
+      {
+        "name": "缩窄之后",
+        "at": "2026-12-25T09:48:12.557Z",
+        "firstLineTop": 20,
+        "layout": {
+          "panelShown": true,
+          "pdfShown": true,
+          "pdfWidth": 380,
+          "panelWidth": 300,
+          "bodyWidth": 680,
+          "readingPage": 5,
+          "indicator": "5 / 9",
+          "activeSegment": 53,
+          "activeOffset": 12,
+          "toolbarLabel": "收起译文",
+          "scrollTop": 1892
+        }
+      },
+      {
+        "name": "窗口复原：PDF 回到原来的位置（上下不差 4px），还是这一段",
+        "at": "2026-12-25T09:48:14.079Z",
+        "sameSegment": true,
+        "atTop": true,
+        "indicator": true,
+        "samePlace": true,
+        "result": "pass"
+      },
+      {
+        "name": "复原之后",
+        "at": "2026-12-25T09:48:14.079Z",
+        "firstLineTop": 25,
+        "layout": {
+          "panelShown": true,
+          "pdfShown": true,
+          "pdfWidth": 470,
+          "panelWidth": 370,
+          "bodyWidth": 840,
+          "readingPage": 5,
+          "indicator": "5 / 9",
+          "activeSegment": 53,
+          "activeOffset": 12,
+          "toolbarLabel": "收起译文",
+          "scrollTop": 2363
+        },
+        "before": 2363
+      },
+      {
+        "name": "把 PDF 轻轻碰一下（滚 2px）：参考线后面几段的起点也在它上面，面板不跳走",
+        "at": "2026-12-25T09:48:14.785Z",
+        "sameSegment": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "轻碰之后",
+        "at": "2026-12-25T09:48:14.785Z",
+        "firstLineTop": 23,
+        "scrollTop": 2365
+      },
+      {
+        "name": "「只看译文」：PDF 藏起来、译文占满，读的那一段还在顶端；切回来后 PDF 还停在刚才那一段",
+        "at": "2026-12-25T09:48:16.163Z",
+        "pdfHidden": true,
+        "panelFull": true,
+        "samePlace": true,
+        "pdfBack": true,
+        "stayed": true,
+        "result": "pass"
+      },
+      {
+        "name": "只看译文",
+        "at": "2026-12-25T09:48:16.163Z",
+        "only": {
+          "panelShown": true,
+          "pdfShown": false,
+          "pdfWidth": 0,
+          "panelWidth": 840,
+          "bodyWidth": 840,
+          "readingPage": null,
+          "indicator": "5 / 9",
+          "activeSegment": 53,
+          "activeOffset": 12,
+          "toolbarLabel": "收起译文",
+          "scrollTop": 0
+        },
+        "back": {
+          "panelShown": true,
+          "pdfShown": true,
+          "pdfWidth": 470,
+          "panelWidth": 370,
+          "bodyWidth": 840,
+          "readingPage": 5,
+          "indicator": "5 / 9",
+          "activeSegment": 53,
+          "activeOffset": 12,
+          "toolbarLabel": "收起译文",
+          "scrollTop": 2363
+        }
+      },
+      {
+        "name": "面板上的 × 收起：PDF 占回整个阅读区",
+        "at": "2026-12-25T09:48:16.617Z",
+        "panelGone": true,
+        "pdfFull": true,
+        "label": true,
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:48:16.617Z",
+        "total": 11,
+        "failed": []
+      }
+    ]
+  },
+  {
+    "what": "终验，双栏论文（BERT，378 段）：只滚 PDF 时的左栏优先；点了右栏一段之后跟着右栏走",
+    "tag": "f6col",
+    "steps": [
+      {
+        "name": "打开分栏（双栏论文，已全部译完）",
+        "at": "2026-12-25T09:48:28.000Z",
+        "segments": 378
+      },
+      {
+        "name": "挑页：各页右半边有文字的采样点数（共 7 个）",
+        "at": "2026-12-25T09:48:53.790Z",
+        "rightTextCount": {
+          "2": 6,
+          "3": 6,
+          "4": 7,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 7
+        },
+        "chosen": 4
+      },
+      {
+        "name": "A. 只滚 PDF（左栏优先）：第 4 页 7 个采样点",
+        "at": "2026-12-25T09:49:03.832Z",
+        "samples": 7,
+        "comparable": 7,
+        "matched": 6,
+        "withRightText": 7,
+        "rightMatched": 0,
+        "rightTextActiveOnRight": 0,
+        "rows": [
+          {
+            "ratio": 0.125,
+            "active": 54,
+            "activeSide": "left",
+            "activeStartRatio": 0.078,
+            "lineLeft": "representation is able to unambiguously ",
+            "lineRight": "tokens at random, and then predict those",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.25,
+            "active": 54,
+            "activeSide": "left",
+            "activeStartRatio": 0.078,
+            "lineLeft": "We use WordPiece embeddings (Wu et al.,",
+            "lineRight": "kens in each sequence at random. In cont",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.375,
+            "active": 54,
+            "activeSide": "left",
+            "activeStartRatio": 0.078,
+            "lineLeft": "two ways. First, we separate them with a",
+            "lineRight": "pear during fine-tuning. To mitigate thi",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.5,
+            "active": 55,
+            "activeSide": "left",
+            "activeStartRatio": 0.497,
+            "lineLeft": "as For a given token, its input represen",
+            "lineRight": "the unchanged T i will be used to predic",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": false
+          },
+          {
+            "ratio": 0.625,
+            "active": 57,
+            "activeSide": "left",
+            "activeStartRatio": 0.596,
+            "lineLeft": "(2018), we do not use traditional left-t",
+            "lineRight": "ence (NLI) are based on understanding th",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.75,
+            "active": 58,
+            "activeSide": "left",
+            "activeStartRatio": 0.704,
+            "lineLeft": "strictly more powerful than either a lef",
+            "lineRight": "training example, 50% of the time B is t",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.875,
+            "active": 59,
+            "activeSide": "left",
+            "activeStartRatio": 0.874,
+            "lineLeft": "former is often referred to as a “Transf",
+            "lineRight": "5 The final model achieves 97%-98% accur",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": true,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": true
+          }
+        ]
+      },
+      {
+        "name": "只滚 PDF：参考线处的文字落在高亮段的原文里（容许 1 个点对不上）",
+        "at": "2026-12-25T09:49:03.832Z",
+        "enoughSamples": true,
+        "matched": true,
+        "result": "pass"
+      },
+      {
+        "name": "点右栏的某一段：PDF 滚到它，面板高亮它",
+        "at": "2026-12-25T09:49:07.217Z",
+        "sameSegment": true,
+        "result": "pass"
+      },
+      {
+        "name": "B. 点的那一段",
+        "at": "2026-12-25T09:49:07.217Z",
+        "segment": 61,
+        "source": "Although this allows us to obtain a bidirectional pre-trained model, a",
+        "page": 4
+      },
+      {
+        "name": "B. 点了右栏的一段之后再往下滚：5 个采样点",
+        "at": "2026-12-25T09:49:11.751Z",
+        "samples": 5,
+        "comparable": 5,
+        "matched": 4,
+        "withRightText": 5,
+        "rightMatched": 4,
+        "rightTextActiveOnRight": 5,
+        "rows": [
+          {
+            "ratio": 0.375,
+            "active": 61,
+            "activeSide": "right",
+            "activeStartRatio": 0.303,
+            "lineLeft": "two ways. First, we separate them with a",
+            "lineRight": "pear during fine-tuning. To mitigate thi",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": true,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.5,
+            "active": 61,
+            "activeSide": "right",
+            "activeStartRatio": 0.303,
+            "lineLeft": "as For a given token, its input represen",
+            "lineRight": "the unchanged T i will be used to predic",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": false,
+            "comparable": true,
+            "matched": false
+          },
+          {
+            "ratio": 0.625,
+            "active": 62,
+            "activeSide": "right",
+            "activeStartRatio": 0.56,
+            "lineLeft": "(2018), we do not use traditional left-t",
+            "lineRight": "ence (NLI) are based on understanding th",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": true,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.75,
+            "active": 62,
+            "activeSide": "right",
+            "activeStartRatio": 0.56,
+            "lineLeft": "strictly more powerful than either a lef",
+            "lineRight": "training example, 50% of the time B is t",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": true,
+            "comparable": true,
+            "matched": true
+          },
+          {
+            "ratio": 0.875,
+            "active": 63,
+            "activeSide": "right",
+            "activeStartRatio": 0.872,
+            "lineLeft": "former is often referred to as a “Transf",
+            "lineRight": "5 The final model achieves 97%-98% accur",
+            "leftText": true,
+            "rightText": true,
+            "leftMatched": false,
+            "rightMatched": true,
+            "comparable": true,
+            "matched": true
+          }
+        ]
+      },
+      {
+        "name": "点了右栏的一段之后：线上是右栏文字的那些点，高亮段的原文都对得上（容许 1 个点）",
+        "at": "2026-12-25T09:49:11.751Z",
+        "enoughSamples": true,
+        "rightMatched": true,
+        "result": "pass"
+      },
+      {
+        "name": "点了右栏的一段之后：高亮的一直是右栏里的段落，不窜回同一高度的左栏",
+        "at": "2026-12-25T09:49:11.751Z",
+        "onRight": true,
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:49:11.751Z",
+        "total": 4,
+        "failed": []
+      }
+    ]
+  },
+  {
+    "what": "图表页（ResNet 第 4 页，整页是图 3）：参考线从页首走到页底再走回来，高亮跟着线上经过的标注走，不卡在一条上；点面板里的一条标注，PDF 翻到它那里",
+    "tag": "f6fig4",
+    "steps": [
+      {
+        "name": "这一页的第一段",
+        "at": "2026-12-25T09:45:29.371Z",
+        "active": 57,
+        "source": "7x7 conv, 64, /2",
+        "fromPageTop": 111
+      },
+      {
+        "name": "A. 参考线从第 4 页顶端挪到底",
+        "at": "2026-12-25T09:45:50.729Z",
+        "samples": 47,
+        "onThisPage": 47,
+        "pageTopBand": 8,
+        "noParagraphText": 3,
+        "judged": 36,
+        "matched": 33,
+        "misses": [
+          "0.76: [34-layer residual] vs \"avg pool fc 1000 fc 4096 fc 4096 output size: 1 avg pool fc 1000 We evaluate bot\"",
+          "0.78: [34-layer residual] vs \"fc 1000 fc 4096 fc 1000 fc 1000 Plain Networks. We first evaluate 18-layer and 3\"",
+          "0.84: [Right: a residual network with 34 parame] vs \"dle : a plain network with 34 parameter layers (3.6 billion FLOPs). The results \""
+        ],
+        "shortestMatchedChunks": [
+          5,
+          7,
+          9,
+          9,
+          9
+        ],
+        "changes": 34,
+        "distinct": 35,
+        "moves": [
+          {
+            "ratio": 0.04,
+            "active": 57,
+            "source": "7x7 conv, 64, /2"
+          },
+          {
+            "ratio": 0.22,
+            "active": 58,
+            "source": "pool, /2"
+          },
+          {
+            "ratio": 0.24,
+            "active": 59,
+            "source": "3x3 conv, 64"
+          },
+          {
+            "ratio": 0.26,
+            "active": 61,
+            "source": "3x3 conv, 64"
+          },
+          {
+            "ratio": 0.28,
+            "active": 62,
+            "source": "3x3 conv, 64"
+          },
+          {
+            "ratio": 0.3,
+            "active": 63,
+            "source": "3x3 conv, 64"
+          },
+          {
+            "ratio": 0.32,
+            "active": 64,
+            "source": "3x3 conv, 64"
+          },
+          {
+            "ratio": 0.34,
+            "active": 66,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.36,
+            "active": 67,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.38,
+            "active": 68,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.4,
+            "active": 69,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.42,
+            "active": 71,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.44,
+            "active": 72,
+            "source": "3x3 conv, 128"
+          },
+          {
+            "ratio": 0.46,
+            "active": 73,
+            "source": "3x3 conv, 256, /2"
+          },
+          {
+            "ratio": 0.48,
+            "active": 74,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.5,
+            "active": 76,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.52,
+            "active": 77,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.54,
+            "active": 78,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.56,
+            "active": 79,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.58,
+            "active": 81,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.6,
+            "active": 82,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.62,
+            "active": 83,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.64,
+            "active": 84,
+            "source": "3x3 conv, 256"
+          },
+          {
+            "ratio": 0.66,
+            "active": 86,
+            "source": "3x3 conv, 512"
+          },
+          {
+            "ratio": 0.68,
+            "active": 87,
+            "source": "3x3 conv, 512"
+          },
+          {
+            "ratio": 0.7,
+            "active": 88,
+            "source": "3x3 conv, 512"
+          },
+          {
+            "ratio": 0.72,
+            "active": 89,
+            "source": "3x3 conv, 512"
+          },
+          {
+            "ratio": 0.74,
+            "active": 91,
+            "source": "avg pool"
+          },
+          {
+            "ratio": 0.76,
+            "active": 159,
+            "source": "34-layer residual"
+          },
+          {
+            "ratio": 0.8,
+            "active": 160,
+            "source": "Figure 3. Example network architectures "
+          },
+          {
+            "ratio": 0.82,
+            "active": 161,
+            "source": "VGG-19 model [41] (19.6 billion FLOPs) a"
+          },
+          {
+            "ratio": 0.84,
+            "active": 163,
+            "source": "Right: a residual network with 34 parame"
+          },
+          {
+            "ratio": 0.86,
+            "active": 164,
+            "source": "FLOPs). The dotted shortcuts increase di"
+          },
+          {
+            "ratio": 0.88,
+            "active": 165,
+            "source": "more details and other variants."
+          },
+          {
+            "ratio": 0.9,
+            "active": 174,
+            "source": "The results in Table 2 show that the dee"
+          }
+        ]
+      },
+      {
+        "name": "PDF 从第 4 页顶滚到底：译文面板跟着走，高亮的一段就是参考线上那几条之一，不会卡在一条上不动",
+        "at": "2026-12-25T09:45:50.729Z",
+        "enoughSamples": true,
+        "follows": true,
+        "staysOnPage": true,
+        "notStuck": true,
+        "result": "pass"
+      },
+      {
+        "name": "B. 参考线从第 4 页底端挪回顶",
+        "at": "2026-12-25T09:46:12.086Z",
+        "samples": 47,
+        "onThisPage": 47,
+        "pageTopBand": 8,
+        "noParagraphText": 3,
+        "judged": 36,
+        "matched": 34,
+        "misses": [
+          "0.62: [4. Experiments] vs \"3x3 conv, 256 3x3 conv, 256 3x3 conv, 256 3x3 conv, 256\"",
+          "0.32: [Our implementation for ImageNet follows ] vs \"3x3 conv, 64 3x3 conv, 64 3.4. Implementation\""
+        ],
+        "shortestMatchedChunks": [
+          12,
+          16,
+          24,
+          35,
+          42
+        ],
+        "changes": 9,
+        "distinct": 10,
+        "moves": [
+          {
+            "ratio": 0.96,
+            "active": 174,
+            "source": "The results in Table 2 show that the dee"
+          },
+          {
+            "ratio": 0.82,
+            "active": 173,
+            "source": "Plain Networks. We first evaluate 18-lay"
+          },
+          {
+            "ratio": 0.76,
+            "active": 172,
+            "source": "We evaluate our method on the ImageNet 2"
+          },
+          {
+            "ratio": 0.66,
+            "active": 171,
+            "source": "4.1. ImageNet Classification"
+          },
+          {
+            "ratio": 0.64,
+            "active": 170,
+            "source": "4. Experiments"
+          },
+          {
+            "ratio": 0.6,
+            "active": 169,
+            "source": "In testing, for comparison studies we ad"
+          },
+          {
+            "ratio": 0.52,
+            "active": 168,
+            "source": "Our implementation for ImageNet follows "
+          },
+          {
+            "ratio": 0.3,
+            "active": 167,
+            "source": "3.4. Implementation"
+          },
+          {
+            "ratio": 0.28,
+            "active": 166,
+            "source": "Residual Network. Based on the above pla"
+          },
+          {
+            "ratio": 0.08,
+            "active": 57,
+            "source": "7x7 conv, 64, /2"
+          }
+        ]
+      },
+      {
+        "name": "PDF 从第 4 页底滚回顶：一样跟得上",
+        "at": "2026-12-25T09:46:12.086Z",
+        "enoughSamples": true,
+        "follows": true,
+        "staysOnPage": true,
+        "notStuck": true,
+        "result": "pass"
+      },
+      {
+        "name": "点译文里图上的一条标注（「output size: 56」）：PDF 翻到它那里，这条标注就在滚动区顶上",
+        "at": "2026-12-25T09:46:13.437Z",
+        "onPage4": true,
+        "sameRow": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "点一条标注 → PDF",
+        "at": "2026-12-25T09:46:13.437Z",
+        "segment": 117,
+        "fromScrollerTop": 22,
+        "active": 117,
+        "readingPage": 4
+      },
+      {
+        "name": "全程页面没有报错",
+        "at": "2026-12-25T09:46:13.437Z",
+        "noErrors": true,
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:46:13.437Z",
+        "total": 4,
+        "failed": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "what": "图表页（ResNet 第 6 页，上半是图 5，下面是正文）",
+    "tag": "f6fig6",
+    "steps": [
+      {
+        "name": "这一页的第一段",
+        "at": "2026-12-25T09:46:50.853Z",
+        "active": 202,
+        "source": "model top-1 err. top-5 err.",
+        "fromPageTop": 53
+      },
+      {
+        "name": "A. 参考线从第 6 页顶端挪到底",
+        "at": "2026-12-25T09:47:12.226Z",
+        "samples": 47,
+        "onThisPage": 47,
+        "pageTopBand": 3,
+        "noParagraphText": 3,
+        "judged": 41,
+        "matched": 38,
+        "misses": [
+          "0.34: [VGG [41] (ILSVRC’14) - 8.43† GoogLeNet [] vs \"method top-1 err. top-5 err. † free (the same as Table 2 and Fig. 4 right); (B) \"",
+          "0.6: [PReLU-net [13] 4.94] vs \"VGG [41] (v5) 6.8 ing time that we can afford, we modify the building block 4\"",
+          "0.7: [Table 5. Error rates (%) of ensembles. T] vs \"input/output dimensions. Fig. 5 shows an example, where both designs have simila\""
+        ],
+        "shortestMatchedChunks": [
+          11,
+          14,
+          14,
+          15,
+          16
+        ],
+        "changes": 14,
+        "distinct": 15,
+        "moves": [
+          {
+            "ratio": 0.04,
+            "active": 202,
+            "source": "model top-1 err. top-5 err."
+          },
+          {
+            "ratio": 0.12,
+            "active": 203,
+            "source": "VGG-16 [41] 28.07 9.33 GoogLeNet [44] - "
+          },
+          {
+            "ratio": 0.18,
+            "active": 204,
+            "source": "ResNet-34 A 25.03 7.76 ResNet-34 B 24.52"
+          },
+          {
+            "ratio": 0.28,
+            "active": 205,
+            "source": "Table 3. Error rates (%, 10-crop testing"
+          },
+          {
+            "ratio": 0.34,
+            "active": 207,
+            "source": "VGG [41] (ILSVRC’14) - 8.43† GoogLeNet ["
+          },
+          {
+            "ratio": 0.54,
+            "active": 208,
+            "source": "method top-5 err. (test) VGG [41] (ILSVR"
+          },
+          {
+            "ratio": 0.58,
+            "active": 209,
+            "source": "GoogLeNet [44] (ILSVRC’14) 6.66"
+          },
+          {
+            "ratio": 0.6,
+            "active": 211,
+            "source": "PReLU-net [13] 4.94"
+          },
+          {
+            "ratio": 0.62,
+            "active": 212,
+            "source": "BN-inception [16] 4.82"
+          },
+          {
+            "ratio": 0.64,
+            "active": 213,
+            "source": "ResNet (ILSVRC’15) 3.57"
+          },
+          {
+            "ratio": 0.66,
+            "active": 214,
+            "source": "Table 5. Error rates (%) of ensembles. T"
+          },
+          {
+            "ratio": 0.72,
+            "active": 215,
+            "source": "ResNet reduces the top-1 error by 3.5% ("
+          },
+          {
+            "ratio": 0.78,
+            "active": 216,
+            "source": "Last, we also note that the 18-layer pla"
+          },
+          {
+            "ratio": 0.9,
+            "active": 217,
+            "source": "Identity vs. Projection Shortcuts. We ha"
+          },
+          {
+            "ratio": 0.92,
+            "active": 228,
+            "source": "4 Deeper non-bottleneck ResNets (e.g., F"
+          }
+        ]
+      },
+      {
+        "name": "PDF 从第 6 页顶滚到底：译文面板跟着走，高亮的一段就是参考线上那几条之一，不会卡在一条上不动",
+        "at": "2026-12-25T09:47:12.226Z",
+        "enoughSamples": true,
+        "follows": true,
+        "staysOnPage": true,
+        "notStuck": true,
+        "result": "pass"
+      },
+      {
+        "name": "B. 参考线从第 6 页底端挪回顶",
+        "at": "2026-12-25T09:47:33.602Z",
+        "samples": 47,
+        "onThisPage": 47,
+        "pageTopBand": 3,
+        "noParagraphText": 3,
+        "judged": 41,
+        "matched": 40,
+        "misses": [
+          "0.84: [4 Deeper non-bottleneck ResNets (e.g., F] vs \"overly deep” (18 layers here), the current SGD solver is still able to find good\""
+        ],
+        "shortestMatchedChunks": [
+          4,
+          4,
+          4,
+          9,
+          19
+        ],
+        "changes": 9,
+        "distinct": 10,
+        "moves": [
+          {
+            "ratio": 0.96,
+            "active": 228,
+            "source": "4 Deeper non-bottleneck ResNets (e.g., F"
+          },
+          {
+            "ratio": 0.82,
+            "active": 227,
+            "source": "50-layer ResNet: We replace each 2-layer"
+          },
+          {
+            "ratio": 0.8,
+            "active": 226,
+            "source": "The parameter-free identity shortcuts ar"
+          },
+          {
+            "ratio": 0.7,
+            "active": 225,
+            "source": "Deeper Bottleneck Architectures. Next we"
+          },
+          {
+            "ratio": 0.54,
+            "active": 224,
+            "source": "parameter-free, identity shortcuts help "
+          },
+          {
+            "ratio": 0.24,
+            "active": 223,
+            "source": "Figure 5. A deeper residual function F f"
+          },
+          {
+            "ratio": 0.18,
+            "active": 222,
+            "source": "relu"
+          },
+          {
+            "ratio": 0.16,
+            "active": 220,
+            "source": "relu"
+          },
+          {
+            "ratio": 0.12,
+            "active": 218,
+            "source": "1x1, 64 relu"
+          },
+          {
+            "ratio": 0.1,
+            "active": 202,
+            "source": "model top-1 err. top-5 err."
+          }
+        ]
+      },
+      {
+        "name": "PDF 从第 6 页底滚回顶：一样跟得上",
+        "at": "2026-12-25T09:47:33.602Z",
+        "enoughSamples": true,
+        "follows": true,
+        "staysOnPage": true,
+        "notStuck": true,
+        "result": "pass"
+      },
+      {
+        "name": "点译文里图上的一条标注（「output size: 56」）：PDF 翻到它那里，这条标注就在滚动区顶上",
+        "at": "2026-12-25T09:47:34.953Z",
+        "onPage4": true,
+        "sameRow": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "点一条标注 → PDF",
+        "at": "2026-12-25T09:47:34.953Z",
+        "segment": 117,
+        "fromScrollerTop": 22,
+        "active": 117,
+        "readingPage": 4
+      },
+      {
+        "name": "全程页面没有报错",
+        "at": "2026-12-25T09:47:34.953Z",
+        "noErrors": true,
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:47:34.953Z",
+        "total": 4,
+        "failed": [],
+        "errors": []
+      }
+    ]
+  },
+  {
+    "what": "量出来的缺陷一：面板对齐之后那一段的上沿落在 12.375px（判定线是 12px）",
+    "tag": "f6diag3",
+    "steps": [
+      {
+        "name": "点「对照翻译」：PDF 在左、译文面板在右，两边都看得见",
+        "at": "2026-12-25T06:19:22.485Z",
+        "panelShown": true,
+        "pdfShown": true,
+        "label": true,
+        "pdfNarrower": true,
+        "proportion": true,
+        "result": "pass"
+      },
+      {
+        "name": "分栏时的宽度",
+        "at": "2026-12-25T06:19:22.485Z",
+        "before": 840,
+        "split": {
+          "pdfWidth": 470,
+          "panelWidth": 370,
+          "bodyWidth": 840
+        }
+      },
+      {
+        "name": "译文面板里逐段列出，段数与后端缓存一致，全部译完",
+        "at": "2026-12-25T06:19:22.500Z",
+        "rowsMatch": true,
+        "someSegments": true,
+        "allDone": true,
+        "result": "pass"
+      },
+      {
+        "name": "「原文」开关：打开时每段上方显示原文，关掉就只剩译文",
+        "at": "2026-12-25T06:19:22.544Z",
+        "on": true,
+        "off": true,
+        "result": "pass"
+      },
+      {
+        "name": "滚动 PDF 到第 6 页：译文面板对齐到第 6 页上的那一段（高亮、贴着面板顶端）",
+        "at": "2026-12-25T06:19:28.811Z",
+        "readingPage6": true,
+        "indicator6": true,
+        "activeOnPage6": true,
+        "aligned": true,
+        "result": "pass"
+      },
+      {
+        "name": "PDF → 译文",
+        "at": "2026-12-25T06:19:28.811Z",
+        "activeSegment": 77,
+        "source": "Table 1: Parzen window-based log-likelihood estimates. The reported nu",
+        "activeOffset": 12,
+        "indicator": "6 / 9"
+      },
+      {
+        "name": "点译文里第 8 页的那一段：PDF 翻到第 8 页，这一段的原文就在滚动区顶上",
+        "at": "2026-12-25T06:19:30.058Z",
+        "page8": true,
+        "indicator8": true,
+        "sameSegment": true,
+        "atTop": true,
+        "result": "pass"
+      },
+      {
+        "name": "点某一段 → PDF",
+        "at": "2026-12-25T06:19:30.058Z",
+        "segment": 154,
+        "source": "3. One can approximately model all conditionals p(xS | x6 S ) where S ",
+        "firstLineTop": 25,
+        "indicator": "8 / 9",
+        "scrollTop": 4097
+      },
+      {
+        "name": "滚动前：面板里相邻几段的位置",
+        "at": "2026-12-25T06:19:30.064Z",
+        "label": "before",
+        "panelScrollTop": 10242,
+        "rows": {
+          "52": {
+            "top": -6228.5,
+            "bottom": -6165.625,
+            "height": 62.875
+          },
+          "53": {
+            "top": -6165.625,
+            "bottom": -6079.813,
+            "height": 85.813
+          },
+          "54": {
+            "top": -6079.813,
+            "bottom": -6016.938,
+            "height": 62.875
+          }
+        },
+        "ruleSays": 149,
+        "active": 154,
+        "rowStyle": {
+          "padding": "8px 4px",
+          "margin": "0px",
+          "lineHeight": "22.4px"
+        },
+        "listGap": "normal"
+      },
+      {
+        "name": "脚本对齐（目标：上沿 = 12px）之后",
+        "at": "2026-12-25T06:19:31.272Z",
+        "panel": {
+          "label": "script-aligned",
+          "panelScrollTop": 4064,
+          "rows": {
+            "52": {
+              "top": -50.5,
+              "bottom": 12.375,
+              "height": 62.875
+            },
+            "53": {
+              "top": 12.375,
+              "bottom": 98.188,
+              "height": 85.813
+            },
+            "54": {
+              "top": 98.188,
+              "bottom": 161.063,
+              "height": 62.875
+            }
+          },
+          "ruleSays": 52,
+          "active": 52,
+          "rowStyle": {
+            "padding": "8px 4px",
+            "margin": "0px",
+            "lineHeight": "22.4px"
+          },
+          "listGap": "normal"
+        },
+        "firstLineTop": 159,
+        "indicator": "4 / 9",
+        "readingPage": 5,
+        "scrollTop": 2229
+      },
+      {
+        "name": "再多滚 1px 之后",
+        "at": "2026-12-25T06:19:32.480Z",
+        "panel": {
+          "label": "one-more-pixel",
+          "panelScrollTop": 4065,
+          "rows": {
+            "52": {
+              "top": -51.5,
+              "bottom": 11.375,
+              "height": 62.875
+            },
+            "53": {
+              "top": 11.375,
+              "bottom": 97.188,
+              "height": 85.813
+            },
+            "54": {
+              "top": 97.188,
+              "bottom": 160.063,
+              "height": 62.875
+            }
+          },
+          "ruleSays": 53,
+          "active": 53,
+          "rowStyle": {
+            "padding": "8px 4px",
+            "margin": "0px",
+            "lineHeight": "22.4px"
+          },
+          "listGap": "normal"
+        },
+        "firstLineTop": 25,
+        "indicator": "5 / 9",
+        "readingPage": 5,
+        "scrollTop": 2363
+      },
+      {
+        "name": "应用自己对齐 9 次：高亮段离面板顶端（不取整）与规则会判成的段",
+        "at": "2026-12-25T06:19:44.366Z",
+        "own": [
+          {
+            "pdfPage": 1,
+            "active": 2,
+            "activeTop": 11.688,
+            "activeBottom": 97.5,
+            "ruleSays": 2,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 2,
+            "active": 15,
+            "activeTop": 11.5,
+            "activeBottom": 74.375,
+            "ruleSays": 15,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 3,
+            "active": 24,
+            "activeTop": 11.938,
+            "activeBottom": 97.75,
+            "ruleSays": 24,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 4,
+            "active": 34,
+            "activeTop": 12.313,
+            "activeBottom": 98.125,
+            "ruleSays": 33,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 5,
+            "active": 60,
+            "activeTop": 12.313,
+            "activeBottom": 98.125,
+            "ruleSays": 59,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 6,
+            "active": 77,
+            "activeTop": 11.688,
+            "activeBottom": 97.5,
+            "ruleSays": 77,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 7,
+            "active": 88,
+            "activeTop": 12,
+            "activeBottom": 74.875,
+            "ruleSays": 88,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 8,
+            "active": 157,
+            "activeTop": 11.688,
+            "activeBottom": 97.5,
+            "ruleSays": 157,
+            "atEnd": false
+          },
+          {
+            "pdfPage": 9,
+            "active": 172,
+            "activeTop": 12,
+            "activeBottom": 97.813,
+            "ruleSays": 172,
+            "atEnd": false
+          }
+        ]
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T06:19:44.366Z",
+        "total": 5,
+        "failed": []
+      }
+    ]
+  },
+  {
+    "what": "缺陷一修复后：PDF 带着面板对齐 9 页，规则判成的段和高亮段 9 次全一致（修复前第 4、5 页不一致）",
+    "tag": "f6diag3after",
+    "steps": [
+      {
+        "name": "修复后：PDF 带着面板对齐 9 页",
+        "at": "2026-12-25T06:24:40.291Z",
+        "own": [
+          {
+            "pdfPage": 1,
+            "active": 2,
+            "activeTop": 11.688,
+            "oldRule": 2,
+            "newRule": 2
+          },
+          {
+            "pdfPage": 2,
+            "active": 15,
+            "activeTop": 11.5,
+            "oldRule": 15,
+            "newRule": 15
+          },
+          {
+            "pdfPage": 3,
+            "active": 24,
+            "activeTop": 11.938,
+            "oldRule": 24,
+            "newRule": 24
+          },
+          {
+            "pdfPage": 4,
+            "active": 34,
+            "activeTop": 12.313,
+            "oldRule": 33,
+            "newRule": 34
+          },
+          {
+            "pdfPage": 5,
+            "active": 60,
+            "activeTop": 12.313,
+            "oldRule": 59,
+            "newRule": 60
+          },
+          {
+            "pdfPage": 6,
+            "active": 77,
+            "activeTop": 11.688,
+            "oldRule": 77,
+            "newRule": 77
+          },
+          {
+            "pdfPage": 7,
+            "active": 88,
+            "activeTop": 12,
+            "oldRule": 88,
+            "newRule": 88
+          },
+          {
+            "pdfPage": 8,
+            "active": 157,
+            "activeTop": 11.688,
+            "oldRule": 157,
+            "newRule": 157
+          },
+          {
+            "pdfPage": 9,
+            "active": 172,
+            "activeTop": 12,
+            "oldRule": 172,
+            "newRule": 172
+          }
+        ],
+        "oldRuleDisagreesOn": [
+          4,
+          5
+        ],
+        "newRuleDisagreesOn": []
+      }
+    ]
+  },
+  {
+    "what": "量出来的缺陷二 / 三：第 7 页采样（修复前）+ 缩放往返时高亮段 154 → 159 → 180",
+    "tag": "f6diag4",
+    "steps": [
+      {
+        "name": "双栏定位 + 缩放往返",
+        "at": "2026-12-25T06:49:29.343Z",
+        "column": [
+          {
+            "ratio": 0,
+            "active": 81,
+            "source": "Figure 3: Digits obtained by linearly interp",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.125,
+            "active": 81,
+            "source": "Figure 3: Digits obtained by linearly interp",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.25,
+            "active": 94,
+            "source": "partition function",
+            "textAtLineLeft": "Training",
+            "textAtLineRight": "and power of",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.375,
+            "active": 128,
+            "source": "Parzen density",
+            "textAtLineLeft": "Evaluating",
+            "textAtLineRight": "represented, may be",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.5,
+            "active": 147,
+            "source": "Table 2: Challenges in generative modeling: ",
+            "textAtLineLeft": "to deep generative modeling for each of the ",
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.625,
+            "active": 149,
+            "source": "This new framework comes with advantages and",
+            "textAtLineLeft": "Boltzmann machine must be kept up to date be",
+            "textAtLineRight": "data",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.75,
+            "active": 150,
+            "source": "The aforementioned advantages are primarily ",
+            "textAtLineLeft": "works is that they can represent very sharp,",
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.875,
+            "active": 153,
+            "source": "1. A conditional generative model p(x | c) c",
+            "textAtLineLeft": "1. A",
+            "textAtLineRight": "as input to both",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 1,
+            "active": 153,
+            "source": "1. A conditional generative model p(x | c) c",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          }
+        ],
+        "trace": [
+          {
+            "label": "点 154 之后",
+            "t": 0,
+            "pdfWidth": 470,
+            "scrollTop": 4097,
+            "indicator": "8 / 9",
+            "active": 154,
+            "activeOffset": 98
+          },
+          {
+            "label": "变窄 1280×800 之后",
+            "t": 1520,
+            "pdfWidth": 380,
+            "scrollTop": 3278,
+            "indicator": "8 / 9",
+            "active": 159,
+            "activeOffset": 12
+          },
+          {
+            "label": "复原 1440×900 之后",
+            "t": 3042,
+            "pdfWidth": 470,
+            "scrollTop": 3330,
+            "indicator": "7 / 9",
+            "active": 180,
+            "activeOffset": 12
+          }
+        ],
+        "events": [
+          {
+            "kind": "pdf",
+            "t": 12100,
+            "top": 4097
+          },
+          {
+            "kind": "mark",
+            "label": "narrow"
+          },
+          {
+            "kind": "pdf",
+            "t": 13322,
+            "top": 3278
+          },
+          {
+            "kind": "panel",
+            "t": 13322,
+            "top": 13390,
+            "active": 159
+          },
+          {
+            "kind": "panel",
+            "t": 13339,
+            "top": 13390,
+            "active": 159
+          },
+          {
+            "kind": "mark",
+            "label": "restore"
+          },
+          {
+            "kind": "panel",
+            "t": 14833,
+            "top": 12879,
+            "active": 159
+          },
+          {
+            "kind": "pdf",
+            "t": 14842,
+            "top": 3330
+          },
+          {
+            "kind": "panel",
+            "t": 14842,
+            "top": 12806,
+            "active": 180
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "缺陷二 / 三修复后：第 7 页采样 + 缩放往返（154 不变，复原后 scrollTop 回到 4097）",
+    "tag": "f6diag4after",
+    "steps": [
+      {
+        "name": "双栏定位 + 缩放往返",
+        "at": "2026-12-25T07:28:46.311Z",
+        "column": [
+          {
+            "ratio": 0,
+            "active": 81,
+            "source": "Figure 3: Digits obtained by linearly interp",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.125,
+            "active": 81,
+            "source": "Figure 3: Digits obtained by linearly interp",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.25,
+            "active": 94,
+            "source": "partition function",
+            "textAtLineLeft": "Training",
+            "textAtLineRight": "and power of",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.375,
+            "active": 118,
+            "source": "Evaluating p(x)",
+            "textAtLineLeft": "Evaluating",
+            "textAtLineRight": "represented, may be",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.5,
+            "active": 147,
+            "source": "Table 2: Challenges in generative modeling: ",
+            "textAtLineLeft": "to deep generative modeling for each of the ",
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.625,
+            "active": 149,
+            "source": "This new framework comes with advantages and",
+            "textAtLineLeft": "Boltzmann machine must be kept up to date be",
+            "textAtLineRight": "data",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.75,
+            "active": 149,
+            "source": "This new framework comes with advantages and",
+            "textAtLineLeft": "works is that they can represent very sharp,",
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 0.875,
+            "active": 153,
+            "source": "1. A conditional generative model p(x | c) c",
+            "textAtLineLeft": "1. A",
+            "textAtLineRight": "as input to both",
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          },
+          {
+            "ratio": 1,
+            "active": 153,
+            "source": "1. A conditional generative model p(x | c) c",
+            "textAtLineLeft": null,
+            "textAtLineRight": null,
+            "matchesLeft": "-",
+            "matchesRight": "-"
+          }
+        ],
+        "trace": [
+          {
+            "label": "点 154 之后",
+            "t": 1,
+            "pdfWidth": 470,
+            "scrollTop": 4097,
+            "indicator": "8 / 9",
+            "active": 154,
+            "activeOffset": 98
+          },
+          {
+            "label": "变窄 1280×800 之后",
+            "t": 1519,
+            "pdfWidth": 380,
+            "scrollTop": 3278,
+            "indicator": "8 / 9",
+            "active": 154,
+            "activeOffset": 121
+          },
+          {
+            "label": "复原 1440×900 之后",
+            "t": 3038,
+            "pdfWidth": 470,
+            "scrollTop": 4097,
+            "indicator": "8 / 9",
+            "active": 154,
+            "activeOffset": 98
+          }
+        ],
+        "events": [
+          {
+            "kind": "pdf",
+            "t": 12097,
+            "top": 4097
+          },
+          {
+            "kind": "mark",
+            "label": "narrow"
+          },
+          {
+            "kind": "pdf",
+            "t": 13318,
+            "top": 3278
+          },
+          {
+            "kind": "panel",
+            "t": 13318,
+            "top": 12760,
+            "active": 154
+          },
+          {
+            "kind": "mark",
+            "label": "restore"
+          },
+          {
+            "kind": "pdf",
+            "t": 14836,
+            "top": 4097
+          },
+          {
+            "kind": "panel",
+            "t": 14836,
+            "top": 10535,
+            "active": 154
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "定位审计（190 段全部精确定位、页码只增不减）+ 第 7 页采样（修复前：3/8 处高亮 128，文字其实在 118 段里）",
+    "tag": "f6diag5",
+    "steps": [
+      {
+        "name": "定位审计 + 双栏核对",
+        "at": "2026-12-25T06:53:19.014Z",
+        "audit": {
+          "pages": 9,
+          "segments": 190,
+          "how": {
+            "精确": 190,
+            "前缀": 0,
+            "没找到": 0
+          },
+          "missing": [],
+          "backwards": [],
+          "perPage": {
+            "1": [
+              0,
+              13
+            ],
+            "2": [
+              14,
+              21
+            ],
+            "3": [
+              22,
+              31
+            ],
+            "4": [
+              32,
+              52
+            ],
+            "5": [
+              53,
+              75
+            ],
+            "6": [
+              76,
+              80
+            ],
+            "7": [
+              81,
+              153
+            ],
+            "8": [
+              154,
+              174
+            ],
+            "9": [
+              175,
+              189
+            ]
+          },
+          "columnBreaks": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            18,
+            0,
+            0
+          ]
+        },
+        "sweep": [
+          {
+            "ratio": 0,
+            "active": 81,
+            "activeStarts": "Figure 3: Digits obtained by linearly in",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.125,
+            "active": 81,
+            "activeStarts": "Figure 3: Digits obtained by linearly in",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.25,
+            "active": 94,
+            "activeStarts": "partition function",
+            "lineLeft": "Training",
+            "lineRight": "and power of",
+            "leftInsideActive": false,
+            "rightInsideActive": false,
+            "segmentOfLeftText": 4,
+            "segmentOfRightText": 98
+          },
+          {
+            "ratio": 0.375,
+            "active": 128,
+            "activeStarts": "Parzen density",
+            "lineLeft": "Evaluating",
+            "lineRight": "represented, may be",
+            "leftInsideActive": false,
+            "rightInsideActive": false,
+            "segmentOfLeftText": 118,
+            "segmentOfRightText": 126
+          },
+          {
+            "ratio": 0.5,
+            "active": 147,
+            "activeStarts": "Table 2: Challenges in generative modeli",
+            "lineLeft": "to deep generative modeling for each of ",
+            "lineRight": null,
+            "leftInsideActive": true,
+            "rightInsideActive": null,
+            "segmentOfLeftText": 147,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.625,
+            "active": 149,
+            "activeStarts": "This new framework comes with advantages",
+            "lineLeft": "Boltzmann machine must be kept up to dat",
+            "lineRight": "), much as the negative chains of a",
+            "leftInsideActive": true,
+            "rightInsideActive": true,
+            "segmentOfLeftText": 149,
+            "segmentOfRightText": 149
+          },
+          {
+            "ratio": 0.75,
+            "active": 150,
+            "activeStarts": "The aforementioned advantages are primar",
+            "lineLeft": "works is that they can represent very sh",
+            "lineRight": null,
+            "leftInsideActive": true,
+            "rightInsideActive": null,
+            "segmentOfLeftText": 150,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.875,
+            "active": 153,
+            "activeStarts": "1. A conditional generative model p(x | ",
+            "lineLeft": "Learned approximate inference",
+            "lineRight": "as input to both",
+            "leftInsideActive": true,
+            "rightInsideActive": true,
+            "segmentOfLeftText": 153,
+            "segmentOfRightText": 153
+          },
+          {
+            "ratio": 0.985,
+            "active": 153,
+            "activeStarts": "1. A conditional generative model p(x | ",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "同一份脚本，修复后：3/8 处高亮 118",
+    "tag": "f6diag5after",
+    "steps": [
+      {
+        "name": "定位审计 + 双栏核对",
+        "at": "2026-12-25T07:32:18.248Z",
+        "audit": {
+          "pages": 9,
+          "segments": 190,
+          "how": {
+            "精确": 190,
+            "前缀": 0,
+            "没找到": 0
+          },
+          "missing": [],
+          "backwards": [],
+          "perPage": {
+            "1": [
+              0,
+              13
+            ],
+            "2": [
+              14,
+              21
+            ],
+            "3": [
+              22,
+              31
+            ],
+            "4": [
+              32,
+              52
+            ],
+            "5": [
+              53,
+              75
+            ],
+            "6": [
+              76,
+              80
+            ],
+            "7": [
+              81,
+              153
+            ],
+            "8": [
+              154,
+              174
+            ],
+            "9": [
+              175,
+              189
+            ]
+          },
+          "columnBreaks": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            18,
+            0,
+            0
+          ]
+        },
+        "sweep": [
+          {
+            "ratio": 0,
+            "active": 81,
+            "activeStarts": "Figure 3: Digits obtained by linearly in",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.125,
+            "active": 81,
+            "activeStarts": "Figure 3: Digits obtained by linearly in",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.25,
+            "active": 94,
+            "activeStarts": "partition function",
+            "lineLeft": "Training",
+            "lineRight": "and power of",
+            "leftInsideActive": false,
+            "rightInsideActive": false,
+            "segmentOfLeftText": 4,
+            "segmentOfRightText": 98
+          },
+          {
+            "ratio": 0.375,
+            "active": 118,
+            "activeStarts": "Evaluating p(x)",
+            "lineLeft": "Evaluating",
+            "lineRight": "represented, may be",
+            "leftInsideActive": true,
+            "rightInsideActive": false,
+            "segmentOfLeftText": 118,
+            "segmentOfRightText": 126
+          },
+          {
+            "ratio": 0.5,
+            "active": 147,
+            "activeStarts": "Table 2: Challenges in generative modeli",
+            "lineLeft": "to deep generative modeling for each of ",
+            "lineRight": null,
+            "leftInsideActive": true,
+            "rightInsideActive": null,
+            "segmentOfLeftText": 147,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.625,
+            "active": 149,
+            "activeStarts": "This new framework comes with advantages",
+            "lineLeft": "Boltzmann machine must be kept up to dat",
+            "lineRight": "), much as the negative chains of a",
+            "leftInsideActive": true,
+            "rightInsideActive": true,
+            "segmentOfLeftText": 149,
+            "segmentOfRightText": 149
+          },
+          {
+            "ratio": 0.75,
+            "active": 150,
+            "activeStarts": "The aforementioned advantages are primar",
+            "lineLeft": "works is that they can represent very sh",
+            "lineRight": null,
+            "leftInsideActive": true,
+            "rightInsideActive": null,
+            "segmentOfLeftText": 150,
+            "segmentOfRightText": null
+          },
+          {
+            "ratio": 0.875,
+            "active": 153,
+            "activeStarts": "1. A conditional generative model p(x | ",
+            "lineLeft": "Learned approximate inference",
+            "lineRight": "as input to both",
+            "leftInsideActive": true,
+            "rightInsideActive": true,
+            "segmentOfLeftText": 153,
+            "segmentOfRightText": 153
+          },
+          {
+            "ratio": 0.985,
+            "active": 153,
+            "activeStarts": "1. A conditional generative model p(x | ",
+            "lineLeft": null,
+            "lineRight": null,
+            "leftInsideActive": null,
+            "rightInsideActive": null,
+            "segmentOfLeftText": null,
+            "segmentOfRightText": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "量出来的缺陷二：给 scrollTop 的写入记调用栈（折行带来的滚动事件 → viewing → PDF 被带跑）",
+    "tag": "f6diag6",
+    "steps": [
+      {
+        "name": "scrollTop 写入记录",
+        "at": "2026-12-25T06:57:10.667Z",
+        "narrow": {
+          "scrollTop": 3278,
+          "height": 4190,
+          "client": 760
+        },
+        "restored": {
+          "scrollTop": 3330,
+          "height": 5234,
+          "client": 860,
+          "active": 180,
+          "pages": [
+            {
+              "n": "6",
+              "top": 2906,
+              "height": 566
+            },
+            {
+              "n": "7",
+              "top": 3484,
+              "height": 566
+            },
+            {
+              "n": "8",
+              "top": 4062,
+              "height": 566
+            },
+            {
+              "n": "9",
+              "top": 4640,
+              "height": 566
+            }
+          ]
+        },
+        "sets": [
+          {
+            "mark": "narrow"
+          },
+          {
+            "t": 2641,
+            "who": "reader-scroll",
+            "before": 3430,
+            "value": 3278,
+            "height": 4190,
+            "stack": "at restoreAnchor (/src/components/reader/PdfReader.vue:169:23) <- at /src/components/reader/PdfReader.vue:179:4"
+          },
+          {
+            "t": 2643,
+            "who": "translate-scroll",
+            "before": 10265,
+            "value": 12325,
+            "height": 16637,
+            "stack": "at scrollToSegment (/src/components/reader/TranslateView.vue:162:17) <- at /src/components/reader/TranslateView.vue:192:6"
+          },
+          {
+            "t": 2648,
+            "who": "translate-scroll",
+            "before": 12325,
+            "value": 13390,
+            "height": 16637,
+            "stack": "at Proxy.scrollToSegment (/src/components/reader/TranslateView.vue:162:17) <- at syncTranslationFromPdf (/src/components/reader/PdfReader.vue:283:30) <- at onReaderScroll (/src/components/reader/PdfReader.vue:663:5) <- at callWithErrorHandling (/node_modules/.vite/deps/vue.js?v=ddbc6fde:1995:17) <- at callWithAsyncErrorHandling (/node_modules/.vite/deps/vue.js?v=ddbc6fde:2002:15)"
+          },
+          {
+            "mark": "restore"
+          },
+          {
+            "t": 4158,
+            "who": "reader-scroll",
+            "before": 3278,
+            "value": 3809,
+            "height": 4190,
+            "stack": "at scrollPageTo (/src/components/reader/PdfReader.vue:296:23) <- at revealSegment (/src/components/reader/PdfReader.vue:317:4) <- at onTranslationViewing (/src/components/reader/PdfReader.vue:326:4) <- at callWithErrorHandling (/node_modules/.vite/deps/vue.js?v=ddbc6fde:1995:17) <- at callWithAsyncErrorHandling (/node_modules/.vite/deps/vue.js?v=ddbc6fde:2002:15)"
+          },
+          {
+            "t": 4163,
+            "who": "translate-scroll",
+            "before": 12879,
+            "value": 12806,
+            "height": 13701,
+            "stack": "at scrollToSegment (/src/components/reader/TranslateView.vue:162:17) <- at /src/components/reader/TranslateView.vue:192:6"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "第 7 页 1/4 处：参考线落在 Figure 3 这张图里（线上是图里的标注）",
+    "tag": "f6diag8",
+    "steps": [
+      {
+        "name": "第 7 页 1/4 处附近的段落位置",
+        "at": "2026-12-25T07:33:39.922Z",
+        "line": 594,
+        "near": [
+          {
+            "i": 0,
+            "segment": 81,
+            "top": 680,
+            "bottom": 668,
+            "left": 125,
+            "head": "Figure 3: Digits obtained by linearl"
+          },
+          {
+            "i": 1,
+            "segment": -1,
+            "top": 657,
+            "bottom": 647,
+            "left": 184,
+            "head": "Deep directed graphical models Deep "
+          },
+          {
+            "i": 2,
+            "segment": -1,
+            "top": 648,
+            "bottom": 637,
+            "left": 184,
+            "head": "graphical models Deep undirected gra"
+          },
+          {
+            "i": 3,
+            "segment": -1,
+            "top": 657,
+            "bottom": 647,
+            "left": 269,
+            "head": "Deep undirected graphical models Gen"
+          },
+          {
+            "i": 4,
+            "segment": -1,
+            "top": 648,
+            "bottom": 637,
+            "left": 269,
+            "head": "graphical models Generative autoenco"
+          },
+          {
+            "i": 5,
+            "segment": -1,
+            "top": 657,
+            "bottom": 647,
+            "left": 353,
+            "head": "Generative autoencoders Adversarial "
+          },
+          {
+            "i": 6,
+            "segment": 87,
+            "top": 648,
+            "bottom": 637,
+            "left": 353,
+            "head": "autoencoders Adversarial models Trai"
+          },
+          {
+            "i": 7,
+            "segment": 88,
+            "top": 612,
+            "bottom": 601,
+            "left": 128,
+            "head": "Training Inference needed during tra"
+          },
+          {
+            "i": 8,
+            "segment": -1,
+            "top": 607,
+            "bottom": 597,
+            "left": 184,
+            "head": "during training. Inference needed du"
+          },
+          {
+            "i": 9,
+            "segment": -1,
+            "top": 637,
+            "bottom": 626,
+            "left": 269,
+            "head": "Inference needed during training. MC"
+          },
+          {
+            "i": 10,
+            "segment": -1,
+            "top": 627,
+            "bottom": 616,
+            "left": 269,
+            "head": "during training. MCMC needed to appr"
+          },
+          {
+            "i": 11,
+            "segment": -1,
+            "top": 617,
+            "bottom": 606,
+            "left": 269,
+            "head": "MCMC needed to approximate partition"
+          },
+          {
+            "i": 12,
+            "segment": -1,
+            "top": 607,
+            "bottom": 597,
+            "left": 269,
+            "head": "approximate partition function gradi"
+          },
+          {
+            "i": 13,
+            "segment": -1,
+            "top": 597,
+            "bottom": 587,
+            "left": 269,
+            "head": "partition function gradient. Enforce"
+          },
+          {
+            "i": 14,
+            "segment": -1,
+            "top": 587,
+            "bottom": 577,
+            "left": 269,
+            "head": "gradient. Enforced tradeoff between "
+          },
+          {
+            "i": 15,
+            "segment": -1,
+            "top": 632,
+            "bottom": 621,
+            "left": 353,
+            "head": "Enforced tradeoff between mixing and"
+          },
+          {
+            "i": 16,
+            "segment": -1,
+            "top": 622,
+            "bottom": 611,
+            "left": 353,
+            "head": "between mixing and power of reconstr"
+          },
+          {
+            "i": 17,
+            "segment": -1,
+            "top": 612,
+            "bottom": 601,
+            "left": 353,
+            "head": "and power of reconstruction generati"
+          },
+          {
+            "i": 18,
+            "segment": -1,
+            "top": 602,
+            "bottom": 592,
+            "left": 353,
+            "head": "reconstruction generation Synchroniz"
+          },
+          {
+            "i": 19,
+            "segment": -1,
+            "top": 592,
+            "bottom": 582,
+            "left": 353,
+            "head": "generation Synchronizing the discrim"
+          },
+          {
+            "i": 20,
+            "segment": 101,
+            "top": 627,
+            "bottom": 597,
+            "left": 437,
+            "head": "Synchronizing the discriminator with"
+          },
+          {
+            "i": 21,
+            "segment": -1,
+            "top": 597,
+            "bottom": 587,
+            "left": 437,
+            "head": "Helvetica. Inference Learned approxi"
+          },
+          {
+            "i": 22,
+            "segment": -1,
+            "top": 567,
+            "bottom": 556,
+            "left": 126,
+            "head": "Inference Learned approximate infere"
+          },
+          {
+            "i": 23,
+            "segment": -1,
+            "top": 577,
+            "bottom": 566,
+            "left": 184,
+            "head": "Learned approximate inference Variat"
+          },
+          {
+            "i": 24,
+            "segment": -1,
+            "top": 567,
+            "bottom": 556,
+            "left": 184,
+            "head": "approximate inference Variational in"
+          },
+          {
+            "i": 26,
+            "segment": -1,
+            "top": 572,
+            "bottom": 561,
+            "left": 269,
+            "head": "Variational inference MCMC-based inf"
+          },
+          {
+            "i": 28,
+            "segment": -1,
+            "top": 572,
+            "bottom": 561,
+            "left": 353,
+            "head": "MCMC-based inference Learned approxi"
+          },
+          {
+            "i": 30,
+            "segment": -1,
+            "top": 577,
+            "bottom": 566,
+            "left": 437,
+            "head": "Learned approximate inference Sampli"
+          },
+          {
+            "i": 31,
+            "segment": -1,
+            "top": 567,
+            "bottom": 556,
+            "left": 437,
+            "head": "approximate inference Sampling No di"
+          }
+        ],
+        "segmentOf": {
+          "94": "partition function",
+          "95": "gradient.",
+          "98": "and power of"
+        }
+      }
+    ]
+  }
+]

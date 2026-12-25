@@ -1,0 +1,2956 @@
+[
+  {
+    "what": "段落查找改写前后的差分检查（一）：测试库四篇论文，每页、每条参考线、每个「正读着的那一段」，225 万次比对；差异全部落在相邻两段范围重叠的地方",
+    "tag": "locatediff",
+    "steps": [
+      {
+        "name": "文献 1：15 页、216 段",
+        "at": "2026-12-25T09:49:33.055Z",
+        "id": 1,
+        "pages": 15,
+        "paragraphs": 216,
+        "sameText": true,
+        "checks": 420185,
+        "mismatches": 1083,
+        "seam": 1083,
+        "unclean": 0,
+        "unexplained": 0,
+        "gaps": {
+          "jumpUp": 5,
+          "overlap": 34,
+          "touch": 0,
+          "under01": 0,
+          "under1": 10,
+          "over1": 152,
+          "minGap": -33.77412000000004
+        },
+        "examples": [
+          {
+            "page": 1,
+            "y": 105,
+            "nearby": null,
+            "before": 18,
+            "after": 17,
+            "kind": "seam",
+            "beforeText": "†Work performed while at Google Brain.",
+            "afterText": "∗Equal contribution. Listing order is random. Jakob proposed"
+          },
+          {
+            "page": 1,
+            "y": 105,
+            "nearby": 0,
+            "before": 18,
+            "after": 17,
+            "kind": "seam",
+            "beforeText": "†Work performed while at Google Brain.",
+            "afterText": "∗Equal contribution. Listing order is random. Jakob proposed"
+          },
+          {
+            "page": 1,
+            "y": 105,
+            "nearby": 1,
+            "before": 18,
+            "after": 17,
+            "kind": "seam",
+            "beforeText": "†Work performed while at Google Brain.",
+            "afterText": "∗Equal contribution. Listing order is random. Jakob proposed"
+          },
+          {
+            "page": 1,
+            "y": 105,
+            "nearby": 2,
+            "before": 18,
+            "after": 17,
+            "kind": "seam",
+            "beforeText": "†Work performed while at Google Brain.",
+            "afterText": "∗Equal contribution. Listing order is random. Jakob proposed"
+          }
+        ],
+        "result": "pass"
+      },
+      {
+        "name": "文献 2：16 页、378 段",
+        "at": "2026-12-25T09:49:33.435Z",
+        "id": 2,
+        "pages": 16,
+        "paragraphs": 378,
+        "sameText": true,
+        "checks": 737462,
+        "mismatches": 6638,
+        "seam": 6638,
+        "unclean": 0,
+        "unexplained": 0,
+        "gaps": {
+          "jumpUp": 38,
+          "overlap": 39,
+          "touch": 0,
+          "under01": 0,
+          "under1": 24,
+          "over1": 261,
+          "minGap": -8.944151271554347
+        },
+        "examples": [
+          {
+            "page": 1,
+            "y": 685.54296,
+            "nearby": null,
+            "before": 2,
+            "after": 1,
+            "kind": "seam",
+            "beforeText": "{jacobdevlin,mingweichang,kentonl,kristout}@google.com",
+            "afterText": "Jacob Devlin Ming-Wei Chang Kenton Lee Kristina Toutanova Go"
+          },
+          {
+            "page": 1,
+            "y": 685.54296,
+            "nearby": 0,
+            "before": 2,
+            "after": 1,
+            "kind": "seam",
+            "beforeText": "{jacobdevlin,mingweichang,kentonl,kristout}@google.com",
+            "afterText": "Jacob Devlin Ming-Wei Chang Kenton Lee Kristina Toutanova Go"
+          },
+          {
+            "page": 1,
+            "y": 685.54296,
+            "nearby": 1,
+            "before": 2,
+            "after": 1,
+            "kind": "seam",
+            "beforeText": "{jacobdevlin,mingweichang,kentonl,kristout}@google.com",
+            "afterText": "Jacob Devlin Ming-Wei Chang Kenton Lee Kristina Toutanova Go"
+          },
+          {
+            "page": 1,
+            "y": 685.74208,
+            "nearby": null,
+            "before": 2,
+            "after": 1,
+            "kind": "seam",
+            "beforeText": "{jacobdevlin,mingweichang,kentonl,kristout}@google.com",
+            "afterText": "Jacob Devlin Ming-Wei Chang Kenton Lee Kristina Toutanova Go"
+          }
+        ],
+        "result": "pass"
+      },
+      {
+        "name": "文献 3：9 页、190 段",
+        "at": "2026-12-25T09:49:33.718Z",
+        "id": 3,
+        "pages": 9,
+        "paragraphs": 190,
+        "sameText": true,
+        "checks": 355663,
+        "mismatches": 1567,
+        "seam": 1567,
+        "unclean": 0,
+        "unexplained": 0,
+        "gaps": {
+          "jumpUp": 20,
+          "overlap": 58,
+          "touch": 0,
+          "under01": 0,
+          "under1": 3,
+          "over1": 100,
+          "minGap": -18.695120000000088
+        },
+        "examples": [
+          {
+            "page": 3,
+            "y": 233,
+            "nearby": null,
+            "before": 28,
+            "after": 27,
+            "kind": "seam",
+            "beforeText": "pdata(x)+pg (x) . (c) After an update to G, gradient of D ha",
+            "afterText": "pdata(x)"
+          },
+          {
+            "page": 3,
+            "y": 233,
+            "nearby": 21,
+            "before": 28,
+            "after": 27,
+            "kind": "seam",
+            "beforeText": "pdata(x)+pg (x) . (c) After an update to G, gradient of D ha",
+            "afterText": "pdata(x)"
+          },
+          {
+            "page": 3,
+            "y": 233,
+            "nearby": 22,
+            "before": 28,
+            "after": 27,
+            "kind": "seam",
+            "beforeText": "pdata(x)+pg (x) . (c) After an update to G, gradient of D ha",
+            "afterText": "pdata(x)"
+          },
+          {
+            "page": 3,
+            "y": 233,
+            "nearby": 23,
+            "before": 28,
+            "after": 27,
+            "kind": "seam",
+            "beforeText": "pdata(x)+pg (x) . (c) After an update to G, gradient of D ha",
+            "afterText": "pdata(x)"
+          }
+        ],
+        "result": "pass"
+      },
+      {
+        "name": "文献 4：12 页、409 段",
+        "at": "2026-12-25T09:49:34.213Z",
+        "id": 4,
+        "pages": 12,
+        "paragraphs": 409,
+        "sameText": true,
+        "checks": 739038,
+        "mismatches": 119438,
+        "seam": 119438,
+        "unclean": 0,
+        "unexplained": 0,
+        "gaps": {
+          "jumpUp": 40,
+          "overlap": 23,
+          "touch": 0,
+          "under01": 1,
+          "under1": 95,
+          "over1": 238,
+          "minGap": -17.744762625599947
+        },
+        "examples": [
+          {
+            "page": 1,
+            "y": 490.5,
+            "nearby": 11,
+            "before": 16,
+            "after": 12,
+            "kind": "seam",
+            "beforeText": "20-layer",
+            "afterText": "iter. (1e4)"
+          },
+          {
+            "page": 1,
+            "y": 491,
+            "nearby": 11,
+            "before": 16,
+            "after": 12,
+            "kind": "seam",
+            "beforeText": "20-layer",
+            "afterText": "iter. (1e4)"
+          },
+          {
+            "page": 1,
+            "y": 491.5,
+            "nearby": 11,
+            "before": 16,
+            "after": 12,
+            "kind": "seam",
+            "beforeText": "20-layer",
+            "afterText": "iter. (1e4)"
+          },
+          {
+            "page": 1,
+            "y": 492,
+            "nearby": 11,
+            "before": 16,
+            "after": 12,
+            "kind": "seam",
+            "beforeText": "20-layer",
+            "afterText": "iter. (1e4)"
+          }
+        ],
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:49:34.214Z",
+        "checks": 2252348,
+        "mismatches": 128726,
+        "seam": 128726,
+        "unclean": 0,
+        "unexplained": 0
+      }
+    ]
+  },
+  {
+    "what": "差分检查（二）：重叠带有多宽、两个答案差几段，以及按阅读方式把每一页走一遍（1 点一格、带着上一步的那一段，共 84,040 步）两边高亮不同的步数",
+    "tag": "locatediff2",
+    "steps": [
+      {
+        "name": "文献 1",
+        "at": "2026-12-25T09:49:50.017Z",
+        "id": 1,
+        "checks": 419543,
+        "mismatches": 881,
+        "distance": {
+          "one": 881,
+          "two": 0,
+          "more": 0
+        },
+        "band": {
+          "rounding": 0,
+          "to2": 710,
+          "to5": 171,
+          "over5": 0
+        },
+        "widest": [
+          {
+            "page": 1,
+            "at": 6,
+            "band": 33.77,
+            "text": "Noam Shazeer∗ Google Brain noam@google.com",
+            "next": "Niki Parmar∗ Google Research nikip@google.com"
+          },
+          {
+            "page": 1,
+            "at": 7,
+            "band": 33.77,
+            "text": "Niki Parmar∗ Google Research nikip@google.com",
+            "next": "Jakob Uszkoreit∗ Google Research usz@google.com"
+          },
+          {
+            "page": 1,
+            "at": 12,
+            "band": 33.77,
+            "text": "Aidan N. Gomez∗ † University of Toronto aidan@cs.t",
+            "next": "Łukasz Kaiser∗ Google Brain lukaszkaiser@google.co"
+          },
+          {
+            "page": 4,
+            "at": 14,
+            "band": 17.48,
+            "text": "4 To illustrate why the dot products get large, as",
+            "next": "Pdk i=1 qiki, has mean 0 and variance dk ."
+          },
+          {
+            "page": 4,
+            "at": 4,
+            "band": 12.04,
+            "text": "We call our particular attention \"Scaled Dot-Produ",
+            "next": "dk, and apply a softmax function to obtain the wei"
+          },
+          {
+            "page": 5,
+            "at": 4,
+            "band": 11.96,
+            "text": "dmodel×dk , W K",
+            "next": "dmodel×dk , W V"
+          },
+          {
+            "page": 5,
+            "at": 19,
+            "band": 11.92,
+            "text": "Similarly to other sequence transduction models, w",
+            "next": "dmodel."
+          },
+          {
+            "page": 5,
+            "at": 5,
+            "band": 8.97,
+            "text": "dmodel×dk , W V",
+            "next": "dmodel×dv"
+          },
+          {
+            "page": 9,
+            "at": 1,
+            "band": 6.03,
+            "text": "N dmodel dff h dk dv Pdrop ϵls train PPL BLEU para",
+            "next": "steps (dev) (dev) ×106"
+          },
+          {
+            "page": 1,
+            "at": 17,
+            "band": 3.62,
+            "text": "∗Equal contribution. Listing order is random. Jako",
+            "next": "†Work performed while at Google Brain."
+          },
+          {
+            "page": 4,
+            "at": 5,
+            "band": 1.06,
+            "text": "dk, and apply a softmax function to obtain the wei",
+            "next": "values."
+          },
+          {
+            "page": 1,
+            "at": 3,
+            "band": 1.05,
+            "text": "Ashish Vaswani∗",
+            "next": "Google Brain"
+          }
+        ],
+        "byPage": [
+          {
+            "page": 1,
+            "mismatches": 307
+          },
+          {
+            "page": 2,
+            "mismatches": 0
+          },
+          {
+            "page": 3,
+            "mismatches": 0
+          },
+          {
+            "page": 4,
+            "mismatches": 0
+          },
+          {
+            "page": 5,
+            "mismatches": 0
+          },
+          {
+            "page": 6,
+            "mismatches": 71
+          },
+          {
+            "page": 7,
+            "mismatches": 0
+          },
+          {
+            "page": 8,
+            "mismatches": 93
+          },
+          {
+            "page": 9,
+            "mismatches": 410
+          },
+          {
+            "page": 10,
+            "mismatches": 0
+          },
+          {
+            "page": 11,
+            "mismatches": 0
+          },
+          {
+            "page": 12,
+            "mismatches": 0
+          },
+          {
+            "page": 13,
+            "mismatches": 0
+          },
+          {
+            "page": 14,
+            "mismatches": 0
+          },
+          {
+            "page": 15,
+            "mismatches": 0
+          }
+        ],
+        "walk": [
+          {
+            "page": 1,
+            "steps": 1586,
+            "differs": 8,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 108,
+                "to": 105,
+                "steps": 4,
+                "old": 18,
+                "new": 17
+              },
+              {
+                "direction": "down",
+                "from": 548,
+                "to": 548,
+                "steps": 1,
+                "old": 4,
+                "new": 3
+              }
+            ]
+          },
+          {
+            "page": 2,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 3,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 4,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 5,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 6,
+            "steps": 1586,
+            "differs": 2,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 631,
+                "to": 631,
+                "steps": 1,
+                "old": 82,
+                "new": 81
+              },
+              {
+                "direction": "down",
+                "from": 620,
+                "to": 620,
+                "steps": 1,
+                "old": 83,
+                "new": 82
+              }
+            ]
+          },
+          {
+            "page": 7,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 8,
+            "steps": 1586,
+            "differs": 1,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 635,
+                "to": 635,
+                "steps": 1,
+                "old": 115,
+                "new": 114
+              }
+            ]
+          },
+          {
+            "page": 9,
+            "steps": 1586,
+            "differs": 9,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 615,
+                "to": 615,
+                "steps": 1,
+                "old": 135,
+                "new": 134
+              },
+              {
+                "direction": "down",
+                "from": 604,
+                "to": 604,
+                "steps": 1,
+                "old": 136,
+                "new": 135
+              }
+            ]
+          },
+          {
+            "page": 10,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 11,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 12,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 13,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 14,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 15,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          }
+        ],
+        "walkSteps": 23790,
+        "walkDiffers": 20,
+        "result": "measured"
+      },
+      {
+        "name": "文献 2",
+        "at": "2026-12-25T09:49:50.419Z",
+        "id": 2,
+        "checks": 736164,
+        "mismatches": 6419,
+        "distance": {
+          "one": 1240,
+          "two": 924,
+          "more": 4255
+        },
+        "band": {
+          "rounding": 4659,
+          "to2": 479,
+          "to5": 418,
+          "over5": 863
+        },
+        "widest": [
+          {
+            "page": 15,
+            "at": 5,
+            "band": 8.94,
+            "text": "Tok N",
+            "next": "Tok"
+          },
+          {
+            "page": 15,
+            "at": 25,
+            "band": 8.94,
+            "text": "Tok N",
+            "next": "Tok"
+          },
+          {
+            "page": 15,
+            "at": 28,
+            "band": 7.42,
+            "text": "Sentence 1",
+            "next": "Sentence 2"
+          },
+          {
+            "page": 5,
+            "at": 3,
+            "band": 5.33,
+            "text": "EA EB EB EB EB EBEA EA EA EA EASegment",
+            "next": "Embeddings"
+          },
+          {
+            "page": 5,
+            "at": 5,
+            "band": 5.33,
+            "text": "E0 E6 E7 E8 E9 E10E1 E2 E3 E4 E5Position",
+            "next": "Embeddings"
+          },
+          {
+            "page": 15,
+            "at": 23,
+            "band": 4.84,
+            "text": "Tok 1 Tok 2 Tok N...[CLS] Tok 1[CLS][CLS] Tok",
+            "next": "1 [SEP]..."
+          },
+          {
+            "page": 15,
+            "at": 6,
+            "band": 4.44,
+            "text": "Tok",
+            "next": "Tok M"
+          },
+          {
+            "page": 15,
+            "at": 26,
+            "band": 4.44,
+            "text": "Tok",
+            "next": "Tok M"
+          },
+          {
+            "page": 3,
+            "at": 29,
+            "band": 3.69,
+            "text": "3 In all cases we set the feed-forward/filter size",
+            "next": "4 We note that in the literature the bidirectional"
+          },
+          {
+            "page": 5,
+            "at": 19,
+            "band": 3.69,
+            "text": "7 For example, the BERT SQuAD model can be trained",
+            "next": "8 See (10) in https://gluebenchmark.com/faq."
+          },
+          {
+            "page": 6,
+            "at": 12,
+            "band": 3.69,
+            "text": "9 The GLUE data set distribution does not include ",
+            "next": "10 https://gluebenchmark.com/leaderboard"
+          },
+          {
+            "page": 15,
+            "at": 38,
+            "band": 3.69,
+            "text": "14 Note that we only report single-task fine-tunin",
+            "next": "15 https://gluebenchmark.com/faq"
+          }
+        ],
+        "byPage": [
+          {
+            "page": 1,
+            "mismatches": 6
+          },
+          {
+            "page": 2,
+            "mismatches": 0
+          },
+          {
+            "page": 3,
+            "mismatches": 1499
+          },
+          {
+            "page": 4,
+            "mismatches": 0
+          },
+          {
+            "page": 5,
+            "mismatches": 72
+          },
+          {
+            "page": 6,
+            "mismatches": 135
+          },
+          {
+            "page": 7,
+            "mismatches": 121
+          },
+          {
+            "page": 8,
+            "mismatches": 63
+          },
+          {
+            "page": 9,
+            "mismatches": 155
+          },
+          {
+            "page": 10,
+            "mismatches": 0
+          },
+          {
+            "page": 11,
+            "mismatches": 0
+          },
+          {
+            "page": 12,
+            "mismatches": 0
+          },
+          {
+            "page": 13,
+            "mismatches": 327
+          },
+          {
+            "page": 14,
+            "mismatches": 0
+          },
+          {
+            "page": 15,
+            "mismatches": 3784
+          },
+          {
+            "page": 16,
+            "mismatches": 257
+          }
+        ],
+        "walk": [
+          {
+            "page": 1,
+            "steps": 1684,
+            "differs": 1,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 685.89,
+                "to": 685.89,
+                "steps": 1,
+                "old": 2,
+                "new": 1
+              }
+            ]
+          },
+          {
+            "page": 2,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 3,
+            "steps": 1684,
+            "differs": 95,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 744.89,
+                "to": 688.89,
+                "steps": 57,
+                "old": 25,
+                "new": 23
+              },
+              {
+                "direction": "down",
+                "from": 637.89,
+                "to": 600.89,
+                "steps": 38,
+                "old": 35,
+                "new": 33
+              }
+            ]
+          },
+          {
+            "page": 4,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 5,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 6,
+            "steps": 1684,
+            "differs": 3,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 90.88999999999999,
+                "to": 88.88999999999999,
+                "steps": 3,
+                "old": 99,
+                "new": 98
+              }
+            ]
+          },
+          {
+            "page": 7,
+            "steps": 1684,
+            "differs": 2,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 504.89,
+                "to": 504.89,
+                "steps": 1,
+                "old": 116,
+                "new": 115
+              },
+              {
+                "direction": "down",
+                "from": 494.89,
+                "to": 494.89,
+                "steps": 1,
+                "old": 117,
+                "new": 116
+              }
+            ]
+          },
+          {
+            "page": 8,
+            "steps": 1684,
+            "differs": 1,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 711.89,
+                "to": 711.89,
+                "steps": 1,
+                "old": 146,
+                "new": 145
+              }
+            ]
+          },
+          {
+            "page": 9,
+            "steps": 1684,
+            "differs": 5,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 195.89,
+                "to": 195.89,
+                "steps": 1,
+                "old": 164,
+                "new": 163
+              },
+              {
+                "direction": "down",
+                "from": 185.89,
+                "to": 185.89,
+                "steps": 1,
+                "old": 165,
+                "new": 164
+              }
+            ]
+          },
+          {
+            "page": 10,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 11,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 12,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 13,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 14,
+            "steps": 1684,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 15,
+            "steps": 1684,
+            "differs": 57,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 470.89,
+                "to": 437.89,
+                "steps": 34,
+                "old": 313,
+                "new": 312
+              },
+              {
+                "direction": "down",
+                "from": 516.89,
+                "to": 494.89,
+                "steps": 23,
+                "old": 311,
+                "new": 309
+              }
+            ]
+          },
+          {
+            "page": 16,
+            "steps": 1684,
+            "differs": 7,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 146.89,
+                "to": 140.89,
+                "steps": 7,
+                "old": 362,
+                "new": 361
+              }
+            ]
+          }
+        ],
+        "walkSteps": 26944,
+        "walkDiffers": 171,
+        "result": "measured"
+      },
+      {
+        "name": "文献 3",
+        "at": "2026-12-25T09:49:50.697Z",
+        "id": 3,
+        "checks": 356557,
+        "mismatches": 1552,
+        "distance": {
+          "one": 1387,
+          "two": 165,
+          "more": 0
+        },
+        "band": {
+          "rounding": 14,
+          "to2": 563,
+          "to5": 209,
+          "over5": 766
+        },
+        "widest": [
+          {
+            "page": 5,
+            "at": 8,
+            "band": 18.7,
+            "text": "( pdata",
+            "next": "pdata + pg"
+          },
+          {
+            "page": 5,
+            "at": 9,
+            "band": 11.96,
+            "text": "pdata + pg",
+            "next": "pdata + pg"
+          },
+          {
+            "page": 1,
+            "at": 4,
+            "band": 8.52,
+            "text": "We propose a new framework for estimating generati",
+            "next": "2 everywhere. In the case where G and D are define"
+          },
+          {
+            "page": 4,
+            "at": 13,
+            "band": 8.52,
+            "text": "For any (a, b) ∈ R2 \\ {0, 0}, the function y → a l",
+            "next": "a+b . The discriminator does not need to be define"
+          },
+          {
+            "page": 5,
+            "at": 1,
+            "band": 8.52,
+            "text": "Proof. For pg = pdata, D∗G(x) = 1",
+            "next": "2 , (consider Eq. 2). Hence, by inspecting Eq. 4 a"
+          },
+          {
+            "page": 5,
+            "at": 3,
+            "band": 8.52,
+            "text": "find C(G) = log 1",
+            "next": "2 = − log 4. To see that this is the best possible"
+          },
+          {
+            "page": 7,
+            "at": 7,
+            "band": 6.03,
+            "text": "Training Inference needed",
+            "next": "during training."
+          },
+          {
+            "page": 7,
+            "at": 33,
+            "band": 6.03,
+            "text": "Sampling No difficulties Requires Markov",
+            "next": "chain"
+          },
+          {
+            "page": 1,
+            "at": 5,
+            "band": 4.43,
+            "text": "2 everywhere. In the case where G and D are define",
+            "next": "by multilayer perceptrons, the entire system can b"
+          },
+          {
+            "page": 5,
+            "at": 4,
+            "band": 4.43,
+            "text": "2 = − log 4. To see that this is the best possible",
+            "next": "only for pg = pdata, observe that"
+          },
+          {
+            "page": 4,
+            "at": 14,
+            "band": 3.33,
+            "text": "a+b . The discriminator does not need to be define",
+            "next": "concluding the proof."
+          },
+          {
+            "page": 3,
+            "at": 5,
+            "band": 2.81,
+            "text": "pdata(x)",
+            "next": "pdata(x)+pg (x) . (c) After an update to G, gradie"
+          }
+        ],
+        "byPage": [
+          {
+            "page": 1,
+            "mismatches": 0
+          },
+          {
+            "page": 2,
+            "mismatches": 0
+          },
+          {
+            "page": 3,
+            "mismatches": 70
+          },
+          {
+            "page": 4,
+            "mismatches": 501
+          },
+          {
+            "page": 5,
+            "mismatches": 462
+          },
+          {
+            "page": 6,
+            "mismatches": 0
+          },
+          {
+            "page": 7,
+            "mismatches": 491
+          },
+          {
+            "page": 8,
+            "mismatches": 28
+          },
+          {
+            "page": 9,
+            "mismatches": 0
+          }
+        ],
+        "walk": [
+          {
+            "page": 1,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 2,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 3,
+            "steps": 1586,
+            "differs": 3,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 235,
+                "to": 233,
+                "steps": 3,
+                "old": 28,
+                "new": 27
+              }
+            ]
+          },
+          {
+            "page": 4,
+            "steps": 1586,
+            "differs": 14,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 228,
+                "to": 217,
+                "steps": 12,
+                "old": 46,
+                "new": 45
+              },
+              {
+                "direction": "down",
+                "from": 666,
+                "to": 666,
+                "steps": 1,
+                "old": 34,
+                "new": 33
+              }
+            ]
+          },
+          {
+            "page": 5,
+            "steps": 1586,
+            "differs": 19,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 587,
+                "to": 569,
+                "steps": 19,
+                "old": 62,
+                "new": 61
+              }
+            ]
+          },
+          {
+            "page": 6,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 7,
+            "steps": 1586,
+            "differs": 2,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 647,
+                "to": 647,
+                "steps": 1,
+                "old": 83,
+                "new": 82
+              },
+              {
+                "direction": "down",
+                "from": 587,
+                "to": 587,
+                "steps": 1,
+                "old": 95,
+                "new": 94
+              }
+            ]
+          },
+          {
+            "page": 8,
+            "steps": 1586,
+            "differs": 2,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 677,
+                "to": 677,
+                "steps": 1,
+                "old": 155,
+                "new": 154
+              },
+              {
+                "direction": "down",
+                "from": 655,
+                "to": 655,
+                "steps": 1,
+                "old": 156,
+                "new": 155
+              }
+            ]
+          },
+          {
+            "page": 9,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          }
+        ],
+        "walkSteps": 14274,
+        "walkDiffers": 40,
+        "result": "measured"
+      },
+      {
+        "name": "文献 4",
+        "at": "2026-12-25T09:49:51.197Z",
+        "id": 4,
+        "checks": 750319,
+        "mismatches": 129807,
+        "distance": {
+          "one": 559,
+          "two": 950,
+          "more": 128298
+        },
+        "band": {
+          "rounding": 126060,
+          "to2": 209,
+          "to5": 0,
+          "over5": 3538
+        },
+        "widest": [
+          {
+            "page": 12,
+            "at": 0,
+            "band": 17.74,
+            "text": "LOC method",
+            "next": "LOC network"
+          },
+          {
+            "page": 12,
+            "at": 3,
+            "band": 17.74,
+            "text": "LOC error on GT CLS",
+            "next": "classification network"
+          },
+          {
+            "page": 12,
+            "at": 4,
+            "band": 17.74,
+            "text": "classification network",
+            "next": "top-5 LOC error on predicted CLS"
+          },
+          {
+            "page": 12,
+            "at": 1,
+            "band": 13.21,
+            "text": "LOC network",
+            "next": "testing"
+          },
+          {
+            "page": 5,
+            "at": 8,
+            "band": 1.36,
+            "text": "0 10 20 30 40 50",
+            "next": "iter. (1e4)"
+          },
+          {
+            "page": 5,
+            "at": 11,
+            "band": 1.36,
+            "text": "0 10 20 30 40 50",
+            "next": "iter. (1e4)"
+          },
+          {
+            "page": 1,
+            "at": 9,
+            "band": 1.25,
+            "text": "0 1 2 3 4 5 6",
+            "next": "iter. (1e4)"
+          },
+          {
+            "page": 1,
+            "at": 11,
+            "band": 1.25,
+            "text": "0 1 2 3 4 5 6",
+            "next": "iter. (1e4)"
+          },
+          {
+            "page": 8,
+            "at": 17,
+            "band": 1.06,
+            "text": "0 20 40 60 80 100",
+            "next": "layer index (sorted by magnitude)"
+          },
+          {
+            "page": 8,
+            "at": 24,
+            "band": 1.06,
+            "text": "0 20 40 60 80 100",
+            "next": "layer index (original)"
+          },
+          {
+            "page": 8,
+            "at": 3,
+            "band": 0.86,
+            "text": "0 1 2 3 4 5 6",
+            "next": "iter. (1e4)"
+          },
+          {
+            "page": 8,
+            "at": 13,
+            "band": 0.86,
+            "text": "4 5 6",
+            "next": "iter. (1e4)"
+          }
+        ],
+        "byPage": [
+          {
+            "page": 1,
+            "mismatches": 98
+          },
+          {
+            "page": 2,
+            "mismatches": 100
+          },
+          {
+            "page": 3,
+            "mismatches": 0
+          },
+          {
+            "page": 4,
+            "mismatches": 127672
+          },
+          {
+            "page": 5,
+            "mismatches": 85
+          },
+          {
+            "page": 6,
+            "mismatches": 79
+          },
+          {
+            "page": 7,
+            "mismatches": 30
+          },
+          {
+            "page": 8,
+            "mismatches": 1375
+          },
+          {
+            "page": 9,
+            "mismatches": 0
+          },
+          {
+            "page": 10,
+            "mismatches": 0
+          },
+          {
+            "page": 11,
+            "mismatches": 0
+          },
+          {
+            "page": 12,
+            "mismatches": 368
+          }
+        ],
+        "walk": [
+          {
+            "page": 1,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 2,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 3,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 4,
+            "steps": 1586,
+            "differs": 503,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 701,
+                "to": 199,
+                "steps": 503,
+                "old": 92,
+                "new": 57
+              }
+            ]
+          },
+          {
+            "page": 5,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 6,
+            "steps": 1586,
+            "differs": 37,
+            "longest": [
+              {
+                "direction": "up",
+                "from": 659,
+                "to": 695,
+                "steps": 37,
+                "old": 222,
+                "new": 220
+              }
+            ]
+          },
+          {
+            "page": 7,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 8,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 9,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 10,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 11,
+            "steps": 1586,
+            "differs": 0,
+            "longest": []
+          },
+          {
+            "page": 12,
+            "steps": 1586,
+            "differs": 18,
+            "longest": [
+              {
+                "direction": "down",
+                "from": 719,
+                "to": 702,
+                "steps": 18,
+                "old": 384,
+                "new": 383
+              }
+            ]
+          }
+        ],
+        "walkSteps": 19032,
+        "walkDiffers": 558,
+        "result": "measured"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:49:51.197Z",
+        "checks": 2262583,
+        "mismatches": 138659,
+        "walkSteps": 84040,
+        "walkDiffers": 789
+      }
+    ]
+  },
+  {
+    "what": "追查：ResNet 第 4 页上半（图 3 的层标注）的段落锚点，和两个版本各自的走向",
+    "tag": "locatediag4",
+    "record": {
+      "paper": 4,
+      "page": 4,
+      "bounds": {
+        "top": 792,
+        "bottom": 0
+      },
+      "paragraphsOnPage": 118,
+      "paragraphs": [
+        {
+          "at": 0,
+          "global": 57,
+          "top": 638.25,
+          "bottom": 632.34,
+          "left": 153,
+          "chars": 16,
+          "lines": 1,
+          "text": "7x7 conv, 64, /2"
+        },
+        {
+          "at": 1,
+          "global": 58,
+          "top": 625.59,
+          "bottom": 619.69,
+          "left": 161,
+          "chars": 8,
+          "lines": 1,
+          "text": "pool, /2"
+        },
+        {
+          "at": 2,
+          "global": 59,
+          "top": 612.82,
+          "bottom": 606.92,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 3,
+          "global": 60,
+          "top": 600.17,
+          "bottom": 594.27,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 4,
+          "global": 61,
+          "top": 587.52,
+          "bottom": 581.62,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 5,
+          "global": 62,
+          "top": 574.87,
+          "bottom": 568.97,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 6,
+          "global": 63,
+          "top": 562.1,
+          "bottom": 556.2,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 7,
+          "global": 64,
+          "top": 549.45,
+          "bottom": 543.55,
+          "left": 156,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 8,
+          "global": 65,
+          "top": 536.79,
+          "bottom": 530.89,
+          "left": 152,
+          "chars": 17,
+          "lines": 1,
+          "text": "3x3 conv, 128, /2"
+        },
+        {
+          "at": 9,
+          "global": 66,
+          "top": 524.14,
+          "bottom": 518.24,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 10,
+          "global": 67,
+          "top": 511.49,
+          "bottom": 505.59,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 11,
+          "global": 68,
+          "top": 498.72,
+          "bottom": 492.82,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 12,
+          "global": 69,
+          "top": 486.07,
+          "bottom": 480.17,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 13,
+          "global": 70,
+          "top": 473.42,
+          "bottom": 467.52,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 14,
+          "global": 71,
+          "top": 460.76,
+          "bottom": 454.86,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 15,
+          "global": 72,
+          "top": 448,
+          "bottom": 442.09,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 128"
+        },
+        {
+          "at": 16,
+          "global": 73,
+          "top": 435.34,
+          "bottom": 429.44,
+          "left": 152,
+          "chars": 17,
+          "lines": 1,
+          "text": "3x3 conv, 256, /2"
+        },
+        {
+          "at": 17,
+          "global": 74,
+          "top": 422.69,
+          "bottom": 416.79,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 18,
+          "global": 75,
+          "top": 410.04,
+          "bottom": 404.14,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 19,
+          "global": 76,
+          "top": 397.27,
+          "bottom": 391.37,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 20,
+          "global": 77,
+          "top": 384.62,
+          "bottom": 378.72,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 21,
+          "global": 78,
+          "top": 371.97,
+          "bottom": 366.06,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 22,
+          "global": 79,
+          "top": 359.31,
+          "bottom": 353.41,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 23,
+          "global": 80,
+          "top": 346.54,
+          "bottom": 340.64,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 24,
+          "global": 81,
+          "top": 333.89,
+          "bottom": 327.99,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 25,
+          "global": 82,
+          "top": 321.24,
+          "bottom": 315.34,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 26,
+          "global": 83,
+          "top": 308.59,
+          "bottom": 302.69,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 27,
+          "global": 84,
+          "top": 295.94,
+          "bottom": 290.04,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 256"
+        },
+        {
+          "at": 28,
+          "global": 85,
+          "top": 283.17,
+          "bottom": 277.27,
+          "left": 152,
+          "chars": 17,
+          "lines": 1,
+          "text": "3x3 conv, 512, /2"
+        },
+        {
+          "at": 29,
+          "global": 86,
+          "top": 270.52,
+          "bottom": 264.61,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 30,
+          "global": 87,
+          "top": 257.86,
+          "bottom": 251.96,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 31,
+          "global": 88,
+          "top": 245.21,
+          "bottom": 239.31,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 32,
+          "global": 89,
+          "top": 232.44,
+          "bottom": 226.54,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 33,
+          "global": 90,
+          "top": 219.79,
+          "bottom": 213.89,
+          "left": 155,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 34,
+          "global": 91,
+          "top": 207.14,
+          "bottom": 201.24,
+          "left": 160,
+          "chars": 8,
+          "lines": 1,
+          "text": "avg pool"
+        },
+        {
+          "at": 35,
+          "global": 92,
+          "top": 701.62,
+          "bottom": 695.72,
+          "left": 162,
+          "chars": 5,
+          "lines": 1,
+          "text": "image"
+        },
+        {
+          "at": 36,
+          "global": 93,
+          "top": 498.72,
+          "bottom": 492.82,
+          "left": 84,
+          "chars": 13,
+          "lines": 1,
+          "text": "3x3 conv, 512"
+        },
+        {
+          "at": 37,
+          "global": 94,
+          "top": 688.97,
+          "bottom": 683.07,
+          "left": 85,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 38,
+          "global": 95,
+          "top": 676.32,
+          "bottom": 670.42,
+          "left": 85,
+          "chars": 12,
+          "lines": 1,
+          "text": "3x3 conv, 64"
+        },
+        {
+          "at": 39,
+          "global": 96,
+          "top": 663.55,
+          "bottom": 657.65,
+          "left": 90,
+          "chars": 8,
+          "lines": 1,
+          "text": "pool, /2"
+        }
+      ],
+      "oldMoves": [
+        {
+          "y": 792,
+          "segment": 57
+        },
+        {
+          "y": 701,
+          "segment": 92
+        },
+        {
+          "y": 695,
+          "segment": 159
+        },
+        {
+          "y": 161,
+          "segment": 160
+        },
+        {
+          "y": 150,
+          "segment": 161
+        },
+        {
+          "y": 139,
+          "segment": 162
+        },
+        {
+          "y": 128,
+          "segment": 163
+        },
+        {
+          "y": 117,
+          "segment": 164
+        },
+        {
+          "y": 106,
+          "segment": 165
+        },
+        {
+          "y": 95,
+          "segment": 174
+        }
+      ],
+      "newMoves": [
+        {
+          "y": 792,
+          "segment": 57
+        },
+        {
+          "y": 625,
+          "segment": 58
+        },
+        {
+          "y": 612,
+          "segment": 59
+        },
+        {
+          "y": 600,
+          "segment": 60
+        },
+        {
+          "y": 587,
+          "segment": 61
+        },
+        {
+          "y": 574,
+          "segment": 62
+        },
+        {
+          "y": 562,
+          "segment": 63
+        },
+        {
+          "y": 549,
+          "segment": 64
+        },
+        {
+          "y": 536,
+          "segment": 65
+        },
+        {
+          "y": 524,
+          "segment": 66
+        },
+        {
+          "y": 511,
+          "segment": 67
+        },
+        {
+          "y": 498,
+          "segment": 68
+        },
+        {
+          "y": 486,
+          "segment": 69
+        },
+        {
+          "y": 473,
+          "segment": 70
+        },
+        {
+          "y": 460,
+          "segment": 71
+        },
+        {
+          "y": 447,
+          "segment": 72
+        },
+        {
+          "y": 435,
+          "segment": 73
+        },
+        {
+          "y": 422,
+          "segment": 74
+        },
+        {
+          "y": 410,
+          "segment": 75
+        },
+        {
+          "y": 397,
+          "segment": 76
+        },
+        {
+          "y": 384,
+          "segment": 77
+        },
+        {
+          "y": 371,
+          "segment": 78
+        },
+        {
+          "y": 359,
+          "segment": 79
+        },
+        {
+          "y": 346,
+          "segment": 80
+        },
+        {
+          "y": 333,
+          "segment": 81
+        },
+        {
+          "y": 321,
+          "segment": 82
+        },
+        {
+          "y": 308,
+          "segment": 83
+        },
+        {
+          "y": 295,
+          "segment": 84
+        },
+        {
+          "y": 283,
+          "segment": 85
+        },
+        {
+          "y": 270,
+          "segment": 86
+        },
+        {
+          "y": 257,
+          "segment": 87
+        },
+        {
+          "y": 245,
+          "segment": 88
+        },
+        {
+          "y": 232,
+          "segment": 89
+        },
+        {
+          "y": 219,
+          "segment": 90
+        },
+        {
+          "y": 207,
+          "segment": 91
+        },
+        {
+          "y": 201,
+          "segment": 121
+        },
+        {
+          "y": 198,
+          "segment": 159
+        },
+        {
+          "y": 161,
+          "segment": 160
+        },
+        {
+          "y": 150,
+          "segment": 161
+        },
+        {
+          "y": 139,
+          "segment": 162
+        },
+        {
+          "y": 128,
+          "segment": 163
+        },
+        {
+          "y": 117,
+          "segment": 164
+        },
+        {
+          "y": 106,
+          "segment": 165
+        },
+        {
+          "y": 95,
+          "segment": 174
+        }
+      ],
+      "oldUp": [
+        {
+          "y": 0,
+          "segment": 174
+        },
+        {
+          "y": 139,
+          "segment": 173
+        },
+        {
+          "y": 187,
+          "segment": 172
+        },
+        {
+          "y": 265,
+          "segment": 171
+        },
+        {
+          "y": 284,
+          "segment": 170
+        },
+        {
+          "y": 304,
+          "segment": 169
+        },
+        {
+          "y": 373,
+          "segment": 168
+        },
+        {
+          "y": 540,
+          "segment": 167
+        },
+        {
+          "y": 559,
+          "segment": 166
+        },
+        {
+          "y": 720,
+          "segment": 57
+        }
+      ],
+      "newUp": [
+        {
+          "y": 0,
+          "segment": 174
+        },
+        {
+          "y": 139,
+          "segment": 173
+        },
+        {
+          "y": 187,
+          "segment": 172
+        },
+        {
+          "y": 265,
+          "segment": 171
+        },
+        {
+          "y": 284,
+          "segment": 170
+        },
+        {
+          "y": 304,
+          "segment": 169
+        },
+        {
+          "y": 373,
+          "segment": 168
+        },
+        {
+          "y": 540,
+          "segment": 167
+        },
+        {
+          "y": 559,
+          "segment": 166
+        },
+        {
+          "y": 720,
+          "segment": 57
+        }
+      ]
+    }
+  },
+  {
+    "what": "追查：BERT 第 3 页（上半是图 1）：图注以下的正文两个版本一致",
+    "tag": "locatediag2",
+    "record": {
+      "paper": 2,
+      "page": 3,
+      "bounds": {
+        "top": 841.89,
+        "bottom": 0
+      },
+      "paragraphsOnPage": 31,
+      "paragraphs": [
+        {
+          "at": 10,
+          "global": 33,
+          "top": 647.17,
+          "bottom": 639.39,
+          "left": 103,
+          "chars": 35,
+          "lines": 1,
+          "text": "Masked Sentence A Masked Sentence B"
+        },
+        {
+          "at": 11,
+          "global": 34,
+          "top": 614.15,
+          "bottom": 600.82,
+          "left": 139,
+          "chars": 24,
+          "lines": 1,
+          "text": "Pre-training Fine-Tuning"
+        },
+        {
+          "at": 12,
+          "global": 35,
+          "top": 768.11,
+          "bottom": 760.34,
+          "left": 89,
+          "chars": 19,
+          "lines": 1,
+          "text": "NSP Mask LM Mask LM"
+        },
+        {
+          "at": 13,
+          "global": 36,
+          "top": 630.18,
+          "bottom": 622.4,
+          "left": 121,
+          "chars": 31,
+          "lines": 1,
+          "text": "Unlabeled Sentence A and B Pair"
+        },
+        {
+          "at": 14,
+          "global": 37,
+          "top": 770.36,
+          "bottom": 762.03,
+          "left": 348,
+          "chars": 5,
+          "lines": 1,
+          "text": "SQuAD"
+        },
+        {
+          "at": 15,
+          "global": 38,
+          "top": 632.6,
+          "bottom": 624.83,
+          "left": 406,
+          "chars": 20,
+          "lines": 1,
+          "text": "Question Answer Pair"
+        },
+        {
+          "at": 16,
+          "global": 39,
+          "top": 770.2,
+          "bottom": 761.87,
+          "left": 325,
+          "chars": 7,
+          "lines": 1,
+          "text": "NERMNLI"
+        },
+        {
+          "at": 17,
+          "global": 40,
+          "top": 585.24,
+          "bottom": 525.46,
+          "left": 72,
+          "chars": 456,
+          "lines": 5,
+          "text": "Figure 1: Overall pre-training and fine-tuni"
+        },
+        {
+          "at": 18,
+          "global": 41,
+          "top": 503.9,
+          "bottom": 463.71,
+          "left": 72,
+          "chars": 141,
+          "lines": 3,
+          "text": "ing and auto-encoder objectives have been us"
+        },
+        {
+          "at": 19,
+          "global": 42,
+          "top": 453.2,
+          "bottom": 313.54,
+          "left": 72,
+          "chars": 475,
+          "lines": 12,
+          "text": "2.3 Transfer Learning from Supervised Data T"
+        },
+        {
+          "at": 20,
+          "global": 43,
+          "top": 302.7,
+          "bottom": 288.35,
+          "left": 72,
+          "chars": 6,
+          "lines": 1,
+          "text": "3 BERT"
+        },
+        {
+          "at": 21,
+          "global": 44,
+          "top": 279.87,
+          "bottom": 104.19,
+          "left": 72,
+          "chars": 618,
+          "lines": 15,
+          "text": "We introduce BERT and its detailed implement"
+        },
+        {
+          "at": 22,
+          "global": 45,
+          "top": 103.38,
+          "bottom": 76.74,
+          "left": 83,
+          "chars": 96,
+          "lines": 2,
+          "text": "A distinctive feature of BERT is its unified"
+        },
+        {
+          "at": 23,
+          "global": 46,
+          "top": 503.9,
+          "bottom": 477.26,
+          "left": 307,
+          "chars": 90,
+          "lines": 2,
+          "text": "mal difference between the pre-trained archi"
+        },
+        {
+          "at": 24,
+          "global": 47,
+          "top": 467.18,
+          "bottom": 318.59,
+          "left": 307,
+          "chars": 506,
+          "lines": 12,
+          "text": "Model Architecture BERT’s model architecture"
+        },
+        {
+          "at": 25,
+          "global": 48,
+          "top": 317.48,
+          "bottom": 223.1,
+          "left": 318,
+          "chars": 304,
+          "lines": 8,
+          "text": "In this work, we denote the number of layers"
+        },
+        {
+          "at": 26,
+          "global": 49,
+          "top": 221.99,
+          "bottom": 141.15,
+          "left": 318,
+          "chars": 280,
+          "lines": 7,
+          "text": "BERTBASE was chosen to have the same model s"
+        },
+        {
+          "at": 27,
+          "global": 50,
+          "top": 134.29,
+          "bottom": 123.53,
+          "left": 320,
+          "chars": 45,
+          "lines": 1,
+          "text": "1 https://github.com/tensorflow/tensor2tenso"
+        },
+        {
+          "at": 28,
+          "global": 51,
+          "top": 123.41,
+          "bottom": 112.65,
+          "left": 320,
+          "chars": 55,
+          "lines": 1,
+          "text": "2 http://nlp.seas.harvard.edu/2018/04/03/att"
+        },
+        {
+          "at": 29,
+          "global": 52,
+          "top": 112.54,
+          "bottom": 88.01,
+          "left": 320,
+          "chars": 114,
+          "lines": 2,
+          "text": "3 In all cases we set the feed-forward/filte"
+        },
+        {
+          "at": 30,
+          "global": 53,
+          "top": 91.7,
+          "bottom": 80.94,
+          "left": 320,
+          "chars": 57,
+          "lines": 1,
+          "text": "4 We note that in the literature the bidirec"
+        }
+      ],
+      "oldMoves": [
+        {
+          "y": 841.89,
+          "segment": 23
+        },
+        {
+          "y": 744.89,
+          "segment": 25
+        },
+        {
+          "y": 671.89,
+          "segment": 26
+        },
+        {
+          "y": 646.89,
+          "segment": 27
+        },
+        {
+          "y": 638.89,
+          "segment": 33
+        },
+        {
+          "y": 637.89,
+          "segment": 35
+        },
+        {
+          "y": 629.89,
+          "segment": 36
+        },
+        {
+          "y": 621.89,
+          "segment": 39
+        },
+        {
+          "y": 584.89,
+          "segment": 40
+        },
+        {
+          "y": 503.89,
+          "segment": 41
+        },
+        {
+          "y": 452.89,
+          "segment": 42
+        },
+        {
+          "y": 301.89,
+          "segment": 43
+        },
+        {
+          "y": 278.89,
+          "segment": 44
+        },
+        {
+          "y": 102.89,
+          "segment": 45
+        },
+        {
+          "y": 75.89,
+          "segment": 53
+        }
+      ],
+      "newMoves": [
+        {
+          "y": 841.89,
+          "segment": 23
+        },
+        {
+          "y": 695.89,
+          "segment": 24
+        },
+        {
+          "y": 687.89,
+          "segment": 25
+        },
+        {
+          "y": 671.89,
+          "segment": 26
+        },
+        {
+          "y": 646.89,
+          "segment": 27
+        },
+        {
+          "y": 638.89,
+          "segment": 33
+        },
+        {
+          "y": 613.89,
+          "segment": 34
+        },
+        {
+          "y": 599.89,
+          "segment": 39
+        },
+        {
+          "y": 584.89,
+          "segment": 40
+        },
+        {
+          "y": 503.89,
+          "segment": 41
+        },
+        {
+          "y": 452.89,
+          "segment": 42
+        },
+        {
+          "y": 301.89,
+          "segment": 43
+        },
+        {
+          "y": 278.89,
+          "segment": 44
+        },
+        {
+          "y": 102.89,
+          "segment": 45
+        },
+        {
+          "y": 75.89,
+          "segment": 53
+        }
+      ]
+    }
+  },
+  {
+    "what": "追查：ResNet 第 6 页（图 5 的 relu 标注）",
+    "tag": "locatediag3",
+    "record": {
+      "paper": 4,
+      "page": 6,
+      "bounds": {
+        "top": 792,
+        "bottom": 0
+      },
+      "paragraphsOnPage": 27,
+      "paragraphs": [
+        {
+          "at": 14,
+          "global": 216,
+          "top": 182.07,
+          "bottom": 98.39,
+          "left": 62,
+          "chars": 387,
+          "lines": 7,
+          "text": "Last, we also note that the 18-layer plain/r"
+        },
+        {
+          "at": 15,
+          "global": 217,
+          "top": 90.96,
+          "bottom": 79.01,
+          "left": 50,
+          "chars": 53,
+          "lines": 1,
+          "text": "Identity vs. Projection Shortcuts. We have s"
+        },
+        {
+          "at": 16,
+          "global": 218,
+          "top": 705.95,
+          "bottom": 692.7,
+          "left": 470,
+          "chars": 12,
+          "lines": 1,
+          "text": "1x1, 64 relu"
+        },
+        {
+          "at": 17,
+          "global": 219,
+          "top": 684.83,
+          "bottom": 678.29,
+          "left": 482,
+          "chars": 4,
+          "lines": 1,
+          "text": "relu"
+        },
+        {
+          "at": 18,
+          "global": 220,
+          "top": 658.26,
+          "bottom": 651.71,
+          "left": 482,
+          "chars": 4,
+          "lines": 1,
+          "text": "relu"
+        },
+        {
+          "at": 19,
+          "global": 221,
+          "top": 658.26,
+          "bottom": 651.71,
+          "left": 362,
+          "chars": 4,
+          "lines": 1,
+          "text": "relu"
+        },
+        {
+          "at": 20,
+          "global": 222,
+          "top": 695.17,
+          "bottom": 688.62,
+          "left": 362,
+          "chars": 4,
+          "lines": 1,
+          "text": "relu"
+        },
+        {
+          "at": 21,
+          "global": 223,
+          "top": 637.06,
+          "bottom": 604.38,
+          "left": 309,
+          "chars": 188,
+          "lines": 3,
+          "text": "Figure 5. A deeper residual function F for I"
+        },
+        {
+          "at": 22,
+          "global": 224,
+          "top": 588.87,
+          "bottom": 361.01,
+          "left": 309,
+          "chars": 1132,
+          "lines": 19,
+          "text": "parameter-free, identity shortcuts help with"
+        },
+        {
+          "at": 23,
+          "global": 225,
+          "top": 354.33,
+          "bottom": 234.77,
+          "left": 309,
+          "chars": 568,
+          "lines": 10,
+          "text": "Deeper Bottleneck Architectures. Next we des"
+        },
+        {
+          "at": 24,
+          "global": 226,
+          "top": 234.07,
+          "bottom": 150.38,
+          "left": 321,
+          "chars": 379,
+          "lines": 7,
+          "text": "The parameter-free identity shortcuts are pa"
+        },
+        {
+          "at": 25,
+          "global": 227,
+          "top": 149.67,
+          "bottom": 137.71,
+          "left": 321,
+          "chars": 53,
+          "lines": 1,
+          "text": "50-layer ResNet: We replace each 2-layer blo"
+        },
+        {
+          "at": 26,
+          "global": 228,
+          "top": 129.64,
+          "bottom": 79.41,
+          "left": 320,
+          "chars": 351,
+          "lines": 4,
+          "text": "4 Deeper non-bottleneck ResNets (e.g., Fig. "
+        }
+      ],
+      "oldMoves": [
+        {
+          "y": 792,
+          "segment": 202
+        },
+        {
+          "y": 707,
+          "segment": 203
+        },
+        {
+          "y": 656,
+          "segment": 204
+        },
+        {
+          "y": 579,
+          "segment": 205
+        },
+        {
+          "y": 536,
+          "segment": 206
+        },
+        {
+          "y": 524,
+          "segment": 207
+        },
+        {
+          "y": 366,
+          "segment": 208
+        },
+        {
+          "y": 341,
+          "segment": 209
+        },
+        {
+          "y": 329,
+          "segment": 210
+        },
+        {
+          "y": 317,
+          "segment": 211
+        },
+        {
+          "y": 305,
+          "segment": 212
+        },
+        {
+          "y": 292,
+          "segment": 213
+        },
+        {
+          "y": 276,
+          "segment": 214
+        },
+        {
+          "y": 231,
+          "segment": 215
+        },
+        {
+          "y": 182,
+          "segment": 216
+        },
+        {
+          "y": 90,
+          "segment": 217
+        },
+        {
+          "y": 79,
+          "segment": 228
+        }
+      ],
+      "newMoves": [
+        {
+          "y": 792,
+          "segment": 202
+        },
+        {
+          "y": 707,
+          "segment": 203
+        },
+        {
+          "y": 656,
+          "segment": 204
+        },
+        {
+          "y": 579,
+          "segment": 205
+        },
+        {
+          "y": 536,
+          "segment": 206
+        },
+        {
+          "y": 524,
+          "segment": 207
+        },
+        {
+          "y": 366,
+          "segment": 208
+        },
+        {
+          "y": 341,
+          "segment": 209
+        },
+        {
+          "y": 329,
+          "segment": 210
+        },
+        {
+          "y": 317,
+          "segment": 211
+        },
+        {
+          "y": 305,
+          "segment": 212
+        },
+        {
+          "y": 292,
+          "segment": 213
+        },
+        {
+          "y": 276,
+          "segment": 214
+        },
+        {
+          "y": 231,
+          "segment": 215
+        },
+        {
+          "y": 182,
+          "segment": 216
+        },
+        {
+          "y": 90,
+          "segment": 217
+        },
+        {
+          "y": 79,
+          "segment": 228
+        }
+      ],
+      "oldUp": [
+        {
+          "y": 0,
+          "segment": 228
+        },
+        {
+          "y": 130,
+          "segment": 227
+        },
+        {
+          "y": 150,
+          "segment": 226
+        },
+        {
+          "y": 235,
+          "segment": 225
+        },
+        {
+          "y": 355,
+          "segment": 224
+        },
+        {
+          "y": 589,
+          "segment": 223
+        },
+        {
+          "y": 638,
+          "segment": 222
+        },
+        {
+          "y": 696,
+          "segment": 218
+        },
+        {
+          "y": 706,
+          "segment": 203
+        },
+        {
+          "y": 708,
+          "segment": 202
+        }
+      ],
+      "newUp": [
+        {
+          "y": 0,
+          "segment": 228
+        },
+        {
+          "y": 130,
+          "segment": 227
+        },
+        {
+          "y": 150,
+          "segment": 226
+        },
+        {
+          "y": 235,
+          "segment": 225
+        },
+        {
+          "y": 355,
+          "segment": 224
+        },
+        {
+          "y": 589,
+          "segment": 223
+        },
+        {
+          "y": 638,
+          "segment": 222
+        },
+        {
+          "y": 659,
+          "segment": 220
+        },
+        {
+          "y": 685,
+          "segment": 218
+        },
+        {
+          "y": 706,
+          "segment": 203
+        },
+        {
+          "y": 708,
+          "segment": 202
+        }
+      ]
+    }
+  }
+]

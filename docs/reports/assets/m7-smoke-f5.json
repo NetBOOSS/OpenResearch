@@ -1,0 +1,206 @@
+[
+  {
+    "what": "排查：「外面」那一下点在了很高的文献行上、滚动事件把菜单收了（修复前的读数）",
+    "tag": "f5diag",
+    "steps": [
+      {
+        "triggerBox": {
+          "x": 1046,
+          "y": 193.984375,
+          "width": 28,
+          "height": 20.390625
+        }
+      },
+      {
+        "afterEsc": {
+          "table": true,
+          "active": "row-menu-4-trigger",
+          "clicks": [
+            {
+              "x": 1060,
+              "y": 204,
+              "target": "<button data-v-26a03034=\"\" type=\"button\" class=\"menu-trigger\" data-testid=\"row-menu-4-trig"
+            }
+          ]
+        }
+      },
+      {
+        "reopened": {
+          "table": true,
+          "active": "row-menu-4-translate",
+          "menuRect": [
+            954,
+            218,
+            1074,
+            288
+          ]
+        }
+      },
+      {
+        "afterOutside": {
+          "table": false,
+          "reader": true,
+          "clicks": [
+            {
+              "x": 1060,
+              "y": 204,
+              "target": "<button data-v-26a03034=\"\" type=\"button\" class=\"menu-trigger\" data-testid=\"row-menu-4-trig"
+            },
+            {
+              "x": 1060,
+              "y": 204,
+              "target": "<button data-v-26a03034=\"\" type=\"button\" class=\"menu-trigger\" data-testid=\"row-menu-4-trig"
+            },
+            {
+              "x": 700,
+              "y": 600,
+              "target": "<td data-v-e31603a3=\"\" class=\"col-year\">2017</td>"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "what": "终验（段落查找改写之后的代码上重跑）：409 段全走假上游",
+    "tag": "f5",
+    "steps": [
+      {
+        "name": "开始前这篇文献的译文缓存段数",
+        "at": "2026-12-25T09:31:09.834Z",
+        "cached": 0
+      },
+      {
+        "name": "每一行末尾都有「…」",
+        "at": "2026-12-25T09:31:09.885Z",
+        "onePerRow": true,
+        "result": "pass"
+      },
+      {
+        "name": "行数与「…」按钮数",
+        "at": "2026-12-25T09:31:09.885Z",
+        "rows": 5,
+        "triggers": 5
+      },
+      {
+        "name": "点「…」：在按钮下方右对齐展开，里面是「全文翻译」「打开」，焦点在第一项上",
+        "at": "2026-12-25T09:31:09.902Z",
+        "items": true,
+        "below": true,
+        "rightAligned": true,
+        "insideWindow": true,
+        "focused": true,
+        "stillOnList": true,
+        "result": "pass"
+      },
+      {
+        "name": "菜单展开时",
+        "at": "2026-12-25T09:31:09.902Z",
+        "openMenus": 1,
+        "items": [
+          "全文翻译",
+          "打开"
+        ],
+        "belowTrigger": true,
+        "aboveTrigger": false,
+        "rightAligned": true,
+        "insideWindow": true,
+        "focused": true,
+        "triggerText": "⋯"
+      },
+      {
+        "name": "Esc 收起菜单",
+        "at": "2026-12-25T09:31:09.905Z",
+        "closed": true,
+        "result": "pass"
+      },
+      {
+        "name": "点外面收起菜单（不会顺带打开文献）",
+        "at": "2026-12-25T09:31:09.935Z",
+        "closed": true,
+        "stillOnList": true,
+        "result": "pass"
+      },
+      {
+        "name": "打开另一行的菜单时，原来那个收起",
+        "at": "2026-12-25T09:31:09.963Z",
+        "oneOpen": true,
+        "secondOpen": true,
+        "result": "pass"
+      },
+      {
+        "name": "按钮下面放不下（窗口很矮）：菜单翻到按钮上方，不出窗口",
+        "at": "2026-12-25T09:31:10.541Z",
+        "above": true,
+        "insideWindow": true,
+        "rightAligned": true,
+        "result": "pass"
+      },
+      {
+        "name": "矮窗口里最后一行的菜单",
+        "at": "2026-12-25T09:31:10.541Z",
+        "lastId": "1",
+        "openMenus": 1,
+        "items": [
+          "全文翻译",
+          "打开"
+        ],
+        "belowTrigger": false,
+        "aboveTrigger": true,
+        "rightAligned": true,
+        "insideWindow": true,
+        "focused": true,
+        "triggerText": "⋯",
+        "viewport": {
+          "width": 1440,
+          "height": 300
+        }
+      },
+      {
+        "name": "点「全文翻译」：进了阅读器就是分栏（PDF 在左、译文面板在右），翻译已经自动开始",
+        "at": "2026-12-25T09:31:11.264Z",
+        "panelOpen": true,
+        "pdfShown": true,
+        "autoStarted": true,
+        "result": "pass"
+      },
+      {
+        "name": "自动开始时的按钮文字",
+        "at": "2026-12-25T09:31:11.264Z",
+        "startLabel": "翻译中…",
+        "pdfShown": true,
+        "title": "Deep Residual Learning for Image Recognition"
+      },
+      {
+        "name": "自动开始的翻译一直跑到全部译完；请求都发给了假的上游",
+        "at": "2026-12-25T09:31:37.347Z",
+        "allDone": true,
+        "wentToFake": true,
+        "demoText": true,
+        "result": "pass"
+      },
+      {
+        "name": "全文翻译的结果",
+        "at": "2026-12-25T09:31:37.349Z",
+        "segments": 409,
+        "upstreamRequests": 409,
+        "progressText": "已译 409 / 409 段",
+        "first": "【演示译文 3512】Deep Residual Learning for Im"
+      },
+      {
+        "name": "菜单里的「打开」：普通打开阅读器，不展开译文面板",
+        "at": "2026-12-25T09:31:38.552Z",
+        "readerOpen": true,
+        "noPanel": true,
+        "toggleLabel": true,
+        "result": "pass"
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:31:38.562Z",
+        "total": 9,
+        "failed": []
+      }
+    ]
+  }
+]

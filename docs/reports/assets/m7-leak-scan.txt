@@ -1,0 +1,130 @@
+# M7 提交泄漏自查
+
+- 范围：`git log -p e05dfc4..8aa7f05`（M7 的全部 12 个代码提交，含新增与删除行），加上 4 个证据文本文件的全文
+- 执行时间：2026-12-25 19:33:45 CST，分支 `feature/M7-fixes` @ `8aa7f05`
+- 做法：对补丁全文与证据文件全文匹配多种密钥形态。命中行只打印脱敏后的样子（12 位以上的连续字母数字串只留前 4 位），所以这份记录本身也不可能带出什么。Cargo.lock / pnpm-lock.yaml 的校验和不在扫描模式里（它们不是凭据）。
+- **结论：四种密钥形态在代码提交的补丁和证据文件里一共命中 0 处（补丁 0，证据文件 0）。**
+- `40 位以上的十六进制串` 有非零命中：都不是 Key——`git log` 每个提交头自带的提交哈希，和构建记录里 .app、DMG 的 sha256；逐处见下面的扫描输出。
+- 自检：每个被扫描的单元都能找到自检词（见各单元最后一行），扫描器是活的。
+
+## 提交列表
+
+```
+8aa7f05 test(reader): let the placement-mode guard test reach the guard
+d2830e7 refactor(translate): look the paragraph up by walking the reading order instead of grouping paragraphs into blocks
+1cfdf73 fix(translate): keep the PDF and the translation in step on resizes and two-column pages
+7140d5f fix(translate): keep the panel's top segment in step with its own alignment
+cf4b242 fix(db): recover after a panic that happens while the database lock is held
+45877cb feat(library): add a row menu with 全文翻译 and 打开
+d487b12 feat(translate): show the translation next to the PDF and keep them in step
+c3d85df fix(notes): place a note with one click and type into it
+dedf6b0 feat(library): let the library sidebar collapse
+932ac47 fix(reader): show each page from the top in one-page mode
+9b87484 fix(library): let the new-collection input be cancelled
+03823af fix(import): stop PDFs that panic the parsers from crashing release builds
+```
+
+## api_key.md 的跟踪状态（M7 期间没有读过这个文件，这里只问 git 认不认识它）
+
+```
+git ls-files --error-unmatch api_key.md
+  error: pathspec 'api_key.md' did not match any file(s) known to git
+  Did you forget to 'git add'?
+git check-ignore -v api_key.md
+  .gitignore:39:api_key.md	api_key.md
+git log --oneline --all -- api_key.md | wc -l
+  0   # 该文件在全部历史的任何分支上都没有被提交过
+```
+
+## M7 期间的模型请求去了哪里
+
+三家云端的 Key 一个都没有用到：PM 中途恢复的「三家云端真实 Key 验证」在准备脚本时被终端的权限分类器拦下，没有运行，`api_key.md` 一次也没有打开过。
+
+本机的模型请求分两段：
+
+1. 假上游（`fake_translator_m7.py`，127.0.0.1:18010，13:09 起）：联调桥的模型配置指向它，它对每个请求回一句「【演示译文 N】」并计数。F5 之后的全部实测都走这里。
+2. owner 的本地模型服务（Splash，127.0.0.1:18000）：**只有最早的两次联动实测走了它**（2026-12-25 13:03–13:05 和 13:10–13:12 CST，各 190 段，约 70 秒和 103 秒）。联调桥最初是沿用 M5、M6 的配置接着 Splash 起的；13:09 为了数得清请求数起了假上游，但桥只在库里没有模型配置时才用命令行传入的那个，而复用的测试库里存着指向 Splash 的配置，所以第二次仍然到了 Splash。13:13 发现，当场把测试库里的配置改指假上游，清掉那两篇的译文重做；14:01 用假上游的配置重起联调桥。此后每一次实测都数过请求数。Splash 本身没有被停掉或重启。
+
+## 扫描输出（脚本原样输出）
+
+```
+范围 e05dfc4..8aa7f05：12 个提交
+  8aa7f05 test(reader): let the placement-mode guard test reach the guard
+  d2830e7 refactor(translate): look the paragraph up by walking the reading order instead of grouping paragraphs into blocks
+  1cfdf73 fix(translate): keep the PDF and the translation in step on resizes and two-column pages
+  7140d5f fix(translate): keep the panel's top segment in step with its own alignment
+  cf4b242 fix(db): recover after a panic that happens while the database lock is held
+  45877cb feat(library): add a row menu with 全文翻译 and 打开
+  d487b12 feat(translate): show the translation next to the PDF and keep them in step
+  c3d85df fix(notes): place a note with one click and type into it
+  dedf6b0 feat(library): let the library sidebar collapse
+  932ac47 fix(reader): show each page from the top in one-page mode
+  9b87484 fix(library): let the new-collection input be cancelled
+  03823af fix(import): stop PDFs that panic the parsers from crashing release builds
+
+===== git log -p e05dfc4..8aa7f05：6824 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 12
+  api_key\.md                        命中 0
+  其中 40 位十六进制串的出处：{'commit 头': 12}
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 12, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 1, 'thinking': 0, '窗口': 12, 'Finished': 0, '127.0.0.1': 3, '最终门禁': 0, '现实版式': 0, '2026-12-25': 1}
+```
+
+
+```
+
+===== docs/reports/assets/m7-verify.txt：160 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 1, '现实版式': 0, '2026-12-25': 13}
+```
+
+
+```
+
+===== docs/reports/assets/m7-mutation.txt：199 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 4, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 0}
+```
+
+
+```
+
+===== docs/reports/assets/m7-build.txt：23 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 3
+  api_key\.md                        命中 0
+  其中 40 位十六进制串的出处：{'其它': 3}
+      L13: sha256 (binary): d1b0****
+      L14: sha256 (whole .app: every file's sha256, sorted, hashed again): fb0d****
+      L18: dmg: /Users/netboss/project/pape****/src-tauri/target/release/bundle/dmg/pape****   mtime: 2026-12-25 18:25:24   size: 7702911 bytes   sha256: 34a0***
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 1, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 0, '2026-12-25': 2}
+```
+
+
+```
+
+===== docs/reports/assets/m7-locate-diff.txt：80 行 =====
+  sk- 风格（DeepSeek / TokenPlus / OpenAI） 命中 0
+  鉴权头带长令牌                            命中 0
+  Authorization: Bearer              命中 0
+  智谱风格（32 位十六进制 + 后缀）                命中 0
+  40 位以上的十六进制串                       命中 0
+  api_key\.md                        命中 0
+  自检（必然出现的词的命中数）： {'api_key': 0, 'PaperRecord': 0, 'model_providers': 0, 'translate_paper': 0, 'firstCharMs': 0, 'injected': 0, '"seq"': 0, '已译': 0, 'thinking': 0, '窗口': 0, 'Finished': 0, '127.0.0.1': 0, '最终门禁': 0, '现实版式': 3, '2026-12-25': 0}
+```

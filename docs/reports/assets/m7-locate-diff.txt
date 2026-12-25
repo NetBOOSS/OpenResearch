@@ -1,0 +1,80 @@
+M7 段落查找改写的差分检查记录（d2830e7：按阅读顺序走，不再分块）
+================================================================================
+
+比的是两个版本的「页面上某个高度 → 第几段」：改之前的（分块：行首相差不超过 45 点算一块，一块一块走）
+和改之后的（从正读着的那一段出发，顺着阅读顺序走）。两个版本都原样抄进检查脚本，输入同一组段落锚点、
+参考线、正读着的那一段，逐个比答案。脚本是一次性的，没有入库；下面是它的原样输出和另一组在真实论文上的结果。
+
+一、随机版式（node locate_diff.mjs，每个种子 3000–5000 页）
+--------------------------------------------------------------------------------
+每页由一条条横带上下堆成；每条带是一股竖排的文字，或者并排的两股。同一股里相邻两段之间留空。
+第一种是「现实版式」：照真实论文页面的样子搭。另外三种是故意做出的、现实版式里没有的情况（相邻两段贴着 / 重叠；并排的两股靠得很近），用来看两个版本差在哪。
+每条检查 = 一页 × 一条参考线（0.5 点一格，外加每段上下沿和相邻两段交界处的两个边与正中间）× 一个「正读着的那一段」。
+
+== realistic pages: bands stacked, side-by-side flows >= 150 apart, positive gaps between paragraphs ==
+layouts=5000 checks=7105409 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=1 exit=0
+layouts=5000 checks=7113343 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=2 exit=0
+layouts=5000 checks=7075914 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=3 exit=0
+layouts=5000 checks=7042073 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=4 exit=0
+layouts=5000 checks=7075087 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=5 exit=0
+layouts=5000 checks=7074225 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=6 exit=0
+layouts=5000 checks=7029239 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=7 exit=0
+layouts=5000 checks=7076034 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=8 exit=0
+layouts=5000 checks=7077901 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=9 exit=0
+layouts=5000 checks=7032686 mismatches=0 seam=0 unclean=0 unexplained=0
+seed=10 exit=0
+== + touching/overlapping paragraphs inside one flow (cannot come out of the extraction) ==
+layouts=3000 checks=5317011 mismatches=348284 seam=348284 unclean=0 unexplained=0
+seed=1 exit=0
+layouts=3000 checks=5254146 mismatches=340222 seam=340222 unclean=0 unexplained=0
+seed=2 exit=0
+== + side-by-side flows only 20-100 apart (closer than real column gutters) ==
+layouts=3000 checks=4267954 mismatches=247975 seam=0 unclean=247975 unexplained=0
+seed=1 exit=0
+layouts=3000 checks=4264910 mismatches=231154 seam=0 unclean=231154 unexplained=0
+seed=2 exit=0
+== both ==
+layouts=3000 checks=5317011 mismatches=592729 seam=378283 unclean=214446 unexplained=0
+seed=1 exit=0
+layouts=3000 checks=5254146 mismatches=587733 seam=372578 unclean=215155 unexplained=0
+seed=2 exit=0
+
+怎么读：
+- 现实版式上 10 个种子共 50,000 页、70,701,911 次比对，两个版本没有一次不同。
+- 只有相邻两段贴着 / 重叠（seam），或者并排的两股行首差得比分块容差还近、被并成一块（unclean）时才不同；
+  这两类之外没有剩下的差异（unexplained = 0）。
+- 这两类在真实抽取里也会出现（公式里的分式、脚注、图里的标注），所以又做了第二部分。
+
+二、真实论文（联调桥页面里用阅读器自己的抽取代码，和已提交的旧版 text.ts / locate.ts 比）
+--------------------------------------------------------------------------------
+测试库的四篇：Attention（15 页 216 段）、BERT（16 页 378 段，双栏）、GAN（9 页 190 段）、ResNet（12 页 409 段）。
+
+（一）每页、每条参考线（0.5 点一格 + 段落上下沿 + 相邻两段交界的边和正中间）、每个「正读着的那一段」（本页全部，加上一页的最后一段和下一页的第一段）：
+  比对 2,252,348 次，不同 128,726 次（6%），全部是「线落在相邻两段范围重叠的地方」（seam = 128,726，其它两类 0）。
+  逐篇：Attention 1,083 / 420,185；BERT 6,638 / 737,462；GAN 1,567 / 355,663；ResNet 119,438 / 739,038。
+
+（二）按阅读方式把每一页走一遍：参考线从页首 1 点一格走到页底，再走回来，每一步「正读着的那一段」沿用同一边上一步的结果。
+  52 页共 84,040 步，两边高亮不同的 789 步（0.9%）。逐篇：Attention 20 / 23,790；BERT 171 / 26,944；GAN 40 / 14,274；ResNet 558 / 19,032。
+  正文里只有「差一段、几步」的不同（相邻两段范围重叠处：GAN 第 5 页的公式分式 19 点最长、ResNet 第 12 页的表格表头 18 点），
+  其余都在图里：
+  - ResNet 第 4 页（整页是图 3，三个网络图的层标注）：从上往下走，旧版从离页顶约 97 点起一直停在第 159 段
+    （「34-layer residual」，一条在图顶上的标注），约 530 步没动；新版跟着层标注一路走（第 58 段到第 91 段，
+    再到后面几列）。两边连续 503 步不一样。
+  - ResNet 第 6 页（图 5 的 relu 标注）从下往上走有 37 步不同。
+  - BERT 第 3 页（上半是图 1）往下走 95 步不同、第 15 页（图）57 步不同。
+
+（三）在应用里实测图表页（f6fig4 / f6fig6，证据在 m7-smoke-f6.json）：
+  ResNet 第 4 页参考线从页首挪到底：高亮换了 34 次、停在 35 个不同的段上；线上有段落文字的 36 个采样点里 33 个高亮的就是线上那段。
+  从底挪回顶：换了 9 次；36 个采样点里 34 个对得上。第 6 页：38 / 41、40 / 41。
+  对不上的采样点都是两种情况：线在段落上沿下 2 点以内（字形的框还没碰到线），或者图 3 底部到图注之间那一条
+  （从上往下读时，按阅读顺序的空白惯例停在图的最后一段标注上，而线上是右栏正文）。
+  点面板里图上的一条标注（「output size: 56」）：PDF 翻到它那里，它在滚动区顶端下 22 像素。

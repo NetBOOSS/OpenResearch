@@ -1,0 +1,160 @@
+M7 最终门禁输出（命令与关键行摘录）
+======================================================================================================
+
+跑在 feature/M7-fixes 的最后一个代码提交 8aa7f05 上（2026-12-25 18:27:58 CST 起，16 步的退出码见下）；此后只追加验收报告与证据文件。M7 的 12 个提交每次提交时都各自过了一遍提交门禁（见文末）。
+
+门禁的形状（提交门禁与最终验证共用前半段；最终验证在后面又加了 examples、发布构建的检查和变异检查）：
+
+  set -o pipefail
+  pnpm exec prettier --check . && pnpm exec eslint . && pnpm exec vue-tsc --noEmit
+  pnpm exec vitest run        # 连跑 3 遍，偶发失败要连跑才看得出来
+  cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+  pnpm verify                 # format:check + lint + typecheck + test + check:rust
+  (cd src-tauri && cargo test && cargo test --examples && cargo fmt --check && cargo build --examples)
+  pnpm build
+  # 发布构建里的检查：clippy 全部目标 -D warnings；只在发布构建里才走的分支的单测（关掉 lto 省时间）
+  (cd src-tauri && cargo clippy --release --all-targets -- -D warnings && cargo test --release --lib -- db::tests commands::tests paper::metadata::tests)
+  # Cargo.toml 护栏会不会真咬人：把 panic = "abort" 加回去，护栏必须红；去掉必须绿
+  mutation_guard.sh both
+
+每一步的退出码（zsh /tmp/pr_tools/m7_verify.sh，每步的完整输出各写一个日志，这里只摘关键行）：
+
+  prettier exit=0
+  eslint exit=0
+  vue-tsc exit=0
+  vitest-1 exit=0
+  vitest-2 exit=0
+  vitest-3 exit=0
+  clippy exit=0
+  pnpm-verify exit=0
+  cargo-test exit=0
+  cargo-test-examples exit=0
+  cargo-fmt exit=0
+  cargo-build-examples exit=0
+  pnpm-build exit=0
+  clippy-release exit=0
+  cargo-test-release exit=0
+  mutation exit=0
+
+结论：16/16 步退出码 0，全绿。
+
+vitest 第 1 遍：Test Files  27 passed (27) | Tests  445 passed (445)
+vitest 第 2 遍：Test Files  27 passed (27) | Tests  445 passed (445)
+vitest 第 3 遍：Test Files  27 passed (27) | Tests  445 passed (445)
+
+前端测试按文件（27 个文件，共 445 个；M6 结束时 352 个）
+
+    66    47   +19  reader/PdfReader
+    45    45    +0  settings/ProviderSettingsDialog
+    35    35    +0  ai/render
+    28     0   +28  reader/locate
+    27    26    +1  reader/text
+    23    18    +5  library/PaperLibrary
+    21    15    +6  library/CollectionTree
+    20    20    +0  ai/store
+    20    16    +4  reader/AnnotationBox
+    20    10   +10  reader/TranslateView
+    14    10    +4  layout/layout
+    13    13    +0  api/providers
+    11    11    +0  ai/translationStore
+    10    10    +0  ai/ChatPanel
+    10     0   +10  common/InlineNameInput
+    10    10    +0  layout/AiPanel
+     9     9    +0  ai/warm
+     9     9    +0  reader/TranslateOverlay
+     8     8    +0  ai/MarkdownContent
+     8     8    +0  library/PaperEditDialog
+     8     7    +1  reader/annotationStore
+     8     8    +0  reader/title-refine
+     6     6    +0  api/chat
+     6     6    +0  reader/SelectionToolbar
+     5     0    +5  common/ActionMenu
+     4     4    +0  api/translation
+     1     1    +0  reader/title-refine.real
+  ----
+   445   352   +93  合计（列：M7 / M6 / 增减）
+
+Rust 测试按模块（cargo test 的 lib 单元测试，177 个；M6 结束时 173 个）
+
+   38  llm                
+   17  translate          （M5 的 17 个，没变）
+   13  llm::sse           
+   12  paper::metadata    （M3 的 9 个 + F1 的 3 个：疑凶 PDF 被降级、catch_panics、Cargo.toml 护栏）  +3 相对 M6
+   11  llm::context       
+   11  provider           
+    9  paper::edit / progress / read 
+    8  note               
+    7  paper::import      
+    5  commands           
+    5  db                 （锁不可重入的 4 个 + F1 的后续：拿着锁时 panic 之后锁还能用）  +1 相对 M6
+    5  llm::error         
+    5  llm::prompts       
+    5  llm::segment       
+    5  storage            
+    4  collection         
+    4  db::migrations     
+    4  paper::hash / r#move 
+    4  paper::list        
+    3  chat               
+    2  settings           
+  ----
+  177  合计（M6 结束时 173 个，+4：paper::metadata +3、db +1）
+
+examples（cargo test --examples）：test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+发布构建里的单测：test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 155 filtered out; finished in 0.39s
+
+Cargo.toml 护栏的变异检查（加回 panic = "abort" → 跑护栏和 F1 的回归用例 → 去掉）：
+  mutant exit=101 | fixed exit=0   （101 = 有用例红，0 = 全绿）
+
+每个提交的提交门禁（pnpm verify → cargo test → 泄漏扫描 → git add → git commit，任何一步红了就不提交）：
+
+  门禁名        提交      退出码
+  f1            2026-12-25 11:28:12  gate exit=0
+  f2            2026-12-25 11:52:53  gate exit=0
+  f8            2026-12-25 12:07:38  gate exit=0
+  f3            2026-12-25 12:16:09  gate exit=0
+  f4            2026-12-25 12:29:35  gate exit=0
+  f6            2026-12-25 13:14:01  gate exit=0
+  f5            2026-12-25 13:28:01  gate exit=0
+  db            2026-12-25 13:51:43  gate exit=0
+  f6b           2026-12-25 14:25:29  gate exit=0
+  f6c           2026-12-25 15:55:26  gate exit=0
+  locate-walk   2026-12-25 17:23:37  gate exit=0
+  guard-test    2026-12-25 18:18:04  gate exit=0
+  （门禁跑在该提交之前，记下的是提交前的 HEAD 和时间；按时间顺序对应下面 12 个提交。`locate-walk` 的提交信息后来只改了文字，树没动。）
+
+本里程碑的提交（git log e05dfc4..HEAD）：
+
+```
+8aa7f05 test(reader): let the placement-mode guard test reach the guard
+d2830e7 refactor(translate): look the paragraph up by walking the reading order instead of grouping paragraphs into blocks
+1cfdf73 fix(translate): keep the PDF and the translation in step on resizes and two-column pages
+7140d5f fix(translate): keep the panel's top segment in step with its own alignment
+cf4b242 fix(db): recover after a panic that happens while the database lock is held
+45877cb feat(library): add a row menu with 全文翻译 and 打开
+d487b12 feat(translate): show the translation next to the PDF and keep them in step
+c3d85df fix(notes): place a note with one click and type into it
+dedf6b0 feat(library): let the library sidebar collapse
+932ac47 fix(reader): show each page from the top in one-page mode
+9b87484 fix(library): let the new-collection input be cancelled
+03823af fix(import): stop PDFs that panic the parsers from crashing release builds
+```
+
+工作区状态（跑之前记的）：
+
+   M "docs/reports/\344\270\200\346\234\237\351\252\214\346\224\266\347\202\271\346\243\200\345\215\225.md"
+  ?? docs/design/
+  ?? "docs/\344\272\214\346\234\237\345\274\200\345\217\221\344\273\273\345\212\241\346\270\205\345\215\225.md"
+  8aa7f05 test(reader): let the placement-mode guard test reach the guard
+  d2830e7 refactor(translate): look the paragraph up by walking the reading order instead of grouping paragraphs into blocks
+  1cfdf73 fix(translate): keep the PDF and the translation in step on resizes and two-column pages
+  7140d5f fix(translate): keep the panel's top segment in step with its own alignment
+  cf4b242 fix(db): recover after a panic that happens while the database lock is held
+  45877cb feat(library): add a row menu with 全文翻译 and 打开
+  d487b12 feat(translate): show the translation next to the PDF and keep them in step
+  c3d85df fix(notes): place a note with one click and type into it
+  dedf6b0 feat(library): let the library sidebar collapse
+  932ac47 fix(reader): show each page from the top in one-page mode
+  9b87484 fix(library): let the new-collection input be cancelled
+  03823af fix(import): stop PDFs that panic the parsers from crashing release builds
+

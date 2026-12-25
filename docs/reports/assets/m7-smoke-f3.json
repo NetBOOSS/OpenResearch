@@ -1,0 +1,94 @@
+[
+  {
+    "what": "终验（段落查找改写之后的代码上重跑）",
+    "tag": "f3",
+    "steps": [
+      {
+        "name": "初始：目录栏展开 260px",
+        "at": "2026-12-25T09:30:25.426Z",
+        "sidebar": 260,
+        "rail": null,
+        "reader": 840,
+        "viewport": 1440,
+        "stored": null,
+        "expected": {
+          "sidebar": 260,
+          "rail": null,
+          "reader": 840,
+          "stored": null
+        },
+        "result": "pass"
+      },
+      {
+        "name": "点收起：换成 36px 窄栏，阅读区宽出 224px",
+        "at": "2026-12-25T09:30:25.644Z",
+        "sidebar": null,
+        "rail": 36,
+        "reader": 1064,
+        "viewport": 1440,
+        "stored": "1",
+        "expected": {
+          "sidebar": null,
+          "rail": 36,
+          "reader": 1064,
+          "stored": "1"
+        },
+        "result": "pass"
+      },
+      {
+        "name": "重新打开页面：还是收着的",
+        "at": "2026-12-25T09:30:25.685Z",
+        "sidebar": null,
+        "rail": 36,
+        "reader": 1064,
+        "viewport": 1440,
+        "stored": "1",
+        "expected": {
+          "sidebar": null,
+          "rail": 36,
+          "reader": 1064,
+          "stored": "1"
+        },
+        "result": "pass"
+      },
+      {
+        "name": "点展开：恢复 260px，目录树还在",
+        "at": "2026-12-25T09:30:25.902Z",
+        "sidebar": 260,
+        "rail": null,
+        "reader": 840,
+        "viewport": 1440,
+        "stored": "0",
+        "expected": {
+          "sidebar": 260,
+          "rail": null,
+          "reader": 840,
+          "stored": "0"
+        },
+        "result": "pass"
+      },
+      {
+        "name": "展开后的目录树 / 收着时与展开后的文献行数",
+        "at": "2026-12-25T09:30:25.902Z",
+        "tree": [
+          "机器学习",
+          "GAN",
+          "Transformer"
+        ],
+        "rowsCollapsed": 5,
+        "rowsExpanded": 5
+      },
+      {
+        "name": "收着时打开文献：PDF 滚动区宽度",
+        "at": "2026-12-25T09:30:27.910Z",
+        "scrollWidth": 1064
+      },
+      {
+        "name": "汇总",
+        "at": "2026-12-25T09:30:27.950Z",
+        "total": 4,
+        "failed": []
+      }
+    ]
+  }
+]

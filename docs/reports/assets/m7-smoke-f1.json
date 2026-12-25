@@ -1,0 +1,325 @@
+[
+  {
+    "what": "① 开发版桥：同一链路（选中目录 → import_pdfs → DOM drop → 重复导入），不崩（开发版本来就是 unwind）",
+    "tag": "f1",
+    "steps": [
+      {
+        "name": "开始",
+        "at": "2026-12-25T02:50:02.350Z",
+        "pdf": "/tmp/2607.26909.pdf",
+        "viewport": "1440x900"
+      },
+      {
+        "name": "已点选目录",
+        "at": "2026-12-25T02:50:02.857Z",
+        "nodeSelected": true,
+        "emptyHint": "还没有文献。点击「导入 PDF」或直接把文件拖进窗口。"
+      },
+      {
+        "name": "import_pdfs 返回",
+        "at": "2026-12-25T02:50:03.187Z",
+        "outcomes": [
+          {
+            "paperId": 1,
+            "status": "added"
+          }
+        ]
+      },
+      {
+        "name": "list_papers(collection) 返回",
+        "at": "2026-12-25T02:50:03.188Z",
+        "count": 0
+      },
+      {
+        "name": "list_papers(all) 返回",
+        "at": "2026-12-25T02:50:03.189Z",
+        "count": 1
+      },
+      {
+        "name": "DOM drop 已派发到目录节点",
+        "at": "2026-12-25T02:50:03.796Z",
+        "dispatched": true
+      },
+      {
+        "name": "第二次导入同一文件",
+        "at": "2026-12-25T02:50:03.806Z",
+        "outcomes": [
+          {
+            "existingId": 1,
+            "status": "duplicate"
+          }
+        ]
+      },
+      {
+        "name": "导入后的文献行",
+        "at": "2026-12-25T02:50:03.807Z",
+        "rows": [
+          {
+            "authors": "Jinlan Liu; Zhiying Tu; Yongchao Xing; Yicheng Liu; Bolin Zhang; Dianbo Sui; Dianhui Chu; Hongliang Sun",
+            "collectionId": null,
+            "createdAt": "2026-12-25 02:50:03",
+            "currentPage": 1,
+            "filePath": "papers/2607.26909.pdf",
+            "id": 1,
+            "journal": "",
+            "progressPercent": 10,
+            "remarks": "",
+            "title": "Dual-Path LLM Reasoning for Multimodal Few-Shot Knowledge Graph Completion",
+            "totalPages": 10,
+            "year": 2026
+          }
+        ]
+      },
+      {
+        "name": "完成",
+        "at": "2026-12-25T02:50:03.807Z",
+        "steps": 8
+      }
+    ]
+  },
+  {
+    "what": "② 开发版桥：导入疑凶文件（panic 被 catch_unwind 接住，不崩）",
+    "tag": "f1b",
+    "steps": [
+      {
+        "name": "导入疑凶文件返回",
+        "at": "2026-12-25T02:54:08.017Z",
+        "outcomes": [
+          {
+            "paperId": 2,
+            "status": "added"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "what": "③ 真机：真实 Tauri 窗口（pnpm tauri dev，开发版）里导入疑凶文件、再删掉，跑了 3 遍，都不崩。开发版本来就是 unwind，所以这里确认的是导入链路在真窗口里能走通；崩溃本身是在发布版桥上复现的（见 ④）",
+    "tag": "f1real+",
+    "steps": [
+      {
+        "name": "真机复现开始",
+        "at": "2026-12-25T02:56:08.164Z",
+        "pdf": "/tmp/pr_smoke/m7/culprit.pdf",
+        "href": "http://localhost:1420/",
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/"
+      },
+      {
+        "name": "import_pdfs 返回",
+        "at": "2026-12-25T02:56:10.111Z",
+        "outcomes": [
+          {
+            "status": "added",
+            "paperId": 3
+          }
+        ]
+      },
+      {
+        "name": "已删除刚导入的文献（恢复原状）",
+        "at": "2026-12-25T02:56:10.113Z",
+        "id": 3
+      },
+      {
+        "name": "完成",
+        "at": "2026-12-25T02:56:10.113Z"
+      }
+    ]
+  },
+  {
+    "what": "③ 真机：真实 Tauri 窗口（pnpm tauri dev，开发版）里导入疑凶文件、再删掉，跑了 3 遍，都不崩。开发版本来就是 unwind，所以这里确认的是导入链路在真窗口里能走通；崩溃本身是在发布版桥上复现的（见 ④）",
+    "tag": "f1real+",
+    "steps": [
+      {
+        "name": "真机复现开始",
+        "at": "2026-12-25T02:57:30.869Z",
+        "pdf": "/tmp/pr_smoke/m7/culprit.pdf",
+        "href": "http://localhost:1420/",
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/"
+      },
+      {
+        "name": "import_pdfs 返回",
+        "at": "2026-12-25T02:57:32.821Z",
+        "outcomes": [
+          {
+            "status": "added",
+            "paperId": 4
+          }
+        ]
+      },
+      {
+        "name": "已删除刚导入的文献（恢复原状）",
+        "at": "2026-12-25T02:57:32.823Z",
+        "id": 4
+      },
+      {
+        "name": "完成",
+        "at": "2026-12-25T02:57:32.823Z"
+      }
+    ]
+  },
+  {
+    "what": "③ 真机：真实 Tauri 窗口（pnpm tauri dev，开发版）里导入疑凶文件、再删掉，跑了 3 遍，都不崩。开发版本来就是 unwind，所以这里确认的是导入链路在真窗口里能走通；崩溃本身是在发布版桥上复现的（见 ④）",
+    "tag": "f1real+",
+    "steps": [
+      {
+        "name": "真机复现开始",
+        "at": "2026-12-25T02:57:44.918Z",
+        "pdf": "/tmp/pr_smoke/m7/culprit.pdf",
+        "href": "http://localhost:1420/",
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/"
+      },
+      {
+        "name": "import_pdfs 返回",
+        "at": "2026-12-25T02:57:46.872Z",
+        "outcomes": [
+          {
+            "status": "added",
+            "paperId": 5
+          }
+        ]
+      },
+      {
+        "name": "已删除刚导入的文献（恢复原状）",
+        "at": "2026-12-25T02:57:46.874Z",
+        "id": 5
+      },
+      {
+        "name": "完成",
+        "at": "2026-12-25T02:57:46.874Z"
+      }
+    ]
+  },
+  {
+    "what": "④ 发布版桥修复前后对照：同一个文件、同一条代码路径（修复前进程被 SIGABRT 带走，崩溃报告 m5_ui_bridge-2026-12-25-110139.ips；修复后照常返回）",
+    "tag": "f1rel-029",
+    "steps": [
+      {
+        "name": "发布版桥：导入疑凶文件开始",
+        "at": "2026-12-25T03:01:37.945Z"
+      }
+    ]
+  },
+  {
+    "what": "④ 发布版桥修复前后对照：同一个文件、同一条代码路径（修复前进程被 SIGABRT 带走，崩溃报告 m5_ui_bridge-2026-12-25-110139.ips；修复后照常返回）",
+    "tag": "f1rel-030",
+    "steps": [
+      {
+        "name": "发布版桥：导入报错",
+        "at": "2026-12-25T03:01:38.009Z",
+        "error": "TypeError: network error"
+      }
+    ]
+  },
+  {
+    "what": "④ 发布版桥修复前后对照：同一个文件、同一条代码路径（修复前进程被 SIGABRT 带走，崩溃报告 m5_ui_bridge-2026-12-25-110139.ips；修复后照常返回）",
+    "tag": "f1rel-031",
+    "steps": [
+      {
+        "name": "修复后的发布版桥：导入返回",
+        "at": "2026-12-25T03:06:59.554Z",
+        "outcomes": [
+          {
+            "paperId": 1,
+            "status": "added"
+          }
+        ],
+        "ms": 60
+      }
+    ]
+  },
+  {
+    "what": "④ 发布版桥修复前后对照：同一个文件、同一条代码路径（修复前进程被 SIGABRT 带走，崩溃报告 m5_ui_bridge-2026-12-25-110139.ips；修复后照常返回）",
+    "tag": "f1rel-032",
+    "steps": [
+      {
+        "name": "修复后的发布版桥：库里的文献",
+        "at": "2026-12-25T03:06:59.555Z",
+        "count": 1,
+        "titles": [
+          ""
+        ]
+      }
+    ]
+  },
+  {
+    "what": "④ 发布版桥修复前后对照：同一个文件、同一条代码路径（修复前进程被 SIGABRT 带走，崩溃报告 m5_ui_bridge-2026-12-25-110139.ips；修复后照常返回）",
+    "tag": "f1rel-033",
+    "steps": [
+      {
+        "name": "修复后的发布版桥：已删除（恢复）",
+        "at": "2026-12-25T03:06:59.557Z"
+      }
+    ]
+  },
+  {
+    "what": "⑤ 终验：最终代码（8aa7f05）的发布版联调桥导入疑凶文件、重复导入、再导一篇正常的，进程一直在",
+    "tag": "f1final",
+    "steps": [
+      {
+        "name": "F1 终验：最终代码的发布版联调桥导入疑凶 PDF",
+        "at": "2026-12-25T10:26:46.708289+00:00",
+        "import_culprit": {
+          "type": "ok",
+          "value": [
+            {
+              "paperId": 1,
+              "status": "added"
+            }
+          ]
+        },
+        "import_culprit_again": {
+          "type": "ok",
+          "value": [
+            {
+              "existingId": 1,
+              "status": "duplicate"
+            }
+          ]
+        },
+        "import_normal": {
+          "type": "ok",
+          "value": [
+            {
+              "paperId": 2,
+              "status": "added"
+            }
+          ]
+        },
+        "papers_at_end": {
+          "type": "ok",
+          "value": [
+            {
+              "authors": "Ashish Vaswani∗",
+              "collectionId": null,
+              "createdAt": "2026-12-25 10:26:46",
+              "currentPage": 1,
+              "filePath": "papers/1706.03762.pdf",
+              "id": 2,
+              "journal": "",
+              "progressPercent": 7,
+              "remarks": "",
+              "title": "Attention Is All You Need",
+              "totalPages": 15,
+              "year": 2017
+            },
+            {
+              "authors": "",
+              "collectionId": null,
+              "createdAt": "2026-12-25 10:26:45",
+              "currentPage": 1,
+              "filePath": "papers/culprit.pdf",
+              "id": 1,
+              "journal": "",
+              "progressPercent": 6,
+              "remarks": "",
+              "title": "",
+              "totalPages": 18,
+              "year": 2019
+            }
+          ]
+        },
+        "alive": "yes"
+      }
+    ]
+  }
+]
