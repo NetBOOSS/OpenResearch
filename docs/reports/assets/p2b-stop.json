@@ -1,0 +1,3742 @@
+{
+  "aborted": {
+    "ok": true,
+    "error": null,
+    "ms": 1824,
+    "stop": "aborted",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 3,
+    "content": "抱歉，",
+    "reasoningChars": 985,
+    "errorField": null,
+    "usage": {
+      "input": 0,
+      "output": 0
+    },
+    "baselineTokens": 0,
+    "baselineMessageCount": 6,
+    "contentHead": "抱歉，",
+    "contentTail": "抱歉，",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering",
+      "stopping"
+    ],
+    "counts": {
+      "status": 4,
+      "started": 1,
+      "reasoningDelta": 203,
+      "textDelta": 2,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 18,
+    "firstTextMs": 1801,
+    "firstReasoningMs": 81,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 1823,
+        "stop": "aborted",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 18,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 18,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 18,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 81,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 103,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 103,
+        "content": " asks",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 103,
+        "content": " for",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 139,
+        "content": " ten",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 139,
+        "content": " detailed",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 155,
+        "content": " points",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 155,
+        "content": " on",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 177,
+        "content": " self",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 177,
+        "content": "-",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 177,
+        "content": "attention",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 177,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 177,
+        "content": " each",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": " at",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": " least",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": "5",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": "0",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 219,
+        "content": " characters",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 220,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 220,
+        "content": " But",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 239,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 239,
+        "content": " document",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 255,
+        "content": " page",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 276,
+        "content": " only",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 276,
+        "content": " contains",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 277,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 320,
+        "content": " abstract",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 337,
+        "content": "-level",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 356,
+        "content": " text",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 356,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 356,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 374,
+        "content": " must",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 374,
+        "content": " not",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 397,
+        "content": " fabric",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 397,
+        "content": "ate",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 397,
+        "content": " content",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 439,
+        "content": " beyond",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 439,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 462,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 462,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 462,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 482,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 482,
+        "content": " only",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 482,
+        "content": " says",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " model",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " based",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " solely",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 502,
+        "content": " on",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " attention",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " mechanisms",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " dispens",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": "ing",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " with",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " recurrence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": " conv",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 542,
+        "content": "olutions",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 564,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 564,
+        "content": " So",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 564,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 581,
+        "content": " should",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 581,
+        "content": " say",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 581,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 622,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 622,
+        "content": " doesn",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 622,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 644,
+        "content": " cover",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 644,
+        "content": " details",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 663,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 663,
+        "content": " self",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 663,
+        "content": "-",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 663,
+        "content": "attention",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 663,
+        "content": " mechanism",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 678,
+        "content": " (",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 678,
+        "content": "Q",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 720,
+        "content": "/K",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 720,
+        "content": "/V",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 720,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 743,
+        "content": " formulas",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 743,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 763,
+        "content": " multi",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 763,
+        "content": "-head",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 763,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 763,
+        "content": " etc",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 782,
+        "content": ".),",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 782,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 782,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 798,
+        "content": " can",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 798,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 798,
+        "content": " provide",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 835,
+        "content": " ten",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 835,
+        "content": " points",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 854,
+        "content": " grounded",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 854,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 854,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 872,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 872,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 872,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 889,
+        "content": " should",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 889,
+        "content": " be",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 889,
+        "content": " honest",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 911,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 911,
+        "content": " offer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 930,
+        "content": " what",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 930,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 971,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 971,
+        "content": " says",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 993,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 993,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 993,
+        "content": " offer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1014,
+        "content": " to",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1036,
+        "content": " help",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1036,
+        "content": " if",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1058,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1058,
+        "content": " provides",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1079,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1079,
+        "content": " relevant",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1079,
+        "content": " pages",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1111,
+        "content": " (",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1111,
+        "content": "e",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1111,
+        "content": ".g",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1111,
+        "content": ".,",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1129,
+        "content": " Section",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1129,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1129,
+        "content": "3",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1129,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1152,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1152,
+        "content": " paper",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1152,
+        "content": ").",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1174,
+        "content": " Optionally",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1174,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1174,
+        "content": " can",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1197,
+        "content": " note",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1197,
+        "content": " that",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1229,
+        "content": " general",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1229,
+        "content": " knowledge",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1251,
+        "content": " could",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1251,
+        "content": " be",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1272,
+        "content": " offered",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1273,
+        "content": " but",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1292,
+        "content": " clearly",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1292,
+        "content": " labeled",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1311,
+        "content": " as",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1311,
+        "content": " not",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1311,
+        "content": " from",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1311,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1349,
+        "content": " document",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1349,
+        "content": " —",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1350,
+        "content": " but",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1371,
+        "content": " instruction",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1371,
+        "content": " says",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1371,
+        "content": " don",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1388,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1388,
+        "content": " fabric",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1388,
+        "content": "ate",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1411,
+        "content": " literature",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1411,
+        "content": " content",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1411,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1411,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1451,
+        "content": " can",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1451,
+        "content": " offer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1472,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1472,
+        "content": " if",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1472,
+        "content": " they",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1491,
+        "content": " want",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1491,
+        "content": " general",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1511,
+        "content": " textbook",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1511,
+        "content": " explanation",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1531,
+        "content": " clearly",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1531,
+        "content": " separated",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1531,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1572,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1572,
+        "content": " can",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1572,
+        "content": " do",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1572,
+        "content": " that",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1595,
+        "content": " but",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1595,
+        "content": " ask",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1595,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1616,
+        "content": " Better",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1616,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1639,
+        "content": " state",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1660,
+        "content": " limitation",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1660,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1683,
+        "content": " list",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1683,
+        "content": " what",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1683,
+        "content": "'s",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1705,
+        "content": " available",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1705,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1705,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1705,
+        "content": " offer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1725,
+        "content": " options",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1725,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1725,
+        "content": "\n\n",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1725,
+        "content": "Keep",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1725,
+        "content": " it",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1747,
+        "content": " concise",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1747,
+        "content": " but",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1785,
+        "content": " helpful",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1785,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1801,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 1801,
+        "content": "抱歉",
+        "type": "textDelta"
+      },
+      {
+        "at": 1802,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 1823,
+        "status": "stopping",
+        "type": "status"
+      },
+      {
+        "at": 1823,
+        "input": 0,
+        "output": 0,
+        "type": "usage"
+      },
+      {
+        "at": 1823,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 1823,
+        "stop": "aborted",
+        "type": "done"
+      }
+    ]
+  },
+  "statusAfter": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 20634,
+    "state": "ready"
+  },
+  "next": {
+    "ok": true,
+    "error": null,
+    "ms": 2636,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 107,
+    "content": "材料里没有说明——第 1 页只把 “Transformer” 当作架构名称使用，未解释命名含义或词源。\n\n（若单从英语词义讲，\"transformer\" 意为「使改变之物／变压器」，但这属于通用词义，非本文内容。）",
+    "reasoningChars": 869,
+    "errorField": null,
+    "usage": {
+      "input": 27,
+      "output": 295
+    },
+    "baselineTokens": 610,
+    "baselineMessageCount": 6,
+    "contentHead": "材料里没有说明——第 1 页只把 “Transformer” 当作架构名称使用，未解释命名含义或词源。\n\n（若单从英语词义讲，\"transformer\" 意为「使改变之物／变压器」，但这属于通用词义，非本文内容。）",
+    "contentTail": "材料里没有说明——第 1 页只把 “Transformer” 当作架构名称使用，未解释命名含义或词源。\n\n（若单从英语词义讲，\"transformer\" 意为「使改变之物／变压器」，但这属于通用词义，非本文内容。）",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 1,
+      "reasoningDelta": 230,
+      "textDelta": 62,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 20,
+    "firstTextMs": 2051,
+    "firstReasoningMs": 62,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 2636,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 20,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 20,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 20,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 62,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 97,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 97,
+        "content": " asks",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 97,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 112,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 112,
+        "content": "用一个",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 112,
+        "content": "词",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "回答",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "：",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "Transformer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "的",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "英文",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 153,
+        "content": "原",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "意",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "是什么",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "？",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 191,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 191,
+        "content": " —",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 191,
+        "content": " What",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 208,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 208,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 208,
+        "content": " original",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 229,
+        "content": "/l",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 229,
+        "content": "iteral",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 229,
+        "content": " meaning",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 229,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 229,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 273,
+        "content": " English",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 273,
+        "content": " word",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 273,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 273,
+        "content": "Transformer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 273,
+        "content": "\"?",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 291,
+        "content": " This",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 313,
+        "content": " isn",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 313,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 313,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 313,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 335,
+        "content": " document",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 335,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 335,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 335,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 358,
+        "content": " only",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 358,
+        "content": " mentions",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 378,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 378,
+        "content": "Transformer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 394,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 394,
+        "content": " as",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 394,
+        "content": " a",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 431,
+        "content": " name",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 431,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 431,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 446,
+        "content": " architecture",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 446,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 446,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 479,
+        "content": " literal",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 479,
+        "content": " meaning",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 496,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 496,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": "transform",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": "er",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": " English",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 531,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 552,
+        "content": " something",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 571,
+        "content": " that",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 571,
+        "content": " transforms",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": "/",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": "changes",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": " —",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": " e",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": ".g",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 608,
+        "content": ".,",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 627,
+        "content": " a",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 627,
+        "content": " device",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 648,
+        "content": " that",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 648,
+        "content": " changes",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 671,
+        "content": " (",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 709,
+        "content": "v",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 709,
+        "content": "oltage",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 730,
+        "content": " transformer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 731,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 749,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 750,
+        "content": "变压器",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 750,
+        "content": ").",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 750,
+        "content": " But",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 771,
+        "content": " this",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 771,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 812,
+        "content": " general",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 812,
+        "content": " knowledge",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 812,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 812,
+        "content": " not",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 828,
+        "content": " from",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 828,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 848,
+        "content": " paper",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 848,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 848,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 848,
+        "content": " should",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 881,
+        "content": " say",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 881,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 881,
+        "content": " document",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 881,
+        "content": " doesn",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 881,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 903,
+        "content": " cover",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 904,
+        "content": " this",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 904,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 904,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 904,
+        "content": " note",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 925,
+        "content": " it",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 925,
+        "content": "'s",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 925,
+        "content": " general",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 943,
+        "content": " English",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 980,
+        "content": " knowledge",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 980,
+        "content": " if",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 998,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1016,
+        "content": " mention",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1016,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1036,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1036,
+        "content": " instruction",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1036,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1055,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1056,
+        "content": "材料",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1095,
+        "content": "里没有",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1095,
+        "content": "的就",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1095,
+        "content": "明",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1095,
+        "content": "说",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1095,
+        "content": "，",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1133,
+        "content": "不要",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1133,
+        "content": "臆",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1133,
+        "content": "造",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1133,
+        "content": "文献",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1133,
+        "content": "内容",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1149,
+        "content": "。",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1149,
+        "content": "So",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " should",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " say",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " paper",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": " doesn",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1170,
+        "content": "'t",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1206,
+        "content": " explain",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1206,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1223,
+        "content": " meaning",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1223,
+        "content": "/",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1243,
+        "content": "et",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1243,
+        "content": "ymology",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1243,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1277,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1277,
+        "content": " name",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1277,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1277,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1298,
+        "content": " can",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1319,
+        "content": " note",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1319,
+        "content": " that",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1358,
+        "content": " as",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1358,
+        "content": " general",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1358,
+        "content": " English",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1377,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1377,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1377,
+        "content": "transform",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1377,
+        "content": "er",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1377,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1395,
+        "content": " means",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1427,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1448,
+        "content": "使",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1470,
+        "content": "改变",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1489,
+        "content": "…",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1489,
+        "content": "的事物",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1489,
+        "content": "/",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1534,
+        "content": "变压器",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1534,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1534,
+        "content": " but",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1534,
+        "content": " flag",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1550,
+        "content": " it",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1550,
+        "content": "'s",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1550,
+        "content": " not",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1550,
+        "content": " from",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1550,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1584,
+        "content": " paper",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1584,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1584,
+        "content": " Keep",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1584,
+        "content": " it",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1600,
+        "content": " to",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1600,
+        "content": " one",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1600,
+        "content": " word",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1621,
+        "content": " as",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1621,
+        "content": " requested",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1621,
+        "content": "?",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1643,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1643,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1643,
+        "content": " asked",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1681,
+        "content": " one",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1681,
+        "content": " word",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1681,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1681,
+        "content": " But",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1702,
+        "content": " honesty",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1702,
+        "content": " requires",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1720,
+        "content": " flag",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1720,
+        "content": "ging",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1720,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1720,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1720,
+        "content": "'ll",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1758,
+        "content": " give",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1777,
+        "content": " brief",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1777,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1792,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1793,
+        "content": "文档",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1809,
+        "content": "未",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1809,
+        "content": "提及",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1850,
+        "content": ";",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1850,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1869,
+        "content": "若",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1869,
+        "content": "按",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1886,
+        "content": "英语",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1903,
+        "content": "词",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1903,
+        "content": "义",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1903,
+        "content": "（",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1925,
+        "content": "非",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1925,
+        "content": "文献",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1962,
+        "content": "内容",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1962,
+        "content": "）",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1962,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 1980,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2003,
+        "content": "改变",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2003,
+        "content": "者",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2003,
+        "content": "/",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2035,
+        "content": "变压器",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2035,
+        "content": "\".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 2051,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 2051,
+        "content": "材料",
+        "type": "textDelta"
+      },
+      {
+        "at": 2089,
+        "content": "里没有",
+        "type": "textDelta"
+      },
+      {
+        "at": 2089,
+        "content": "说明",
+        "type": "textDelta"
+      },
+      {
+        "at": 2089,
+        "content": "——",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": "第",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": "1",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": "页",
+        "type": "textDelta"
+      },
+      {
+        "at": 2109,
+        "content": "只",
+        "type": "textDelta"
+      },
+      {
+        "at": 2127,
+        "content": "把",
+        "type": "textDelta"
+      },
+      {
+        "at": 2148,
+        "content": " “",
+        "type": "textDelta"
+      },
+      {
+        "at": 2166,
+        "content": "Transformer",
+        "type": "textDelta"
+      },
+      {
+        "at": 2166,
+        "content": "”",
+        "type": "textDelta"
+      },
+      {
+        "at": 2166,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 2166,
+        "content": "当作",
+        "type": "textDelta"
+      },
+      {
+        "at": 2183,
+        "content": "架构",
+        "type": "textDelta"
+      },
+      {
+        "at": 2183,
+        "content": "名称",
+        "type": "textDelta"
+      },
+      {
+        "at": 2203,
+        "content": "使用",
+        "type": "textDelta"
+      },
+      {
+        "at": 2203,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 2218,
+        "content": "未",
+        "type": "textDelta"
+      },
+      {
+        "at": 2218,
+        "content": "解释",
+        "type": "textDelta"
+      },
+      {
+        "at": 2253,
+        "content": "命名",
+        "type": "textDelta"
+      },
+      {
+        "at": 2253,
+        "content": "含义",
+        "type": "textDelta"
+      },
+      {
+        "at": 2270,
+        "content": "或",
+        "type": "textDelta"
+      },
+      {
+        "at": 2270,
+        "content": "词",
+        "type": "textDelta"
+      },
+      {
+        "at": 2291,
+        "content": "源",
+        "type": "textDelta"
+      },
+      {
+        "at": 2291,
+        "content": "。",
+        "type": "textDelta"
+      },
+      {
+        "at": 2291,
+        "content": "\n\n",
+        "type": "textDelta"
+      },
+      {
+        "at": 2313,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 2313,
+        "content": "若",
+        "type": "textDelta"
+      },
+      {
+        "at": 2331,
+        "content": "单",
+        "type": "textDelta"
+      },
+      {
+        "at": 2370,
+        "content": "从",
+        "type": "textDelta"
+      },
+      {
+        "at": 2370,
+        "content": "英语",
+        "type": "textDelta"
+      },
+      {
+        "at": 2393,
+        "content": "词",
+        "type": "textDelta"
+      },
+      {
+        "at": 2393,
+        "content": "义",
+        "type": "textDelta"
+      },
+      {
+        "at": 2410,
+        "content": "讲",
+        "type": "textDelta"
+      },
+      {
+        "at": 2410,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 2430,
+        "content": "\"",
+        "type": "textDelta"
+      },
+      {
+        "at": 2430,
+        "content": "transform",
+        "type": "textDelta"
+      },
+      {
+        "at": 2430,
+        "content": "er",
+        "type": "textDelta"
+      },
+      {
+        "at": 2430,
+        "content": "\"",
+        "type": "textDelta"
+      },
+      {
+        "at": 2453,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 2453,
+        "content": "意为",
+        "type": "textDelta"
+      },
+      {
+        "at": 2474,
+        "content": "「",
+        "type": "textDelta"
+      },
+      {
+        "at": 2474,
+        "content": "使",
+        "type": "textDelta"
+      },
+      {
+        "at": 2474,
+        "content": "改变",
+        "type": "textDelta"
+      },
+      {
+        "at": 2496,
+        "content": "之物",
+        "type": "textDelta"
+      },
+      {
+        "at": 2528,
+        "content": "／",
+        "type": "textDelta"
+      },
+      {
+        "at": 2528,
+        "content": "变压器",
+        "type": "textDelta"
+      },
+      {
+        "at": 2528,
+        "content": "」",
+        "type": "textDelta"
+      },
+      {
+        "at": 2528,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 2528,
+        "content": "但这",
+        "type": "textDelta"
+      },
+      {
+        "at": 2544,
+        "content": "属于",
+        "type": "textDelta"
+      },
+      {
+        "at": 2544,
+        "content": "通用",
+        "type": "textDelta"
+      },
+      {
+        "at": 2565,
+        "content": "词",
+        "type": "textDelta"
+      },
+      {
+        "at": 2565,
+        "content": "义",
+        "type": "textDelta"
+      },
+      {
+        "at": 2565,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 2596,
+        "content": "非",
+        "type": "textDelta"
+      },
+      {
+        "at": 2597,
+        "content": "本文",
+        "type": "textDelta"
+      },
+      {
+        "at": 2597,
+        "content": "内容",
+        "type": "textDelta"
+      },
+      {
+        "at": 2635,
+        "content": "。）",
+        "type": "textDelta"
+      },
+      {
+        "at": 2635,
+        "input": 27,
+        "output": 295,
+        "type": "usage"
+      },
+      {
+        "at": 2636,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 2636,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "events": [
+    {
+      "at": 18,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "at": 18,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "at": 18,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "at": 81,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 103,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 103,
+      "content": " asks",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 103,
+      "content": " for",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 139,
+      "content": " ten",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 139,
+      "content": " detailed",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 155,
+      "content": " points",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 155,
+      "content": " on",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 177,
+      "content": " self",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 177,
+      "content": "-",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 177,
+      "content": "attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 177,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 177,
+      "content": " each",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": " at",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": " least",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": " ",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": "5",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": "0",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 219,
+      "content": " characters",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 220,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 220,
+      "content": " But",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 239,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 239,
+      "content": " document",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 255,
+      "content": " page",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 276,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 276,
+      "content": " contains",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 277,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 320,
+      "content": " abstract",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 337,
+      "content": "-level",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 356,
+      "content": " text",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 356,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 356,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 374,
+      "content": " must",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 374,
+      "content": " not",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 397,
+      "content": " fabric",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 397,
+      "content": "ate",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 397,
+      "content": " content",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 439,
+      "content": " beyond",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 439,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 462,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 462,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 462,
+      "content": " The",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 482,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 482,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 482,
+      "content": " says",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " model",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " is",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " based",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " solely",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 502,
+      "content": " on",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " mechanisms",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " dispens",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": "ing",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " with",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " recurrence",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": " conv",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 542,
+      "content": "olutions",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 564,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 564,
+      "content": " So",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 564,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 581,
+      "content": " should",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 581,
+      "content": " say",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 581,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 622,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 622,
+      "content": " doesn",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 622,
+      "content": "'t",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 644,
+      "content": " cover",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 644,
+      "content": " details",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 663,
+      "content": " of",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 663,
+      "content": " self",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 663,
+      "content": "-",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 663,
+      "content": "attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 663,
+      "content": " mechanism",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 678,
+      "content": " (",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 678,
+      "content": "Q",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 720,
+      "content": "/K",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 720,
+      "content": "/V",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 720,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 743,
+      "content": " formulas",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 743,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 763,
+      "content": " multi",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 763,
+      "content": "-head",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 763,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 763,
+      "content": " etc",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 782,
+      "content": ".),",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 782,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 782,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 798,
+      "content": " can",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 798,
+      "content": "'t",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 798,
+      "content": " provide",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 835,
+      "content": " ten",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 835,
+      "content": " points",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 854,
+      "content": " grounded",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 854,
+      "content": " in",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 854,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 872,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 872,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 872,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 889,
+      "content": " should",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 889,
+      "content": " be",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 889,
+      "content": " honest",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 911,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 911,
+      "content": " offer",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 930,
+      "content": " what",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 930,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 971,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 971,
+      "content": " says",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 993,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 993,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 993,
+      "content": " offer",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1014,
+      "content": " to",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1036,
+      "content": " help",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1036,
+      "content": " if",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1058,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1058,
+      "content": " provides",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1079,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1079,
+      "content": " relevant",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1079,
+      "content": " pages",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1111,
+      "content": " (",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1111,
+      "content": "e",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1111,
+      "content": ".g",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1111,
+      "content": ".,",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1129,
+      "content": " Section",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1129,
+      "content": " ",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1129,
+      "content": "3",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1129,
+      "content": " in",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1152,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1152,
+      "content": " paper",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1152,
+      "content": ").",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1174,
+      "content": " Optionally",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1174,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1174,
+      "content": " can",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1197,
+      "content": " note",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1197,
+      "content": " that",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1229,
+      "content": " general",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1229,
+      "content": " knowledge",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1251,
+      "content": " could",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1251,
+      "content": " be",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1272,
+      "content": " offered",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1273,
+      "content": " but",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1292,
+      "content": " clearly",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1292,
+      "content": " labeled",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1311,
+      "content": " as",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1311,
+      "content": " not",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1311,
+      "content": " from",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1311,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1349,
+      "content": " document",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1349,
+      "content": " —",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1350,
+      "content": " but",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1371,
+      "content": " instruction",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1371,
+      "content": " says",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1371,
+      "content": " don",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1388,
+      "content": "'t",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1388,
+      "content": " fabric",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1388,
+      "content": "ate",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1411,
+      "content": " literature",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1411,
+      "content": " content",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1411,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1411,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1451,
+      "content": " can",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1451,
+      "content": " offer",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1472,
+      "content": ":",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1472,
+      "content": " if",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1472,
+      "content": " they",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1491,
+      "content": " want",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1491,
+      "content": " general",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1511,
+      "content": " textbook",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1511,
+      "content": " explanation",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1531,
+      "content": " clearly",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1531,
+      "content": " separated",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1531,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1572,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1572,
+      "content": " can",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1572,
+      "content": " do",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1572,
+      "content": " that",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1595,
+      "content": " but",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1595,
+      "content": " ask",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1595,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1616,
+      "content": " Better",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1616,
+      "content": ":",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1639,
+      "content": " state",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1660,
+      "content": " limitation",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1660,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1683,
+      "content": " list",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1683,
+      "content": " what",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1683,
+      "content": "'s",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1705,
+      "content": " available",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1705,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1705,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1705,
+      "content": " offer",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1725,
+      "content": " options",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1725,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1725,
+      "content": "\n\n",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1725,
+      "content": "Keep",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1725,
+      "content": " it",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1747,
+      "content": " concise",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1747,
+      "content": " but",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1785,
+      "content": " helpful",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1785,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 1801,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "at": 1801,
+      "content": "抱歉",
+      "type": "textDelta"
+    },
+    {
+      "at": 1802,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "at": 1823,
+      "status": "stopping",
+      "type": "status"
+    },
+    {
+      "at": 1823,
+      "input": 0,
+      "output": 0,
+      "type": "usage"
+    },
+    {
+      "at": 1823,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "at": 1823,
+      "stop": "aborted",
+      "type": "done"
+    }
+  ]
+}

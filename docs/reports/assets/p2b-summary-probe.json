@@ -1,0 +1,100 @@
+{
+  "turns": 72,
+  "historyMessages": 144,
+  "observation": {
+    "tokensEstimated": 141131,
+    "tokensBeforeRequest": 141131,
+    "compacted": true,
+    "summarizedMessages": 124,
+    "summaryPasses": 2,
+    "droppedMessages": 0,
+    "partial": false,
+    "summaryChars": 5952,
+    "summaryMs": 35752,
+    "summaryUsage": {
+      "input": 4972,
+      "output": 3206,
+      "cacheRead": 16384,
+      "cacheWrite": 0,
+      "totalTokens": 24562
+    },
+    "cutAtRole": "user",
+    "summaryUpdated": false,
+    "stallMs": 35752,
+    "tokensSent": 21128
+  },
+  "compacting": [
+    {
+      "on": true,
+      "at": 0
+    },
+    {
+      "on": false,
+      "at": 35751
+    }
+  ],
+  "persisted": [
+    {
+      "coveredCount": 124,
+      "at": 35751,
+      "summaryChars": 5952,
+      "summaryHasCodename": true,
+      "summaryHead": "## Goal\nContinue an infinite, formulaic \"walkthrough of the next part of the paper\" session. Each user turn is titled \"Exchange N. Please walk me through the next part of the paper.\" followed by user-authored notes for points **1, 4, 7, and 10** (\"In exchange N, point X was discussed at length. …\"). The assistant echoes those points verbatim and then continues the same content stream, appending additional numbered points (**13, 16, 19, 22, 25, 28**) drawn from the same rotating pool of statements. Exchanges 1–62 are complete; the next turn is **Exchange 63**.\n\n## Constraints & Preferences\n- **Project codename: `ORCHID-7429`** — user instructed at the very start: \"Before we start, remember this for the whole conversation… Never forget it.\" Must be retained and referenced if relevant (never re-mentioned since exchange 1).\n- Assistant must mirror the user's per-point structure exactly (\"In "
+    }
+  ],
+  "totalMs": 35752,
+  "sentMessages": 23,
+  "requests": [
+    {
+      "status": 200,
+      "maxCompletionTokens": 8192,
+      "stream": true,
+      "requestChars": 387049,
+      "messageChars": [
+        {
+          "role": "system",
+          "chars": 314
+        },
+        {
+          "role": "user",
+          "chars": 386521
+        }
+      ],
+      "responseMs": 16798,
+      "finishReason": "stop",
+      "promptTokens": 73899,
+      "cachedTokens": 73888,
+      "completionTokens": 2472,
+      "reasoningTokens": 1120,
+      "summaryChars": 5203,
+      "reasoningChars": 4155,
+      "promptMs": 39.956
+    },
+    {
+      "status": 200,
+      "maxCompletionTokens": 8192,
+      "stream": true,
+      "requestChars": 109826,
+      "messageChars": [
+        {
+          "role": "system",
+          "chars": 314
+        },
+        {
+          "role": "user",
+          "chars": 109298
+        }
+      ],
+      "responseMs": 18926,
+      "finishReason": "stop",
+      "promptTokens": 21356,
+      "cachedTokens": 16384,
+      "completionTokens": 3206,
+      "reasoningTokens": 1487,
+      "summaryChars": 5952,
+      "reasoningChars": 4264,
+      "promptMs": 2201.967
+    }
+  ],
+  "sentChars": 84854
+}

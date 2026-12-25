@@ -1,0 +1,8 @@
+$ pnpm --dir sidecar run build
+$ zsh build.sh
+bundle exit=0 size=4606286
+Generated single executable /Users/netboss/.nvm/versions/node/v26.13.0/bin/node + /tmp/pr_smoke/p2b/sidecar/sea-config.json -> /tmp/pr_smoke/p2b/sidecar/sea-prep.blob
+build-sea exit=0 codesign exit=0 size=150293328
+strip exit=0 resign exit=0 size=110931792
+selftest: {"ok":true,"mode":"--selftest","versions":{"node":"v26.13.0","pi-agent-core":"bundled","pi-ai":"bundled","pi-coding-agent":"bundled"}}
+artifact sha256=08ccbdf1d1cf4205e525cf21fcec5f491f0965ac113f13024b0a263d7398cf08 size=110931792 verify_exit=0

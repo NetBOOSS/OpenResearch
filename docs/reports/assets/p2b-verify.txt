@@ -1,0 +1,46 @@
+$ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ vue-tsc --noEmit
+$ vitest run && pnpm --dir sidecar test
+
+ RUN  v5.1.2 /Users/netboss/project/paper_reader
+
+
+ Test Files  29 passed (29)
+      Tests  479 passed (479)
+   Start at  02:15:12
+   Duration  8.08s (environment 54%, tests 42%, import 4%, transform 1%)
+
+$ node --test test/
+✔ 阈值之下不压缩、不回调 (0.693167ms)
+✔ 过阈值压缩一次：切点在 user 消息、立刻回调持久化、发出摘要+保留尾部 (0.283709ms)
+✔ 跨轮 baseline：上一轮的服务商口径 + 新增估算，没过阈值就不重新摘要 (0.12375ms)
+✔ 反例：压缩后的服务商口径仍超阈值时，下一轮继续压缩（P2A 报告「四」） (0.119042ms)
+✔ 清空会话后条数对不上：丢弃旧摘要，从头重做 (0.074042ms)
+✔ 切点自检：扫一遍保留量，切点只能落在 user 消息上 (0.779375ms)
+✔ 摘要超长时硬截断到上限 (0.070208ms)
+✔ 要摘要的内容一次请求装不下：在 user 消息处分段，从最早的一段起依次摘要 (0.183666ms)
+✔ 分段摘要的预算：按 pi-ai 的估算口径留足输出，每段都装得进窗口 (0.174916ms)
+✔ 一轮对话本身就超过一段的预算：把最长的那条截到装得下再送 (0.189375ms)
+✔ 段数超过上限：留最早的一段与最近的几段，中段的丢掉并在摘要里注明 (0.299041ms)
+✔ 分段摘要做到一半失败：已摘要完的前几段照常生效，剩下的原样留着下一轮再压 (0.193916ms)
+✔ 第一段摘要就失败：整次压缩报错，什么都不落库 (0.232792ms)
+✔ 摘要撞了输出上限但已经有正文：收下并截到上限 (1.264333ms)
+✔ 撞了输出上限又几乎没有正文：仍按失败处理，压缩状态复位 (0.1825ms)
+✔ contextTokens：最近的有效助手 usage + 其后估算；无效 usage 跳过 (0.036708ms)
+✔ 照搬应用的 {role, content}：pi-ai 估算上下文时抛 TypeError（踩坑的现场） (0.376083ms)
+✔ 换成 pi 的消息形态后：估算不抛错，历史里的零用量不冒充服务商口径 (0.287459ms)
+✔ 空正文与缺字段的历史消息不会让 pi 崩 (0.061916ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 465.600917
+$ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s

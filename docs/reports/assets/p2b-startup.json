@@ -1,0 +1,265 @@
+{
+  "sidecar": "/Users/netboss/project/paper_reader/src-tauri/binaries/pi-agent-aarch64-apple-darwin",
+  "bridgeBin": "/Users/netboss/project/paper_reader/src-tauri/target/debug/examples/m5_ui_bridge",
+  "rounds": 5,
+  "readyMs": {
+    "all": [
+      153,
+      189,
+      180,
+      193,
+      167
+    ],
+    "min": 153,
+    "max": 193,
+    "median": 180
+  },
+  "firstTurnMs": [
+    1393,
+    1267,
+    1335,
+    1185,
+    1280
+  ],
+  "firstTurnFirstTextMs": [
+    839,
+    902,
+    931,
+    885,
+    954
+  ],
+  "sidecarGoneAfterBridgeExitMs": [
+    21,
+    22,
+    22,
+    22,
+    21
+  ],
+  "results": [
+    {
+      "round": 1,
+      "port": 18010,
+      "dbDir": "/tmp/pr_smoke/p2b/db-startup/r1",
+      "httpUpMs": 17,
+      "firstStatus": {
+        "at": 17,
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r1/sidecar.log",
+        "pid": null,
+        "state": "starting"
+      },
+      "pidSeenMs": 153,
+      "readyMs": 153,
+      "readyStatus": {
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r1/sidecar.log",
+        "pid": 20826,
+        "state": "ready"
+      },
+      "samples": [
+        {
+          "at": 17,
+          "state": "starting",
+          "pid": null
+        },
+        {
+          "at": 153,
+          "state": "ready",
+          "pid": 20826
+        }
+      ],
+      "firstTurn": {
+        "ms": 1393,
+        "firstTextMs": 839,
+        "stop": "stop",
+        "backend": "pi",
+        "content": "2\n\n（提示：这与当前文献《Attention Is All You Need》第 1 页的内容无关——该页只提到主流序列转换模型基于复杂的循环或卷积神经网络。如果你想了解注意力机制相关内容，我可以继续帮你解读。）",
+        "error": null
+      },
+      "sidecarGoneAfterBridgeExitMs": 21,
+      "bridgeErrTail": "bridge listening on http://127.0.0.1:18010 (db: /tmp/pr_smoke/p2b/db-startup/r1)\n"
+    },
+    {
+      "round": 2,
+      "port": 18011,
+      "dbDir": "/tmp/pr_smoke/p2b/db-startup/r2",
+      "httpUpMs": 29,
+      "firstStatus": {
+        "at": 29,
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r2/sidecar.log",
+        "pid": null,
+        "state": "starting"
+      },
+      "pidSeenMs": 189,
+      "readyMs": 189,
+      "readyStatus": {
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r2/sidecar.log",
+        "pid": 20828,
+        "state": "ready"
+      },
+      "samples": [
+        {
+          "at": 29,
+          "state": "starting",
+          "pid": null
+        },
+        {
+          "at": 189,
+          "state": "ready",
+          "pid": 20828
+        }
+      ],
+      "firstTurn": {
+        "ms": 1267,
+        "firstTextMs": 902,
+        "stop": "stop",
+        "backend": "pi",
+        "content": "2。\n\n（这与当前文献《Attention Is All You Need》第 1 页的内容无关——该页只提到主流序列转换模型基于复杂的循环或卷积神经网络，并未涉及任何数学运算。）",
+        "error": null
+      },
+      "sidecarGoneAfterBridgeExitMs": 22,
+      "bridgeErrTail": "bridge listening on http://127.0.0.1:18011 (db: /tmp/pr_smoke/p2b/db-startup/r2)\n"
+    },
+    {
+      "round": 3,
+      "port": 18012,
+      "dbDir": "/tmp/pr_smoke/p2b/db-startup/r3",
+      "httpUpMs": 28,
+      "firstStatus": {
+        "at": 28,
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r3/sidecar.log",
+        "pid": null,
+        "state": "starting"
+      },
+      "pidSeenMs": 180,
+      "readyMs": 180,
+      "readyStatus": {
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r3/sidecar.log",
+        "pid": 20830,
+        "state": "ready"
+      },
+      "samples": [
+        {
+          "at": 28,
+          "state": "starting",
+          "pid": null
+        },
+        {
+          "at": 180,
+          "state": "ready",
+          "pid": 20830
+        }
+      ],
+      "firstTurn": {
+        "ms": 1335,
+        "firstTextMs": 931,
+        "stop": "stop",
+        "backend": "pi",
+        "content": "**二**（2）\n\n说明：当前文献第 1 页只提到「The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.」，并未涉及算术内容，所以这个答案不是出自这篇论文，而是通用数学常识。",
+        "error": null
+      },
+      "sidecarGoneAfterBridgeExitMs": 22,
+      "bridgeErrTail": "bridge listening on http://127.0.0.1:18012 (db: /tmp/pr_smoke/p2b/db-startup/r3)\n"
+    },
+    {
+      "round": 4,
+      "port": 18013,
+      "dbDir": "/tmp/pr_smoke/p2b/db-startup/r4",
+      "httpUpMs": 28,
+      "firstStatus": {
+        "at": 28,
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r4/sidecar.log",
+        "pid": null,
+        "state": "starting"
+      },
+      "pidSeenMs": 193,
+      "readyMs": 193,
+      "readyStatus": {
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r4/sidecar.log",
+        "pid": 20832,
+        "state": "ready"
+      },
+      "samples": [
+        {
+          "at": 28,
+          "state": "starting",
+          "pid": null
+        },
+        {
+          "at": 193,
+          "state": "ready",
+          "pid": 20832
+        }
+      ],
+      "firstTurn": {
+        "ms": 1185,
+        "firstTextMs": 885,
+        "stop": "stop",
+        "backend": "pi",
+        "content": "2\n\n（说明：这与当前文献《Attention Is All You Need》第 1 页的内容无关，材料中并未涉及此问题。）",
+        "error": null
+      },
+      "sidecarGoneAfterBridgeExitMs": 22,
+      "bridgeErrTail": "bridge listening on http://127.0.0.1:18013 (db: /tmp/pr_smoke/p2b/db-startup/r4)\n"
+    },
+    {
+      "round": 5,
+      "port": 18014,
+      "dbDir": "/tmp/pr_smoke/p2b/db-startup/r5",
+      "httpUpMs": 15,
+      "firstStatus": {
+        "at": 15,
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r5/sidecar.log",
+        "pid": null,
+        "state": "starting"
+      },
+      "pidSeenMs": 167,
+      "readyMs": 167,
+      "readyStatus": {
+        "backend": "pi",
+        "failures": 0,
+        "logPath": "/tmp/pr_smoke/p2b/db-startup/r5/sidecar.log",
+        "pid": 20834,
+        "state": "ready"
+      },
+      "samples": [
+        {
+          "at": 15,
+          "state": "starting",
+          "pid": null
+        },
+        {
+          "at": 167,
+          "state": "ready",
+          "pid": 20834
+        }
+      ],
+      "firstTurn": {
+        "ms": 1280,
+        "firstTextMs": 954,
+        "stop": "stop",
+        "backend": "pi",
+        "content": "2\n\n（说明：当前文献第 1 页仅提到「The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.」（第 1 页），并未涉及任何算术内容，这个答案与文献无关。）",
+        "error": null
+      },
+      "sidecarGoneAfterBridgeExitMs": 21,
+      "bridgeErrTail": "bridge listening on http://127.0.0.1:18014 (db: /tmp/pr_smoke/p2b/db-startup/r5)\n"
+    }
+  ]
+}

@@ -1,0 +1,3125 @@
+{
+  "statusBefore": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 21446,
+    "state": "ready"
+  },
+  "rounds": [
+    {
+      "pid": 21446,
+      "degradedTurn": {
+        "ok": true,
+        "error": null,
+        "ms": 1668,
+        "stop": "stop",
+        "backend": "direct",
+        "degraded": true,
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "contentChars": 146,
+        "content": "第 1 页只有摘要：说明现有序列转换模型依赖复杂的循环或卷积网络，而本文提出的 Transformer 完全基于注意力机制。\n\n（另外需要更正：我上一条回答中提到的“方法—自注意力”“WMT 2014 结果”“相关工作”等内容，并不在你给我的节选里，那是我不该补充的推测，请以实际文本为准。）",
+        "reasoningChars": 367,
+        "errorField": null,
+        "usage": null,
+        "baselineTokens": null,
+        "baselineMessageCount": null,
+        "contentHead": "第 1 页只有摘要：说明现有序列转换模型依赖复杂的循环或卷积网络，而本文提出的 Transformer 完全基于注意力机制。\n\n（另外需要更正：我上一条回答中提到的“方法—自注意力”“WMT 2014 结果”“相关工作”等内容，并不在你给我的节选里，那是我不该补充的推测，请以实际文本为准。）",
+        "contentTail": "第 1 页只有摘要：说明现有序列转换模型依赖复杂的循环或卷积网络，而本文提出的 Transformer 完全基于注意力机制。\n\n（另外需要更正：我上一条回答中提到的“方法—自注意力”“WMT 2014 结果”“相关工作”等内容，并不在你给我的节选里，那是我不该补充的推测，请以实际文本为准。）",
+        "statuses": [
+          "starting",
+          "ready",
+          "degraded"
+        ],
+        "counts": {
+          "status": 3,
+          "started": 2,
+          "reasoningDelta": 71,
+          "textDelta": 82,
+          "done": 1
+        },
+        "firstEventMs": 18,
+        "firstTextMs": 862,
+        "firstReasoningMs": 211,
+        "compactionPauseMs": null,
+        "terminal": [
+          {
+            "at": 1668,
+            "stop": "stop",
+            "type": "done"
+          }
+        ],
+        "events": [
+          {
+            "at": 18,
+            "status": "starting",
+            "type": "status"
+          },
+          {
+            "at": 18,
+            "status": "ready",
+            "type": "status"
+          },
+          {
+            "at": 18,
+            "backend": "pi",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 19,
+            "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+            "status": "degraded",
+            "type": "status"
+          },
+          {
+            "at": 19,
+            "backend": "direct",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 211,
+            "content": "The",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 252,
+            "content": " user",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 252,
+            "content": " is",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 252,
+            "content": " asking",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 270,
+            "content": " about",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 270,
+            "content": " page",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 270,
+            "content": " ",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 270,
+            "content": "1",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 285,
+            "content": ",",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 285,
+            "content": " which",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 285,
+            "content": " is",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 285,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 326,
+            "content": " abstract",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 326,
+            "content": " only",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 326,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 349,
+            "content": " My",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 349,
+            "content": " previous",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 349,
+            "content": " response",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 371,
+            "content": " mentioned",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 392,
+            "content": " four",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 393,
+            "content": " parts",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 393,
+            "content": " of",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 413,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 413,
+            "content": " excerpt",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 413,
+            "content": " —",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 428,
+            "content": " but",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 428,
+            "content": " that",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 428,
+            "content": " was",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 472,
+            "content": " fabricated",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 491,
+            "content": " content",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 491,
+            "content": " (",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 491,
+            "content": "the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 510,
+            "content": " actual",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 510,
+            "content": " excerpt",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 510,
+            "content": " given",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 526,
+            "content": " only",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 526,
+            "content": " contains",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 526,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 568,
+            "content": " abstract",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 568,
+            "content": ").",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 568,
+            "content": " I",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 568,
+            "content": " should",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 585,
+            "content": " now",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 585,
+            "content": " answer",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 606,
+            "content": " accurately",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 606,
+            "content": ":",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 629,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 629,
+            "content": " current",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 629,
+            "content": " page",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 629,
+            "content": " contains",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 650,
+            "content": " only",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 650,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 650,
+            "content": " abstract",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 672,
+            "content": " sentence",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 672,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 693,
+            "content": "\n\n",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 693,
+            "content": "I",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 693,
+            "content": " should",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 710,
+            "content": " correct",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 710,
+            "content": " my",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 710,
+            "content": " earlier",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 746,
+            "content": " mistake",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 762,
+            "content": ",",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 762,
+            "content": " since",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 784,
+            "content": " I",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 784,
+            "content": " invented",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 819,
+            "content": " content",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 819,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 840,
+            "content": " Be",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 841,
+            "content": " honest",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 861,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 862,
+            "content": "第",
+            "type": "textDelta"
+          },
+          {
+            "at": 893,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 893,
+            "content": "1",
+            "type": "textDelta"
+          },
+          {
+            "at": 893,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 893,
+            "content": "页",
+            "type": "textDelta"
+          },
+          {
+            "at": 929,
+            "content": "只有",
+            "type": "textDelta"
+          },
+          {
+            "at": 929,
+            "content": "摘要",
+            "type": "textDelta"
+          },
+          {
+            "at": 929,
+            "content": "：",
+            "type": "textDelta"
+          },
+          {
+            "at": 950,
+            "content": "说明",
+            "type": "textDelta"
+          },
+          {
+            "at": 950,
+            "content": "现有",
+            "type": "textDelta"
+          },
+          {
+            "at": 971,
+            "content": "序列",
+            "type": "textDelta"
+          },
+          {
+            "at": 971,
+            "content": "转换",
+            "type": "textDelta"
+          },
+          {
+            "at": 971,
+            "content": "模型",
+            "type": "textDelta"
+          },
+          {
+            "at": 971,
+            "content": "依赖",
+            "type": "textDelta"
+          },
+          {
+            "at": 993,
+            "content": "复杂的",
+            "type": "textDelta"
+          },
+          {
+            "at": 993,
+            "content": "循环",
+            "type": "textDelta"
+          },
+          {
+            "at": 993,
+            "content": "或",
+            "type": "textDelta"
+          },
+          {
+            "at": 993,
+            "content": "卷积",
+            "type": "textDelta"
+          },
+          {
+            "at": 1013,
+            "content": "网络",
+            "type": "textDelta"
+          },
+          {
+            "at": 1013,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 1035,
+            "content": "而",
+            "type": "textDelta"
+          },
+          {
+            "at": 1035,
+            "content": "本文",
+            "type": "textDelta"
+          },
+          {
+            "at": 1058,
+            "content": "提出的",
+            "type": "textDelta"
+          },
+          {
+            "at": 1058,
+            "content": " Transformer",
+            "type": "textDelta"
+          },
+          {
+            "at": 1058,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 1077,
+            "content": "完全",
+            "type": "textDelta"
+          },
+          {
+            "at": 1122,
+            "content": "基于",
+            "type": "textDelta"
+          },
+          {
+            "at": 1122,
+            "content": "注意力",
+            "type": "textDelta"
+          },
+          {
+            "at": 1122,
+            "content": "机制",
+            "type": "textDelta"
+          },
+          {
+            "at": 1122,
+            "content": "。",
+            "type": "textDelta"
+          },
+          {
+            "at": 1122,
+            "content": "\n\n",
+            "type": "textDelta"
+          },
+          {
+            "at": 1139,
+            "content": "（",
+            "type": "textDelta"
+          },
+          {
+            "at": 1139,
+            "content": "另外",
+            "type": "textDelta"
+          },
+          {
+            "at": 1156,
+            "content": "需要",
+            "type": "textDelta"
+          },
+          {
+            "at": 1156,
+            "content": "更正",
+            "type": "textDelta"
+          },
+          {
+            "at": 1198,
+            "content": "：",
+            "type": "textDelta"
+          },
+          {
+            "at": 1198,
+            "content": "我",
+            "type": "textDelta"
+          },
+          {
+            "at": 1198,
+            "content": "上一条",
+            "type": "textDelta"
+          },
+          {
+            "at": 1198,
+            "content": "回答",
+            "type": "textDelta"
+          },
+          {
+            "at": 1220,
+            "content": "中",
+            "type": "textDelta"
+          },
+          {
+            "at": 1220,
+            "content": "提到的",
+            "type": "textDelta"
+          },
+          {
+            "at": 1241,
+            "content": "“",
+            "type": "textDelta"
+          },
+          {
+            "at": 1241,
+            "content": "方法",
+            "type": "textDelta"
+          },
+          {
+            "at": 1263,
+            "content": "—",
+            "type": "textDelta"
+          },
+          {
+            "at": 1286,
+            "content": "自",
+            "type": "textDelta"
+          },
+          {
+            "at": 1286,
+            "content": "注意力",
+            "type": "textDelta"
+          },
+          {
+            "at": 1286,
+            "content": "”",
+            "type": "textDelta"
+          },
+          {
+            "at": 1308,
+            "content": "“",
+            "type": "textDelta"
+          },
+          {
+            "at": 1308,
+            "content": "W",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": "MT",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": "2",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": "0",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": "1",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": "4",
+            "type": "textDelta"
+          },
+          {
+            "at": 1331,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 1354,
+            "content": "结果",
+            "type": "textDelta"
+          },
+          {
+            "at": 1354,
+            "content": "”",
+            "type": "textDelta"
+          },
+          {
+            "at": 1354,
+            "content": "“",
+            "type": "textDelta"
+          },
+          {
+            "at": 1354,
+            "content": "相关工作",
+            "type": "textDelta"
+          },
+          {
+            "at": 1371,
+            "content": "”",
+            "type": "textDelta"
+          },
+          {
+            "at": 1371,
+            "content": "等内容",
+            "type": "textDelta"
+          },
+          {
+            "at": 1371,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 1410,
+            "content": "并不",
+            "type": "textDelta"
+          },
+          {
+            "at": 1431,
+            "content": "在你",
+            "type": "textDelta"
+          },
+          {
+            "at": 1454,
+            "content": "给我的",
+            "type": "textDelta"
+          },
+          {
+            "at": 1454,
+            "content": "节",
+            "type": "textDelta"
+          },
+          {
+            "at": 1470,
+            "content": "选",
+            "type": "textDelta"
+          },
+          {
+            "at": 1470,
+            "content": "里",
+            "type": "textDelta"
+          },
+          {
+            "at": 1488,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 1508,
+            "content": "那是",
+            "type": "textDelta"
+          },
+          {
+            "at": 1529,
+            "content": "我不",
+            "type": "textDelta"
+          },
+          {
+            "at": 1546,
+            "content": "该",
+            "type": "textDelta"
+          },
+          {
+            "at": 1546,
+            "content": "补充",
+            "type": "textDelta"
+          },
+          {
+            "at": 1591,
+            "content": "的",
+            "type": "textDelta"
+          },
+          {
+            "at": 1591,
+            "content": "推测",
+            "type": "textDelta"
+          },
+          {
+            "at": 1591,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 1591,
+            "content": "请以",
+            "type": "textDelta"
+          },
+          {
+            "at": 1626,
+            "content": "实际",
+            "type": "textDelta"
+          },
+          {
+            "at": 1647,
+            "content": "文本",
+            "type": "textDelta"
+          },
+          {
+            "at": 1647,
+            "content": "为准",
+            "type": "textDelta"
+          },
+          {
+            "at": 1668,
+            "content": "。）",
+            "type": "textDelta"
+          },
+          {
+            "at": 1668,
+            "stop": "stop",
+            "type": "done"
+          }
+        ]
+      },
+      "restartMs": 1242,
+      "stateAfterRecover": "ready"
+    },
+    {
+      "pid": 21448,
+      "degradedTurn": {
+        "ok": true,
+        "error": null,
+        "ms": 652,
+        "stop": "stop",
+        "backend": "direct",
+        "degraded": true,
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "contentChars": 63,
+        "content": "第 1 页即摘要：先说主流序列转换模型依赖复杂的循环或卷积网络，再提出本文完全基于注意力机制的新架构 Transformer。",
+        "reasoningChars": 52,
+        "errorField": null,
+        "usage": null,
+        "baselineTokens": null,
+        "baselineMessageCount": null,
+        "contentHead": "第 1 页即摘要：先说主流序列转换模型依赖复杂的循环或卷积网络，再提出本文完全基于注意力机制的新架构 Transformer。",
+        "contentTail": "第 1 页即摘要：先说主流序列转换模型依赖复杂的循环或卷积网络，再提出本文完全基于注意力机制的新架构 Transformer。",
+        "statuses": [
+          "starting",
+          "ready",
+          "degraded"
+        ],
+        "counts": {
+          "status": 3,
+          "started": 2,
+          "reasoningDelta": 12,
+          "textDelta": 32,
+          "done": 1
+        },
+        "firstEventMs": 24,
+        "firstTextMs": 367,
+        "firstReasoningMs": 229,
+        "compactionPauseMs": null,
+        "terminal": [
+          {
+            "at": 651,
+            "stop": "stop",
+            "type": "done"
+          }
+        ],
+        "events": [
+          {
+            "at": 24,
+            "status": "starting",
+            "type": "status"
+          },
+          {
+            "at": 24,
+            "status": "ready",
+            "type": "status"
+          },
+          {
+            "at": 24,
+            "backend": "pi",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 24,
+            "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+            "status": "degraded",
+            "type": "status"
+          },
+          {
+            "at": 24,
+            "backend": "direct",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 229,
+            "content": "User",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 251,
+            "content": " asks",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 273,
+            "content": " again",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 295,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 295,
+            "content": " same",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 295,
+            "content": " question",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 331,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 331,
+            "content": " Answer",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 347,
+            "content": " conc",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 347,
+            "content": "is",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 347,
+            "content": "ely",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 347,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 367,
+            "content": "第",
+            "type": "textDelta"
+          },
+          {
+            "at": 367,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 367,
+            "content": "1",
+            "type": "textDelta"
+          },
+          {
+            "at": 367,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 410,
+            "content": "页",
+            "type": "textDelta"
+          },
+          {
+            "at": 410,
+            "content": "即",
+            "type": "textDelta"
+          },
+          {
+            "at": 432,
+            "content": "摘要",
+            "type": "textDelta"
+          },
+          {
+            "at": 432,
+            "content": "：",
+            "type": "textDelta"
+          },
+          {
+            "at": 465,
+            "content": "先",
+            "type": "textDelta"
+          },
+          {
+            "at": 485,
+            "content": "说",
+            "type": "textDelta"
+          },
+          {
+            "at": 485,
+            "content": "主流",
+            "type": "textDelta"
+          },
+          {
+            "at": 485,
+            "content": "序列",
+            "type": "textDelta"
+          },
+          {
+            "at": 485,
+            "content": "转换",
+            "type": "textDelta"
+          },
+          {
+            "at": 485,
+            "content": "模型",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "依赖",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "复杂的",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "循环",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "或",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "卷积",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "网络",
+            "type": "textDelta"
+          },
+          {
+            "at": 544,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 544,
+            "content": "再",
+            "type": "textDelta"
+          },
+          {
+            "at": 544,
+            "content": "提出",
+            "type": "textDelta"
+          },
+          {
+            "at": 566,
+            "content": "本文",
+            "type": "textDelta"
+          },
+          {
+            "at": 566,
+            "content": "完全",
+            "type": "textDelta"
+          },
+          {
+            "at": 587,
+            "content": "基于",
+            "type": "textDelta"
+          },
+          {
+            "at": 588,
+            "content": "注意力",
+            "type": "textDelta"
+          },
+          {
+            "at": 588,
+            "content": "机制",
+            "type": "textDelta"
+          },
+          {
+            "at": 632,
+            "content": "的新",
+            "type": "textDelta"
+          },
+          {
+            "at": 632,
+            "content": "架构",
+            "type": "textDelta"
+          },
+          {
+            "at": 632,
+            "content": " Transformer",
+            "type": "textDelta"
+          },
+          {
+            "at": 651,
+            "content": "。",
+            "type": "textDelta"
+          },
+          {
+            "at": 651,
+            "stop": "stop",
+            "type": "done"
+          }
+        ]
+      },
+      "restartMs": 1238,
+      "stateAfterRecover": "ready"
+    },
+    {
+      "pid": 21450,
+      "degradedTurn": {
+        "ok": true,
+        "error": null,
+        "ms": 653,
+        "stop": "stop",
+        "backend": "direct",
+        "degraded": true,
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "contentChars": 68,
+        "content": "第 1 页（摘要）：主流序列转换模型依赖复杂的循环或卷积网络，本文因此提出仅用注意力机制、彻底去掉循环与卷积的 Transformer。",
+        "reasoningChars": 82,
+        "errorField": null,
+        "usage": null,
+        "baselineTokens": null,
+        "baselineMessageCount": null,
+        "contentHead": "第 1 页（摘要）：主流序列转换模型依赖复杂的循环或卷积网络，本文因此提出仅用注意力机制、彻底去掉循环与卷积的 Transformer。",
+        "contentTail": "第 1 页（摘要）：主流序列转换模型依赖复杂的循环或卷积网络，本文因此提出仅用注意力机制、彻底去掉循环与卷积的 Transformer。",
+        "statuses": [
+          "starting",
+          "ready",
+          "degraded"
+        ],
+        "counts": {
+          "status": 3,
+          "started": 2,
+          "reasoningDelta": 15,
+          "textDelta": 36,
+          "done": 1
+        },
+        "firstEventMs": 23,
+        "firstTextMs": 391,
+        "firstReasoningMs": 257,
+        "compactionPauseMs": null,
+        "terminal": [
+          {
+            "at": 653,
+            "stop": "stop",
+            "type": "done"
+          }
+        ],
+        "events": [
+          {
+            "at": 23,
+            "status": "starting",
+            "type": "status"
+          },
+          {
+            "at": 23,
+            "status": "ready",
+            "type": "status"
+          },
+          {
+            "at": 23,
+            "backend": "pi",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 23,
+            "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。 已连续 3 次降级，请检查模型服务设置。",
+            "status": "degraded",
+            "type": "status"
+          },
+          {
+            "at": 23,
+            "backend": "direct",
+            "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+            "sessionRef": "paper-1",
+            "type": "started"
+          },
+          {
+            "at": 257,
+            "content": "The",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 275,
+            "content": " user",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 294,
+            "content": " keeps",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 294,
+            "content": " asking",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 294,
+            "content": " the",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 309,
+            "content": " same",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 310,
+            "content": " question",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 310,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 351,
+            "content": " I",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 351,
+            "content": " should",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 351,
+            "content": " answer",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 369,
+            "content": " consistently",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 369,
+            "content": " and",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 369,
+            "content": " briefly",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 391,
+            "content": ".",
+            "type": "reasoningDelta"
+          },
+          {
+            "at": 391,
+            "content": "第",
+            "type": "textDelta"
+          },
+          {
+            "at": 391,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 391,
+            "content": "1",
+            "type": "textDelta"
+          },
+          {
+            "at": 391,
+            "content": " ",
+            "type": "textDelta"
+          },
+          {
+            "at": 412,
+            "content": "页",
+            "type": "textDelta"
+          },
+          {
+            "at": 412,
+            "content": "（",
+            "type": "textDelta"
+          },
+          {
+            "at": 413,
+            "content": "摘要",
+            "type": "textDelta"
+          },
+          {
+            "at": 413,
+            "content": "）",
+            "type": "textDelta"
+          },
+          {
+            "at": 413,
+            "content": "：",
+            "type": "textDelta"
+          },
+          {
+            "at": 446,
+            "content": "主流",
+            "type": "textDelta"
+          },
+          {
+            "at": 446,
+            "content": "序列",
+            "type": "textDelta"
+          },
+          {
+            "at": 446,
+            "content": "转换",
+            "type": "textDelta"
+          },
+          {
+            "at": 446,
+            "content": "模型",
+            "type": "textDelta"
+          },
+          {
+            "at": 446,
+            "content": "依赖",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "复杂的",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "循环",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "或",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "卷积",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "网络",
+            "type": "textDelta"
+          },
+          {
+            "at": 482,
+            "content": "，",
+            "type": "textDelta"
+          },
+          {
+            "at": 505,
+            "content": "本文",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "因此",
+            "type": "textDelta"
+          },
+          {
+            "at": 527,
+            "content": "提出",
+            "type": "textDelta"
+          },
+          {
+            "at": 549,
+            "content": "仅",
+            "type": "textDelta"
+          },
+          {
+            "at": 569,
+            "content": "用",
+            "type": "textDelta"
+          },
+          {
+            "at": 569,
+            "content": "注意力",
+            "type": "textDelta"
+          },
+          {
+            "at": 569,
+            "content": "机制",
+            "type": "textDelta"
+          },
+          {
+            "at": 569,
+            "content": "、",
+            "type": "textDelta"
+          },
+          {
+            "at": 591,
+            "content": "彻底",
+            "type": "textDelta"
+          },
+          {
+            "at": 610,
+            "content": "去掉",
+            "type": "textDelta"
+          },
+          {
+            "at": 610,
+            "content": "循环",
+            "type": "textDelta"
+          },
+          {
+            "at": 610,
+            "content": "与",
+            "type": "textDelta"
+          },
+          {
+            "at": 653,
+            "content": "卷积",
+            "type": "textDelta"
+          },
+          {
+            "at": 653,
+            "content": "的",
+            "type": "textDelta"
+          },
+          {
+            "at": 653,
+            "content": " Transformer",
+            "type": "textDelta"
+          },
+          {
+            "at": 653,
+            "content": "。",
+            "type": "textDelta"
+          },
+          {
+            "at": 653,
+            "stop": "stop",
+            "type": "done"
+          }
+        ]
+      },
+      "restartMs": 1237,
+      "stateAfterRecover": "ready"
+    }
+  ],
+  "statusAfter": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 21455,
+    "state": "ready"
+  },
+  "notices": [
+    "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+    "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+    "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。 已连续 3 次降级，请检查模型服务设置。"
+  ],
+  "events": [
+    {
+      "round": 1,
+      "at": 18,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "round": 1,
+      "at": 18,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "round": 1,
+      "at": 18,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 1,
+      "at": 19,
+      "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+      "status": "degraded",
+      "type": "status"
+    },
+    {
+      "round": 1,
+      "at": 19,
+      "backend": "direct",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 1,
+      "at": 211,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 252,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 252,
+      "content": " is",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 252,
+      "content": " asking",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 270,
+      "content": " about",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 270,
+      "content": " page",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 270,
+      "content": " ",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 270,
+      "content": "1",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 285,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 285,
+      "content": " which",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 285,
+      "content": " is",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 285,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 326,
+      "content": " abstract",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 326,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 326,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 349,
+      "content": " My",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 349,
+      "content": " previous",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 349,
+      "content": " response",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 371,
+      "content": " mentioned",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 392,
+      "content": " four",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 393,
+      "content": " parts",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 393,
+      "content": " of",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 413,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 413,
+      "content": " excerpt",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 413,
+      "content": " —",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 428,
+      "content": " but",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 428,
+      "content": " that",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 428,
+      "content": " was",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 472,
+      "content": " fabricated",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 491,
+      "content": " content",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 491,
+      "content": " (",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 491,
+      "content": "the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 510,
+      "content": " actual",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 510,
+      "content": " excerpt",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 510,
+      "content": " given",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 526,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 526,
+      "content": " contains",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 526,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 568,
+      "content": " abstract",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 568,
+      "content": ").",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 568,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 568,
+      "content": " should",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 585,
+      "content": " now",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 585,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 606,
+      "content": " accurately",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 606,
+      "content": ":",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 629,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 629,
+      "content": " current",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 629,
+      "content": " page",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 629,
+      "content": " contains",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 650,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 650,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 650,
+      "content": " abstract",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 672,
+      "content": " sentence",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 672,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 693,
+      "content": "\n\n",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 693,
+      "content": "I",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 693,
+      "content": " should",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 710,
+      "content": " correct",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 710,
+      "content": " my",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 710,
+      "content": " earlier",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 746,
+      "content": " mistake",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 762,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 762,
+      "content": " since",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 784,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 784,
+      "content": " invented",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 819,
+      "content": " content",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 819,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 840,
+      "content": " Be",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 841,
+      "content": " honest",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 861,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 1,
+      "at": 862,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 893,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 893,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 893,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 893,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 929,
+      "content": "只有",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 929,
+      "content": "摘要",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 929,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 950,
+      "content": "说明",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 950,
+      "content": "现有",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 971,
+      "content": "序列",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 971,
+      "content": "转换",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 971,
+      "content": "模型",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 971,
+      "content": "依赖",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 993,
+      "content": "复杂的",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 993,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 993,
+      "content": "或",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 993,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1013,
+      "content": "网络",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1013,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1035,
+      "content": "而",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1035,
+      "content": "本文",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1058,
+      "content": "提出的",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1058,
+      "content": " Transformer",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1058,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1077,
+      "content": "完全",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1122,
+      "content": "基于",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1122,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1122,
+      "content": "机制",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1122,
+      "content": "。",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1122,
+      "content": "\n\n",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1139,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1139,
+      "content": "另外",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1156,
+      "content": "需要",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1156,
+      "content": "更正",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1198,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1198,
+      "content": "我",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1198,
+      "content": "上一条",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1198,
+      "content": "回答",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1220,
+      "content": "中",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1220,
+      "content": "提到的",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1241,
+      "content": "“",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1241,
+      "content": "方法",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1263,
+      "content": "—",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1286,
+      "content": "自",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1286,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1286,
+      "content": "”",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1308,
+      "content": "“",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1308,
+      "content": "W",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": "MT",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": "0",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": "4",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1331,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1354,
+      "content": "结果",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1354,
+      "content": "”",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1354,
+      "content": "“",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1354,
+      "content": "相关工作",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1371,
+      "content": "”",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1371,
+      "content": "等内容",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1371,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1410,
+      "content": "并不",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1431,
+      "content": "在你",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1454,
+      "content": "给我的",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1454,
+      "content": "节",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1470,
+      "content": "选",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1470,
+      "content": "里",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1488,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1508,
+      "content": "那是",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1529,
+      "content": "我不",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1546,
+      "content": "该",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1546,
+      "content": "补充",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1591,
+      "content": "的",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1591,
+      "content": "推测",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1591,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1591,
+      "content": "请以",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1626,
+      "content": "实际",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1647,
+      "content": "文本",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1647,
+      "content": "为准",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1668,
+      "content": "。）",
+      "type": "textDelta"
+    },
+    {
+      "round": 1,
+      "at": 1668,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "round": 2,
+      "at": 24,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "round": 2,
+      "at": 24,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "round": 2,
+      "at": 24,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 2,
+      "at": 24,
+      "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。",
+      "status": "degraded",
+      "type": "status"
+    },
+    {
+      "round": 2,
+      "at": 24,
+      "backend": "direct",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 2,
+      "at": 229,
+      "content": "User",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 251,
+      "content": " asks",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 273,
+      "content": " again",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 295,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 295,
+      "content": " same",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 295,
+      "content": " question",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 331,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 331,
+      "content": " Answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 347,
+      "content": " conc",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 347,
+      "content": "is",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 347,
+      "content": "ely",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 347,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 2,
+      "at": 367,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 367,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 367,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 367,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 410,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 410,
+      "content": "即",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 432,
+      "content": "摘要",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 432,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 465,
+      "content": "先",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 485,
+      "content": "说",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 485,
+      "content": "主流",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 485,
+      "content": "序列",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 485,
+      "content": "转换",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 485,
+      "content": "模型",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "依赖",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "复杂的",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "或",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 527,
+      "content": "网络",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 544,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 544,
+      "content": "再",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 544,
+      "content": "提出",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 566,
+      "content": "本文",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 566,
+      "content": "完全",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 587,
+      "content": "基于",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 588,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 588,
+      "content": "机制",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 632,
+      "content": "的新",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 632,
+      "content": "架构",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 632,
+      "content": " Transformer",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 651,
+      "content": "。",
+      "type": "textDelta"
+    },
+    {
+      "round": 2,
+      "at": 651,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "round": 3,
+      "at": 23,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "round": 3,
+      "at": 23,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "round": 3,
+      "at": 23,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 3,
+      "at": 23,
+      "reason": "科研助手没能回答（pi sidecar 进程已退出），这一轮改用直连模型。 已连续 3 次降级，请检查模型服务设置。",
+      "status": "degraded",
+      "type": "status"
+    },
+    {
+      "round": 3,
+      "at": 23,
+      "backend": "direct",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "round": 3,
+      "at": 257,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 275,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 294,
+      "content": " keeps",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 294,
+      "content": " asking",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 294,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 309,
+      "content": " same",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 310,
+      "content": " question",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 310,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 351,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 351,
+      "content": " should",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 351,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 369,
+      "content": " consistently",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 369,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 369,
+      "content": " briefly",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 391,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "round": 3,
+      "at": 391,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 391,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 391,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 391,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 412,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 412,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 413,
+      "content": "摘要",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 413,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 413,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 446,
+      "content": "主流",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 446,
+      "content": "序列",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 446,
+      "content": "转换",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 446,
+      "content": "模型",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 446,
+      "content": "依赖",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "复杂的",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "或",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "网络",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 482,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 505,
+      "content": "本文",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 527,
+      "content": "因此",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 527,
+      "content": "提出",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 549,
+      "content": "仅",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 569,
+      "content": "用",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 569,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 569,
+      "content": "机制",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 569,
+      "content": "、",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 591,
+      "content": "彻底",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 610,
+      "content": "去掉",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 610,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 610,
+      "content": "与",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 653,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 653,
+      "content": "的",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 653,
+      "content": " Transformer",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 653,
+      "content": "。",
+      "type": "textDelta"
+    },
+    {
+      "round": 3,
+      "at": 653,
+      "stop": "stop",
+      "type": "done"
+    }
+  ]
+}

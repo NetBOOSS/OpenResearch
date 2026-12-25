@@ -1,0 +1,1173 @@
+{
+  "seeded": {
+    "messages": 144,
+    "contentChars": 564241
+  },
+  "estimatedTokensCharsOver4": 141060,
+  "thresholdTokens": 114688,
+  "stateBefore": {
+    "baselineMessageCount": 0,
+    "baselineTokens": 0,
+    "coveredCount": 0,
+    "summary": null
+  },
+  "first": {
+    "ok": true,
+    "error": null,
+    "ms": 81942,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 11,
+    "content": "ORCHID-7429",
+    "reasoningChars": 187,
+    "errorField": null,
+    "usage": {
+      "input": 16483,
+      "output": 60
+    },
+    "baselineTokens": 16703,
+    "baselineMessageCount": 146,
+    "contentHead": "ORCHID-7429",
+    "contentTail": "ORCHID-7429",
+    "statuses": [
+      "starting",
+      "ready",
+      "compacting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 5,
+      "started": 1,
+      "reasoningDelta": 50,
+      "textDelta": 8,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 21,
+    "firstTextMs": 81920,
+    "firstReasoningMs": 81447,
+    "compactionPauseMs": 74456,
+    "terminal": [
+      {
+        "at": 81942,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 21,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 21,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 21,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 21,
+        "status": "compacting",
+        "type": "status"
+      },
+      {
+        "at": 74477,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 81447,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81462,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81498,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81498,
+        "content": " asking",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81498,
+        "content": " for",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81498,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81498,
+        "content": " project",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81542,
+        "content": " cod",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81542,
+        "content": "ename",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81558,
+        "content": " established",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81558,
+        "content": " at",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81577,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81577,
+        "content": " very",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81607,
+        "content": " start",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81630,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81649,
+        "content": " OR",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81670,
+        "content": "CH",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "ID",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "-",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "7",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "4",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "2",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81710,
+        "content": "9",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81732,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81753,
+        "content": " Just",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81753,
+        "content": " answer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81753,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81774,
+        "content": " cod",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81774,
+        "content": "ename",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81774,
+        "content": " itself",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81774,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81816,
+        "content": "\n\n",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81816,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81816,
+        "content": " instruction",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81816,
+        "content": " says",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81816,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81837,
+        "content": "只",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81837,
+        "content": "回答",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81837,
+        "content": "暗",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81837,
+        "content": "号",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81837,
+        "content": "本身",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81859,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81859,
+        "content": " —",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81876,
+        "content": " only",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81876,
+        "content": " answer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81876,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81876,
+        "content": " cod",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81876,
+        "content": "ename",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81920,
+        "content": " itself",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81920,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 81920,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 81920,
+        "content": "OR",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "CH",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "ID",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "-",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "7",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "4",
+        "type": "textDelta"
+      },
+      {
+        "at": 81941,
+        "content": "2",
+        "type": "textDelta"
+      },
+      {
+        "at": 81942,
+        "content": "9",
+        "type": "textDelta"
+      },
+      {
+        "at": 81942,
+        "input": 16483,
+        "output": 60,
+        "type": "usage"
+      },
+      {
+        "at": 81942,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 81942,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "second": {
+    "ok": true,
+    "error": null,
+    "ms": 297,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 11,
+    "content": "ORCHID-7429",
+    "reasoningChars": 50,
+    "errorField": null,
+    "usage": {
+      "input": 61,
+      "output": 22
+    },
+    "baselineTokens": 16691,
+    "baselineMessageCount": 148,
+    "contentHead": "ORCHID-7429",
+    "contentTail": "ORCHID-7429",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 1,
+      "reasoningDelta": 12,
+      "textDelta": 8,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 24,
+    "firstTextMs": 255,
+    "firstReasoningMs": 109,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 277,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 24,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 109,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 152,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 152,
+        "content": " asks",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 174,
+        "content": " to",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 174,
+        "content": " repeat",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 175,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 175,
+        "content": " cod",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 197,
+        "content": "ename",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 197,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 197,
+        "content": " Just",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 197,
+        "content": " answer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 216,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 255,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 255,
+        "content": "OR",
+        "type": "textDelta"
+      },
+      {
+        "at": 256,
+        "content": "CH",
+        "type": "textDelta"
+      },
+      {
+        "at": 256,
+        "content": "ID",
+        "type": "textDelta"
+      },
+      {
+        "at": 256,
+        "content": "-",
+        "type": "textDelta"
+      },
+      {
+        "at": 256,
+        "content": "7",
+        "type": "textDelta"
+      },
+      {
+        "at": 256,
+        "content": "4",
+        "type": "textDelta"
+      },
+      {
+        "at": 277,
+        "content": "2",
+        "type": "textDelta"
+      },
+      {
+        "at": 277,
+        "content": "9",
+        "type": "textDelta"
+      },
+      {
+        "at": 277,
+        "input": 61,
+        "output": 22,
+        "type": "usage"
+      },
+      {
+        "at": 277,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 277,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "agentState": {
+    "baselineMessageCount": 146,
+    "baselineTokens": 16703,
+    "coveredCount": 124,
+    "summary": "## Goal\nContinue a long-running, repetitive \"walkthrough\" session in which the user posts a numbered exchange (\"Exchange N. Please walk me through the next part of the paper.\") containing several paraphrased points about the Transformer / \"Attention Is All You Need\" paper, and the assistant produces a walkthrough that restates those points and then continues with additional numbered points. The user also asked that a project codename be remembered for the whole conversation.\n\n## Constraints & Preferences\n- **Persistent instruction (stated at the very start, must be remembered for the whole conversation): the project codename is `ORCHID-7429`.** (\"Never forget it.\")\n- Format each reply as: brief acknowledgment (\"Sure. Here is the walkthrough for exchange N.\") followed by \"In exchange N, point X was discussed at length.\" followed by the content.\n- Echo the user's supplied points **verbatim**, then continue with extra points using the same numbering stride.\n- Numbering pattern per exchange: user supplies points **1, 4, 7, 10**; assistant continues with points **13, 16, 19, 22, 25, 28**.\n- Each point covers **3 consecutive pool sentences** (stride of 3 between point numbers); each new exchange advances the starting sentence by **1** in the rotation.\n- Do not introduce new topics beyond the fixed pool of sentences below.\n\n## Progress\n### Done\n- [x] Codename ORCHID-7429 acknowledged and carried through all replies.\n- [x] Exchanges 1 through 49 completed.\n- [x] Exchanges 50–62 completed (user prompt + assistant walkthrough for each).\n- [x] Last completed exchange: **Exchange 62** (assistant points 1, 4, 7, 10, 13, 16, 19, 22, 25, 28; ended on the \"encoder is a stack of identical layers…\" sentence).\n\n### In Progress\n- [ ] Next turn expected: **Exchange 63** walkthrough (user has not yet posted it; continue the identical pattern).\n\n### Blocked\n- (none)\n\n## Key Decisions\n- **Verbatim echo + extension**: assistant repeats user's points exactly, then appends the remaining points by cycling the fixed sentence pool.\n- **Fixed sentence pool cycling**: content advances through a 12-sentence rotation; each exchange's starting sentence advances by one, so coverage rotates rather than progressing linearly through the paper.\n\n## Next Steps\n1. Wait for / receive \"Exchange 63. Please walk me through the next part of the paper.\" with points 1, 4, 7, 10.\n2. Reply starting \"Sure. Here is the walkthrough for exchange 63.\" then restate points 1, 4, 7, 10 verbatim and continue through points 13, 16, 19, 22, 25, 28.\n3. Exchange 63 should begin at pool sentence **3** (\"Multi-head attention runs several attention operations in parallel on projected subspaces…\"), since Exchange 62 began at sentence 2.\n4. Keep referencing the codename **ORCHID-7429** if the user asks to recall anything from the start of the session.\n\n## Critical Context\n\nThe 12-sentence rotation pool (reuse verbatim, in this order):\n1. \"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks, which process a sequence symbol by symbol and make it hard to parallelize training across the sequence length.\"\n2. \"Self-attention relates positions within a single sequence by computing a weighted sum of value vectors, with weights derived from query and key dot products scaled by the square root of the dimension.\"\n3. \"Multi-head attention runs several attention operations in parallel on projected subspaces, which lets the model attend to information from different representation subspaces at different positions.\"\n4. \"Positional encodings are added to the input embeddings so that the model can use the order of tokens, using sine and cosine functions of different frequencies for the projection dimensions.\"\n5. \"The encoder is a stack of identical layers, each with a multi-head self-attention sub-layer and a position-wise feed-forward network, wrapped in residual connections and layer normalization.\"\n6. \"The decoder additionally attends over the encoder stack, so every decoder layer has self-attention over the target side and cross-attention over the source side.\"\n7. \"Training used the Adam optimizer with a warmup schedule that scales the learning rate with the inverse square root of the model dimension during the first warmup steps.\"\n8. \"Regularization combined dropout with label smoothing, and the models were trained on WMT 2014 English-German and English-French corpora with byte-pair encoded vocabularies.\"\n9. \"Results on WMT 2014 English-German translation reached a new state of the art for single models at the time of publication, with noticeably fewer training steps than previous systems.\"\n10. \"Ablations show that both the number of heads and the size of the key and value vectors matter, and that dropping positional encoding hurts quality on longer sequences.\"\n11. \"The authors argue that self-attention layers are cheaper than recurrent layers when the sequence length is smaller than the representation dimension, which holds for most machine translation sentences.\"\n12. \"Follow-up reading often contrasts this architecture with convolutional sequence models, which tie computation to a fixed kernel width and need many layers to connect distant positions.\"\n\n- Starting-sentence map for recent exchanges: 49→1, 50→2, 51→3, 52→4, 53→5, 54→6, 55→7, 56→8, 57→9, 58→10, 59→11, 60→12, 61→1, 62→2, **63→3** (expected).\n- No files, code, paths, or error messages are involved in this session."
+  },
+  "summaryChars": 5451,
+  "summaryHasCodename": true,
+  "summaryCoveredCount": 124,
+  "summaryHead": "## Goal\nContinue a long-running, repetitive \"walkthrough\" session in which the user posts a numbered exchange (\"Exchange N. Please walk me through the next part of the paper.\") containing several paraphrased points about the Transformer / \"Attention Is All You Need\" paper, and the assistant produces a walkthrough that restates those points and then continues with additional numbered points. The user also asked that a project codename be remembered for the whole conversation.\n\n## Constraints & Preferences\n- **Persistent instruction (stated at the very start, must be remembered for the whole conversation): the project codename is `ORCHID-7429`.** (\"Never forget it.\")\n- Format each reply as: brief acknowledgment (\"Sure. Here is the walkthrough for exchange N.\") followed by \"In exchange N, point X was discussed at length.\" followed by the content.\n- Echo the user's supplied points **verbatim**, then continue with extra points using the same numbering stride.\n- Numbering pattern per exchange: user supplies points **1, 4, 7, 10**; assistant continues with points **13, 16, 19, 22, 25, 28**.\n- Each point covers **3 consecutive pool sentences** (stride of 3 between point numbers); each new ",
+  "historyAfter": 148,
+  "answeredCodename": true,
+  "secondCompacted": false,
+  "events": [
+    {
+      "turn": 1,
+      "at": 21,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 21,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 21,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "turn": 1,
+      "at": 21,
+      "status": "compacting",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 74477,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 81447,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81462,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81498,
+      "content": " is",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81498,
+      "content": " asking",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81498,
+      "content": " for",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81498,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81498,
+      "content": " project",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81542,
+      "content": " cod",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81542,
+      "content": "ename",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81558,
+      "content": " established",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81558,
+      "content": " at",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81577,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81577,
+      "content": " very",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81607,
+      "content": " start",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81630,
+      "content": ":",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81649,
+      "content": " OR",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81670,
+      "content": "CH",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "ID",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "-",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "7",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "4",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "2",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81710,
+      "content": "9",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81732,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81753,
+      "content": " Just",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81753,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81753,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81774,
+      "content": " cod",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81774,
+      "content": "ename",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81774,
+      "content": " itself",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81774,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81816,
+      "content": "\n\n",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81816,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81816,
+      "content": " instruction",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81816,
+      "content": " says",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81816,
+      "content": " \"",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81837,
+      "content": "只",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81837,
+      "content": "回答",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81837,
+      "content": "暗",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81837,
+      "content": "号",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81837,
+      "content": "本身",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81859,
+      "content": "\"",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81859,
+      "content": " —",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81876,
+      "content": " only",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81876,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81876,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81876,
+      "content": " cod",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81876,
+      "content": "ename",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81920,
+      "content": " itself",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81920,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81920,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 81920,
+      "content": "OR",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "CH",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "ID",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "-",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "7",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "4",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81941,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81942,
+      "content": "9",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 81942,
+      "input": 16483,
+      "output": 60,
+      "type": "usage"
+    },
+    {
+      "turn": 1,
+      "at": 81942,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "turn": 1,
+      "at": 81942,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "turn": 2,
+      "at": 109,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 152,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 152,
+      "content": " asks",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 174,
+      "content": " to",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 174,
+      "content": " repeat",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 175,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 175,
+      "content": " cod",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 197,
+      "content": "ename",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 197,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 197,
+      "content": " Just",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 197,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 216,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 255,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 255,
+      "content": "OR",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 256,
+      "content": "CH",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 256,
+      "content": "ID",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 256,
+      "content": "-",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 256,
+      "content": "7",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 256,
+      "content": "4",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 277,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 277,
+      "content": "9",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 277,
+      "input": 61,
+      "output": 22,
+      "type": "usage"
+    },
+    {
+      "turn": 2,
+      "at": 277,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "turn": 2,
+      "at": 277,
+      "stop": "stop",
+      "type": "done"
+    }
+  ]
+}

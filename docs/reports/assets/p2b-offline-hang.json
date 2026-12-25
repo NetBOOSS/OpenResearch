@@ -1,0 +1,633 @@
+{
+  "goodProvider": "bridge",
+  "deadBaseUrl": "http://127.0.0.1:18099/v1",
+  "failed": {
+    "ok": false,
+    "error": {
+      "kind": "timeout",
+      "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。"
+    },
+    "ms": 180039,
+    "stop": null,
+    "backend": null,
+    "degraded": null,
+    "model": null,
+    "contentChars": 0,
+    "content": "",
+    "reasoningChars": 0,
+    "errorField": null,
+    "usage": null,
+    "baselineTokens": null,
+    "baselineMessageCount": null,
+    "contentHead": "",
+    "contentTail": "",
+    "statuses": [
+      "starting",
+      "ready",
+      "degraded"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 2,
+      "failed": 1
+    },
+    "firstEventMs": 23,
+    "firstTextMs": null,
+    "firstReasoningMs": null,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 180038,
+        "kind": "timeout",
+        "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。",
+        "type": "failed"
+      }
+    ],
+    "events": [
+      {
+        "at": 23,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 23,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 23,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 60018,
+        "reason": "科研助手没能回答（超时：pi 60 秒内模型没有返回任何内容（进程还在，可能卡住了）），这一轮改用直连模型。 已连续 4 次降级，请检查模型服务设置。",
+        "status": "degraded",
+        "type": "status"
+      },
+      {
+        "at": 60018,
+        "backend": "direct",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 180038,
+        "kind": "timeout",
+        "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。",
+        "type": "failed"
+      }
+    ]
+  },
+  "stateAfterFailure": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": null,
+    "state": "stopped"
+  },
+  "recovered": {
+    "ok": true,
+    "error": null,
+    "ms": 1283,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 63,
+    "content": "变压器（另一常见译法：变换器）。\n\n（这是通用英文词义；第 1 页只把 Transformer 用作模型名，未解释该词原意。）",
+    "reasoningChars": 180,
+    "errorField": null,
+    "usage": {
+      "input": 476,
+      "output": 84
+    },
+    "baselineTokens": 1168,
+    "baselineMessageCount": 28,
+    "contentHead": "变压器（另一常见译法：变换器）。\n\n（这是通用英文词义；第 1 页只把 Transformer 用作模型名，未解释该词原意。）",
+    "contentTail": "变压器（另一常见译法：变换器）。\n\n（这是通用英文词义；第 1 页只把 Transformer 用作模型名，未解释该词原意。）",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 1,
+      "reasoningDelta": 44,
+      "textDelta": 38,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 22,
+    "firstTextMs": 932,
+    "firstReasoningMs": 444,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 1282,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 22,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 173,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 173,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 444,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 483,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 483,
+        "content": " keeps",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 483,
+        "content": " asking",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 524,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 524,
+        "content": " I",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 524,
+        "content": " should",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 524,
+        "content": " answer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 545,
+        "content": " consistently",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 564,
+        "content": ":",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 582,
+        "content": " it",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 582,
+        "content": "'s",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 616,
+        "content": " not",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 616,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 616,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 616,
+        "content": " document",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 631,
+        "content": ";",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 669,
+        "content": " generic",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 669,
+        "content": " English",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 669,
+        "content": " meaning",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 669,
+        "content": " is",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 686,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 686,
+        "content": "变压器",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 686,
+        "content": "/",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 707,
+        "content": "变换",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 707,
+        "content": "器",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 746,
+        "content": "\"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 765,
+        "content": " or",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 765,
+        "content": " \"",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 784,
+        "content": "改变",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 804,
+        "content": "…",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 840,
+        "content": "的事物",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 840,
+        "content": "\".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 840,
+        "content": " Answer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 859,
+        "content": " in",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 859,
+        "content": " one",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 859,
+        "content": " word",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 876,
+        "content": " as",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 876,
+        "content": " requested",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 893,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 893,
+        "content": " with",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 893,
+        "content": " brief",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 931,
+        "content": " caveat",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 932,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 932,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 932,
+        "content": "变压器",
+        "type": "textDelta"
+      },
+      {
+        "at": 951,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 974,
+        "content": "另一",
+        "type": "textDelta"
+      },
+      {
+        "at": 1014,
+        "content": "常见",
+        "type": "textDelta"
+      },
+      {
+        "at": 1015,
+        "content": "译",
+        "type": "textDelta"
+      },
+      {
+        "at": 1032,
+        "content": "法",
+        "type": "textDelta"
+      },
+      {
+        "at": 1032,
+        "content": "：",
+        "type": "textDelta"
+      },
+      {
+        "at": 1032,
+        "content": "变换",
+        "type": "textDelta"
+      },
+      {
+        "at": 1032,
+        "content": "器",
+        "type": "textDelta"
+      },
+      {
+        "at": 1047,
+        "content": "）。",
+        "type": "textDelta"
+      },
+      {
+        "at": 1047,
+        "content": "\n\n",
+        "type": "textDelta"
+      },
+      {
+        "at": 1047,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 1047,
+        "content": "这是",
+        "type": "textDelta"
+      },
+      {
+        "at": 1084,
+        "content": "通用",
+        "type": "textDelta"
+      },
+      {
+        "at": 1084,
+        "content": "英文",
+        "type": "textDelta"
+      },
+      {
+        "at": 1106,
+        "content": "词",
+        "type": "textDelta"
+      },
+      {
+        "at": 1106,
+        "content": "义",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": "；",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": "第",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": "1",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 1140,
+        "content": "页",
+        "type": "textDelta"
+      },
+      {
+        "at": 1159,
+        "content": "只",
+        "type": "textDelta"
+      },
+      {
+        "at": 1159,
+        "content": "把",
+        "type": "textDelta"
+      },
+      {
+        "at": 1159,
+        "content": " Transformer",
+        "type": "textDelta"
+      },
+      {
+        "at": 1160,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "用作",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "模型",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "名",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "未",
+        "type": "textDelta"
+      },
+      {
+        "at": 1203,
+        "content": "解释",
+        "type": "textDelta"
+      },
+      {
+        "at": 1220,
+        "content": "该",
+        "type": "textDelta"
+      },
+      {
+        "at": 1220,
+        "content": "词",
+        "type": "textDelta"
+      },
+      {
+        "at": 1242,
+        "content": "原",
+        "type": "textDelta"
+      },
+      {
+        "at": 1242,
+        "content": "意",
+        "type": "textDelta"
+      },
+      {
+        "at": 1260,
+        "content": "。）",
+        "type": "textDelta"
+      },
+      {
+        "at": 1282,
+        "input": 476,
+        "output": 84,
+        "type": "usage"
+      },
+      {
+        "at": 1282,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 1282,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "statusAfter": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 22256,
+    "state": "ready"
+  },
+  "events": [
+    {
+      "at": 23,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "at": 23,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "at": 23,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "at": 60018,
+      "reason": "科研助手没能回答（超时：pi 60 秒内模型没有返回任何内容（进程还在，可能卡住了）），这一轮改用直连模型。 已连续 4 次降级，请检查模型服务设置。",
+      "status": "degraded",
+      "type": "status"
+    },
+    {
+      "at": 60018,
+      "backend": "direct",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "at": 180038,
+      "kind": "timeout",
+      "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。",
+      "type": "failed"
+    }
+  ]
+}

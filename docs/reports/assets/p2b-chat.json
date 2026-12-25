@@ -1,0 +1,1842 @@
+{
+  "statusBefore": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 20634,
+    "state": "ready"
+  },
+  "turn1": {
+    "ok": true,
+    "error": null,
+    "ms": 901,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 84,
+    "content": "第 1 页提出：现有序列转换模型多依赖复杂的循环或卷积神经网络，而作者提出一种仅基于注意力机制的新架构——Transformer，完全摒弃循环与卷积结构（第 1 页）。",
+    "reasoningChars": 284,
+    "errorField": null,
+    "usage": {
+      "input": 7,
+      "output": 104
+    },
+    "baselineTokens": 303,
+    "baselineMessageCount": 2,
+    "contentHead": "第 1 页提出：现有序列转换模型多依赖复杂的循环或卷积神经网络，而作者提出一种仅基于注意力机制的新架构——Transformer，完全摒弃循环与卷积结构（第 1 页）。",
+    "contentTail": "第 1 页提出：现有序列转换模型多依赖复杂的循环或卷积神经网络，而作者提出一种仅基于注意力机制的新架构——Transformer，完全摒弃循环与卷积结构（第 1 页）。",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 1,
+      "reasoningDelta": 57,
+      "textDelta": 45,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 24,
+    "firstTextMs": 523,
+    "firstReasoningMs": 85,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 901,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 24,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 85,
+        "content": "The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": " user",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": " wants",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": " a",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": " one",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": "-s",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 108,
+        "content": "entence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 130,
+        "content": " summary",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 130,
+        "content": " of",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 148,
+        "content": " page",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 148,
+        "content": " ",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 148,
+        "content": "1",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 170,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 190,
+        "content": " The",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 190,
+        "content": " material",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 212,
+        "content": " says",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 212,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " dominant",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " sequence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " trans",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": "duction",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " models",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " are",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": " based",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 272,
+        "content": " on",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 272,
+        "content": " complex",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 292,
+        "content": " R",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 292,
+        "content": "NN",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 333,
+        "content": " or",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 333,
+        "content": " CNN",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 333,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 349,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 349,
+        "content": " they",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 349,
+        "content": " propose",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 368,
+        "content": " the",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 368,
+        "content": " Transformer",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 368,
+        "content": " based",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 389,
+        "content": " solely",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 389,
+        "content": " on",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 389,
+        "content": " attention",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 428,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 428,
+        "content": " dispens",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": "ing",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": " with",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": " recurrence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": " and",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": " conv",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": "olutions",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": " entirely",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 449,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 467,
+        "content": "\n\n",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 467,
+        "content": "One",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 468,
+        "content": " sentence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 501,
+        "content": ",",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 501,
+        "content": " no",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 523,
+        "content": " expansion",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 523,
+        "content": ".",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 523,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 523,
+        "content": "第",
+        "type": "textDelta"
+      },
+      {
+        "at": 523,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 523,
+        "content": "1",
+        "type": "textDelta"
+      },
+      {
+        "at": 523,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 559,
+        "content": "页",
+        "type": "textDelta"
+      },
+      {
+        "at": 559,
+        "content": "提出",
+        "type": "textDelta"
+      },
+      {
+        "at": 559,
+        "content": "：",
+        "type": "textDelta"
+      },
+      {
+        "at": 559,
+        "content": "现有",
+        "type": "textDelta"
+      },
+      {
+        "at": 559,
+        "content": "序列",
+        "type": "textDelta"
+      },
+      {
+        "at": 596,
+        "content": "转换",
+        "type": "textDelta"
+      },
+      {
+        "at": 596,
+        "content": "模型",
+        "type": "textDelta"
+      },
+      {
+        "at": 611,
+        "content": "多",
+        "type": "textDelta"
+      },
+      {
+        "at": 611,
+        "content": "依赖",
+        "type": "textDelta"
+      },
+      {
+        "at": 611,
+        "content": "复杂的",
+        "type": "textDelta"
+      },
+      {
+        "at": 632,
+        "content": "循环",
+        "type": "textDelta"
+      },
+      {
+        "at": 632,
+        "content": "或",
+        "type": "textDelta"
+      },
+      {
+        "at": 666,
+        "content": "卷积",
+        "type": "textDelta"
+      },
+      {
+        "at": 666,
+        "content": "神经网络",
+        "type": "textDelta"
+      },
+      {
+        "at": 666,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 687,
+        "content": "而",
+        "type": "textDelta"
+      },
+      {
+        "at": 687,
+        "content": "作者",
+        "type": "textDelta"
+      },
+      {
+        "at": 687,
+        "content": "提出",
+        "type": "textDelta"
+      },
+      {
+        "at": 687,
+        "content": "一种",
+        "type": "textDelta"
+      },
+      {
+        "at": 703,
+        "content": "仅",
+        "type": "textDelta"
+      },
+      {
+        "at": 739,
+        "content": "基于",
+        "type": "textDelta"
+      },
+      {
+        "at": 739,
+        "content": "注意力",
+        "type": "textDelta"
+      },
+      {
+        "at": 739,
+        "content": "机制",
+        "type": "textDelta"
+      },
+      {
+        "at": 759,
+        "content": "的新",
+        "type": "textDelta"
+      },
+      {
+        "at": 759,
+        "content": "架构",
+        "type": "textDelta"
+      },
+      {
+        "at": 759,
+        "content": "——",
+        "type": "textDelta"
+      },
+      {
+        "at": 781,
+        "content": "Transformer",
+        "type": "textDelta"
+      },
+      {
+        "at": 781,
+        "content": "，",
+        "type": "textDelta"
+      },
+      {
+        "at": 781,
+        "content": "完全",
+        "type": "textDelta"
+      },
+      {
+        "at": 781,
+        "content": "摒弃",
+        "type": "textDelta"
+      },
+      {
+        "at": 817,
+        "content": "循环",
+        "type": "textDelta"
+      },
+      {
+        "at": 817,
+        "content": "与",
+        "type": "textDelta"
+      },
+      {
+        "at": 817,
+        "content": "卷积",
+        "type": "textDelta"
+      },
+      {
+        "at": 837,
+        "content": "结构",
+        "type": "textDelta"
+      },
+      {
+        "at": 837,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 837,
+        "content": "第",
+        "type": "textDelta"
+      },
+      {
+        "at": 837,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 837,
+        "content": "1",
+        "type": "textDelta"
+      },
+      {
+        "at": 878,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 878,
+        "content": "页",
+        "type": "textDelta"
+      },
+      {
+        "at": 900,
+        "content": "）。",
+        "type": "textDelta"
+      },
+      {
+        "at": 900,
+        "input": 7,
+        "output": 104,
+        "type": "usage"
+      },
+      {
+        "at": 901,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 901,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "turn2": {
+    "ok": true,
+    "error": null,
+    "ms": 445,
+    "stop": "stop",
+    "backend": "pi",
+    "degraded": false,
+    "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+    "contentChars": 39,
+    "content": "循环（recurrence）和卷积（convolutions）。（第 1 页）",
+    "reasoningChars": 47,
+    "errorField": null,
+    "usage": {
+      "input": 81,
+      "output": 42
+    },
+    "baselineTokens": 315,
+    "baselineMessageCount": 4,
+    "contentHead": "循环（recurrence）和卷积（convolutions）。（第 1 页）",
+    "contentTail": "循环（recurrence）和卷积（convolutions）。（第 1 页）",
+    "statuses": [
+      "starting",
+      "ready",
+      "answering"
+    ],
+    "counts": {
+      "status": 3,
+      "started": 1,
+      "reasoningDelta": 22,
+      "textDelta": 18,
+      "usage": 1,
+      "model": 1,
+      "done": 1
+    },
+    "firstEventMs": 24,
+    "firstTextMs": 361,
+    "firstReasoningMs": 115,
+    "compactionPauseMs": null,
+    "terminal": [
+      {
+        "at": 445,
+        "stop": "stop",
+        "type": "done"
+      }
+    ],
+    "events": [
+      {
+        "at": 24,
+        "status": "starting",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "status": "ready",
+        "type": "status"
+      },
+      {
+        "at": 24,
+        "backend": "pi",
+        "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "sessionRef": "paper-1",
+        "type": "started"
+      },
+      {
+        "at": 115,
+        "content": "用户",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 134,
+        "content": "要求",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "只",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "列",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "名字",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 154,
+        "content": "：",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 175,
+        "content": "循环",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 175,
+        "content": "（",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 195,
+        "content": "rec",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 195,
+        "content": "urrence",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 195,
+        "content": "）",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 230,
+        "content": "和",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 230,
+        "content": "卷积",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 230,
+        "content": "（",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 230,
+        "content": "conv",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": "olutions",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 249,
+        "content": "）。",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 284,
+        "content": "原文",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 284,
+        "content": "第",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 304,
+        "content": "1",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 304,
+        "content": "页",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 304,
+        "content": "。",
+        "type": "reasoningDelta"
+      },
+      {
+        "at": 361,
+        "status": "answering",
+        "type": "status"
+      },
+      {
+        "at": 361,
+        "content": "循环",
+        "type": "textDelta"
+      },
+      {
+        "at": 362,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 362,
+        "content": "rec",
+        "type": "textDelta"
+      },
+      {
+        "at": 362,
+        "content": "urrence",
+        "type": "textDelta"
+      },
+      {
+        "at": 362,
+        "content": "）",
+        "type": "textDelta"
+      },
+      {
+        "at": 383,
+        "content": "和",
+        "type": "textDelta"
+      },
+      {
+        "at": 383,
+        "content": "卷积",
+        "type": "textDelta"
+      },
+      {
+        "at": 383,
+        "content": "（",
+        "type": "textDelta"
+      },
+      {
+        "at": 383,
+        "content": "conv",
+        "type": "textDelta"
+      },
+      {
+        "at": 383,
+        "content": "olutions",
+        "type": "textDelta"
+      },
+      {
+        "at": 426,
+        "content": "）",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": "。（",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": "第",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": "1",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": " ",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": "页",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "content": "）",
+        "type": "textDelta"
+      },
+      {
+        "at": 444,
+        "input": 81,
+        "output": 42,
+        "type": "usage"
+      },
+      {
+        "at": 445,
+        "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        "type": "model"
+      },
+      {
+        "at": 445,
+        "stop": "stop",
+        "type": "done"
+      }
+    ]
+  },
+  "statusAfter": {
+    "backend": "pi",
+    "failures": 0,
+    "logPath": "/tmp/pr_smoke/p2b/db-final/sidecar.log",
+    "pid": 20634,
+    "state": "ready"
+  },
+  "events": [
+    {
+      "turn": 1,
+      "at": 24,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 24,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 24,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "turn": 1,
+      "at": 85,
+      "content": "The",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": " user",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": " wants",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": " a",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": " one",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": "-s",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 108,
+      "content": "entence",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 130,
+      "content": " summary",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 130,
+      "content": " of",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 148,
+      "content": " page",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 148,
+      "content": " ",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 148,
+      "content": "1",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 170,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 190,
+      "content": " The",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 190,
+      "content": " material",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 212,
+      "content": " says",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 212,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " dominant",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " sequence",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " trans",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": "duction",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " models",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " are",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 249,
+      "content": " based",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 272,
+      "content": " on",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 272,
+      "content": " complex",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 292,
+      "content": " R",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 292,
+      "content": "NN",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 333,
+      "content": " or",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 333,
+      "content": " CNN",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 333,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 349,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 349,
+      "content": " they",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 349,
+      "content": " propose",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 368,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 368,
+      "content": " Transformer",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 368,
+      "content": " based",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 389,
+      "content": " solely",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 389,
+      "content": " on",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 389,
+      "content": " attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 428,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 428,
+      "content": " dispens",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": "ing",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": " with",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": " recurrence",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": " and",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": " conv",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": "olutions",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": " entirely",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 449,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 467,
+      "content": "\n\n",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 467,
+      "content": "One",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 468,
+      "content": " sentence",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 501,
+      "content": ",",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 501,
+      "content": " no",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": " expansion",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 523,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 559,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 559,
+      "content": "提出",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 559,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 559,
+      "content": "现有",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 559,
+      "content": "序列",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 596,
+      "content": "转换",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 596,
+      "content": "模型",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 611,
+      "content": "多",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 611,
+      "content": "依赖",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 611,
+      "content": "复杂的",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 632,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 632,
+      "content": "或",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 666,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 666,
+      "content": "神经网络",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 666,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 687,
+      "content": "而",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 687,
+      "content": "作者",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 687,
+      "content": "提出",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 687,
+      "content": "一种",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 703,
+      "content": "仅",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 739,
+      "content": "基于",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 739,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 739,
+      "content": "机制",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 759,
+      "content": "的新",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 759,
+      "content": "架构",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 759,
+      "content": "——",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 781,
+      "content": "Transformer",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 781,
+      "content": "，",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 781,
+      "content": "完全",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 781,
+      "content": "摒弃",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 817,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 817,
+      "content": "与",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 817,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 837,
+      "content": "结构",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 837,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 837,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 837,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 837,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 878,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 878,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 900,
+      "content": "）。",
+      "type": "textDelta"
+    },
+    {
+      "turn": 1,
+      "at": 900,
+      "input": 7,
+      "output": 104,
+      "type": "usage"
+    },
+    {
+      "turn": 1,
+      "at": 901,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "turn": 1,
+      "at": 901,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 24,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "paper-1",
+      "type": "started"
+    },
+    {
+      "turn": 2,
+      "at": 115,
+      "content": "用户",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 134,
+      "content": "要求",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 154,
+      "content": "只",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 154,
+      "content": "列",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 154,
+      "content": "名字",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 154,
+      "content": "：",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 175,
+      "content": "循环",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 175,
+      "content": "（",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 195,
+      "content": "rec",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 195,
+      "content": "urrence",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 195,
+      "content": "）",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 230,
+      "content": "和",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 230,
+      "content": "卷积",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 230,
+      "content": "（",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 230,
+      "content": "conv",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 249,
+      "content": "olutions",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 249,
+      "content": "）。",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 284,
+      "content": "原文",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 284,
+      "content": "第",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 304,
+      "content": "1",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 304,
+      "content": "页",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 304,
+      "content": "。",
+      "type": "reasoningDelta"
+    },
+    {
+      "turn": 2,
+      "at": 361,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "turn": 2,
+      "at": 361,
+      "content": "循环",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 362,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 362,
+      "content": "rec",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 362,
+      "content": "urrence",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 362,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 383,
+      "content": "和",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 383,
+      "content": "卷积",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 383,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 383,
+      "content": "conv",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 383,
+      "content": "olutions",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 426,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": "。（",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "turn": 2,
+      "at": 444,
+      "input": 81,
+      "output": 42,
+      "type": "usage"
+    },
+    {
+      "turn": 2,
+      "at": 445,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "turn": 2,
+      "at": 445,
+      "stop": "stop",
+      "type": "done"
+    }
+  ]
+}

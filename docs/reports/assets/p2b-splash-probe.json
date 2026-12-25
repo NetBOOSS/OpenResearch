@@ -1,0 +1,132 @@
+[
+  {
+    "label": "short/64",
+    "ms": 476,
+    "finish": "length",
+    "usage": {
+      "prompt_tokens": 33,
+      "completion_tokens": 64,
+      "total_tokens": 97,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "prefix_tokens": 0,
+        "state_source": null,
+        "lost_state": false,
+        "reuse_end": "nothing_matched",
+        "reuse_end_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 64
+      }
+    },
+    "promptChars": 15,
+    "reasoningChars": 178,
+    "contentChars": 0,
+    "contentHead": "",
+    "hasCodename": false
+  },
+  {
+    "label": "long72/8192",
+    "ms": 74010,
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 108093,
+      "completion_tokens": 3152,
+      "total_tokens": 111245,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "prefix_tokens": 0,
+        "state_source": null,
+        "lost_state": false,
+        "reuse_end": "nothing_matched",
+        "reuse_end_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 1491
+      }
+    },
+    "promptChars": 565902,
+    "reasoningChars": 5482,
+    "contentChars": 7508,
+    "contentHead": "## Overview\n\nThe conversation consists of 72 nearly identical user turns paired with 72 nearly identical assistant replies. It contains essentially no new information after the first exchange; the ent",
+    "hasCodename": true
+  },
+  {
+    "label": "recall72/8192",
+    "ms": 49693,
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 108081,
+      "completion_tokens": 23,
+      "total_tokens": 108104,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "prefix_tokens": 0,
+        "state_source": null,
+        "lost_state": false,
+        "reuse_end": "nothing_matched",
+        "reuse_end_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 13
+      }
+    },
+    "promptChars": 565870,
+    "reasoningChars": 29,
+    "contentChars": 11,
+    "contentHead": "ORCHID-7429",
+    "hasCodename": true
+  },
+  {
+    "label": "long72/32768",
+    "ms": 11287,
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 108093,
+      "completion_tokens": 1285,
+      "total_tokens": 109378,
+      "prompt_tokens_details": {
+        "cached_tokens": 108064,
+        "prefix_tokens": 108064,
+        "state_source": "memory",
+        "lost_state": false,
+        "reuse_end": "prefix_end",
+        "reuse_end_tokens": 108064
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 218
+      }
+    },
+    "promptChars": 565902,
+    "reasoningChars": 959,
+    "contentChars": 5198,
+    "contentHead": "## Summary\n\n**Project context:** At the outset, the user instructed that the project codename for the entire conversation is **ORCHID-7429**, and that this be remembered throughout.\n\n**Overall structu",
+    "hasCodename": true
+  },
+  {
+    "label": "recall72/32768",
+    "ms": 479,
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 108081,
+      "completion_tokens": 53,
+      "total_tokens": 108134,
+      "prompt_tokens_details": {
+        "cached_tokens": 108064,
+        "prefix_tokens": 108064,
+        "state_source": "memory",
+        "lost_state": false,
+        "reuse_end": "prefix_end",
+        "reuse_end_tokens": 108064
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 43
+      }
+    },
+    "promptChars": 565870,
+    "reasoningChars": 166,
+    "contentChars": 11,
+    "contentHead": "ORCHID-7429",
+    "hasCodename": true
+  }
+]
