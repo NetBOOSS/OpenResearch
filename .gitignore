@@ -34,6 +34,8 @@ coverage
 *.sw?
 *.local
 public/tmp-perf/
+# Playwright 冒烟调试时落在仓库根的快照与脚本副本，不入库
+.playwright-mcp/
 
 # secrets — never commit
 api_key.md

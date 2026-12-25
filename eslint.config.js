@@ -14,6 +14,8 @@ export default defineConfigWithVueTs(
     "**/coverage/**",
     "src-tauri/target/**",
     "src-tauri/gen/**",
+    // Playwright 冒烟调试时落在仓库根的快照与脚本副本，不是要 lint 的源码
+    ".playwright-mcp/**",
   ]),
   pluginVue.configs["flat/recommended"],
   vueTsConfigs.recommended,

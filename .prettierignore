@@ -7,3 +7,5 @@ src-tauri/target
 src-tauri/gen
 src-tauri/icons
 docs
+# Playwright 冒烟调试时落在仓库根的快照与脚本副本，不是要格式化的源码
+.playwright-mcp/
