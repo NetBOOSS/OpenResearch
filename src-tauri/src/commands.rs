@@ -825,6 +825,57 @@ pub fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     crate::note::remove(&conn, id)
 }
 
+// ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------
+
+/// 打开文献时前端按页回传 pdf.js 抽取的文本，落进 paper_pages 缓存。
+/// 同页内容指纹没变的直接跳过；返回写了几页、跳了几页。
+#[tauri::command]
+pub fn save_page_texts(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    pages: Vec<crate::paper::pages::PageTextInput>,
+) -> Result<crate::paper::pages::SaveOutcome, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::pages::save_page_texts(&conn, paper_id, &pages)
+}
+
+/// 按文献 + 页码范围（含两端）取缓存的页文本。
+#[tauri::command]
+pub fn get_page_texts(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    from_page: i64,
+    to_page: i64,
+) -> Result<Vec<crate::paper::pages::PageTextRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::pages::page_texts_in_range(&conn, paper_id, from_page, to_page)
+}
+
+/// 手动批量补齐「从未打开过的文献」的页文本（Rust 侧 pdf-extract 抽取）。
+/// 不自动跑：由调用方（设置入口 / 阶段 D 的接线）决定什么时候触发。
+#[tauri::command]
+pub fn backfill_page_texts(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+) -> Result<crate::paper::pages::BackfillReport, String> {
+    let conn = state.db.lock().expect("db lock");
+    let root = crate::storage::prepare_library(&conn, &state.default_library_root)
+        .map_err(|e| e.to_string())?;
+    crate::paper::pages::backfill_page_texts(&conn, &root, limit)
+}
+
+/// 全文检索（标题 / 作者 / 期刊 / 备注 / 笔记文本；中英文关键词都行）。
+/// 新增命令，不接现有任何界面——接线留给阶段 D。
+#[tauri::command]
+pub fn fts_search(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<i64>,
+) -> Result<Vec<crate::search::SearchHit>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::search::search(&conn, &query, limit.unwrap_or(crate::search::DEFAULT_LIMIT))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

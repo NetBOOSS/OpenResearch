@@ -141,6 +141,22 @@ fn first_page_text(pdf_path: &Path) -> String {
     .unwrap_or_default()
 }
 
+/// 按页提取整篇文本（页级文本缓存 D1 的补齐链路用）。
+///
+/// pdf-extract 的输出以 `\f`（\x0C）分页；这里去掉末尾因最后一个分页符产生的
+/// 空段，中间的空段保留（对应没有文本的页，靠下标对齐页码）。任何 panic 或
+/// 读取失败都按 `None` 降级（同 [`first_page_text`] 的理由）。
+pub fn extract_pages_text(pdf_path: &Path) -> Option<Vec<String>> {
+    catch_panics(|| {
+        let text = pdf_extract::extract_text(pdf_path).ok()?;
+        let mut pages: Vec<String> = text.split('\x0C').map(str::to_string).collect();
+        while pages.last().is_some_and(|last| last.trim().is_empty()) {
+            pages.pop();
+        }
+        Some(pages)
+    })
+}
+
 /// 解码 PDF 字符串对象：ASCII/UTF-8 直取；UTF-16BE（FE FF 开头）手动解码。
 fn pdf_string(obj: &lopdf::Object) -> Option<String> {
     let bytes = match obj {

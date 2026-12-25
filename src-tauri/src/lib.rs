@@ -6,6 +6,7 @@ pub mod llm;
 pub mod note;
 pub mod paper;
 pub mod provider;
+pub mod search;
 pub mod settings;
 pub mod storage;
 pub mod translate;
@@ -72,7 +73,11 @@ pub fn run() {
             commands::list_notes,
             commands::create_note,
             commands::update_note,
-            commands::delete_note
+            commands::delete_note,
+            commands::save_page_texts,
+            commands::get_page_texts,
+            commands::backfill_page_texts,
+            commands::fts_search
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

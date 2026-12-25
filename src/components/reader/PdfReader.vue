@@ -291,7 +291,16 @@ function toggleTranslateView() {
   // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
   annotateMode.value = false;
   // 已经有译文的话，联动要靠全文里每段的位置：先把它算出来。
-  void fullTextOf().catch(() => undefined);
+  // 打开文献时页级缓存可能已经把全文抽完（fullTextOf 立即返回），这时
+  // extractFullText 结尾那次对齐赶不上面板打开——这里等文本到手再对齐一次，
+  // 两种时序（先抽完 / 后抽完）都覆盖。
+  void fullTextOf()
+    .catch(() => undefined)
+    .then(() => {
+      if (translateOpen.value) {
+        void nextTick(() => syncTranslationFromPdf(true));
+      }
+    });
 }
 
 /** 收起译文面板：显示方式也复位，下次打开还是「PDF 左、译文右」。 */
@@ -897,6 +906,27 @@ async function extractFullText(): Promise<string> {
   return joinPages(pageIndex.map((page) => page.text));
 }
 
+/**
+ * 页级文本缓存（二期前置 D1）：打开文献后把每页规整文本回传 Rust 落库。
+ * 与整篇翻译共用同一次全文抽取（fullTextOf 只跑一遍），缓存的是同一条
+ * 管线出来的文本；服务端按内容指纹跳过没变的页。后台执行，失败不影响阅读。
+ */
+async function cachePageTexts(): Promise<void> {
+  try {
+    await fullTextOf();
+    if (!pageIndex) {
+      return;
+    }
+    const { savePageTexts } = await import("../../api/library");
+    await savePageTexts(
+      props.paper.id,
+      pageIndex.map((page, i) => ({ pageNo: i + 1, text: page.text })),
+    );
+  } catch {
+    // 文献刚被删、命令没接上等都只意味着这次没缓存成，不影响阅读。
+  }
+}
+
 onMounted(() => {
   void open();
   void loadNotes(props.paper.id);
@@ -951,6 +981,10 @@ async function open() {
     // 解析书签（T4.3）：无 outline 时入口直接不显示。
     outlineItems.value = await resolveOutline(loaded.doc);
     loading.value = false;
+    // 页级文本缓存（二期前置 D1）：后台按页落库；开发直连源没有后端，跳过。
+    if (!props.devSourceUrl) {
+      void cachePageTexts();
+    }
     if (props.translateOnOpen) {
       // 文献列表行尾菜单的「全文翻译」：一进来就是分栏，并直接开始整篇翻译。
       autostartTranslation.value = true;

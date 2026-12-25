@@ -8,10 +8,16 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (1, include_str!("migrations/0001_init.sql")),
     (2, include_str!("migrations/0002_model_providers.sql")),
     (3, include_str!("migrations/0003_m5_ai.sql")),
+    // 0004 留给会话阶段；0005 起是二期前置改造。
+    (5, include_str!("migrations/0005_p2_precompute.sql")),
+    (6, include_str!("migrations/0006_p2_fts.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
 pub fn run_migrations(conn: &Connection) -> Result<(), rusqlite::Error> {
+    // 0006 的回填和触发器要在 SQL 里做中文预分词：先注册 fts_bigram 标量函数，
+    // 才能执行那批 SQL。所有连接（应用、联调桥、测试）都从这里过一遍。
+    crate::search::register_bigram_function(conn)?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
              version INTEGER PRIMARY KEY,
@@ -81,6 +87,10 @@ mod tests {
             "chat_messages",
             "settings",
             "schema_migrations",
+            // 二期前置改造（0005/0006）。
+            "paper_pages",
+            "papers_fts",
+            "notes_fts",
         ] {
             assert!(
                 tables.iter().any(|t| t == expected),
@@ -166,5 +176,50 @@ mod tests {
             notes_left, 0,
             "notes should cascade-delete with their paper"
         );
+    }
+
+    /// 二期前置改造的验收口径：带着数据的旧库升级。先只建到 0003（老版本的库），
+    /// 写入文献与备注，再跑全量迁移——0006 要把存量行回填进 FTS，之后中英文
+    /// 关键词立刻可查；再跑一遍迁移也不多不少、不重复回填。
+    #[test]
+    fn upgrading_a_populated_v3_database_backfills_fts_and_replays_cleanly() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+
+        // 老库：只有 0001–0003，且已有数据。
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        for &(version, sql) in MIGRATIONS.iter().take(3) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute("INSERT INTO schema_migrations(version) VALUES (?1)", [version])
+                .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, remarks, file_path, file_hash, file_size)
+             VALUES (1, '基于深度学习的文本检索', '存量备注', 'papers/a.pdf', 'h1', 1);
+             INSERT INTO notes(paper_id, page, content) VALUES (1, 2, '存量笔记：注意力的实现');",
+        )
+        .expect("seed v3 data");
+
+        run_migrations(&conn).expect("upgrade");
+        let hits = crate::search::search(&conn, "文本检索", 10).expect("search");
+        assert_eq!(hits.len(), 1, "存量标题应被回填进索引：{hits:?}");
+        assert_eq!(hits[0].field, "title");
+        let hits = crate::search::search(&conn, "注意力", 10).expect("search");
+        assert_eq!(hits.len(), 1, "存量笔记应被回填进索引：{hits:?}");
+        assert_eq!(hits[0].field, "note");
+
+        // 重放：版本表不多记，索引不重复（同词命中数不变）。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+        assert_eq!(crate::search::search(&conn, "文本检索", 10).expect("search").len(), 1);
     }
 }

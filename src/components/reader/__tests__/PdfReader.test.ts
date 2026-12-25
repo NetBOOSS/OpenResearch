@@ -5,6 +5,7 @@ import PdfReader from "../PdfReader.vue";
 import type { PaperRecord } from "../../../api/library";
 import type { NoteRecord } from "../../../api/annotations";
 import type { StreamHandlers } from "../../../api/chat";
+import { itemsToText, type TextItem } from "../../../reader/text";
 import {
   chat,
   closeSelectionTranslation,
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   readPaper: vi.fn(),
   loadPdf: vi.fn(),
   updateReadingProgress: vi.fn(),
+  savePageTexts: vi.fn(),
   textLayerClass: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
@@ -49,6 +51,7 @@ const annotationMocks = vi.hoisted(() => ({
 vi.mock("../../../api/library", () => ({
   readPaper: mocks.readPaper,
   updateReadingProgress: mocks.updateReadingProgress,
+  savePageTexts: mocks.savePageTexts,
 }));
 
 vi.mock("../../../api/annotations", async (importOriginal) => {
@@ -179,6 +182,7 @@ beforeEach(async () => {
   panelOpen.value = true;
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
+  mocks.savePageTexts.mockResolvedValue({ written: 3, skipped: 0 });
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
     destroy: () => Promise.resolve(),
@@ -242,7 +246,45 @@ describe("PdfReader T4.1", () => {
     expect(fetchMock).toHaveBeenCalledWith("/tmp-perf/big.pdf");
     expect(mocks.readPaper).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="pdf-page-1"]').exists()).toBe(true);
+    // 开发直连源没有后端：不回传页文本。
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mocks.savePageTexts).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it("打开文献后把每页规整文本回传 Rust 落库（二期 D1 页级缓存）", async () => {
+    const pages = [
+      textPage(1, ["Attention Is All You Need", "Ashish Vaswani et al."]),
+      textPage(2, [
+        "The dominant sequence transduction models",
+        "are based on recurrent networks.",
+      ]),
+      textPage(3, ["Conclusion", "We achieved state of the art."]),
+    ];
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 3,
+        getPage: (n: number) => Promise.resolve(pages[n - 1]),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mount(PdfReader, { props: { paper: paper({ id: 42 }) } });
+
+    // 抽取是逐页串行的异步链：等回传发生。
+    await vi.waitFor(() => expect(mocks.savePageTexts).toHaveBeenCalledTimes(1));
+    const [paperId, payload] = mocks.savePageTexts.mock.calls[0] as [
+      number,
+      Array<{ pageNo: number; text: string }>,
+    ];
+    expect(paperId).toBe(42);
+    // 每页一行、页码从 1 连续编号（行数 = 页数是验收口径）。
+    expect(payload.map((page) => page.pageNo)).toEqual([1, 2, 3]);
+    // 存的就是同一条规整管线的输出（页文本与 itemsToText 逐字相同，
+    // 段落怎么切是 text.ts 自己的测试覆盖的事）。
+    const firstPageItems = (await pages[0].getTextContent()).items as TextItem[];
+    expect(payload[0].text).toBe(itemsToText(firstPageItems, { top: 800, bottom: 0 }));
+    expect(payload[0].text).toContain("Attention Is All You Need");
   });
 });
 

@@ -423,6 +423,40 @@ fn sync_command(
             json_of(paper_reader_lib::note::update(conn, num("id"), &input))
         }
         "delete_note" => json_of(paper_reader_lib::note::remove(conn, num("id"))),
+
+        // ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------
+        "save_page_texts" => {
+            let pages = serde_json::from_value::<Vec<paper_reader_lib::paper::pages::PageTextInput>>(
+                arg("pages"),
+            )
+            .map_err(reason)?;
+            json_of(paper_reader_lib::paper::pages::save_page_texts(
+                conn,
+                num("paperId"),
+                &pages,
+            ))
+        }
+        "get_page_texts" => {
+            json_of(paper_reader_lib::paper::pages::page_texts_in_range(
+                conn,
+                num("paperId"),
+                num("fromPage"),
+                num("toPage"),
+            ))
+        }
+        "backfill_page_texts" => {
+            let root = library_root()?;
+            json_of(paper_reader_lib::paper::pages::backfill_page_texts(
+                conn,
+                &root,
+                arg("limit").as_i64(),
+            ))
+        }
+        "fts_search" => json_of(paper_reader_lib::search::search(
+            conn,
+            &text("query"),
+            arg("limit").as_i64().unwrap_or(paper_reader_lib::search::DEFAULT_LIMIT),
+        )),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }
 }

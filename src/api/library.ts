@@ -89,6 +89,53 @@ export async function pickPdfFiles(): Promise<string[] | null> {
   return picked;
 }
 
+/** 前端回传的一页文本（与 Rust 端 PageTextInput 对应） */
+export interface PageTextInput {
+  pageNo: number;
+  text: string;
+}
+
+/** 一次落库的结果（与 Rust 端 SaveOutcome 对应） */
+export interface SaveOutcome {
+  written: number;
+  skipped: number;
+}
+
+/** 缓存里的一页文本（与 Rust 端 PageTextRecord 对应） */
+export interface PageTextRecord {
+  pageNo: number;
+  text: string;
+}
+
+/**
+ * 打开文献时把 pdf.js 抽取、规整好的每页文本回传 Rust 落库（页级文本缓存）。
+ * 同页内容没变的服务端直接跳过；失败不该打断阅读，调用方自行吞掉。
+ */
+export function savePageTexts(paperId: number, pages: PageTextInput[]): Promise<SaveOutcome> {
+  return invoke<SaveOutcome>("save_page_texts", { paperId, pages });
+}
+
+/** 按页码范围（含两端）取缓存的页文本；没缓存的页不出现在结果里 */
+export function getPageTexts(
+  paperId: number,
+  fromPage: number,
+  toPage: number,
+): Promise<PageTextRecord[]> {
+  return invoke<PageTextRecord[]>("get_page_texts", { paperId, fromPage, toPage });
+}
+
+/** 批量补齐的报告（与 Rust 端 BackfillReport 对应） */
+export interface BackfillReport {
+  attempted: number;
+  filled: number;
+  failed: Array<{ paperId: number; title: string; reason: string }>;
+}
+
+/** 手动批量补齐「从未打开过的文献」的页文本（不自动跑；接线留给阶段 D） */
+export function backfillPageTexts(limit?: number): Promise<BackfillReport> {
+  return invoke<BackfillReport>("backfill_page_texts", { limit: limit ?? null });
+}
+
 /** 把拖拽进来的路径过滤成 PDF 列表（大小写不敏感） */
 export function filterPdfPaths(paths: string[]): string[] {
   return paths.filter((p) => p.toLowerCase().endsWith(".pdf"));
