@@ -824,8 +824,8 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     };
   }
 
-  const translated = () =>
-    ["One", "Two", "Three", "Four"].map((sourceText, i) => ({
+  const translated = (texts = ["One", "Two", "Three", "Four"]) =>
+    texts.map((sourceText, i) => ({
       paperId: 7,
       segmentIndex: i,
       sourceText,
@@ -835,6 +835,27 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
       updatedAt: "",
     }));
 
+  /** 一页的文档：每行自成一段。[文字, 基线 y, 行首 x（默认 108）]。 */
+  function linesDoc(lines: Array<[string, number, number?]>) {
+    return {
+      numPages: 1,
+      getPage: () =>
+        Promise.resolve({
+          ...fakePage(1),
+          getTextContent: async () => ({
+            items: lines.map(([text, y, x = 108]) => ({
+              str: text,
+              transform: [10, 0, 0, 10, x, y],
+              width: 300,
+              height: 10,
+              hasEOL: true,
+            })),
+          }),
+        }),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
   /** 滚动区 860px 高；三页各 960px、间隔 12px，第一页顶端在 firstTop。 */
   const stacked = (firstTop: number): Record<string, RectSpec> => ({
     "reader-scroll": { top: 0, height: 860 },
@@ -843,13 +864,20 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     "pdf-page-3": { top: firstTop + 1944, height: 960 },
   });
 
-  /** 打开分栏（已有译文的缓存）。页面位置跟着记下来的 scrollTop 走；override 可以临时改。 */
-  async function openSplit(scrollTop = 0) {
+  /**
+   * 打开分栏（已有译文的缓存）。页面位置跟着记下来的 scrollTop 走；override 可以临时改。
+   * 默认是三页四段的那份文档，也可以换一份文档和它的段落。
+   */
+  async function openSplit(
+    scrollTop = 0,
+    doc = locatedDoc(),
+    texts = ["One", "Two", "Three", "Four"],
+  ) {
     mocks.loadPdf.mockImplementation(async () => ({
-      doc: locatedDoc(),
+      doc,
       destroy: () => Promise.resolve(),
     }));
-    mocks.getPaperTranslation.mockResolvedValue(translated());
+    mocks.getPaperTranslation.mockResolvedValue(translated(texts));
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const state = { top: scrollTop };
     let override: Record<string, RectSpec> | null = null;
@@ -1022,6 +1050,108 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     view.panel().vm.$emit("seek", 1);
     await nextTick();
     expect(view.state.top).toBe(324);
+  });
+
+  /** 滚到某个位置并触发一次滚动事件。 */
+  async function scrollTo(view: Awaited<ReturnType<typeof openSplit>>, top: number) {
+    await settleSync();
+    view.state.top = top;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+  }
+
+  it("面板刚把 PDF 对到某一段：后面几段的起点也在参考线上面，面板不跳走；真往下读了才跟着走", async () => {
+    // 第 1 页四段，每段一行：One（700）、Two（500）、Two and a half（440）、Three（300）。
+    const texts = ["One", "Two", "Two and a half", "Three"];
+    const view = await openSplit(
+      0,
+      linesDoc([
+        ["One", 700],
+        ["Two", 500],
+        ["Two and a half", 440],
+        ["Three", 300],
+      ]),
+      texts,
+    );
+    await settleSync();
+    // 点第 1 段 Two：PDF 滚到它的开头（离页首 348px），留 24px。
+    view.panel().vm.$emit("seek", 1);
+    await nextTick();
+    expect(view.state.top).toBe(324);
+    expect(view.activeRow()).toBe("1");
+    // 滚动事件晚了几帧才到，跳转停下来（180ms 后）时防回环的窗口（220ms）已经过去：
+    // 停下后的那次对齐也不能把面板拉走——参考线（离滚动区顶端 172px）此时在 Two and a half 的起点
+    // （离页首 432px）下面。
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await settleSync();
+    expect(view.activeRow()).toBe("1");
+    // 随后的缩放重排、轻轻碰一下滚动条冒出的滚动事件：面板也不动。
+    await scrollTo(view, 324);
+    expect(view.activeRow()).toBe("1");
+    await scrollTo(view, 324 + 20);
+    expect(view.activeRow()).toBe("1");
+    // 真往下读：Two 的开头滚出了滚动区顶部，才跟着走到参考线上的那一段。
+    await scrollTo(view, 324 + 60);
+    expect(view.activeRow()).toBe("2");
+  });
+
+  it("PDF 自己带着面板走的时候没有滞后：参考线一进下一段，面板就跟着走", async () => {
+    const texts = ["One", "Two", "Two and a half", "Three"];
+    const view = await openSplit(
+      0,
+      linesDoc([
+        ["One", 700],
+        ["Two", 500],
+        ["Two and a half", 440],
+        ["Three", 300],
+      ]),
+      texts,
+    );
+    await settleSync();
+    // 从上面一路滚下来（不是面板对过去的）：先读到 Two。
+    await scrollTo(view, 200);
+    expect(view.activeRow()).toBe("1");
+    // 再往下 100px：Two 的开头还在滚动区顶部往下 48px 的地方，可参考线已经进了下一段。保持窗口只管
+    // 「面板刚把 PDF 对过去」的那一次，这时照样跟着走。
+    await scrollTo(view, 300);
+    expect(view.activeRow()).toBe("2");
+  });
+
+  it("双栏页面：点了右栏的一段之后，上下滚动 PDF 都跟着右栏走，不窜回同一高度的左栏", async () => {
+    // 左栏 Left one–three（行首 54，基线 600 / 500 / 400），右栏 Right one–two（行首 310，基线 600 / 500）。
+    const texts = ["Left one", "Left two", "Left three", "Right one", "Right two"];
+    const view = await openSplit(
+      0,
+      linesDoc([
+        ["Left one", 600, 54],
+        ["Left two", 500, 54],
+        ["Left three", 400, 54],
+        ["Right one", 600, 310],
+        ["Right two", 500, 310],
+      ]),
+      texts,
+    );
+    await settleSync();
+    // 点右栏的 Right two（第 4 段）：PDF 滚到 348 − 24。
+    view.panel().vm.$emit("seek", 4);
+    await nextTick();
+    expect(view.state.top).toBe(324);
+    await settleSync();
+    expect(view.activeRow()).toBe("4");
+
+    // 往下滚一点（参考线在离页首 420px 处，PDF 用户空间的 450）。左栏的 Left three 还在参考线下面才开始：
+    // 按阅读顺序从头数会数到 Left two；顺着右栏走，读完了就停在右栏最后一段。
+    await scrollTo(view, 248);
+    expect(view.activeRow()).toBe("4");
+
+    // 往上滚（参考线落在 Right one 和 Right two 之间的空白里：算前一段）。
+    await scrollTo(view, 116);
+    expect(view.activeRow()).toBe("3");
+
+    // 再往上，参考线比右栏第一段的起点还高：回到左栏的页首那一段。
+    await scrollTo(view, 8);
+    expect(view.activeRow()).toBe("0");
   });
 
   it("行菜单的「全文翻译」：一打开就是分栏并直接开始翻译；面板收起后再展开不会重新发起", async () => {

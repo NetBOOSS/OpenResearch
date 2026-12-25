@@ -264,6 +264,12 @@ let locator: Locator | null = null;
  */
 let drivenSide: "pdf" | "translation" | null = null;
 let drivenTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * 正读的这一段是不是译文面板刚点 / 刚滚到的（PDF 是被它带过去的）。是的话，PDF 这边随后冒出的滚动事件
+ * 先不带着面板走，直到这一段的开头滚出滚动区顶部那一小段（见 syncTranslationFromPdf）。
+ * PDF 自己带着面板走的时候用不着：那时参考线本来就在正读的这一段里。
+ */
+let activeFromPanel = false;
 
 function markDriven(side: "pdf" | "translation") {
   drivenSide = side;
@@ -293,6 +299,7 @@ function closeTranslation() {
   translateOpen.value = false;
   translationOnly.value = false;
   activeSegment.value = null;
+  activeFromPanel = false;
   autostartTranslation.value = false;
 }
 
@@ -331,6 +338,29 @@ function readingPosition(): PagePosition | null {
   return null;
 }
 
+/**
+ * 把某一段滚到 PDF 这边时，它的开头离滚动区顶端留这么多像素。
+ * 也是「这一段还露在顶部」的保持窗口的起点：面板刚把 PDF 对到某一段之后，参考线（顶端往下五分之一处）
+ * 本来就落在它后面的段落里；这一次对齐、以及随后的缩放重排和轻轻碰一下滚动条冒出的滚动事件，都不该让面板跳走。
+ */
+const ALIGN_OFFSET = 24;
+const ALIGN_HOLD = 64;
+
+/** 页面上的某个位置此刻在滚动区顶端往下多少像素；那一页还没排出来时 null。 */
+function offsetInScroller(position: PagePosition): number | null {
+  const el = pageElementOf(position.page);
+  const scroller = scrollEl.value;
+  const pageTop = pageBounds[position.page - 1]?.top;
+  if (!el || !scroller || pageTop === undefined) {
+    return null;
+  }
+  return (
+    el.getBoundingClientRect().top +
+    (pageTop - position.top) * effectiveScale.value -
+    scroller.getBoundingClientRect().top
+  );
+}
+
 /** PDF 滚到了别处：把译文面板滚到正读到的这一段（同一段就不动）。 */
 function syncTranslationFromPdf(force = false) {
   const position = readingPosition();
@@ -342,10 +372,20 @@ function syncTranslationFromPdf(force = false) {
     markDriven("pdf");
     return;
   }
-  const segment = locator.segmentAt(position);
+  const segment = locator.segmentAt(position, activeSegment.value);
   if (segment === null || (!force && segment === activeSegment.value)) {
     return;
   }
+  if (!force && activeFromPanel && activeSegment.value !== null) {
+    const top = locator.segmentPosition(activeSegment.value);
+    const offset = top ? offsetInScroller(top) : null;
+    if (offset !== null && offset >= -2 && offset <= ALIGN_HOLD) {
+      // 这一段是面板刚把 PDF 对过来的，它的开头还露在滚动区顶部：参考线落在后面的段落里是正常的。
+      // 这次对齐、随后的缩放重排和轻轻碰一下滚动条冒出的滚动事件，都不算读到了别处。
+      return;
+    }
+  }
+  activeFromPanel = false;
   activeSegment.value = segment;
   // 面板真的滚了，才需要挡住它接下来冒出的滚动事件。
   if (translatePanel.value?.scrollToSegment(segment)) {
@@ -353,17 +393,13 @@ function syncTranslationFromPdf(force = false) {
   }
 }
 
-/** 把滚动区滚到某一页上的某个位置（页面上沿往下 (页面高 - top) × 缩放那么多像素）。 */
+/** 把滚动区滚到某一页上的某个位置，让它在离顶端 ALIGN_OFFSET 像素的地方。 */
 function scrollPageTo(position: PagePosition) {
-  const el = pageElementOf(position.page);
-  const scroller = scrollEl.value;
-  const pageTop = pageBounds[position.page - 1]?.top;
-  if (!el || !scroller || pageTop === undefined) {
+  const offset = offsetInScroller(position);
+  if (offset === null || !scrollEl.value) {
     return;
   }
-  const target =
-    el.getBoundingClientRect().top + (pageTop - position.top) * effectiveScale.value - 24;
-  scroller.scrollTop += target - scroller.getBoundingClientRect().top;
+  scrollEl.value.scrollTop += offset - ALIGN_OFFSET;
 }
 
 /** 译文面板读到了第 index 段：让 PDF 停在它所在的位置。 */
@@ -372,6 +408,7 @@ function revealSegment(index: number) {
   if (!position) {
     return;
   }
+  activeFromPanel = true;
   activeSegment.value = index;
   if (translationOnly.value) {
     // PDF 藏着：先记下页码，切回来时再滚到这一段。
@@ -384,7 +421,9 @@ function revealSegment(index: number) {
     void nextTick(() => requestAnimationFrame(() => scrollPageTo(position)));
     return;
   }
+  // 这次跳转是译文那边带出来的：跳转停下后不再按参考线强制对齐（见 finishLanding）。
   landOn(position.page);
+  landingFromTranslation = true;
   scrollPageTo(position);
 }
 
@@ -411,7 +450,7 @@ watch(
     rebuildLocator();
     if (translateOpen.value) {
       await nextTick();
-      syncTranslationFromPdf(true);
+      syncTranslationFromPdf();
     }
   },
 );
@@ -601,6 +640,8 @@ function pageElementOf(page: number): HTMLElement | null {
  * 所以滚动途中不按位置算页码，滚动停下（最后一次 scroll 之后 180ms）再以目标页为准。
  */
 let landingPage: number | null = null;
+/** 这次跳转是译文面板带出来的（点 / 滚到了译文里的某一段）。 */
+let landingFromTranslation = false;
 /** 到位后要闪一下的备注（从侧栏跳过来时）。 */
 let landingNoteId: number | null = null;
 let landingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -608,6 +649,7 @@ let landingTimer: ReturnType<typeof setTimeout> | null = null;
 function landOn(page: number, noteId: number | null = null) {
   landingPage = page;
   landingNoteId = noteId;
+  landingFromTranslation = false;
   armLanding();
 }
 
@@ -622,7 +664,9 @@ function finishLanding() {
   landingTimer = null;
   const page = landingPage;
   const noteId = landingNoteId;
+  const fromTranslation = landingFromTranslation;
   landingPage = null;
+  landingFromTranslation = false;
   landingNoteId = null;
   if (page === null || mode.value !== "continuous") {
     return;
@@ -632,10 +676,13 @@ function finishLanding() {
   if (noteId !== null) {
     flashNote(noteId);
   }
-  // 这次跳转是译文那边带出来的（drivenSide 还是 "pdf"）：它的滚动事件本来就归它，不用再对齐。
-  if (translateOpen.value && drivenSide !== "pdf") {
-    syncTranslationFromPdf(true);
+  if (!translateOpen.value || drivenSide === "pdf") {
+    // 跳转途中，或者这次跳转是译文那边带出来的：它的滚动事件本来就归它。
+    return;
   }
+  // 页码跳转、书签、备注侧栏带出来的跳转：停下来之后按参考线对齐。
+  // 译文面板带出来的跳转慢了几帧才停下的：只在不偏离时对齐（面板刚把 PDF 对到的那一段还露在顶部时就留着）。
+  syncTranslationFromPdf(!fromTranslation);
 }
 
 /** 这一页有没有露在滚动区里。 */

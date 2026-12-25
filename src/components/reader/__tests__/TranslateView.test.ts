@@ -93,6 +93,7 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  vi.unstubAllGlobals();
 });
 
 describe("TranslateView：缓存优先（T6.4 重开不重译）", () => {
@@ -484,6 +485,91 @@ describe("TranslateView：滚动位置 ↔ 段（M7 F6 滚动联动的两头）"
     await panel().trigger("scroll");
     await eventFrame();
     expect(wrapper.emitted("viewing")).toEqual([[0], [1]]);
+  });
+
+  it("面板宽度变了（切「只看译文」、窗口缩放）：行重新折行后，刚才在最上面的那一段还在最上面", async () => {
+    const state = { top: 0, wide: false };
+    // 窄面板一行放得少，每段都高；宽面板同样的字占的行少，每段都矮。
+    const heights = () => (state.wide ? [60, 90, 60, 60] : [60, 170, 120, 90]);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute("data-testid") === "translate-scroll") {
+        return {
+          top: 100,
+          bottom: 500,
+          left: 0,
+          right: 0,
+          width: state.wide ? 800 : 300,
+        } as DOMRect;
+      }
+      const index = Number(this.getAttribute("data-segment"));
+      if (Number.isNaN(index)) {
+        return rect(0, 0);
+      }
+      let top = 100;
+      for (const height of heights().slice(0, index)) {
+        top += height;
+      }
+      return rect(top - state.top, top + heights()[index] - state.top);
+    });
+    // 浏览器报尺寸变化的回调（jsdom 里没有 ResizeObserver）。组件是挂载时去找它的，所以要先备好。
+    const resized: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    const { wrapper, panel } = await mountWithSegments();
+    const scroller = panel().element as HTMLElement;
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => state.top,
+      set: (value: number) => {
+        state.top = Math.round(value);
+      },
+    });
+
+    const api = wrapper.vm as unknown as { scrollToSegment(i: number): void };
+    /** 某一段的上沿离面板顶端多远。 */
+    const offsetOf = (index: number) =>
+      Math.round(
+        (
+          scroller.querySelector(`.segment-row[data-segment="${index}"]`) as HTMLElement
+        ).getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+      );
+    api.scrollToSegment(2);
+    expect(state.top).toBe(218);
+    expect(offsetOf(2)).toBe(12);
+
+    // 变宽：没有任何人滚过面板，可第 2 段已经跑到面板上面看不见的地方了。
+    state.wide = true;
+    expect(offsetOf(2)).toBe(-68);
+    // 内容变短，浏览器把 scrollTop 往回夹了一下，先冒出一个滚动事件。这是折行带来的，不是读者在滚：
+    // 这时报出去的是折行后碰巧排在顶端的那一段，PDF 会被它带跑。不报。
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toBeUndefined();
+    resized[0]();
+    await flushPromises();
+    // 变完又对回第 2 段：它的上沿仍在留白线上。
+    expect(state.top).toBe(138);
+    expect(offsetOf(2)).toBe(12);
+    // 这次滚动是面板自己发起的：不报 viewing。
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toBeUndefined();
+
+    // 只有高度变了、宽度没变（比如把窗口拉高）：不动。
+    resized[0]();
+    await flushPromises();
+    expect(state.top).toBe(138);
   });
 
   it("点某一段：请阅读器把 PDF 滚到这一段（seek）；点的是重译按钮时不算", async () => {

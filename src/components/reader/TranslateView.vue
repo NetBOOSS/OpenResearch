@@ -11,7 +11,7 @@
  * 任务状态在 src/ai/translationStore.ts 里（按文献保存，面板关了再开不丢进度）。
  * 后端每派发一段推一条「开始」事件：正在译的段显示「翻译中…」，其余显示「等待翻译…」（T7.4）。
  */
-import { computed, defineAsyncComponent, onMounted, ref } from "vue";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { CONCURRENCY_CHOICES, type TranslationSegment } from "../../api/translation";
 import {
   concurrency,
@@ -150,6 +150,11 @@ function onScroll() {
   }
   const report = () => {
     frame = null;
+    if (scrollEl.value && scrollEl.value.getBoundingClientRect().width !== lastWidth) {
+      // 面板刚变了宽度（切「只看译文」、窗口缩放）：行在重新折行，这次滚动是折行带来的，不是读者在滚。
+      // keepTopSegment 马上会把刚才在最上面的那一段滚回来，到那时再报。
+      return;
+    }
     const current = topSegment();
     if (current !== null && current !== reported) {
       reported = current;
@@ -186,6 +191,50 @@ function scrollToSegment(segmentIndex: number): boolean {
 
 defineExpose({ scrollToSegment });
 
+/**
+ * 面板宽度变了（切「只看译文」、窗口缩放、旁边的栏开合）：行重新折行，同一个滚动位置对应的就不是
+ * 原来那一段了——切到「只看译文」时面板变宽一倍多，同样的 scrollTop 已经落在很靠后的段落上。
+ * 变完把刚才在最上面的那一段滚回顶端：读到哪里还停在哪里。
+ * 只认宽度：高度变了不折行，滚动位置不用动。
+ */
+let lastWidth = 0;
+let resizeObserver: ResizeObserver | null = null;
+
+function keepTopSegment() {
+  const el = scrollEl.value;
+  if (!el) {
+    return;
+  }
+  const width = el.getBoundingClientRect().width;
+  if (width === lastWidth) {
+    return;
+  }
+  lastWidth = width;
+  const target = reported;
+  if (target === null) {
+    // 还没报过段：面板一直在顶端，变宽变窄都还在顶端。
+    return;
+  }
+  // 样式都已经按新宽度落定；等这一轮 DOM 更新刷完再量。
+  void nextTick(() => {
+    if (scrollEl.value) {
+      scrollToSegment(target);
+    }
+  });
+}
+
+function watchWidth() {
+  const el = scrollEl.value;
+  if (!el) {
+    return;
+  }
+  lastWidth = el.getBoundingClientRect().width;
+  if (typeof ResizeObserver === "function") {
+    resizeObserver = new ResizeObserver(keepTopSegment);
+    resizeObserver.observe(el);
+  }
+}
+
 /** 点某一段的任意位置（重译按钮除外）：请 PDF 滚到这一段。 */
 function onRowClick(event: MouseEvent, segmentIndex: number) {
   if (event.target instanceof Element && event.target.closest("button, a")) {
@@ -195,10 +244,16 @@ function onRowClick(event: MouseEvent, segmentIndex: number) {
 }
 
 onMounted(async () => {
+  watchWidth();
   await openTranslation(props.paperId);
   if (props.autostart && canStart.value) {
     void start();
   }
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
 });
 </script>
 
