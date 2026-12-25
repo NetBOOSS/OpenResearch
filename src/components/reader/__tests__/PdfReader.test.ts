@@ -750,7 +750,7 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
 });
 
 describe("PdfReader M5：对照翻译入口（T6.5）", () => {
-  it("点「对照翻译」切到对照视图：PDF 滚动区只是隐藏、原样保留；再点切回来", async () => {
+  it("点「对照翻译」：PDF 在左、译文在右的分栏；「只看译文」藏起 PDF；工具栏和面板上的 × 都能收起", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
@@ -760,16 +760,268 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
 
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
-
-    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("看原文");
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("收起译文");
+    expect(wrapper.find('[data-testid="translate-toggle"]').classes()).toContain("active");
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
-    const scroll = wrapper.find('[data-testid="reader-scroll"]');
-    expect(scroll.exists()).toBe(true);
-    expect(scroll.isVisible()).toBe(false);
+    // PDF 还在左边，没有被藏起来。
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
 
+    // 只看译文：PDF 藏起来，译文占满。
+    await wrapper.find('[data-testid="translate-only"]').trigger("click");
+    await nextTick();
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-view"]').classes()).toContain("full");
+    await wrapper.find('[data-testid="translate-only"]').trigger("click");
+    await nextTick();
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+
+    // 面板上的 × 收起。
+    await wrapper.find('[data-testid="translate-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("对照翻译");
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+
+    // 再打开，这回用工具栏收起。
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+  });
+
+  /**
+   * 三页、一共四段的文档（全文 "One\n\nTwo\n\nThree\n\nFour"），配四段已译好的译文。
+   * 页面 600×800（PDF 用户空间）；缩放 120% → 每页 960px 高、间隔 12px。
+   * 每段在页面上的上沿：One 710、Two 510、Three 710（第 2 页）、Four 610（第 3 页）。
+   */
+  function locatedDoc() {
+    const page = (pageNumber: number, paragraphs: Array<[string, number]>) => ({
+      ...fakePage(pageNumber),
+      getTextContent: async () => ({
+        items: paragraphs.map(([text, y]) => ({
+          str: text,
+          transform: [10, 0, 0, 10, 108, y],
+          width: 300,
+          height: 10,
+          hasEOL: true,
+        })),
+      }),
+    });
+    return {
+      numPages: 3,
+      getPage: (n: number) =>
+        Promise.resolve(
+          [
+            page(1, [
+              ["One", 700],
+              ["Two", 500],
+            ]),
+            page(2, [["Three", 700]]),
+            page(3, [["Four", 600]]),
+          ][n - 1],
+        ),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  const translated = () =>
+    ["One", "Two", "Three", "Four"].map((sourceText, i) => ({
+      paperId: 7,
+      segmentIndex: i,
+      sourceText,
+      translatedText: `第 ${i} 段的译文。`,
+      status: "done" as const,
+      model: "",
+      updatedAt: "",
+    }));
+
+  /** 滚动区 860px 高；三页各 960px、间隔 12px，第一页顶端在 firstTop。 */
+  const stacked = (firstTop: number): Record<string, RectSpec> => ({
+    "reader-scroll": { top: 0, height: 860 },
+    "pdf-page-1": { top: firstTop, height: 960 },
+    "pdf-page-2": { top: firstTop + 972, height: 960 },
+    "pdf-page-3": { top: firstTop + 1944, height: 960 },
+  });
+
+  /** 打开分栏（已有译文的缓存）。页面位置跟着记下来的 scrollTop 走；override 可以临时改。 */
+  async function openSplit(scrollTop = 0) {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: locatedDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue(translated());
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const state = { top: scrollTop };
+    let override: Record<string, RectSpec> | null = null;
+    stubRects(() => override ?? stacked(-state.top));
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}) },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => state.top,
+      set: (value: number) => {
+        state.top = value;
+      },
+    });
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    return {
+      wrapper,
+      scroller,
+      state,
+      setLayout: (layout: Record<string, RectSpec> | null) => {
+        override = layout;
+      },
+      activeRow: () => wrapper.find(".segment-row.active").attributes("data-segment"),
+      panel: () => wrapper.findComponent({ name: "TranslateView" }),
+      indicator: () => wrapper.find('[data-testid="page-indicator"]').text(),
+    };
+  }
+
+  /** 等联动停稳（220ms）和跳转滚动停下（180ms），再把排队的渲染落完。 */
+  async function settleSync() {
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    await flushPromises();
+  }
+
+  it("打开分栏：按 PDF 当前读到的位置把译文面板对齐到那一段", async () => {
+    const view = await openSplit();
+    expect(view.activeRow()).toBe("0");
+
+    // PDF 停在第 2 页的 Three 那一段上
+    const second = await openSplit(972);
+    expect(second.activeRow()).toBe("2");
+  });
+
+  it("PDF 滚到哪一段，译文面板就跟着对齐到那一段（只换段的时候动）", async () => {
+    const view = await openSplit();
+    await settleSync();
+
+    // 读者在 PDF 上滚到第 2 页。
+    view.state.top = 972;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("2");
+
+    // 还在这一段里挪：不变。
+    await settleSync();
+    view.state.top = 1000;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("2");
+
+    // 翻到第 3 页。
+    await settleSync();
+    view.state.top = 1944 + 300;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("3");
+  });
+
+  it("译文面板读到第几段（viewing）：PDF 滚到那一段的开头，页码跟着走", async () => {
+    const view = await openSplit();
+    await settleSync();
+    // 第 1 段 Two 在第 1 页上沿往下 (800 − 510) × 1.2 = 348px 处，离滚动区顶端留 24px。
+    view.panel().vm.$emit("viewing", 1);
+    await nextTick();
+    expect(view.state.top).toBe(324);
+    expect(view.activeRow()).toBe("1");
+    // 跳转的滚动停下（180ms）后页码才落到第 1 页。
+    await settleSync();
+    expect(view.indicator()).toBe("1 / 3");
+
+    // 第 2 段 Three 在第 2 页：972 + 90 × 1.2 − 24。
+    view.panel().vm.$emit("viewing", 2);
+    await nextTick();
+    expect(view.state.top).toBe(1056);
+    await settleSync();
+    expect(view.indicator()).toBe("2 / 3");
+  });
+
+  it("联动不回环：被带着滚的那一侧冒出来的滚动事件，停下来之前不反过来再联动", async () => {
+    const view = await openSplit();
+    await settleSync();
+
+    // PDF 滚到第 2 页 → 译文面板对齐到第 2 段。
+    view.state.top = 972;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("2");
+    // 面板跟着滚，自己冒出的 viewing 不再把 PDF 拉走。
+    view.panel().vm.$emit("viewing", 2);
+    await nextTick();
+    expect(view.state.top).toBe(972);
+    // 停下来之后读者接着在面板里读：PDF 这才跟着走（第 0 段 One 在第 1 页：90 × 1.2 − 24）。
+    await settleSync();
+    view.panel().vm.$emit("viewing", 0);
+    await nextTick();
+    expect(view.state.top).toBe(84);
+    expect(view.activeRow()).toBe("0");
+
+    // 反过来：PDF 是被译文带着滚的，它一路冒出的滚动事件（这里假装路过第 2 页）不改面板的对齐。
+    view.setLayout(stacked(-972));
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("0");
+    view.setLayout(null);
+    // 停下来之后，PDF 上的滚动才重新带着面板走。
+    await settleSync();
+    view.state.top = 972;
+    view.scroller.dispatchEvent(new Event("scroll"));
+    await flushPromises();
+    expect(view.activeRow()).toBe("2");
+  });
+
+  it("只看译文：PDF 藏着，面板读到哪一段只记页码；切回分栏时 PDF 滚到那一段", async () => {
+    const view = await openSplit();
+    await settleSync();
+    view.panel().vm.$emit("update:translationOnly", true);
+    await nextTick();
+    expect(view.wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(false);
+
+    view.panel().vm.$emit("viewing", 3);
+    await nextTick();
+    expect(view.state.top).toBe(0);
+    expect(view.indicator()).toBe("3 / 3");
+
+    view.panel().vm.$emit("update:translationOnly", false);
+    await nextTick();
+    await nextTick();
+    expect(view.wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+    // 第 3 段 Four 在第 3 页：1944 + 190 × 1.2 − 24。
+    expect(view.state.top).toBe(2148);
+  });
+
+  it("一次一页：面板读到别的页上的段，先翻到那一页，再滚到这一段", async () => {
+    const view = await openSplit();
+    await settleSync();
+    await view.wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    expect(view.indicator()).toBe("1 / 3");
+
+    // 单页模式：滚动区顶端 40px，当前这一页紧贴着它。
+    view.setLayout({
+      "reader-scroll": { top: 40, height: 860 },
+      "pdf-page-3": { top: 40, height: 960 },
+    });
+    view.panel().vm.$emit("viewing", 3);
+    await nextTick();
+    expect(view.indicator()).toBe("3 / 3");
+    // 换页时先把滚动位置归零，等新页挂出来再滚：40 + 190 × 1.2 − 24 − 40。
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(view.state.top).toBe(204);
+  });
+
+  it("点译文里的某一段（seek）：PDF 滚到这一段", async () => {
+    vi.useFakeTimers();
+    const view = await openSplit();
+    view.panel().vm.$emit("seek", 1);
+    await nextTick();
+    expect(view.state.top).toBe(324);
   });
 });
 
@@ -1364,7 +1616,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
   });
 
-  it("切到对照视图时退出放置模式", async () => {
+  it("打开译文面板时退出放置模式", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const wrapper = await openReader();
@@ -1373,7 +1625,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
 
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("看原文");
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("收起译文");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
   });
 });

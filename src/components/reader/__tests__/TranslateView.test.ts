@@ -29,9 +29,11 @@ async function fresh() {
 
 const fullText = vi.fn();
 
-async function mountView() {
+async function mountView(props: Record<string, unknown> = {}) {
   const { store, TranslateView } = await fresh();
-  const wrapper = mount(TranslateView, { props: { paperId: 7, getFullText: fullText } });
+  const wrapper = mount(TranslateView, {
+    props: { paperId: 7, getFullText: fullText, ...props },
+  });
   await settle(wrapper);
   return { wrapper, store };
 }
@@ -115,40 +117,62 @@ describe("TranslateView：缓存优先（T6.4 重开不重译）", () => {
   });
 });
 
-describe("TranslateView：对照与纯译文（T6.5）", () => {
-  it("对照模式：每一行左边是原文、右边是它的译文，按段序一一对应", async () => {
-    const list = cached();
-    mocks.getPaperTranslation.mockResolvedValue(list);
-    const { wrapper } = await mountView();
-
-    const rows = wrapper.findAll(".segment-row");
-    expect(rows).toHaveLength(4);
-    // 每一行的原文与译文取自同一个段落记录。
-    for (const [index, row] of rows.entries()) {
-      expect(row.find(".segment-index").text()).toBe(String(index + 1));
-      expect(row.find(".segment-source").text()).toBe(list[index]?.sourceText);
-    }
-    expect(sources(wrapper)).toEqual(list.map((s) => s.sourceText));
-    expect(targets(wrapper)).toEqual(["第 0 段的译文。", "第 1 段的译文。"]);
-  });
-
-  it("切到纯译文：只剩译文一栏，顺序不变；切回对照恢复", async () => {
+describe("TranslateView：显示方式（M7 F6：PDF 在左、译文在右）", () => {
+  it("默认每段只有译文——原文就是左边的 PDF；段序、序号和各段的状态照旧", async () => {
     mocks.getPaperTranslation.mockResolvedValue(cached());
     const { wrapper } = await mountView();
 
-    await wrapper.find('[data-testid="translate-mode-translation"]').trigger("click");
-    expect(wrapper.find(".segment-source").exists()).toBe(false);
-    expect(wrapper.find(".segment-index").exists()).toBe(false);
     expect(wrapper.findAll(".segment-row").map((row) => row.attributes("data-segment"))).toEqual([
       "0",
       "1",
       "2",
       "3",
     ]);
+    expect(wrapper.find(".segment-source").exists()).toBe(false);
+    expect(wrapper.findAll(".segment-index").map((el) => el.text())).toEqual(["1", "2", "3", "4"]);
     expect(targets(wrapper)).toEqual(["第 0 段的译文。", "第 1 段的译文。"]);
+    expect(wrapper.find('[data-testid="translate-mode-compare"]').exists()).toBe(false);
+  });
 
-    await wrapper.find('[data-testid="translate-mode-compare"]').trigger("click");
-    expect(sources(wrapper)).toHaveLength(4);
+  it("点「原文」：每段译文上方显示这一段的原文（原来的对照视图并进了这里）；再点收起", async () => {
+    const list = cached();
+    mocks.getPaperTranslation.mockResolvedValue(list);
+    const { wrapper } = await mountView();
+
+    await wrapper.find('[data-testid="translate-show-source"]').trigger("click");
+    const toggle = wrapper.find('[data-testid="translate-show-source"]');
+    expect(toggle.classes()).toContain("active");
+    expect(sources(wrapper)).toEqual(list.map((s) => s.sourceText));
+    // 原文在自己的译文上方，一一对应。
+    const row = wrapper.find('.segment-row[data-segment="1"]');
+    expect(row.find(".segment-source").text()).toBe(list[1]?.sourceText);
+    expect(row.find(".segment-target .md").text()).toBe("第 1 段的译文。");
+
+    await toggle.trigger("click");
+    expect(wrapper.find(".segment-source").exists()).toBe(false);
+  });
+
+  it("「只看译文」和收起都是告诉父组件的：PDF 显示不显示由阅读器决定", async () => {
+    mocks.getPaperTranslation.mockResolvedValue(cached());
+    const { wrapper } = await mountView();
+
+    await wrapper.find('[data-testid="translate-only"]').trigger("click");
+    expect(wrapper.emitted("update:translationOnly")?.[0]).toEqual([true]);
+    await wrapper.setProps({ translationOnly: true });
+    expect(wrapper.find('[data-testid="translate-only"]').classes()).toContain("active");
+    // 占满宽度。
+    expect(wrapper.find('[data-testid="translate-view"]').classes()).toContain("full");
+
+    await wrapper.find('[data-testid="translate-close"]').trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
+  it("PDF 那边正读到的段高亮显示", async () => {
+    mocks.getPaperTranslation.mockResolvedValue(cached());
+    const { wrapper } = await mountView({ activeSegment: 1 });
+
+    expect(wrapper.find('.segment-row[data-segment="1"]').classes()).toContain("active");
+    expect(wrapper.find('.segment-row[data-segment="0"]').classes()).not.toContain("active");
   });
 
   it("未译与失败的段落：右侧显示状态；失败段显示原因和「重译」", async () => {
@@ -206,7 +230,10 @@ describe("TranslateView：开始翻译与进度（T6.4）", () => {
       translated: null,
     });
     await settle(wrapper);
-    expect(sources(wrapper)).toEqual(["Source paragraph 0.", "Source paragraph 1."]);
+    expect(wrapper.findAll(".segment-row").map((row) => row.attributes("data-segment"))).toEqual([
+      "0",
+      "1",
+    ]);
     expect(
       wrapper.findAll('[data-testid="translate-segment-pending"]').map((el) => el.text()),
     ).toEqual(["等待翻译…", "等待翻译…"]);
@@ -264,10 +291,7 @@ describe("TranslateView：开始翻译与进度（T6.4）", () => {
         .find('.segment-row[data-segment="1"] [data-testid="translate-segment-running"]')
         .exists(),
     ).toBe(true);
-    expect(wrapper.findAll(".segment-source").map((el) => el.text())).toEqual([
-      "Source paragraph 0.",
-      "Source paragraph 1.",
-    ]);
+    expect(wrapper.findAll(".segment-row")).toHaveLength(2);
 
     finish([done(0), done(1)]);
     await settle(wrapper);
@@ -321,5 +345,127 @@ describe("TranslateView：开始翻译与进度（T6.4）", () => {
     mocks.getPaperTranslation.mockRejectedValue(new Error("no ipc"));
     const { wrapper } = await mountView();
     expect(wrapper.find('[data-testid="translate-error"]').text()).toContain("读取翻译缓存失败");
+  });
+});
+
+describe("TranslateView：滚动位置 ↔ 段（M7 F6 滚动联动的两头）", () => {
+  const rect = (top: number, bottom: number) =>
+    ({ top, bottom, height: bottom - top, left: 0, right: 0, width: 0 }) as DOMRect;
+  /** 给面板和各段指定几何位置：面板顶端在 100px；每段 [上沿, 下沿]。传函数时每次读取重新取。 */
+  function stubPanel(
+    rows: Record<string, [number, number]> | (() => Record<string, [number, number]>),
+  ) {
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute("data-testid") === "translate-scroll") {
+        return rect(100, 500);
+      }
+      const table = typeof rows === "function" ? rows() : rows;
+      const spec = table[this.getAttribute("data-segment") ?? ""];
+      return spec ? rect(spec[0], spec[1]) : rect(0, 0);
+    });
+  }
+  const eventFrame = () => new Promise((resolve) => setTimeout(resolve, 40));
+
+  async function mountWithSegments() {
+    mocks.getPaperTranslation.mockResolvedValue(cached());
+    const { wrapper } = await mountView();
+    const panel = () => wrapper.find('[data-testid="translate-scroll"]');
+    return { wrapper, panel };
+  }
+
+  it("滚动后报出最上面露出来的是哪一段（viewing）；停在同一段上不重复报", async () => {
+    const { wrapper, panel } = await mountWithSegments();
+    let rows: Record<string, [number, number]> = {
+      "0": [90, 150],
+      "1": [150, 300],
+      "2": [300, 350],
+      "3": [350, 420],
+    };
+    stubPanel(() => rows);
+
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")?.[0]).toEqual([0]);
+
+    // 读者往下滚：第 0 段滚出去了，第 1 段在最上面。
+    rows = { "0": [-60, 0], "1": [0, 150], "2": [150, 220], "3": [220, 290] };
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toEqual([[0], [1]]);
+
+    // 再滚一点，最上面的还是第 1 段：不重复报。
+    rows = { "0": [-100, -40], "1": [-40, 130], "2": [130, 200], "3": [200, 270] };
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toEqual([[0], [1]]);
+  });
+
+  it("scrollToSegment：把那一段滚到面板顶端留一点空的地方；已经在那儿就不动", async () => {
+    const { wrapper, panel } = await mountWithSegments();
+    const scroller = panel().element as HTMLElement;
+    const state = { top: 0 };
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => state.top,
+      set: (value: number) => {
+        state.top = value;
+      },
+    });
+    // 滚动位置会让各段整体上移。
+    stubPanel(() => ({
+      "0": [40 - state.top, 100 - state.top],
+      "1": [100 - state.top, 160 - state.top],
+      "2": [160 - state.top, 230 - state.top],
+      "3": [230 - state.top, 300 - state.top],
+    }));
+
+    (wrapper.vm as unknown as { scrollToSegment(i: number): void }).scrollToSegment(2);
+    expect(state.top).toBe(48);
+    // 再对齐同一段：不动。
+    (wrapper.vm as unknown as { scrollToSegment(i: number): void }).scrollToSegment(2);
+    expect(state.top).toBe(48);
+    // 这次滚动是我们自己发起的：不报 viewing。
+    await panel().trigger("scroll");
+    await eventFrame();
+    expect(wrapper.emitted("viewing")).toBeUndefined();
+    // 没有这一段：什么都不做。
+    (wrapper.vm as unknown as { scrollToSegment(i: number): void }).scrollToSegment(9);
+    expect(state.top).toBe(48);
+  });
+
+  it("点某一段：请阅读器把 PDF 滚到这一段（seek）；点的是重译按钮时不算", async () => {
+    const { wrapper } = await mountWithSegments();
+
+    await wrapper.find('.segment-row[data-segment="2"]').trigger("click");
+    expect(wrapper.emitted("seek")?.[0]).toEqual([2]);
+    await wrapper
+      .find('.segment-row[data-segment="2"] [data-testid="translate-segment-retry"]')
+      .trigger("click");
+    expect(wrapper.emitted("seek")).toHaveLength(1);
+    expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 2);
+  });
+
+  it("autostart：一打开就自动开始整篇翻译；没有说 autostart 就只读缓存", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const { wrapper } = await mountView({ autostart: true });
+    await settle(wrapper);
+    expect(fullText).toHaveBeenCalledTimes(1);
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function));
+
+    vi.clearAllMocks();
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    await mountView();
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("autostart 但这一篇已经全部译完：不重复发起", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([done(0), done(1)]);
+    const { wrapper } = await mountView({ autostart: true });
+    await settle(wrapper);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("已全部译完");
   });
 });

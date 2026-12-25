@@ -5,6 +5,7 @@ import {
   normalizeSelection,
   type PageBounds,
   type PageTextSource,
+  pageTextIndex,
   pageTexts,
   pagesToText,
   type TextItem,
@@ -358,5 +359,52 @@ describe("normalizeSelection", () => {
 
   it("多余空白折叠", () => {
     expect(normalizeSelection("  a   b \n\n c  ")).toBe("a b c");
+  });
+});
+
+describe("pageTextIndex：段落锚点（译文 ↔ PDF 滚动联动用）", () => {
+  it("每页的文字与 pageTexts 逐字相同；锚点记着每个段落开头在页文本里的偏移和它第一行的上沿", () => {
+    const pages: PageTextSource[] = [
+      {
+        bounds: LETTER,
+        items: [
+          // 页边带里的页码：不进文字，也不该留下锚点
+          item(108, 770, "1", { endX: 114 }),
+          bodyLine(700, "First paragraph ends early here.", 260),
+          bodyLine(688, "Second paragraph first line that is long enough"),
+          bodyLine(676, "second line of the second paragraph goes right to the edge"),
+          bodyLine(664, "and a short last line", 300),
+          bodyLine(630, "Third paragraph.", 280),
+        ],
+      },
+      { bounds: LETTER, items: [bodyLine(500, "Page two text.", 260)] },
+      // 整页是图：没有文字
+      { bounds: LETTER, items: [] },
+    ];
+
+    const index = pageTextIndex(pages);
+    expect(index.map((page) => page.text)).toEqual([
+      "First paragraph ends early here.\n\nSecond paragraph first line that is long enough second line of the second paragraph goes right to the edge and a short last line\n\nThird paragraph.",
+      "Page two text.",
+      "",
+    ]);
+    expect(index.map((page) => page.text)).toEqual(pageTexts(pages));
+    expect(pagesToText(pages)).toBe(
+      "First paragraph ends early here.\n\nSecond paragraph first line that is long enough second line of the second paragraph goes right to the edge and a short last line\n\nThird paragraph.\n\nPage two text.",
+    );
+
+    const first = index[0];
+    expect(first?.text).toBeDefined();
+    // 偏移落在各段开头；上沿 = 第一行的基线 + 字号。
+    expect(first?.anchors).toEqual([
+      { offset: first?.text.indexOf("First") ?? -1, top: 710 },
+      { offset: first?.text.indexOf("Second") ?? -1, top: 698 },
+      { offset: first?.text.indexOf("Third") ?? -1, top: 640 },
+    ]);
+    expect(
+      first?.anchors.map((anchor) => first?.text.slice(anchor.offset, anchor.offset + 6)),
+    ).toEqual(["First ", "Second", "Third "]);
+    expect(index[1]?.anchors).toEqual([{ offset: 0, top: 510 }]);
+    expect(index[2]?.anchors).toEqual([]);
   });
 });

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 /**
- * 对照视图（T6.4 / T6.5）：整篇翻译的入口与展示。
+ * 整篇译文面板（T6.4 / T6.5；M7 F6 起停靠在 PDF 右边）：
+ * 左边是 PDF 原文、右边是逐段译文，两边滚动联动。联动在 PdfReader 里做（它知道每段在哪一页），
+ * 这里只负责两头：把某一段滚到面板顶端（scrollToSegment），和报告「现在最上面露出来的是哪一段」（viewing）。
+ * 点某一段是请 PdfReader 把 PDF 滚到这一段（seek）。
  *
- * 左原文、右译文按段落成对排在同一行里——对齐是结构保证的，不存在错位；
- * 整个视图只有一个滚动条，所以滚动天然同步。可以切成只看译文。
+ * 「只看译文」把 PDF 藏起来、译文占满宽度；「原文」在每段译文上方显示这一段的原文
+ * （PDF 不在眼前时拿它对照——原来那个「左原文、右译文」的独立对照视图并进了这里）。
  *
- * 任务状态在 src/ai/translationStore.ts 里（按文献保存，视图关了再开不丢进度）。
+ * 任务状态在 src/ai/translationStore.ts 里（按文献保存，面板关了再开不丢进度）。
  * 后端每派发一段推一条「开始」事件：正在译的段显示「翻译中…」，其余显示「等待翻译…」（T7.4）。
  */
 import { computed, defineAsyncComponent, onMounted, ref } from "vue";
@@ -23,13 +26,33 @@ import {
 // 渲染库不小，等出现第一段译文时再加载。
 const MarkdownContent = defineAsyncComponent(() => import("../../ai/MarkdownContent.vue"));
 
-const props = defineProps<{
-  paperId: number;
-  /** 全文文本（阅读器提取） */
-  getFullText: () => Promise<string>;
+const props = withDefaults(
+  defineProps<{
+    paperId: number;
+    /** 全文文本（阅读器提取） */
+    getFullText: () => Promise<string>;
+    /** PDF 藏起来了：译文占满宽度 */
+    translationOnly?: boolean;
+    /** 一打开就自动开始整篇翻译（文献列表行菜单的「全文翻译」） */
+    autostart?: boolean;
+    /** PDF 那边正读到的段：高亮它 */
+    activeSegment?: number | null;
+  }>(),
+  { translationOnly: false, autostart: false, activeSegment: null },
+);
+
+const emit = defineEmits<{
+  /** 面板滚到了这一段上（最上面露出来的是它） */
+  viewing: [segmentIndex: number];
+  /** 读者点了这一段：请把 PDF 滚到它所在的位置 */
+  seek: [segmentIndex: number];
+  close: [];
+  "update:translationOnly": [value: boolean];
 }>();
 
-const mode = ref<"compare" | "translation">("compare");
+/** 每段译文上方是否显示原文。 */
+const showSource = ref(false);
+
 const job = computed(() => jobOf(props.paperId));
 
 const doneCount = computed(() => job.value.segments.filter((s) => s.status === "done").length);
@@ -75,6 +98,7 @@ const errorText = computed(() => job.value.error || concurrencyError.value);
 const isRetrying = (segment: TranslationSegment) =>
   job.value.retrying[segment.segmentIndex] === true;
 const failureOf = (segment: TranslationSegment) => job.value.failures[segment.segmentIndex] ?? "";
+const isActive = (segment: TranslationSegment) => props.activeSegment === segment.segmentIndex;
 
 function start() {
   void startTranslation(props.paperId, props.getFullText);
@@ -84,37 +108,122 @@ function onChangeConcurrency(event: Event) {
   void saveConcurrency(Number((event.target as HTMLSelectElement).value));
 }
 
-onMounted(() => {
-  void openTranslation(props.paperId);
+// ---------- 滚动位置 ↔ 段 ----------
+/** 滚到某一段时，让它离面板顶端留这么远。 */
+const SEGMENT_LEAD = 12;
+
+const scrollEl = ref<HTMLElement | null>(null);
+/** 上一次报出去的段。面板刚打开、内容刚变长时的那一下不算读者在滚，不报。 */
+let reported: number | null = null;
+let frame: number | null = null;
+
+/**
+ * 最上面露出来的那一段：顶端往下留出的那一小段空隙之后还看得到的第一段。
+ * 量的时候带上这段空隙，和 scrollToSegment 对齐的位置才一致；滚到底时是最后一段。
+ */
+function topSegment(): number | null {
+  const el = scrollEl.value;
+  if (!el) {
+    return null;
+  }
+  const edge = el.getBoundingClientRect().top + SEGMENT_LEAD;
+  let last: number | null = null;
+  for (const row of el.querySelectorAll<HTMLElement>(".segment-row")) {
+    last = Number(row.dataset.segment);
+    if (row.getBoundingClientRect().bottom > edge) {
+      return last;
+    }
+  }
+  return last;
+}
+
+function onScroll() {
+  if (frame !== null) {
+    return;
+  }
+  const report = () => {
+    frame = null;
+    const current = topSegment();
+    if (current !== null && current !== reported) {
+      reported = current;
+      emit("viewing", current);
+    }
+  };
+  // 一帧最多算一次；没有动画帧的环境（测试）里直接算。
+  if (typeof requestAnimationFrame === "function") {
+    frame = requestAnimationFrame(report);
+  } else {
+    report();
+  }
+}
+
+/**
+ * 把某一段滚到面板顶端（PDF 那边滚到了这一段）。已经在顶上就不动，免得来回触发滚动。
+ * 返回有没有真的滚动：滚了，阅读器才知道接下来面板冒出的滚动事件是这次带出来的。
+ */
+function scrollToSegment(segmentIndex: number): boolean {
+  const el = scrollEl.value;
+  const row = el?.querySelector<HTMLElement>(`.segment-row[data-segment="${segmentIndex}"]`);
+  if (!el || !row) {
+    return false;
+  }
+  const delta = row.getBoundingClientRect().top - el.getBoundingClientRect().top - SEGMENT_LEAD;
+  if (Math.abs(delta) < 4) {
+    return false;
+  }
+  // 这次滚动是我们自己发起的：不用再报回去。
+  reported = segmentIndex;
+  el.scrollTop += delta;
+  return true;
+}
+
+defineExpose({ scrollToSegment });
+
+/** 点某一段的任意位置（重译按钮除外）：请 PDF 滚到这一段。 */
+function onRowClick(event: MouseEvent, segmentIndex: number) {
+  if (event.target instanceof Element && event.target.closest("button, a")) {
+    return;
+  }
+  emit("seek", segmentIndex);
+}
+
+onMounted(async () => {
+  await openTranslation(props.paperId);
+  if (props.autostart && canStart.value) {
+    void start();
+  }
 });
 </script>
 
 <template>
   <section
     class="translate-view"
+    :class="{ full: props.translationOnly }"
     data-testid="translate-view"
     :data-loading="job.loading"
     :data-translating="job.translating"
   >
     <header class="translate-toolbar">
-      <div class="segmented" role="group" aria-label="显示方式">
-        <button
-          type="button"
-          :class="{ active: mode === 'compare' }"
-          data-testid="translate-mode-compare"
-          @click="mode = 'compare'"
-        >
-          对照
-        </button>
-        <button
-          type="button"
-          :class="{ active: mode === 'translation' }"
-          data-testid="translate-mode-translation"
-          @click="mode = 'translation'"
-        >
-          纯译文
-        </button>
-      </div>
+      <button
+        type="button"
+        class="switch"
+        :class="{ active: props.translationOnly }"
+        data-testid="translate-only"
+        :title="props.translationOnly ? '重新显示左边的 PDF' : '藏起 PDF，译文占满宽度'"
+        @click="emit('update:translationOnly', !props.translationOnly)"
+      >
+        只看译文
+      </button>
+      <button
+        type="button"
+        class="switch"
+        :class="{ active: showSource }"
+        data-testid="translate-show-source"
+        title="在每段译文上方显示这一段的原文"
+        @click="showSource = !showSource"
+      >
+        原文
+      </button>
 
       <span class="progress-text" data-testid="translate-progress-text">{{ progressText }}</span>
       <div
@@ -150,17 +259,23 @@ onMounted(() => {
       >
         {{ startLabel }}
       </button>
+      <button
+        type="button"
+        class="panel-close"
+        data-testid="translate-close"
+        title="收起译文"
+        aria-label="收起译文"
+        @click="emit('close')"
+      >
+        ×
+      </button>
     </header>
 
     <p v-if="errorText !== ''" class="translate-error" data-testid="translate-error" role="alert">
       {{ errorText }}
     </p>
 
-    <div
-      class="translate-scroll"
-      :class="{ 'pure-translation': mode === 'translation' }"
-      data-testid="translate-scroll"
-    >
+    <div ref="scrollEl" class="translate-scroll" data-testid="translate-scroll" @scroll="onScroll">
       <div v-if="job.extracting" class="translate-state" data-testid="translate-extracting">
         正在提取全文…
       </div>
@@ -183,47 +298,55 @@ onMounted(() => {
         v-for="(segment, index) in job.segments"
         :key="segment.segmentIndex"
         class="segment-row"
-        :class="{ 'pure-translation': mode === 'translation' }"
+        :class="{ active: isActive(segment) }"
         :data-segment="segment.segmentIndex"
         :data-status="segment.status"
+        :title="isActive(segment) ? 'PDF 正读到这里' : '点击：把 PDF 滚到这一段'"
+        @click="onRowClick($event, segment.segmentIndex)"
       >
-        <div v-if="mode === 'compare'" class="segment-index">{{ index + 1 }}</div>
-        <div v-if="mode === 'compare'" class="segment-source">{{ segment.sourceText }}</div>
-        <div
-          class="segment-target"
-          :class="{
-            failed: segment.status === 'failed',
-          }"
-        >
-          <MarkdownContent v-if="segment.status === 'done'" :source="segment.translatedText" />
-          <span
-            v-else-if="segment.status === 'failed'"
-            class="segment-state failed"
-            data-testid="translate-segment-failed"
+        <span class="segment-index">{{ index + 1 }}</span>
+        <div class="segment-body">
+          <div v-if="showSource" class="segment-source">{{ segment.sourceText }}</div>
+          <div
+            class="segment-target"
+            :class="{
+              failed: segment.status === 'failed',
+            }"
           >
-            翻译失败<template v-if="failureOf(segment) !== ''">：{{ failureOf(segment) }}</template>
-          </span>
-          <span
-            v-else-if="segment.status === 'running'"
-            class="segment-state running"
-            data-testid="translate-segment-running"
-          >
-            翻译中…
-          </span>
-          <span v-else class="segment-state" data-testid="translate-segment-pending"
-            >等待翻译…</span
-          >
-          <button
-            v-if="segment.status === 'done' || segment.status === 'failed'"
-            type="button"
-            class="segment-retry"
-            data-testid="translate-segment-retry"
-            :disabled="isRetrying(segment) || job.translating"
-            :title="segment.status === 'failed' ? '重新翻译这一段' : '对这段的译文不满意时重新翻译'"
-            @click="retrySegment(props.paperId, segment.segmentIndex)"
-          >
-            {{ isRetrying(segment) ? "重译中…" : "重译" }}
-          </button>
+            <MarkdownContent v-if="segment.status === 'done'" :source="segment.translatedText" />
+            <span
+              v-else-if="segment.status === 'failed'"
+              class="segment-state failed"
+              data-testid="translate-segment-failed"
+            >
+              翻译失败<template v-if="failureOf(segment) !== ''"
+                >：{{ failureOf(segment) }}</template
+              >
+            </span>
+            <span
+              v-else-if="segment.status === 'running'"
+              class="segment-state running"
+              data-testid="translate-segment-running"
+            >
+              翻译中…
+            </span>
+            <span v-else class="segment-state" data-testid="translate-segment-pending"
+              >等待翻译…</span
+            >
+            <button
+              v-if="segment.status === 'done' || segment.status === 'failed'"
+              type="button"
+              class="segment-retry"
+              data-testid="translate-segment-retry"
+              :disabled="isRetrying(segment) || job.translating"
+              :title="
+                segment.status === 'failed' ? '重新翻译这一段' : '对这段的译文不满意时重新翻译'
+              "
+              @click.stop="retrySegment(props.paperId, segment.segmentIndex)"
+            >
+              {{ isRetrying(segment) ? "重译中…" : "重译" }}
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -231,43 +354,53 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* 停靠在 PDF 右边：占阅读区不到一半，PDF 那边按剩下的宽度适宽。 */
 .translate-view {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 44%;
+  min-width: 300px;
+  max-width: 720px;
   min-height: 0;
   overflow: hidden;
   background-color: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+}
+
+/* 只看译文：PDF 藏起来了，占满。 */
+.translate-view.full {
+  flex: 1 1 auto;
+  max-width: none;
 }
 
 .translate-toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
+  gap: 8px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--color-border);
   flex: 0 0 auto;
 }
 
-.segmented {
-  display: flex;
+.switch {
+  flex: 0 0 auto;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.segmented button {
-  border: none;
   background: transparent;
   color: var(--color-text);
   font-family: inherit;
   font-size: 12px;
-  padding: 3px 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.segmented button.active {
+.switch:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.switch.active {
+  border-color: var(--color-accent);
   background-color: color-mix(in srgb, var(--color-accent) 16%, transparent);
   color: var(--color-accent);
 }
@@ -280,7 +413,7 @@ onMounted(() => {
 
 .progress-bar {
   flex: 1 1 auto;
-  min-width: 60px;
+  min-width: 40px;
   height: 6px;
   border-radius: 3px;
   background-color: var(--color-surface-hover);
@@ -313,6 +446,7 @@ onMounted(() => {
 }
 
 .start-button {
+  flex: 0 0 auto;
   border: 1px solid var(--color-accent);
   border-radius: 6px;
   background: transparent;
@@ -330,6 +464,23 @@ onMounted(() => {
   cursor: default;
 }
 
+.panel-close {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.panel-close:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
 .translate-error {
   margin: 0;
   padding: 6px 12px;
@@ -342,8 +493,10 @@ onMounted(() => {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 12px 16px 24px;
+  padding: 10px 12px 24px;
   background-color: var(--color-bg);
+  /* 滚动位置由自己算（最上面露出来的是哪一段），不要浏览器替我们锚定 */
+  overflow-anchor: none;
 }
 
 .translate-state {
@@ -355,18 +508,21 @@ onMounted(() => {
   margin: 0 0 6px;
 }
 
-/* 一行 = 一对段落：序号 | 原文 | 译文。行高取两者里较高的那个，天然对齐。 */
+/* 一行 = 一段译文：序号 | 正文（可选的原文在上、译文在下）。 */
 .segment-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 16px;
-  padding: 10px 0;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 8px 4px;
   border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 6px;
+  cursor: pointer;
 }
 
-.segment-row.pure-translation {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 860px;
+/* PDF 那边正读到的这一段：左边一条强调色的竖线，一眼找得到。 */
+.segment-row.active {
+  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 .segment-index {
@@ -375,9 +531,15 @@ onMounted(() => {
   padding-top: 3px;
 }
 
+.segment-body {
+  min-width: 0;
+}
+
 .segment-source {
-  font-size: 13px;
-  line-height: 1.7;
+  margin-bottom: 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 

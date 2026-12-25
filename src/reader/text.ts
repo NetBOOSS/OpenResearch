@@ -30,6 +30,21 @@ export interface PageTextSource {
   bounds?: PageBounds;
 }
 
+/**
+ * 一个段落开头的位置：它在页文本里的字符偏移，和它第一行文字的上沿
+ * （PDF 用户空间，原点在左下，所以越靠上数值越大）。
+ */
+export interface ParagraphAnchor {
+  offset: number;
+  top: number;
+}
+
+/** 一页的文字，外加段落锚点：译文和 PDF 滚动联动时靠它互相找位置（见 locate.ts）。 */
+export interface PageTextIndex {
+  text: string;
+  anchors: ParagraphAnchor[];
+}
+
 /** 一行文字（由同一条基线上的片段拼成）。 */
 interface Line {
   text: string;
@@ -323,8 +338,11 @@ function isDataRow(line: Line): boolean {
   return numeric >= 4 && numeric / tokens.length >= 0.7;
 }
 
-/** 行 → 段落（段落之间空一行）。 */
-function textFromLines(lines: Line[]): string {
+/**
+ * 行 → 段落（段落之间空一行），每个段落带上它第一行文字的上沿（基线 + 字号，PDF 用户空间）。
+ * 上沿是给译文 ↔ PDF 滚动联动找位置用的（见 locate.ts），文字本身只取 text。
+ */
+function paragraphsFromLines(lines: Line[]): Array<{ text: string; top: number }> {
   const sizes = lines.map((line) => line.size).sort((a, b) => a - b);
   const tolerance = (sizes[Math.floor(sizes.length / 2)] ?? 10) * 0.25;
   const leftEdges = frequentEdges(
@@ -336,9 +354,10 @@ function textFromLines(lines: Line[]): string {
     tolerance,
   );
 
-  const paragraphs: string[] = [];
+  const paragraphs: Array<{ text: string; top: number }> = [];
   let paragraph = "";
   let paragraphLeft = 0;
+  let paragraphTop = 0;
   /** 当前段落里上一处的行距；不足两行时为 null。 */
   let previousStep: number | null = null;
 
@@ -374,7 +393,7 @@ function textFromLines(lines: Line[]): string {
       previousStep = startsParagraph ? null : step;
     }
     if (startsParagraph && paragraph !== "") {
-      paragraphs.push(paragraph);
+      paragraphs.push({ text: paragraph, top: paragraphTop });
     }
     paragraph =
       paragraph !== "" && !startsParagraph
@@ -382,12 +401,35 @@ function textFromLines(lines: Line[]): string {
         : line.text.trim();
     if (startsParagraph) {
       paragraphLeft = line.x;
+      paragraphTop = line.y + line.size;
     }
   }
   if (paragraph !== "") {
-    paragraphs.push(paragraph);
+    paragraphs.push({ text: paragraph, top: paragraphTop });
   }
-  return paragraphs.filter((text) => !isJunk(text)).join("\n\n");
+  return paragraphs.filter((item) => !isJunk(item.text));
+}
+
+/** 行 → 段落（段落之间空一行）。 */
+function textFromLines(lines: Line[]): string {
+  return paragraphsFromLines(lines)
+    .map((item) => item.text)
+    .join("\n\n");
+}
+
+/** 一页的文字，和每个段落开头在这段文字里的位置。 */
+function indexLines(lines: Line[]): PageTextIndex {
+  const paragraphs = paragraphsFromLines(lines);
+  let offset = 0;
+  const anchors = paragraphs.map((paragraph) => {
+    const anchor = { offset, top: paragraph.top };
+    offset += paragraph.text.length + 2;
+    return anchor;
+  });
+  return {
+    text: paragraphs.map((item) => item.text).join("\n\n"),
+    anchors,
+  };
 }
 
 function keepBodyLine(line: Line, bounds: PageBounds | undefined): boolean {
@@ -404,10 +446,18 @@ export function itemsToText(items: TextItem[], bounds?: PageBounds): string {
  * 比单页多认这一类噪音——它们往往离正文很近，不能靠页边带。
  */
 export function pageTexts(pages: PageTextSource[]): string[] {
+  return pageTextIndex(pages).map((page) => page.text);
+}
+
+/**
+ * 整篇的文字和段落锚点（译文 ↔ PDF 滚动联动用）：文字与 [`pageTexts`] 逐字相同，
+ * 另外记下每页每个段落开头在页文本里的偏移和它在页面上的纵向位置。
+ */
+export function pageTextIndex(pages: PageTextSource[]): PageTextIndex[] {
   const built = pages.map((page) => ({ lines: buildLines(page.items), bounds: page.bounds }));
   const running = findRunningLines(built);
   return built.map(({ lines, bounds }) =>
-    textFromLines(
+    indexLines(
       lines.filter(
         (line) => keepBodyLine(line, bounds) && !running.has(runningKey(line, bounds) ?? ""),
       ),
