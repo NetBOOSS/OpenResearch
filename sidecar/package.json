@@ -10,7 +10,7 @@
   "scripts": {
     "build": "zsh build.sh",
     "ensure": "zsh build.sh --ensure",
-    "test": "node --test test/"
+    "test": "node run-tests.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.11.0",

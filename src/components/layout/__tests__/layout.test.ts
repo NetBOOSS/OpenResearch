@@ -4,7 +4,7 @@ import App from "../../../App.vue";
 import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import PdfReader from "../../reader/PdfReader.vue";
-import { panelOpen } from "../../../ai/store";
+import { chat, panelOpen } from "../../../ai/store";
 import { toolbox } from "../toolboxStore";
 import { requestOpenPaper } from "../../../ai/refs";
 import { resetUpdater } from "../../../updater/store";
@@ -60,6 +60,7 @@ vi.mock("../../../api/updater", async (importOriginal) => ({
 
 beforeEach(() => {
   panelOpen.value = true;
+  chat.permission = null;
   localStorage.removeItem(TOOLBOX_KEY);
   localStorage.removeItem("paper-reader.toolbox-tab");
   toolbox.collapsed = false;
@@ -404,6 +405,46 @@ describe("ToolDock 组件", () => {
     await wrapper.find('[data-testid="tool-dock-expand"]').trigger("click");
     expect(toolbox.collapsed).toBe(false);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+  });
+
+  it("工具确认框挂在工具箱顶层：挂起时切到备注标签它还在，照样能答（R2/T4）", async () => {
+    chat.permission = {
+      id: 4,
+      kind: "append_note",
+      title: "把结论存为笔记",
+      body: "写进《某篇》第 2 页",
+      options: [],
+      args: {},
+    };
+    const answer = vi.fn().mockResolvedValue(undefined);
+    const store = await import("../../../ai/store");
+    const spy = vi.spyOn(store, "answerPermissionRequest").mockImplementation(answer);
+
+    const wrapper = mount(ToolDock);
+    // AI 标签里只有一个确认框：从 AI 面板里挪出来之后不留第二份。
+    expect(wrapper.findAll('[data-testid="permission-dialog"]')).toHaveLength(1);
+
+    // 工具还在主应用那头等着：切到备注标签时 AI 面板卸载了，确认框不能跟着没。
+    await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notes-panel"]').exists()).toBe(true);
+    const dialog = wrapper.find('[data-testid="permission-dialog"]');
+    expect(dialog.exists()).toBe(true);
+    // 位置在顶栏之下、标签内容之上，不属于任何一个标签。
+    const top = wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"));
+    expect(top.slice(0, 3)).toEqual(["tool-dock-header", "permission-dialog", "notes-panel"]);
+
+    await dialog.find('[data-testid="permission-allow"]').trigger("click");
+    expect(answer).toHaveBeenCalledWith(true, "");
+    spy.mockRestore();
+  });
+
+  it("没有挂起的工具请求时，确认框不占位", () => {
+    const wrapper = mount(ToolDock);
+    expect(wrapper.find('[data-testid="permission-dialog"]').exists()).toBe(false);
+    expect(wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"))).toEqual(
+      ["tool-dock-header", "ai-panel"],
+    );
   });
 });
 

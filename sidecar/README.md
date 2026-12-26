@@ -19,6 +19,12 @@ pnpm sidecar:ensure          # 目标已存在就跳过（tauri dev 的 beforeDe
 pnpm --dir sidecar test      # node --test（压缩模块的单元测试，不联网）
 ```
 
+`pnpm --dir sidecar test` 走 `run-tests.mjs`，有两道时限：每个用例 60 秒；整个运行 180 秒，到点整组终止、
+以 1 退出。只有前者不够——超时的用例会被记成失败，但它里面还在跑的等待循环会让测试进程不退出。
+没装依赖时，`test/00-dependencies.test.mjs` 会第一个报出「先执行 `pnpm install --dir sidecar`」。
+（三期 R2/T4 之前，没装依赖的工作区里 mcp-serve 的用例会无限等待，`node --test` 永远不结束；
+那批用例已随外部 Agent 入口一起删除。）直接跑 `node --test` 只有逐用例的超时，没有总时限。
+
 产物落在 `src-tauri/binaries/pi-agent-aarch64-apple-darwin`（不入库；`tauri.conf.json` 的
 `externalBin` 引用它，打出来的 .app 里与主程序同目录）。**strip 之后必须重签名**，否则
 SEA 识别失效、二进制退化成普通 node（P2A 报告「五」踩过）。postject 在 Node 26 上不可用。

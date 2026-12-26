@@ -15,6 +15,7 @@ import { switchToolboxTab, toolbox, type ToolboxTab } from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import PermissionDialog from "../ai/PermissionDialog.vue";
 
 const props = defineProps<{
   /** 正在阅读的文献；null = 文献列表（AI 是工作台会话，备注没有对象） */
@@ -142,8 +143,12 @@ async function onClearConfirmed() {
       </div>
     </header>
 
-    <!-- 两个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）；
-         工具确认框（PermissionDialog）在 AI 标签里，跟原来收起右栏时的行为一致。 -->
+    <!-- 两个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）。 -->
+    <!-- 工具的确认框挂在工具箱顶层，不属于任何一个标签：工具挂起时切到备注，它还在、还能答
+         （三期 R2/T4）。另一个选项「切标签自动暂停」没选：挂起的工具在主应用那头限时等着，
+         暂停要改工具桥的协议。收起整个工具箱时它跟原来一样不显示。 -->
+    <PermissionDialog class="tool-permission" />
+
     <AiPanel
       v-if="toolbox.tab === 'ai'"
       :paper="props.paper"
@@ -193,6 +198,12 @@ async function onClearConfirmed() {
 
 .tool-header {
   gap: 8px;
+}
+
+/* 确认框挪到了工具箱顶层：留白原来由 AI 面板的内容区给，现在自己给；它不跟着标签内容滚动。 */
+.tool-dock > .tool-permission {
+  flex: none;
+  margin: 6px 10px;
 }
 
 .tab-bar {
