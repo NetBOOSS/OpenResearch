@@ -108,8 +108,14 @@ const PERMISSION_WAIT: Duration = Duration::from_secs(90);
 const IMPORT_PERMISSION_WAIT: Duration = Duration::from_secs(60);
 /// `import_papers` 单次最多入库几篇（多了让模型分几次调）。
 const IMPORT_ITEMS_CAP: usize = 4;
-/// 单篇 PDF 的下载上限。
-const IMPORT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(25);
+/// 单篇 PDF 的下载上限（从连接到读完正文）。实测这个网络到 arXiv 和会议站点只有几十
+/// KB/s，25 秒下不完 1 MB 出头的论文，放宽到 60 秒。
+const IMPORT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
+/// 卡住判定：这么久没收到任何数据就放弃。比干等总上限快，也不误伤慢但在走的下载。
+const IMPORT_STALL_TIMEOUT: Duration = Duration::from_secs(12);
+/// 整次 `import_papers` 调用花在下载上的预算，从调起就算（含等读者确认）：桥这头交互
+/// 工具 170 秒、sidecar 客户端 165 秒，要留出导入本身的时间。
+const IMPORT_BUDGET: Duration = Duration::from_secs(100);
 /// 下载下来的文件多大就不要了（正常论文 PDF 远小于这个数）。
 const IMPORT_MAX_BYTES: u64 = 200 * 1024 * 1024;
 
@@ -1080,6 +1086,7 @@ impl ImportItem {
 /// PDF 后走一期导入（内容哈希查重、复制进 papers/、提取元数据），检索结果里带的
 /// 元数据覆盖到新记录上；只新增，不改既有记录。
 fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, String> {
+    let started = Instant::now();
     let items_value = args
         .get("items")
         .and_then(Value::as_array)
@@ -1136,6 +1143,8 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         args.clone(),
         IMPORT_PERMISSION_WAIT,
     );
+    // 下载预算从调起就算：等读者确认的时间也算在内，整次调用不会越过桥两头的上限。
+    let deadline = started + IMPORT_BUDGET;
     match answer {
         PermissionAnswer::Granted { .. } => {}
         PermissionAnswer::Denied { reason } => {
@@ -1150,7 +1159,6 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         crate::storage::prepare_library(conn, context.library_root)
             .map_err(|e| format!("准备库目录失败：{e}"))
     })?;
-    let deadline = Instant::now() + IMPORT_ITEMS_CAP as u32 * IMPORT_DOWNLOAD_TIMEOUT;
     let mut out = String::from("入库结果：\n");
     let mut added = 0;
     let mut duplicates = 0;
@@ -1164,23 +1172,28 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
             ));
             continue;
         };
-        if Instant::now() > deadline {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
             out.push_str(&format!(
                 "• {}：这一轮的时间不够了，未下载。请再调一次接着入。\n",
                 item.describe()
             ));
             continue;
         }
-        let downloaded = match download_pdf(url) {
-            Ok(path) => path,
-            Err(reason) => {
-                out.push_str(&format!(
-                    "• {}：下载失败（{reason}），未入库。链接：{url}\n",
-                    item.describe()
-                ));
-                continue;
-            }
-        };
+        let download_started = Instant::now();
+        let downloaded =
+            match download_pdf_within(url, left.min(IMPORT_DOWNLOAD_TIMEOUT), IMPORT_STALL_TIMEOUT)
+            {
+                Ok(path) => path,
+                Err(reason) => {
+                    out.push_str(&format!(
+                        "• {}：下载失败（用时 {:.1} 秒：{reason}），未入库。链接：{url}\n",
+                        item.describe(),
+                        download_started.elapsed().as_secs_f32()
+                    ));
+                    continue;
+                }
+            };
         let outcome = with_conn(context.db, |conn| {
             Ok(crate::paper::import::import_pdf(
                 conn,
@@ -1271,33 +1284,42 @@ fn apply_search_metadata(conn: &Connection, paper_id: i64, item: &ImportItem) {
     );
 }
 
+/// 临时下载文件的序号。文件名里虽然有纳秒时间，系统时钟却不一定真有纳秒分辨率
+/// （macOS 实测是微秒）：同一微秒里的两次下载会撞名、互相覆盖。序号保证进程内不重名，
+/// 进程之间靠 pid。两个入库用例并行跑时撞过（第二次入库没被查重拦住）。
+static IMPORT_TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 错误连同它的成因链。reqwest 的错误只显示最外面一层（「error decoding response
+/// body」），真正的原因（超时、连接被重置）在 source 里；不给出来的话，模型和读者都
+/// 分不清是网络慢还是链接坏了。已经包含在前面文字里的成因不重复写。
+fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !cause_text.is_empty() && !text.contains(&cause_text) {
+            text.push_str(" ← ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+    }
+    text
+}
+
 /// 下载一个 PDF 到临时文件（校验状态码、大小和 %PDF 魔数）。调用方负责删掉它。
-fn download_pdf(url: &str) -> Result<PathBuf, String> {
+/// `total` 是这一个文件的上限，`stall` 是「多久没收到数据就算卡住」。
+///
+/// 用异步客户端配一个一次性运行时：阻塞客户端没有按次读的超时，做不到「卡住就早放弃」；
+/// 边收边看大小，超限的文件不用下完就能拒。
+fn download_pdf_within(url: &str, total: Duration, stall: Duration) -> Result<PathBuf, String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("只支持 http(s) 链接".to_string());
     }
-    let client = reqwest::blocking::Client::builder()
-        .timeout(IMPORT_DOWNLOAD_TIMEOUT)
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
         .build()
-        .map_err(|e| format!("起下载客户端失败：{e}"))?;
-    let response = client
-        .get(url)
-        .header("User-Agent", "paper-reader/0.1 (local research assistant)")
-        .send()
-        .map_err(|e| format!("请求失败：{e}"))?;
-    if !response.status().is_success() {
-        return Err(format!("源站返回 {}", response.status()));
-    }
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let bytes = response.bytes().map_err(|e| format!("读内容失败：{e}"))?;
-    if bytes.len() as u64 > IMPORT_MAX_BYTES {
-        return Err(format!("文件太大（{} MB）", bytes.len() / 1024 / 1024));
-    }
+        .map_err(|e| format!("起下载运行时失败：{e}"))?;
+    let (bytes, content_type) = runtime.block_on(fetch_pdf(url, total, stall))?;
     if !content_type.contains("pdf") && !bytes.starts_with(b"%PDF") {
         return Err("内容不是 PDF（可能是付费墙页面）".to_string());
     }
@@ -1314,10 +1336,88 @@ fn download_pdf(url: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// 临时下载文件的序号。文件名里虽然有纳秒时间，系统时钟却不一定真有纳秒分辨率
-/// （macOS 实测是微秒）：同一微秒里的两次下载会撞名、互相覆盖。序号保证进程内不重名，
-/// 进程之间靠 pid。两个入库用例并行跑时撞过（第二次入库没被查重拦住）。
-static IMPORT_TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// 对外统一的 User-Agent（不含个人信息）。
+const IMPORT_USER_AGENT: &str = "paper-reader/0.1 (local research assistant)";
+
+/// 取回整个文件：正文与 Content-Type。边收边卡大小上限。
+async fn fetch_pdf(
+    url: &str,
+    total: Duration,
+    stall: Duration,
+) -> Result<(Vec<u8>, String), String> {
+    let client = reqwest::Client::builder()
+        .timeout(total)
+        .read_timeout(stall)
+        .build()
+        .map_err(|e| format!("起下载客户端失败：{}", error_chain(&e)))?;
+    let started = Instant::now();
+    let mut response = client
+        .get(url)
+        .header("User-Agent", IMPORT_USER_AGENT)
+        .send()
+        .await
+        .map_err(|e| {
+            format!(
+                "请求失败：{}",
+                download_failure(&e, total, stall, started.elapsed())
+            )
+        })?;
+    if !response.status().is_success() {
+        return Err(format!("源站返回 {}", response.status()));
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let mut body: Vec<u8> = Vec::new();
+    let mut last_data = Instant::now();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if body.len() as u64 + chunk.len() as u64 > IMPORT_MAX_BYTES {
+                    return Err(format!(
+                        "文件太大（超过 {} MB）",
+                        IMPORT_MAX_BYTES / 1024 / 1024
+                    ));
+                }
+                body.extend_from_slice(&chunk);
+                last_data = Instant::now();
+            }
+            Ok(None) => return Ok((body, content_type)),
+            Err(e) => {
+                return Err(format!(
+                    "读内容失败：{}",
+                    download_failure(&e, total, stall, last_data.elapsed())
+                ));
+            }
+        }
+    }
+}
+
+/// 下载失败的说明。超时分两种说清楚——连接卡住（读超时，换一篇）还是太慢（撞了总上限，
+/// 可以再试）——让模型知道下一步怎么办；其余错误只给成因链。`since_data` 是出错时
+/// 距上一次收到数据（或请求发出）过了多久。
+fn download_failure(
+    error: &reqwest::Error,
+    total: Duration,
+    stall: Duration,
+    since_data: Duration,
+) -> String {
+    let chain = error_chain(error);
+    if !error.is_timeout() {
+        return chain;
+    }
+    if since_data >= stall.saturating_mul(3) / 4 {
+        format!(
+            "连接卡住（{:.0} 秒没有收到数据；{chain}）",
+            since_data.as_secs_f32()
+        )
+    } else {
+        format!("太慢（{} 秒内没下完；{chain}）", total.as_secs())
+    }
+}
 
 /// 参数里的 paper_id（两种拼写都认）。
 fn paper_id_arg(args: &Value) -> Result<i64, String> {
@@ -2139,6 +2239,144 @@ mod tests {
         bytes.extend_from_slice(body);
         bytes.extend_from_slice(b"\n%%EOF\n");
         bytes
+    }
+
+    /// 起一个「回了头、正文给一点就停，`hold` 之后才给完」的服务（下载卡住的用例）。
+    fn serve_stalled_pdf(hold: Duration) -> (u16, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buffer = [0u8; 4096];
+            let _ = stream.read(&mut buffer);
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 20\r\nConnection: close\r\n\r\n";
+            stream.write_all(head.as_bytes()).expect("write head");
+            stream.write_all(b"%PDF-1.4\n").expect("write first bytes");
+            std::thread::sleep(hold);
+            let _ = stream.write_all(b"rest-of-body\n%%EOF\n");
+        });
+        (port, handle)
+    }
+
+    /// 起一个「正文一直在滴、永远滴不完」的服务（下载总上限的用例）。
+    fn serve_dripping_pdf() -> (u16, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buffer = [0u8; 4096];
+            let _ = stream.read(&mut buffer);
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: 100000\r\nConnection: close\r\n\r\n";
+            stream.write_all(head.as_bytes()).expect("write head");
+            // 客户端放弃后会关连接：写不进去就停。
+            for _ in 0..500 {
+                if stream.write_all(b"%PDF-1.4 slow\n").is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+        });
+        (port, handle)
+    }
+
+    #[test]
+    fn download_gives_up_on_stall_and_on_total_timeout_naming_the_cause() {
+        // 卡住：头和头几个字节到了，然后没有数据——读超时放弃，不等满总上限。
+        let (port, server) = serve_stalled_pdf(Duration::from_millis(1500));
+        let started = Instant::now();
+        let error = download_pdf_within(
+            &format!("http://127.0.0.1:{port}/x.pdf"),
+            Duration::from_secs(5),
+            Duration::from_millis(300),
+        )
+        .expect_err("卡住的下载要放弃");
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_millis(1200),
+            "读超时后要尽快放弃：{took:?}"
+        );
+        assert!(error.contains("读内容失败：连接卡住"), "{error}");
+        assert!(error.contains(" ← "), "要把成因带出来：{error}");
+        server.join().expect("server");
+
+        // 慢但在走：读超时不触发，撞的是总上限。
+        let (port, server) = serve_dripping_pdf();
+        let started = Instant::now();
+        let error = download_pdf_within(
+            &format!("http://127.0.0.1:{port}/x.pdf"),
+            Duration::from_millis(400),
+            Duration::from_secs(2),
+        )
+        .expect_err("滴不完的下载要撞总上限");
+        let took = started.elapsed();
+        assert!(took >= Duration::from_millis(400), "{took:?}");
+        assert!(
+            took < Duration::from_millis(1500),
+            "总上限到了就停：{took:?}"
+        );
+        assert!(error.contains("读内容失败：太慢"), "{error}");
+        assert!(error.contains(" ← "), "要把成因带出来：{error}");
+        server.join().expect("server");
+    }
+
+    #[test]
+    fn error_chain_lists_causes_once() {
+        use std::error::Error;
+        use std::fmt;
+
+        #[derive(Debug)]
+        struct Inner;
+        impl fmt::Display for Inner {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "operation timed out")
+            }
+        }
+        impl Error for Inner {}
+
+        #[derive(Debug)]
+        struct Outer(Inner);
+        impl fmt::Display for Outer {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "error decoding response body")
+            }
+        }
+        impl Error for Outer {
+            fn source(&self) -> Option<&(dyn Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+
+        assert_eq!(
+            error_chain(&Outer(Inner)),
+            "error decoding response body ← operation timed out"
+        );
+        #[derive(Debug)]
+        struct Repeat;
+        impl fmt::Display for Repeat {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "error sending request: dns error")
+            }
+        }
+        impl Error for Repeat {}
+        #[derive(Debug)]
+        struct OuterRepeat(Repeat);
+        impl fmt::Display for OuterRepeat {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "error sending request: dns error")
+            }
+        }
+        impl Error for OuterRepeat {
+            fn source(&self) -> Option<&(dyn Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+        // 外层文字里已经有成因：不重复。
+        assert_eq!(
+            error_chain(&OuterRepeat(Repeat)),
+            "error sending request: dns error"
+        );
     }
 
     #[test]
