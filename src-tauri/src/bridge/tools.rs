@@ -251,10 +251,14 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
         like_over_meta_and_notes(conn, &needle, &query, limit, &mut papers)?;
     }
 
+    let hint = other_language_hint(&query);
     if papers.is_empty() {
-        return Ok(format!(
-            "检索「{query}」没有命中（元数据、笔记、已缓存的正文页里都没有）。"
-        ));
+        return Ok(match hint {
+            Some(hint) => {
+                format!("检索「{query}」没有命中（元数据、笔记、已缓存的正文页里都没有）。{hint}")
+            }
+            None => "检索「{query}」没有命中（元数据、笔记、已缓存的正文页里都没有）。".to_string(),
+        });
     }
     let total = papers.len();
     let mut out = format!("检索「{query}」命中 {total} 篇：\n");
@@ -277,7 +281,38 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
     if hits.is_empty() {
         out.push_str("（标题和笔记的全文索引没有命中，以上是直接扫出来的。）\n");
     }
+    if let Some(hint) = hint {
+        out.push_str(hint);
+    }
     Ok(out)
+}
+
+/// 关键词里有没有汉字。
+fn has_han(query: &str) -> bool {
+    query
+        .chars()
+        .any(|c| ('\u{3400}'..='\u{9FFF}').contains(&c) || ('\u{F900}'..='\u{FAFF}').contains(&c))
+}
+
+/// 检索结果末尾的提醒：关键词按原文匹配，一次只查得到一种语言写的内容（E8 的双语
+/// 检索）。实测只靠系统提示时 claude 后端 8 轮里有 2 轮只查了英文，漏掉只有中文笔记
+/// 命中的那篇——所以在结果里把「另一种语言也要查」直接说出来。两种文字都有的关键词
+/// 不提醒。
+fn other_language_hint(query: &str) -> Option<&'static str> {
+    match (
+        has_han(query),
+        query.chars().any(|c| c.is_ascii_alphabetic()),
+    ) {
+        (true, false) => Some(
+            "（关键词按原文匹配：中文关键词查不到用英文写的标题和正文。\
+             同义的英文关键词也检索一次，两边的结果合起来再回答。）\n",
+        ),
+        (false, true) => Some(
+            "（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。\
+             同义的中文关键词也检索一次，两边的结果合起来再回答。）\n",
+        ),
+        _ => None,
+    }
 }
 
 /// 正文页的 LIKE 命中按文献归并后的样子。
@@ -1267,16 +1302,22 @@ fn download_pdf(url: &str) -> Result<PathBuf, String> {
         return Err("内容不是 PDF（可能是付费墙页面）".to_string());
     }
     let path = std::env::temp_dir().join(format!(
-        "paper-reader-import-{}-{}.pdf",
+        "paper-reader-import-{}-{}-{}.pdf",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|since| since.as_nanos())
-            .unwrap_or_default()
+            .unwrap_or_default(),
+        IMPORT_TEMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::write(&path, &bytes).map_err(|e| format!("写临时文件失败：{e}"))?;
     Ok(path)
 }
+
+/// 临时下载文件的序号。文件名里虽然有纳秒时间，系统时钟却不一定真有纳秒分辨率
+/// （macOS 实测是微秒）：同一微秒里的两次下载会撞名、互相覆盖。序号保证进程内不重名，
+/// 进程之间靠 pid。两个入库用例并行跑时撞过（第二次入库没被查重拦住）。
+static IMPORT_TEMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// 参数里的 paper_id（两种拼写都认）。
 fn paper_id_arg(args: &Value) -> Result<i64, String> {
@@ -1412,6 +1453,59 @@ mod tests {
 
         // 参数缺失：报错。
         assert!(call(&conn, _dir.path(), &ui, "search_library", json!({})).is_err());
+    }
+
+    #[test]
+    fn search_result_hints_the_other_language() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let zh_hint = "同义的英文关键词也检索一次，两边的结果合起来再回答。）\n";
+        let en_hint = "同义的中文关键词也检索一次，两边的结果合起来再回答。）\n";
+
+        // 纯中文关键词：提醒补查英文；命中与没命中都提醒。
+        let hit = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "自注意力" }),
+        )
+        .expect("call");
+        assert!(hit.contains("命中"), "{hit}");
+        assert!(hit.ends_with(zh_hint), "{hit}");
+        let miss = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "量子纠缠" }),
+        )
+        .expect("call");
+        assert!(miss.contains("没有命中"), "{miss}");
+        assert!(miss.ends_with(zh_hint), "{miss}");
+
+        // 纯英文关键词：提醒补查中文。
+        let english = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "attention" }),
+        )
+        .expect("call");
+        assert!(english.ends_with(en_hint), "{english}");
+
+        // 两种文字都有的关键词：不提醒。
+        let mixed = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "attention 注意力" }),
+        )
+        .expect("call");
+        assert!(!mixed.contains("也检索一次"), "{mixed}");
     }
 
     #[test]
