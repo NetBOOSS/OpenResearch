@@ -82,6 +82,21 @@ describe("PaperLibrary", () => {
     expect(wrapper.find('[data-testid="paper-row-2"]').text()).toContain("（未命名）");
   });
 
+  it("作者列单行截断：完整作者名放在 title 提示里（三期 R0/F1）", async () => {
+    const authors = "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones";
+    mocks.listPapers.mockResolvedValue([
+      paper({ id: 1, title: "Attention Is All You Need", authors }),
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    const cell = wrapper.find('[data-testid="paper-row-1"] .col-authors');
+    expect(cell.exists()).toBe(true);
+    // 悬停提示是完整的作者名，正文照旧（检索高亮的分段渲染不受影响）。
+    expect(cell.attributes("title")).toBe(authors);
+    expect(cell.text()).toBe(authors);
+  });
+
   it("点击导入按钮：选文件 → 调导入 → 显示成功提示并刷新列表", async () => {
     mocks.pickPdfFiles.mockResolvedValue(["/a/p1.pdf", "/a/p2.pdf", "/a/p3.pdf"]);
     mocks.importPdfs.mockResolvedValue([

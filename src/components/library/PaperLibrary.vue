@@ -496,7 +496,8 @@ function onRowDragStart(paperId: number, event: DragEvent) {
             </template>
             <template v-else>（未命名）</template>
           </td>
-          <td>
+          <!-- 作者列单行截断（三期 R0/F1）：完整作者名放 title，悬停可见。 -->
+          <td class="col-authors" :title="paper.authors">
             <template v-for="(segment, i) in segments(paper.authors, paper.id)" :key="i"
               ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
               ><template v-else>{{ segment.text }}</template></template
@@ -706,6 +707,16 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 .col-title {
   max-width: 0;
   width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 作者列与标题列同一套截断（三期 R0/F1）：单行省略号，超长不再把行撑高；
+   完整作者名在单元格的 title 里，悬停可见。 */
+.col-authors {
+  max-width: 0;
+  width: 25%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
