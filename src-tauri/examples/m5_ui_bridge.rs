@@ -642,22 +642,20 @@ fn sync_command(
             .map(|_| Value::Null)
         }
         // 新建一个会话（给了 paperId 是文献会话，没给是工作台会话）并种入消息，返回这个会话。
+        // 给了 backend 就把它标成那个后端答的（见 [`debug_seed_chat`]）。
         "debug_seed_chat" => {
             let paper_id = arg("paperId").as_i64();
-            let kind = if paper_id.is_some() {
-                "paper"
-            } else {
-                "workspace"
-            };
-            let session =
-                chat::create_session(conn, kind, paper_id, &text("title")).map_err(reason)?;
             let messages =
                 serde_json::from_value::<Vec<SeedMessage>>(arg("messages")).map_err(reason)?;
-            for message in &messages {
-                chat::append_message(conn, session.id, &message.role, &message.content, "")
-                    .map_err(reason)?;
-            }
-            Ok(serde_json::to_value(session).unwrap_or(Value::Null))
+            let backend = text("backend");
+            let model = text("model");
+            let agent_session_id = text("agentSessionId");
+            let label = if backend.is_empty() {
+                None
+            } else {
+                Some((backend.as_str(), model.as_str(), agent_session_id.as_str()))
+            };
+            debug_seed_chat(conn, paper_id, &text("title"), &messages, label)
         }
         "debug_agent_state" => {
             let state = agent::store::load_compaction(conn, &agent::session_ref(num("sessionId")));
@@ -777,6 +775,55 @@ fn sync_command(
         )),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }
+}
+
+/// 验收取证：新建一个会话并种入消息（`debug_seed_chat`）。
+///
+/// `label` 是 `(后端, 模型名, 外接会话号)`：给了就把这个会话标成那个后端答的——回答消息写入
+/// backend / model，会话本身写入 backend 与 agent_session_id。三期 R2 取证要打开「R2 之前
+/// 留下的 Claude 会话」用的就是它；在那之前只能种完再拿 sqlite3 改库。
+fn debug_seed_chat(
+    conn: &Connection,
+    paper_id: Option<i64>,
+    title: &str,
+    messages: &[SeedMessage],
+    label: Option<(&str, &str, &str)>,
+) -> Result<Value, Value> {
+    let kind = if paper_id.is_some() {
+        "paper"
+    } else {
+        "workspace"
+    };
+    let session = chat::create_session(conn, kind, paper_id, title).map_err(reason)?;
+    for message in messages {
+        let saved = match label {
+            Some((backend, model, _)) if message.role == "assistant" => {
+                chat::append_message_with_turn(
+                    conn,
+                    session.id,
+                    &message.role,
+                    &message.content,
+                    "",
+                    "",
+                    Some(backend),
+                    if model.is_empty() { None } else { Some(model) },
+                )
+            }
+            _ => chat::append_message(conn, session.id, &message.role, &message.content, ""),
+        };
+        saved.map_err(reason)?;
+    }
+    let mut value = serde_json::to_value(&session).unwrap_or(Value::Null);
+    if let Some((backend, _, agent_session_id)) = label {
+        conn.execute(
+            "UPDATE chat_sessions SET backend = ?1, agent_session_id = ?2 WHERE id = ?3",
+            rusqlite::params![backend, agent_session_id, session.id],
+        )
+        .map_err(reason)?;
+        value["backend"] = json!(backend);
+        value["agentSessionId"] = json!(agent_session_id);
+    }
+    Ok(value)
 }
 
 /// 验收取证（R2/T2）：读 Key 文件，给文件里有的每家云端各存一份配置（预设的地址与默认模型）。
@@ -916,6 +963,62 @@ fn submitted_api_key(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seeds_a_legacy_session_labeled_with_its_backend() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = fresh_db(dir.path());
+        let messages = vec![
+            SeedMessage {
+                role: "user".into(),
+                content: "问".into(),
+            },
+            SeedMessage {
+                role: "assistant".into(),
+                content: "答".into(),
+            },
+        ];
+
+        let seeded = debug_seed_chat(
+            &conn,
+            None,
+            "R2 之前的会话",
+            &messages,
+            Some(("claude", "claude-sonnet-4-5", "legacy-1")),
+        )
+        .expect("seed");
+        assert_eq!(seeded["backend"], json!("claude"));
+        assert_eq!(seeded["agentSessionId"], json!("legacy-1"));
+
+        let id = seeded["id"].as_i64().expect("id");
+        let (backend, agent_session_id): (String, String) = conn
+            .query_row(
+                "SELECT backend, agent_session_id FROM chat_sessions WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("read session");
+        assert_eq!((backend.as_str(), agent_session_id.as_str()), ("claude", "legacy-1"));
+
+        let mut statement = conn
+            .prepare("SELECT role, backend, model FROM chat_messages WHERE session_id = ?1 ORDER BY id")
+            .expect("prepare");
+        let rows: Vec<(String, Option<String>, Option<String>)> = statement
+            .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .expect("rows")
+            .collect::<Result<_, _>>()
+            .expect("collect");
+        // 提问不标后端；回答标上后端和模型名。
+        assert_eq!(rows[0], ("user".to_string(), None, None));
+        assert_eq!(
+            rows[1],
+            (
+                "assistant".to_string(),
+                Some("claude".to_string()),
+                Some("claude-sonnet-4-5".to_string())
+            )
+        );
+    }
 
     /// 明显是测试用的假 Key；结构与真实文件相同（注释行 + 裸 Key 行），外加一行认不出归属的。
     const SAMPLE: &str = "## DeepSeek\nsk-fake-deepseek-0001\n\n## 智谱\nfake-zhipu-key-0002\n\n## 不知道哪家\nsk-fake-unknown-0004\n";
