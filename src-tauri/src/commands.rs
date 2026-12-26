@@ -909,6 +909,85 @@ pub fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     crate::note::remove(&conn, id)
 }
 
+// ---------- 独立的文字底色（三期 R4/T2 建表、T5 接 UI） ----------
+
+/// 某篇文献的全部底色（按页、选区顺序）。
+#[tauri::command]
+pub fn list_highlights(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<Vec<crate::highlight::HighlightRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::highlight::list(&conn, paper_id)
+}
+
+/// 给一段选区上底色（选区偏移与文字锚备注同一口径：该页文本层的字符偏移）。
+#[tauri::command]
+pub fn create_highlight(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    input: crate::highlight::HighlightInput,
+) -> Result<crate::highlight::HighlightRecord, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::highlight::create(&conn, paper_id, &input)
+}
+
+/// 已着色的选区改色（右键菜单再选一色）。
+#[tauri::command]
+pub fn set_highlight_color(
+    state: State<'_, AppState>,
+    id: i64,
+    color: String,
+) -> Result<crate::highlight::HighlightRecord, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::highlight::set_color(&conn, id, &color)
+}
+
+/// 清除一条底色。
+#[tauri::command]
+pub fn delete_highlight(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::highlight::remove(&conn, id)
+}
+
+/// 首页带附件发送时给目录起名（三期 R4/T2）：用当前使用中的模型把提示词归纳成
+/// 不超过 10 个汉字的目录名，一次便宜调用。起名失败不拦流程——调用方拿到空串就
+/// 用兜底名（「新建目录」），界面上的确认框本来就允许改。
+#[tauri::command]
+pub async fn suggest_collection_name(
+    state: State<'_, AppState>,
+    prompt: String,
+) -> Result<String, String> {
+    run_suggest_collection_name(&state, &prompt).await
+}
+
+/// [`suggest_collection_name`] 的本体（公开：联调桥与测试不走 Tauri 命令层）。
+pub async fn run_suggest_collection_name(
+    app: &AppState,
+    prompt: &str,
+) -> Result<String, String> {
+    let provider = active_provider(app).map_err(|e| e.to_string())?;
+    // 提示词太长就只取开头：起名不需要全文，长文反而把便宜调用变贵。
+    let head: String = prompt.chars().take(600).collect();
+    let messages = [
+        crate::llm::ChatMessage::system(
+            "你是文献管理软件的目录命名助手。根据用户的研究意图起一个中文目录名。\
+             规则：不超过 10 个汉字；不要标点、引号、序号或解释；只输出目录名本身。",
+        ),
+        crate::llm::ChatMessage::user(head),
+    ];
+    let options = crate::llm::ChatOptions {
+        temperature: Some(0.2),
+        disable_thinking: true,
+        max_tokens: Some(48),
+        ..translation_options()
+    };
+    let outcome = crate::llm::chat_once(&crate::llm::Endpoint::from(&provider), &messages, &options)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(crate::collection::sanitize_collection_name(&outcome.content))
+}
+
 // ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------
 
 /// 打开文献时前端按页回传 pdf.js 抽取的文本，落进 paper_pages 缓存。

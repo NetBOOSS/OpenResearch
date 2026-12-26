@@ -631,10 +631,14 @@ const draftNote = computed<NoteRecord | null>(() => {
     id: DRAFT_NOTE_ID,
     paperId: props.paper.id,
     page: draft.page,
+    anchorType: "position",
     posX: draft.x,
     posY: draft.y,
     color: draft.color,
     content: "",
+    textStart: null,
+    textEnd: null,
+    textQuote: "",
     createdAt: "",
   };
 });

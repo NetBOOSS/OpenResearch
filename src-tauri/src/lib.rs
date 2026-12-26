@@ -4,6 +4,7 @@ pub mod chat;
 pub mod collection;
 pub mod commands;
 pub mod db;
+pub mod highlight;
 pub mod llm;
 pub mod note;
 pub mod paper;
@@ -159,6 +160,11 @@ pub fn run() {
             commands::create_note,
             commands::update_note,
             commands::delete_note,
+            commands::list_highlights,
+            commands::create_highlight,
+            commands::set_highlight_color,
+            commands::delete_highlight,
+            commands::suggest_collection_name,
             commands::save_page_texts,
             commands::get_page_texts,
             commands::backfill_page_texts,

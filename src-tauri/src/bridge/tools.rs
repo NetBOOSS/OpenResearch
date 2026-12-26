@@ -1017,10 +1017,13 @@ fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String
             let input = crate::note::NoteInput {
                 page,
                 // 放在页面顶部居中：对话结论不是页内某个位置的批注，位置只影响显示。
-                pos_x: 0.5,
-                pos_y: 0.08,
-                color: crate::note::PALETTE[2].to_string(),
+                pos_x: Some(0.5),
+                pos_y: Some(0.08),
+                color: Some(crate::note::PALETTE[2].to_string()),
                 content: content.to_string(),
+                text_start: None,
+                text_end: None,
+                text_quote: String::new(),
             };
             let note = with_conn(context.db, |conn| {
                 crate::note::create(conn, paper_id, &input)

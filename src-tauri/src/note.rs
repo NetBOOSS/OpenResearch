@@ -23,30 +23,48 @@ pub struct NoteRecord {
     pub paper_id: i64,
     /// 所在页（1 起）。
     pub page: i64,
-    /// 相对页面宽度的横向位置（框的左上角），0..1。
+    /// 锚型：position = 位置锚（图钉 / 框），text = 文字锚（选区上的行尾角标）。
+    pub anchor_type: String,
+    /// 相对页面宽度的横向位置（框的左上角），0..1；文字锚为 0。
     pub pos_x: f64,
-    /// 相对页面高度的纵向位置（框的左上角），0..1。
+    /// 相对页面高度的纵向位置（框的左上角），0..1；文字锚为 0。
     pub pos_y: f64,
-    /// 调色板里的十六进制颜色。
+    /// 调色板里的十六进制颜色（位置锚的图钉色；文字锚不着色，存默认色）。
     pub color: String,
     /// 正文；允许为空串（先钉个位置，回头再写）。
     pub content: String,
+    /// 文字锚：选区在该页文本层里的起始字符偏移。
+    pub text_start: Option<i64>,
+    /// 文字锚：选区结束偏移（不含）。
+    pub text_end: Option<i64>,
+    /// 文字锚：选区原文（偏移对不上时的兜底线索）。
+    pub text_quote: String,
     pub created_at: String,
 }
 
-/// 插入一条备注时的输入。
+/// 插入一条备注时的输入。位置锚给 `posX` / `posY`；文字锚给 `textStart` / `textEnd`
+/// （和可选的 `textQuote`），二者恰好给一种。
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteInput {
     pub page: i64,
-    pub pos_x: f64,
-    pub pos_y: f64,
-    pub color: String,
+    #[serde(default)]
+    pub pos_x: Option<f64>,
+    #[serde(default)]
+    pub pos_y: Option<f64>,
+    #[serde(default)]
+    pub color: Option<String>,
     #[serde(default)]
     pub content: String,
+    #[serde(default)]
+    pub text_start: Option<i64>,
+    #[serde(default)]
+    pub text_end: Option<i64>,
+    #[serde(default)]
+    pub text_quote: String,
 }
 
-/// 编辑一条备注时的输入：只改给出的字段。
+/// 编辑一条备注时的输入：只改给出的字段（锚本身不编辑——要换锚就删了重建）。
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteUpdateInput {
@@ -56,7 +74,8 @@ pub struct NoteUpdateInput {
     pub pos_y: Option<f64>,
 }
 
-const COLUMNS: &str = "id, paper_id, page, pos_x, pos_y, color, content, created_at";
+const COLUMNS: &str = "id, paper_id, page, anchor_type, pos_x, pos_y, color, content, \
+     text_start, text_end, text_quote, created_at";
 
 fn clamp01(value: f64) -> Result<f64, String> {
     if !value.is_finite() {
@@ -65,26 +84,30 @@ fn clamp01(value: f64) -> Result<f64, String> {
     Ok(value.clamp(0.0, 1.0))
 }
 
-fn validate(color: &str, content: &str) -> Result<(), String> {
-    if !PALETTE.contains(&color) {
-        return Err(format!("不支持的颜色：{color}"));
-    }
+fn validate_content(content: &str) -> Result<(), String> {
     if content.chars().count() > MAX_CONTENT_CHARS {
         return Err(format!("备注太长（最多 {MAX_CONTENT_CHARS} 个字符）。"));
     }
     Ok(())
 }
 
+/// 文字锚的引文上限（选区原文兜底线索，超长截断）。
+pub const MAX_QUOTE_CHARS: usize = 2000;
+
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
     Ok(NoteRecord {
         id: row.get(0)?,
         paper_id: row.get(1)?,
         page: row.get(2)?,
-        pos_x: row.get(3)?,
-        pos_y: row.get(4)?,
-        color: row.get(5)?,
-        content: row.get(6)?,
-        created_at: row.get(7)?,
+        anchor_type: row.get(3)?,
+        pos_x: row.get(4)?,
+        pos_y: row.get(5)?,
+        color: row.get(6)?,
+        content: row.get(7)?,
+        text_start: row.get(8)?,
+        text_end: row.get(9)?,
+        text_quote: row.get(10)?,
+        created_at: row.get(11)?,
     })
 }
 
@@ -114,7 +137,8 @@ pub fn list(conn: &Connection, paper_id: i64) -> Result<Vec<NoteRecord>, String>
         .map_err(|e| e.to_string())
 }
 
-/// 在某一页插入一条备注；位置会被收进 0..1。
+/// 在某一页插入一条备注。位置锚的坐标会被收进 0..1；文字锚要求
+/// `text_start <= text_end` 且二者都给。颜色只对位置锚有意义（文字锚存默认色）。
 pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<NoteRecord, String> {
     if input.page < 1 {
         return Err("备注的页码不合法。".to_string());
@@ -125,13 +149,51 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
     {
         return Err("文献不存在，可能已被删除。".to_string());
     }
-    let x = clamp01(input.pos_x)?;
-    let y = clamp01(input.pos_y)?;
-    validate(&input.color, &input.content)?;
+    validate_content(&input.content)?;
+
+    let has_position = input.pos_x.is_some() || input.pos_y.is_some();
+    let has_text = input.text_start.is_some() || input.text_end.is_some();
+    if has_position == has_text {
+        return Err("备注的锚不明确：位置锚给 posX/posY，文字锚给 textStart/textEnd。".to_string());
+    }
+
+    let (anchor_type, x, y, color) = if has_text {
+        let start = input.text_start.unwrap_or(-1);
+        let end = input.text_end.unwrap_or(-1);
+        if start < 0 || end < start {
+            return Err("文字锚的选区偏移不合法。".to_string());
+        }
+        ("text", 0.0, 0.0, PALETTE[0].to_string())
+    } else {
+        let color = input.color.clone().unwrap_or_else(|| PALETTE[0].to_string());
+        if !PALETTE.contains(&color.as_str()) {
+            return Err(format!("不支持的颜色：{color}"));
+        }
+        (
+            "position",
+            clamp01(input.pos_x.unwrap_or(0.0))?,
+            clamp01(input.pos_y.unwrap_or(0.0))?,
+            color,
+        )
+    };
+
+    let quote: String = input.text_quote.chars().take(MAX_QUOTE_CHARS).collect();
     conn.execute(
-        "INSERT INTO notes(paper_id, page, pos_x, pos_y, color, content)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        rusqlite::params![paper_id, input.page, x, y, input.color, input.content],
+        "INSERT INTO notes(paper_id, page, anchor_type, pos_x, pos_y, color, content, \
+         text_start, text_end, text_quote)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        rusqlite::params![
+            paper_id,
+            input.page,
+            anchor_type,
+            x,
+            y,
+            color,
+            input.content,
+            if has_text { input.text_start } else { None },
+            if has_text { input.text_end } else { None },
+            quote,
+        ],
     )
     .map_err(|e| format!("保存备注失败：{e}"))?;
     fetch(conn, conn.last_insert_rowid())
@@ -145,10 +207,31 @@ pub fn update(
 ) -> Result<NoteRecord, String> {
     let current = fetch(conn, note_id)?;
     let content = input.content.as_deref().unwrap_or(&current.content);
-    let color = input.color.as_deref().unwrap_or(&current.color);
-    let x = clamp01(input.pos_x.unwrap_or(current.pos_x))?;
-    let y = clamp01(input.pos_y.unwrap_or(current.pos_y))?;
-    validate(color, content)?;
+    validate_content(content)?;
+    // 颜色只在位置锚上有意义；文字锚保持默认色。
+    let color = if current.anchor_type == "position" {
+        match input.color.as_deref() {
+            Some(color) => {
+                if !PALETTE.contains(&color) {
+                    return Err(format!("不支持的颜色：{color}"));
+                }
+                color.to_string()
+            }
+            None => current.color.clone(),
+        }
+    } else {
+        current.color.clone()
+    };
+    let x = if current.anchor_type == "position" {
+        clamp01(input.pos_x.unwrap_or(current.pos_x))?
+    } else {
+        current.pos_x
+    };
+    let y = if current.anchor_type == "position" {
+        clamp01(input.pos_y.unwrap_or(current.pos_y))?
+    } else {
+        current.pos_y
+    };
     conn.execute(
         "UPDATE notes SET pos_x = ?1, pos_y = ?2, color = ?3, content = ?4 WHERE id = ?5",
         rusqlite::params![x, y, color, content, note_id],
@@ -186,10 +269,26 @@ mod tests {
     fn input(page: i64, x: f64, y: f64) -> NoteInput {
         NoteInput {
             page,
-            pos_x: x,
-            pos_y: y,
-            color: PALETTE[0].to_string(),
+            pos_x: Some(x),
+            pos_y: Some(y),
+            color: Some(PALETTE[0].to_string()),
             content: "要点".to_string(),
+            text_start: None,
+            text_end: None,
+            text_quote: String::new(),
+        }
+    }
+
+    fn text_input(page: i64, start: i64, end: i64) -> NoteInput {
+        NoteInput {
+            page,
+            pos_x: None,
+            pos_y: None,
+            color: None,
+            content: "行尾角标".to_string(),
+            text_start: Some(start),
+            text_end: Some(end),
+            text_quote: "basis decomposition".to_string(),
         }
     }
 
@@ -222,13 +321,13 @@ mod tests {
     fn create_rejects_bad_color_page_and_position() {
         let (conn, _dir) = setup();
         let bad_color = NoteInput {
-            color: "#ff00ff".to_string(),
+            color: Some("#ff00ff".to_string()),
             ..input(1, 0.1, 0.1)
         };
         assert!(create(&conn, 1, &bad_color).is_err());
         assert!(create(&conn, 1, &input(0, 0.1, 0.1)).is_err());
         let nan = NoteInput {
-            pos_x: f64::NAN,
+            pos_x: Some(f64::NAN),
             ..input(1, 0.1, 0.1)
         };
         assert!(create(&conn, 1, &nan).is_err());
@@ -236,11 +335,86 @@ mod tests {
     }
 
     #[test]
+    fn text_anchors_store_range_and_quote_and_ignore_position_fields() {
+        let (conn, _dir) = setup();
+        let note = create(&conn, 1, &text_input(2, 12, 40)).expect("create text note");
+        assert_eq!(note.anchor_type, "text");
+        assert_eq!(note.text_start, Some(12));
+        assert_eq!(note.text_end, Some(40));
+        assert_eq!(note.text_quote, "basis decomposition");
+        // 文字锚不占位置：坐标归零、颜色是默认值（界面上文字备注不着色）。
+        assert_eq!((note.pos_x, note.pos_y), (0.0, 0.0));
+        assert_eq!(note.color, PALETTE[0]);
+
+        // 换颜色 / 拖坐标对文字锚无效：角标跟选区走，不跟位置走。
+        let touched = update(
+            &conn,
+            note.id,
+            &NoteUpdateInput {
+                color: Some(PALETTE[2].to_string()),
+                pos_x: Some(0.9),
+                ..Default::default()
+            },
+        )
+        .expect("update text note");
+        assert_eq!(touched.color, PALETTE[0]);
+        assert_eq!((touched.pos_x, touched.pos_y), (0.0, 0.0));
+        let rewritten = update(
+            &conn,
+            note.id,
+            &NoteUpdateInput {
+                content: Some("改内容".to_string()),
+                ..Default::default()
+            },
+        )
+        .expect("update content");
+        assert_eq!(rewritten.content, "改内容");
+        assert_eq!(rewritten.text_start, Some(12));
+    }
+
+    #[test]
+    fn anchor_must_be_exactly_one_kind() {
+        let (conn, _dir) = setup();
+        // 两种都给 / 都不给 / 偏移倒着：都拒绝。
+        let both = NoteInput {
+            text_start: Some(1),
+            text_end: Some(2),
+            ..input(1, 0.1, 0.1)
+        };
+        assert!(create(&conn, 1, &both).is_err());
+        let neither = NoteInput {
+            pos_x: None,
+            pos_y: None,
+            color: None,
+            ..input(1, 0.1, 0.1)
+        };
+        assert!(create(&conn, 1, &neither).is_err());
+        assert!(create(&conn, 1, &text_input(1, 9, 4)).is_err());
+        assert!(list(&conn, 1).expect("list").is_empty());
+    }
+
+    #[test]
+    fn quote_is_truncated_to_the_cap() {
+        let (conn, _dir) = setup();
+        let long = "字".repeat(MAX_QUOTE_CHARS + 50);
+        let note = create(
+            &conn,
+            1,
+            &NoteInput {
+                text_quote: long,
+                ..text_input(1, 0, 10)
+            },
+        )
+        .expect("create");
+        assert_eq!(note.text_quote.chars().count(), MAX_QUOTE_CHARS);
+    }
+
+    #[test]
     fn positions_are_clamped_into_the_page() {
         let (conn, _dir) = setup();
         let out_of_range = NoteInput {
-            pos_x: 1.4,
-            pos_y: -0.2,
+            pos_x: Some(1.4),
+            pos_y: Some(-0.2),
             ..input(1, 0.0, 0.0)
         };
         let note = create(&conn, 1, &out_of_range).expect("create");

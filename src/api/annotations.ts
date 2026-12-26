@@ -1,7 +1,8 @@
 /**
- * 页内原位备注（T7.1 / T7.2）：对 Tauri 命令的薄封装（便于测试 mock）。
+ * 页内原位备注（T7.1 / T7.2；三期 R4/T2 起锚分两型）：对 Tauri 命令的薄封装。
  *
- * 位置（posX / posY）是相对页面宽高的比例（0..1），由后端收进边界并校验调色板。
+ * 位置锚（position）：相对页面宽高的比例（0..1），缩放、换窗口都钉在同一处。
+ * 文字锚（text）：选区在该页文本层里的起止字符偏移 + 引文兜底（R4/T5 的行尾角标）。
  */
 
 import { invoke } from "@tauri-apps/api/core";
@@ -12,27 +13,38 @@ export interface NoteRecord {
   paperId: number;
   /** 所在页（1 起） */
   page: number;
-  /** 相对页面宽度的横向位置（框的左上角），0..1 */
+  /** 锚型：position = 位置锚，text = 文字锚 */
+  anchorType: "position" | "text";
+  /** 位置锚：相对页面宽度的横向位置（0..1）；文字锚为 0 */
   posX: number;
-  /** 相对页面高度的纵向位置（框的左上角），0..1 */
+  /** 位置锚：相对页面高度的纵向位置（0..1）；文字锚为 0 */
   posY: number;
-  /** 调色板里的十六进制颜色 */
+  /** 位置锚的调色板颜色（十六进制）；文字锚不着色，存默认色 */
   color: string;
   /** 正文；允许为空串 */
   content: string;
+  /** 文字锚：选区起始字符偏移 */
+  textStart: number | null;
+  /** 文字锚：选区结束偏移（不含） */
+  textEnd: number | null;
+  /** 文字锚：选区原文（偏移对不上时的兜底线索） */
+  textQuote: string;
   createdAt: string;
 }
 
-/** 插入一条备注时的输入 */
+/** 插入一条备注时的输入：位置锚给 posX/posY，文字锚给 textStart/textEnd（恰好一种） */
 export interface NoteInput {
   page: number;
-  posX: number;
-  posY: number;
-  color: string;
-  content: string;
+  posX?: number;
+  posY?: number;
+  color?: string;
+  content?: string;
+  textStart?: number;
+  textEnd?: number;
+  textQuote?: string;
 }
 
-/** 编辑一条备注时的输入：只改给出的字段 */
+/** 编辑一条备注时的输入：只改给出的字段（锚不编辑，要换锚就删了重建） */
 export interface NoteUpdateInput {
   content?: string;
   color?: string;

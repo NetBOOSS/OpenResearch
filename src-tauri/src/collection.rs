@@ -5,13 +5,15 @@ use std::path::Path;
 use rusqlite::Connection;
 use serde::Serialize;
 
-/// 一个目录节点（父目录 + 名称）。
+/// 一个目录节点（父目录 + 名称 + 直属文献数，计数给左栏树的行尾小字用）。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Collection {
     pub id: i64,
     pub name: String,
     pub parent_id: Option<i64>,
+    /// 直属该目录的文献数（不含子目录；三期 R4/T1 树上显示）。
+    pub paper_count: i64,
 }
 
 /// 新建目录。名称非空，父目录必须存在（None = 根级目录）。
@@ -38,6 +40,7 @@ pub fn create_collection(
         id: conn.last_insert_rowid(),
         name: name.to_string(),
         parent_id,
+        paper_count: 0,
     })
 }
 
@@ -133,7 +136,11 @@ pub fn delete_collection(conn: &Connection, id: i64, library_root: &Path) -> Res
 /// 全部目录（数量小，前端自行组树）。
 pub fn list_collections(conn: &Connection) -> Result<Vec<Collection>, String> {
     let mut stmt = conn
-        .prepare("SELECT id, name, parent_id FROM collections ORDER BY name")
+        .prepare(
+            "SELECT c.id, c.name, c.parent_id,
+                    (SELECT COUNT(*) FROM papers p WHERE p.collection_id = c.id) AS paper_count
+             FROM collections c ORDER BY c.name",
+        )
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |row| {
@@ -141,11 +148,43 @@ pub fn list_collections(conn: &Connection) -> Result<Vec<Collection>, String> {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 parent_id: row.get(2)?,
+                paper_count: row.get(3)?,
             })
         })
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
+}
+
+/// 首页建目录时给模型起的名字兜底收口（三期 R4/T2）：去引号 / 标点 / 空白，
+/// 超过 10 个字截断；收完是空的（模型跑题了 / 调用失败）就用「新建目录」。
+pub fn sanitize_collection_name(raw: &str) -> String {
+    let mut cleaned: String = raw
+        .trim()
+        .trim_matches(|c: char| {
+            matches!(
+                c,
+                '"' | '\'' | '`' | '「' | '」' | '『' | '』' | '“' | '”' | '‘' | '’' | '《' | '》'
+            )
+        })
+        .chars()
+        .filter(|c| {
+            !c.is_whitespace()
+                && !c.is_ascii_punctuation()
+                && !matches!(
+                    c,
+                    '，' | '。' | '、' | '；' | '：' | '！' | '？' | '（' | '）' | '【' | '】' | '…'
+                        | '—' | '·' | '"' | '\'' | '「' | '」' | '“' | '”'
+                )
+        })
+        .collect();
+    if cleaned.chars().count() > 10 {
+        cleaned = cleaned.chars().take(10).collect();
+    }
+    if cleaned.is_empty() {
+        cleaned = "新建目录".to_string();
+    }
+    cleaned
 }
 
 fn collection_exists(conn: &Connection, id: i64) -> Option<i64> {
@@ -302,5 +341,44 @@ mod tests {
         let (conn, root, _dir) = setup();
         assert!(delete_collection(&conn, 42, &root).is_err());
         assert!(delete_preview(&conn, 42).is_err());
+    }
+
+    /// 左栏树的行尾计数（R4/T1）：list_collections 带直属文献数，不含子目录。
+    #[test]
+    fn list_collections_counts_direct_papers_only() {
+        let (conn, _root, _dir) = setup();
+        let parent = create_collection(&conn, None, "父目录").expect("create");
+        let child = create_collection(&conn, Some(parent.id), "子目录").expect("create");
+        seed_paper(&conn, 1, Some(parent.id), "a");
+        seed_paper(&conn, 2, Some(parent.id), "b");
+        seed_paper(&conn, 3, Some(child.id), "c");
+        seed_paper(&conn, 4, None, "unassigned");
+
+        let list = list_collections(&conn).expect("list");
+        let count_of = |name: &str| {
+            list.iter()
+                .find(|c| c.name == name)
+                .unwrap_or_else(|| panic!("{name} 不在列表里"))
+                .paper_count
+        };
+        assert_eq!(count_of("父目录"), 2);
+        assert_eq!(count_of("子目录"), 1);
+    }
+
+    /// 首页建目录的起名收口（R4/T2）：模型输出再跑题也只留下一个 ≤10 字的干净名字。
+    #[test]
+    fn sanitize_collection_name_strips_noise_and_caps_length() {
+        assert_eq!(sanitize_collection_name("知识图谱补全"), "知识图谱补全");
+        assert_eq!(sanitize_collection_name("「知识图谱补全」"), "知识图谱补全");
+        assert_eq!(
+            sanitize_collection_name("  \"目录：知识图谱\" \n"),
+            "目录知识图谱"
+        );
+        assert_eq!(sanitize_collection_name("基于深度学习的关系预测方法综述"), "基于深度学习的关系预");
+        assert_eq!(sanitize_collection_name("R-GCN 相关论文"), "RGCN相关论文");
+        assert_eq!(sanitize_collection_name("好的，目录名是：图神经网络"), "好的目录名是图神经网");
+        // 空的 / 只剩标点的：兜底名。
+        assert_eq!(sanitize_collection_name(""), "新建目录");
+        assert_eq!(sanitize_collection_name("「」…—"), "新建目录");
     }
 }

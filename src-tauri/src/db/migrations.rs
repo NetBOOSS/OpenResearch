@@ -17,6 +17,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (10, include_str!("migrations/0010_bridge_audit.sql")),
     (11, include_str!("migrations/0011_message_backend.sql")),
     (12, include_str!("migrations/0012_provider_presets.sql")),
+    (13, include_str!("migrations/0013_r4_scope_anchors.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -656,5 +657,140 @@ mod tests {
             crate::provider::list_providers(&conn).expect("list").len(),
             8
         );
+    }
+
+    /// R4/T2 的验收口径：带着数据的 0012 库升级到 0013。旧备注（只有 page + 比例坐标）
+    /// 回填成位置锚；会话按 kind 回填作用域（paper→document、workspace→software）；
+    /// 底色表的 CHECK 拦住四色之外的值；run_migrations 再跑一遍不多不少。
+    #[test]
+    fn upgrading_a_v12_database_backfills_anchors_and_session_scope() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v12 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 12)
+            .expect("0012 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v12) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, 't', 'papers/a.pdf', 'h', 1);
+             INSERT INTO notes(paper_id, page, pos_x, pos_y, color, content)
+             VALUES (1, 2, 0.3, 0.4, '#ffd54a', '旧的位置备注');
+             INSERT INTO chat_sessions(id, paper_id, kind, title) VALUES
+                 (1, 1, 'paper', '文献会话'),
+                 (2, NULL, 'workspace', '工作台会话');",
+        )
+        .expect("seed v12 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 旧备注 → 位置锚；坐标与内容原样；文字锚字段为空。
+        let note: (String, f64, f64, Option<i64>, String) = conn
+            .query_row(
+                "SELECT anchor_type, pos_x, pos_y, text_start, text_quote FROM notes WHERE id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .expect("note");
+        assert_eq!(
+            note,
+            ("position".to_string(), 0.3, 0.4, None, String::new())
+        );
+
+        // 会话作用域回填：paper → document（沿用 paper_id），workspace → software。
+        let scopes: Vec<(i64, String, Option<i64>)> = conn
+            .prepare("SELECT id, scope, collection_id FROM chat_sessions ORDER BY id")
+            .expect("prepare")
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(
+            scopes,
+            vec![(1, "document".to_string(), None), (2, "software".to_string(), None)]
+        );
+
+        // 底色表：四色之一能存，乱写的颜色与作用域都被 CHECK 拦下。
+        conn.execute(
+            "INSERT INTO highlights(paper_id, page, color, text_start, text_end, text_quote)
+             VALUES (1, 2, 'green', 4, 20, 'basis')",
+            [],
+        )
+        .expect("insert highlight");
+        assert!(
+            conn.execute(
+                "INSERT INTO highlights(paper_id, page, color, text_start, text_end)
+                 VALUES (1, 2, 'magenta', 0, 5)",
+                [],
+            )
+            .is_err(),
+            "四色之外要被拒"
+        );
+        assert!(
+            conn.execute(
+                "INSERT INTO chat_sessions(paper_id, kind, title, scope)
+                 VALUES (NULL, 'workspace', 'x', 'galaxy')",
+                [],
+            )
+            .is_err(),
+            "未知作用域要被拒"
+        );
+        assert!(
+            conn.execute(
+                "INSERT INTO notes(paper_id, page, anchor_type, content)
+                 VALUES (1, 1, 'marginalia', 'x')",
+                [],
+            )
+            .is_err(),
+            "未知锚型要被拒"
+        );
+
+        // 幂等：版本表只记一次 13，再跑一遍什么都不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+        let scopes_after: Vec<String> = conn
+            .prepare("SELECT scope FROM chat_sessions ORDER BY id")
+            .expect("prepare")
+            .query_map([], |r| r.get(0))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(scopes_after, vec!["document".to_string(), "software".to_string()]);
+
+        // 目录级会话可以落库（collection_id 外键有效）。
+        conn.execute_batch(
+            "INSERT INTO collections(id, name) VALUES (9, '知识图谱');
+             INSERT INTO chat_sessions(paper_id, kind, title, scope, collection_id)
+             VALUES (NULL, 'workspace', '目录会话', 'directory', 9);",
+        )
+        .expect("directory session");
+        let bound: Option<i64> = conn
+            .query_row(
+                "SELECT collection_id FROM chat_sessions WHERE scope = 'directory'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("bound");
+        assert_eq!(bound, Some(9));
     }
 }
