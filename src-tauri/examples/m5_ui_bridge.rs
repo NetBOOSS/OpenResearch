@@ -641,6 +641,14 @@ fn sync_command(
             .unwrap_or(Value::Null))
         }
         "debug_bridge_audit" => json_of(paper_reader_lib::bridge::list_audit(conn, num("limit"))),
+        // 拿着数据库锁睡一会儿（验收用：模拟「别的命令正占着库」，实测工具桥这头的
+        // 15 秒上限——外部进程用 BEGIN EXCLUSIVE 占库时，SQLite 自己会先报 locked，走不到
+        // 那个上限）。只在这个联调桥里有。
+        "debug_hold_db_lock" => {
+            let ms = num("ms").clamp(0, 120_000) as u64;
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            Ok(json!(ms))
+        }
         // 模拟应用退出（和 lib.rs 的 RunEvent::Exit 做的一样）：停工具桥——删掉运行时文件
         // 与 socket 文件——收掉 sidecar 常驻进程，然后退出。只在这个联调桥里有。
         "debug_shutdown" => {
