@@ -374,8 +374,10 @@ mod tests {
             [],
         )
         .expect("cache 3");
-        assert!(papers_missing_page_texts(&conn, None)
-            .expect("none")
-            .is_empty());
+        assert!(
+            papers_missing_page_texts(&conn, None)
+                .expect("none")
+                .is_empty()
+        );
     }
 }

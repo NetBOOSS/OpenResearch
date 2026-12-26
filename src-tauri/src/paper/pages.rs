@@ -169,10 +169,9 @@ pub fn backfill_page_texts(
         )
         .map_err(|e| format!("查询待补齐文献失败：{e}"))?;
     let pending: Vec<(i64, String, String, Option<i64>)> = stmt
-        .query_map(
-            rusqlite::params![limit.unwrap_or(-1)],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
+        .query_map(rusqlite::params![limit.unwrap_or(-1)], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
         .map_err(|e| format!("查询待补齐文献失败：{e}"))?
         .map(|r| r.map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
@@ -226,7 +225,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let library_root = dir.path().join("library");
         let conn = Connection::open(dir.path().join("t.db")).expect("open");
-        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
         (conn, library_root, dir)
     }
@@ -235,13 +235,22 @@ mod tests {
         conn.execute(
             "INSERT INTO papers(id, title, file_path, file_hash, file_size, total_pages)
              VALUES (?1, ?2, ?3, ?4, 1, ?5)",
-            rusqlite::params![id, format!("论文{id}"), format!("papers/p{id}.pdf"), format!("h{id}"), total_pages],
+            rusqlite::params![
+                id,
+                format!("论文{id}"),
+                format!("papers/p{id}.pdf"),
+                format!("h{id}"),
+                total_pages
+            ],
         )
         .expect("seed");
     }
 
     fn page(no: i64, text: &str) -> PageTextInput {
-        PageTextInput { page_no: no, text: text.into() }
+        PageTextInput {
+            page_no: no,
+            text: text.into(),
+        }
     }
 
     fn count_rows(conn: &Connection, paper_id: i64) -> i64 {
@@ -258,26 +267,57 @@ mod tests {
         let (conn, _root, _dir) = setup();
         seed_paper(&conn, 1, None);
 
-        let outcome = save_page_texts(&conn, 1, &[page(1, "第一页"), page(2, "第二页"), page(3, "")])
-            .expect("save");
-        assert_eq!(outcome, SaveOutcome { written: 3, skipped: 0 });
+        let outcome = save_page_texts(
+            &conn,
+            1,
+            &[page(1, "第一页"), page(2, "第二页"), page(3, "")],
+        )
+        .expect("save");
+        assert_eq!(
+            outcome,
+            SaveOutcome {
+                written: 3,
+                skipped: 0
+            }
+        );
         assert_eq!(count_rows(&conn, 1), 3);
 
         // 内容没变：全部跳过，库里的文本原样。
         let outcome =
             save_page_texts(&conn, 1, &[page(1, "第一页"), page(2, "第二页")]).expect("save");
-        assert_eq!(outcome, SaveOutcome { written: 0, skipped: 2 });
+        assert_eq!(
+            outcome,
+            SaveOutcome {
+                written: 0,
+                skipped: 2
+            }
+        );
 
         // 内容变了：只重写变化的那页。
         let outcome = save_page_texts(&conn, 1, &[page(2, "第二页（改）")]).expect("save");
-        assert_eq!(outcome, SaveOutcome { written: 1, skipped: 0 });
+        assert_eq!(
+            outcome,
+            SaveOutcome {
+                written: 1,
+                skipped: 0
+            }
+        );
         let texts = page_texts_in_range(&conn, 1, 1, 3).expect("range");
         assert_eq!(
             texts,
             vec![
-                PageTextRecord { page_no: 1, text: "第一页".into() },
-                PageTextRecord { page_no: 2, text: "第二页（改）".into() },
-                PageTextRecord { page_no: 3, text: String::new() },
+                PageTextRecord {
+                    page_no: 1,
+                    text: "第一页".into()
+                },
+                PageTextRecord {
+                    page_no: 2,
+                    text: "第二页（改）".into()
+                },
+                PageTextRecord {
+                    page_no: 3,
+                    text: String::new()
+                },
             ]
         );
     }
@@ -286,21 +326,39 @@ mod tests {
     fn range_query_is_inclusive_ordered_and_sparse_aware() {
         let (conn, _root, _dir) = setup();
         seed_paper(&conn, 1, None);
-        save_page_texts(&conn, 1, &[page(1, "a"), page(2, "b"), page(4, "d"), page(7, "g")])
-            .expect("save");
+        save_page_texts(
+            &conn,
+            1,
+            &[page(1, "a"), page(2, "b"), page(4, "d"), page(7, "g")],
+        )
+        .expect("save");
 
         assert_eq!(
             page_texts_in_range(&conn, 1, 2, 4).expect("range"),
             vec![
-                PageTextRecord { page_no: 2, text: "b".into() },
-                PageTextRecord { page_no: 4, text: "d".into() },
+                PageTextRecord {
+                    page_no: 2,
+                    text: "b".into()
+                },
+                PageTextRecord {
+                    page_no: 4,
+                    text: "d".into()
+                },
             ]
         );
         // 起点大于终点：空结果，不报错。
-        assert!(page_texts_in_range(&conn, 1, 5, 2).expect("range").is_empty());
+        assert!(
+            page_texts_in_range(&conn, 1, 5, 2)
+                .expect("range")
+                .is_empty()
+        );
         // 别的文献的页不会串进来。
         seed_paper(&conn, 2, None);
-        assert!(page_texts_in_range(&conn, 2, 1, 99).expect("range").is_empty());
+        assert!(
+            page_texts_in_range(&conn, 2, 1, 99)
+                .expect("range")
+                .is_empty()
+        );
     }
 
     #[test]
@@ -308,7 +366,8 @@ mod tests {
         let (conn, _root, _dir) = setup();
         seed_paper(&conn, 1, None);
         save_page_texts(&conn, 1, &[page(1, "a")]).expect("save");
-        conn.execute("DELETE FROM papers WHERE id = 1", []).expect("delete");
+        conn.execute("DELETE FROM papers WHERE id = 1", [])
+            .expect("delete");
         assert_eq!(count_rows(&conn, 1), 0, "缓存应随文献级联删除");
 
         let err = save_page_texts(&conn, 42, &[page(1, "a")]).expect_err("不存在的文献");
@@ -398,7 +457,11 @@ mod tests {
         let report = backfill_page_texts(&conn, &root, Some(2)).expect("backfill");
         assert_eq!(report.attempted, 2, "limit=2 只处理两篇");
         assert_eq!(report.failed.len(), 2);
-        assert!(report.failed[0].reason.contains("不存在"), "{:?}", report.failed);
+        assert!(
+            report.failed[0].reason.contains("不存在"),
+            "{:?}",
+            report.failed
+        );
 
         // 失败不占坑（没落任何行），下一轮全量跑时三篇都还会被尝试。
         let report = backfill_page_texts(&conn, &root, None).expect("backfill");

@@ -427,8 +427,11 @@ mod tests {
     fn import_with_target_collection_lands_in_it() {
         let dir = tempfile::tempdir().expect("tempdir");
         let (conn, root, src_dir) = setup_at(dir.path());
-        conn.execute("INSERT INTO collections(id, name) VALUES (4, '知识图谱')", [])
-            .expect("seed collection");
+        conn.execute(
+            "INSERT INTO collections(id, name) VALUES (4, '知识图谱')",
+            [],
+        )
+        .expect("seed collection");
         let src = make_pdf(&src_dir, "rotate.pdf", b"unique-content-target");
 
         let outcome = import_pdf(&conn, &root, &src, Some(4));
@@ -443,8 +446,11 @@ mod tests {
     fn import_without_target_stays_unassigned() {
         let dir = tempfile::tempdir().expect("tempdir");
         let (conn, root, src_dir) = setup_at(dir.path());
-        conn.execute("INSERT INTO collections(id, name) VALUES (4, '知识图谱')", [])
-            .expect("seed collection");
+        conn.execute(
+            "INSERT INTO collections(id, name) VALUES (4, '知识图谱')",
+            [],
+        )
+        .expect("seed collection");
         let src = make_pdf(&src_dir, "anywhere.pdf", b"unique-content-nocollection");
 
         let outcome = import_pdf(&conn, &root, &src, None);

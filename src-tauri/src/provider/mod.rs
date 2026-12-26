@@ -138,7 +138,7 @@ pub fn save_provider(
         Some(_) => {
             return Err(format!(
                 "上下文窗口要填 {MIN_CONTEXT_WINDOW} 以上的整数（token 数），留空用缺省"
-            ))
+            ));
         }
     };
     let max_output_tokens = match input.max_output_tokens {
@@ -660,10 +660,19 @@ mod tests {
             r#"{"name":"旧调用方","providerType":"custom","baseUrl":"https://x.com","apiKey":null,"model":"m"}"#,
         )
         .expect("旧调用方的入参应当能解析");
-        assert_eq!((legacy.context_window, legacy.max_output_tokens), (None, None));
+        assert_eq!(
+            (legacy.context_window, legacy.max_output_tokens),
+            (None, None)
+        );
         let plain = save_provider(&conn, None, &legacy).expect("save");
-        assert_eq!((plain.context_window, plain.max_output_tokens), (None, None));
-        assert_eq!((plain.name.as_str(), plain.model.as_str()), ("旧调用方", "m"));
+        assert_eq!(
+            (plain.context_window, plain.max_output_tokens),
+            (None, None)
+        );
+        assert_eq!(
+            (plain.name.as_str(), plain.model.as_str()),
+            ("旧调用方", "m")
+        );
 
         // 给了：原样存取；前端拿到的是同样两个值。
         let mut form = input("带限", Some("k"));
@@ -682,23 +691,35 @@ mod tests {
 
         // 改：表单里清掉 = 回到缺省。
         let cleared = save_provider(&conn, Some(saved.id), &input("带限", None)).expect("update");
-        assert_eq!((cleared.context_window, cleared.max_output_tokens), (None, None));
+        assert_eq!(
+            (cleared.context_window, cleared.max_output_tokens),
+            (None, None)
+        );
 
         // 校验：上下文窗口低于下限、最大输出不是正整数，都拒绝、都不落库。
-        for (window, output) in
-            [(Some(1023), None), (Some(-1), None), (None, Some(0)), (None, Some(-8))]
-        {
+        for (window, output) in [
+            (Some(1023), None),
+            (Some(-1), None),
+            (None, Some(0)),
+            (None, Some(-8)),
+        ] {
             let mut bad = input("坏值", Some("k"));
             bad.context_window = window;
             bad.max_output_tokens = output;
-            assert!(save_provider(&conn, None, &bad).is_err(), "{window:?} / {output:?}");
+            assert!(
+                save_provider(&conn, None, &bad).is_err(),
+                "{window:?} / {output:?}"
+            );
         }
         // 下限本身、1 都收。
         let mut edge = input("边界", Some("k"));
         edge.context_window = Some(MIN_CONTEXT_WINDOW);
         edge.max_output_tokens = Some(1);
         let saved = save_provider(&conn, None, &edge).expect("save");
-        assert_eq!((saved.context_window, saved.max_output_tokens), (Some(1024), Some(1)));
+        assert_eq!(
+            (saved.context_window, saved.max_output_tokens),
+            (Some(1024), Some(1))
+        );
         assert_eq!(list_providers(&conn).expect("list").len(), 3);
     }
 }

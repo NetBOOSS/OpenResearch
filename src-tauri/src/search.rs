@@ -80,10 +80,7 @@ pub fn fts_bigram_text(text: &str) -> String {
     let mut run: Vec<char> = Vec::new();
     for ch in text.chars() {
         if is_cjk(ch) {
-            if run.is_empty()
-                && !out.is_empty()
-                && !out.ends_with(|c: char| c.is_whitespace())
-            {
+            if run.is_empty() && !out.is_empty() && !out.ends_with(|c: char| c.is_whitespace()) {
                 out.push(' ');
             }
             run.push(ch);
@@ -167,9 +164,7 @@ fn make_snippet(raw: &str, terms: &[String]) -> String {
             continue;
         }
         for start in 0..=(chars.len() - needle.len()) {
-            if (0..needle.len())
-                .all(|k| chars[start + k].eq_ignore_ascii_case(&needle[k]))
-            {
+            if (0..needle.len()).all(|k| chars[start + k].eq_ignore_ascii_case(&needle[k])) {
                 span = Some((start, start + needle.len()));
                 break 'outer;
             }
@@ -178,7 +173,11 @@ fn make_snippet(raw: &str, terms: &[String]) -> String {
     let Some((hit_start, hit_end)) = span else {
         let end = chars.len().min(SNIPPET_RADIUS * 2);
         let head: String = chars[..end].iter().collect();
-        return if end < chars.len() { format!("{head}…") } else { head };
+        return if end < chars.len() {
+            format!("{head}…")
+        } else {
+            head
+        };
     };
     let start = hit_start.saturating_sub(SNIPPET_RADIUS);
     let end = (hit_end + SNIPPET_RADIUS).min(chars.len());
@@ -240,7 +239,10 @@ pub fn search(conn: &Connection, query: &str, limit: i64) -> Result<Vec<SearchHi
                 })
             })
             .map_err(|e| e.to_string())?;
-        hits.extend(rows.map(|r| r.map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?);
+        hits.extend(
+            rows.map(|r| r.map_err(|e| e.to_string()))
+                .collect::<Result<Vec<_>, _>>()?,
+        );
         if hits.len() >= limit {
             hits.truncate(limit);
             return Ok(hits);
@@ -269,7 +271,10 @@ pub fn search(conn: &Connection, query: &str, limit: i64) -> Result<Vec<SearchHi
                 })
             })
             .map_err(|e| e.to_string())?;
-        hits.extend(rows.map(|r| r.map_err(|e| e.to_string())).collect::<Result<Vec<_>, _>>()?);
+        hits.extend(
+            rows.map(|r| r.map_err(|e| e.to_string()))
+                .collect::<Result<Vec<_>, _>>()?,
+        );
     }
 
     hits.truncate(limit);
@@ -283,7 +288,8 @@ mod tests {
     fn migrated() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
         let conn = Connection::open(dir.path().join("t.db")).expect("open");
-        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
         (conn, dir)
     }
@@ -311,7 +317,10 @@ mod tests {
     fn bigram_splits_cjk_runs_and_keeps_other_text() {
         assert_eq!(fts_bigram_text("深度学习"), "深度 度学 学习 ");
         assert_eq!(fts_bigram_text("图"), "图 ");
-        assert_eq!(fts_bigram_text("Attention is all you need"), "Attention is all you need");
+        assert_eq!(
+            fts_bigram_text("Attention is all you need"),
+            "Attention is all you need"
+        );
         // 中英混排：中文段切 bigram，英文原样，段间保留原有分隔。
         assert_eq!(
             fts_bigram_text("基于Transformer的检索"),
@@ -342,11 +351,7 @@ mod tests {
         let snippet = make_snippet(&raw, &["深度学习".to_string()]);
         assert_eq!(
             snippet,
-            format!(
-                "…{}「深度学习」{}…",
-                "前文".repeat(8),
-                "后文".repeat(8)
-            ),
+            format!("…{}「深度学习」{}…", "前文".repeat(8), "后文".repeat(8)),
             "片段与原文一字不差（半径 {SNIPPET_RADIUS} 个字符）"
         );
 
@@ -393,13 +398,25 @@ mod tests {
         // 中文查询（原文是更长段落的一部分，正是实际使用形态）：
         for query in ["深度学习", "文本检索", "方法研究"] {
             let bigram_query = fts_bigram_text(query);
-            assert_eq!(hits("raw_fts", query), 0, "raw 路线不该命中「{query}」——若是，实验前提变了");
-            assert_eq!(hits("bigram_fts", bigram_query.trim()), 1, "bigram 路线应命中「{query}」");
+            assert_eq!(
+                hits("raw_fts", query),
+                0,
+                "raw 路线不该命中「{query}」——若是，实验前提变了"
+            );
+            assert_eq!(
+                hits("bigram_fts", bigram_query.trim()),
+                1,
+                "bigram 路线应命中「{query}」"
+            );
         }
         // 英文两路线等价：
         for table in ["raw_fts", "bigram_fts"] {
             assert_eq!(hits(table, "Attention"), 1);
-            assert_eq!(hits(table, "attention"), 1, "unicode61 大小写不敏感，两路线一致");
+            assert_eq!(
+                hits(table, "attention"),
+                1,
+                "unicode61 大小写不敏感，两路线一致"
+            );
         }
     }
 
@@ -414,11 +431,18 @@ mod tests {
         let hits = search(&conn, "attention", 10).expect("search");
         assert_eq!(hits.len(), 1, "{hits:?}");
         assert_eq!((hits[0].paper_id, hits[0].field.as_str()), (2, "title"));
-        assert!(hits[0].snippet.contains("「Attention」"), "{}", hits[0].snippet);
+        assert!(
+            hits[0].snippet.contains("「Attention」"),
+            "{}",
+            hits[0].snippet
+        );
 
         // 中文关键词：命中标题（备注里没有这个词，不该命中）。
         let hits = search(&conn, "文本检索", 10).expect("search");
-        let fields: Vec<(&i64, &str)> = hits.iter().map(|h| (&h.paper_id, h.field.as_str())).collect();
+        let fields: Vec<(&i64, &str)> = hits
+            .iter()
+            .map(|h| (&h.paper_id, h.field.as_str()))
+            .collect();
         assert_eq!(fields, [(&1, "title")], "{hits:?}");
         assert!(
             hits[0].snippet.contains("「文本检索」"),
@@ -430,7 +454,11 @@ mod tests {
         let hits = search(&conn, "中文备注", 10).expect("search");
         assert_eq!(hits.len(), 1, "{hits:?}");
         assert_eq!(hits[0].field, "remarks");
-        assert!(hits[0].snippet.contains("「中文备注」"), "{}", hits[0].snippet);
+        assert!(
+            hits[0].snippet.contains("「中文备注」"),
+            "{}",
+            hits[0].snippet
+        );
 
         // 多关键词 AND。
         let hits = search(&conn, "深度学习 检索", 10).expect("search");
@@ -455,21 +483,33 @@ mod tests {
 
         let hits = search(&conn, "实验设计", 10).expect("search");
         assert_eq!(hits.len(), 1, "{hits:?}");
-        assert_eq!((hits[0].paper_id, hits[0].field.as_str(), hits[0].page), (1, "note", Some(3)));
+        assert_eq!(
+            (hits[0].paper_id, hits[0].field.as_str(), hits[0].page),
+            (1, "note", Some(3))
+        );
         assert_eq!(hits[0].title, "任意标题");
-        assert!(hits[0].snippet.contains("「实验设计」"), "{}", hits[0].snippet);
+        assert!(
+            hits[0].snippet.contains("「实验设计」"),
+            "{}",
+            hits[0].snippet
+        );
 
         // 改备注内容 → 触发器同步：新词能查到，旧词查不到。
-        conn.execute("UPDATE notes SET content = '改为记录复现细节' WHERE id = ?1", [id])
-            .expect("update");
+        conn.execute(
+            "UPDATE notes SET content = '改为记录复现细节' WHERE id = ?1",
+            [id],
+        )
+        .expect("update");
         assert_eq!(search(&conn, "复现细节", 10).expect("search").len(), 1);
         assert!(search(&conn, "实验设计", 10).expect("search").is_empty());
 
         // 删备注 / 删文献 → 索引跟着清。
-        conn.execute("DELETE FROM notes WHERE id = ?1", [id]).expect("delete note");
+        conn.execute("DELETE FROM notes WHERE id = ?1", [id])
+            .expect("delete note");
         assert!(search(&conn, "复现细节", 10).expect("search").is_empty());
         note("再记一条机器学习笔记");
-        conn.execute("DELETE FROM papers WHERE id = 1", []).expect("delete paper");
+        conn.execute("DELETE FROM papers WHERE id = 1", [])
+            .expect("delete paper");
         assert!(search(&conn, "机器学习", 10).expect("search").is_empty());
     }
 
@@ -501,8 +541,8 @@ mod tests {
     #[test]
     fn a_real_papers_title_and_abstract_hit() {
         let (conn, _dir) = migrated();
-        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/1706.03762.pdf");
+        let fixture =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1706.03762.pdf");
         let meta = crate::paper::metadata::extract_metadata(&fixture);
         assert_eq!(meta.title, "Attention Is All You Need");
         // 真实摘要首句（arXiv 1706.03762 摘要开头，逐字）。

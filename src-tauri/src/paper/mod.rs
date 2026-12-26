@@ -5,7 +5,7 @@ pub mod hash;
 pub mod import;
 pub mod list;
 pub mod metadata;
+pub mod r#move;
 pub mod pages;
 pub mod progress;
-pub mod r#move;
 pub mod read;

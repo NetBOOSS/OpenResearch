@@ -6,6 +6,7 @@
  * 描述写给模型看：说清楚「什么时候调、返回什么」。参数名与主应用侧 `bridge/tools.rs`
  * 的读取保持一致（两边都同时认 snake_case 与 camelCase，模型写哪种都行）。
  */
+import { formatAcademic, searchAcademic } from "./academic.mjs";
 import { callBridge } from "./bridge-client.mjs";
 
 /** 白名单的一半：外部 Agent（mcp-serve）与「只读」语义都认这 8 个。 */
@@ -20,9 +21,10 @@ export const READ_ONLY_TOOLS = [
   "get_session_context",
 ];
 
-/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写（E2/E3/E5）。 */
+/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写 + 学术检索（E2/E3/E4/E5）。 */
 export const AGENT_TOOLS = [
   ...READ_ONLY_TOOLS,
+  "search_academic",
   "open_paper",
   "ask_user",
   "append_note",
@@ -130,6 +132,29 @@ const definitions = [
     parameters: { type: "object", properties: {} },
   },
   {
+    name: "search_academic",
+    label: "检索学术源",
+    description:
+      "在公开学术库里检索论文：arxiv（预印本，有 PDF）/ semanticscholar（带引用数）/" +
+      "openalex（覆盖广，带引用数）。研究现状扫描用它，一次查一个源，三个源都查一遍再综合。" +
+      "结果带标题、作者、年份、摘要、链接、引用数（标了数据来源与抓取时间）与开放获取的 " +
+      "pdf_url（入库时原样带给 import_papers）。要入库的清单请从结果里挑，不要自己编条目。" +
+      "关键词中英文可能命中的文献不同，必要时各查一次。",
+    parameters: {
+      type: "object",
+      properties: {
+        source: {
+          type: "string",
+          enum: ["arxiv", "semanticscholar", "openalex"],
+          description: "查哪个源",
+        },
+        query: { type: "string", description: "关键词" },
+        limit: { type: "integer", description: "最多取几条（默认 8，至多 10）" },
+      },
+      required: ["source", "query"],
+    },
+  },
+  {
     name: "open_paper",
     label: "跳到文献",
     description:
@@ -225,6 +250,14 @@ export function bridgeTools(runtimePath, caller) {
   const make = (definition) => ({
     ...definition,
     async execute(_toolCallId, params) {
+      // 学术检索（E4）是本地工具：sidecar 直连公开 API，不走工具桥。
+      if (definition.name === "search_academic") {
+        const result = await searchAcademic(params?.source, params?.query, params?.limit ?? 8);
+        return {
+          content: [{ type: "text", text: formatAcademic(result) }],
+          details: { source: result.source, count: result.items.length },
+        };
+      }
       const response = await callBridge(runtimePath, caller, definition.name, params ?? {});
       if (!response || response.ok !== true) {
         throw new Error(response?.error ?? `工具 ${definition.name} 调用失败`);
