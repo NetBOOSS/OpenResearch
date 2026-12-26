@@ -65,6 +65,12 @@ const TOOL_LABELS: Record<string, string> = {
   read_translation: "读取译文",
   get_reading_status: "查看阅读状态",
   get_session_context: "查看当前上下文",
+  // 二期 E 新增的五个：卡片标题同样用直白的说法，不露英文工具名（点开后「工具」一栏仍是原名）。
+  search_academic: "检索学术源",
+  open_paper: "跳到文献",
+  ask_user: "问读者",
+  append_note: "存成笔记",
+  import_papers: "入库文献",
 };
 
 /** 卡片的一句话标题：动作名 + 结果首行（例如「检索文献库 · 检索「注意力」命中 3 条」）。 */

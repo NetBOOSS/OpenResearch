@@ -38,7 +38,7 @@ export interface PageCacheState {
   /** 本次启动循环以来补齐的篇数。 */
   filled: number;
   failed: number;
-  /** 最近一次挑活时还剩多少篇（0 = 没有待补的了）。 */
+  /** 还有多少篇没处理（0 = 这一轮能试的都试过了）。补不了的记进 failed，不再算在这里。 */
   remaining: number;
   /** 正在抽的那篇的标题（空串 = 没在抽）。 */
   currentTitle: string;
@@ -75,8 +75,14 @@ export function resumePageTextBackfill(): void {
 export async function refreshPageCacheStatus(): Promise<void> {
   try {
     const pending = await papersMissingPageTexts();
+    // 跑过一轮之后（补完了 / 暂停 / 不可用）不再改写「剩余」：补不了的文献没有缓存行，
+    // 会一直留在这份待补列表里，照它写就成了「补完了」却还「剩余 1 篇」。之后新导入的
+    // 文献等下一次启动（或点「立即补齐」）再补。
+    if (pageCache.status !== "idle") {
+      return;
+    }
     pageCache.remaining = pending.length;
-    if (pageCache.status === "idle" && pending.length === 0) {
+    if (pending.length === 0) {
       pageCache.status = "done";
     }
   } catch {
@@ -107,7 +113,11 @@ export async function runPageTextBackfill(): Promise<void> {
   pageCache.failed = 0;
   try {
     while (!pageCache.pausedFlag) {
-      const batch = (await papersMissingPageTexts(BATCH)).filter((paper) => !givenUp.has(paper.id));
+      // 多挑 givenUp.size 篇：补不了的没有缓存行，会一直占着待补列表前面的位置，只挑
+      // BATCH 篇的话它们凑满一批时后面的就永远挑不到。
+      const batch = (await papersMissingPageTexts(BATCH + givenUp.size)).filter(
+        (paper) => !givenUp.has(paper.id),
+      );
       pageCache.remaining = batch.length;
       if (batch.length === 0) {
         pageCache.status = "done";
@@ -135,6 +145,7 @@ export async function runPageTextBackfill(): Promise<void> {
         } catch (cause) {
           givenUp.add(paper.id);
           pageCache.failed += 1;
+          pageCache.remaining = Math.max(0, pageCache.remaining - 1);
           pageCache.error = `「${pageCache.currentTitle}」补齐失败：${describe(cause)}`;
         }
         await sleep(PAPER_GAP_MS);

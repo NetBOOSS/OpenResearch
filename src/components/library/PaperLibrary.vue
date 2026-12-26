@@ -423,7 +423,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           type="search"
           class="search-input"
           data-testid="search-input"
-          placeholder="检索：标题 / 作者 / 年份"
+          placeholder="检索：标题 / 作者 / 期刊 / 备注 / 笔记"
         />
         <span v-if="isSearching" class="search-count" data-testid="search-count">
           {{ filteredPapers.length }} / {{ papers.length }} 篇

@@ -274,7 +274,7 @@ describe("PdfReader T4.1", () => {
 
   it("带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页", async () => {
     // 连续模式靠滚动到那一页：要等各页画出来再滚。早一帧会找不到滚动目标，「落定」时
-    // 页码会被算回视口中线那一页（真窗口里是第 1 页）。
+    // 页码会被算回视口中线那一页（浏览器 + 联调桥里是第 1 页）。
     const { wrapper, scrolledTo } = await trackScrolling(async () => {
       const wrapper = mount(PdfReader, {
         props: { paper: paper({ currentPage: 2 }), jump: { page: 3, nonce: 1 } },

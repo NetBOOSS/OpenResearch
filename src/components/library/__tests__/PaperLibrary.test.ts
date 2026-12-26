@@ -300,6 +300,14 @@ describe("PaperLibrary T3.4：检索框", () => {
     return wrapper;
   }
 
+  it("占位文字如实写着检索覆盖的字段（二期 E0：不再只写标题 / 作者 / 年份）", async () => {
+    const wrapper = await mounted();
+    // 二期 E0 换成 fts_search 之后还写着「标题 / 作者 / 年份」，读者不知道笔记也搜得到。
+    expect(wrapper.find('[data-testid="search-input"]').attributes("placeholder")).toBe(
+      "检索：标题 / 作者 / 期刊 / 备注 / 笔记",
+    );
+  });
+
   it("按标题关键词即时过滤（大小写不敏感）并显示匹配数", async () => {
     const wrapper = await mounted();
     await wrapper.find('[data-testid="search-input"]').setValue("ATTENTION");

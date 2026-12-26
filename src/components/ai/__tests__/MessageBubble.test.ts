@@ -65,6 +65,34 @@ describe("MessageBubble：工具调用卡片（二期 D5）", () => {
     expect(wrapper.find(".tool-call-detail").exists()).toBe(false);
   });
 
+  it("二期 E 新增的五个工具：卡片标题也用直白的说法，不露英文工具名", async () => {
+    const newTools: [string, string][] = [
+      ["search_academic", "检索学术源"],
+      ["open_paper", "跳到文献"],
+      ["ask_user", "问读者"],
+      ["append_note", "存成笔记"],
+      ["import_papers", "入库文献"],
+    ];
+    const wrapper = mount(MessageBubble, {
+      props: {
+        message: assistantWithTools(
+          newTools.map(([name]) => card({ name, summary: `${name} 的参数`, brief: "" })),
+        ),
+      },
+    });
+    for (const index of newTools.keys()) {
+      await wrapper.find(`[data-testid="tool-call-${index}"]`).trigger("click");
+    }
+    const cards = wrapper.findAll(".tool-call");
+    for (const [index, [name, label]] of newTools.entries()) {
+      const title = wrapper.find(`[data-testid="tool-call-${index}"]`).text();
+      expect(title).toContain(label);
+      expect(title).not.toContain(name);
+      // 点开后「工具」一栏还是原名，排查问题时对得上审计记录。
+      expect(cards[index].find(".tool-call-row").text()).toContain(name);
+    }
+  });
+
   it("老记录没有结果摘要：点开只有工具、参数和结果状态", async () => {
     const wrapper = mount(MessageBubble, {
       props: { message: assistantWithTools([card()]) },

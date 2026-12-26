@@ -22,7 +22,12 @@ vi.mock("../pdfjs", () => ({
   loadPdf: mocks.loadPdf,
 }));
 
-import { pageCache, pausePageTextBackfill, runPageTextBackfill } from "../backfill";
+import {
+  pageCache,
+  pausePageTextBackfill,
+  refreshPageCacheStatus,
+  runPageTextBackfill,
+} from "../backfill";
 import type { PaperRecord } from "../../api/library";
 
 function paper(id: number, title: string): PaperRecord {
@@ -168,6 +173,88 @@ describe("页文本缓存的隐藏补齐（E0）", () => {
     expect(pageCache.status).toBe("done");
     expect(pageCache.error).toContain("坏的一篇");
     vi.useRealTimers();
+  });
+
+  it("失败的那一篇不算在「剩余」里：暂停时设置里不会多报一篇", async () => {
+    vi.useFakeTimers();
+    // 一篇读不了、一篇抽到第 2 页时读者点了暂停：这时还剩的只有「正在抽的这一篇」。
+    mocks.papersMissingPageTexts.mockResolvedValue([paper(1, "坏的一篇"), paper(2, "好的一篇")]);
+    mocks.readPaper
+      .mockRejectedValueOnce(new Error("读不了"))
+      .mockResolvedValue(new ArrayBuffer(8));
+    armedLoad(
+      fakeDoc([["first"], ["second"]], (pageNumber) => {
+        if (pageNumber === 2) {
+          pausePageTextBackfill();
+        }
+      }),
+    );
+
+    const running = runPageTextBackfill();
+    await drain();
+    await running;
+
+    expect(pageCache.status).toBe("paused");
+    expect(pageCache.failed).toBe(1);
+    expect(pageCache.remaining).toBe(1);
+    vi.useRealTimers();
+  });
+
+  it("补不了的文献凑满一批时，排在后面的照样补得到（挑活要多挑掉它们占的位置）", async () => {
+    vi.useFakeTimers();
+    // 真实行为：待补列表按 id 排序、补不了的没有缓存行会一直留在里面；命令按 limit 截断。
+    let missing = [
+      ...Array.from({ length: 50 }, (_, index) => paper(index + 1, `坏的第 ${index + 1} 篇`)),
+      paper(51, "排在后面的好的一篇"),
+    ];
+    mocks.papersMissingPageTexts.mockImplementation(async (limit?: number) =>
+      missing.slice(0, limit ?? missing.length),
+    );
+    mocks.savePageTexts.mockImplementation(async (id: number) => {
+      missing = missing.filter((pending) => pending.id !== id);
+      return { written: 1, skipped: 0 };
+    });
+    mocks.readPaper.mockImplementation(async (id: number) => {
+      if (id <= 50) {
+        throw new Error("no such file");
+      }
+      return new ArrayBuffer(8);
+    });
+    armedLoad(fakeDoc([["good"]]));
+
+    const running = runPageTextBackfill();
+    await drain(40_000);
+    await running;
+
+    expect(pageCache.status).toBe("done");
+    expect(pageCache.failed).toBe(50);
+    expect(pageCache.filled).toBe(1);
+    expect(mocks.savePageTexts.mock.calls.map(([id]) => id)).toEqual([51]);
+    // 第二次挑活要越过那 50 篇补不了的，否则挑回来的全是放弃过的，循环就此收工；
+    // 第三次是补完那一篇之后回来确认没有剩下的了。
+    expect(mocks.papersMissingPageTexts.mock.calls.map(([limit]) => limit)).toEqual([50, 100, 100]);
+    expect(pageCache.remaining).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("跑过一轮之后再刷新读数：不把补不了的又算回「剩余」", async () => {
+    pageCache.status = "done";
+    pageCache.filled = 5;
+    pageCache.failed = 1;
+    pageCache.remaining = 0;
+    mocks.papersMissingPageTexts.mockResolvedValue([paper(3, "一篇 32 字节的假 PDF")]);
+
+    await refreshPageCacheStatus();
+
+    // 界面上不能一边写「补完了，有 1 篇补不了」、一边写「剩余 1 篇」。
+    expect(pageCache.remaining).toBe(0);
+    expect(pageCache.status).toBe("done");
+
+    // 还没跑过的那种情况照旧：待补几篇就显示几篇。
+    pageCache.status = "idle";
+    await refreshPageCacheStatus();
+    expect(pageCache.remaining).toBe(1);
+    expect(pageCache.status).toBe("idle");
   });
 
   it("补不了的文献（文件没了 / 不是 PDF）会一直留在待补列表里：这一轮只试一次，循环收得住", async () => {
