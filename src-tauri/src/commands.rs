@@ -68,6 +68,38 @@ pub fn answer_permission(
     Ok(state.perms.answer(request_id, answer))
 }
 
+/// 外部 Agent 接入的信息（二期 E7）：注册命令要用的两个路径 + 桥在不在。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalAgentInfo {
+    /// 工具桥起没起（外部接入要应用开着才可用）。
+    pub running: bool,
+    /// sidecar 产物的绝对路径（注册命令的 command）。
+    pub sidecar_path: String,
+    /// bridge.runtime 的绝对路径（注册命令的第一个参数）。
+    pub runtime_path: String,
+}
+
+/// 给设置页「外部 Agent 接入」一节用：注册命令的两块路径与当前状态。
+#[tauri::command]
+pub fn external_agent_info(state: State<'_, AppState>) -> ExternalAgentInfo {
+    let runtime_path = state
+        .tool_bridge
+        .as_ref()
+        .map(|bridge| bridge.runtime_path().to_path_buf());
+    let running = runtime_path
+        .as_ref()
+        .map(|path| path.is_file())
+        .unwrap_or(false);
+    ExternalAgentInfo {
+        running,
+        sidecar_path: crate::sidecar_binary_path().display().to_string(),
+        runtime_path: runtime_path
+            .map(|path| path.display().to_string())
+            .unwrap_or_default(),
+    }
+}
+
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
 /// `target_collection`：落点目录（None = 未分组；选中目录拖入时由前端传当前范围）。
 #[tauri::command]

@@ -73,6 +73,10 @@ sidecar → 主应用（stdout，每行一条）：
   8 个只读工具（联动 / 写不对外部开放），工具调用同样经桥进主应用，审计里的调用方是
   `mcp`。主应用没开时每个工具都返回明确的错误（「请确认文献阅读器开着」），不挂起、
   不自己拉起应用。
+- **外部注册（二期 E7）**：终端或 Orca 里的 claude / codex 把上面的命令写进自己的
+  MCP 配置即可；加 `--caller <名字>`（比如 `--caller codex`）后审计里就能区分是哪个
+  外部 Agent——面板里的 claude 由主应用自动带 `--caller claude`。注册命令与路径在
+  应用设置的「外部 Agent 接入」一节里现成可抄。
 
 请求一行 JSON：`{id, token, caller, tool, args}`；应答一行：`{id, ok, text, truncated, chars}`。
 `chars` 是截断前的字符数；超过 20,000 时 `text` 被截到上限并带一句缩小范围的提示

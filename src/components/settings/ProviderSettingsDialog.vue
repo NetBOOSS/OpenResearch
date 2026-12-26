@@ -29,6 +29,7 @@ import {
   testProviderConnection,
 } from "../../api/providers";
 import ClaudeCliSettings from "./ClaudeCliSettings.vue";
+import ExternalAgentSettings from "./ExternalAgentSettings.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
@@ -824,6 +825,8 @@ async function confirmDelete() {
       <ClaudeCliSettings />
       <!-- 正文缓存补齐（二期 E0）：后台把从未打开过的文献一篇一篇补上页文本。 -->
       <PageCacheSettings />
+      <!-- 外部 Agent 接入（二期 E7）：终端里的 claude / codex 注册 8 个只读工具。 -->
+      <ExternalAgentSettings />
     </div>
   </div>
 

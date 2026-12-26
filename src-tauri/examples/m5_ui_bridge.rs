@@ -434,6 +434,18 @@ fn sync_command(
                 .map(|request| serde_json::to_value(request).unwrap_or(Value::Null))
                 .collect::<Vec<_>>()
         )),
+        // 二期 E7：设置页「外部 Agent 接入」一节读的注册命令素材。
+        "external_agent_info" => {
+            let runtime = app
+                .tool_bridge
+                .as_ref()
+                .map(|bridge| bridge.runtime_path().display().to_string());
+            Ok(json!({
+                "running": runtime.as_deref().map(|path| std::path::Path::new(path).is_file()).unwrap_or(false),
+                "sidecarPath": paper_reader_lib::sidecar_binary_path().display().to_string(),
+                "runtimePath": runtime.unwrap_or_default(),
+            }))
+        }
         "answer_permission" => {
             let answer = if arg("granted").as_bool().unwrap_or(false) {
                 paper_reader_lib::bridge::PermissionAnswer::Granted { text: text("text") }

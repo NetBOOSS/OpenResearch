@@ -218,10 +218,10 @@ test("mcpToolList 是 MCP 的形态（inputSchema），只列 8 个只读工具"
 });
 
 /** 跑一个 mcp-serve 子进程：把消息逐行写进去，把应答行收集出来。 */
-function mcpServeProcess(runtimePath) {
+function mcpServeProcess(runtimePath, extraArgs = []) {
   const child = spawn(
     process.execPath,
-    [join(import.meta.dirname, "../src/main.mjs"), "--mcp-serve", runtimePath],
+    [join(import.meta.dirname, "../src/main.mjs"), "--mcp-serve", runtimePath, ...extraArgs],
     {
       stdio: ["pipe", "pipe", "pipe"],
     },
@@ -323,6 +323,30 @@ test("mcp-serve 子命令：握手、列工具、调工具、拒未知工具、�
     const code = await new Promise((resolve) => mcp.child.on("exit", resolve));
     assert.equal(code, 0);
     assert.equal(mcp.replies.length, 5, "通知不该有应答");
+  } finally {
+    mcp.child.kill();
+    await bridge.close();
+  }
+});
+
+test("mcp-serve 的 --caller 进审计（E7：区分是哪个外部 Agent）", async () => {
+  const bridge = await fakeBridge();
+  const mcp = mcpServeProcess(bridge.runtimePath, ["--caller", "codex"]);
+  try {
+    await mcp.sendLine({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    await mcp.waitFor(1);
+    await mcp.sendLine({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "list_collections", arguments: {} },
+    });
+    const call = await mcp.waitFor(2);
+    assert.equal(call.result.isError, false);
+    assert.equal(bridge.received.length, 1);
+    assert.equal(bridge.received[0].caller, "codex", "审计调用方要是 --caller 给的名字");
+    mcp.child.stdin.end();
+    await new Promise((resolve) => mcp.child.on("exit", resolve));
   } finally {
     mcp.child.kill();
     await bridge.close();

@@ -1003,7 +1003,8 @@ impl ClaudeCli {
                 "mcpServers": {
                     MCP_SERVER_NAME: {
                         "command": crate::sidecar_binary_path().display().to_string(),
-                        "args": ["--mcp-serve", runtime],
+                        // --caller claude：审计里区分面板的 claude 与外部注册的 Agent（E7）。
+                        "args": ["--mcp-serve", runtime, "--caller", "claude"],
                     }
                 }
             });
