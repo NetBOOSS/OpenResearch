@@ -50,3 +50,7 @@ api_key.md
 
 # Playwright MCP 取证产物与 spike 素材（本地临时）
 .playwright-mcp/
+
+# 签名私钥（三期 R2/T3 更新通道）：更新包的签名私钥放在仓库外（~/.paper_reader/updater.key），
+# 任何 .key 文件都不该进仓库——公钥在 src-tauri/tauri.conf.json 里。
+*.key

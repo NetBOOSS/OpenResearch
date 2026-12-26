@@ -27,6 +27,7 @@ use std::future::Future;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 use paper_reader_lib::agent;
@@ -266,7 +267,42 @@ fn reason(error: impl std::fmt::Display) -> Value {
     Value::String(error.to_string())
 }
 
+/// 桥里对更新插件（三期 R2/T3）的替身脚本，由 `debug_mock_update` 设：
+/// 0 = 已是最新（`check` 返回 null）；1 = 有新版本 9.9.9；2 = 检查失败（404）。
+static MOCK_UPDATE: AtomicU8 = AtomicU8::new(0);
+
+/// 更新插件在桥里不存在。按 [`MOCK_UPDATE`] 应答 `plugin:updater|*`，好让「发现新版本 →
+/// 右下角提示条 / 设置页」这条界面链路能在浏览器里走一遍；下载、安装一律拒绝（桥里没有可装的东西）。
+/// 不是更新插件的调用返回 None，走原来的处理。
+fn mock_updater(cmd: &str) -> Option<Result<Delivered, Value>> {
+    match cmd {
+        "plugin:updater|check" => Some(match MOCK_UPDATE.load(Ordering::SeqCst) {
+            1 => Ok(Delivered::Value(json!({
+                "rid": 0,
+                "currentVersion": env!("CARGO_PKG_VERSION"),
+                "version": "9.9.9",
+                "date": null,
+                "body": "（联调桥模拟的更新说明）这不是真实的新版本。",
+                "rawJson": {}
+            }))),
+            2 => Err(Value::String(
+                "an error occurred while checking for updates: https://github.com/NetBOOSS/paper_reader/releases/latest/download/latest.json: HTTP status client error (404 Not Found)（联调桥模拟）".to_string(),
+            )),
+            _ => Ok(Delivered::Value(Value::Null)),
+        }),
+        "plugin:updater|download" | "plugin:updater|install" | "plugin:updater|download_and_install" => {
+            Some(Err(Value::String(
+                "联调桥里不能真的下载、安装更新".to_string(),
+            )))
+        }
+        _ => None,
+    }
+}
+
 fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>) {
+    if let Some(result) = mock_updater(cmd) {
+        return finish(reply, result);
+    }
     // 插件调用（事件监听之类）在桥里不存在：当作成功，前端才不会卡在启动流程上。
     if cmd.starts_with("plugin:") {
         return finish(reply, Ok(Delivered::Value(json!(0))));
@@ -312,6 +348,26 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
             app,
             num("paperId"),
             num("segmentIndex"),
+        ))),
+        // `commands::list_models` 与 `commands::test_model_provider_connection`（M4 起）。那两个命令
+        // 要 `State<'_, AppState>`，桥里拿不到，本体照 commands.rs 的那几行在下面再写一遍。
+        // 三期 R2/T2 取证时补上：之前桥里没有，页面上点「测试」会报「不认识的命令」。
+        "test_model_provider_connection" => {
+            let input = serde_json::from_value::<ProviderInput>(arg("input")).map_err(reason);
+            match input {
+                Ok(input) => settle(run(test_model_provider_connection(
+                    app,
+                    input,
+                    arg("providerId").as_i64(),
+                ))),
+                Err(error) => Err(error),
+            }
+        }
+        "list_models" => settle(run(list_models(
+            app,
+            &text("baseUrl"),
+            arg("apiKey").as_str(),
+            arg("providerId").as_i64(),
         ))),
 
         // ---------- 同步命令 ----------
@@ -659,6 +715,13 @@ fn sync_command(
         // 验收取证（R2/T2）：按 Key 文件给三家云端各存一份配置。Key 只在这个进程里读、
         // 直接进库，不经页面也不打印；返回的是打码后的配置。
         "debug_seed_keyed_providers" => debug_seed_keyed_providers(conn, &text("keysPath")),
+        // 更新通道（三期 R2/T3）在桥里的替身：不是调试构建（静默检查会跑），检查结果按脚本给。
+        "is_debug_build" => Ok(Value::Bool(false)),
+        "debug_mock_update" => {
+            let mode = num("mode").clamp(0, 2) as u8;
+            MOCK_UPDATE.store(mode, Ordering::SeqCst);
+            Ok(json!({ "mode": mode }))
+        }
 
         // ---------- M6：页内备注 ----------
         "list_notes" => {
@@ -811,6 +874,45 @@ fn parse_key_file(text: &str) -> Vec<(&'static str, String)> {
     found
 }
 
+/// 见 [`commands::list_models`]：照它的本体写的（那个命令函数要 `State<'_, AppState>`）。
+async fn list_models(
+    app: &Arc<AppState>,
+    base_url: &str,
+    api_key: Option<&str>,
+    provider_id: Option<i64>,
+) -> Result<Vec<String>, llm::LlmError> {
+    let key = submitted_api_key(app, api_key, provider_id)?;
+    llm::list_models(&llm::Endpoint::new(base_url, key, "")).await
+}
+
+/// 见 [`commands::test_model_provider_connection`]：连不上、鉴权失败都放在结果的 `error` 里。
+async fn test_model_provider_connection(
+    app: &Arc<AppState>,
+    input: ProviderInput,
+    provider_id: Option<i64>,
+) -> Result<llm::ConnectionTestResult, llm::LlmError> {
+    let endpoint = submitted_api_key(app, input.api_key.as_deref(), provider_id)
+        .map(|key| llm::Endpoint::new(&input.base_url, key, &input.model));
+    Ok(match endpoint {
+        Ok(endpoint) => llm::test_connection(&endpoint).await,
+        Err(error) => llm::ConnectionTestResult::failed(std::time::Duration::ZERO, error),
+    })
+}
+
+/// 见 `commands::submitted_api_key`（私有）：表单提交的 Key → 实际使用的 Key。
+/// 同步函数：返回时数据库锁已经释放，后面的网络请求不占着锁。
+fn submitted_api_key(
+    app: &Arc<AppState>,
+    submitted: Option<&str>,
+    provider_id: Option<i64>,
+) -> Result<String, llm::LlmError> {
+    let conn = app
+        .db
+        .lock()
+        .map_err(|_| llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+    provider::effective_api_key(&conn, submitted, provider_id).map_err(llm::LlmError::api)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -875,6 +977,45 @@ mod tests {
             provider::list_providers(&conn).expect("list").is_empty(),
             "读不到文件时什么都不建"
         );
+    }
+
+    #[test]
+    fn updater_mock_answers_check_by_script_and_refuses_installs() {
+        let delivered = |result: Result<Delivered, Value>| match result.expect("answered") {
+            Delivered::Value(value) => value,
+            Delivered::Bytes(_) => panic!("更新检查不该返回原始字节"),
+        };
+
+        // 默认：已是最新（null）。别的插件调用不归它管。
+        MOCK_UPDATE.store(0, Ordering::SeqCst);
+        assert!(delivered(mock_updater("plugin:updater|check").expect("handled")).is_null());
+        assert!(mock_updater("plugin:event|listen").is_none());
+
+        // 有新版本：字段与真插件一致（rid + 版本号 + rawJson）。
+        MOCK_UPDATE.store(1, Ordering::SeqCst);
+        let update = delivered(mock_updater("plugin:updater|check").expect("handled"));
+        assert_eq!(update["version"], "9.9.9");
+        assert_eq!(update["currentVersion"], env!("CARGO_PKG_VERSION"));
+        assert!(update["rawJson"].is_object());
+
+        // 检查失败：字符串错误，和 Tauri 对 Result<_, String> 的处理一致。
+        MOCK_UPDATE.store(2, Ordering::SeqCst);
+        let error = match mock_updater("plugin:updater|check").expect("handled") {
+            Err(error) => error,
+            Ok(_) => panic!("脚本 2 应当是检查失败"),
+        };
+        assert!(error.to_string().contains("404"), "{error}");
+
+        // 下载安装在任何脚本下都拒绝。
+        for mode in [0, 1, 2] {
+            MOCK_UPDATE.store(mode, Ordering::SeqCst);
+            assert!(
+                mock_updater("plugin:updater|download_and_install")
+                    .expect("handled")
+                    .is_err()
+            );
+        }
+        MOCK_UPDATE.store(0, Ordering::SeqCst);
     }
 }
 

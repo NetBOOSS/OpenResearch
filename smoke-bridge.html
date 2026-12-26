@@ -61,11 +61,15 @@
           convertFileSrc: (path) => "http://asset.localhost/" + encodeURIComponent(path),
           invoke: async (cmd, args = {}) => {
             // 插件调用（事件监听之类）在桥里不存在：装作成功。
+            // 例外是更新插件（三期 R2/T3）：桥里有按 debug_mock_update 设定的替身，要真的转发过去，
+            // 否则这里返回的数字会被前端当成「认不出的结果」。
             if (String(cmd).startsWith("plugin:")) {
               if (cmd === "plugin:event|listen" && args && typeof args.event === "string") {
                 listens.push({ event: args.event, handler: args.handler });
               }
-              return nextId++;
+              if (!String(cmd).startsWith("plugin:updater|")) {
+                return nextId++;
+              }
             }
             const response = await fetch(BRIDGE, {
               method: "POST",

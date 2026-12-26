@@ -26,11 +26,15 @@ beforeEach(() => {
 });
 
 describe("SettingsPage：独立设置页（R1/T4）", () => {
-  it("R2/T1 后剩两个分区：模型服务、页面缓存（Claude CLI 与外部 Agent 已退役）", async () => {
+  it("分区：模型服务、更新（R2/T3）、页面缓存（Claude CLI 与外部 Agent 已退役）", async () => {
     const wrapper = mount(SettingsPage);
     await flushPromises();
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
-    for (const id of ["settings-section-providers", "settings-section-cache"]) {
+    for (const id of [
+      "settings-section-providers",
+      "settings-section-update",
+      "settings-section-cache",
+    ]) {
       expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true);
     }
     // 退役的两块不再出现。

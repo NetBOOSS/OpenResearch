@@ -28,6 +28,13 @@ pub struct AppState {
     pub tool_bridge: Option<crate::bridge::Bridge>,
 }
 
+/// 是不是调试构建（`tauri dev`、`tauri build --debug`）。前端据此跳过启动时的静默更新检查
+/// （三期 R2/T3）：调试版不是从更新包装出来的，检查了也没有可装的东西。
+#[tauri::command]
+pub fn is_debug_build() -> bool {
+    cfg!(debug_assertions)
+}
+
 /// 界面状态上报（二期 D4 `get_session_context` 的数据源）：打开文献 / 翻页 / 划选变化时
 /// 前端调一次。`paper_id` 为 null 表示没开文献；`selection` 给空串清掉划选。
 #[tauri::command]

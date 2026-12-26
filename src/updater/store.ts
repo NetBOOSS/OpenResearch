@@ -1,0 +1,171 @@
+/**
+ * 应用内更新的状态与动作（三期 R2/T3，owner 验收意见 3）。
+ *
+ * - 应用启动后在后台静默问一次有没有新版本（调试构建不问）。有 → 右下角出一条提示，
+ *   设置页的「更新」分区里也写着；没有 → 什么都不显示。
+ * - 下载与安装只由用户触发：点提示条或设置页里的「下载并安装」才开始。
+ * - 检查、下载都可能失败（断网、更新仓库是私有的……）。用户没要求的检查（静默那次）失败了
+ *   不出声，原因记在 `error` 里由设置页摆出来；用户点了按钮的那次失败了就明说。
+ * - 装完不会自动重启应用（macOS）：提示「重启后生效」，读者自己挑时间。
+ *
+ * 状态是模块级的（同一套界面里提示条和设置页读的是同一份）。
+ */
+import { reactive } from "vue";
+import { describeLlmError } from "../api/providers";
+import { BUILD_VERSION, checkForUpdate, isDebugBuild, type AvailableUpdate } from "../api/updater";
+
+export type UpdaterStatus =
+  | "idle"
+  | "checking"
+  | "upToDate"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "installed"
+  | "error";
+
+interface UpdaterState {
+  status: UpdaterStatus;
+  /** 新版本号（发现新版本后才有） */
+  version: string;
+  /** 当前运行的版本号 */
+  currentVersion: string;
+  /** 新版本的发布说明（更新清单里没有就是空串） */
+  notes: string;
+  /** 已下载多少字节、总共多少（服务端没给总长时为 null） */
+  downloadedBytes: number;
+  totalBytes: number | null;
+  /** 最近一次失败的原因；成功一次就清掉。空串 = 没有要显示的错误。 */
+  error: string;
+  /** 右下角的提示条这次运行里被收起了 */
+  toastDismissed: boolean;
+}
+
+function initialState(): UpdaterState {
+  return {
+    status: "idle",
+    version: "",
+    currentVersion: BUILD_VERSION,
+    notes: "",
+    downloadedBytes: 0,
+    totalBytes: null,
+    error: "",
+    toastDismissed: false,
+  };
+}
+
+export const updater = reactive<UpdaterState>(initialState());
+
+/** 待装的更新包（带着插件那边的下载句柄）。界面状态之外的东西不放进 reactive。 */
+let pending: AvailableUpdate | null = null;
+
+/** 重置成刚启动的样子。只有测试该调：每个用例从干净状态开始。 */
+export function resetUpdater(): void {
+  pending = null;
+  Object.assign(updater, initialState());
+}
+
+/** 现在能不能发起新的检查或安装。 */
+function busy(): boolean {
+  return (
+    updater.status === "checking" ||
+    updater.status === "downloading" ||
+    updater.status === "installing"
+  );
+}
+
+/**
+ * 问一次有没有新版本。`silent`：不是用户点的（启动时的那次）——
+ * 失败不出声，发现新版本时把右下角的提示条留给用户看。
+ */
+export async function checkForUpdates(options: { silent?: boolean } = {}): Promise<void> {
+  if (busy()) {
+    return;
+  }
+  const silent = options.silent === true;
+  const previous = updater.status;
+  updater.status = "checking";
+  updater.error = "";
+  try {
+    const update = await checkForUpdate();
+    updater.currentVersion = update ? update.currentVersion : BUILD_VERSION;
+    if (update === null) {
+      pending = null;
+      updater.status = "upToDate";
+      return;
+    }
+    pending = update;
+    updater.version = update.version;
+    updater.notes = update.notes;
+    updater.downloadedBytes = 0;
+    updater.totalBytes = null;
+    // 手动查到的：设置页里已经写了新版本，右下角不再弹一遍。
+    updater.toastDismissed = !silent;
+    updater.status = "available";
+  } catch (error) {
+    // 静默那次失败：读者没要求检查，不值得为它弹一条错；回到检查前的样子。
+    updater.status = silent ? previous : "error";
+    updater.error = `${silent ? "上次检查没能完成" : "检查更新失败"}：${describeLlmError(error)}`;
+  }
+}
+
+/** 应用启动时的静默检查。调试构建（tauri dev）里不跑。 */
+export async function checkSilentlyOnStartup(): Promise<void> {
+  if (await isDebugBuild()) {
+    return;
+  }
+  await checkForUpdates({ silent: true });
+}
+
+/** 下载并安装发现的新版本。没有待装的更新包、或已经在装了，就什么都不做。 */
+export async function installUpdate(): Promise<void> {
+  const update = pending;
+  if (update === null || busy()) {
+    return;
+  }
+  updater.status = "downloading";
+  updater.error = "";
+  try {
+    await update.install((phase, downloaded, total) => {
+      updater.status = phase;
+      updater.downloadedBytes = downloaded;
+      updater.totalBytes = total;
+    });
+    updater.status = "installed";
+  } catch (error) {
+    // 包没装上：新版本还在，原因写明，读者可以再试一次。
+    updater.status = "available";
+    updater.error = `安装失败：${describeLlmError(error)}`;
+  }
+}
+
+/** 收起右下角的提示条（这次运行内不再自己弹出来；新版本还在，设置页里照样能装）。 */
+export function dismissUpdateToast(): void {
+  updater.toastDismissed = true;
+}
+
+/** 字节数写成人看的短样子。非法值（负数、NaN）说「未知」。 */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return "未知";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  if (bytes < 1024 ** 3) {
+    return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  }
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
+/** 下载进度的一行文案：知道总长就带百分比，不知道就只报已下载多少。 */
+export function progressText(downloaded: number, total: number | null): string {
+  if (total === null || total <= 0) {
+    return `已下载 ${formatBytes(downloaded)}`;
+  }
+  const percent = Math.min(100, Math.round((downloaded / total) * 100));
+  return `${formatBytes(downloaded)} / ${formatBytes(total)}（${percent}%）`;
+}

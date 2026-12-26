@@ -7,6 +7,8 @@ import PdfReader from "../../reader/PdfReader.vue";
 import { panelOpen } from "../../../ai/store";
 import { toolbox } from "../toolboxStore";
 import { requestOpenPaper } from "../../../ai/refs";
+import { resetUpdater } from "../../../updater/store";
+import { BUILD_VERSION } from "../../../api/updater";
 
 enableAutoUnmount(afterEach);
 
@@ -14,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   startModelWarmUp: vi.fn(),
   listCollections: vi.fn(),
   listPapers: vi.fn(),
+  isDebugBuild: vi.fn(),
+  checkForUpdate: vi.fn(),
 }));
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
@@ -46,12 +50,23 @@ vi.mock("../../../api/library", async (importOriginal) => {
 // 开始，别沾上一个用例留下的值。
 const TOOLBOX_KEY = "paper-reader.toolbox-collapsed";
 
+// 更新检查（三期 R2/T3）：App 一启动就会在后台问一次有没有新版本。
+// 默认当成调试构建（跳过检查）且没有新版本；要验证这条链的用例自己改这两个 mock。
+vi.mock("../../../api/updater", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/updater")>()),
+  isDebugBuild: mocks.isDebugBuild,
+  checkForUpdate: mocks.checkForUpdate,
+}));
+
 beforeEach(() => {
   panelOpen.value = true;
   localStorage.removeItem(TOOLBOX_KEY);
   localStorage.removeItem("paper-reader.toolbox-tab");
   toolbox.collapsed = false;
   toolbox.tab = "ai";
+  mocks.isDebugBuild.mockResolvedValue(true);
+  mocks.checkForUpdate.mockResolvedValue(null);
+  resetUpdater();
 });
 
 describe("App 三栏布局壳", () => {
@@ -72,6 +87,36 @@ describe("App 三栏布局壳", () => {
     expect(wrapper.find('[data-testid="reader-pane"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+  });
+
+  it("应用一启动就在后台静默检查更新；调试构建（tauri dev）里跳过（R2/T3）", async () => {
+    mount(App);
+    await flushPromises();
+    expect(mocks.isDebugBuild).toHaveBeenCalledTimes(1);
+    expect(mocks.checkForUpdate).not.toHaveBeenCalled();
+
+    mocks.isDebugBuild.mockResolvedValue(false);
+    mount(App);
+    await flushPromises();
+    expect(mocks.checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("静默检查发现新版本：右下角出现提示条；已是最新时什么都不弹（R2/T3）", async () => {
+    mocks.isDebugBuild.mockResolvedValue(false);
+    mocks.checkForUpdate.mockResolvedValue(null);
+    const quiet = mount(App);
+    await flushPromises();
+    expect(quiet.find('[data-testid="update-toast"]').exists()).toBe(false);
+
+    mocks.checkForUpdate.mockResolvedValue({
+      version: "0.2.0",
+      currentVersion: BUILD_VERSION,
+      notes: "",
+      install: vi.fn(),
+    });
+    const wrapper = mount(App);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="update-toast"]').text()).toContain("发现新版本 0.2.0");
   });
 
   it("侧栏固定 260px，阅读区占剩余宽度", () => {

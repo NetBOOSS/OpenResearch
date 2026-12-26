@@ -2,7 +2,8 @@
 /**
  * 独立设置页（三期 R1/T4，owner 意见 10）：主区域整页切换，不再是弹窗。
  * 分区：模型服务（供应商列表，R2/T2 按 CC-switch 的路子重做：点预设、填 Key、「当前使用」单选）、
- * 页面缓存。二期 C5 的 Claude CLI 与 E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
+ * 更新（R2/T3：版本号与「检查更新」）、页面缓存。
+ * 二期 C5 的 Claude CLI 与 E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
  * 右栏工具箱的齿轮与左下角的设置按钮都打开这一页。
  *
  * 这一页铺满中间区（绝对定位盖在上面）。阅读中打开时底下的阅读器不卸载、只是被盖住：
@@ -10,6 +11,7 @@
  */
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
+import UpdateSettings from "./UpdateSettings.vue";
 
 const emit = defineEmits<{
   /** 配置增删改或切换了「当前使用」的配置（App 据此让工具箱的模型状态重读） */
@@ -43,6 +45,14 @@ const emit = defineEmits<{
           只保存在本机。
         </p>
         <ProviderSettingsPanel @changed="emit('changed')" />
+      </section>
+
+      <section class="settings-section" data-testid="settings-section-update">
+        <h3 class="section-title">更新</h3>
+        <p class="section-hint">
+          启动后在后台静默检查；发现新版本时右下角会提示，点了「下载并安装」才会下载。
+        </p>
+        <UpdateSettings />
       </section>
 
       <section class="settings-section" data-testid="settings-section-cache">

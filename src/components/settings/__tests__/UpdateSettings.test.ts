@@ -1,0 +1,168 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import UpdateSettings from "../UpdateSettings.vue";
+import { BUILD_VERSION } from "../../../api/updater";
+import { checkSilentlyOnStartup, resetUpdater } from "../../../updater/store";
+
+enableAutoUnmount(afterEach);
+
+const mocks = vi.hoisted(() => ({
+  checkForUpdate: vi.fn(),
+  isDebugBuild: vi.fn(),
+}));
+
+vi.mock("../../../api/updater", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/updater")>();
+  return { ...actual, checkForUpdate: mocks.checkForUpdate, isDebugBuild: mocks.isDebugBuild };
+});
+
+type Report = (
+  phase: "downloading" | "installing",
+  downloaded: number,
+  total: number | null,
+) => void;
+
+function fakeUpdate(version = "0.2.0", script?: (report: Report) => void | Promise<void>) {
+  return {
+    version,
+    currentVersion: BUILD_VERSION,
+    notes: "- 修复划选翻译偶尔不出现\n- 新增供应商预设",
+    install: vi.fn(async (onProgress?: Report) => {
+      await script?.(onProgress ?? (() => undefined));
+    }),
+  };
+}
+
+async function open() {
+  const wrapper = mount(UpdateSettings);
+  await flushPromises();
+  return wrapper;
+}
+
+const statusText = (wrapper: Awaited<ReturnType<typeof open>>) =>
+  wrapper.find('[data-testid="update-status"]').text();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetUpdater();
+});
+
+describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
+  it("显示当前版本号和「检查更新」；还没检查时说明启动后会自动检查", async () => {
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="update-current-version"]').text()).toBe(
+      `当前版本 ${BUILD_VERSION}`,
+    );
+    expect(wrapper.find('[data-testid="update-check"]').exists()).toBe(true);
+    expect(statusText(wrapper)).toContain("自动检查");
+    // 没有新版本时没有安装按钮，也不显示版本号之外的东西。
+    expect(wrapper.find('[data-testid="update-install"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="update-error"]').exists()).toBe(false);
+  });
+
+  it("点「检查更新」：已是最新", async () => {
+    mocks.checkForUpdate.mockResolvedValue(null);
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+    expect(mocks.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(statusText(wrapper)).toBe(`已是最新版本（${BUILD_VERSION}）`);
+  });
+
+  it("点「检查更新」：有新版本 → 显示新旧版本号、更新说明和「下载并安装」；点了才开始下载", async () => {
+    const update = fakeUpdate("0.2.0");
+    mocks.checkForUpdate.mockResolvedValue(update);
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+
+    expect(statusText(wrapper)).toBe(`发现新版本 0.2.0（当前 ${BUILD_VERSION}）`);
+    expect(wrapper.find('[data-testid="update-notes"]').text()).toContain("新增供应商预设");
+    expect(update.install).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-testid="update-install"]').trigger("click");
+    await flushPromises();
+    expect(update.install).toHaveBeenCalledTimes(1);
+    expect(statusText(wrapper)).toBe("已安装 0.2.0，重启应用后生效");
+  });
+
+  it("下载与安装过程中显示进度，按钮暂时点不动", async () => {
+    // 让下载挂在半路直到放行：这样抓得到「下载中」的一瞬。
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    mocks.checkForUpdate.mockResolvedValue(
+      fakeUpdate("0.2.0", async (report) => {
+        report("downloading", 1_000_000, 4_000_000);
+        await gate;
+        report("installing", 4_000_000, 4_000_000);
+      }),
+    );
+
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="update-install"]').trigger("click");
+    await flushPromises();
+
+    expect(statusText(wrapper)).toContain("正在下载 0.2.0");
+    expect(statusText(wrapper)).toContain("977 KB / 3.8 MB（25%）");
+    expect(
+      (wrapper.find('[data-testid="update-check"]').element as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    release();
+    await flushPromises();
+    expect(statusText(wrapper)).toBe("已安装 0.2.0，重启应用后生效");
+  });
+
+  it("检查失败：显示原因；404 时点明私有仓库这件事", async () => {
+    mocks.checkForUpdate.mockRejectedValue(
+      "an error occurred while checking for updates: https://github.com/acme/reader/releases/latest/download/latest.json: HTTP status 404",
+    );
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+
+    const error = wrapper.find('[data-testid="update-error"]').text();
+    expect(error).toContain("检查更新失败");
+    expect(error).toContain("404");
+    expect(error).toContain("私有");
+  });
+
+  it("检查失败（与私有仓库无关）：只显示原因", async () => {
+    mocks.checkForUpdate.mockRejectedValue("网络不可达");
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+    const error = wrapper.find('[data-testid="update-error"]').text();
+    expect(error).toBe("检查更新失败：网络不可达");
+  });
+
+  it("启动时的静默检查失败过：还没手动检查时也把原因摆出来", async () => {
+    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+    await checkSilentlyOnStartup();
+    const wrapper = await open();
+    const error = wrapper.find('[data-testid="update-error"]').text();
+    expect(error).toContain("上次检查没能完成");
+    expect(error).toContain("HTTP 404");
+  });
+
+  it("安装失败：说明原因，新版本还留着可以再试", async () => {
+    mocks.checkForUpdate.mockResolvedValue(
+      fakeUpdate("0.2.0", () => {
+        throw new Error("signature mismatch");
+      }),
+    );
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="update-install"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="update-error"]').text()).toBe(
+      "安装失败：signature mismatch",
+    );
+    expect(wrapper.find('[data-testid="update-install"]').exists()).toBe(true);
+    expect(statusText(wrapper)).toContain("发现新版本 0.2.0");
+  });
+});

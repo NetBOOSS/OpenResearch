@@ -48,6 +48,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // 应用内更新（三期 R2/T3）：清单地址与验签公钥在 tauri.conf.json 的 plugins.updater。
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // 应用数据目录：<app_data_dir>/library.db + 默认库根 <app_data_dir>/library
             let app_data = app
@@ -153,7 +155,8 @@ pub fn run() {
             commands::fts_search,
             commands::update_ui_context,
             commands::pending_permissions,
-            commands::answer_permission
+            commands::answer_permission,
+            commands::is_debug_build
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

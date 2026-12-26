@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# 发版：升版本号 → 门禁 → 打包并签名 → 验签并生成更新清单 → 提交、打标签、推送 → 建 GitHub Release 并上传。
+#
+#   scripts/release.sh <version>                 例如 scripts/release.sh 0.2.0
+#   RELEASE_DRY_RUN=1 scripts/release.sh 0.2.0   走到生成清单为止：不提交、不推送、不发版，版本号改回原样
+#   RELEASE_SKIP_TESTS=1 scripts/release.sh …    跳过门禁（风险自负）
+#
+# 签名私钥默认在 ~/.paper_reader/updater.key，不进仓库。丢了它，已经装出去的版本就再也收不到更新。
+# 背景与已知限制（私有仓库拿不到清单、没有 Apple 开发者证书）见 README 的「发版与更新通道」。
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:$PATH"
+
+readonly HELPERS=scripts/release-helpers.mjs
+readonly REPO=NetBOOSS/paper_reader
+readonly BUNDLE=src-tauri/target/release/bundle
+readonly VERSION_FILES="package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json"
+
+VERSION="${1:-}"
+DRY_RUN="${RELEASE_DRY_RUN:-}"
+
+die() {
+  echo "发版中止：$*" >&2
+  exit 1
+}
+
+say() {
+  echo "==> $*"
+}
+
+usage() {
+  echo "用法：scripts/release.sh <version>                      例如 scripts/release.sh 0.2.0"
+  echo "      RELEASE_DRY_RUN=1 scripts/release.sh <version>    试跑：不提交、不推送、不发版"
+  echo "      RELEASE_SKIP_TESTS=1 scripts/release.sh <version>  跳过门禁（风险自负）"
+}
+
+case "$VERSION" in
+  "")
+    usage
+    exit 1
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+esac
+
+[ "$(uname -s)" = "Darwin" ] || die "发版脚本目前只在 macOS 上验证过"
+
+# 私钥：可以是文件路径，也可以直接是内容（Tauri CLI 两种都认），这里不打印它。
+if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  TAURI_SIGNING_PRIVATE_KEY="$HOME/.paper_reader/updater.key"
+  [ -r "$TAURI_SIGNING_PRIVATE_KEY" ] || die "读不到签名私钥 $TAURI_SIGNING_PRIVATE_KEY"
+fi
+export TAURI_SIGNING_PRIVATE_KEY
+
+if [ -n "$DRY_RUN" ]; then
+  say "试跑（RELEASE_DRY_RUN）：不提交、不推送、不发版"
+else
+  command -v gh >/dev/null 2>&1 || die "没装 gh（brew install gh）"
+  gh auth status >/dev/null 2>&1 || die "gh 没登录（gh auth login）"
+  [ -z "$(git status --porcelain)" ] || die "工作区不干净：先提交或收起改动"
+  [ "$(git branch --show-current)" = "main" ] || die "只能在 main 上发版，当前在 $(git branch --show-current)"
+  git fetch --quiet origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "本地 main 和 origin/main 不一致，先对齐"
+fi
+if git rev-parse --quiet --verify "refs/tags/v$VERSION" >/dev/null; then
+  die "标签 v$VERSION 已经存在"
+fi
+CURRENT=$(node "$HELPERS" current)
+node "$HELPERS" newer "$VERSION" "$CURRENT"
+
+if [ -n "${RELEASE_SKIP_TESTS:-}" ]; then
+  say "跳过门禁（RELEASE_SKIP_TESTS）"
+else
+  say "门禁：pnpm verify（格式、lint、类型、单测、clippy）"
+  pnpm verify
+  say "门禁：cargo test"
+  cargo test --quiet --manifest-path src-tauri/Cargo.toml
+  cargo test --quiet --manifest-path src-tauri/Cargo.toml --example m5_ui_bridge
+fi
+
+BACKUP=$(mktemp -d -t paper_reader-release)
+# 更新说明和清单放在构建产物旁边：发到一半失败时，补发的命令还要用到它们。
+NOTES="$BUNDLE/release-notes.md"
+LATEST="$BUNDLE/latest.json"
+# 版本号已经动过、还没提交（试跑模式下始终算没提交）：退出时据此决定要不要还原、怎么提示。
+bumped=0
+restore_versions() {
+  # 把四个文件原样拷回来：Cargo.lock 是 cargo 自己改的，没法靠改版本号还原。
+  cp "$BACKUP/package.json" package.json
+  cp "$BACKUP/Cargo.toml" src-tauri/Cargo.toml
+  cp "$BACKUP/Cargo.lock" src-tauri/Cargo.lock
+  cp "$BACKUP/tauri.conf.json" src-tauri/tauri.conf.json
+}
+on_exit() {
+  if [ "$bumped" = 1 ]; then
+    if [ -n "$DRY_RUN" ]; then
+      restore_versions
+      # 变量名后紧跟中文时必须写 ${…}：macOS 自带的 bash 3.2 会把后面的字节并进变量名。
+      say "试跑结束：版本号已改回 ${CURRENT}。bundle 里留下的是 v${VERSION} 的产物，和工作区的版本号不一致，别拿去手动发。"
+    elif [ "$1" != 0 ]; then
+      echo "发版没有走完。升到 ${VERSION} 的版本号改动还在工作区，没有提交。" >&2
+    fi
+  fi
+  rm -rf "$BACKUP"
+}
+trap 'on_exit $?' EXIT
+
+if [ -n "$DRY_RUN" ]; then
+  cp $VERSION_FILES "$BACKUP/"
+fi
+say "版本号 $CURRENT → $VERSION"
+bumped=1
+node "$HELPERS" bump "$VERSION"
+pnpm exec vitest run src/__tests__/version.test.ts
+
+# 记下开打的时间，用来确认包是这次构建出的，不是上一次留下的。
+MARK="$BACKUP/built-after"
+touch "$MARK"
+say "打包并签名：pnpm tauri build"
+pnpm tauri build
+
+PRODUCT=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).productName")
+PUBKEY="$BACKUP/pubkey"
+node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).plugins.updater.pubkey" >"$PUBKEY"
+APP_TAR="$BUNDLE/macos/$PRODUCT.app.tar.gz"
+APP_SIG="$APP_TAR.sig"
+TARGET=$(node "$HELPERS" target)
+for file in "$APP_TAR" "$APP_SIG"; do
+  if [ ! "$file" -nt "$MARK" ]; then
+    die "这次构建没有生成 $file"
+  fi
+done
+DMG=$(ls "$BUNDLE"/dmg/"$PRODUCT"_"$VERSION"_*.dmg 2>/dev/null || true)
+if [ -z "$DMG" ] || [[ "$DMG" == *$'\n'* ]] || [ ! "$DMG" -nt "$MARK" ]; then
+  die "这次构建没有生成唯一的 dmg（$BUNDLE/dmg/${PRODUCT}_${VERSION}_*.dmg）"
+fi
+
+# 更新说明：上个标签以来的 feat / fix / perf 提交标题，同时用作 Release 正文和应用里的更新说明。
+PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+# 限额用 git 自己的 -n：接 `| head` 的话，提交一多 head 读够就关管道，git log 收到 SIGPIPE 以 141 退出，
+# 在 pipefail 下整个脚本会在这里一声不吭地中止。
+git log -n 50 ${PREV:+"$PREV..HEAD"} -E --grep='^(feat|fix|perf)(\([^)]*\))?!?:' --pretty='- %s' >"$NOTES"
+if [ ! -s "$NOTES" ]; then
+  echo "- 维护性更新" >"$NOTES"
+fi
+echo >>"$NOTES"
+if [ -n "$PREV" ]; then
+  echo "完整改动：https://github.com/$REPO/compare/$PREV...v$VERSION" >>"$NOTES"
+else
+  echo "完整改动：https://github.com/$REPO/releases/tag/v$VERSION" >>"$NOTES"
+fi
+
+node "$HELPERS" manifest "$VERSION" "$TARGET" "$APP_TAR" "$APP_SIG" "$PUBKEY" "$LATEST" "$NOTES"
+
+say "产物（sha256）"
+shasum -a 256 "$APP_TAR" "$APP_SIG" "$DMG" "$LATEST"
+
+if [ -n "$DRY_RUN" ]; then
+  exit 0
+fi
+
+say "提交版本号并打标签"
+git add $VERSION_FILES
+git commit --quiet -m "chore(release): v$VERSION"
+git tag -a "v$VERSION" -m "v$VERSION"
+bumped=0
+[ -z "$(git status --porcelain)" ] || die "提交后工作区还有改动，先看 git status"
+
+say "推送到 origin"
+git push --quiet origin main
+git push --quiet origin "v$VERSION"
+# gh 在标签不存在时会自己往远端 main 的头上建一个。先确认远端标签指的就是这份产物对应的提交。
+PUSHED=$(git ls-remote origin "refs/tags/v$VERSION^{}" | cut -f1)
+[ "$PUSHED" = "$(git rev-parse HEAD)" ] || die "远端的标签 v$VERSION 没有指向本次发布的提交"
+
+say "创建 GitHub Release v$VERSION"
+if ! gh release create "v$VERSION" "$APP_TAR" "$APP_SIG" "$DMG" "$LATEST" \
+  --repo "$REPO" --verify-tag --title "v$VERSION" --notes-file "$NOTES"; then
+  die "提交和标签已经推上去了，只差 Release。补发：gh release create v$VERSION $APP_TAR $APP_SIG $DMG $LATEST --repo $REPO --verify-tag --title v$VERSION --notes-file $NOTES"
+fi
+
+say "Release 附件"
+gh release view "v$VERSION" --repo "$REPO" --json assets --jq '.assets[].name'
+VISIBILITY=$(gh repo view "$REPO" --json visibility --jq .visibility 2>/dev/null || echo UNKNOWN)
+if [ "$VISIBILITY" = "PRIVATE" ]; then
+  say "提醒：仓库是私有的，应用里的更新检查拿不到 latest.json（404）。要让更新通道生效，见 README「发版与更新通道」里的「已知限制」。"
+fi
+say "发版完成：v$VERSION"

@@ -33,6 +33,7 @@ reqwest = { version = "0.13", features = ["json", "blocking"] }
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "process", "io-util", "net"] }
 # Agent 轮次的取消令牌（B5）
 tokio-util = { version = "0.7", features = ["rt"] }
+tauri-plugin-updater = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

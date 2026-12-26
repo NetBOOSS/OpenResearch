@@ -8,11 +8,13 @@ import ToolDock from "./components/layout/ToolDock.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
+import UpdateToast from "./components/layout/UpdateToast.vue";
 import { panelOpen } from "./ai/store";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
 import { ensurePaperTitles, openRequest } from "./ai/refs";
+import { checkSilentlyOnStartup } from "./updater/store";
 
 /** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
 let stopModelWarmUp: (() => void) | null = null;
@@ -21,6 +23,8 @@ let stopModelWarmUp: (() => void) | null = null;
 // 赶在打开文献、划选文字之前；之后只要窗口在前台就保温。
 onMounted(() => {
   stopModelWarmUp = startModelWarmUp();
+  // 三期 R2/T3：在后台静默问一次有没有新版本（调试构建里跳过；有才在右下角提示）。
+  void checkSilentlyOnStartup();
   // 二期 E0：闲下来以后在后台补齐「从未打开过的文献」的页文本（可暂停，见设置）。
   // 不在应用里跑（测试 / 浏览器调试）时循环自己收口成不可用，不影响界面。
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
@@ -233,6 +237,8 @@ function syncToolboxToWidth() {
       :settings-version="settingsVersion"
       @open-settings="openSettings"
     />
+    <!-- 更新提示条（三期 R2/T3）：固定在右下角，只在静默检查发现新版本时出现。 -->
+    <UpdateToast />
   </div>
 </template>
 
