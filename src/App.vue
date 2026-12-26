@@ -70,18 +70,25 @@ function onTreeChanged() {
  */
 const translateOnOpen = ref(false);
 
-/** 引用芯片 / open_paper 发来的跳转（二期 E1/E2）：打开那篇并让阅读器翻到某页。 */
+/**
+ * 引用芯片 / open_paper 发来的跳转（二期 E1/E2）：打开那篇并让阅读器翻到某页。
+ *
+ * 阅读器开着的时候换到另一篇，PdfReader 要按文献 id 重建（模板里的 `:key`）：同一个
+ * 实例不会重新加载文档，只会把还在显示的上一篇翻到目标页。
+ */
 const readerJump = ref<{ page: number; nonce: number } | null>(null);
 
 function openPaper(paper: PaperRecord, options?: { translate?: boolean; page?: number }) {
   translateOnOpen.value = options?.translate === true;
   readingPaper.value = paper;
-  if (options?.page !== undefined) {
-    readerJump.value = {
-      page: Math.max(1, Math.round(options.page)),
-      nonce: (readerJump.value?.nonce ?? 0) + 1,
-    };
-  }
+  // 目标页只跟着这一次打开：从列表普通打开时清掉，下一篇不会莫名其妙翻到上一次跳转的页。
+  readerJump.value =
+    options?.page !== undefined
+      ? {
+          page: Math.max(1, Math.round(options.page)),
+          nonce: (readerJump.value?.nonce ?? 0) + 1,
+        }
+      : null;
 }
 
 // 芯片 / 工具的跳转请求：找齐文献记录再打开（库里没有就安静地算了——可能刚被删）。
@@ -144,6 +151,7 @@ watch(sidebarCollapsed, (collapsed) => {
     <ReaderPane>
       <PdfReader
         v-if="readingPaper !== null"
+        :key="readingPaper.id"
         :paper="readingPaper"
         :dev-source-url="devPdfUrl ?? undefined"
         :translate-on-open="translateOnOpen"

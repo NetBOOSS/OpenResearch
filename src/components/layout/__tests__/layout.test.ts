@@ -5,6 +5,7 @@ import AiPanel from "../AiPanel.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { panelOpen } from "../../../ai/store";
+import { requestOpenPaper } from "../../../ai/refs";
 
 enableAutoUnmount(afterEach);
 
@@ -223,5 +224,75 @@ describe("M7 F5：行菜单的「全文翻译」把阅读器带起来", () => {
     expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("translateOnOpen")).toBe(false);
+  });
+});
+
+describe("App：阅读器开着时跳到另一篇（引用芯片 / open_paper，二期 E1/E2）", () => {
+  const first = {
+    id: 1,
+    title: "第一篇",
+    authors: "",
+    year: 2017,
+    journal: "",
+    remarks: "",
+    filePath: "papers/a.pdf",
+    currentPage: 1,
+    totalPages: 15,
+    progressPercent: null,
+    createdAt: "2026-12-24 12:00:00",
+  };
+  const second = { ...first, id: 2, title: "第二篇", filePath: "papers/b.pdf" };
+
+  beforeEach(() => {
+    // 阅读器在这个壳里读不到文件（没有 Tauri IPC）：只看它拿到了哪一篇、哪一页。
+    mocks.listPapers.mockResolvedValue([first, second]);
+  });
+
+  it("换一篇：阅读器整篇重建，并带着目标页", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    const before = wrapper.findComponent(PdfReader);
+    expect(before.props("paper").id).toBe(1);
+
+    requestOpenPaper(2, 7);
+    await flushPromises();
+    await flushPromises();
+
+    const after = wrapper.findComponent(PdfReader);
+    expect(after.props("paper").id).toBe(2);
+    // 实例必须是新的：不重建的话阅读器还显示上一篇的文档，只会把旧文档翻到第 7 页。
+    expect(after.vm.$.uid).not.toBe(before.vm.$.uid);
+    expect(after.props("jump")?.page).toBe(7);
+  });
+
+  it("同一篇：不重建，只翻页", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    const before = wrapper.findComponent(PdfReader);
+
+    requestOpenPaper(1, 5);
+    await flushPromises();
+
+    const after = wrapper.findComponent(PdfReader);
+    expect(after.vm.$.uid).toBe(before.vm.$.uid);
+    expect(after.props("jump")?.page).toBe(5);
+  });
+
+  it("跳过页之后从列表普通打开：不带旧的目标页", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    requestOpenPaper(1, 5);
+    await flushPromises();
+    expect(wrapper.findComponent(PdfReader).props("jump")?.page).toBe(5);
+
+    wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    await wrapper.find('[data-testid="paper-row-2"]').trigger("click");
+    const reopened = wrapper.findComponent(PdfReader);
+    expect(reopened.props("paper").id).toBe(2);
+    expect(reopened.props("jump")).toBeNull();
   });
 });

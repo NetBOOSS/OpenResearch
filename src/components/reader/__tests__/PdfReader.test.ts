@@ -247,6 +247,44 @@ describe("PdfReader T4.1", () => {
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
   });
 
+  it("带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页", async () => {
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({ currentPage: 2 }), jump: { page: 3, nonce: 1 } },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+  });
+
+  it("加载途中来了跳页请求：记下，文档就绪后翻过去", async () => {
+    let release!: (value: {
+      doc: ReturnType<typeof fakeDoc>;
+      destroy: () => Promise<void>;
+    }) => void;
+    mocks.loadPdf.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const wrapper = mount(PdfReader, { props: { paper: paper({ currentPage: 1 }) } });
+    await flushPromises();
+    await wrapper.setProps({ jump: { page: 2, nonce: 1 } });
+    expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
+
+    release({ doc: fakeDoc(3), destroy: () => Promise.resolve() });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+  });
+
+  it("加载完成后换目标页：直接翻过去", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.setProps({ jump: { page: 2, nonce: 1 } });
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+    await wrapper.setProps({ jump: { page: 1, nonce: 2 } });
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
+  });
+
   it("加载失败显示错误", async () => {
     mocks.readPaper.mockRejectedValue(new Error("no such file"));
     const wrapper = mount(PdfReader, { props: { paper: paper({}) } });

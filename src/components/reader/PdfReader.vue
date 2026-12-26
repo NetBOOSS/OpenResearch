@@ -71,7 +71,19 @@ const emit = defineEmits<{
 }>();
 
 // ---------- 跳页（引用芯片 / open_paper，二期 E1/E2）----------
-// 文档还没加载完时先记下，加载完成再跳。
+// 文档还没加载完时先记下，加载完成再跳。见下方「加载」一节里的 watch（它要在 loading
+// 之后建：挂载时就带着目标页的话，回调会立刻执行）。
+
+// ---------- 加载 ----------
+// pdf.js 对象必须 shallowRef：深度 reactive 代理会破坏其内部私有字段。
+const pdfDoc = shallowRef<PdfDocument | null>(null);
+let pdfDestroy: (() => Promise<void>) | null = null;
+const loading = ref(true);
+const errorMessage = ref("");
+const openStart = ref<number | null>(null);
+const perf = ref({ loadMs: 0, parseMs: 0, renderMs: 0 });
+
+// 文档还没加载完时先记下的跳页请求（引用芯片 / open_paper，二期 E1/E2）。
 let pendingJump: { page: number; nonce: number } | null = null;
 watch(
   () => props.jump ?? null,
@@ -85,16 +97,10 @@ watch(
     }
     goToPage(jump.page);
   },
+  // immediate：阅读器是因为跳转才换的这一篇时（App 按文献 id 重建阅读器），挂载那一刻
+  // 目标页就已经在 props 里，不立刻看一眼就会丢。
+  { immediate: true },
 );
-
-// ---------- 加载 ----------
-// pdf.js 对象必须 shallowRef：深度 reactive 代理会破坏其内部私有字段。
-const pdfDoc = shallowRef<PdfDocument | null>(null);
-let pdfDestroy: (() => Promise<void>) | null = null;
-const loading = ref(true);
-const errorMessage = ref("");
-const openStart = ref<number | null>(null);
-const perf = ref({ loadMs: 0, parseMs: 0, renderMs: 0 });
 
 const perfSummary = computed(
   () =>
@@ -1010,11 +1016,14 @@ async function open() {
       autostartTranslation.value = true;
       translateOpen.value = true;
     }
-    // 恢复到上次的页（连续模式下滚动过去）。
-    if (restored > 1) {
+    // 恢复到上次的页（连续模式下滚动过去）。带着跳页请求的不恢复：目标页优先。
+    if (restored > 1 && pendingJump === null) {
       requestAnimationFrame(() => {
-        landOn(restored);
-        scrollToPage(restored, false);
+        // 这一帧还没到就翻走了（跳转刚到）：别再把页面拉回上次的页。
+        if (currentPageNumber.value === restored) {
+          landOn(restored);
+          scrollToPage(restored, false);
+        }
       });
     }
     // 打开过程中来了跳页请求（二期 E1/E2）：文档就绪了，现在跳。
