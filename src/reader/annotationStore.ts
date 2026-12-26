@@ -159,3 +159,13 @@ export async function removeNote(id: number): Promise<void> {
     noteStore.error = `删除备注失败：${error instanceof Error ? error.message : String(error)}`;
   }
 }
+
+/**
+ * 清空一篇文献的全部备注（三期 R1/T2：工具箱「清空」在备注标签下的动作）。
+ * 逐条走 removeNote（每条都是一次真删除）；调用方负责先确认。
+ */
+export async function clearNotesOf(paperId: number): Promise<void> {
+  for (const note of [...notesOf(paperId)]) {
+    await removeNote(note.id);
+  }
+}

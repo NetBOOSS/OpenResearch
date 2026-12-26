@@ -8,6 +8,7 @@ import ToolDock from "./components/layout/ToolDock.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import { panelOpen } from "./ai/store";
+import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
 import { ensurePaperTitles, openRequest } from "./ai/refs";
@@ -143,35 +144,15 @@ watch(sidebarCollapsed, (collapsed) => {
   }
 });
 
-// ---------- 右侧工具箱（三期 R1/T1）：整体可收起，状态记在本地 ----------
-
-const TOOLBOX_COLLAPSED_KEY = "paper-reader.toolbox-collapsed";
-
-function readToolboxCollapsed(): boolean {
-  try {
-    return localStorage.getItem(TOOLBOX_COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-const toolboxCollapsed = ref(readToolboxCollapsed());
-
-watch(toolboxCollapsed, (collapsed) => {
-  try {
-    localStorage.setItem(TOOLBOX_COLLAPSED_KEY, collapsed ? "1" : "0");
-  } catch {
-    // 存不了只影响「下次打开还记得」，不影响这一次。
-  }
-});
+// ---------- 右侧工具箱（三期 R1）：收起状态与标签在 toolboxStore（记在本地） ----------
 
 /**
- * 划选「解释 / 提问」会拉起 AI 栏：工具箱收着时展开它（T2 起还会切到 AI 助手标签）。
+ * 划选「解释 / 提问」会拉起 AI 栏：工具箱收着时展开它并切到 AI 助手标签。
  * 反方向不同步：手动收起不动 panelOpen——它只在这一个 watcher 里被读。
  */
 watch(panelOpen, (open) => {
   if (open) {
-    toolboxCollapsed.value = false;
+    expandToolbox("ai");
   }
 });
 
@@ -184,7 +165,7 @@ const TOOLBOX_AUTO_COLLAPSE_WIDTH = 1024;
 
 function syncToolboxToWidth() {
   if (window.innerWidth < TOOLBOX_AUTO_COLLAPSE_WIDTH) {
-    toolboxCollapsed.value = true;
+    toolbox.collapsed = true;
   }
 }
 </script>
@@ -210,8 +191,8 @@ function syncToolboxToWidth() {
       <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
-         右侧工具箱的整体收起由 App 记在本地（三期 R1/T1）。 -->
-    <ToolDock v-model:collapsed="toolboxCollapsed" :paper="readingPaper" />
+         工具箱的收起状态与标签记在 toolboxStore（三期 R1）。 -->
+    <ToolDock :paper="readingPaper" />
   </div>
 </template>
 

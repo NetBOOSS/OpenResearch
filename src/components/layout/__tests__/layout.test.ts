@@ -5,6 +5,7 @@ import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { panelOpen } from "../../../ai/store";
+import { toolbox } from "../toolboxStore";
 import { requestOpenPaper } from "../../../ai/refs";
 
 enableAutoUnmount(afterEach);
@@ -41,12 +42,16 @@ vi.mock("../../../api/library", async (importOriginal) => {
 });
 
 // AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
-// 右侧工具箱的收起状态记在本地：每个用例都从「展开」开始，别沾上一个用例留下的值。
+// 工具箱的收起状态与标签记在模块级 store、持久化在本地：每个用例都从「展开 + AI 标签」
+// 开始，别沾上一个用例留下的值。
 const TOOLBOX_KEY = "paper-reader.toolbox-collapsed";
 
 beforeEach(() => {
   panelOpen.value = true;
   localStorage.removeItem(TOOLBOX_KEY);
+  localStorage.removeItem("paper-reader.toolbox-tab");
+  toolbox.collapsed = false;
+  toolbox.tab = "ai";
 });
 
 describe("App 三栏布局壳", () => {
@@ -117,7 +122,7 @@ describe("App 三栏布局壳", () => {
   });
 
   it("工具箱收着的时候别处把它拉开（划选「解释 / 提问」），界面跟着展开", async () => {
-    localStorage.setItem(TOOLBOX_KEY, "1");
+    toolbox.collapsed = true;
     panelOpen.value = false;
     const wrapper = mount(App);
     expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
@@ -226,20 +231,23 @@ describe("M7 F3：左侧目录栏可以收起", () => {
 });
 
 describe("ToolDock 组件", () => {
-  it("collapsed=false 渲染 AI 面板内容；点收起钮发出 update:collapsed=true", async () => {
-    const wrapper = mount(ToolDock, { props: { collapsed: false } });
+  it("展开时渲染 AI 面板内容；点收起钮把 store 切到收起", async () => {
+    const wrapper = mount(ToolDock);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
     await wrapper.find('[data-testid="tool-dock-collapse"]').trigger("click");
-    expect(wrapper.emitted("update:collapsed")?.[0]).toEqual([true]);
+    expect(toolbox.collapsed).toBe(true);
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
   });
 
-  it("collapsed=true 只渲染窄竖栏，点展开钮发出 update:collapsed=false", async () => {
-    const wrapper = mount(ToolDock, { props: { collapsed: true } });
+  it("收起时是窄竖栏；点展开钮恢复", async () => {
+    toolbox.collapsed = true;
+    const wrapper = mount(ToolDock);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
 
     await wrapper.find('[data-testid="tool-dock-expand"]').trigger("click");
-    expect(wrapper.emitted("update:collapsed")?.[0]).toEqual([false]);
+    expect(toolbox.collapsed).toBe(false);
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
 });
 

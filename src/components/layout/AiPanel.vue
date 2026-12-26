@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// AI 助手面板的内容（三期 R1/T1 起收进右侧工具箱 ToolDock：收起/展开的外壳与顶栏归
-// ToolDock 管，这里只留会话列表、模型状态与对话面板）。
+// AI 助手面板的内容（三期 R1/T2 起收进右侧工具箱 ToolDock 的「AI 助手」标签：
+// 顶栏（标签条、清空、设置齿轮、收起）归 ToolDock 管，这里只留会话列表、模型状态与
+// 对话面板；「去配置」向上发 open-settings，由 ToolDock 打开设置）。
 // M4 起提供模型服务设置入口并显示当前使用中的模型；
-// M5 起里面是对话面板；二期 B7 起顶栏可以选「科研助手（内置）/ 直连模型」，并显示科研助手的状态；
-// 二期 C1 起顶部是会话列表（新建 / 重命名 / 删除，随打开的文献筛过），没有打开文献时是工作台会话。
+// M5 起里面是对话面板；二期 B7 起可以选「科研助手（内置）/ Claude / 直连模型」，并显示科研助手的状态；
+// 二期 C1 起是会话列表（新建 / 重命名 / 删除，随打开的文献筛过），没有打开文献时是工作台会话。
 import { computed, onMounted, ref, watch } from "vue";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
@@ -12,7 +13,6 @@ import type { PaperRecord } from "../../api/library";
 import {
   chat,
   bindContext,
-  clearConversation,
   createSession,
   deleteSession,
   refreshBackendStatus,
@@ -23,7 +23,6 @@ import {
 import ChatPanel from "../ai/ChatPanel.vue";
 import PermissionDialog from "../ai/PermissionDialog.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
-import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 
 const props = defineProps<{
   /** 正在阅读的文献；null = 显示文献列表，AI 栏是工作台会话 */
@@ -31,8 +30,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 向上请求收起工具箱（ToolDock 的外壳负责真正的收起） */
-  collapse: [];
+  /** 请求打开设置（ToolDock 接住：T2 开对话框，T4 起是独立设置页） */
+  "open-settings": [];
 }>();
 
 const currentPaper = computed(() => props.paper ?? null);
@@ -110,9 +109,6 @@ async function revealSidecarLog() {
   }
 }
 
-/** 设置对话框开关 */
-const settingsOpen = ref(false);
-
 // ---------- 会话（T6.3，二期 C） ----------
 /** 换文献、关掉文献都经这里重新绑定；面板收起再展开时上下文没变就沿用现有的会话。 */
 watch(
@@ -171,53 +167,12 @@ async function onDeleteConfirmed() {
   }
 }
 
-/** 清空当前会话的二次确认。 */
-const clearConfirmOpen = ref(false);
-
-async function onClearConfirmed() {
-  clearConfirmOpen.value = false;
-  await clearConversation();
-}
+/** 设置变更后由 ToolDock 调（ProviderSettingsDialog 的 changed）：重新读使用中的配置。 */
+defineExpose({ reload: loadActive });
 </script>
 
 <template>
   <aside class="ai-panel" data-testid="ai-panel">
-    <header class="pane-header">
-      <h2>AI 助手</h2>
-      <div class="header-actions">
-        <button
-          v-if="chat.session !== null && !chat.sending"
-          type="button"
-          class="pane-toggle clear-button"
-          data-testid="chat-clear"
-          title="清空这个会话的对话历史"
-          aria-label="清空会话"
-          @click="clearConfirmOpen = true"
-        >
-          清空
-        </button>
-        <button
-          type="button"
-          class="pane-toggle"
-          data-testid="provider-settings-open"
-          title="模型服务设置"
-          aria-label="模型服务设置"
-          @click="settingsOpen = true"
-        >
-          &#9881;
-        </button>
-        <button
-          type="button"
-          class="pane-toggle"
-          data-testid="tool-dock-collapse"
-          title="收起工具箱"
-          aria-label="收起工具箱"
-          @click="emit('collapse')"
-        >
-          »
-        </button>
-      </div>
-    </header>
     <div class="pane-body ai-body">
       <!-- 会话列表（二期 C）：开着文献时是这篇文献的会话 + 工作台会话；没开文献时只有工作台会话。 -->
       <section class="session-block" data-testid="session-block">
@@ -383,7 +338,7 @@ async function onClearConfirmed() {
             type="button"
             class="link-button"
             data-testid="provider-settings-open-empty"
-            @click="settingsOpen = true"
+            @click="emit('open-settings')"
           >
             去配置
           </button>
@@ -397,22 +352,6 @@ async function onClearConfirmed() {
       <ChatPanel />
     </div>
   </aside>
-
-  <ProviderSettingsDialog
-    :open="settingsOpen"
-    @close="settingsOpen = false"
-    @changed="loadActive"
-  />
-
-  <ConfirmDialog
-    :open="clearConfirmOpen"
-    title="清空会话"
-    :message="`将删除「${chat.session?.title ?? ''}」的全部对话历史，不可恢复。`"
-    confirm-text="清空"
-    danger
-    @confirm="onClearConfirmed"
-    @cancel="clearConfirmOpen = false"
-  />
 
   <ConfirmDialog
     :open="deleteTarget !== null"

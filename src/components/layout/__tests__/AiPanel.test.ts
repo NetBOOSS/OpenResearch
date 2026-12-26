@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import AiPanel from "../AiPanel.vue";
-import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
 import type { AgentBackendStatus, ClaudeCliStatus } from "../../../api/agent";
 import type { ModelProvider } from "../../../api/providers";
 import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
@@ -78,7 +77,7 @@ function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProv
 }
 
 async function mountPanel() {
-  const wrapper = mount(AiPanel, { props: { open: true } });
+  const wrapper = mount(AiPanel);
   await flushPromises();
   return wrapper;
 }
@@ -232,16 +231,15 @@ describe("AiPanel 回答方式与科研助手状态（二期 B7）", () => {
 });
 
 describe("AiPanel 模型状态与设置入口", () => {
-  it("没有启用任何配置时提示去配置，点击打开设置对话框", async () => {
+  it("没有启用任何配置时提示去配置；点击向上发 open-settings（R1/T2 起设置入口在工具箱顶栏）", async () => {
     mocks.listModelProviders.mockResolvedValue([provider(1)]);
     const wrapper = await mountPanel();
 
     const status = wrapper.find('[data-testid="active-provider"]');
     expect(status.text()).toContain("尚未配置模型服务");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(false);
 
     await wrapper.find('[data-testid="provider-settings-open-empty"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(true);
+    expect(wrapper.emitted("open-settings")?.length).toBe(1);
   });
 
   it("显示使用中的配置名与模型，不显示未启用的配置", async () => {
@@ -266,18 +264,7 @@ describe("AiPanel 模型状态与设置入口", () => {
     expect(wrapper.find('[data-testid="active-provider"]').text()).toContain("尚未配置");
   });
 
-  it("点齿轮打开设置对话框，点关闭收回", async () => {
-    mocks.listModelProviders.mockResolvedValue([]);
-    const wrapper = await mountPanel();
-
-    await wrapper.find('[data-testid="provider-settings-open"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="provider-settings-close"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(false);
-  });
-
-  it("设置变更后重新读取使用中的配置", async () => {
+  it("暴露 reload：设置变更后（ToolDock 接住 ProviderSettingsDialog 的 changed）重新读取使用中的配置", async () => {
     mocks.listModelProviders.mockResolvedValue([provider(1)]);
     const wrapper = await mountPanel();
     expect(wrapper.find('[data-testid="active-provider"]').text()).toContain("尚未配置");
@@ -285,7 +272,7 @@ describe("AiPanel 模型状态与设置入口", () => {
     mocks.listModelProviders.mockResolvedValue([
       provider(1, { name: "DeepSeek 主力", isActive: true }),
     ]);
-    wrapper.findComponent(ProviderSettingsDialog).vm.$emit("changed");
+    (wrapper.vm as unknown as { reload: () => void }).reload();
     await flushPromises();
 
     expect(wrapper.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");
@@ -356,7 +343,7 @@ describe("AiPanel 会话列表（二期 C）", () => {
     // 只有最近用过的那个会话（第一次读）有历史。
     mocks.listChatMessages.mockResolvedValue([]);
     mocks.listChatMessages.mockResolvedValueOnce(history());
-    const wrapper = mount(AiPanel, { props: { open: true, paper: paper(id) } });
+    const wrapper = mount(AiPanel, { props: { paper: paper(id) } });
     await flushPromises();
     return wrapper;
   }
@@ -374,7 +361,6 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(wrapper.find('[data-testid="chat-message-user"]').text()).toContain(
       "这篇文章的贡献是什么？",
     );
-    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(true);
   });
 
   it("点一项切过去；工作台会话带「工作台」标；正在回答的会话标「回答中…」", async () => {
@@ -414,10 +400,9 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(mocks.listChatSessions).toHaveBeenLastCalledWith(null);
     expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("工作台");
     expect(wrapper.find('[data-testid="session-empty"]').text()).toContain("工作台会话");
-    // 工作台会话不绑定文献，对话面板照常在；还没有会话，所以没有「清空」。
+    // 工作台会话不绑定文献，对话面板照常在。
     expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(false);
   });
 
   it("还没有会话时提示可以直接提问；点「新建」建一个并切过去（开着文献是文献会话）", async () => {
@@ -504,42 +489,5 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(names(wrapper)).toEqual(["会话2"]);
     expect(chat.session?.id).toBe(2);
   });
-
-  it("点「清空」先弹确认；确认后清空当前会话，取消则什么都不动", async () => {
-    mocks.clearChat.mockResolvedValue(undefined);
-    const wrapper = await mountWithPaper(7, [session(1)]);
-
-    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false);
-    expect(mocks.clearChat).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
-    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
-    await flushPromises();
-    expect(mocks.clearChat).toHaveBeenCalledWith(1);
-    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="chat-empty"]').exists()).toBe(true);
-  });
-
-  it("清空失败时在对话区显示原因", async () => {
-    mocks.clearChat.mockRejectedValue("数据库正忙");
-    const wrapper = await mountWithPaper(7, [session(1)]);
-    await wrapper.find('[data-testid="chat-clear"]').trigger("click");
-    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="chat-error"]').text()).toContain("清空失败：数据库正忙");
-  });
-
-  it("回答进行中不显示「清空」", async () => {
-    const wrapper = await mountWithPaper(7, [session(1)]);
-    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(true);
-    chat.sending = true;
-    await flushPromises();
-    expect(wrapper.find('[data-testid="chat-clear"]').exists()).toBe(false);
-  });
+  // 「清空」的用例搬去了 ToolDock.test.ts：R1/T2 起清空按钮在工具箱顶栏，按当前标签生效。
 });
