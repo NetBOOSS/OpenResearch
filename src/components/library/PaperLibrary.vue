@@ -745,10 +745,16 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   white-space: nowrap;
 }
 
+/* 行尾三个元素（三期 R0/F4）：统一按中线对齐——以前只有第二个按钮和菜单有
+   vertical-align: middle，编辑按钮按基线对齐，几个元素上下错开几像素。 */
+.col-action .edit-btn,
+.col-action .row-menu {
+  vertical-align: middle;
+}
+
 .col-action .edit-btn + .edit-btn,
 .col-action .row-menu {
   margin-left: 4px;
-  vertical-align: middle;
 }
 
 .edit-btn.delete {
