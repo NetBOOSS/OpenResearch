@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import ProviderSettingsDialog from "../ProviderSettingsDialog.vue";
+import ProviderSettingsPanel from "../ProviderSettingsPanel.vue";
 import {
   type ConnectionTestResult,
   type LlmErrorKind,
@@ -136,7 +136,7 @@ function installBackend() {
 }
 
 async function openDialog() {
-  const wrapper = mount(ProviderSettingsDialog, { props: { open: true } });
+  const wrapper = mount(ProviderSettingsPanel);
   await flushPromises();
   return wrapper;
 }
@@ -197,7 +197,7 @@ async function openCreateForm() {
   return wrapper;
 }
 
-describe("ProviderSettingsDialog 列表与打码", () => {
+describe("ProviderSettingsPanel 列表与打码", () => {
   it("打开时加载配置列表，Key 只显示打码串并标出使用中的配置", async () => {
     seed(1, { name: "DeepSeek 主力", isActive: true });
     seed(2, { name: "本地 Splash", providerType: "splash", model: "" }, "");
@@ -232,7 +232,7 @@ describe("ProviderSettingsDialog 列表与打码", () => {
   });
 });
 
-describe("ProviderSettingsDialog 新建", () => {
+describe("ProviderSettingsPanel 新建", () => {
   it("默认选中 DeepSeek 并预填 BaseURL；切到 Splash 换默认值并说明两种端口", async () => {
     const wrapper = await openDialog();
     await wrapper.find('[data-testid="provider-new"]').trigger("click");
@@ -360,7 +360,7 @@ describe("ProviderSettingsDialog 新建", () => {
   });
 });
 
-describe("ProviderSettingsDialog 编辑", () => {
+describe("ProviderSettingsPanel 编辑", () => {
   it("打开编辑：字段预填，Key 输入框为空并提示保持不变", async () => {
     seed(1, { name: "DeepSeek 主力", model: "deepseek-chat" });
     const wrapper = await openDialog();
@@ -416,7 +416,7 @@ describe("ProviderSettingsDialog 编辑", () => {
   });
 });
 
-describe("ProviderSettingsDialog 启用切换", () => {
+describe("ProviderSettingsPanel 启用切换", () => {
   it("点启用后该配置变为使用中，原来那份退出，并通知父组件", async () => {
     seed(1, { name: "A", isActive: true });
     seed(2, { name: "B" });
@@ -447,7 +447,7 @@ describe("ProviderSettingsDialog 启用切换", () => {
   });
 });
 
-describe("ProviderSettingsDialog 删除保护", () => {
+describe("ProviderSettingsPanel 删除保护", () => {
   it("使用中的配置删除按钮不可用", async () => {
     seed(1, { isActive: true });
     const wrapper = await openDialog();
@@ -496,38 +496,34 @@ describe("ProviderSettingsDialog 删除保护", () => {
   });
 });
 
-describe("ProviderSettingsDialog 关闭", () => {
-  it("关闭对话框会清掉尚未保存的 Key 输入", async () => {
-    const wrapper = mount(ProviderSettingsDialog, { props: { open: true } });
+describe("ProviderSettingsPanel 关闭与重挂", () => {
+  it("离开设置页（卸载）再回来：未保存的输入清掉，回到空态", async () => {
+    const wrapper = mount(ProviderSettingsPanel);
     await flushPromises();
     await wrapper.find('[data-testid="provider-new"]').trigger("click");
     await flushPromises();
     await wrapper.find('[data-testid="provider-api-key"]').setValue(SECRET);
     await wrapper.find('[data-testid="provider-name"]').setValue("没保存的名字");
 
-    await wrapper.setProps({ open: false });
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(false);
-
-    await wrapper.setProps({ open: true });
+    // 设置页是主区域视图：离开 = 卸载，回来 = 重新挂载。
+    wrapper.unmount();
+    const reopened = mount(ProviderSettingsPanel);
     await flushPromises();
-    expect(wrapper.find('[data-testid="provider-form"]').exists()).toBe(false);
-    expect(wrapper.html()).not.toContain(SECRET);
-    expect(wrapper.html()).not.toContain("没保存的名字");
+    expect(reopened.find('[data-testid="provider-form"]').exists()).toBe(false);
+    expect(reopened.html()).not.toContain(SECRET);
+    expect(reopened.html()).not.toContain("没保存的名字");
   });
 
-  it("点关闭按钮和取消按钮发出 close / 回到空态", async () => {
+  it("取消按钮回到空态", async () => {
     const wrapper = await openDialog();
     await wrapper.find('[data-testid="provider-new"]').trigger("click");
     await flushPromises();
     await wrapper.find('[data-testid="provider-cancel"]').trigger("click");
     expect(wrapper.find('[data-testid="provider-form"]').exists()).toBe(false);
-
-    await wrapper.find('[data-testid="provider-settings-close"]').trigger("click");
-    expect(wrapper.emitted("close")).toHaveLength(1);
   });
 });
 
-describe("ProviderSettingsDialog 测试连接", () => {
+describe("ProviderSettingsPanel 测试连接", () => {
   it("成功：显示模型与延迟，且不会保存任何东西", async () => {
     mocks.testProviderConnection.mockResolvedValue(okResult("deepseek-chat", 123));
     const wrapper = await openCreateForm();
@@ -763,7 +759,7 @@ describe("ProviderSettingsDialog 测试连接", () => {
   });
 });
 
-describe("ProviderSettingsDialog 模型列表", () => {
+describe("ProviderSettingsPanel 模型列表", () => {
   const MODEL = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M";
 
   it("点「获取」：用表单的 BaseURL 与 Key 拉取，模型名为空时自动选第一个", async () => {
@@ -911,25 +907,9 @@ describe("ProviderSettingsDialog 模型列表", () => {
   });
 });
 
-describe("ProviderSettingsDialog 里的 Claude CLI 一节（二期 C5）", () => {
-  it("底部有一行收起的摘要；点开后能改路径，保存进设置项", async () => {
-    const wrapper = await openDialog();
-    expect(wrapper.find('[data-testid="claude-cli-summary"]').text()).toBe(
-      "已找到 · /tools/claude · 2.1.351 (Claude Code)",
-    );
-    expect(wrapper.find('[data-testid="claude-cli-form"]').exists()).toBe(false);
+// Claude CLI / 页面缓存 / 外部 Agent 三节搬进了设置页（R1/T4），它们的用例在 SettingsPage.test.ts。
 
-    await wrapper.find('[data-testid="claude-cli-toggle"]').trigger("click");
-    await wrapper.find('[data-testid="claude-cli-input"]').setValue("/opt/claude");
-    await wrapper.find('[data-testid="claude-cli-form"]').trigger("submit");
-    await flushPromises();
-    expect(claudeMocks.setClaudeCliPath).toHaveBeenCalledWith("/opt/claude");
-    // 上面的模型服务表单不受影响（两节各管各的）。
-    expect(wrapper.find('[data-testid="provider-form"]').exists()).toBe(false);
-  });
-});
-
-describe("ProviderSettingsDialog 上下文窗口与最大输出（二期 C6）", () => {
+describe("ProviderSettingsPanel 上下文窗口与最大输出（二期 C6）", () => {
   it("留空提交 null；填了提交数字；坏值报错且不能保存", async () => {
     const wrapper = await openCreateForm();
     const save = wrapper.find('[data-testid="provider-save"]');

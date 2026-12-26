@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ToolDock from "../ToolDock.vue";
-import ProviderSettingsDialog from "../../settings/ProviderSettingsDialog.vue";
 import { toolbox } from "../toolboxStore";
 import { chat, openConversation } from "../../../ai/store";
 import { noteStore } from "../../../reader/annotationStore";
@@ -307,37 +306,37 @@ describe("ToolDock 清空（按当前标签生效，R1/T2）", () => {
   });
 });
 
-describe("ToolDock 设置入口（R1/T2，T4 换成独立设置页）", () => {
-  it("齿轮打开模型服务设置对话框，点关闭收回", async () => {
+describe("ToolDock 设置入口（R1/T4：齿轮向上发 open-settings，App 打开设置页）", () => {
+  it("齿轮发 open-settings", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountWithPaper();
 
     await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="provider-settings-close"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(false);
+    expect(wrapper.emitted("open-settings")?.length).toBe(1);
   });
 
-  it("AI 面板「去配置」发来的 open-settings 也打开同一个对话框", async () => {
+  it("AI 面板「去配置」发来的 open-settings 也向上转", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountWithPaper();
 
     await wrapper.find('[data-testid="provider-settings-open-empty"]').trigger("click");
-    expect(wrapper.find('[data-testid="provider-settings-dialog"]').exists()).toBe(true);
+    expect(wrapper.emitted("open-settings")?.length).toBe(1);
   });
 
-  it("设置变更后 AI 面板重新读取使用中的配置", async () => {
+  it("settingsVersion 变化时 AI 面板重新读取使用中的配置", async () => {
     mocks.listModelProviders.mockResolvedValue([provider(1)]);
-    const wrapper = await mountWithPaper();
+    const wrapper = mount(ToolDock, {
+      props: { paper: paper(7), settingsVersion: 0 },
+    });
+    await flushPromises();
+    // 开着文献 → 绑定文献会话。
+    mocks.listChatSessions.mockResolvedValue([]);
     expect(wrapper.find('[data-testid="active-provider"]').text()).toContain("尚未配置");
 
     mocks.listModelProviders.mockResolvedValue([
       provider(1, { name: "DeepSeek 主力", isActive: true }),
     ]);
-    // 对话框开着才挂载：先点齿轮，再从对话框发 changed。
-    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
-    wrapper.findComponent(ProviderSettingsDialog).vm.$emit("changed");
+    await wrapper.setProps({ settingsVersion: 1 });
     await flushPromises();
 
     expect(wrapper.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");

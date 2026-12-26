@@ -7,7 +7,7 @@
  * 「AI 助手」标签里是原来的 AI 面板（会话、回答方式、对话），功能不变；
  * 「备注」标签是当前文献的备注列表（T3）。
  */
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref } from "vue";
 import type { PaperRecord } from "../../api/library";
 import { chat, clearConversation } from "../../ai/store";
 import { clearNotesOf, notesOf } from "../../reader/annotationStore";
@@ -15,11 +15,17 @@ import { switchToolboxTab, toolbox, type ToolboxTab } from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
-import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 
 const props = defineProps<{
   /** 正在阅读的文献；null = 文献列表（AI 是工作台会话，备注没有对象） */
   paper?: PaperRecord | null;
+  /** 设置页里改动了配置（App 递增）：AI 面板据此重读使用中的配置 */
+  settingsVersion?: number;
+}>();
+
+const emit = defineEmits<{
+  /** 齿轮 / 「去配置」：App 打开独立设置页（R1/T4） */
+  "open-settings": [];
 }>();
 
 function toggle() {
@@ -66,22 +72,6 @@ async function onClearConfirmed() {
   if (props.paper != null) {
     await clearNotesOf(props.paper.id);
   }
-}
-
-// ---------- 设置入口 ----------
-
-/** 设置对话框（T4 会换成独立设置页，这里先保持原入口）。 */
-const settingsOpen = ref(false);
-
-/** AI 面板实例：设置变更后让它重读使用中的配置。 */
-const aiPanel = useTemplateRef<InstanceType<typeof AiPanel>>("ai-panel");
-
-function openSettings() {
-  settingsOpen.value = true;
-}
-
-function onSettingsChanged() {
-  aiPanel.value?.reload();
 }
 </script>
 
@@ -135,7 +125,7 @@ function onSettingsChanged() {
           data-testid="toolbox-settings"
           title="设置"
           aria-label="设置"
-          @click="openSettings"
+          @click="emit('open-settings')"
         >
           &#9881;
         </button>
@@ -156,9 +146,9 @@ function onSettingsChanged() {
          工具确认框（PermissionDialog）在 AI 标签里，跟原来收起右栏时的行为一致。 -->
     <AiPanel
       v-if="toolbox.tab === 'ai'"
-      ref="ai-panel"
       :paper="props.paper"
-      @open-settings="openSettings"
+      :settings-version="props.settingsVersion"
+      @open-settings="emit('open-settings')"
     />
     <NotesPanel v-else :paper="props.paper" />
   </aside>
@@ -180,12 +170,6 @@ function onSettingsChanged() {
       «
     </button>
   </div>
-
-  <ProviderSettingsDialog
-    :open="settingsOpen"
-    @close="settingsOpen = false"
-    @changed="onSettingsChanged"
-  />
 
   <ConfirmDialog
     :open="clearConfirmOpen"

@@ -43,6 +43,8 @@ const emit = defineEmits<{
   changed: [];
   /** v-model:collapsed */
   "update:collapsed": [value: boolean];
+  /** 左下角的设置按钮（R1/T4：与工具箱齿轮打开同一个设置页） */
+  "open-settings": [];
 }>();
 
 const tree = ref<CollectionTreeNodeData[]>([]);
@@ -202,7 +204,7 @@ function toggleCollapsed() {
 </script>
 
 <template>
-  <!-- 收起：一条窄栏，只留展开按钮 -->
+  <!-- 收起：一条窄栏，留展开按钮与设置入口 -->
   <div
     v-if="collapsed"
     class="library-rail"
@@ -218,6 +220,16 @@ function toggleCollapsed() {
       @click="toggleCollapsed"
     >
       »
+    </button>
+    <button
+      type="button"
+      class="rail-settings"
+      data-testid="app-settings-open"
+      title="设置"
+      aria-label="设置"
+      @click="emit('open-settings')"
+    >
+      &#9881;
     </button>
   </div>
 
@@ -303,6 +315,19 @@ function toggleCollapsed() {
       </p>
     </div>
 
+    <div class="sidebar-foot">
+      <button
+        type="button"
+        class="foot-settings"
+        data-testid="app-settings-open"
+        title="设置"
+        @click="emit('open-settings')"
+      >
+        <span class="foot-gear">&#9881;</span>
+        设置
+      </button>
+    </div>
+
     <ConfirmDialog
       :open="deleteTarget !== null"
       title="删除目录"
@@ -329,8 +354,9 @@ function toggleCollapsed() {
 
 .library-rail {
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   padding-top: 8px;
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
@@ -385,5 +411,54 @@ function toggleCollapsed() {
 
 .root-edit {
   padding: 4px 8px;
+}
+
+/* 左下角的设置入口（R1/T4）：贴着侧栏底边，与目录树之间留白 */
+.sidebar-foot {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding: 8px 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.foot-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+
+.foot-settings:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.foot-gear {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.rail-settings {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  padding: 4px 6px;
+  margin-top: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.rail-settings:hover {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
 }
 </style>

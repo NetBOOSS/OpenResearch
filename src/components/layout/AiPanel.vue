@@ -27,10 +27,12 @@ import ConfirmDialog from "../common/ConfirmDialog.vue";
 const props = defineProps<{
   /** 正在阅读的文献；null = 显示文献列表，AI 栏是工作台会话 */
   paper?: PaperRecord | null;
+  /** 设置页里改动了配置（App 递增）：变化时重读使用中的配置（R1/T4） */
+  settingsVersion?: number;
 }>();
 
 const emit = defineEmits<{
-  /** 请求打开设置（ToolDock 接住：T2 开对话框，T4 起是独立设置页） */
+  /** 请求打开设置（App 打开独立设置页） */
   "open-settings": [];
 }>();
 
@@ -167,8 +169,13 @@ async function onDeleteConfirmed() {
   }
 }
 
-/** 设置变更后由 ToolDock 调（ProviderSettingsDialog 的 changed）：重新读使用中的配置。 */
-defineExpose({ reload: loadActive });
+// 设置页里改动了配置（App 把 settingsVersion 加一）：重读使用中的配置。
+watch(
+  () => props.settingsVersion,
+  () => {
+    void loadActive();
+  },
+);
 </script>
 
 <template>

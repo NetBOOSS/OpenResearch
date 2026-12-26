@@ -173,6 +173,35 @@ describe("App 三栏布局壳", () => {
   });
 });
 
+describe("App 设置页（R1/T4）", () => {
+  it("左下角设置按钮打开独立设置页（主区域切换，不是弹窗）；✕ 回到文献库", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
+    // 文献列表被设置页换掉了（主区域只有一个视图）。
+    expect(wrapper.find('[data-testid="paper-table"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="reader-pane"]').exists()).toBe(true);
+  });
+
+  it("工具箱齿轮打开同一个设置页；点目录树也会回到文献库", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="paper-library"]')).toBeTruthy();
+  });
+});
+
 describe("M7 F3：左侧目录栏可以收起", () => {
   const KEY = "paper-reader.sidebar-collapsed";
 

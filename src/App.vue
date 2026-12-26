@@ -7,6 +7,7 @@ import ReaderPane from "./components/layout/ReaderPane.vue";
 import ToolDock from "./components/layout/ToolDock.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
+import SettingsPage from "./components/settings/SettingsPage.vue";
 import { panelOpen } from "./ai/store";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
@@ -86,6 +87,7 @@ const readerJump = ref<{ page: number; nonce: number } | null>(null);
 function openPaper(paper: PaperRecord, options?: { translate?: boolean; page?: number }) {
   translateOnOpen.value = options?.translate === true;
   readingPaper.value = paper;
+  activeView.value = "library";
   // 目标页只跟着这一次打开：从列表普通打开时清掉，下一篇不会莫名其妙翻到上一次跳转的页。
   readerJump.value =
     options?.page !== undefined
@@ -121,6 +123,19 @@ watch(openRequest, async (request) => {
 function closePaper() {
   readingPaper.value = null;
   translateOnOpen.value = false;
+  activeView.value = "library";
+}
+
+// ---------- 设置页（三期 R1/T4，owner 意见 10）：主区域整页切换，不是弹窗 ----------
+
+/** 中间区在哪个视图：文献库 / 设置页；打开文献时回到文献库语义（阅读器接管中间区）。 */
+const activeView = ref<"library" | "settings">("library");
+
+/** 设置页里改了配置就加一：工具箱的模型状态据此重读。 */
+const settingsVersion = ref(0);
+
+function openSettings() {
+  activeView.value = "settings";
 }
 
 /** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
@@ -175,24 +190,40 @@ function syncToolboxToWidth() {
     <LibrarySidebar
       v-model:collapsed="sidebarCollapsed"
       :selected="selectedScope"
-      @select="selectedScope = $event"
+      @select="
+        selectedScope = $event;
+        activeView = 'library';
+      "
       @changed="onTreeChanged"
+      @open-settings="openSettings"
     />
     <ReaderPane>
-      <PdfReader
-        v-if="readingPaper !== null"
-        :key="readingPaper.id"
-        :paper="readingPaper"
-        :dev-source-url="devPdfUrl ?? undefined"
-        :translate-on-open="translateOnOpen"
-        :jump="readerJump"
-        @close="closePaper"
+      <!-- 设置页是中间区的第三个视图：主区域整页切换（不是弹窗），✕ 或点目录树 / 打开文献离开。 -->
+      <SettingsPage
+        v-if="activeView === 'settings'"
+        @close="activeView = 'library'"
+        @changed="settingsVersion += 1"
       />
-      <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
+      <template v-else>
+        <PdfReader
+          v-if="readingPaper !== null"
+          :key="readingPaper.id"
+          :paper="readingPaper"
+          :dev-source-url="devPdfUrl ?? undefined"
+          :translate-on-open="translateOnOpen"
+          :jump="readerJump"
+          @close="closePaper"
+        />
+        <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
+      </template>
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
          工具箱的收起状态与标签记在 toolboxStore（三期 R1）。 -->
-    <ToolDock :paper="readingPaper" />
+    <ToolDock
+      :paper="readingPaper"
+      :settings-version="settingsVersion"
+      @open-settings="openSettings"
+    />
   </div>
 </template>
 

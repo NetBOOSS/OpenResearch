@@ -264,15 +264,16 @@ describe("AiPanel 模型状态与设置入口", () => {
     expect(wrapper.find('[data-testid="active-provider"]').text()).toContain("尚未配置");
   });
 
-  it("暴露 reload：设置变更后（ToolDock 接住 ProviderSettingsDialog 的 changed）重新读取使用中的配置", async () => {
+  it("settingsVersion 变化时重新读取使用中的配置（R1/T4：设置页改动由 App 递增传进来）", async () => {
     mocks.listModelProviders.mockResolvedValue([provider(1)]);
-    const wrapper = await mountPanel();
+    const wrapper = mount(AiPanel);
+    await flushPromises();
     expect(wrapper.find('[data-testid="active-provider"]').text()).toContain("尚未配置");
 
     mocks.listModelProviders.mockResolvedValue([
       provider(1, { name: "DeepSeek 主力", isActive: true }),
     ]);
-    (wrapper.vm as unknown as { reload: () => void }).reload();
+    await wrapper.setProps({ settingsVersion: 1 });
     await flushPromises();
 
     expect(wrapper.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");
