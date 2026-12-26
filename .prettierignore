@@ -9,3 +9,5 @@ src-tauri/icons
 docs
 # Playwright 冒烟调试时落在仓库根的快照与脚本副本，不是要格式化的源码
 .playwright-mcp/
+# 设计原型（OpenDesign 交付物，不做格式化/lint）
+prototype/
