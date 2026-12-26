@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * 独立设置页（三期 R1/T4，owner 意见 10）：主区域整页切换，不再是弹窗。
- * R2 起的分区：模型服务（供应商列表，T2 重做）、页面缓存。二期 C5 的 Claude CLI 与
- * E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
+ * 分区：模型服务（供应商列表，R2/T2 按 CC-switch 的路子重做：点预设、填 Key、「当前使用」单选）、
+ * 页面缓存。二期 C5 的 Claude CLI 与 E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
  * 右栏工具箱的齿轮与左下角的设置按钮都打开这一页。
  *
  * 这一页铺满中间区（绝对定位盖在上面）。阅读中打开时底下的阅读器不卸载、只是被盖住：
@@ -12,7 +12,7 @@ import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 
 const emit = defineEmits<{
-  /** 配置增删改或切换了使用中的配置（App 据此让工具箱的模型状态重读） */
+  /** 配置增删改或切换了「当前使用」的配置（App 据此让工具箱的模型状态重读） */
   changed: [];
   /** 返回文献库 */
   close: [];
@@ -38,7 +38,10 @@ const emit = defineEmits<{
     <div class="settings-body">
       <section class="settings-section" data-testid="settings-section-providers">
         <h3 class="section-title">模型服务</h3>
-        <p class="section-hint">对话与翻译都走使用中的这份配置；调用模型的 Key 只保存在本机。</p>
+        <p class="section-hint">
+          可以添加多个供应商，各存一份 Key；科研助手、翻译和备用通道都用「当前使用」的那一份。Key
+          只保存在本机。
+        </p>
         <ProviderSettingsPanel @changed="emit('changed')" />
       </section>
 

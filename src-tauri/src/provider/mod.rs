@@ -7,10 +7,17 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 /// 预设服务商类型（splash = 本地推理引擎，默认无鉴权）。
-pub const PROVIDER_TYPES: [&str; 6] = [
+///
+/// 界面上的预设（设置页「模型服务」，R2/T2）除了 `custom` 和 `ollama` 都在这里：`custom`
+/// 的地址由用户自己填；`ollama` 不再是预设，只为老库里已有的这种配置留着。
+pub const PROVIDER_TYPES: [&str; 10] = [
     "deepseek",
     "zhipu",
     "tokenplus",
+    "moonshot",
+    "qwen",
+    "siliconflow",
+    "openrouter",
     "ollama",
     "splash",
     "custom",
@@ -27,6 +34,11 @@ pub fn default_base_url(provider_type: &str) -> &'static str {
         "deepseek" => "https://api.deepseek.com",
         "zhipu" => "https://open.bigmodel.cn/api/paas/v4",
         "tokenplus" => "https://api.tokenplus.cn/v1",
+        // R2 新增四家，都是各家文档里的 OpenAI 兼容端点。
+        "moonshot" => "https://api.moonshot.cn/v1",
+        "qwen" => "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "siliconflow" => "https://api.siliconflow.cn/v1",
+        "openrouter" => "https://openrouter.ai/api/v1",
         "ollama" => "http://localhost:11434/v1",
         // splash 本地推理引擎（github.com/incoai/splash），默认无鉴权。
         // 桌面应用默认 18000；`splash serve` CLI 默认 8000（在界面上改一下即可）。
@@ -43,16 +55,22 @@ pub fn default_base_url(provider_type: &str) -> &'static str {
 /// | --- | --- | --- |
 /// | splash | `chat_template_kwargs.enable_thinking=false` | M5 在 Splash 上实测 |
 /// | deepseek、zhipu | `thinking: {"type":"disabled"}` | 两家的接口文档（DeepSeek 另认 `reasoning_effort: "none"`） |
+/// | qwen、siliconflow | `enable_thinking: false` | 百炼与 SiliconFlow 的接口文档 |
+/// | moonshot | `reasoning_effort: "low"` | Kimi 文档：K3 系列始终思考，只认 low / high / max |
+/// | openrouter | 不发参数 | OpenRouter 用自家的 `reasoning` 对象，不认上面任何一种 |
 /// | 其余（ollama、tokenplus、custom） | `reasoning_effort: "none"` | OpenAI 的写法；Ollama 的兼容端点也认 |
 ///
-/// 云端那几档只对照了文档，没有用真实 Key 实测过。所以请求层留了退路：服务端以 400 / 422
-/// 拒绝时，去掉这个参数按普通模式重发（见 `llm` 的 `open_chat`）——最坏是没关成思考，
-/// 不是请求失败。
+/// 云端那几档里只有 deepseek、zhipu、tokenplus 用真实 Key 实测过，其余只对照了文档。
+/// 所以请求层留了退路：服务端以 400 / 422 拒绝时，去掉这个参数按普通模式重发
+/// （见 `llm` 的 `open_chat`）——最坏是没关成思考，不是请求失败。
 pub fn thinking_style(provider_type: &str) -> crate::llm::ThinkingStyle {
     use crate::llm::ThinkingStyle;
     match provider_type {
         "splash" => ThinkingStyle::ChatTemplateKwargs,
         "deepseek" | "zhipu" => ThinkingStyle::ThinkingDisabled,
+        "qwen" | "siliconflow" => ThinkingStyle::EnableThinkingFlag,
+        "moonshot" => ThinkingStyle::ReasoningLow,
+        "openrouter" => ThinkingStyle::Unspecified,
         _ => ThinkingStyle::ReasoningEffort,
     }
 }
@@ -130,7 +148,7 @@ pub fn save_provider(
     if !(base_url.starts_with("http://") || base_url.starts_with("https://")) {
         return Err("BaseURL 必须以 http:// 或 https:// 开头".to_string());
     }
-    // 模型名允许留空保存（如本地引擎未启动时先建配置）；启用前必须补上，见 set_active_provider。
+    // 模型名允许留空保存（如本地引擎未启动时先建配置）；设为「当前使用」前必须补上，见 set_active_provider。
     let model = input.model.trim();
     let context_window = match input.context_window {
         None => None,
@@ -217,7 +235,7 @@ pub fn list_providers(conn: &Connection) -> Result<Vec<ModelProviderPublic>, Str
 pub fn set_active_provider(conn: &Connection, id: i64) -> Result<(), String> {
     let provider = get_provider(conn, id).ok_or_else(|| format!("配置不存在：id={id}"))?;
     if provider.model.is_empty() {
-        return Err("该配置还没有模型名，请先获取或填写模型名再启用".to_string());
+        return Err("该配置还没有模型名，请先获取或填写模型名，再设为「当前使用」".to_string());
     }
     let tx = conn
         .unchecked_transaction()
@@ -403,11 +421,69 @@ mod tests {
                 "{eastern}"
             );
         }
+        // 通义、SiliconFlow：顶层 enable_thinking: false。
+        for flag in ["qwen", "siliconflow"] {
+            assert_eq!(
+                thinking_style(flag),
+                ThinkingStyle::EnableThinkingFlag,
+                "{flag}"
+            );
+        }
+        // Kimi 现役的 K3 系列关不了思考，只能把强度压到最低。
+        assert_eq!(thinking_style("moonshot"), ThinkingStyle::ReasoningLow);
+        // OpenRouter 用的是自家的 reasoning 对象，不认上面任何一种写法。
+        assert_eq!(thinking_style("openrouter"), ThinkingStyle::Unspecified);
         for other in ["tokenplus", "ollama", "custom", "", "something-new"] {
             assert_eq!(
                 thinking_style(other),
                 ThinkingStyle::ReasoningEffort,
                 "{other}"
+            );
+        }
+    }
+
+    /// 十种类型（界面上的九个预设 + 只为老库留着的 ollama），每种都有 Rust 侧认的默认地址。
+    #[test]
+    fn every_preset_type_has_a_default_base_url() {
+        assert_eq!(PROVIDER_TYPES.len(), 10);
+        for provider_type in PROVIDER_TYPES {
+            let url = default_base_url(provider_type);
+            if provider_type == "custom" {
+                assert_eq!(url, "", "自定义由用户自己填");
+            } else {
+                assert!(url.starts_with("http"), "{provider_type}: {url}");
+            }
+        }
+        // R2 新增四家：各家文档里的 OpenAI 兼容端点。
+        assert_eq!(default_base_url("moonshot"), "https://api.moonshot.cn/v1");
+        assert_eq!(
+            default_base_url("qwen"),
+            "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        );
+        assert_eq!(
+            default_base_url("siliconflow"),
+            "https://api.siliconflow.cn/v1"
+        );
+        assert_eq!(
+            default_base_url("openrouter"),
+            "https://openrouter.ai/api/v1"
+        );
+    }
+
+    /// 十种类型都得存得进库：Rust 侧的名单和表上的 CHECK 约束要对得上
+    /// （迁移 0012 把约束从 6 种扩到了 10 种）。
+    #[test]
+    fn every_preset_type_can_be_saved() {
+        let (conn, _dir) = setup();
+        for provider_type in PROVIDER_TYPES {
+            let mut form = input("配", Some("sk-1234567890abc"));
+            form.provider_type = provider_type.to_string();
+            form.base_url = "https://example.com/v1".to_string();
+            let saved = save_provider(&conn, None, &form)
+                .unwrap_or_else(|e| panic!("{provider_type} 应当能存：{e}"));
+            assert_eq!(
+                get_provider(&conn, saved.id).expect("读回").provider_type,
+                provider_type
             );
         }
     }
@@ -420,6 +496,9 @@ mod tests {
             ("splash", ThinkingStyle::ChatTemplateKwargs),
             ("deepseek", ThinkingStyle::ThinkingDisabled),
             ("custom", ThinkingStyle::ReasoningEffort),
+            ("qwen", ThinkingStyle::EnableThinkingFlag),
+            ("moonshot", ThinkingStyle::ReasoningLow),
+            ("openrouter", ThinkingStyle::Unspecified),
         ] {
             let mut form = input("配", Some("sk-1234567890abc"));
             form.provider_type = provider_type.to_string();

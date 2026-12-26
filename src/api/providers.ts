@@ -7,7 +7,24 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-export type ProviderType = "deepseek" | "zhipu" | "tokenplus" | "ollama" | "splash" | "custom";
+/**
+ * 供应商类型。与 Rust 端 `provider::PROVIDER_TYPES`、表上的 CHECK 约束（迁移 0012）一一对应。
+ * `ollama` 只为老库里已有的配置留着：R2/T2 起不再是预设。
+ */
+export type ProviderType =
+  | "deepseek"
+  | "zhipu"
+  | "tokenplus"
+  | "moonshot"
+  | "qwen"
+  | "siliconflow"
+  | "openrouter"
+  | "ollama"
+  | "splash"
+  | "custom";
+
+/** 可以从设置页「添加」的类型（预设里的九种）。 */
+export type ProviderPresetType = Exclude<ProviderType, "ollama">;
 
 /** 配置（与 Rust 端 ModelProviderPublic 对应，字段 camelCase） */
 export interface ModelProvider {
@@ -17,7 +34,7 @@ export interface ModelProvider {
   baseUrl: string;
   /** 打码后的 Key（头尾各 4 位）；未设置为空串 */
   apiKeyMasked: string;
-  /** 模型名；留空表示尚未选择（启用前必须补上） */
+  /** 模型名；留空表示尚未选择（设为「当前使用」前必须补上） */
   model: string;
   /** 上下文窗口（token 数）；没填为 null（按缺省 131072） */
   contextWindow: number | null;
@@ -40,9 +57,12 @@ export interface ProviderInput {
   maxOutputTokens: number | null;
 }
 
-/** 预设的界面元信息（默认 BaseURL 由 Rust 端提供，见 defaultProviderBaseUrl） */
-export interface ProviderPreset {
-  type: ProviderType;
+/**
+ * 预设的界面元信息（默认 BaseURL 由 Rust 端提供，见 defaultProviderBaseUrl）。
+ * `Type` 是这一项的类型：预设表里是九种可添加的类型，老配置那条可以是任意类型。
+ */
+export interface ProviderPreset<Type extends ProviderType = ProviderType> {
+  type: Type;
   label: string;
   /** 一句话说明 */
   hint: string;
@@ -50,15 +70,26 @@ export interface ProviderPreset {
   keyRequired: boolean;
   /** 模型名输入框的占位示例 */
   modelPlaceholder: string;
+  /**
+   * 点预设时预填的默认模型（空串 = 不预填）。只是个起点，在设置里随时能改。
+   * 云端几家的取值口径（2026-12-26）：deepseek、zhipu、tokenplus 用真实 Key 实测过；
+   * moonshot、qwen、siliconflow、openrouter 对照各家文档与公开模型列表里的现役型号。
+   */
+  defaultModel: string;
 }
 
-export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
+/**
+ * 设置页「添加供应商」里的九个预设（R2/T2，owner 意见 7）。`custom` 必须排在最后：
+ * `presetOf` 找不到类型时回落到它。
+ */
+export const PROVIDER_PRESETS: readonly ProviderPreset<ProviderPresetType>[] = [
   {
     type: "deepseek",
     label: "DeepSeek",
     hint: "云端 API，需要 API Key",
     keyRequired: true,
     modelPlaceholder: "deepseek-chat",
+    defaultModel: "deepseek-chat",
   },
   {
     type: "zhipu",
@@ -66,6 +97,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     hint: "云端 API，需要 API Key",
     keyRequired: true,
     modelPlaceholder: "glm-4-flash",
+    defaultModel: "glm-4-flash",
   },
   {
     type: "tokenplus",
@@ -73,13 +105,39 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     hint: "云端 API，需要 API Key",
     keyRequired: true,
     modelPlaceholder: "填 TokenPlus 控制台里的模型名",
+    defaultModel: "deepseek/deepseek-v4-flash",
   },
   {
-    type: "ollama",
-    label: "Ollama",
-    hint: "本地服务，通常无需 Key；请求由应用后端发出，无需配置 OLLAMA_ORIGINS",
-    keyRequired: false,
-    modelPlaceholder: "qwen3:8b",
+    type: "moonshot",
+    label: "Moonshot / Kimi",
+    hint: "云端 API，需要 API Key。K3 系列始终思考，翻译时按最低推理强度调用",
+    keyRequired: true,
+    modelPlaceholder: "kimi-k3.1-pro",
+    defaultModel: "kimi-k3.1-pro",
+  },
+  {
+    type: "qwen",
+    label: "阿里通义",
+    hint: "阿里云百炼的 OpenAI 兼容接口，需要 API Key",
+    keyRequired: true,
+    modelPlaceholder: "qwen-plus",
+    defaultModel: "qwen-plus",
+  },
+  {
+    type: "siliconflow",
+    label: "SiliconFlow",
+    hint: "云端 API，需要 API Key；模型名形如 deepseek-ai/DeepSeek-V4-Flash",
+    keyRequired: true,
+    modelPlaceholder: "deepseek-ai/DeepSeek-V4-Flash",
+    defaultModel: "deepseek-ai/DeepSeek-V4-Flash",
+  },
+  {
+    type: "openrouter",
+    label: "OpenRouter",
+    hint: "一个 Key 调多家模型的聚合接口；模型名形如 deepseek/deepseek-chat",
+    keyRequired: true,
+    modelPlaceholder: "deepseek/deepseek-chat",
+    defaultModel: "deepseek/deepseek-chat",
   },
   {
     type: "splash",
@@ -87,6 +145,7 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     hint: "本地推理引擎，默认无鉴权。桌面应用默认端口 18000，CLI（splash serve）默认 8000",
     keyRequired: false,
     modelPlaceholder: "连上后自动获取，也可手填",
+    defaultModel: "",
   },
   {
     type: "custom",
@@ -94,12 +153,27 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     hint: "任何 OpenAI 兼容服务：BaseURL / Key / 模型名全部手填",
     keyRequired: false,
     modelPlaceholder: "模型名",
+    defaultModel: "",
+  },
+];
+
+/** 不再能添加、但老库里可能还有的类型：只为把它们显示出来。 */
+const LEGACY_PROVIDER_PRESETS: readonly ProviderPreset[] = [
+  {
+    type: "ollama",
+    label: "Ollama",
+    hint: "本地服务，通常无需 Key。已不在预设里，已保存的配置照常可用",
+    keyRequired: false,
+    modelPlaceholder: "qwen3:8b",
+    defaultModel: "",
   },
 ];
 
 export function presetOf(type: ProviderType): ProviderPreset {
   return (
-    PROVIDER_PRESETS.find((p) => p.type === type) ?? PROVIDER_PRESETS[PROVIDER_PRESETS.length - 1]!
+    PROVIDER_PRESETS.find((p) => p.type === type) ??
+    LEGACY_PROVIDER_PRESETS.find((p) => p.type === type) ??
+    PROVIDER_PRESETS[PROVIDER_PRESETS.length - 1]!
   );
 }
 
@@ -129,7 +203,7 @@ export function saveModelProvider(id: number | null, input: ProviderInput): Prom
   return invoke<ModelProvider>("save_model_provider", { id, input });
 }
 
-/** 设为使用中（同一时间仅一份） */
+/** 设为「当前使用」（同一时间仅一份；科研助手、翻译、备用通道都用它） */
 export function setActiveModelProvider(id: number): Promise<void> {
   return invoke("set_active_model_provider", { id });
 }

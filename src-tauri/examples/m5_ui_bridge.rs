@@ -17,6 +17,10 @@
 //! 1. `cd src-tauri && cargo run --example m5_ui_bridge -- [监听端口] [模型服务 BaseURL] [模型名] [数据库目录]`
 //!    （省略端口时是 18002，垫片页里写死的也是它）
 //! 2. `pnpm dev`，在浏览器里打开 `http://localhost:1420/smoke-bridge.html`
+//!
+//! 取证用的调试命令（`debug_*`）：`debug_seed_keyed_providers` 按 Key 文件（默认 `../api_key.md`，
+//! 格式同 m4_provider_check）给三家云端各存一份配置——页面上拿真实 Key 测连接，Key 不经页面
+//! （见 [`debug_seed_keyed_providers`]）。
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -652,6 +656,9 @@ fn sync_command(
         "default_provider_base_url" => Ok(Value::String(
             provider::default_base_url(&text("providerType")).to_string(),
         )),
+        // 验收取证（R2/T2）：按 Key 文件给三家云端各存一份配置。Key 只在这个进程里读、
+        // 直接进库，不经页面也不打印；返回的是打码后的配置。
+        "debug_seed_keyed_providers" => debug_seed_keyed_providers(conn, &text("keysPath")),
 
         // ---------- M6：页内备注 ----------
         "list_notes" => {
@@ -706,6 +713,168 @@ fn sync_command(
                 .unwrap_or(paper_reader_lib::search::DEFAULT_LIMIT),
         )),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
+    }
+}
+
+/// 验收取证（R2/T2）：读 Key 文件，给文件里有的每家云端各存一份配置（预设的地址与默认模型）。
+///
+/// `keys_path` 留空时用 `../api_key.md`（按文件头的用法在 src-tauri 下起桥时的相对路径）。
+/// 这样页面上「测试连接」用的是真实 Key，而 Key 全程不经页面、不经取证脚本：只在这个进程里
+/// 读出来、直接进桥自己的库。返回值只有打码串。
+fn debug_seed_keyed_providers(conn: &Connection, keys_path: &str) -> Result<Value, Value> {
+    let path = if keys_path.is_empty() {
+        "../api_key.md"
+    } else {
+        keys_path
+    };
+    let text = std::fs::read_to_string(path).map_err(|error| {
+        // 只说错误的种类（NotFound、PermissionDenied……），不回显任何文件内容。
+        Value::String(format!("读不到 Key 文件（{:?}）", error.kind()))
+    })?;
+    let mut seeded = Vec::new();
+    for (kind, key) in parse_key_file(&text) {
+        let Some((label, model)) = keyed_preset(kind) else {
+            continue;
+        };
+        let saved = provider::save_provider(
+            conn,
+            None,
+            &ProviderInput {
+                name: label.into(),
+                provider_type: kind.into(),
+                base_url: provider::default_base_url(kind).into(),
+                api_key: Some(key),
+                model: model.into(),
+                context_window: None,
+                max_output_tokens: None,
+            },
+        )
+        .map_err(reason)?;
+        seeded.push(json!({
+            "id": saved.id,
+            "name": saved.name,
+            "providerType": saved.provider_type,
+            "model": saved.model,
+            "apiKeyMasked": provider::mask_key(&saved.api_key),
+        }));
+    }
+    Ok(json!({ "seeded": seeded }))
+}
+
+/// Key 文件里认得出的三家云端，与设置页预设的名称、默认模型一致（见 src/api/providers.ts）。
+fn keyed_preset(kind: &str) -> Option<(&'static str, &'static str)> {
+    match kind {
+        "deepseek" => Some(("DeepSeek", "deepseek-chat")),
+        "zhipu" => Some(("智谱", "glm-4-flash")),
+        "tokenplus" => Some(("TokenPlus", "deepseek/deepseek-v4-flash")),
+        _ => None,
+    }
+}
+
+/// 注释行 → 服务商标识；认不出返回 None（与 m4_provider_check 的同一份约定）。
+fn provider_kind(comment: &str) -> Option<&'static str> {
+    let lower = comment.to_ascii_lowercase();
+    if lower.contains("deepseek") {
+        Some("deepseek")
+    } else if lower.contains("zhipu")
+        || lower.contains("glm")
+        || lower.contains("bigmodel")
+        || comment.contains("智谱")
+    {
+        Some("zhipu")
+    } else if lower.contains("tokenplus") {
+        Some("tokenplus")
+    } else {
+        None
+    }
+}
+
+/// 解析 Key 文件：`#` 注释行声明后面的 Key 属于哪家，其后的第一个非空行是 Key。每家只取第一个。
+fn parse_key_file(text: &str) -> Vec<(&'static str, String)> {
+    let mut current: Option<&'static str> = None;
+    let mut found: Vec<(&'static str, String)> = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(comment) = line.strip_prefix('#') {
+            current = provider_kind(comment.trim());
+            continue;
+        }
+        if let Some(kind) = current
+            && !found.iter().any(|(seen, _)| *seen == kind)
+        {
+            found.push((kind, line.to_string()));
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 明显是测试用的假 Key；结构与真实文件相同（注释行 + 裸 Key 行），外加一行认不出归属的。
+    const SAMPLE: &str = "## DeepSeek\nsk-fake-deepseek-0001\n\n## 智谱\nfake-zhipu-key-0002\n\n## 不知道哪家\nsk-fake-unknown-0004\n";
+
+    fn fresh_db(dir: &Path) -> Connection {
+        let conn = Connection::open(dir.join("t.db")).expect("open");
+        paper_reader_lib::db::migrations::run_migrations(&conn).expect("migrate");
+        conn
+    }
+
+    #[test]
+    fn seeds_one_masked_provider_per_known_vendor() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let keys = dir.path().join("keys.md");
+        std::fs::write(&keys, SAMPLE).expect("write keys");
+        let conn = fresh_db(dir.path());
+
+        let seeded =
+            debug_seed_keyed_providers(&conn, keys.to_str().expect("utf-8 path")).expect("seed");
+        // 返回值里有配置、有打码串，没有任何 Key 明文。
+        let shown = seeded.to_string();
+        assert!(
+            shown.contains("DeepSeek") && shown.contains("智谱"),
+            "{shown}"
+        );
+        assert!(
+            !shown.contains("sk-fake") && !shown.contains("fake-zhipu-key"),
+            "返回值里不能有 Key 明文：{shown}"
+        );
+
+        // 认得出归属的两家各一份，地址与默认模型按预设；认不出的那行不建。
+        let list = provider::list_providers(&conn).expect("list");
+        assert_eq!(
+            list.iter()
+                .map(|p| (p.provider_type.as_str(), p.model.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("deepseek", "deepseek-chat"), ("zhipu", "glm-4-flash")]
+        );
+        assert_eq!(list[0].api_key_masked, "sk-f****0001");
+        assert_eq!(
+            list[1].api_key_masked.chars().filter(|c| *c == '*').count(),
+            4
+        );
+        assert!(list.iter().all(|p| !p.is_active), "不去动「当前使用」");
+    }
+
+    #[test]
+    fn missing_key_file_is_reported_by_error_kind_only() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = fresh_db(dir.path());
+
+        let error = debug_seed_keyed_providers(
+            &conn,
+            dir.path().join("nope.md").to_str().expect("utf-8 path"),
+        )
+        .expect_err("missing file");
+        assert!(error.to_string().contains("NotFound"), "{error}");
+        assert!(
+            provider::list_providers(&conn).expect("list").is_empty(),
+            "读不到文件时什么都不建"
+        );
     }
 }
 

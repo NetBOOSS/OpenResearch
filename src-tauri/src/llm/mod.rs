@@ -49,6 +49,14 @@ pub enum ThinkingStyle {
     ChatTemplateKwargs,
     /// DeepSeek、智谱：`thinking: {"type": "disabled"}`。
     ThinkingDisabled,
+    /// 通义（百炼）、SiliconFlow：顶层 `enable_thinking: false`（布尔，不是对象）。
+    EnableThinkingFlag,
+    /// 关不了思考、只认推理强度的服务（Kimi K3 系列：low / high / max，缺省 max）：
+    /// `reasoning_effort: "low"`。没有「关」这个档位，压到最低档是能做到的极限。
+    ReasoningLow,
+    /// 这家没有对应的参数可发（OpenRouter 用的是自家的 `reasoning` 对象，不认上面任何一种）。
+    /// 带上「关思考」的选项也不往请求体里写东西，免得每次先吃一个 400 再重发。
+    Unspecified,
 }
 
 impl ThinkingStyle {
@@ -62,6 +70,9 @@ impl ThinkingStyle {
             ThinkingStyle::ThinkingDisabled => {
                 body["thinking"] = json!({ "type": "disabled" });
             }
+            ThinkingStyle::EnableThinkingFlag => body["enable_thinking"] = json!(false),
+            ThinkingStyle::ReasoningLow => body["reasoning_effort"] = json!("low"),
+            ThinkingStyle::Unspecified => {}
         }
     }
 }
@@ -980,7 +991,16 @@ mod tests {
         assert!(body.get("chat_template_kwargs").is_none());
         assert!(body.get("reasoning_effort").is_none());
         assert!(body.get("thinking").is_none());
+        assert!(body.get("enable_thinking").is_none());
     }
+
+    /// 请求体里出现过的关思考字段（几种写法各占一个顶层字段）。
+    const SWITCH_FIELDS: [&str; 4] = [
+        "chat_template_kwargs",
+        "reasoning_effort",
+        "thinking",
+        "enable_thinking",
+    ];
 
     #[tokio::test]
     async fn disable_thinking_uses_the_writing_the_endpoint_specifies() {
@@ -997,6 +1017,16 @@ mod tests {
             (
                 ThinkingStyle::ThinkingDisabled,
                 json!({ "thinking": { "type": "disabled" } }),
+            ),
+            // 通义、SiliconFlow：顶层 enable_thinking: false（注意是布尔，不是对象）。
+            (
+                ThinkingStyle::EnableThinkingFlag,
+                json!({ "enable_thinking": false }),
+            ),
+            // Kimi K3 关不了思考：把强度压到最低档。
+            (
+                ThinkingStyle::ReasoningLow,
+                json!({ "reasoning_effort": "low" }),
             ),
         ];
         for (style, expected) in cases {
@@ -1016,7 +1046,7 @@ mod tests {
                 assert_eq!(&body[key], value, "{style:?}");
             }
             // 只发这一种写法，不把几种一起塞给服务端。
-            let sent: Vec<&str> = ["chat_template_kwargs", "reasoning_effort", "thinking"]
+            let sent: Vec<&str> = SWITCH_FIELDS
                 .into_iter()
                 .filter(|key| body.get(key).is_some())
                 .collect();
@@ -1032,6 +1062,28 @@ mod tests {
                 "{style:?}"
             );
         }
+    }
+
+    /// `Unspecified`（OpenRouter）：这家没有关思考的参数可发。带上「关思考」的选项也不往
+    /// 请求体里塞任何一种写法——省得每次都吃一个 400 再重发。
+    #[tokio::test]
+    async fn unspecified_style_sends_no_switch_and_never_retries() {
+        let server = MockServer::start(move |_| Scripted::json(200, PONG));
+        let options = ChatOptions {
+            disable_thinking: true,
+            read_timeout: None,
+            ..ChatOptions::default()
+        };
+        chat_once(
+            &api(&server).with_thinking_style(ThinkingStyle::Unspecified),
+            &user_prompt(),
+            &options,
+        )
+        .await
+        .expect("chat once");
+
+        assert_eq!(server.requests().len(), 1);
+        assert_no_thinking_switch(&server.requests()[0].json());
     }
 
     #[tokio::test]
@@ -1050,10 +1102,9 @@ mod tests {
     /// 服务端：带着关思考参数的请求一律 400，不带的原样成功（`ok` 是给正常请求的应答脚本）。
     fn picky_server(ok: Scripted) -> MockServer {
         MockServer::start(move |request| {
-            let body = request.json();
-            let carries_switch = ["chat_template_kwargs", "reasoning_effort", "thinking"]
+            let carries_switch = SWITCH_FIELDS
                 .iter()
-                .any(|key| body.get(key).is_some());
+                .any(|key| request.json().get(key).is_some());
             if carries_switch {
                 Scripted::json(
                     400,

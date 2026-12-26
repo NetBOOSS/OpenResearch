@@ -3,6 +3,7 @@ import {
   LLM_ERROR_LABELS,
   type LlmErrorKind,
   PROVIDER_PRESETS,
+  type ProviderPresetType,
   type ProviderType,
   connectionTestText,
   describeLlmError,
@@ -110,25 +111,55 @@ describe("Key 打码", () => {
 });
 
 describe("服务商预设", () => {
-  it("六种预设，类型互不重复，与后端允许的类型一一对应", () => {
-    const types = PROVIDER_PRESETS.map((p) => p.type).sort();
+  it("九个预设，类型互不重复；Ollama 不再是预设（R2/T2）", () => {
+    const types = PROVIDER_PRESETS.map((p) => p.type);
+    expect(new Set(types).size).toBe(types.length);
     expect(types).toEqual([
-      "custom",
       "deepseek",
-      "ollama",
-      "splash",
-      "tokenplus",
       "zhipu",
-    ] as ProviderType[]);
+      "tokenplus",
+      "moonshot",
+      "qwen",
+      "siliconflow",
+      "openrouter",
+      "splash",
+      // 自定义排在最后：未知类型回落到它。
+      "custom",
+    ] as ProviderPresetType[]);
   });
 
-  it("需要 Key 的三家与可留空的三家划分正确", () => {
+  it("需要 Key 的七家云端与可留空的两家划分正确", () => {
     const keyRequired = PROVIDER_PRESETS.filter((p) => p.keyRequired).map((p) => p.type);
-    expect(keyRequired).toEqual(["deepseek", "zhipu", "tokenplus"]);
-    for (const type of ["ollama", "splash", "custom"] as const) {
+    expect(keyRequired).toEqual([
+      "deepseek",
+      "zhipu",
+      "tokenplus",
+      "moonshot",
+      "qwen",
+      "siliconflow",
+      "openrouter",
+    ]);
+    for (const type of ["splash", "custom"] as const) {
       expect(presetOf(type).keyRequired).toBe(false);
       expect(presetOf(type).hint.length).toBeGreaterThan(0);
     }
+  });
+
+  it("七家云端预设都带默认模型：点一下预设后只填 Key 就能用", () => {
+    // 2026-12-26 的口径：deepseek / zhipu / tokenplus 三家用真实 Key 实测过，
+    // 其余四家对照各家文档的现役型号（在设置里都能改）。
+    expect(Object.fromEntries(PROVIDER_PRESETS.map((p) => [p.type, p.defaultModel]))).toEqual({
+      deepseek: "deepseek-chat",
+      zhipu: "glm-4-flash",
+      tokenplus: "deepseek/deepseek-v4-flash",
+      moonshot: "kimi-k3.1-pro",
+      qwen: "qwen-plus",
+      siliconflow: "deepseek-ai/DeepSeek-V4-Flash",
+      openrouter: "deepseek/deepseek-chat",
+      // 本地引擎上有什么模型取决于用户加载了什么（连上后自动获取）；自定义不预设。
+      splash: "",
+      custom: "",
+    });
   });
 
   it("Splash 预设的说明写明桌面应用与 CLI 的两种默认端口", () => {
@@ -137,6 +168,13 @@ describe("服务商预设", () => {
     expect(splash.hint).toContain("8000");
     // 模型名取决于用户加载了什么，所以不给占位示例而是提示会自动获取。
     expect(splash.modelPlaceholder).toContain("自动获取");
+  });
+
+  it("老库里的 Ollama 配置仍有类型名可显示，按本地服务对待", () => {
+    const ollama = presetOf("ollama");
+    expect(ollama.label).toBe("Ollama");
+    expect(ollama.keyRequired).toBe(false);
+    expect(ollama.defaultModel).toBe("");
   });
 
   it("未知类型回落到自定义预设，不会崩溃", () => {

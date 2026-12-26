@@ -16,6 +16,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (9, include_str!("migrations/0009_p2c_provider_limits.sql")),
     (10, include_str!("migrations/0010_bridge_audit.sql")),
     (11, include_str!("migrations/0011_message_backend.sql")),
+    (12, include_str!("migrations/0012_provider_presets.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -490,6 +491,170 @@ mod tests {
                 ("context_window".to_string(), 0),
                 ("max_output_tokens".to_string(), 0)
             ]
+        );
+    }
+
+    /// model_providers 的一整行（按 id 取），用来比对升级前后是否原样。
+    fn provider_row(
+        conn: &Connection,
+        id: i64,
+    ) -> (
+        String,
+        String,
+        String,
+        String,
+        i64,
+        Option<i64>,
+        Option<i64>,
+        String,
+        String,
+    ) {
+        conn.query_row(
+            "SELECT name, provider_type, base_url, model, is_active, context_window, max_output_tokens,
+                    created_at, updated_at
+             FROM model_providers WHERE id = ?1",
+            [id],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                    row.get(7)?,
+                    row.get(8)?,
+                ))
+            },
+        )
+        .expect("provider row")
+    }
+
+    /// R2/T2 的验收口径：带着数据的 0011 库升级到 0012。存量配置一行都不丢、一字都不改
+    /// （含使用中标记和两个限额）；升级后四种新类型存得进去，乱写的类型照样被拒；重放不变。
+    #[test]
+    fn upgrading_a_v11_database_keeps_providers_and_accepts_new_types() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        // 0006 的回填与触发器要用 fts_bigram：手动应用老迁移前先注册。
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v11 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 11)
+            .expect("0011 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v11) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        // 两条存量：一条在用、带限额、时间戳不是缺省（owner 真实库里的 Splash 配置就长这样）；
+        // 一条是已退役的 ollama 类型，升级后要还能读出来。
+        conn.execute_batch(
+            "INSERT INTO model_providers(id, name, provider_type, base_url, api_key, model, is_active,
+                                          context_window, max_output_tokens, created_at, updated_at)
+             VALUES (5, '本地 Splash', 'splash', 'http://127.0.0.1:18000/v1', '', 'unsloth/Qwen4-35B', 1,
+                     65536, 8192, '2026-10-01 08:00:00', '2026-10-02 09:30:00'),
+                    (7, '旧 Ollama', 'ollama', 'http://localhost:11434/v1', '', 'qwen3:8b', 0,
+                     NULL, NULL, '2026-10-03 10:00:00', '2026-10-03 10:00:00');",
+        )
+        .expect("seed v11 data");
+        let before = (provider_row(&conn, 5), provider_row(&conn, 7));
+        // 升级前 CHECK 只认老的 6 种：新类型存不进去。
+        assert!(
+            conn.execute(
+                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model)
+                 VALUES ('早了', 'moonshot', 'https://api.moonshot.cn/v1', 'k', 'kimi-k3.1-pro')",
+                [],
+            )
+            .is_err(),
+            "0011 的库不该接受 moonshot"
+        );
+
+        run_migrations(&conn).expect("upgrade");
+
+        assert_eq!(
+            (provider_row(&conn, 5), provider_row(&conn, 7)),
+            before,
+            "存量配置原样"
+        );
+        assert_eq!(
+            conn.query_row(
+                "SELECT api_key FROM model_providers WHERE id = 7",
+                [],
+                |r| r.get::<_, String>(0)
+            )
+            .expect("key"),
+            "",
+            "api_key 列也在"
+        );
+        let active = crate::provider::get_active_provider(&conn)
+            .expect("active")
+            .expect("使用中的配置还在");
+        assert_eq!((active.id, active.model.as_str()), (5, "unsloth/Qwen4-35B"));
+        assert_eq!(
+            (active.context_window, active.max_output_tokens),
+            (Some(65536), Some(8192))
+        );
+
+        // 四种新类型都存得进去；乱写的类型被拒；老类型照旧。
+        for (i, provider_type) in [
+            "moonshot",
+            "qwen",
+            "siliconflow",
+            "openrouter",
+            "ollama",
+            "custom",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            conn.execute(
+                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model)
+                 VALUES (?1, ?2, 'https://example.com/v1', 'k', 'm')",
+                rusqlite::params![format!("新类型{i}"), provider_type],
+            )
+            .unwrap_or_else(|e| panic!("{provider_type} 应当能存：{e}"));
+        }
+        assert!(
+            conn.execute(
+                "INSERT INTO model_providers(name, provider_type, base_url, api_key, model)
+                 VALUES ('乱写', 'bogus', 'https://example.com/v1', 'k', 'm')",
+                [],
+            )
+            .is_err(),
+            "未知类型要被拒"
+        );
+        assert_eq!(
+            crate::provider::list_providers(&conn).expect("list").len(),
+            8
+        );
+
+        // 重放：不报错、不多记版本、行不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+        assert_eq!(
+            (provider_row(&conn, 5), provider_row(&conn, 7)),
+            before,
+            "重放后存量配置还是原样"
+        );
+        assert_eq!(
+            crate::provider::list_providers(&conn).expect("list").len(),
+            8
         );
     }
 }

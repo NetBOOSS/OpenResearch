@@ -8,6 +8,10 @@
 
 ## 变更记录
 
+### v0.4（2026-12-26，三期 R2/T2、T3 事后补记）
+
+- **供应商设置简化**：设置页「模型服务」改成 CC-switch / magpie 的路子。点一下预设（DeepSeek / 智谱 / TokenPlus / Moonshot·Kimi / 阿里通义 / SiliconFlow / OpenRouter / Splash / 自定义）就进入添加表单，名称、地址、默认模型按预设填好，通常只差 API Key；列表上是一个「当前使用」单选，科研助手、翻译、备用通道都用选中的这一份。存储不变（`model_providers` 表），迁移 0012 把类型约束从 6 种扩到 10 种；Ollama 不再是预设，老库里的 Ollama 配置照常可用。8.2 的「多服务商预设可切换」不变。
+
 ### v0.3（2026-12-26，三期 R2/T1 事后补记）
 
 - **后端只剩 pi**：`ClaudeCliBackend`（4.3）与「直连后端」作为用户可见路线退役，代码已删；DirectApiBackend 保留为**内部备用通道**（sidecar 没能出结果时单轮顶上，界面只标「备用通道」）。

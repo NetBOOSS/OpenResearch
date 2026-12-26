@@ -11,7 +11,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ErrorKind {
-    /// 尚未启用任何模型配置
+    /// 还没有设为「当前使用」的模型配置
     NotConfigured,
     /// 连不上服务：DNS 失败、连接被拒、连接中断、TLS 握手失败
     Network,
@@ -61,7 +61,7 @@ impl LlmError {
     pub fn not_configured() -> Self {
         Self::new(
             ErrorKind::NotConfigured,
-            "尚未启用任何模型配置，请先在「模型服务设置」里添加并启用一份。",
+            "还没有「当前使用」的模型配置，请先在设置的「模型服务」里添加一份。",
         )
     }
 
@@ -299,6 +299,9 @@ mod tests {
     fn display_uses_label_and_message() {
         let error = LlmError::not_configured();
         assert!(error.to_string().starts_with("未配置："));
-        assert!(error.message.contains("模型服务设置"));
+        // R2 起界面上没有「启用」这个动作了，统一说「当前使用」；入口是独立设置页里的「模型服务」分区。
+        assert!(error.message.contains("当前使用"));
+        assert!(error.message.contains("模型服务"));
+        assert!(!error.message.contains("启用"));
     }
 }

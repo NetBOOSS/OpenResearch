@@ -52,7 +52,7 @@ use crate::sidecar::{HistoryWire, ProviderWire, Supervisor};
 // 会话由 chat_sessions 表驱动（二期 C1，迁移 0008 把一期「一篇文献一个会话」的 default
 // 历史回填成「历史会话」）；一轮发到哪个会话由 TurnInput::session_id 指定。
 
-/// 连续降级到这个次数，提示里加一句「请检查模型服务设置」。
+/// 连续降级到这个次数，提示里加一句「请检查设置里的『模型服务』」。
 const DEGRADED_STREAK_HINT: u32 = 3;
 
 /// 降级直连轮的读超时（D 的顺手项）：Agent 那边已经等过一次失败，直连兜底不再等满
@@ -466,7 +466,9 @@ fn degrade_notice(kind: FailureKind, reason: &str, streak: u32, lead: &str) -> S
     };
     let mut notice = format!("{lead}（{category}{reason}），这一轮改走备用通道。");
     if streak >= DEGRADED_STREAK_HINT {
-        notice.push_str(&format!(" 已连续 {streak} 次降级，请检查模型服务设置。"));
+        notice.push_str(&format!(
+            " 已连续 {streak} 次降级，请检查设置里的「模型服务」。"
+        ));
     }
     notice
 }
@@ -616,7 +618,7 @@ fn active_provider(
     crate::provider::get_active_provider(conn)
         .map_err(AgentError::api)?
         .ok_or_else(|| {
-            AgentError::api("尚未启用任何模型服务，请先在「模型服务设置」里添加并启用一份。")
+            AgentError::api("还没有「当前使用」的模型服务，请先在设置的「模型服务」里添加一份。")
         })
 }
 
@@ -1351,5 +1353,4 @@ mod tests {
         assert_eq!(session_ref(12), "12");
         assert_eq!(session_ref(0), "0");
     }
-
 }
