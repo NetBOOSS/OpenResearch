@@ -1,0 +1,931 @@
+{
+ "_note": "每一轮问同一句「我库里有哪些文献提到注意力？请给出处」。bothQueried = 中英文关键词各查了一次；bothPapers = 回答里两篇都答对（第二篇只有第 5 页的中文笔记提到「注意力」，只查英文就会漏）。",
+ "r2": {
+  "summary": {
+   "piRounds": 1,
+   "piBothQueried": 1,
+   "piBothPapers": 1,
+   "claudeRounds": 1,
+   "claudeBothQueried": 1,
+   "claudeBothPapers": 1
+  },
+  "rounds": {
+   "r2-turn-auto": {
+    "ms": 1945,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r2-turn-claude": {
+    "ms": 4140,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   }
+  }
+ },
+ "r3": {
+  "summary": {
+   "piRounds": 3,
+   "piBothQueried": 3,
+   "piBothPapers": 3,
+   "claudeRounds": 3,
+   "claudeBothQueried": 3,
+   "claudeBothPapers": 3
+  },
+  "rounds": {
+   "r3-turn-auto-1": {
+    "ms": 1712,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r3-turn-auto-2": {
+    "ms": 1569,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r3-turn-auto-3": {
+    "ms": 1592,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r3-turn-claude-1": {
+    "ms": 2890,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r3-turn-claude-2": {
+    "ms": 3041,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r3-turn-claude-3": {
+    "ms": 3130,
+    "searchCalls": 2,
+    "queries": [
+     "limit=12 query=attention",
+     "limit=12 query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   }
+  }
+ },
+ "r4": {
+  "summary": {
+   "piRounds": 8,
+   "piBothQueried": 8,
+   "piBothPapers": 8,
+   "claudeRounds": 8,
+   "claudeBothQueried": 6,
+   "claudeBothPapers": 6
+  },
+  "rounds": {
+   "r4-turn-auto-1": {
+    "ms": 2539,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-2": {
+    "ms": 1676,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-3": {
+    "ms": 1643,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-4": {
+    "ms": 2080,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-5": {
+    "ms": 2181,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-6": {
+    "ms": 1728,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-7": {
+    "ms": 1837,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-auto-8": {
+    "ms": 2617,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-1": {
+    "ms": 4099,
+    "searchCalls": 1,
+    "queries": [
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": false,
+    "bothQueried": false,
+    "bothPapersInAnswer": false
+   },
+   "r4-turn-claude-2": {
+    "ms": 4677,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-3": {
+    "ms": 7981,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-4": {
+    "ms": 3425,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-5": {
+    "ms": 5934,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-6": {
+    "ms": 9103,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-7": {
+    "ms": 2909,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r4-turn-claude-8": {
+    "ms": 3237,
+    "searchCalls": 1,
+    "queries": [
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": false,
+    "bothQueried": false,
+    "bothPapersInAnswer": false
+   }
+  }
+ },
+ "r5": {
+  "summary": {
+   "piRounds": 16,
+   "piBothQueried": 16,
+   "piBothPapers": 16,
+   "claudeRounds": 16,
+   "claudeBothQueried": 16,
+   "claudeBothPapers": 16
+  },
+  "rounds": {
+   "r5-turn-auto-1": {
+    "ms": 6266,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-10": {
+    "ms": 1485,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-11": {
+    "ms": 2374,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-12": {
+    "ms": 1865,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-13": {
+    "ms": 1991,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-14": {
+    "ms": 1361,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-15": {
+    "ms": 1818,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-16": {
+    "ms": 1820,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-2": {
+    "ms": 1707,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-3": {
+    "ms": 1808,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-4": {
+    "ms": 1606,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-5": {
+    "ms": 1637,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-6": {
+    "ms": 1814,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-7": {
+    "ms": 1825,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-8": {
+    "ms": 2341,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-auto-9": {
+    "ms": 1365,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-1": {
+    "ms": 9550,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-10": {
+    "ms": 4694,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-11": {
+    "ms": 8591,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-12": {
+    "ms": 3988,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-13": {
+    "ms": 3989,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-14": {
+    "ms": 4783,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-15": {
+    "ms": 3402,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-16": {
+    "ms": 7667,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-2": {
+    "ms": 3640,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-3": {
+    "ms": 3497,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-4": {
+    "ms": 4233,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-5": {
+    "ms": 3864,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-6": {
+    "ms": 3177,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-7": {
+    "ms": 3688,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-8": {
+    "ms": 3830,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r5-turn-claude-9": {
+    "ms": 3446,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   }
+  }
+ },
+ "r6": {
+  "summary": {
+   "piRounds": 8,
+   "piBothQueried": 8,
+   "piBothPapers": 8,
+   "claudeRounds": 8,
+   "claudeBothQueried": 8,
+   "claudeBothPapers": 8
+  },
+  "rounds": {
+   "r6-turn-auto-1": {
+    "ms": 5548,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-2": {
+    "ms": 1541,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-3": {
+    "ms": 1758,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-4": {
+    "ms": 2471,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-5": {
+    "ms": 2127,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-6": {
+    "ms": 1979,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-7": {
+    "ms": 1521,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-auto-8": {
+    "ms": 1632,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-1": {
+    "ms": 5093,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-2": {
+    "ms": 11063,
+    "searchCalls": 2,
+    "queries": [
+     "query=attention",
+     "query=注意力"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-3": {
+    "ms": 3612,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-4": {
+    "ms": 5903,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-5": {
+    "ms": 3698,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-6": {
+    "ms": 4423,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-7": {
+    "ms": 9919,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   },
+   "r6-turn-claude-8": {
+    "ms": 4103,
+    "searchCalls": 2,
+    "queries": [
+     "query=注意力",
+     "query=attention"
+    ],
+    "english": true,
+    "chinese": true,
+    "bothQueried": true,
+    "bothPapersInAnswer": true
+   }
+  }
+ },
+ "_builds": {
+  "r2 / r3": "提交 4702164 及之前的构建；系统提示里是「中文和英文关键词各查一次再下结论」",
+  "r4": "2ff0f7a（打磨前最后一次统计）",
+  "r5": "4b5bdb9（打磨后：检索结果末尾提醒补查另一种语言、工具描述去掉「必要时」、系统提示写成两次调用）",
+  "r6": "sidecar 产物与最终构建里的那一份逐字节相同（4b5bdb9 之后没再改过 sidecar 源码）；联调桥由 6ec2004 的源码构建"
+ }
+}

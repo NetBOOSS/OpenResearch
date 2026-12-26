@@ -1,0 +1,34 @@
+阶段 E 期间本机到几个论文站点的网络状况（curl 与编译的小探针，照抄自会话里的命令输出；时间都是 2026-12-26）
+
+一、arXiv 的 http 链接在这台机器上连不上（r3 研究扫描轮里 import_papers 下载必失败的直接原因）
+  curl -L --max-time 25 http://arxiv.org/pdf/2502.11089v2      → 连接超时（25.0 秒，http=000，redirects=0）
+  curl -L --max-time 25 https://arxiv.org/pdf/2502.11089v2     → http=200，0.68 秒
+  curl -L --max-time 25 http://arxiv.org/pdf/2502.11089v2（不带 UA）→ 连接超时（25.0 秒）
+  正常环境（不是 env -i）下 curl -L --max-time 12 http://arxiv.org/pdf/2502.11089v2 → 连接超时（12.0 秒）
+  curl -L --max-time 12 http://example.com → http=200，0.41 秒（正常环境）；env -i 下同样 http=200，0.41 秒
+  环境里没有任何 *_proxy 变量（只看了变量名，没有看值）。
+  结论：80 端口本身是通的，只有 arxiv.org 的 80 端口不通。arXiv 的 Atom 条目给的是 http://arxiv.org/abs/…，
+  所以 parseArxiv 把链接升级成 https，接口地址也从 http://export.arxiv.org 改成 https（200，0.91 秒）。
+  OpenAlex 给这几篇的 pdf_url 本来就是 https（Native Sparse Attention → https://aclanthology.org/2025.acl-long.1126.pdf；
+  FSA → https://proceedings.iclr.cc/…）。
+
+二、带宽起伏很大（下载超时那几条读数的背景）
+  10:13 前后 proceedings.neurips.cc 的 MoBA PDF（1,485,415 字节）：curl 3.13 秒下完；同一链接经 import_papers 探针 4,228 毫秒入库（id=6）。
+  10:39 前后 https://arxiv.org/pdf/2404.07143：495,619 字节，5.44 秒，约 91 KB/s。
+  10:40 前后 proceedings.iclr.cc 的 HyperAttention PDF（119,672 字节）：40 秒没下完，平均 2,991 B/s。
+  09:56–10:55 之间经 import_papers 入库成功的五篇（papers.created_at，换算成北京时间）：id=4（1,508,118 字节）、id=5（4,875,412）、id=6（1,485,395）、id=7（495,619）、id=8（1,168,615）。
+  其中 id=6（MoBA）不是研究扫描轮入的：r4 里它的下载中途失败，10:13 用同一个链接单独经 import_papers 重试入库（就是上面那一行）。
+  研究扫描轮里下载的成败（r3–r6）：12 次里成了 4 次。修掉 r3 暴露的问题之后（r4–r6）是 8 次里成了 3 次：r4 二成一，r5 四成一，r6 二成一。
+
+三、Semantic Scholar 匿名接口间歇性 429，OpenAlex 也 429 过一次（逐次明细在 p2e-academic.json）
+  脚本化的 academic 场景（每轮三源各查一次，limit 5）：
+    r1  arXiv 5 条 923 毫秒；S2 5 条 1,446 毫秒；OpenAlex 5 条 1,899 毫秒
+    r4  arXiv 5 条 225 毫秒；S2 失败（429，重试两次后，5,670 毫秒）；OpenAlex 5 条 2,377 毫秒
+    r5  arXiv 5 条 731 毫秒；S2 失败（429，5,841 毫秒）；OpenAlex 也失败（429，5,510 毫秒）
+    r6  arXiv 5 条 1,206 毫秒；S2 失败（429，7,361 毫秒）；OpenAlex 5 条 6,939 毫秒
+  研究扫描轮（模型自己调的）里 S2 的成败：r2 0/2、r3 0/2、r4 1/2、r5 0/3、r6 0/2——五轮 11 次里成了 1 次。
+  同一批轮子里 arXiv 16 次全成（其中一次是中文关键词，命中 0 条），OpenAlex 9 次全成；三源合计 36 次
+  （p2e_academic_totals.py 从 p2e-academic.json 数出来的）。界面那一轮（图神经网络 × 天气预报）另有 7 次：
+  arXiv 2 次全成、OpenAlex 2 次全成、S2 3 次全是 429。
+  五轮的报告（r2–r6 的落库正文）里都写明了 Semantic Scholar 被限流、引用数取自 OpenAlex（p2e_report_text_facts.py）。
+  代价是 S2 每次失败要等 5.7–7.4 秒（脚本场景里的四次：5,670 / 5,841 / 7,361 毫秒，两次重试的退避），r5 那一轮模型连试了三次 S2。

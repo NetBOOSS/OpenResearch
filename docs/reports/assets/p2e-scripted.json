@@ -1,0 +1,185 @@
+{
+ "refs": {
+  "readPaperText_refs": [
+   "ref:1#p1",
+   "ref:1#p2"
+  ],
+  "readPaperText_pageHeaders": 2,
+  "readNotes_refs": [
+   "ref:2#p5"
+  ],
+  "searchZh_refs": [
+   "ref:1#p2",
+   "ref:2#p5"
+  ],
+  "searchZh_hint": "（关键词按原文匹配：中文关键词查不到用英文写的标题和正文。同义的英文关键词也检索一次，两边的结果合起来再回答。）",
+  "searchEn_hits": "6",
+  "searchEn_hint": "（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。同义的中文关键词也检索一次，两边的结果合起来再回答。）",
+  "openPaper": "已请阅读器打开《Deep Residual Learning for Image Recognition》（id=2）第 5 页。如果读者此刻在看别的文献，界面会切过去。",
+  "openPaperUnknown": "文献不存在：id=99"
+ },
+ "ask_user": {
+  "granted": "读者的回答：Transformer 长上下文，近三年的",
+  "denied": "读者没有回答这次提问（读者取消了这次请求）。请不再追问，按你已有的信息继续或换个做法。",
+  "requests": [
+   {
+    "kind": "ask_user",
+    "title": "科研助手想问你",
+    "options": [
+     "图神经网络",
+     "Transformer 长上下文"
+    ],
+    "answeredAtMs": 17
+   },
+   {
+    "kind": "ask_user",
+    "title": "科研助手想问你",
+    "options": [],
+    "answeredAtMs": 2
+   }
+  ]
+ },
+ "append_note": {
+  "denied": "读者没有同意写这条笔记（读者取消了这次请求）。除非读者明确要求，不要再尝试写入。",
+  "granted": "已把笔记写进《Attention Is All You Need》（id=1）第 2 页（笔记 id=5）。读者在阅读器的备注列表里能看到它。",
+  "tooLong": "笔记太长（最多 2000 个字符）。请只存结论要点，或分几条写。",
+  "notesAfterCount": 4,
+  "writtenNote": {
+   "id": 5,
+   "page": 2,
+   "paperId": 1,
+   "posX": 0.5,
+   "posY": 0.08
+  },
+  "deniedNoteAbsent": true
+ },
+ "import": {
+  "granted": "入库结果：\n• 《A Proof Paper on Attention》（arxiv，2026）：库里已有同一份文件（id=3），跳过。\n• 《No Open Access Here》（openalex，2024）：没有开放获取的 PDF 链接，未入库（链接：https://example.org/paywalled）。可以请读者手动下载后导入。\n（共 0 篇入库、1 篇跳过、1 篇没成。）",
+  "again": "入库结果：\n• 《A Proof Paper on Attention》（arxiv）：库里已有同一份文件（id=3），跳过。\n（共 0 篇入库、1 篇跳过、0 篇没成。）",
+  "papersInLibrary": 7,
+  "confirmBody": "以下 2 篇会下载 PDF 并导入文献库（已有的会跳过）："
+ },
+ "academic": {
+  "arxiv": {
+   "ms": 1206,
+   "count": 5,
+   "firstTitle": "Gated Sparse Attention: Combining Computational Efficiency with Training Stability for Long-Context Language Models",
+   "firstLink": "https://arxiv.org/abs/2601.15305v1",
+   "firstPdf": "https://arxiv.org/pdf/2601.15305v1",
+   "firstCitations": null,
+   "stamp": " attention」命中 5 条（数据来源 arXiv，抓取时间 2026-12-26T02:52:52.032Z）："
+  },
+  "semanticscholar": {
+   "ms": 7361,
+   "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+  },
+  "openalex": {
+   "ms": 6939,
+   "count": 5,
+   "firstTitle": "HyperAttention: Long-context Attention in Near-Linear Time",
+   "firstLink": "https://doi.org/10.48550/arxiv.2310.05869",
+   "firstPdf": "https://proceedings.iclr.cc/paper_files/paper/2024/file/ab5aa940590399350401c57cdf52ce78-Paper-Conference.pdf",
+   "firstCitations": 147,
+   "stamp": "tention」命中 5 条（数据来源 OpenAlex，抓取时间 2026-12-26T02:53:06.334Z）："
+  }
+ },
+ "e7_external": {
+  "serverInfo": {
+   "name": "paper-reader",
+   "version": "p2d"
+  },
+  "toolNames": [
+   "search_library",
+   "list_collections",
+   "get_paper_meta",
+   "read_paper_text",
+   "read_notes",
+   "read_translation",
+   "get_reading_status",
+   "get_session_context"
+  ],
+  "searchIsError": false,
+  "searchHead": "检索「attention」命中 6 篇：",
+  "writeDenied": "未知的工具：append_note（只提供 8 个只读工具）",
+  "writeDeniedIsError": true,
+  "auditCallers": [
+   "codex-test",
+   "probe-e"
+  ],
+  "stderrEmpty": true
+ },
+ "e7_not_running": {
+  "toolCount": 8,
+  "callMs": 102,
+  "error": "读不到工具桥的运行时文件（ENOENT: no such file or directory, open '/tmp/pr_smoke/p2e/db-main/no-such.runtime'）。请确认文献阅读器开着。",
+  "isError": true
+ },
+ "timeout-sidecar": {
+  "ms": 12003,
+  "message": "工具 search_library 超过 12000 毫秒没有应答"
+ },
+ "timeout-bridge": {
+  "before": {
+   "ms": 3,
+   "chars": 709,
+   "id": "t-before",
+   "ok": true,
+   "text": "检索「attention」命中 6 篇：\n1. 《A Proof Paper on Attention》（id=3，标题（ref:3））：… Proof Paper on 「Attention」\n2. 《Attention Is All You Need》（id=1，标题（ref:1）；正文第 2 页（ref:1#p2））：「Attention」 Is All You Need\n3. 《MoBA: Mixture of Block Attention for Long-Context》（id=6，标题（ref:6））：…ixture of Block 「Attention」 for Long-Contex…\n4. 《Log-Linear Attention》（id=4，标题（ref:4））：Log-Linear 「Attention」\n5. 《Leave No Context Behind: Efficient Infinite Context Transformers with Infini-attention》（id=7，标题（ref:7））：…ers with Infini-「attention」\n6. 《MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention》（id=5，标题（ref:5））：… Dynamic Sparse 「Attention」\n（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。同义的中文关键词也检索一次，两边的结果合起来再回答。）\n",
+   "truncated": false
+  },
+  "blocked": {
+   "ms": 15003,
+   "error": "工具执行超过 15 秒，已放弃这一条",
+   "id": "t-blocked",
+   "ok": false
+  },
+  "holdResult": 20000,
+  "after": {
+   "ms": 3,
+   "chars": 709,
+   "id": "t-after",
+   "ok": true,
+   "text": "检索「attention」命中 6 篇：\n1. 《A Proof Paper on Attention》（id=3，标题（ref:3））：… Proof Paper on 「Attention」\n2. 《Attention Is All You Need》（id=1，标题（ref:1）；正文第 2 页（ref:1#p2））：「Attention」 Is All You Need\n3. 《MoBA: Mixture of Block Attention for Long-Context》（id=6，标题（ref:6））：…ixture of Block 「Attention」 for Long-Contex…\n4. 《Log-Linear Attention》（id=4，标题（ref:4））：Log-Linear 「Attention」\n5. 《Leave No Context Behind: Efficient Infinite Context Transformers with Infini-attention》（id=7，标题（ref:7））：…ers with Infini-「attention」\n6. 《MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention》（id=5，标题（ref:5））：… Dynamic Sparse 「Attention」\n（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。同义的中文关键词也检索一次，两边的结果合起来再回答。）\n",
+   "truncated": false
+  },
+  "auditTail": [
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:02:34"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 19204,
+    "at": "2026-12-26 03:02:34"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:02:14"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:01:39"
+   }
+  ],
+  "verdict": {
+   "ok": true
+  }
+ },
+ "timeout-sqlite": {
+  "ms": 10448,
+  "ok": false,
+  "error": "检索失败：database is locked"
+ },
+ "_note": "由 /tmp/pr_tools/p2e_scripted_facts.py 从 r6-*.json 算出。r6 实测用的联调桥由提交 6ec2004 的源码构建；此后到最终提交，src-tauri/src 里只动过 agent/pi.rs 的一条测试断言（17f85b7），sidecar 源码在 4b5bdb9 之后没有再改，最终构建里的 sidecar 产物与 r6 实测用的是同一个 sha256。"
+}

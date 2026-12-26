@@ -1,0 +1,16 @@
+两个入库单测并行跑时的偶发红：import_papers 的临时下载文件名用的是 pid + 纳秒时间，而这台机器的时钟只有微秒分辨率。
+
+clock_probe（/tmp/pr_tools/clock_probe.rs）：calls=5000 distinct=156 min_step_ns=Some(1000) max_step_ns=Some(6000)；two_threads_same_name=10/2000
+flaky-import: runs=150 fails=0
+flaky-import2: run 2 exit=101 | run 7 exit=101 | run 10 exit=101 | run 12 exit=101 | run 17 exit=101 | run 18 exit=101 | run 23 exit=101 | run 28 exit=101 | run 32 exit=101 | run 33 exit=101 | run 35 exit=101 | run 39 exit=101 | run 42 exit=101 | run 43 exit=101 | run 44 exit=101 | run 55 exit=101 | run 58 exit=101 | run 59 exit=101 | run 63 exit=101 | run 68 exit=101 | run 74 exit=101 | run 82 exit=101 | run 90 exit=101 | run 91 exit=101 | run 97 exit=101 | run 99 exit=101 | run 107 exit=101 | run 108 exit=101 | run 112 exit=101 | run 120 exit=101 | run 122 exit=101 | run 124 exit=101 | run 138 exit=101 | run 139 exit=101 | run 143 exit=101 | run 145 exit=101 | run 147 exit=101 | runs=150 fails=37
+flaky-import5: run 17 exit=101 | run 22 exit=101 | run 23 exit=101 | run 28 exit=101 | run 33 exit=101 | run 39 exit=101 | runs=40 fails=6 extra=[--nocapture]
+flaky-import6: runs=200 fails=0 extra=[--nocapture]
+flaky-import7: runs=200 fails=0 extra=[--nocapture]
+红的那些次里有没有断言消息（p2e_flaky_log_facts.py 数每份 run-*.log）：
+  flaky-import2: 日志 37 份；红 37 次；其中有 panic 位置行（带断言消息）的 13 次
+  flaky-import5: 日志 6 份；红 6 次；其中有 panic 位置行（带断言消息）的 1 次
+  29 次连 panic 位置行都没有：一期的 catch_panics（paper/metadata.rs）会临时把整个进程的 panic hook 换成空的，这期间别的线程 panic 不留消息。没有改。
+
+flaky-import：改之前、单个用例重复 150 次（没红）。
+flaky-import2 / flaky-import5：两个用例并行、改之前（37/150、6/40 红；能看到的断言失败是「第二次入库没被查重拦住」）。
+flaky-import6 / flaky-import7：文件名加上进程内序号之后（各 200 次全过；第七组是把测试里的假服务恢复成原样之后跑的）。

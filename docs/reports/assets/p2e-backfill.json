@@ -1,0 +1,50 @@
+{
+ "_note": "E0 隐藏补齐的代价实测（最终构建 a008b31，pnpm dev + Playwright 的 Chromium + 联调桥）。读数照抄自页面里一段监测脚本的返回值（requestAnimationFrame 记帧间隔、PerformanceObserver 记长任务、performance.memory 记堆），不是从文件算的。库是联调库：五篇真论文（id=4–8，共 125 页）加一篇 32 字节的假 PDF（id=3）。",
+ "cache_before_and_after": {
+  "paper_pages（按文献：页数 / 字符合计）": {"4": "22 / 72,839", "5": "27 / 91,799", "6": "26 / 77,944", "7": "14 / 44,262", "8": "36 / 134,466"},
+  "procedure": "先把这五篇的缓存行删掉（sqlite3 DELETE，这张表没有触发器），重新加载页面让它自动补齐；一共做了两遍，补回来的页数和字符合计与删之前逐篇相同",
+  "sample": "id=8 第 3 页的开头：Project / Discretize / Selection Mechanism / GPU SRAM / GPU HBM / Selective State Space Model with Hardware-aware（与打开文献时 cachePageTexts 是同一条 pdf.js getTextContent → itemsToText 管线）"
+ },
+ "full_run": {
+  "auto_start_after_page_load_ms": 10760,
+  "papers": [
+   {"title": "Log-Linear Attention", "pages": 22, "from_ms": 60, "to_ms": 1656, "took_ms": 1596},
+   {"title": "MInference 1.0", "pages": 27, "from_ms": 1656, "to_ms": 4079, "took_ms": 2423},
+   {"title": "MoBA", "pages": 26, "from_ms": 4079, "to_ms": 5982, "took_ms": 1903},
+   {"title": "Leave No Context Behind (Infini-attention)", "pages": 14, "from_ms": 5982, "to_ms": 7212, "took_ms": 1230},
+   {"title": "Mamba", "pages": 36, "from_ms": 7212, "to_ms": 9581, "took_ms": 2369}
+  ],
+  "total_pages": 125,
+  "total_ms": 9521,
+  "ms_per_page_incl_gaps": 76,
+  "unreadable": "假 PDF 最先被挑到、立刻失败（Invalid PDF structure），这一轮里没有再试；结束时 filled=5 failed=1 remaining=0",
+  "frames": 1378,
+  "max_frame_gap_ms": 21,
+  "frame_gap_p99_ms": 9,
+  "long_tasks_over_50ms": 0,
+  "heap_mb": {"start": 56, "peak": 138, "after_done": 108}
+ },
+ "pause_resume_run": {
+  "note": "监测脚本接手时第一篇已经补完（filled=1）；下面是接手之后的读数",
+  "samples": [
+   {"at_ms": 102, "status": "running", "title": "MInference 1.0", "filled": 1, "failed": 1, "remaining": 5},
+   {"at_ms": 1015, "event": "pause-requested", "filled": 2},
+   {"at_ms": 1423, "status": "paused", "title": "", "filled": 2, "remaining": 4},
+   {"at_ms": 2926, "event": "resumed"},
+   {"at_ms": 3027, "status": "running", "title": "A Proof Paper on Attention（假 PDF）", "filled": 0, "failed": 1, "remaining": 4},
+   {"at_ms": 3435, "status": "running", "title": "MoBA", "filled": 0, "failed": 1, "remaining": 4},
+   {"at_ms": 5364, "status": "running", "title": "Leave No Context Behind", "filled": 1, "failed": 1, "remaining": 3},
+   {"at_ms": 6582, "status": "running", "title": "Mamba", "filled": 2, "failed": 1, "remaining": 2},
+   {"at_ms": 9018, "status": "done", "filled": 3, "failed": 1, "remaining": 0}
+  ],
+  "pause_latency_ms": 408,
+  "reading": "暂停请求在 1,015 毫秒发出，1,423 毫秒状态变成「已暂停」（408 毫秒：停在篇与篇之间）；继续之后从还没补的那几篇接着补，已补的不重做（remaining 从 4 开始）；继续那一轮的计数从头算",
+  "frames": 1299,
+  "max_frame_gap_ms": 9,
+  "long_tasks_over_50ms": 0,
+  "heap_mb": {"start": 101, "peak": 157, "after_done": 123}
+ },
+ "before_the_loop_fix": "1098f58 之前，补不了的文献每次挑活都会再被挑到，循环永远停不下来（状态一直是「补齐中」，failed 一路涨）；单测在修之前 5 秒超时。修后状态如实写成「补完了，有 1 篇补不了（文件缺失或不是 PDF）」。",
+ "extrapolation": "按每页约 76 毫秒算，200 篇 × 20 页（4,000 页）从没补过的库第一次启动要 5 分钟左右；这是按本机 125 页的读数外推的，没有拿 200 篇实测。",
+ "after_final_commit": "上面的代价读数是 a008b31 的构建上量的。最终提交 33a4519 又动了三处逻辑，没有动抽取和节奏：① 失败的那一篇也从未处理的「剩余」里减掉（上面 pause_resume_run 的样本里「已补 2 · 失败 1 · 剩余 4」是把失败那篇算在剩余里的旧读数；现在设置里补完之后是「已补 0 篇 · 失败 1 篇 · 剩余 0 篇」）；② 跑过一轮之后再打开设置，不把补不了的又算回「剩余」；③ 挑活一次多挑 givenUp.size 篇——补不了的文献没有缓存行、会一直占着待补列表前面的位置，原先一次只挑 50 篇，库里有 50 篇以上打不开的 PDF 时这一轮会就此收工、后面的挑不到。三处各有单测，撤掉任何一处对应用例会红（p2e-mutations.txt 第二段）。"
+}

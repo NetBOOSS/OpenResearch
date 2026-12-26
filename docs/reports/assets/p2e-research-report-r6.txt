@@ -1,0 +1,58 @@
+研究现状扫描轮 r6：后端 pi，模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M，用时 145094 毫秒。
+下面是落库的助手正文原文（与流式输出的累计文本逐字相同）。
+
+我先跟你确认一下检索方向，免得扫偏了。好的，近三年、arXiv 优先。我开始在三个源里检索。arXiv 有两轮结果了，我再去 Semantic Scholar 和 OpenAlex 补引用数和覆盖面。Semantic Scholar 刚才限流了，我重试一次，同时再补一轮 arXiv 的稀疏注意力检索。Semantic Scholar 还是限流，我再用 OpenAlex 补一轮线性注意力方向的引用数。三轮检索完成（arXiv 两轮 + OpenAlex 两轮；Semantic Scholar 两次都被限流 429，没取到它的引用数，报告里的引用数都来自 OpenAlex）。下面是报告。
+
+# 长上下文高效注意力：研究现状扫描（2023–2026，arXiv 优先）
+
+## 一、谁在做
+
+- **学界**：MIT/IBM 系（Tri Dao、Albert Gu 一系的 SSM/线性注意力谱系）、UCSD、CUHK/HKUST、以及国内大厂研究院（华为诺亚、腾讯优图、IBM Research 等）在 KV cache 压缩与稀疏注意力上产出密集。
+- **工业界**：DeepSeek（V4.1-Flash 把 KV cache 压缩推到产品级）、阿里（AlayaDB 把 KV cache/注意力计算解耦成数据库系统）、NVIDIA/AWS 系（RocketKV、稀疏注意力 kernel 加速）都有代表作。
+- **新入场的交叉方向**：扩散式 LLM（Focus-dLLM）、视频扩散（DynamicRad）、推理模型（ThinKV）开始成为高效注意力的新场景。
+
+## 二、用什么方法
+
+大致四条技术路线，互相开始融合：
+
+1. **线性注意力 / 状态空间混合**：从 Katharopoulos 2020 的核化线性注意力、Mamba 选择性状态空间，到 Samba、Hybrid Linear Attention、Forgetting Transformer（给 softmax 加遗忘门）、RWKV-7 等——固定大小隐状态换 O(N) 复杂度，代价是检索/召回能力弱。
+2. **稀疏/块状注意力**：Block Sparse Flash Attention、Native 化的 top-K 稀疏（Self-Sampling GVR 做精确 top-K kernel）、Gated Sparse Attention（把稀疏和门控稳定性结合）。
+3. **KV cache 压缩与淘汰**：KVzip（query 无关淘汰）、RocketKV（两阶段压缩）、CaliDrop、SALS（潜空间稀疏）、ClusterAttn（按头/输入自适应稀疏模式）——推理侧的主战场。
+4. **系统层解耦**：AlayaDB 把 KV cache 当作可管理的存储系统而非张量，代表「注意力效率 = 系统问题」的新思路。
+
+## 三、最新进展（近半年–一年）
+
+- **DeepSeek-V4.1-Flash**（2026）把 KV 压缩推到极限，面向 agent 时代的 input-heavy 负载，被引已 549 次（OpenAlex，2026-12-26 抓取）。
+- **稀疏 + 门控合流**：Gated Sparse Attention 明确把「稀疏化」与「训练稳定性/门控」两条独立线合并，是 2026 年的新交叉点。
+- **评测标准化**：SCBench 成为 KV cache 中心的长上下文方法评测基准（被引 116），说明这个领域正从「各自报数」走向可比评测。
+- **新场景**：百万 token 窗口下注意力 sink 问题被重新审视（Rizwan et al. 2026）；扩散 LLM 的双向全注意力成为新的开销大头（Focus-dLLM）。
+
+## 四、没人做的空白（基于本次检索的初步判断）
+
+1. **稀疏注意力的训练期证据缺失**：大量工作是推理侧的（KV 淘汰、decode 加速），训练时长上下文稀疏注意力与下游长程推理能力（多跳、聚合）的因果关系仍缺系统研究。
+2. **线性/混合架构的召回短板**：Hybrid Linear Attention 的分析指出召回是硬伤，但「多少比例的全注意力层够用」这类配比问题只有零星工作（如 LASP-2 关注并行、不关注配比理论）。
+3. **跨机制统一评测**：SCBench 聚焦 KV cache 视角，还没有一个基准同时横向比较线性架构、稀疏注意力和 KV 压缩三条路线在同一长程任务上的表现。
+4. **推理模型（长 CoT）的注意力效率**：ThinKV 刚开头（被引 40），长思维链带来的 KV 爆炸与注意力模式变化的联合建模几乎是空白。
+5. **压缩的理论保证**：几乎所有 KV 淘汰方法都是启发式，只有个别工作（Reasoning-Aware 的 error-bound）尝试误差界。
+
+## 五、值得精读的清单
+
+| # | 论文 | 年份 | 链接 | 引用数 |
+|---|------|------|------|--------|
+| 1 | Mamba: Linear-Time Sequence Modeling with Selective State Spaces（奠基，Gu & Dao） | 2023 | https://arxiv.org/abs/2312.00752 | 14,899（OpenAlex，2026-12-26） |
+| 2 | DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression | 2026 | https://arxiv.org/abs/2609.19969 | 549（OpenAlex，2026-12-26） |
+| 3 | Samba: Simple Hybrid State Space Models for Efficient Unlimited Context | 2025 | https://arxiv.org/abs/2406.07522 | 282（OpenAlex，2026-12-26） |
+| 4 | KVzip: Query-Agnostic KV Cache Compression with Context Reconstruction | 2025 | https://arxiv.org/abs/2507.19906 同系（NeurIPS 版 https://doi.org/10.52202/085713-5585） | 184（OpenAlex，2026-12-26） |
+| 5 | SCBench: A KV Cache-Centric Analysis of Long-Context Methods（评测基准） | 2025 | https://arxiv.org/abs/2412.10319 | 116（OpenAlex，2026-12-26） |
+| 6 | RocketKV: Two-Stage KV Cache Compression | 2025 | https://arxiv.org/abs/2502.14051 | 78（OpenAlex，2026-12-26） |
+| 7 | A Systematic Analysis of Hybrid Linear Attention（找空白必读） | 2025 | https://arxiv.org/abs/2507.06457 | 62（OpenAlex，2026-12-26） |
+| 8 | ThinKV: Thought-Adaptive KV Cache Compression for Reasoning Models | 2026 | https://arxiv.org/abs/2510.01290 | 40（OpenAlex，2026-12-26） |
+| 9 | Gated Sparse Attention（arXiv 新文，2026；arXiv 源不提供引用数） | 2026 | https://arxiv.org/abs/2601.15305 | — |
+| 10 | MKA: Memory-Keyed Attention for Efficient Long-Context Reasoning（arXiv 新文，2026） | 2026 | https://arxiv.org/abs/2603.20586 | — |
+
+要不要我把这份精读清单导入你的文献库？入库结果汇报：
+
+- ✅ **Mamba**（id=8）已入库，阅读器已帮你翻到第 1 页，可以开始精读了。这是线性注意力/选择性状态空间路线的奠基之作，被引 14,899 次（OpenAlex，2026-12-26）。
+- ❌ **DeepSeek-V4.1-Flash** 下载超时没成功（60 秒内没下完）。原文在这里：https://arxiv.org/abs/2609.19969 —— 稍后网络好的时候可以再试一次入库，或者你手动导入这个 PDF。
+
+建议的精读顺序：先过 Mamba 的第 2–4 节（选择性状态空间的核心公式和硬件并行实现），这是理解后面 Hybrid Linear Attention（被引 62）和 LASP-2（被引 21）里各种改进的基础。读的过程中有结论想核对出处或者想存笔记，随时叫我。

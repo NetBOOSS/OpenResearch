@@ -1,0 +1,36 @@
+最终构建：pnpm tauri build（2026-12-26 13:08–13:10）。前 11 行照抄自构建日志 /tmp/pr_tools/p2e-app-build-final4.log，其余照抄自构建之后几条命令的输出（stat / du / shasum / strings / --selftest）。
+10:strip exit=0 resign exit=0 size=110948208
+11:selftest: {"ok":true,"mode":"--selftest","versions":{"node":"v26.13.0","pi-agent-core":"bundled","pi-ai":"bundled","pi-coding-agent":"bundled"}}
+94:    Finished `release` profile [optimized] target(s) in 1m 06s
+96:    Bundling paper_reader.app (/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app)
+97:    Bundling paper_reader_0.1.0_aarch64.dmg (/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg)
+99:    Finished 2 bundles at:
+100:        /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app (120.38 MiB)
+101:        /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg (45.50 MiB)
+tauri-build-exit=0
+
+commit: 33a4519 (fix(ui): plain card names for the new tools, an honest search placeholder, and two backfill loose ends)
+tracked tree at build: clean (git status only shows untracked docs)
+
+app: src-tauri/target/release/bundle/macos/paper_reader.app
+app size on disk (du -sk KB): 123276          (= 120.38 MiB)
+main binary bytes: 15176800                   (Contents/MacOS/paper_reader，13:10:03)
+sidecar in the app bundle: Contents/MacOS/pi-agent — 110948208 bytes
+  sha256: 45b0670980a75e8fecbbc263058bcb64f96d3dc209fa79226edef0d8ed410c5b
+src-tauri/binaries/pi-agent-aarch64-apple-darwin — 110948208 bytes
+  sha256: 45b0670980a75e8fecbbc263058bcb64f96d3dc209fa79226edef0d8ed410c5b   （与包里那一份相同）
+sidecar selftest (包里那一份): {"ok":true,"mode":"--selftest","versions":{"node":"v26.13.0","pi-agent-core":"bundled","pi-ai":"bundled","pi-coding-agent":"bundled"}}
+sidecar mentions mcp-serve (strings count): 2  search_academic: 1
+dmg: src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg
+dmg bytes: 47707363   (du -sk KB: 46592；= 45.50 MiB)
+dmg sha256: ca254b10add511ab994861ce28b9df2f393805ef2fa79091acd842080aac704b
+dmg mtime: Dec 26 13:10:36 2026
+
+这个 sidecar 产物就是实测用的那一个：sidecar 源码最后一次改动在提交 4b5bdb9（10:34），之后每次重建的 sha256 都是 45b06709…；
+r5、r6 和全部界面取证都是对着它量的。
+上一次构建（提交 7ebeca0，12:29）的 DMG 是 47,707,395 字节、sha256 05b35db4…。两次构建之间只改了前端
+（33a4519：五个新工具的卡片名、检索框占位文字、后台补齐的三处小改），主程序字节数和 sidecar 产物都没有变。
+对照：一期收尾（M7）的 DMG 是 7,702,911 字节（docs/reports/assets/m7-build.txt），那时应用里没有 sidecar。
+
+没有做的：打包出来的 .app 没有启动过（真窗口、Dock 点击、打包版运行留给总验收，见二期验收点检单第 1 条）；
+这里只核对了体积、校验和、包里 sidecar 的自检和它含不含 mcp-serve / search_academic。

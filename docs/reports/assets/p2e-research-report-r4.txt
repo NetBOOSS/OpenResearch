@@ -1,0 +1,60 @@
+研究现状扫描轮 r4：后端 pi，模型 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M，用时 94512 毫秒。
+下面是落库的助手正文原文（与流式输出的累计文本逐字相同）。
+
+好，方向确认：近三年、长上下文高效注意力，arXiv 优先。我三个源都查一遍再综合。Semantic Scholar 刚才限流了，我换个关键词重试一次。三个源都查完了（Semantic Scholar 第一次限流，重试成功）。以下是研究现状报告——
+
+# 长上下文高效注意力：研究现状扫描（2023–2026）
+
+## 一、谁在做
+
+- **工业界大模型团队**：MiniCPM 团队（清华/面壁系）做混合稀疏+线性注意力 [MiniCPM-SALA](https://doi.org/10.48550/arxiv.2602.11761)；Moonshot 系的 MoBA（块混合注意力）[链接](https://doi.org/10.52202/085713-0602)；Microsoft 的 MInference 与 SeerAttention [MInference](https://www.semanticscholar.org/paper/9803d83bbb28d02fb01f00e0e05aa3c192a87255) [SeerAttention](https://arxiv.org/abs/2410.13276)；华为诺亚系出 SampleAttention、Adamas。
+- **高校**：UCSD/字节（MInference 合作）、CUHK、NVIDIA、普渡等做 KV cache 压缩（Eigen Attention、HCAttention、Expected Attention）；学界还有 RWKV-7 衍生工作（LaLanD）。
+- **新方向玩家**：把高效注意力推向 **扩散语言模型（dLLM）和视频 DiT**（Focus-dLLM、VecAttention、Log-linear Sparse Attention），这是 2025–2026 的新增量。
+
+## 二、用什么方法
+
+大致五条技术路线：
+
+1. **稀疏注意力（主流）**
+   - 训练-free 动态稀疏：MInference（prefill 阶段三模式稀疏，被引 592）、FlexPrefill（上下文感知预测稀疏模式，被引 193）、SampleAttention（结构化稀疏，近似无损）；
+   - 可学习稀疏：SeerAttention（让模型自己学门控稀疏）、Adamas（Hadamard 变换加速块选择）；
+   - 块级/结构化：MoBA（块路由≈MoE 化注意力，被引 387）、Sparser is Faster（可训练稀疏）、Gated Sparse Attention（稀疏+门控稳定性结合，2026 新作）。
+2. **线性注意力/状态扩展**：LoLA（低秩+稀疏缓存）、Scaling Linear Attention with Sparse State Expansion（ICLR 2026）、RWKV-7 路线。
+3. **混合架构**：MiniCPM-SALA、H2EAL——稀疏与线性互补，各管一段。
+4. **KV cache 压缩/驱逐**：HCAttention（>85% 压缩率仍稳）、Eigen Attention（低秩空间）、Expected Attention（用未来 query 分布估计重要性，解决驱逐时看不到未来 query 的问题）、ReSt-KV。
+5. **系统层**：AlayaDB（把 KV/注意力解耦成数据库服务）、多智能体共享压缩 KV 池（PolyKV）。
+
+## 三、最新进展（2025 末–2026）
+
+- **稀疏注意力转向长链推理（long-CoT）场景**：LISA 针对 DeepSeek-R1 式推理链的长度膨胀做线性索引稀疏注意力（2026，OpenAlex 被引 2）。
+- **dLLM / 视频生成成为新战场**：Focus-dLLM（置信度引导聚焦，2026）、Attention Is All You Need for KV Cache in Diffusion LLMs（自适应重算 KV）、VecAttention（视频模型的向量级稀疏，CVPR 2026）。
+- **稀疏与门控融合**：Gated Sparse Attention（2026）把两条独立路线合成一条。
+- **KV 压缩从"保输出"转向"保未来行为"**：如 Append-Observational Distortion（2026），指出静态保真压缩会牺牲后续注意力行为。
+
+## 四、没人做/做得少的空白
+
+1. **评测碎片化**：百万 token 场景下新机制是否真解决 attention sink 和位置偏置，2026 年才刚有人系统检验（arXiv 2609.08574），跨机制的统一长上下文评测基准仍缺。
+2. **稀疏×线性混合的训练方法论**：混合架构多为工程拼接，如何联合缩放（scaling law）没有系统工作。
+3. **dLLM 的高效注意力**：刚起步（Focus-dLLM 等 2–3 篇），双向注意力的稀疏模式与自回归完全不同，几乎空白。
+4. **压缩与推理精度的交互**：KV 压缩对长链 CoT 推理（而非普通 QA）的影响基本没测过。
+5. **多智能体/长时程 agent 的共享 KV 管理**：只有 PolyKV、ContextPipe 等零星系统工作，没有算法层面的通用方案。
+
+## 五、值得精读的清单
+
+| 论文 | 为什么读 | 链接 | 引用数 |
+|---|---|---|---|
+| MoBA (2025) | 块稀疏路线代表作，工业级验证 | [arXiv/NeurIPS](https://doi.org/10.52202/085713-0602) | 387（OpenAlex，2026-12-26 抓取） |
+| MInference 1.0 (2024) | 训练-free 动态稀疏的奠基工作 | [S2](https://www.semanticscholar.org/paper/9803d83bbb28d02fb01f00e0e05aa3c192a87255) | 592（Semantic Scholar，2026-12-26 抓取） |
+| FlexPrefill (2025) | 上下文感知稀疏模式预测 | [arXiv](https://doi.org/10.48550/arxiv.2502.20766) | 193（OpenAlex）/ 187（Semantic Scholar），2026-12-26 抓取 |
+| SeerAttention (2024) | 可学习内生稀疏，训练开销低 | [arXiv](https://arxiv.org/abs/2410.13276) | 193（OpenAlex，2026-12-26 抓取） |
+| MiniCPM-SALA (2026) | 稀疏+线性混合的最新架构 | [arXiv](https://doi.org/10.48550/arxiv.2602.11761) | 12（OpenAlex，2026-12-26 抓取） |
+| Scaling Linear Attention with Sparse State Expansion (2026, ICLR) | 线性注意力路线最新 | [arXiv](https://doi.org/10.48550/arxiv.2507.16577) | 18（OpenAlex，2026-12-26 抓取） |
+| HCAttention (2025) | 极端 KV 压缩，配推理精读 | [arXiv](https://arxiv.org/abs/2507.19823) | arXiv 源不提供引用数 |
+| LISA (2026) | 稀疏×长链推理的新场景 | [arXiv](https://doi.org/10.48550/arxiv.2607.19358) | 2（OpenAlex，2026-12-26 抓取） |
+
+⚠️ 注意：MInference、MInference、FlexPrefill（S2 版）、SampleAttention 这几篇 Semantic Scholar 条目没给开放获取 PDF，入库时只能存链接；其余都有 OA PDF 可下载。好，前 2 篇是 MoBA 和 MInference。MInference 在 Semantic Scholar 那条没有 PDF 链接，我先去 arXiv 找一下它的开放获取版。找到了 MInference 的 arXiv 版 PDF。现在把两篇导入文献库：入库结果：
+
+- ✅ **MInference 1.0** 已入库（id=5），阅读器已经帮你翻到第 1 页，可以开始精读了。这篇是训练-free 动态稀疏注意力的奠基工作，被引 592（Semantic Scholar，2026-12-26 抓取）。
+- ❌ **MoBA** 下载失败（NeurIPS  proceedings 的 PDF 源读取出错），没有入库。链接先留给你：https://doi.org/10.52202/085713-0602 ——需要的话我可以稍后重试导入，或者你手动下载后拖进文献库。
+
+阅读 MInference 时的一个小建议：它的核心是 prefill 阶段把稀疏模式归成 A-shape、Vertical-Slash、Block-Sparse 三类，第 3–5 页左右通常会展开模式分析和 kernel 设计，读到那里可以重点看它怎么决定每层用哪种模式。需要我帮你核对某个结论或做笔记，随时说。

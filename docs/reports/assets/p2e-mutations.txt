@@ -1,0 +1,45 @@
+阶段 E 的变异检查：把修复撤掉，看对应用例会不会红（记录照抄自 /tmp/pr_smoke/p2e/mutation-check*.txt）。
+每一段第一行是「什么都不改」的基线；每个变异跑完都用 git 还原，最后一段核对工作区没有留下改动。
+
+一、换篇跳转与翻页上报（在 7ebeca0 的树上做，2026-12-26 12:5x）
+阶段 E 的变异检查（pnpm exec vitest run 两个测试文件：PdfReader.test.ts、layout.test.ts）
+
+不改任何东西：exit=0 Test Files  2 passed (2)；Tests  89 passed (89)
+A1 撤掉 App.vue 里 <PdfReader> 的 :key（e3f9a67：换篇时按文献 id 重建阅读器）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：layout.test.ts › App：阅读器开着时跳到另一篇（引用芯片 / open_paper，二期 E1/E2） > 换一篇：阅读器整篇重建，并带着目标页
+A2 普通打开时不再清掉旧的目标页（e3f9a67：从列表普通打开不带旧的目标页）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：layout.test.ts › App：阅读器开着时跳到另一篇（引用芯片 / open_paper，二期 E1/E2） > 跳过页之后从列表普通打开：不带旧的目标页
+A3 :key 里混进跳转序号（同一篇跳页也会重建）（同一篇只翻页、不重建，靠的是 :key 只认文献 id）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：layout.test.ts › App：阅读器开着时跳到另一篇（引用芯片 / open_paper，二期 E1/E2） > 同一篇：不重建，只翻页
+B1 跳页不等一帧（17f85b7：打开完成时的跳页放到下一帧）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  2 failed | 87 passed (89)
+  红的用例：PdfReader.test.ts › PdfReader T4.1 > 带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页；PdfReader.test.ts › PdfReader T4.1 > 加载途中来了跳页请求：记下，文档就绪后翻过去
+B2 带着跳页请求时也恢复上次的页（e3f9a67：带着跳页请求就不恢复上次的页）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：PdfReader.test.ts › PdfReader T4.1 > 带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页
+B3 加载完成后来了跳页请求也不翻（加载完成后换目标页：直接翻过去）：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：PdfReader.test.ts › PdfReader T4.1 > 加载完成后换目标页：直接翻过去
+B4 跳页监听不在挂载时立刻看一眼（e3f9a67：带着目标页挂载（immediate））：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：PdfReader.test.ts › PdfReader T4.1 > 带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页
+C1 翻页时不再调用上报（7ebeca0：翻页即上报（get_session_context 翻页即更新））：exit=1 Test Files  1 failed | 1 passed (2)；Tests  1 failed | 88 passed (89)
+  红的用例：PdfReader.test.ts › PdfReader T4.1 > 翻页即上报界面状态（二期 E8）：500 毫秒防抖，连翻两页只报最后那一页
+
+结束时已跟踪文件的改动（应为空）：无
+
+二、最终提交 33a4519 里后台补齐的三处小改（在提交之前的同一份改动上做，13:0x）
+收尾提交的变异检查（pnpm exec vitest run src/reader/__tests__/backfill.test.ts）
+
+不改任何东西：exit=0 Tests  9 passed (9)
+D1 挑活不再多挑 givenUp.size 篇：exit=1 Tests  1 failed | 8 passed (9)
+  红的用例：补不了的文献凑满一批时，排在后面的照样补得到（挑活要多挑掉它们占的位置）
+D2 失败的那一篇不减「剩余」：exit=1 Tests  1 failed | 8 passed (9)
+  红的用例：失败的那一篇不算在「剩余」里：暂停时设置里不会多报一篇
+D3 刷新读数时不再看有没有跑过一轮：exit=1 Tests  1 failed | 8 passed (9)
+  红的用例：跑过一轮之后再刷新读数：不把补不了的又算回「剩余」
+
+结束时已跟踪文件的改动（应只剩收尾提交那 8 个文件）：M src/components/ai/MessageBubble.vue
+ M src/components/ai/__tests__/MessageBubble.test.ts
+ M src/components/library/PaperLibrary.vue
+ M src/components/library/__tests__/PaperLibrary.test.ts
+ M src/components/reader/PdfReader.vue
+ M src/components/reader/__tests__/PdfReader.test.ts
+ M src/reader/__tests__/backfill.test.ts
+ M src/reader/backfill.ts

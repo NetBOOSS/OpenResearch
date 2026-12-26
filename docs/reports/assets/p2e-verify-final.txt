@@ -1,0 +1,16 @@
+Checking formatting...
+$ vitest run && pnpm --dir sidecar test
+ Test Files  35 passed (35)
+      Tests  570 passed (570)
+$ node --test test/
+ℹ tests 34
+ℹ suites 4
+ℹ pass 34
+ℹ fail 0
+$ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.73s
+test result: ok. 306 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.88s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+context: branch=feature/p2-stage-e head=7ebeca0 at=2026-12-26 13:06:29 CST

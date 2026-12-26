@@ -1,0 +1,374 @@
+{
+ "scripted": {
+  "r1": {
+   "arxiv": {
+    "ok": true,
+    "ms": 923,
+    "count": 5
+   },
+   "semanticscholar": {
+    "ok": true,
+    "ms": 1446,
+    "count": 5
+   },
+   "openalex": {
+    "ok": true,
+    "ms": 1899,
+    "count": 5
+   }
+  },
+  "r4": {
+   "arxiv": {
+    "ok": true,
+    "ms": 225,
+    "count": 5
+   },
+   "semanticscholar": {
+    "ok": false,
+    "ms": 5670,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   "openalex": {
+    "ok": true,
+    "ms": 2377,
+    "count": 5
+   }
+  },
+  "r5": {
+   "arxiv": {
+    "ok": true,
+    "ms": 731,
+    "count": 5
+   },
+   "semanticscholar": {
+    "ok": false,
+    "ms": 5841,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   "openalex": {
+    "ok": false,
+    "ms": 5510,
+    "error": "openalex 检索失败（源站返回 429），稍后再试或换一个源"
+   }
+  },
+  "r6": {
+   "arxiv": {
+    "ok": true,
+    "ms": 1206,
+    "count": 5
+   },
+   "semanticscholar": {
+    "ok": false,
+    "ms": 7361,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   "openalex": {
+    "ok": true,
+    "ms": 6939,
+    "count": 5
+   }
+  }
+ },
+ "research": {
+  "r2": [
+   {
+    "at_ms": 11912,
+    "source": "openalex",
+    "query": "KV cache compression long context inference",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 13806,
+    "source": "arxiv",
+    "query": "linear attention transformer",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 15088,
+    "source": "arxiv",
+    "query": "efficient attention long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 15838,
+    "source": "semanticscholar",
+    "query": "efficient attention long context transformer",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 21128,
+    "source": "openalex",
+    "query": "native sparse attention long context",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 25713,
+    "source": "semanticscholar",
+    "query": "linear attention long context language model",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   }
+  ],
+  "r3": [
+   {
+    "at_ms": 5814,
+    "source": "arxiv",
+    "query": "efficient attention long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 9016,
+    "source": "arxiv",
+    "query": "linear attention transformer",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 12305,
+    "source": "arxiv",
+    "query": "KV cache compression long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 17902,
+    "source": "arxiv",
+    "query": "state space model long sequence Mamba",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 17946,
+    "source": "openalex",
+    "query": "KV cache compression",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 22753,
+    "source": "semanticscholar",
+    "query": "sparse attention long-context LLM",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 27375,
+    "source": "arxiv",
+    "query": "native sparse attention trainable",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 27947,
+    "source": "openalex",
+    "query": "linear attention sub-quadratic sequence modeling",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 31654,
+    "source": "semanticscholar",
+    "query": "efficient attention mechanism long context language model",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   }
+  ],
+  "r4": [
+   {
+    "at_ms": 10207,
+    "source": "arxiv",
+    "query": "efficient attention long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 11526,
+    "source": "openalex",
+    "query": "long context efficient attention sparse linear attention",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 14052,
+    "source": "arxiv",
+    "query": "linear attention KV cache compression",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 15649,
+    "source": "semanticscholar",
+    "query": "efficient attention mechanisms long context transformers",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 25850,
+    "source": "semanticscholar",
+    "query": "sparse attention long context inference",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 53985,
+    "source": "arxiv",
+    "query": "MInference dynamic sparse attention pre-filling",
+    "ok": true,
+    "hits": 5,
+    "error": ""
+   }
+  ],
+  "r5": [
+   {
+    "at_ms": 10594,
+    "source": "arxiv",
+    "query": "efficient attention long context transformer",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 18744,
+    "source": "semanticscholar",
+    "query": "efficient attention mechanism long context LLM",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 18925,
+    "source": "openalex",
+    "query": "linear attention long context language model",
+    "ok": true,
+    "hits": 8,
+    "error": ""
+   },
+   {
+    "at_ms": 22714,
+    "source": "arxiv",
+    "query": "长上下文 高效注意力",
+    "ok": true,
+    "hits": 0,
+    "error": ""
+   },
+   {
+    "at_ms": 27823,
+    "source": "semanticscholar",
+    "query": "efficient attention long context inference sparse linear",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 32236,
+    "source": "arxiv",
+    "query": "linear attention KV cache compression hybrid architecture",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 35344,
+    "source": "semanticscholar",
+    "query": "long context attention efficiency",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 39386,
+    "source": "openalex",
+    "query": "长上下文 高效注意力",
+    "ok": true,
+    "hits": 6,
+    "error": ""
+   }
+  ],
+  "r6": [
+   {
+    "at_ms": 5336,
+    "source": "arxiv",
+    "query": "efficient attention long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 8918,
+    "source": "arxiv",
+    "query": "linear attention transformer",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 13977,
+    "source": "openalex",
+    "query": "sparse attention KV cache compression long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 18263,
+    "source": "semanticscholar",
+    "query": "efficient attention long context language models",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 21859,
+    "source": "arxiv",
+    "query": "sparse attention native long context",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   },
+   {
+    "at_ms": 26840,
+    "source": "semanticscholar",
+    "query": "efficient attention long context",
+    "ok": false,
+    "hits": 0,
+    "error": "semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+   },
+   {
+    "at_ms": 34425,
+    "source": "openalex",
+    "query": "linear attention hybrid state space long sequence",
+    "ok": true,
+    "hits": 10,
+    "error": ""
+   }
+  ],
+  "r7": []
+ },
+ "_note": "scripted：脚本化场景，每轮三源各查一次「long context attention」（limit 5），字段是 ms / count 或 ms / error。research：研究扫描轮里模型自己调的 search_academic，按时间顺序，带源、关键词、命中数。semanticscholar 的失败都是「源站返回 429」（重试两次之后）。"
+}

@@ -1,0 +1,266 @@
+{
+ "_note": "界面取证（pnpm dev + Playwright 的 Chromium + 仓库根的 smoke-bridge.html?bridge=http://127.0.0.1:18052）：同一套前端代码、真实的 Rust 命令本体（联调桥）、真实 sidecar 产物和模型服务，只是不经 Tauri 自己的 IPC 传输层。这里的读数是从本轮会话里 Playwright 的 evaluate / click 返回值照抄下来的，不是脚本从文件算的。截图见 p2e-ui-*.jpg（1000 像素宽的 JPEG）。各段都写了 commit_under_test：模型驱动的几段是 a008b31 的构建上量的；最终提交 33a4519 只改了界面文字（卡片名、检索框占位文字、补齐进度的「剩余」），改完在最终构建上重看了一遍，见 final_build_recheck。",
+ "_library": "联调库（/tmp/pr_smoke/p2e/db-main，不入仓库）此时有 8 篇文献：脚本种的两篇（id=1、2，没有文件）、脚本导入的一篇 32 字节的假 PDF（id=3），以及经 import_papers 入库的五篇真论文（id=4–8，14–36 页）。五篇里四篇来自研究扫描轮（r3 的 id=4、r4 的 id=5、r5 的 id=7、r6 的 id=8），id=6（MoBA）是 r4 里下载中途失败后、10:13 用同一个链接单独重试入库的。",
+ "chips_dom": {
+  "chips": [
+   {
+    "text": "第 3 页 · Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+    "data-ref-paper": "8",
+    "data-ref-page": "3"
+   },
+   {
+    "text": "第 7 页 · MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention",
+    "data-ref-paper": "5",
+    "data-ref-page": "7"
+   },
+   {
+    "text": "MoBA: Mixture of Block Attention for Long-Context",
+    "data-ref-paper": "6",
+    "data-ref-page": "(没有)"
+   }
+  ],
+  "history_labels": "同一会话里两条助手消息下面分别标着「科研助手 unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M」和「Claude claude-sonnet」（铺垫时按 0011 迁移的两列补的）"
+ },
+ "workspace_report_rendered": {
+  "source": "r6 那一轮研究扫描落库的助手消息（会话 81）",
+  "headings": [
+   "长上下文高效注意力：研究现状扫描（2023–2026，arXiv 优先）",
+   "一、谁在做",
+   "二、用什么方法",
+   "三、最新进展（近半年–一年）",
+   "四、没人做的空白（基于本次检索的初步判断）",
+   "五、值得精读的清单"
+  ],
+  "links": 12,
+  "tables": 1,
+  "text_chars": 4531,
+  "tool_cards_visible": "ask_user、search_academic（S2 的 429 标红）、import_papers、open_paper 各有卡片"
+ },
+ "cross_paper_jump_before_fix": {
+  "commit_under_test": "4702164（阶段 E 的前六个提交）",
+  "action": "阅读器开着 id=8（Mamba，36 页）时点「第 7 页 · MInference」（ref:5#p7）",
+  "observed": "阅读器标题元素换成了 MInference，但页面上还是 Mamba 的内容，页码指示是「7 / 36」——换过去的是同一篇的第 7 页",
+  "cause": "App.vue 的 <PdfReader> 没有按文献 id 重建，换 readingPaper 时复用了同一个实例；实例不会重新加载文档，只把还在显示的旧文档翻到目标页。一期里阅读器开着时列表是藏起来的，换不了篇，所以没暴露",
+  "fixed_in": "e3f9a67"
+ },
+ "jump_after_rebuild_fix": {
+  "commit_under_test": "e3f9a67",
+  "observed": "换篇对了（「1 / 27」），但停在目标页以外的页；点 ref:8#p3 的时间线是「1 / …」→「3 / 36」→「1 / 36」：跳到了第 3 页又被算回第 1 页",
+  "cause": "打开完成时的跳页和 loading=false 在同一拍执行，连续模式的各页要到下一帧才画出来，滚动目标找不到；180 毫秒后的「落定」就按视口中线把页码算回第 1 页",
+  "fixed_in": "17f85b7"
+ },
+ "cross_paper_jump_final": {
+  "commit_under_test": "17f85b7 之后的构建（页面在 11:32 重新加载）",
+  "saved_pages": "铺垫时把 id=8 的阅读进度设成第 5 页、id=5 设成第 2 页（update_reading_progress）",
+  "open_id8_normally": [
+   "5 / 36（jump=null：普通打开，恢复到上次的页）"
+  ],
+  "click_ref_5_p7": [
+   "paper=8 5 / 36",
+   "paper=5 1 / …（加载中）",
+   "paper=5 2 / 27",
+   "paper=5 7 / 27（之后 4 秒内不再变）"
+  ],
+  "click_ref_8_p3": [
+   "paper=5 7 / 27",
+   "paper=8 1 / …（加载中）",
+   "paper=8 3 / 36（之后 4 秒内不再变；上次的第 5 页没有盖掉目标页）"
+  ],
+  "second_click_ref_5_p7": {
+   "indicator": "7 / 27",
+   "page_elements": 27
+  }
+ },
+ "note_in_reader": {
+  "setup": "经工具桥调 append_note（paper_id=8，page=3），回「已把笔记写进《Mamba…》（id=8）第 3 页（笔记 id=6）。读者在阅读器的备注列表里能看到它。」",
+  "observed": "打开 id=8 停在「3 / 36」（跳转后的进度已经存下来了）；工具栏是「备注 1」；展开后列表里是「第 3 页 注意力机制取代了循环结构：工具轮里写入的结论要点（E3 互通取证，第 3 页）。」"
+ },
+ "ask_user_in_ui": {
+  "question_sent": "换个话题。我想研究图神经网络在气候预测里的应用，帮我扫一下研究现状，先确认方向。",
+  "dialog": {
+   "title": "科研助手想问你",
+   "body": "图神经网络（GNN）在气候预测方向，你更想聚焦哪一块？检索关键词我建议中英各查一轮，比如「graph neural network climate」「图神经网络 气候」，也可以按你的侧重调整。",
+   "options": [
+    "天气/短期天气预报（如极端天气事件）",
+    "长期气候模拟与模式降尺度",
+    "两者都要，整体扫描",
+    "侧重方法：时空图神经网络架构本身"
+   ],
+   "free_text": "或输入一句话回答",
+   "buttons": [
+    "回答",
+    "不回答"
+   ]
+  },
+  "after_clicking_first_option": "确认框收起；卡片从「ask_user…」变成「ask_user · 读者的回答：天气/短期天气预报（如极端天气事件）」；这一轮接着往下走",
+  "tool_cards_after": [
+   "search_academic · arXiv 检索「graph neural network weather forecasting」命中 10 条（数据来源 arXiv，抓取时间 …",
+   "search_academic · semanticscholar 检索失败（源站返回 429），稍后再试或换一个源",
+   "search_academic · OpenAlex 检索「graph neural network weather forecasting」命中 10 条（数据来源 OpenAlex，抓取时间 …",
+   "search_academic · arXiv 检索「图神经网络 天气预测」没有命中。换个关键词（或换一种语言）再试。（数据来源 arXiv，抓取时间 …",
+   "search_academic · semanticscholar 检索失败（源站返回 429），稍后再试或换一个源",
+   "search_academic · OpenAlex 检索「图神经网络 气候」命中 8 条（数据来源 OpenAlex，抓取时间 …",
+   "search_academic · semanticscholar 检索失败（源站返回 429），稍后再试或换一个源"
+  ],
+  "second_ask_user": {
+   "body": "要不要把这 5 篇（或你挑几篇）导入文献库？导入会逐篇下载开放获取的 PDF 并走查重。",
+   "options": [
+    "全部 5 篇都导",
+    "只导前 3 篇经典（Keisler、HiSTGNN、Oskarsson）",
+    "我自己挑，稍后说",
+    "先不导"
+   ]
+  }
+ },
+ "import_confirm_in_ui": {
+  "dialog": {
+   "title": "把检索到的论文入库",
+   "body": "以下 3 篇会下载 PDF 并导入文献库（已有的会跳过）：\n• 《Forecasting Global Weather with Graph Neural Networks》（openalex，2022）\n• 《HiSTGNN: Hierarchical spatio-temporal graph neural network for weather forecasting》（openalex，2023）\n• 《Probabilistic Weather Forecasting with Hierarchical Graph Neural Networks》（openalex，2024）",
+   "buttons": [
+    "同意",
+    "取消"
+   ]
+  },
+  "after_agree": "卡片「import_papers…」挂着；随后这个 Playwright 标签页崩了（Target crashed），没人能再点第二个确认框",
+  "server_side_of_that_turn": {
+   "session": 85,
+   "audit": [
+    {
+     "tool": "ask_user",
+     "ok": true,
+     "durationMs": 24306
+    },
+    {
+     "tool": "ask_user",
+     "ok": true,
+     "durationMs": 59873
+    },
+    {
+     "tool": "import_papers",
+     "ok": true,
+     "durationMs": 100001,
+     "first_pdf_url": "https://arxiv.org/pdf/2202.07575"
+    },
+    {
+     "tool": "import_papers",
+     "ok": true,
+     "durationMs": 60003
+    }
+   ],
+   "persisted_assistant_chars": 2619,
+   "persisted_tail": "…第一轮下载没成功（arXiv 响应超时）。重试一次：重试的入库确认没等到回应，这轮就先不导了，三篇都没入库。",
+   "papers_added": 0,
+   "reading": "第一次入库把 100 秒的下载预算用完也没下下来（那一刻网络很慢）；第二次的确认框 60 秒没人点，按「读者没有同意入库」收口，模型如实汇报并停下"
+  }
+ },
+ "tab_crash": {
+  "when": "11:43（点了入库的「同意」之后）",
+  "console_before_crash": "崩溃前控制台里只有两类噪音：pdf.js 的「Indexing all PDF objects」警告和 Vite 开发服务器的 HMR WebSocket 连接失败（这个开发服务器只监听 IPv6 的 localhost）；没有脚本错误",
+  "after": "修掉后台补齐的空转（1098f58）之后重新加载，同样的操作又走了一遍（约 5 分钟），没有再崩",
+  "caveat": "没定位到确切原因。应用用的是 WKWebView，不是 Playwright 这个 Chromium；真窗口里的表现留给总验收"
+ },
+ "after_backfill_fix": {
+  "heap": "页面加载后 24 秒里 JS 堆一直是 25 MB（每 4 秒取样一次，共 6 次）；控制台只有 1 条警告",
+  "settings_cache": {
+   "summary": "补完了，有 1 篇补不了（文件缺失或不是 PDF）",
+   "progress": "已补 0 篇 · 失败 1 篇 · 剩余 1 篇",
+   "error": "「A Proof Paper on Attention」补齐失败：Invalid PDF structure.",
+   "button": "立即补齐"
+  },
+  "settings_external_agent": {
+   "summary": "应用运行中，可以注册",
+   "command": "\"/Users/netboss/project/paper_reader/src-tauri/binaries/pi-agent-aarch64-apple-darwin\" --mcp-serve \"/tmp/pr_smoke/p2e/db-main/bridge.runtime\" --caller <你的名字，比如 codex>"
+  }
+ },
+ "open_paper_via_tool_in_ui": {
+  "commit_under_test": "a008b31 的构建（11:56）",
+  "state_before": "文献列表（阅读器没开），选着工作台会话",
+  "question_sent": "带我去看看 MInference 1.0 那篇（文献 id=5）的第 7 页。",
+  "timeline": [
+   {
+    "paper": 5,
+    "jump": 7,
+    "indicator": "7 / 27"
+   }
+  ],
+  "card": "open_paper · 已请阅读器打开《MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynam…",
+  "elapsed_ms": 2658
+ },
+ "page_report_in_ui": {
+  "commit_under_test": "a008b31 的构建（12:20）",
+  "action": "打开 id=8（Mamba，上次停在第 3 页），在页码框里输入 9 回车，等 1.2 秒；这期间没有发任何消息",
+  "indicator": {
+   "before": "3 / 36",
+   "after": "9 / 36"
+  },
+  "get_session_context_via_bridge": "当前打开：《Mamba: Linear-Time Sequence Modeling with Selective State Spaces》（id=8），第 9 页（库里记的进度：第 9 页 / 共 36 页）。 当前没有划选的文字。",
+  "model_turn": {
+   "question_sent": "我现在看到第几页？只回答页码。",
+   "card": "查看当前上下文 · 当前打开：《Mamba: Linear-Time Sequence Modeling with Selective State Spaces》（id=8），第 …",
+   "answer": "第 9 页。（另外提一句：阅读器现在打开的其实是 Mamba（id=8），不是 MInference。）"
+  }
+ },
+ "library_search_box_in_ui": {
+  "commit_under_test": "a008b31 的构建（12:22）",
+  "placeholder": "检索：标题 / 作者 / 年份",
+  "all_rows": 8,
+  "typed_mamba": {
+   "rows": [
+    "paper-row-8"
+   ],
+   "title": "Mamba: Linear-Time Sequence Modeling with Sele…",
+   "highlight_marks": [
+    "Mamba"
+   ]
+  },
+  "typed_对比": {
+   "rows": [
+    "paper-row-2"
+   ],
+   "title": "Deep Residual Learning for Image Recognition",
+   "highlight_marks": [],
+   "reading": "「对比」只出现在 id=2 第 5 页的笔记里（残差连接和注意力的对比），标题、作者里都没有：这一行是全文检索从笔记里搜出来的"
+  },
+  "typed_zzzzqq": {
+   "rows": 0,
+   "text": "没有匹配「zzzzqq」的文献。"
+  },
+  "cleared": {
+   "rows": 8
+  }
+ },
+ "final_build_recheck": {
+  "commit_under_test": "33a4519（最终提交；pnpm dev + 同一个联调桥，13:14–13:20）",
+  "why": "写报告时逐句回查证据，发现三处界面文字与实现对不上，提交 33a4519 改掉后在最终构建上重看",
+  "search_placeholder": {
+   "before": "检索：标题 / 作者 / 年份",
+   "after": "检索：标题 / 作者 / 期刊 / 备注 / 笔记",
+   "rows_still": 8
+  },
+  "settings_cache_progress": {
+   "before": "已补 0 篇 · 失败 1 篇 · 剩余 1 篇",
+   "after": "已补 0 篇 · 失败 1 篇 · 剩余 0 篇",
+   "summary": "补完了，有 1 篇补不了（文件缺失或不是 PDF）",
+   "error": "「A Proof Paper on Attention」补齐失败：Invalid PDF structure.",
+   "button": "立即补齐",
+   "external_agent": "应用运行中，可以注册；命令和之前一样"
+  },
+  "tool_card_titles": {
+   "before": "五个新工具的卡片标题露的是英文原名：ask_user · …、search_academic · …、import_papers…、open_paper · …（见上面 ask_user_in_ui.tool_cards_after）",
+   "after_examples": [
+    "问读者 · 读者的回答：天气/短期天气预报（如极端天气事件）",
+    "检索学术源 · arXiv 检索「graph neural network weather forecasting」命中 10 条（数据…",
+    "检索学术源 · semanticscholar 检索失败（源站返回 429），稍后再试或换一个源",
+    "入库文献 · 入库结果：",
+    "入库文献 · 读者没有同意入库（读者 60 秒内没有回应）。除非读者明确要求，不要再尝试。",
+    "跳到文献 · 已请阅读器打开《MInference 1.0: Accelerating Pre-filling for Long-Con…",
+    "检索文献库 · 检索「attention」命中 2 篇：",
+    "查看当前上下文 · 当前打开：《Mamba: Linear-Time Sequence Modeling with Selective State Spac…"
+   ],
+   "how": "把库里的六个历史会话逐个点开，读每张卡片的标题：都是中文动作名，没有一张带英文工具名（append_note 在库里的会话中没有卡片，靠单测）"
+  },
+  "normal_open_after_jump": "从列表普通打开 id=5（上一次是 11:56 那一轮 open_paper 跳到第 7 页）：页码指示「7 / 27」，readerJump 是 null",
+  "console": "这期间控制台唯一的错误是开发服务器的 favicon.ico 404",
+  "screenshots": "p2e-ui-settings.jpg、p2e-ui-workspace-report.jpg、p2e-ui-open-paper-tool.jpg 三张在最终构建上重拍（旧图里的卡片名、占位文字、进度行已经过时）。后两张是重新摆的：会话是之前几轮留下的历史消息，阅读器是从列表普通打开 id=5、停在上次的第 7 页，没有再发模型请求。其余五张（确认框、芯片、备注、跳转后的阅读器）不涉及这次的改动，沿用 11:0x–11:3x 的原图。"
+ }
+}

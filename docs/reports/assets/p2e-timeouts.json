@@ -1,0 +1,70 @@
+{
+ "timeout-sidecar": {
+  "ms": 12003,
+  "message": "工具 search_library 超过 12000 毫秒没有应答"
+ },
+ "timeout-bridge": {
+  "before": {
+   "ms": 3,
+   "chars": 709,
+   "id": "t-before",
+   "ok": true,
+   "text": "检索「attention」命中 6 篇：\n1. 《A Proof Paper on Attention》（id=3，标题（ref:3））：… Proof Paper on 「Attention」\n2. 《Attention Is All You Need》（id=1，标题（ref:1）；正文第 2 页（ref:1#p2））：「Attention」 Is All You Need\n3. 《MoBA: Mixture of Block Attention for Long-Context》（id=6，标题（ref:6））：…ixture of Block 「Attention」 for Long-Contex…\n4. 《Log-Linear Attention》（id=4，标题（ref:4））：Log-Linear 「Attention」\n5. 《Leave No Context Behind: Efficient Infinite Context Transformers with Infini-attention》（id=7，标题（ref:7））：…ers with Infini-「attention」\n6. 《MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention》（id=5，标题（ref:5））：… Dynamic Sparse 「Attention」\n（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。同义的中文关键词也检索一次，两边的结果合起来再回答。）\n",
+   "truncated": false
+  },
+  "blocked": {
+   "ms": 15003,
+   "error": "工具执行超过 15 秒，已放弃这一条",
+   "id": "t-blocked",
+   "ok": false
+  },
+  "holdResult": 20000,
+  "after": {
+   "ms": 3,
+   "chars": 709,
+   "id": "t-after",
+   "ok": true,
+   "text": "检索「attention」命中 6 篇：\n1. 《A Proof Paper on Attention》（id=3，标题（ref:3））：… Proof Paper on 「Attention」\n2. 《Attention Is All You Need》（id=1，标题（ref:1）；正文第 2 页（ref:1#p2））：「Attention」 Is All You Need\n3. 《MoBA: Mixture of Block Attention for Long-Context》（id=6，标题（ref:6））：…ixture of Block 「Attention」 for Long-Contex…\n4. 《Log-Linear Attention》（id=4，标题（ref:4））：Log-Linear 「Attention」\n5. 《Leave No Context Behind: Efficient Infinite Context Transformers with Infini-attention》（id=7，标题（ref:7））：…ers with Infini-「attention」\n6. 《MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention》（id=5，标题（ref:5））：… Dynamic Sparse 「Attention」\n（关键词按原文匹配：英文关键词查不到用中文写的笔记和备注。同义的中文关键词也检索一次，两边的结果合起来再回答。）\n",
+   "truncated": false
+  },
+  "auditTail": [
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:02:34"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 19204,
+    "at": "2026-12-26 03:02:34"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:02:14"
+   },
+   {
+    "tool": "search_library",
+    "ok": true,
+    "error": "",
+    "durationMs": 0,
+    "at": "2026-12-26 03:01:39"
+   }
+  ],
+  "verdict": {
+   "ok": true
+  }
+ },
+ "timeout-sqlite": {
+  "ms": 10448,
+  "ok": false,
+  "error": "检索失败：database is locked"
+ },
+ "_note": "timeout-sidecar：桥不应答（socket 收下请求就沉默），sidecar 客户端 12 秒上限触发。timeout-bridge：联调桥的 debug_hold_db_lock 拿着数据库锁 20 秒，工具调用等不到锁，桥这头 15 秒上限触发；晚完成的那次调用在锁放开后补上了审计（durationMs 是它真实的耗时）。timeout-sqlite：外部进程用 BEGIN EXCLUSIVE 占库时，SQLite 自己先报 locked，走不到 15 秒上限。"
+}
