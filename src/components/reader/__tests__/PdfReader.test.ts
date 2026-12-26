@@ -189,6 +189,29 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
   };
 }
 
+/**
+ * 记下阅读器滚动到过哪些页（连续模式的翻页靠 scrollIntoView；jsdom 里本来没有这个方法）。
+ * `run` 里挂载 / 操作并返回组件；这里替它多等一帧——打开后的跳页就是那一帧才滚的。
+ */
+async function trackScrolling(run: () => Promise<VueWrapper>) {
+  const scrollIntoView = vi.fn();
+  Object.defineProperty(Element.prototype, "scrollIntoView", {
+    value: scrollIntoView,
+    configurable: true,
+    writable: true,
+  });
+  try {
+    const wrapper = await run();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const scrolledTo = scrollIntoView.mock.instances.map(
+      (element) => (element as HTMLElement).dataset.testid,
+    );
+    return { wrapper, scrolledTo };
+  } finally {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  }
+}
+
 beforeEach(async () => {
   vi.clearAllMocks();
   // 会话（二期 C）：这些用例只关心页上下文。上下文里先不给会话，发第一条消息时建出文献 7 的一个。
@@ -248,11 +271,18 @@ describe("PdfReader T4.1", () => {
   });
 
   it("带着目标页挂载（阅读器是因为跳转才换的这一篇）：加载完成后翻过去，不回到上次的页", async () => {
-    const wrapper = mount(PdfReader, {
-      props: { paper: paper({ currentPage: 2 }), jump: { page: 3, nonce: 1 } },
+    // 连续模式靠滚动到那一页：要等各页画出来再滚。早一帧会找不到滚动目标，「落定」时
+    // 页码会被算回视口中线那一页（真窗口里是第 1 页）。
+    const { wrapper, scrolledTo } = await trackScrolling(async () => {
+      const wrapper = mount(PdfReader, {
+        props: { paper: paper({ currentPage: 2 }), jump: { page: 3, nonce: 1 } },
+      });
+      await flushPromises();
+      return wrapper;
     });
-    await flushPromises();
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+    expect(scrolledTo).toContain("pdf-page-3");
+    expect(scrolledTo).not.toContain("pdf-page-2");
   });
 
   it("加载途中来了跳页请求：记下，文档就绪后翻过去", async () => {
@@ -266,14 +296,18 @@ describe("PdfReader T4.1", () => {
           release = resolve;
         }),
     );
-    const wrapper = mount(PdfReader, { props: { paper: paper({ currentPage: 1 }) } });
-    await flushPromises();
-    await wrapper.setProps({ jump: { page: 2, nonce: 1 } });
-    expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
+    const { wrapper, scrolledTo } = await trackScrolling(async () => {
+      const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+      await flushPromises();
+      await wrapper.setProps({ jump: { page: 2, nonce: 1 } });
+      expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
 
-    release({ doc: fakeDoc(3), destroy: () => Promise.resolve() });
-    await flushPromises();
+      release({ doc: fakeDoc(3), destroy: () => Promise.resolve() });
+      await flushPromises();
+      return wrapper;
+    });
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+    expect(scrolledTo).toContain("pdf-page-2");
   });
 
   it("加载完成后换目标页：直接翻过去", async () => {

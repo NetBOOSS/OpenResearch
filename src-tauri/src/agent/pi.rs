@@ -775,7 +775,12 @@ mod tests {
         assert_eq!(outcome.stop, StopKind::Aborted);
         assert_eq!(outcome.content, "半句");
         assert_eq!(terminal(&take(&log)), ["done:Aborted"]);
-        assert!(started.elapsed() < Duration::from_secs(3), "不该等到看门狗");
+        // 要排除的是「等到正式配置的看门狗时限」；不写死几秒：整套测试并行跑、机器上还有
+        // 别的活（阶段 E 验收时开着联调桥和浏览器）时，停掉并重起 node 会被拖过 3 秒。
+        assert!(
+            started.elapsed() < Watchdog::default().first_event,
+            "不该等到看门狗"
+        );
         assert_eq!(
             supervisor.state(),
             SupervisorState::Stopped,

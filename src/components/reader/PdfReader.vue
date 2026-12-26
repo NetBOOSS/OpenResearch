@@ -1026,11 +1026,13 @@ async function open() {
         }
       });
     }
-    // 打开过程中来了跳页请求（二期 E1/E2）：文档就绪了，现在跳。
+    // 打开过程中（或挂载时）带了跳页请求（二期 E1/E2）：文档就绪了，现在跳。要等一帧：
+    // loading 刚放下，连续模式的各页要到下一帧才画出来，现在找滚动目标会落空——落空的
+    // 话「落定」时会按视口中线把页码算回去（真窗口里实测跳到第 3 页又被算回第 1 页）。
     if (pendingJump !== null) {
       const jump = pendingJump;
       pendingJump = null;
-      goToPage(jump.page);
+      requestAnimationFrame(() => goToPage(jump.page));
     }
   } catch (e) {
     errorMessage.value = `PDF 加载失败：${String(e)}`;
