@@ -32,7 +32,8 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
              （必要时中英文各查一次），然后输出固定结构的报告：谁在做 / 用什么方法 / 最新\
              进展 / 没人做的空白 / 值得精读的论文清单——清单每条带链接和引用数（引用数要\
              标注数据来源与抓取时间）；最后问用户要不要把清单入库（import_papers，读者确认\
-             后才下载导入），入库后可以用 open_paper 直接跳去精读。"
+             后才下载导入）。入库成功后不用再问，直接调用 open_paper 打开刚入库的第一篇，\
+             带读者去精读（读者说了先不开除外）。"
         )
         .to_string();
     };
@@ -104,5 +105,7 @@ mod tests {
         assert!(workspace.contains("search_academic"));
         assert!(workspace.contains("import_papers"));
         assert!(workspace.contains("ask_user"));
+        // 入库后跳精读是流程的一步，不是可选项。
+        assert!(workspace.contains("直接调用 open_paper 打开刚入库的第一篇"));
     }
 }

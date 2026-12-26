@@ -54,16 +54,20 @@ const ARXIV_ATOM = `<?xml version="1.0" encoding="UTF-8"?>
 </feed>`;
 
 describe("arXiv 的 Atom XML", () => {
-  it("条目解析：标题实体解码、作者、年份、PDF 链接由 abs 换成 pdf", () => {
+  it("条目解析：标题实体解码、作者、年份、链接一律 https、PDF 链接由 abs 换成 pdf", () => {
     const items = parseArxiv(ARXIV_ATOM);
     assert.equal(items.length, 2);
     assert.equal(items[0].title, "Attention &Friends: A Survey");
     assert.equal(items[0].authors, "张三, Ada Lovelace");
     assert.equal(items[0].year, 2024);
-    assert.equal(items[0].pdfUrl, "http://arxiv.org/pdf/2401.12345v1");
-    assert.equal(items[0].link, "http://arxiv.org/abs/2401.12345v1");
+    // Atom 里给的是 http://arxiv.org/…；有的网络到 80 端口不通，链接要升级成 https。
+    assert.equal(items[0].pdfUrl, "https://arxiv.org/pdf/2401.12345v1");
+    assert.equal(items[0].link, "https://arxiv.org/abs/2401.12345v1");
+    assert.equal(items[0].externalId, "2401.12345v1");
     assert.equal(items[0].citationCount, null, "arXiv 不提供引用数");
     assert.ok(items[0].abstract.includes("survey attention mechanisms"));
+    // 第二条同样升级。
+    assert.equal(items[1].link, "https://arxiv.org/abs/2402.99999v1");
   });
 
   it("searchAcademic('arxiv') 走限速与重试配置，取回并格式化", async () => {
@@ -77,13 +81,14 @@ describe("arXiv 的 Atom XML", () => {
     ]);
     const result = await searchAcademic("arxiv", "attention survey", 5, impl);
     assert.equal(result.items.length, 2);
+    assert.match(calls[0].url, /^https:\/\/export\.arxiv\.org\/api\/query\?/);
     assert.match(calls[0].url, /search_query=all:attention%20survey/);
     assert.match(calls[0].url, /max_results=5/);
     const text = formatAcademic(result);
     assert.match(text, /arXiv 检索「attention survey」命中 2 条/);
     assert.match(text, /《Attention &Friends: A Survey》/);
     assert.match(text, /该源不提供引用数/);
-    assert.match(text, /PDF（入库用 pdf_url）：http:\/\/arxiv.org\/pdf\//);
+    assert.match(text, /PDF（入库用 pdf_url）：https:\/\/arxiv.org\/pdf\//);
     assert.match(text, /数据来源 arXiv，抓取时间/);
   });
 });

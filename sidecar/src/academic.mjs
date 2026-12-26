@@ -142,6 +142,15 @@ function tag(block, name) {
   return match ? decodeEntities(match[1]).replace(/\s+/g, " ").trim() : null;
 }
 
+/**
+ * arXiv 的接口和条目链接一律走 https：Atom 里给的 `id` 是 `http://arxiv.org/abs/…`，
+ * 而有的网络到 arxiv.org 的 80 端口不通（实测连接超时，443 正常），http 链接交给
+ * import_papers 下载必失败。
+ */
+function httpsArxiv(url) {
+  return url.replace(/^http:\/\/(export\.)?arxiv\.org\//i, "https://$1arxiv.org/");
+}
+
 /** arXiv 的 Atom XML → 统一结果。 */
 export function parseArxiv(xml) {
   const out = [];
@@ -158,7 +167,7 @@ export function parseArxiv(xml) {
       .map((match) => decodeEntities(match[1]).trim())
       .filter(Boolean);
     const published = tag(entry, "published");
-    const link = id.startsWith("http") ? id : `https://arxiv.org/abs/${id}`;
+    const link = httpsArxiv(id.startsWith("http") ? id : `https://arxiv.org/abs/${id}`);
     out.push({
       source: "arxiv",
       title,
@@ -252,7 +261,7 @@ export async function searchAcademic(source, query, limit = 8, fetchImpl = undef
   let items = [];
   if (source === "arxiv") {
     const url =
-      `http://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(trimmed)}` +
+      `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(trimmed)}` +
       `&start=0&max_results=${capped}`;
     items = parseArxiv(await getText(url, source, fetchImpl));
   } else if (source === "semanticscholar") {

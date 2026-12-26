@@ -1062,10 +1062,29 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
             format!("{message}；每条要 title，最好带 source、year、pdf_url（开放获取的 PDF 链接）")
         })?);
     }
+    // 目录 id 从 1 起，0 不可能是真目录：模型常拿 0 表示「未分组」，按没给处理。
     let target_collection = args
         .get("collection_id")
         .or_else(|| args.get("collectionId"))
-        .and_then(Value::as_i64);
+        .and_then(Value::as_i64)
+        .filter(|id| *id != 0);
+    if let Some(id) = target_collection {
+        // 弹框和下载之前先验目录：目录不对就不让读者白点一次头、也不白等一次下载。
+        let exists = with_conn(context.db, |conn| {
+            Ok(conn
+                .query_row("SELECT id FROM collections WHERE id = ?1", [id], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .optional()
+                .unwrap_or(None))
+        })?;
+        if exists.is_none() {
+            return Err(format!(
+                "目录 id={id} 不存在。有哪些目录请先调 list_collections 看；要放进「未分组」\
+                 就不要给 collection_id（或给 0）。"
+            ));
+        }
+    }
     let listing = items
         .iter()
         .map(|item| format!("• {}", item.describe()))
@@ -1100,6 +1119,7 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
     let mut out = String::from("入库结果：\n");
     let mut added = 0;
     let mut duplicates = 0;
+    let mut first_added = None;
     for item in &items {
         let Some(url) = item.pdf_url.as_deref() else {
             out.push_str(&format!(
@@ -1138,12 +1158,15 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         match outcome {
             Ok(crate::paper::import::ImportOutcome::Added { paper_id }) => {
                 added += 1;
+                if first_added.is_none() {
+                    first_added = Some(paper_id);
+                }
                 let _ = with_conn(context.db, |conn| {
                     apply_search_metadata(conn, paper_id, item);
                     Ok(())
                 });
                 out.push_str(&format!(
-                    "• {}：已入库（id={paper_id}）。导入后可以用 open_paper 打开它。\n",
+                    "• {}：已入库（id={paper_id}）。\n",
                     item.describe()
                 ));
             }
@@ -1166,6 +1189,14 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         "（共 {added} 篇入库、{duplicates} 篇跳过、{} 篇没成。）",
         items.len() - added - duplicates
     ));
+    // 设计 7.4 的「入库后跳精读」：跳转靠模型调 open_paper，这里把下一步直接交代清楚
+    // （实测只说「可以用 open_paper」时，模型会反过来问读者要不要打开）。
+    if let Some(paper_id) = first_added {
+        out.push_str(&format!(
+            "\n入库完成。现在就调用 open_paper（paper_id={paper_id}）打开入库的第一篇，\
+             带读者去精读（读者说了先不开除外）。"
+        ));
+    }
     Ok(out)
 }
 
@@ -2039,6 +2070,8 @@ mod tests {
             &root,
             "import_papers",
             json!({
+                // 模型常拿 0 表示「未分组」：要按没给处理，不能报目录不存在。
+                "collection_id": 0,
                 "items": [
                     { "title": "A Very New Paper", "authors": "Someone et al.", "year": 2026,
                       "source": "arxiv", "pdf_url": format!("http://127.0.0.1:{port}/pdf") },
@@ -2056,17 +2089,24 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("没有开放获取的 PDF 链接，未入库"), "{text}");
+        // 「入库后跳精读」：结果里把下一步直接交代给模型。
+        assert!(text.contains("open_paper（paper_id="), "{text}");
+        assert!(
+            text.contains("（共 1 篇入库、0 篇跳过、1 篇没成。）"),
+            "{text}"
+        );
 
-        let (title, authors, year): (String, String, Option<i64>) = conn
+        let (title, authors, year, collection): (String, String, Option<i64>, Option<i64>) = conn
             .query_row(
-                "SELECT title, authors, year FROM papers WHERE title = 'A Very New Paper'",
+                "SELECT title, authors, year, collection_id FROM papers WHERE title = 'A Very New Paper'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .expect("query");
         assert_eq!(title, "A Very New Paper", "检索结果的标题要覆盖到新记录");
         assert_eq!(authors, "Someone et al.");
         assert_eq!(year, Some(2026));
+        assert_eq!(collection, None, "collection_id 给 0 = 未分组");
 
         // 同一份文件再入：内容哈希查重，跳过（一期逻辑）。
         let (port, server) = serve_one_pdf(tiny_pdf(b"unique-arxiv-body-1"));
@@ -2143,5 +2183,69 @@ mod tests {
         )
         .expect_err("超上限要报错");
         assert!(error.contains("一次最多入库"), "{error}");
+        assert!(perms.pending().is_empty());
+    }
+
+    #[test]
+    fn import_papers_rejects_unknown_collection_before_asking() {
+        let (conn, dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let perms = Arc::new(PermissionHub::new());
+        let root = dir.path().join("library");
+
+        // 目录不存在：在弹框和下载之前就报错（端口 1 上没有服务，真去下载会是另一种报错）。
+        // 不起应答线程——真弹了框，用例会卡到 60 秒超时才失败。
+        let error = call_with(
+            &conn,
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({
+                "collection_id": 99,
+                "items": [{ "title": "Nowhere To Put", "source": "arxiv",
+                            "pdf_url": "http://127.0.0.1:1/pdf" }]
+            }),
+        )
+        .expect_err("目录不存在要报错");
+        assert!(error.contains("目录 id=99 不存在"), "{error}");
+        assert!(error.contains("list_collections"), "{error}");
+        assert!(perms.pending().is_empty(), "目录不对就不该弹确认框");
+
+        // 真目录照常可用：进「综述」（seed 里 id=1）。
+        let (port, server) = serve_one_pdf(tiny_pdf(b"filed-under-review"));
+        let answered = auto_answer(
+            &perms,
+            PermissionAnswer::Granted {
+                text: String::new(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({
+                "collection_id": 1,
+                "items": [{ "title": "Filed Under Review", "source": "openalex", "year": 2025,
+                            "pdf_url": format!("http://127.0.0.1:{port}/pdf") }]
+            }),
+        )
+        .expect("call");
+        answered.join().expect("answered");
+        server.join().expect("server");
+        assert!(text.contains("已入库"), "{text}");
+        let collection: Option<i64> = conn
+            .query_row(
+                "SELECT collection_id FROM papers WHERE title = 'Filed Under Review'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("query");
+        assert_eq!(collection, Some(1));
     }
 }

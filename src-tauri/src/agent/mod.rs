@@ -421,6 +421,14 @@ impl AgentService {
             Ok(outcome) if outcome.stop != StopKind::Error => {
                 self.degraded_streak.store(0, Ordering::Relaxed);
                 let tool_calls_json = tool_calls.lock().expect("agent tools lock").records_json();
+                let mut outcome = outcome;
+                // 一轮里「正文 → 工具 → 正文」时，结果的 content 只是最后一段（后端按
+                // 最后一条助手消息回）。研究扫描这类流程里报告在前、追问在后，落库要
+                // 存整轮的正文——界面流式时就是这么显示的。
+                let (accumulated, _) = partial.lock().expect("agent partial lock").clone();
+                if accumulated.chars().count() > outcome.content.chars().count() {
+                    outcome.content = accumulated;
+                }
                 self.persist(db, input, &turn, &outcome, &tool_calls_json);
                 Ok(outcome)
             }

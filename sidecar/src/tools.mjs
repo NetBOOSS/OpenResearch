@@ -211,7 +211,8 @@ const definitions = [
     description:
       "把检索到的论文清单导入文献库（读者确认后逐篇下载开放获取的 PDF，走与手动导入" +
       "相同的查重；只新增不改既有记录）。一次最多 4 篇，多了分几次调。条目要带" +
-      "search_academic 结果里的 pdf_url 与元数据；没有 pdf_url 的条目会如实跳过。",
+      "search_academic 结果里的 pdf_url 与元数据；没有 pdf_url 的条目会如实跳过。" +
+      "入库成功的，接着用 open_paper 打开入库的第一篇，带读者去精读。",
     parameters: {
       type: "object",
       properties: {
@@ -231,7 +232,11 @@ const definitions = [
             required: ["title"],
           },
         },
-        collection_id: { type: "integer", description: "导入到哪个目录（不给 = 未分组）" },
+        collection_id: {
+          type: "integer",
+          description:
+            "导入到哪个目录（不给或 0 = 未分组；别的 id 得是 list_collections 列出来的）",
+        },
       },
       required: ["items"],
     },
