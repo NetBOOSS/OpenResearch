@@ -21,6 +21,11 @@ pub struct ChatSessionRecord {
     pub backend: String,
     /// 外接 agent 的会话号（claude 的 `--resume`）；没用过是空串。
     pub agent_session_id: String,
+    /// 作用域（三期 R4/T2 起）：document=本文件 / directory=本目录 / software=全部文献。
+    /// 老会话由迁移 0013 回填；这里读出来给前端与桥层用。
+    pub scope: String,
+    /// 目录级会话绑定的目录；其余为 None。
+    pub collection_id: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -53,11 +58,16 @@ pub struct ChatMessageRecord {
 pub const SESSION_BACKENDS: [&str; 4] = ["auto", "pi", "claude", "direct"];
 
 /// 新建会话。文献会话要给 paper_id，工作台会话给 None。
+///
+/// 作用域（R4/T2 起）：paper 会话恒为 document；workspace 会话可以是 software（头脑风暴，
+/// 默认）或 directory（绑定 collection_id 的目录级会话——首页带附件发送建的那种）。
 pub fn create_session(
     conn: &Connection,
     kind: &str,
     paper_id: Option<i64>,
     title: &str,
+    scope: Option<&str>,
+    collection_id: Option<i64>,
 ) -> Result<ChatSessionRecord, String> {
     if kind != "paper" && kind != "workspace" {
         return Err(format!("未知的会话类型：{kind}"));
@@ -68,11 +78,45 @@ pub fn create_session(
     if kind == "workspace" && paper_id.is_some() {
         return Err("工作台会话不绑定文献".to_string());
     }
+    let (scope, collection_id) = match (kind, scope, collection_id) {
+        ("paper", None | Some("document"), None) => ("document", None),
+        ("paper", Some(other), _) => {
+            return Err(format!("文献会话的作用域是 document，不接受 {other}"));
+        }
+        ("paper", _, Some(_)) => {
+            return Err("文献会话不绑定目录".to_string());
+        }
+        ("workspace", None | Some("software"), None) => ("software", None),
+        ("workspace", Some("directory"), Some(collection)) => {
+            let exists = conn
+                .query_row(
+                    "SELECT id FROM collections WHERE id = ?1",
+                    [collection],
+                    |r| r.get::<_, i64>(0),
+                )
+                .is_ok();
+            if !exists {
+                return Err(format!("目录不存在：id={collection}"));
+            }
+            ("directory", Some(collection))
+        }
+        ("workspace", Some("directory"), None) => {
+            return Err("目录级会话必须绑定目录".to_string());
+        }
+        ("workspace", Some("document"), _) => {
+            return Err("document 作用域属于文献会话".to_string());
+        }
+        ("workspace", Some(other), _) => {
+            return Err(format!("未知的作用域：{other}"));
+        }
+        _ => return Err("目录级会话必须绑定目录".to_string()),
+    };
     let title = title.trim();
     let title = if title.is_empty() { "新会话" } else { title };
     conn.execute(
-        "INSERT INTO chat_sessions(paper_id, kind, title) VALUES (?1, ?2, ?3)",
-        rusqlite::params![paper_id, kind, title],
+        "INSERT INTO chat_sessions(paper_id, kind, title, scope, collection_id)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        rusqlite::params![paper_id, kind, title, scope, collection_id],
     )
     .map_err(|e| format!("新建会话失败：{e}"))?;
     fetch_session(conn, conn.last_insert_rowid()).ok_or_else(|| "新建后读取失败".to_string())
@@ -86,7 +130,8 @@ pub fn list_sessions(
 ) -> Result<Vec<ChatSessionRecord>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, paper_id, kind, title, backend, agent_session_id, created_at, updated_at
+            "SELECT id, paper_id, kind, title, backend, agent_session_id, scope, collection_id,
+                    created_at, updated_at
              FROM chat_sessions
              WHERE (?1 IS NULL AND kind = 'workspace')
                 OR (?1 IS NOT NULL AND (paper_id = ?1 OR kind = 'workspace'))
@@ -263,7 +308,8 @@ pub fn clear_messages(conn: &Connection, session_id: i64) -> Result<(), String> 
 
 fn fetch_session(conn: &Connection, id: i64) -> Option<ChatSessionRecord> {
     conn.query_row(
-        "SELECT id, paper_id, kind, title, backend, agent_session_id, created_at, updated_at
+        "SELECT id, paper_id, kind, title, backend, agent_session_id, scope, collection_id,
+                created_at, updated_at
          FROM chat_sessions WHERE id = ?1",
         [id],
         row_to_session,
@@ -279,8 +325,10 @@ fn row_to_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatSessionRecord
         title: row.get(3)?,
         backend: row.get(4)?,
         agent_session_id: row.get(5)?,
-        created_at: row.get(6)?,
-        updated_at: row.get(7)?,
+        scope: row.get(6)?,
+        collection_id: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
     })
 }
 
@@ -315,11 +363,48 @@ mod tests {
         (conn, dir)
     }
 
+    /// R4/T2 起的作用域：paper 会话恒为 document；workspace 会话 software（默认）或
+    /// directory（必须绑目录）；绑定的目录级会话从读出来到列表都在。
+    #[test]
+    fn session_scope_rules_and_directory_binding() {
+        let (conn, _dir) = setup();
+        conn.execute_batch("INSERT INTO collections(id, name) VALUES (3, '知识图谱');")
+            .expect("seed collection");
+
+        // paper 会话：默认与显式 document 都行，别的拒绝；不绑目录。
+        let paper = create_session(&conn, "paper", Some(1), "p", None, None).expect("create");
+        assert_eq!(paper.scope, "document");
+        assert_eq!(paper.collection_id, None);
+        create_session(&conn, "paper", Some(1), "p", Some("document"), None).expect("explicit");
+        assert!(create_session(&conn, "paper", Some(1), "p", Some("software"), None).is_err());
+        assert!(create_session(&conn, "paper", Some(1), "p", None, Some(3)).is_err());
+
+        // workspace 会话：默认 software；directory 要绑真目录；乱写的拒绝。
+        let workspace = create_session(&conn, "workspace", None, "w", None, None).expect("create");
+        assert_eq!(workspace.scope, "software");
+        assert!(create_session(&conn, "workspace", None, "w", Some("document"), None).is_err());
+        assert!(create_session(&conn, "workspace", None, "w", Some("directory"), None).is_err());
+        assert!(create_session(&conn, "workspace", None, "w", Some("directory"), Some(99)).is_err());
+        assert!(create_session(&conn, "workspace", None, "w", Some("galaxy"), None).is_err());
+
+        let directory =
+            create_session(&conn, "workspace", None, "目录会话", Some("directory"), Some(3))
+                .expect("directory");
+        assert_eq!(directory.scope, "directory");
+        assert_eq!(directory.collection_id, Some(3));
+
+        // 工作台列表（左栏「科研对话」分组的数据源）：两个 workspace 会话都在
+        // （software + directory）；paper 会话不进来。
+        let list = list_sessions(&conn, None).expect("list");
+        assert_eq!(list.len(), 2);
+        assert!(list.iter().all(|s| s.scope != "document"));
+    }
+
     #[test]
     fn sessions_crud_and_scoping() {
         let (conn, _dir) = setup();
-        let paper = create_session(&conn, "paper", Some(1), "第一篇的会话").expect("create");
-        let workspace = create_session(&conn, "workspace", None, "").expect("create");
+        let paper = create_session(&conn, "paper", Some(1), "第一篇的会话", None, None).expect("create");
+        let workspace = create_session(&conn, "workspace", None, "", None, None).expect("create");
         // 空标题用默认名。
         assert_eq!(workspace.title, "新会话");
         assert_eq!(paper.kind, "paper");
@@ -356,16 +441,16 @@ mod tests {
         assert!(set_session_backend(&conn, paper.id, "gpt").is_err());
 
         // 类型约束。
-        assert!(create_session(&conn, "paper", None, "x").is_err());
-        assert!(create_session(&conn, "workspace", Some(1), "x").is_err());
-        assert!(create_session(&conn, "diary", None, "x").is_err());
+        assert!(create_session(&conn, "paper", None, "x", None, None).is_err());
+        assert!(create_session(&conn, "workspace", Some(1), "x", None, None).is_err());
+        assert!(create_session(&conn, "diary", None, "x", None, None).is_err());
     }
 
     #[test]
     fn messages_roundtrip_in_order_and_per_session() {
         let (conn, _dir) = setup();
-        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
-        let b = create_session(&conn, "paper", Some(1), "b").expect("create");
+        let a = create_session(&conn, "paper", Some(1), "a", None, None).expect("create");
+        let b = create_session(&conn, "paper", Some(1), "b", None, None).expect("create");
         append_message(&conn, a.id, "user", "你好", "").expect("append user");
         append_message(&conn, a.id, "assistant", "pong", "想了一下").expect("append ai");
 
@@ -385,7 +470,7 @@ mod tests {
         assert_eq!(list_messages(&conn, a.id).expect("list").len(), 2);
 
         // 工作台会话：消息的 paper_id 是 NULL。
-        let workspace = create_session(&conn, "workspace", None, "w").expect("create");
+        let workspace = create_session(&conn, "workspace", None, "w", None, None).expect("create");
         append_message(&conn, workspace.id, "user", "跨文献的问题", "").expect("append");
         let message = &list_messages(&conn, workspace.id).expect("list")[0];
         assert_eq!(message.paper_id, None);
@@ -404,8 +489,8 @@ mod tests {
     #[test]
     fn delete_session_removes_its_messages_only() {
         let (conn, _dir) = setup();
-        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
-        let b = create_session(&conn, "paper", Some(1), "b").expect("create");
+        let a = create_session(&conn, "paper", Some(1), "a", None, None).expect("create");
+        let b = create_session(&conn, "paper", Some(1), "b", None, None).expect("create");
         append_message(&conn, a.id, "user", "a1", "").expect("append");
         append_message(&conn, b.id, "user", "b1", "").expect("append");
 
@@ -421,9 +506,9 @@ mod tests {
         let (conn, _dir) = setup();
         conn.execute_batch("PRAGMA foreign_keys = ON;")
             .expect("pragma");
-        let a = create_session(&conn, "paper", Some(1), "a").expect("create");
+        let a = create_session(&conn, "paper", Some(1), "a", None, None).expect("create");
         append_message(&conn, a.id, "user", "a", "").expect("append");
-        let workspace = create_session(&conn, "workspace", None, "w").expect("create");
+        let workspace = create_session(&conn, "workspace", None, "w", None, None).expect("create");
         append_message(&conn, workspace.id, "user", "w", "").expect("append");
         conn.execute("DELETE FROM papers WHERE id = 1", [])
             .expect("delete");
@@ -444,7 +529,7 @@ mod tests {
     #[test]
     fn assistant_messages_carry_backend_and_model() {
         let (conn, _dir) = setup();
-        let session = create_session(&conn, "paper", Some(1), "s").expect("create");
+        let session = create_session(&conn, "paper", Some(1), "s", None, None).expect("create");
         append_message(&conn, session.id, "user", "问", "").expect("user");
         append_message_with_turn(
             &conn,

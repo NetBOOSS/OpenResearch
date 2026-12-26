@@ -87,6 +87,8 @@ const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession 
   title: `会话${id}`,
   backend: "auto",
   agentSessionId: "",
+  scope: "document" as const,
+  collectionId: null,
   createdAt: `2026-12-25 10:00:0${id}`,
   updatedAt: `2026-12-25 10:00:0${id}`,
   ...overrides,
@@ -247,11 +249,17 @@ describe("openConversation：上下文与会话列表", () => {
     await flushPromises();
     store.bindContext(7);
     await flushPromises();
-    expect(mocks.listChatSessions).toHaveBeenCalledTimes(1);
+    // 只数这次上下文的调用（R4/T3 起 openConversation 还会为左栏「科研对话」分组
+    // 另读一次 null 列表，不算重新绑定）。
+    const callsFor = (id: number | null) =>
+      mocks.listChatSessions.mock.calls.filter((args) => args[0] === id).length;
+    expect(callsFor(7)).toBe(1);
+    expect(callsFor(null)).toBe(1);
 
     store.bindContext(8);
     await flushPromises();
-    expect(mocks.listChatSessions).toHaveBeenCalledTimes(2);
+    expect(callsFor(8)).toBe(1);
+    expect(callsFor(7)).toBe(1);
     expect(mocks.listChatSessions).toHaveBeenLastCalledWith(8);
   });
 });

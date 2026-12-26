@@ -14,6 +14,9 @@ import type { AgentBackend } from "./agent";
 /** 会话类型：paper = 文献会话（绑定一篇文献）；workspace = 工作台会话（不绑定文献）。 */
 export type SessionKind = "paper" | "workspace";
 
+/** 会话的作用域（三期 R4/T2 起）：老会话由迁移 0013 回填。 */
+export type SessionScope = "document" | "directory" | "software";
+
 /**
  * 会话记录里存的历史「回答方式」。R2/T1 起界面上没有后端切换，新会话都是 auto
  *（pi，失败自动走备用通道）；`claude` / `direct` 只会出现在旧会话的记录里，
@@ -32,6 +35,10 @@ export interface ChatSession {
   backend: SessionBackend;
   /** 外接 agent 时代的会话号（claude 的 --resume）；没有是空串，R2 起不再写入。 */
   agentSessionId: string;
+  /** 作用域：document=本文件 / directory=本目录 / software=全部文献 */
+  scope: SessionScope;
+  /** 目录级会话绑定的目录；其余为 null */
+  collectionId: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -92,11 +99,14 @@ export function listChatSessions(paperId: number | null): Promise<ChatSession[]>
   return invoke<ChatSession[]>("list_chat_sessions", { paperId });
 }
 
-/** 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（paperId 为 null）。 */
+/** 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（paperId 为 null）。
+ *  workspace 会话可带 scope（software 默认 / directory 要给 collectionId）。 */
 export function createChatSession(input: {
   kind: SessionKind;
   paperId: number | null;
   title?: string;
+  scope?: SessionScope;
+  collectionId?: number | null;
 }): Promise<ChatSession> {
   return invoke<ChatSession>("create_chat_session", { ...input });
 }

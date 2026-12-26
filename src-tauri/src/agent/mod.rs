@@ -694,8 +694,9 @@ mod tests {
         )
         .expect("seed");
         // 文献会话（id 1）+ 工作台会话（id 2）：全新内存库里 id 是确定的。
-        crate::chat::create_session(&conn, "paper", Some(1), "文献会话").expect("会话");
-        crate::chat::create_session(&conn, "workspace", None, "工作台").expect("会话");
+        crate::chat::create_session(&conn, "paper", Some(1), "文献会话", None, None)
+            .expect("会话");
+        crate::chat::create_session(&conn, "workspace", None, "工作台", None, None).expect("会话");
         let server = MockServer::start(|_| Scripted::sse(200, sse_answer()));
         let saved = crate::provider::save_provider(
             &conn,

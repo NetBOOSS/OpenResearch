@@ -572,7 +572,14 @@ fn sync_command(
         "create_chat_session" => {
             let kind = text("kind");
             let session =
-                chat::create_session(conn, &kind, arg("paperId").as_i64(), &text("title"));
+                chat::create_session(
+                    conn,
+                    &kind,
+                    arg("paperId").as_i64(),
+                    &text("title"),
+                    arg("scope").as_str(),
+                    arg("collectionId").as_i64(),
+                );
             let session = session.and_then(|session| match text("backend") {
                 backend if backend.is_empty() => Ok(session),
                 backend => {
@@ -794,7 +801,8 @@ fn debug_seed_chat(
     } else {
         "workspace"
     };
-    let session = chat::create_session(conn, kind, paper_id, title).map_err(reason)?;
+    let session =
+        chat::create_session(conn, kind, paper_id, title, None, None).map_err(reason)?;
     for message in messages {
         let saved = match label {
             Some((backend, model, _)) if message.role == "assistant" => {

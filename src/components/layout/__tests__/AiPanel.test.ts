@@ -244,6 +244,8 @@ describe("AiPanel 会话列表（二期 C）", () => {
     title: `会话${id}`,
     backend: "auto",
     agentSessionId: "",
+    scope: "document" as const,
+    collectionId: null,
     createdAt: "2026-12-25 10:00:00",
     updatedAt: "2026-12-25 10:00:00",
     ...overrides,

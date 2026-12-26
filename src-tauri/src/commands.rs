@@ -438,10 +438,18 @@ pub fn create_chat_session(
     paper_id: Option<i64>,
     title: Option<String>,
     backend: Option<String>,
+    scope: Option<String>,
+    collection_id: Option<i64>,
 ) -> Result<crate::chat::ChatSessionRecord, String> {
     let conn = state.db.lock().expect("db lock");
-    let session =
-        crate::chat::create_session(&conn, &kind, paper_id, title.as_deref().unwrap_or(""))?;
+    let session = crate::chat::create_session(
+        &conn,
+        &kind,
+        paper_id,
+        title.as_deref().unwrap_or(""),
+        scope.as_deref(),
+        collection_id,
+    )?;
     match backend {
         Some(backend) => {
             crate::chat::set_session_backend(&conn, session.id, &backend)?;
@@ -1136,7 +1144,7 @@ mod tests {
     /// 给库里的 1 号文献建一个会话，返回会话 id（全新库里恒为 1）。
     fn paper_session(app: &Arc<AppState>) -> i64 {
         let conn = app.db.lock().expect("lock");
-        crate::chat::create_session(&conn, "paper", Some(1), "会话一")
+        crate::chat::create_session(&conn, "paper", Some(1), "会话一", None, None)
             .expect("session")
             .id
     }

@@ -178,6 +178,22 @@ export const chat: ChatState = reactive({
   permission: null,
 });
 
+/** 工作台会话（三期 R4/T3）：左栏「科研对话」分组的数据源，与当前上下文无关。 */
+export const workspaceConversations = reactive({
+  sessions: [] as ChatSession[],
+  loaded: false,
+});
+
+/** 重新读一遍工作台会话（首页发送、建会话、删会话之后都要刷新）。失败静默：分组留旧值。 */
+export async function refreshWorkspaceConversations(): Promise<void> {
+  try {
+    workspaceConversations.sessions = await listChatSessions(null);
+    workspaceConversations.loaded = true;
+  } catch {
+    // 不在应用里跑（测试 / 浏览器调试）：分组保持空。
+  }
+}
+
 export const selection: SelectionTranslation = reactive({
   open: false,
   source: "",
@@ -422,6 +438,7 @@ async function showSessionList(token: number, pick: boolean): Promise<void> {
  */
 export async function openConversation(paperId: number | null): Promise<void> {
   bound = true;
+  void refreshWorkspaceConversations();
   const token = ++conversationToken;
   chat.paperId = paperId;
   chat.session = null;
@@ -498,11 +515,70 @@ export async function createSession(): Promise<void> {
       return;
     }
     chat.sessions = [session, ...chat.sessions.filter((item) => item.id !== session.id)];
+    if (session.kind === "workspace") {
+      void refreshWorkspaceConversations();
+    }
     await showSession(session);
   } catch (error) {
     if (token === conversationToken) {
       chat.error = `新建会话失败：${describeLlmError(error)}`;
     }
+  }
+}
+
+/** 把面板切到某个工作台会话（左栏「科研对话」分组点了一条 / 首页流程建了新会话）。 */
+export async function openWorkspaceSession(sessionId: number): Promise<void> {
+  if (chat.paperId !== null) {
+    await openConversation(null);
+  } else if (!chat.sessions.some((item) => item.id === sessionId)) {
+    await showSessionList(conversationToken, false);
+  }
+  await selectSession(sessionId);
+}
+
+/**
+ * 首页发送（三期 R4/T3）：建一个带作用域的工作台会话、切过去、把提示词发出去。
+ * text 为空时只建会话不发送（「丢几篇文献进来」不带话的场景）。
+ * 返回新建会话的 id；建不出来（还有一轮在回答 / 接口失败）返回 null 并把原因放进
+ * chat.error。
+ */
+export async function sendFromHome(input: {
+  text: string;
+  scope: "software" | "directory";
+  collectionId?: number;
+}): Promise<number | null> {
+  if (activeTurn !== null) {
+    chat.error = "另一个会话还在回答，结束或停止之后才能发送。";
+    return null;
+  }
+  // 首页会话一律是工作台上下文：阅读器开着的话把面板切回来（阅读器只是被盖住）。
+  if (chat.paperId !== null) {
+    await openConversation(null);
+  }
+  const token = conversationToken;
+  try {
+    const session = await createChatSession({
+      kind: "workspace",
+      paperId: null,
+      scope: input.scope,
+      collectionId: input.scope === "directory" ? (input.collectionId ?? null) : null,
+    });
+    if (token !== conversationToken) {
+      return session.id;
+    }
+    chat.sessions = [session, ...chat.sessions];
+    void refreshWorkspaceConversations();
+    await showSession(session);
+    if (input.text.trim() !== "") {
+      chat.draft = input.text;
+      await send();
+    }
+    return session.id;
+  } catch (error) {
+    if (token === conversationToken) {
+      chat.error = `发送失败：${describeLlmError(error)}`;
+    }
+    return null;
   }
 }
 
@@ -558,10 +634,12 @@ export async function deleteSession(sessionId: number): Promise<void> {
   undelivered.delete(sessionId);
   if (chat.session?.id !== sessionId) {
     chat.sessions = chat.sessions.filter((item) => item.id !== sessionId);
+    void refreshWorkspaceConversations();
     return;
   }
   const rest = chat.sessions.filter((item) => item.id !== sessionId);
   chat.sessions = rest;
+  void refreshWorkspaceConversations();
   if (rest[0] === undefined) {
     // 这个上下文里没有会话了：回到「发第一条消息时再建」。
     ++conversationToken;
@@ -802,6 +880,7 @@ function finishTurn(turn: ActiveTurn, outcome: TurnOutcome): void {
   void refreshBackendStatus();
   // 刚用过的会话排到最前面。
   void showSessionList(conversationToken, false);
+  void refreshWorkspaceConversations();
 }
 
 /** 停止进行中的那一轮（不管读者这会儿在看哪个会话）；已输出的文本留在对话里（不入库）。 */

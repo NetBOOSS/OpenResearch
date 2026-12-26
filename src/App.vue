@@ -5,11 +5,13 @@ import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
 import ReaderPane from "./components/layout/ReaderPane.vue";
 import ToolDock from "./components/layout/ToolDock.vue";
+import HomeView from "./components/layout/HomeView.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import { panelOpen } from "./ai/store";
+import { refreshWorkspaceConversations } from "./ai/store";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
@@ -30,6 +32,8 @@ onMounted(() => {
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
   // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
   void ensurePaperTitles();
+  // 左栏「科研对话」分组（三期 R4/T3）：工作台会话在这里读一次。
+  void refreshWorkspaceConversations();
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
   syncToolboxToWidth();
   window.addEventListener("resize", syncToolboxToWidth);
@@ -127,19 +131,34 @@ watch(openRequest, async (request) => {
 function closePaper() {
   readingPaper.value = null;
   translateOnOpen.value = false;
-  activeView.value = "library";
+  // 关掉文献回首页（三期 R4/T3）：首页是应用的默认落地页。
+  activeView.value = "home";
 }
 
-// ---------- 设置页（三期 R1/T4，owner 意见 10）：主区域整页切换，不是弹窗 ----------
+// ---------- 主区域视图（三期 R4/T3 起三个）：首页 / 文献库 / 设置页 ----------
 
-/** 中间区在哪个视图：文献库 / 设置页；打开文献时回到文献库语义（阅读器接管中间区）。 */
-const activeView = ref<"library" | "settings">("library");
+/** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
+const activeView = ref<"home" | "library" | "settings">("home");
 
 /** 设置页里改了配置就加一：工具箱的模型状态据此重读。 */
 const settingsVersion = ref(0);
 
 function openSettings() {
   activeView.value = "settings";
+}
+
+/** 首页带附件发送建好目录（R4/T3）：左栏与主区都切到这个目录。 */
+function openCollectionScope(collectionId: number) {
+  selectedScope.value = { kind: "collection", id: collectionId };
+  activeView.value = "library";
+}
+
+/** 左栏「科研对话」分组点了一条：盖到首页视图上、把 AI 栏拉起来并切到那个会话。 */
+async function openConversationFromSidebar(sessionId: number) {
+  activeView.value = "home";
+  expandToolbox("ai");
+  const { openWorkspaceSession } = await import("./ai/store");
+  await openWorkspaceSession(sessionId);
 }
 
 /** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
@@ -202,16 +221,19 @@ function syncToolboxToWidth() {
       @changed="onTreeChanged"
       @open-settings="openSettings"
       @open-paper="openPaper($event)"
+      @open-session="openConversationFromSidebar"
     />
     <ReaderPane>
-      <!-- 设置页是中间区的第三个视图：铺满中间区（主区域整页切换，不是弹窗），
+      <!-- 设置页与首页都是中间区的整页视图：铺满中间区、盖住下面的内容（不是弹窗），
            ✕ 或点目录树 / 打开文献离开。 -->
       <SettingsPage
         v-if="activeView === 'settings'"
-        @close="activeView = 'library'"
+        @close="activeView = 'home'"
         @changed="settingsVersion += 1"
       />
-      <!-- 阅读中打开设置页：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、把译文面板和缩放
+      <!-- 首页（三期 R4/T3）：默认落地页。大输入框 + 附件；带附件发送建目录并切过去。 -->
+      <HomeView v-if="activeView === 'home'" @open-collection="openCollectionScope" />
+      <!-- 阅读中切到首页 / 设置页：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、把译文面板和缩放
            清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页回来变成 3/9）。 -->
       <PdfReader
         v-if="readingPaper !== null"
@@ -220,11 +242,11 @@ function syncToolboxToWidth() {
         :dev-source-url="devPdfUrl ?? undefined"
         :translate-on-open="translateOnOpen"
         :jump="readerJump"
-        :covered="activeView === 'settings'"
+        :covered="activeView !== 'library'"
         @close="closePaper"
       />
       <PaperLibrary
-        v-if="readingPaper === null && activeView !== 'settings'"
+        v-if="readingPaper === null && activeView === 'library'"
         ref="paperLibrary"
         :scope="selectedScope"
         @open="openPaper"

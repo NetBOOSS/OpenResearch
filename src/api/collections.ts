@@ -57,6 +57,12 @@ export function deleteCollection(id: number): Promise<void> {
   return invoke("delete_collection", { id });
 }
 
+/** 首页带附件发送时给目录起名（三期 R4/T2）：当前使用中的模型一次便宜调用，
+ *  返回已收口的名字（≤10 字；失败时是「新建目录」）。 */
+export function suggestCollectionName(prompt: string): Promise<string> {
+  return invoke<string>("suggest_collection_name", { prompt });
+}
+
 /** 平铺列表组装成树（孤儿节点防御性地丢弃）。 */
 export function buildCollectionTree(collections: Collection[]): CollectionTreeNodeData[] {
   const childrenOf = new Map<number | null, Collection[]>();

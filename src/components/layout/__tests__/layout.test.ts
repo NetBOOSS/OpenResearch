@@ -241,6 +241,9 @@ describe("App：阅读时点目录弹小列表（R1/T5）", () => {
     );
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
 
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(1);
@@ -307,6 +310,9 @@ describe("App 设置页（R1/T4）", () => {
     mocks.listPapers.mockResolvedValue([only]);
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
 
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     const reader = wrapper.findComponent(PdfReader);
@@ -325,8 +331,16 @@ describe("App 设置页（R1/T4）", () => {
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
-    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
-    expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
+    // R4/T3 起 ✕ 关掉设置页回到首页：阅读器还被首页盖着（仍不卸载）。
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    expect(wrapper.find(".pdf-reader").classes()).toContain("covered");
+    // 阅读中点目录树只是弹小列表（R1/T5），不揭盖；关掉文献才回首页并卸载阅读器。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
   });
 });
 
@@ -468,11 +482,17 @@ describe("M7 F5：行菜单的「全文翻译」把阅读器带起来", () => {
     mocks.listPapers.mockResolvedValue([record]);
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
 
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("translateOnOpen")).toBe(false);
 
     wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    // 关掉文献回首页（R4/T3）：再进文献库。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     await wrapper.find('[data-testid="row-menu-1-trigger"]').trigger("click");
     await wrapper.find('[data-testid="row-menu-1-translate"]').trigger("click");
@@ -480,6 +500,9 @@ describe("M7 F5：行菜单的「全文翻译」把阅读器带起来", () => {
 
     // 返回列表，标记清掉：下一篇不会莫名其妙开始翻译。
     wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    // 关掉文献回首页（R4/T3）：再进文献库。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
@@ -511,6 +534,9 @@ describe("App：阅读器开着时跳到另一篇（引用芯片 / open_paper，
   it("换一篇：阅读器整篇重建，并带着目标页", async () => {
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     const before = wrapper.findComponent(PdfReader);
     expect(before.props("paper").id).toBe(1);
@@ -529,6 +555,9 @@ describe("App：阅读器开着时跳到另一篇（引用芯片 / open_paper，
   it("同一篇：不重建，只翻页", async () => {
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     const before = wrapper.findComponent(PdfReader);
 
@@ -543,12 +572,18 @@ describe("App：阅读器开着时跳到另一篇（引用芯片 / open_paper，
   it("跳过页之后从列表普通打开：不带旧的目标页", async () => {
     const wrapper = mount(App);
     await flushPromises();
+    // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     requestOpenPaper(1, 5);
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).props("jump")?.page).toBe(5);
 
     wrapper.findComponent(PdfReader).vm.$emit("close");
+    await flushPromises();
+    // 关掉文献回首页（R4/T3）：再进文献库。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     await wrapper.find('[data-testid="paper-row-2"]').trigger("click");
     const reopened = wrapper.findComponent(PdfReader);

@@ -22,6 +22,25 @@ vi.mock("../../../api/library", () => ({
   listPapers: mocks.listPapers,
 }));
 
+// 左栏「科研对话」分组（三期 R4/T3）读 ai/store：这里换成可控的替身。
+const chatMocks = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  conversations: {
+    sessions: [
+      { id: 11, title: "知识图谱补全方法梳理", kind: "workspace", scope: "software" },
+      { id: 12, title: "目录会话", kind: "workspace", scope: "directory" },
+    ] as Array<Record<string, unknown>>,
+    loaded: true,
+  },
+  chat: { turnSessionId: 11 },
+}));
+
+vi.mock("../../../ai/store", () => ({
+  refreshWorkspaceConversations: chatMocks.refresh,
+  workspaceConversations: chatMocks.conversations,
+  chat: chatMocks.chat,
+}));
+
 vi.mock("../../../api/collections", () => ({
   listCollections: mocks.listCollections,
   createCollection: mocks.createCollection,
@@ -488,5 +507,39 @@ describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
     await wrapper.setProps({ reading: false });
     await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
     expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
+  });
+});
+
+describe("左栏「科研对话」分组（三期 R4/T3）", () => {
+  function mountSidebar() {
+    return mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+  }
+
+  it("列出工作台会话（带计数），点一条向上发 open-session", async () => {
+    const wrapper = mountSidebar();
+    await flushPromises();
+
+    const group = wrapper.find('[data-testid="chat-group"]');
+    expect(group.exists()).toBe(true);
+    expect(group.find('[data-testid="chat-group-count"]').text()).toBe("2");
+    expect(wrapper.find('[data-testid="chat-session-11"]').text()).toContain(
+      "知识图谱补全方法梳理",
+    );
+    // 正在回答的那个会话条目上有提示。
+    expect(wrapper.find('[data-testid="chat-session-11"]').text()).toContain("回答中");
+    expect(wrapper.find('[data-testid="chat-session-12"]').text()).not.toContain("回答中");
+
+    await wrapper.find('[data-testid="chat-session-12"]').trigger("click");
+    expect(wrapper.emitted("open-session")).toEqual([[12]]);
+  });
+
+  it("还没有对话时分组显示提示，不渲染条目", async () => {
+    chatMocks.conversations.sessions = [];
+    const wrapper = mountSidebar();
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="chat-group-count"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-session-11"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-group"]').text()).toContain("还没有对话");
   });
 });
