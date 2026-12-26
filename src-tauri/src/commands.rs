@@ -21,6 +21,9 @@ pub struct AppState {
     pub agent: std::sync::Arc<crate::agent::AgentService>,
     /// 界面当前状态（打开的文献 / 页码 / 划选）：`get_session_context` 工具的数据源。
     pub ui: std::sync::Arc<crate::bridge::UiContext>,
+    /// 工具的用户确认通道（二期 E2/E3/E5）：`ask_user` / `append_note` / `import_papers`
+    /// 在这里等读者点头，前端轮询 `pending_permissions` 弹框。
+    pub perms: std::sync::Arc<crate::bridge::PermissionHub>,
     /// 起着的工具桥（二期 D3）。起失败是 None（Agent 退化为没有工具）。
     pub tool_bridge: Option<crate::bridge::Bridge>,
 }
@@ -37,6 +40,32 @@ pub fn update_ui_context(
     state
         .ui
         .update(paper_id, page, selection.as_deref().unwrap_or(""))
+}
+
+/// 还在等读者确认的工具请求（新的在前）；界面拿它弹确认框。
+#[tauri::command]
+pub fn pending_permissions(state: State<'_, AppState>) -> Vec<crate::bridge::PermissionRequest> {
+    state.perms.pending()
+}
+
+/// 回答一条确认请求。返回 false = 这条已经不在了（回答过 / 超时），界面把框收掉即可。
+#[tauri::command]
+pub fn answer_permission(
+    state: State<'_, AppState>,
+    request_id: i64,
+    granted: bool,
+    text: Option<String>,
+) -> Result<bool, String> {
+    let answer = if granted {
+        crate::bridge::PermissionAnswer::Granted {
+            text: text.unwrap_or_default(),
+        }
+    } else {
+        crate::bridge::PermissionAnswer::Denied {
+            reason: text.unwrap_or_else(|| "读者取消了这次请求".to_string()),
+        }
+    };
+    Ok(state.perms.answer(request_id, answer))
 }
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
@@ -1022,6 +1051,7 @@ mod tests {
             default_library_root: dir.path().join("library"),
             agent: crate::agent::AgentService::offline(),
             ui: std::sync::Arc::new(crate::bridge::UiContext::new()),
+            perms: std::sync::Arc::new(crate::bridge::PermissionHub::new()),
             tool_bridge: None,
         };
         (Arc::new(app), server, dir)

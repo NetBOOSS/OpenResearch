@@ -5,6 +5,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use serde::Serialize;
+use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::llm::Endpoint;
@@ -225,6 +226,9 @@ pub enum AgentEvent {
         id: String,
         name: String,
         summary: String,
+        /// 工具的参数（E1/E2：前端拿 open_paper 的参数做跳转；展示与落库不用它）。
+        #[serde(default)]
+        args: Value,
     },
     ToolResult {
         id: String,

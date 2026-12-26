@@ -120,6 +120,7 @@ impl Normalizer {
                     id: event["toolCallId"].as_str().unwrap_or_default().to_string(),
                     name,
                     summary,
+                    args: event.get("args").cloned().unwrap_or(Value::Null),
                 });
             }
             "tool_execution_end" => {

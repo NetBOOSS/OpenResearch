@@ -20,6 +20,7 @@ import {
   setBackend,
 } from "../../ai/store";
 import ChatPanel from "../ai/ChatPanel.vue";
+import PermissionDialog from "../ai/PermissionDialog.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 
@@ -398,6 +399,9 @@ async function onClearConfirmed() {
           </button>
         </template>
       </div>
+
+      <!-- 工具的确认框（二期 E2/E3/E5）：挂在对话面板顶上，工具在主应用那头等着。 -->
+      <PermissionDialog />
 
       <!-- 对话面板始终在：开着文献是文献会话，没开文献是工作台会话（绑定与切会话见上面的 watch）。 -->
       <ChatPanel />

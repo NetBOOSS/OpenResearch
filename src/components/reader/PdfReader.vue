@@ -61,11 +61,30 @@ const props = defineProps<{
   devSourceUrl?: string;
   /** 一打开就展开译文面板、直接开始整篇翻译（文献列表行尾菜单的「全文翻译」） */
   translateOnOpen?: boolean;
+  /** 外部要的跳页（二期 E1/E2：引用芯片与 open_paper）；nonce 变一次跳一次。 */
+  jump?: { page: number; nonce: number } | null;
 }>();
 
 const emit = defineEmits<{
   close: [];
 }>();
+
+// ---------- 跳页（引用芯片 / open_paper，二期 E1/E2）----------
+// 文档还没加载完时先记下，加载完成再跳。
+let pendingJump: { page: number; nonce: number } | null = null;
+watch(
+  () => props.jump ?? null,
+  (jump) => {
+    if (jump === null) {
+      return;
+    }
+    if (loading.value) {
+      pendingJump = jump;
+      return;
+    }
+    goToPage(jump.page);
+  },
+);
 
 // ---------- 加载 ----------
 // pdf.js 对象必须 shallowRef：深度 reactive 代理会破坏其内部私有字段。
@@ -996,6 +1015,12 @@ async function open() {
         landOn(restored);
         scrollToPage(restored, false);
       });
+    }
+    // 打开过程中来了跳页请求（二期 E1/E2）：文档就绪了，现在跳。
+    if (pendingJump !== null) {
+      const jump = pendingJump;
+      pendingJump = null;
+      goToPage(jump.page);
     }
   } catch (e) {
     errorMessage.value = `PDF 加载失败：${String(e)}`;

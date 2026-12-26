@@ -91,13 +91,20 @@ fn main() {
     // 工具桥（二期 D3）：和主应用一样起在数据目录里（sidecar 与 claude 的 mcp-serve 连它）。
     let shared_db = Arc::new(Db::new(conn));
     let ui = Arc::new(paper_reader_lib::bridge::UiContext::new());
-    let tool_bridge =
-        paper_reader_lib::bridge::Bridge::start(&root, Arc::clone(&shared_db), Arc::clone(&ui))
-            .map_err(|e| format!("起工具桥失败：{e}"))
-            .expect("bridge");
+    let perms = Arc::new(paper_reader_lib::bridge::PermissionHub::new());
+    let tool_bridge = paper_reader_lib::bridge::Bridge::start(
+        &root,
+        root.join("library"),
+        Arc::clone(&shared_db),
+        Arc::clone(&ui),
+        Arc::clone(&perms),
+    )
+    .map_err(|e| format!("起工具桥失败：{e}"))
+    .expect("bridge");
     let app = Arc::new(AppState {
         db: shared_db,
         default_library_root: root.join("library"),
+        perms,
         // 桥也要真 sidecar：和主应用同一个解析顺序（环境变量 → 主程序同目录 → target/）。
         // Claude CLI 的工作目录也在自己的临时数据目录下（<数据库目录>/agent-workspace）。
         agent: paper_reader_lib::agent::AgentService::with_workspace(
@@ -419,6 +426,27 @@ fn sync_command(
         "papers_missing_page_texts" => json_of(
             paper_reader_lib::paper::list::papers_missing_page_texts(conn, arg("limit").as_i64()),
         ),
+        // 二期 E2/E3/E5：工具的确认通道（前端轮询 pending，弹框后用 answer 送回）。
+        "pending_permissions" => Ok(json!(
+            app.perms
+                .pending()
+                .into_iter()
+                .map(|request| serde_json::to_value(request).unwrap_or(Value::Null))
+                .collect::<Vec<_>>()
+        )),
+        "answer_permission" => {
+            let answer = if arg("granted").as_bool().unwrap_or(false) {
+                paper_reader_lib::bridge::PermissionAnswer::Granted { text: text("text") }
+            } else {
+                paper_reader_lib::bridge::PermissionAnswer::Denied {
+                    reason: match arg("text").as_str() {
+                        Some(reason) if !reason.is_empty() => reason.to_string(),
+                        _ => "读者取消了这次请求".to_string(),
+                    },
+                }
+            };
+            json_of(Ok::<_, String>(app.perms.answer(num("requestId"), answer)))
+        }
         "import_pdfs" => {
             let paths = serde_json::from_value::<Vec<String>>(arg("paths")).map_err(reason)?;
             let root = library_root()?;

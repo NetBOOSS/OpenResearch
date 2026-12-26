@@ -22,7 +22,14 @@ export type AgentEvent =
   | { type: "status"; status: AgentStatusName; reason?: string }
   | { type: "textDelta"; content: string }
   | { type: "reasoningDelta"; content: string }
-  | { type: "toolCall"; id: string; name: string; summary: string }
+  | {
+      type: "toolCall";
+      id: string;
+      name: string;
+      summary: string;
+      /** 工具的参数（E1/E2：open_paper 的跳转由前端拿它执行）。 */
+      args?: Record<string, unknown>;
+    }
   | {
       type: "toolResult";
       id: string;

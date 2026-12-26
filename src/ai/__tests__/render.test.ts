@@ -286,3 +286,37 @@ describe("renderMarkdown：消毒（模型夹带的原始 HTML 进不了页面�
     expect(html).toContain("H<sub>2</sub>O 与 x<sup>2</sup>");
   });
 });
+
+describe("renderMarkdown：引用芯片（二期 E1）", () => {
+  it("ref:12#p5 渲染成带数据属性的芯片；标题从缓存里来", async () => {
+    const { paperTitles, titleVersion } = await import("../refs");
+    paperTitles.value = new Map([[12, "Attention Is All You Need"]]);
+    titleVersion.value += 1;
+
+    const html = renderMarkdown("结论见 ref:12#p5。");
+    expect(html).toContain('class="ref-chip"');
+    expect(html).toContain('data-ref-paper="12"');
+    expect(html).toContain('data-ref-page="5"');
+    expect(html).toContain("第 5 页 · Attention Is All You Need");
+  });
+
+  it("没有页码的 ref:12 也成芯片；标题没缓存时显示「文献 N」", () => {
+    const html = renderMarkdown("标题命中：ref:99。");
+    expect(html).toContain('data-ref-paper="99"');
+    expect(html).not.toContain("data-ref-page");
+    expect(html).toContain("文献 99");
+  });
+
+  it("芯片要过消毒这一关：别的 data-* 属性仍然进不来", () => {
+    const html = renderMarkdown('ref:1#p2 <a href="#" data-x="1" onclick="x()">坏</a>');
+    expect(html).toContain('data-ref-paper="1"');
+    expect(html).not.toContain("data-x");
+    expect(html).not.toContain("onclick");
+  });
+
+  it("代码块里的 ref: 不是芯片", () => {
+    const html = renderMarkdown("`ref:12#p5` 是标记的写法");
+    expect(html).not.toContain("ref-chip");
+    expect(html).toContain("ref:12#p5");
+  });
+});

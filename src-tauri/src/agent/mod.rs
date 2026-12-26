@@ -379,7 +379,9 @@ impl AgentService {
                 AgentEvent::Started { model, .. } | AgentEvent::Model { name: model } => {
                     *seen_model.lock().expect("agent model lock") = model.clone();
                 }
-                AgentEvent::ToolCall { id, name, summary } => {
+                AgentEvent::ToolCall {
+                    id, name, summary, ..
+                } => {
                     tool_calls
                         .lock()
                         .expect("agent tools lock")
@@ -1035,7 +1037,9 @@ mod tests {
         assert_eq!(tool_events.len(), 2, "{tool_events:?}");
         match (&tool_events[0], &tool_events[1]) {
             (
-                AgentEvent::ToolCall { id, name, summary },
+                AgentEvent::ToolCall {
+                    id, name, summary, ..
+                },
                 AgentEvent::ToolResult {
                     id: result_id,
                     name: result_name,

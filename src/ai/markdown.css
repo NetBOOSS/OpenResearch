@@ -148,3 +148,28 @@
 .md .katex-display {
   margin: 0;
 }
+
+/* 引用芯片（二期 E1）：ref:12#p5 渲染成可点击的小块，点击跳到文献与页。 */
+.md a.ref-chip {
+  display: inline-block;
+  padding: 0 7px;
+  margin: 0 1px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
+  color: var(--color-text);
+  font-size: 0.86em;
+  line-height: 1.6;
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.md a.ref-chip:hover {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface));
+}

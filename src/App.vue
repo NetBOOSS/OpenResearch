@@ -10,6 +10,7 @@ import PdfReader from "./components/reader/PdfReader.vue";
 import { panelOpen } from "./ai/store";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
+import { ensurePaperTitles, openRequest } from "./ai/refs";
 
 /** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
 let stopModelWarmUp: (() => void) | null = null;
@@ -21,6 +22,8 @@ onMounted(() => {
   // 二期 E0：闲下来以后在后台补齐「从未打开过的文献」的页文本（可暂停，见设置）。
   // 不在应用里跑（测试 / 浏览器调试）时循环自己收口成不可用，不影响界面。
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
+  // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
+  void ensurePaperTitles();
 });
 
 onBeforeUnmount(() => {
@@ -67,10 +70,41 @@ function onTreeChanged() {
  */
 const translateOnOpen = ref(false);
 
-function openPaper(paper: PaperRecord, options?: { translate?: boolean }) {
+/** 引用芯片 / open_paper 发来的跳转（二期 E1/E2）：打开那篇并让阅读器翻到某页。 */
+const readerJump = ref<{ page: number; nonce: number } | null>(null);
+
+function openPaper(paper: PaperRecord, options?: { translate?: boolean; page?: number }) {
   translateOnOpen.value = options?.translate === true;
   readingPaper.value = paper;
+  if (options?.page !== undefined) {
+    readerJump.value = {
+      page: Math.max(1, Math.round(options.page)),
+      nonce: (readerJump.value?.nonce ?? 0) + 1,
+    };
+  }
 }
+
+// 芯片 / 工具的跳转请求：找齐文献记录再打开（库里没有就安静地算了——可能刚被删）。
+watch(openRequest, async (request) => {
+  if (request === null) {
+    return;
+  }
+  const current = readingPaper.value;
+  if (current?.id === request.paperId) {
+    readerJump.value = { page: request.page, nonce: (readerJump.value?.nonce ?? 0) + 1 };
+    return;
+  }
+  try {
+    const { listPapers } = await import("./api/library");
+    const papers: PaperRecord[] = await listPapers({ kind: "all" });
+    const target = papers.find((paper) => paper.id === request.paperId);
+    if (target) {
+      openPaper(target, { page: request.page });
+    }
+  } catch {
+    // 读不到列表（不在应用里跑）：跳不了，不报错。
+  }
+});
 
 function closePaper() {
   readingPaper.value = null;
@@ -113,6 +147,7 @@ watch(sidebarCollapsed, (collapsed) => {
         :paper="readingPaper"
         :dev-source-url="devPdfUrl ?? undefined"
         :translate-on-open="translateOnOpen"
+        :jump="readerJump"
         @close="closePaper"
       />
       <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />

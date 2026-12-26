@@ -1,17 +1,30 @@
-//! 八个只读工具的实现（二期 D4）。工具本体全在主应用 Rust 侧，复用现有数据层
-//! （FTS 检索、目录、文献、页文本、笔记、译文）；这里只做「参数校验 → 查询 →
-//! 拼给模型看的文本」。返回的文本由服务端统一截到 [`RESULT_CHAR_CAP`] 个字符。
+//! 工具本体的实现（二期 D4 八个只读；E1–E5 加引用标记与四个联动 / 写工具）。
+//! 工具本体全在主应用 Rust 侧，复用现有数据层（FTS 检索、目录、文献、页文本、笔记、
+//! 译文、导入）；这里只做「参数校验 → 查询 / 写入 → 拼给模型看的文本」。返回的文本由
+//! 服务端统一截到 [`RESULT_CHAR_CAP`] 个字符。
 //!
-//! 与设计 5.2 的一处偏差：`read_translation` 的入参用段号（`fromSegment` / `toSegment`）
-//! 而不是页码——`translations` 表只有 `segment_index`，没有页映射，按页过滤做不出来。
+//! 与设计 5.2 的两处偏差（PM 已批）：`read_translation` 的入参用段号（`translations`
+//! 表没有页映射）；`search_library` 的正文页每次都 LIKE 扫并与索引结果按文献合并。
+//!
+//! 引用标记（设计 7.2）：凡是带页码的原文 / 笔记段落都附 `ref:<paper_id>#p<页码>`
+//! （标题这类没有页的附 `ref:<paper_id>`）。系统提示要求模型在结论后转述这些标记，
+//! 前端把它们渲染成可点击的芯片。
+//!
+//! 写与交互工具（`ask_user` / `append_note` / `import_papers`）经 [`ToolContext::perms`]
+//! 弹确认框等读者点头；`open_paper` 的跳转由前端拿工具调用参数自己做（同一份事件流
+//! 里就有参数），桥这边只负责校验与回话。
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::UiContext;
+use super::permissions::{PermissionAnswer, PermissionHub};
 
-/// 设计点名的八个只读工具（写与交互工具留给后面的阶段）。
-pub const TOOL_NAMES: [&str; 8] = [
+/// 设计点名的八个只读工具（外部 Agent 经 `mcp-serve` 只拿得到这八个）。
+pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
     "search_library",
     "list_collections",
     "get_paper_meta",
@@ -21,6 +34,49 @@ pub const TOOL_NAMES: [&str; 8] = [
     "get_reading_status",
     "get_session_context",
 ];
+
+/// 联动与写工具（二期 E2/E3/E5）：面板里的 Agent 可用，外部接入不给。
+pub const INTERACTIVE_TOOL_NAMES: [&str; 4] =
+    ["open_paper", "ask_user", "append_note", "import_papers"];
+
+/// 桥认识的所有工具。
+pub const TOOL_NAMES: [&str; 12] = [
+    READ_ONLY_TOOL_NAMES[0],
+    READ_ONLY_TOOL_NAMES[1],
+    READ_ONLY_TOOL_NAMES[2],
+    READ_ONLY_TOOL_NAMES[3],
+    READ_ONLY_TOOL_NAMES[4],
+    READ_ONLY_TOOL_NAMES[5],
+    READ_ONLY_TOOL_NAMES[6],
+    READ_ONLY_TOOL_NAMES[7],
+    INTERACTIVE_TOOL_NAMES[0],
+    INTERACTIVE_TOOL_NAMES[1],
+    INTERACTIVE_TOOL_NAMES[2],
+    INTERACTIVE_TOOL_NAMES[3],
+];
+
+/// 这个桥认不认这个工具。
+pub fn is_known_tool(tool: &str) -> bool {
+    TOOL_NAMES.contains(&tool)
+}
+
+/// 单个工具的执行上限：只读工具很快（15 秒顶天）；要读者确认的工具得把「等点头 +
+/// 干活」都算上（import 还要下载 PDF）。
+pub fn tool_timeout(tool: &str) -> Duration {
+    if INTERACTIVE_TOOL_NAMES.contains(&tool) {
+        super::INTERACTIVE_TOOL_TIMEOUT
+    } else {
+        super::TOOL_TIMEOUT
+    }
+}
+
+/// 工具执行时要用的旁路状态。
+pub struct ToolContext<'a> {
+    pub ui: &'a UiContext,
+    pub perms: &'a PermissionHub,
+    /// 库根目录（import_papers 复用一期导入要用）。
+    pub library_root: &'a Path,
+}
 
 /// 单次工具返回的上限（字符数，二期 D4 的验收口径）。
 pub const RESULT_CHAR_CAP: usize = 20_000;
@@ -32,12 +88,22 @@ const META_IDS_CAP: usize = 20;
 const LIST_CAP: usize = 12;
 /// 检索结果里一篇文献最多带几个正文页码（其余的只报总数）。
 const PAGE_HITS_PER_PAPER: usize = 5;
+/// `ask_user` / `append_note` 等读者点头的上限。
+const PERMISSION_WAIT: Duration = Duration::from_secs(90);
+/// `import_papers` 等读者点头的上限（后面还有下载的工夫）。
+const IMPORT_PERMISSION_WAIT: Duration = Duration::from_secs(60);
+/// `import_papers` 单次最多入库几篇（多了让模型分几次调）。
+const IMPORT_ITEMS_CAP: usize = 4;
+/// 单篇 PDF 的下载上限。
+const IMPORT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(25);
+/// 下载下来的文件多大就不要了（正常论文 PDF 远小于这个数）。
+const IMPORT_MAX_BYTES: u64 = 200 * 1024 * 1024;
 
 /// 执行一个工具，返回给模型看的文本。参数不对 / 查询出错用 `Err`（会作为错误结果
-/// 回给模型，并落审计）。
+/// 回给模型，并落审计）。「读者拒绝」不是错误：照样 `Ok`，让模型看到拒绝的说明。
 pub fn dispatch(
     conn: &Connection,
-    ui: &UiContext,
+    context: &ToolContext<'_>,
     tool: &str,
     args: &Value,
 ) -> Result<String, String> {
@@ -49,7 +115,11 @@ pub fn dispatch(
         "read_notes" => read_notes(conn, args),
         "read_translation" => read_translation(conn, args),
         "get_reading_status" => reading_status(conn),
-        "get_session_context" => session_context(conn, ui),
+        "get_session_context" => session_context(conn, context.ui),
+        "open_paper" => open_paper(conn, args),
+        "ask_user" => ask_user(context.perms, args),
+        "append_note" => append_note(conn, context.perms, args),
+        "import_papers" => import_papers(conn, context, args),
         other => Err(format!("未知的工具：{other}")),
     }
 }
@@ -135,8 +205,8 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
             .map(|(_, label)| *label)
             .unwrap_or("元数据");
         let place = match hit.page {
-            Some(page) => format!("第 {page} 页笔记"),
-            None => field_label.to_string(),
+            Some(page) => format!("第 {page} 页笔记（ref:{}#p{page}）", hit.paper_id),
+            None => format!("{field_label}（ref:{}）", hit.paper_id),
         };
         merge_hit(
             &mut papers,
@@ -245,10 +315,16 @@ fn like_over_pages(
                 .map(|page| page.to_string())
                 .collect::<Vec<_>>()
                 .join("、");
+            let refs = group
+                .pages
+                .iter()
+                .map(|page| format!("ref:{}#p{page}", group.id))
+                .collect::<Vec<_>>()
+                .join("、");
             let place = if group.matches > group.pages.len() as i64 {
-                format!("正文第 {listed} 页等 {} 页", group.matches)
+                format!("正文第 {listed} 页等 {} 页（{refs}）", group.matches)
             } else {
-                format!("正文第 {listed} 页")
+                format!("正文第 {listed} 页（{refs}）")
             };
             (group.id, group.title, place, group.snippet)
         })
@@ -282,7 +358,7 @@ fn like_over_meta_and_notes(
             papers,
             id,
             &title,
-            "元数据里出现".to_string(),
+            format!("元数据里出现（ref:{id}）"),
             String::new(),
         );
     }
@@ -309,7 +385,7 @@ fn like_over_meta_and_notes(
             papers,
             paper_id,
             &title,
-            format!("第 {page} 页笔记"),
+            format!("第 {page} 页笔记（ref:{paper_id}#p{page}）"),
             around(&content, query),
         );
     }
@@ -529,7 +605,8 @@ fn read_paper_text(conn: &Connection, args: &Value) -> Result<String, String> {
     ));
     for page in &pages {
         out.push_str(&format!(
-            "【第 {} 页】\n{}\n\n",
+            "【第 {} 页｜ref:{paper_id}#p{}】\n{}\n\n",
+            page.page_no,
             page.page_no,
             page.text.trim()
         ));
@@ -580,7 +657,8 @@ fn read_notes(conn: &Connection, args: &Value) -> Result<String, String> {
     let mut out = format!("{label}的笔记：\n");
     for note in picked.iter().take(LIST_CAP * 2) {
         out.push_str(&format!(
-            "第 {} 页（{}）：{}\n",
+            "第 {} 页（ref:{paper_id}#p{}，{}）：{}\n",
+            note.page,
             note.page,
             note.created_at,
             note.content.replace('\n', " ")
@@ -782,10 +860,363 @@ fn session_context(conn: &Connection, ui: &UiContext) -> Result<String, String> 
     Ok(out)
 }
 
+/// open_paper（E2）：请界面跳到某篇某页。跳转本身由前端拿工具调用的参数执行
+/// （事件流里就有），桥这里校验文献在不在、页码合不合理，给模型一句回话。
+fn open_paper(conn: &Connection, args: &Value) -> Result<String, String> {
+    let paper_id = paper_id_arg(args)?;
+    let page = args.get("page").and_then(Value::as_i64).unwrap_or(1).max(1);
+    let label = require_paper(conn, paper_id)?;
+    Ok(format!(
+        "已请阅读器打开{label}第 {page} 页。如果读者此刻在看别的文献，界面会切过去。"
+    ))
+}
+
+/// ask_user（E2）：向读者提一个问题，弹确认框并阻塞等回答（设计 5.1 的 PermissionRequest）。
+fn ask_user(perms: &PermissionHub, args: &Value) -> Result<String, String> {
+    let question = args
+        .get("question")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|question| !question.is_empty())
+        .ok_or_else(|| "缺少 question 参数（要问读者的问题）".to_string())?;
+    let options: Vec<String> = args
+        .get("options")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let answer = perms.ask(
+        "ask_user",
+        "科研助手想问你",
+        question,
+        options,
+        args.clone(),
+        PERMISSION_WAIT,
+    );
+    match answer {
+        PermissionAnswer::Granted { text } if text.trim().is_empty() => {
+            Ok("读者点了确认，但没有给文字回答。可以按「读者没有特别意见」继续。".to_string())
+        }
+        PermissionAnswer::Granted { text } => Ok(format!("读者的回答：{text}")),
+        PermissionAnswer::Denied { reason } => Ok(format!(
+            "读者没有回答这次提问（{reason}）。请不再追问，按你已有的信息继续或换个做法。"
+        )),
+    }
+}
+
+/// append_note（E3）：把对话结论写成一篇文献某一页的笔记（一期的 notes 表，
+/// 阅读器的备注列表直接能看到）。只追加，不改不删；要读者确认。
+fn append_note(conn: &Connection, perms: &PermissionHub, args: &Value) -> Result<String, String> {
+    let paper_id = paper_id_arg(args)?;
+    let page = args.get("page").and_then(Value::as_i64).unwrap_or(1).max(1);
+    let content = args
+        .get("content")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|content| !content.is_empty())
+        .ok_or_else(|| "缺少 content 参数（笔记内容）".to_string())?;
+    if content.chars().count() > crate::note::MAX_CONTENT_CHARS {
+        return Err(format!(
+            "笔记太长（最多 {} 个字符）。请只存结论要点，或分几条写。",
+            crate::note::MAX_CONTENT_CHARS
+        ));
+    }
+    let label = require_paper(conn, paper_id)?;
+    let preview = if content.chars().count() > 500 {
+        format!("{}…", content.chars().take(500).collect::<String>())
+    } else {
+        content.to_string()
+    };
+    let answer = perms.ask(
+        "append_note",
+        "把结论存为笔记",
+        &format!("写进{label}第 {page} 页：\n\n{preview}"),
+        Vec::new(),
+        args.clone(),
+        PERMISSION_WAIT,
+    );
+    match answer {
+        PermissionAnswer::Granted { .. } => {
+            let input = crate::note::NoteInput {
+                page,
+                // 放在页面顶部居中：对话结论不是页内某个位置的批注，位置只影响显示。
+                pos_x: 0.5,
+                pos_y: 0.08,
+                color: crate::note::PALETTE[2].to_string(),
+                content: content.to_string(),
+            };
+            let note = crate::note::create(conn, paper_id, &input)?;
+            Ok(format!(
+                "已把笔记写进{label}第 {page} 页（笔记 id={}）。读者在阅读器的备注列表里能看到它。",
+                note.id
+            ))
+        }
+        PermissionAnswer::Denied { reason } => Ok(format!(
+            "读者没有同意写这条笔记（{reason}）。除非读者明确要求，不要再尝试写入。"
+        )),
+    }
+}
+
+/// import_papers（E5）的一个条目（search_academic 的结果由模型转述过来）。
+struct ImportItem {
+    title: String,
+    authors: Option<String>,
+    year: Option<i64>,
+    source: Option<String>,
+    pdf_url: Option<String>,
+    link: Option<String>,
+}
+
+impl ImportItem {
+    fn from_value(value: &Value) -> Result<Self, String> {
+        let title = value
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+            .ok_or_else(|| "清单里有条目缺 title".to_string())?
+            .to_string();
+        let text_field = |name: &str| {
+            value
+                .get(name)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string)
+        };
+        Ok(ImportItem {
+            title,
+            authors: text_field("authors"),
+            year: value.get("year").and_then(Value::as_i64),
+            source: text_field("source"),
+            pdf_url: text_field("pdf_url").or_else(|| text_field("pdfUrl")),
+            link: text_field("link"),
+        })
+    }
+
+    /// 确认框与结果里的一行。
+    fn describe(&self) -> String {
+        let source = self.source.as_deref().unwrap_or("未知来源");
+        match self.year {
+            Some(year) => format!("《{}》（{}，{}）", self.title, source, year),
+            None => format!("《{}》（{}）", self.title, source),
+        }
+    }
+}
+
+/// import_papers（E5）：研究扫描清单一键入库。要读者确认；对每个条目下载开放获取的
+/// PDF 后走一期导入（内容哈希查重、复制进 papers/、提取元数据），检索结果里带的
+/// 元数据覆盖到新记录上；只新增，不改既有记录。
+fn import_papers(
+    conn: &Connection,
+    context: &ToolContext<'_>,
+    args: &Value,
+) -> Result<String, String> {
+    let items_value = args
+        .get("items")
+        .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
+        .ok_or_else(|| "缺少 items 参数（要入库的论文清单）".to_string())?;
+    if items_value.len() > IMPORT_ITEMS_CAP {
+        return Err(format!(
+            "一次最多入库 {IMPORT_ITEMS_CAP} 篇（这次给了 {} 篇）。请分几次调。",
+            items_value.len()
+        ));
+    }
+    let mut items = Vec::new();
+    for value in items_value {
+        items.push(ImportItem::from_value(value).map_err(|message| {
+            format!("{message}；每条要 title，最好带 source、year、pdf_url（开放获取的 PDF 链接）")
+        })?);
+    }
+    let target_collection = args
+        .get("collection_id")
+        .or_else(|| args.get("collectionId"))
+        .and_then(Value::as_i64);
+    let listing = items
+        .iter()
+        .map(|item| format!("• {}", item.describe()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let answer = context.perms.ask(
+        "import_papers",
+        "把检索到的论文入库",
+        &format!(
+            "以下 {} 篇会下载 PDF 并导入文献库（已有的会跳过）：\n\n{listing}",
+            items.len()
+        ),
+        Vec::new(),
+        args.clone(),
+        IMPORT_PERMISSION_WAIT,
+    );
+    match answer {
+        PermissionAnswer::Granted { .. } => {}
+        PermissionAnswer::Denied { reason } => {
+            return Ok(format!(
+                "读者没有同意入库（{reason}）。除非读者明确要求，不要再尝试。"
+            ));
+        }
+    }
+
+    let root = crate::storage::prepare_library(conn, context.library_root)
+        .map_err(|e| format!("准备库目录失败：{e}"))?;
+    let deadline = Instant::now() + IMPORT_ITEMS_CAP as u32 * IMPORT_DOWNLOAD_TIMEOUT;
+    let mut out = String::from("入库结果：\n");
+    let mut added = 0;
+    let mut duplicates = 0;
+    for item in &items {
+        let Some(url) = item.pdf_url.as_deref() else {
+            out.push_str(&format!(
+                "• {}：没有开放获取的 PDF 链接，未入库（链接：{}）。可以请读者手动下载后导入。\n",
+                item.describe(),
+                item.link.as_deref().unwrap_or("无")
+            ));
+            continue;
+        };
+        if Instant::now() > deadline {
+            out.push_str(&format!(
+                "• {}：这一轮的时间不够了，未下载。请再调一次接着入。\n",
+                item.describe()
+            ));
+            continue;
+        }
+        let downloaded = match download_pdf(url) {
+            Ok(path) => path,
+            Err(reason) => {
+                out.push_str(&format!(
+                    "• {}：下载失败（{reason}），未入库。链接：{url}\n",
+                    item.describe()
+                ));
+                continue;
+            }
+        };
+        let outcome = crate::paper::import::import_pdf(conn, &root, &downloaded, target_collection);
+        let _ = std::fs::remove_file(&downloaded);
+        match outcome {
+            crate::paper::import::ImportOutcome::Added { paper_id } => {
+                added += 1;
+                apply_search_metadata(conn, paper_id, item);
+                out.push_str(&format!(
+                    "• {}：已入库（id={paper_id}）。导入后可以用 open_paper 打开它。\n",
+                    item.describe()
+                ));
+            }
+            crate::paper::import::ImportOutcome::Duplicate { existing_id } => {
+                duplicates += 1;
+                out.push_str(&format!(
+                    "• {}：库里已有同一份文件（id={existing_id}），跳过。\n",
+                    item.describe()
+                ));
+            }
+            crate::paper::import::ImportOutcome::Failed { message } => {
+                out.push_str(&format!("• {}：导入失败（{message}）。\n", item.describe()));
+            }
+        }
+    }
+    out.push_str(&format!(
+        "（共 {added} 篇入库、{duplicates} 篇跳过、{} 篇没成。）",
+        items.len() - added - duplicates
+    ));
+    Ok(out)
+}
+
+/// 检索结果里的元数据（标题 / 作者 / 年份）覆盖到刚导入的记录上——PDF 里抽出来的
+/// 标题常有截断或乱码，学术源给的更可靠。只碰这一次刚新建的记录，不改动既有文献；
+/// 检索结果没给的字段保持 PDF 抽出来的原值。
+fn apply_search_metadata(conn: &Connection, paper_id: i64, item: &ImportItem) {
+    if item.authors.is_none() && item.year.is_none() {
+        return;
+    }
+    let Ok((_, authors, year, journal, remarks)) = conn
+        .query_row(
+            "SELECT title, authors, year, journal, remarks FROM papers WHERE id = ?1",
+            [paper_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<i64>>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            },
+        )
+        .map_err(|e| e.to_string())
+    else {
+        return;
+    };
+    let _ = crate::paper::edit::update_paper_record(
+        conn,
+        paper_id,
+        &item.title,
+        item.authors.as_deref().unwrap_or(&authors),
+        item.year.or(year),
+        &journal,
+        &remarks,
+    );
+}
+
+/// 下载一个 PDF 到临时文件（校验状态码、大小和 %PDF 魔数）。调用方负责删掉它。
+fn download_pdf(url: &str) -> Result<PathBuf, String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("只支持 http(s) 链接".to_string());
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(IMPORT_DOWNLOAD_TIMEOUT)
+        .build()
+        .map_err(|e| format!("起下载客户端失败：{e}"))?;
+    let response = client
+        .get(url)
+        .header("User-Agent", "paper-reader/0.1 (local research assistant)")
+        .send()
+        .map_err(|e| format!("请求失败：{e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("源站返回 {}", response.status()));
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let bytes = response.bytes().map_err(|e| format!("读内容失败：{e}"))?;
+    if bytes.len() as u64 > IMPORT_MAX_BYTES {
+        return Err(format!("文件太大（{} MB）", bytes.len() / 1024 / 1024));
+    }
+    if !content_type.contains("pdf") && !bytes.starts_with(b"%PDF") {
+        return Err("内容不是 PDF（可能是付费墙页面）".to_string());
+    }
+    let path = std::env::temp_dir().join(format!(
+        "paper-reader-import-{}-{}.pdf",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|since| since.as_nanos())
+            .unwrap_or_default()
+    ));
+    std::fs::write(&path, &bytes).map_err(|e| format!("写临时文件失败：{e}"))?;
+    Ok(path)
+}
+
+/// 参数里的 paper_id（两种拼写都认）。
+fn paper_id_arg(args: &Value) -> Result<i64, String> {
+    args.get("paper_id")
+        .or_else(|| args.get("paperId"))
+        .and_then(Value::as_i64)
+        .filter(|id| *id > 0)
+        .ok_or_else(|| "缺少 paper_id 参数".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::sync::Arc;
 
     fn migrated() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -816,7 +1247,31 @@ mod tests {
     }
 
     fn call(conn: &Connection, ui: &UiContext, tool: &str, args: Value) -> Result<String, String> {
-        dispatch(conn, ui, tool, &args)
+        call_with(
+            conn,
+            ui,
+            &PermissionHub::new(),
+            Path::new("/nonexistent"),
+            tool,
+            args,
+        )
+    }
+
+    /// 带上真库根与确认通道的调用（import / 确认类工具的用例用）。
+    fn call_with(
+        conn: &Connection,
+        ui: &UiContext,
+        perms: &PermissionHub,
+        library_root: &Path,
+        tool: &str,
+        args: Value,
+    ) -> Result<String, String> {
+        let context = ToolContext {
+            ui,
+            perms,
+            library_root,
+        };
+        dispatch(conn, &context, tool, &args)
     }
 
     #[test]
@@ -830,14 +1285,14 @@ mod tests {
             call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
         assert!(text.contains("命中 1 篇"), "{text}");
         assert!(
-            text.contains("《基于深度学习的文本检索》（id=1，标题）"),
+            text.contains("《基于深度学习的文本检索》（id=1，标题（ref:1））"),
             "{text}"
         );
 
-        // 笔记：带页码。
+        // 笔记：带页码（与引用标记）。
         let text =
             call(&conn, &ui, "search_library", json!({ "query": "自注意力" })).expect("call");
-        assert!(text.contains("（id=1，第 2 页笔记）"), "{text}");
+        assert!(text.contains("（id=1，第 2 页笔记（ref:1#p2））"), "{text}");
 
         // 什么都没有：明说。
         let text =
@@ -863,7 +1318,7 @@ mod tests {
         )
         .expect("call");
         assert!(
-            text.contains("《Attention Is All You Need》（id=2，正文第 5 页）"),
+            text.contains("《Attention Is All You Need》（id=2，正文第 5 页（ref:2#p5））"),
             "{text}"
         );
         assert!(
@@ -893,11 +1348,11 @@ mod tests {
             call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
         assert!(text.contains("命中 2 篇"), "{text}");
         assert!(
-            text.contains("《基于深度学习的文本检索》（id=1，标题）"),
+            text.contains("《基于深度学习的文本检索》（id=1，标题（ref:1））"),
             "{text}"
         );
         assert!(
-            text.contains("《Attention Is All You Need》（id=2，正文第 9 页）"),
+            text.contains("《Attention Is All You Need》（id=2，正文第 9 页（ref:2#p9））"),
             "{text}"
         );
         assert!(!text.contains("全文索引没有命中"), "{text}");
@@ -911,7 +1366,10 @@ mod tests {
         .expect("page");
         let text =
             call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
-        assert!(text.contains("（id=1，标题；正文第 4 页）"), "{text}");
+        assert!(
+            text.contains("（id=1，标题（ref:1）；正文第 4 页（ref:1#p4））"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -949,7 +1407,7 @@ mod tests {
         )
         .expect("call");
         assert!(
-            text.contains("《基于深度学习的文本检索》（id=1，元数据里出现）"),
+            text.contains("《基于深度学习的文本检索》（id=1，元数据里出现（ref:1））"),
             "{text}"
         );
         assert!(text.contains("全文索引没有命中"), "{text}");
@@ -1010,8 +1468,8 @@ mod tests {
             json!({ "paper_id": 2, "from_page": 5, "to_page": 15 }),
         )
         .expect("call");
-        assert!(text.contains("【第 5 页】"), "{text}");
-        assert!(text.contains("【第 7 页】"), "{text}");
+        assert!(text.contains("【第 5 页｜ref:2#p5】"), "{text}");
+        assert!(text.contains("【第 7 页｜ref:2#p7】"), "{text}");
         // 指代文献用《标题》（id=N），不只写 id：模型要靠它给出处。
         assert!(
             text.contains("《Attention Is All You Need》（id=2）"),
@@ -1117,7 +1575,7 @@ mod tests {
         )
         .expect("总页数未知也要能读");
         assert!(text.contains("共 未知 页"), "{text}");
-        assert!(text.contains("【第 5 页】"), "{text}");
+        assert!(text.contains("【第 5 页｜ref:2#p5】"), "{text}");
     }
 
     #[test]
@@ -1216,5 +1674,323 @@ mod tests {
         // 短文本原样。
         let (same, truncated) = cap_result_chars("短文本");
         assert_eq!((same.as_str(), truncated), ("短文本", false));
+    }
+
+    /// 等确认的工具在主线程上跑、回答从旁边一条线程送进来（&Connection 不能进线程）。
+    fn auto_answer(
+        perms: &Arc<PermissionHub>,
+        answer: PermissionAnswer,
+    ) -> std::thread::JoinHandle<()> {
+        let hub = Arc::clone(perms);
+        std::thread::spawn(move || {
+            for _ in 0..2_000 {
+                if let Some(first) = hub.pending().first() {
+                    let id = first.id;
+                    let _ = hub.answer(id, answer.clone());
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            panic!("等不到要确认的请求");
+        })
+    }
+
+    #[test]
+    fn open_paper_validates_and_answers() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+
+        let text = call(
+            &conn,
+            &ui,
+            "open_paper",
+            json!({ "paper_id": 2, "page": 5 }),
+        )
+        .expect("call");
+        assert!(
+            text.contains("已请阅读器打开《Attention Is All You Need》（id=2）第 5 页"),
+            "{text}"
+        );
+
+        // 不给页码默认第 1 页；库里的 id 不存在要如实报错。
+        let text = call(&conn, &ui, "open_paper", json!({ "paper_id": 2 })).expect("call");
+        assert!(text.contains("第 1 页"), "{text}");
+        assert!(call(&conn, &ui, "open_paper", json!({ "paper_id": 99 })).is_err());
+        assert!(call(&conn, &ui, "open_paper", json!({})).is_err());
+    }
+
+    #[test]
+    fn ask_user_surfaces_the_question_and_carries_the_answer_back() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let perms = Arc::new(PermissionHub::new());
+
+        let answered = auto_answer(
+            &perms,
+            PermissionAnswer::Granted {
+                text: "用 Transformer 那篇".to_string(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            "ask_user",
+            json!({ "question": "检索方向用哪个？", "options": ["图神经网络", "Transformer"] }),
+        )
+        .expect("call");
+        answered.join().expect("answered");
+
+        assert!(text.contains("读者的回答：用 Transformer 那篇"), "{text}");
+        // 确认框里能看到问题与备选。
+        let pending_before = perms.pending();
+        // 已被回答：列表清空。
+        assert!(pending_before.is_empty());
+
+        // 拒绝：给模型一句可继续的说明，不是错误。
+        let denied = auto_answer(
+            &perms,
+            PermissionAnswer::Denied {
+                reason: "读者取消了这次提问".to_string(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            "ask_user",
+            json!({ "question": "再问一个" }),
+        )
+        .expect("call");
+        denied.join().expect("denied");
+        assert!(text.contains("读者没有回答这次提问"), "{text}");
+        assert!(text.contains("读者取消了这次提问"), "{text}");
+    }
+
+    #[test]
+    fn append_note_writes_only_after_confirmation() {
+        let (conn, _dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let perms = Arc::new(PermissionHub::new());
+
+        // 同意：写进一期的 notes 表，阅读器的备注列表读得到（互通）。
+        let answered = auto_answer(
+            &perms,
+            PermissionAnswer::Granted {
+                text: String::new(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            "append_note",
+            json!({ "paper_id": 2, "page": 5, "content": "自注意力替代了循环结构" }),
+        )
+        .expect("call");
+        answered.join().expect("answered");
+        assert!(
+            text.contains("已把笔记写进《Attention Is All You Need》（id=2）第 5 页"),
+            "{text}"
+        );
+        let notes = crate::note::list(&conn, 2).expect("notes");
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].page, 5);
+        assert_eq!(notes[0].content, "自注意力替代了循环结构");
+
+        // 拒绝：不写。
+        let denied = auto_answer(
+            &perms,
+            PermissionAnswer::Denied {
+                reason: "读者没有同意".to_string(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            "append_note",
+            json!({ "paper_id": 2, "page": 6, "content": "这条不该被写进去" }),
+        )
+        .expect("call");
+        denied.join().expect("denied");
+        assert!(text.contains("读者没有同意写这条笔记"), "{text}");
+        assert_eq!(
+            crate::note::list(&conn, 2).expect("notes").len(),
+            1,
+            "拒绝的那条不能落库"
+        );
+
+        // 太长的内容在问读者之前就拦下（不弹框）。
+        let long = "字".repeat(crate::note::MAX_CONTENT_CHARS + 1);
+        let error = call_with(
+            &conn,
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            "append_note",
+            json!({ "paper_id": 2, "page": 1, "content": long }),
+        )
+        .expect_err("太长要报错");
+        assert!(error.contains("笔记太长"), "{error}");
+        assert!(perms.pending().is_empty());
+    }
+
+    /// 起一个只服务一次的最小 HTTP 服务（import_papers 的下载用例）。
+    fn serve_one_pdf(body: Vec<u8>) -> (u16, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buffer = [0u8; 4096];
+            let _ = stream.read(&mut buffer);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).expect("write head");
+            stream.write_all(&body).expect("write body");
+        });
+        (port, handle)
+    }
+
+    fn tiny_pdf(body: &[u8]) -> Vec<u8> {
+        let mut bytes = b"%PDF-1.4\n".to_vec();
+        bytes.extend_from_slice(body);
+        bytes.extend_from_slice(b"\n%%EOF\n");
+        bytes
+    }
+
+    #[test]
+    fn import_papers_downloads_imports_and_dedups() {
+        let (conn, dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let perms = Arc::new(PermissionHub::new());
+        let root = dir.path().join("library");
+
+        let (port, server) = serve_one_pdf(tiny_pdf(b"unique-arxiv-body-1"));
+        let answered = auto_answer(
+            &perms,
+            PermissionAnswer::Granted {
+                text: String::new(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({
+                "items": [
+                    { "title": "A Very New Paper", "authors": "Someone et al.", "year": 2026,
+                      "source": "arxiv", "pdf_url": format!("http://127.0.0.1:{port}/pdf") },
+                    { "title": "No Open Access Paper", "source": "openalex", "year": 2024,
+                      "link": "https://example.org/paywalled" }
+                ]
+            }),
+        )
+        .expect("call");
+        answered.join().expect("answered");
+        server.join().expect("server");
+
+        assert!(
+            text.contains("《A Very New Paper》（arxiv，2026）：已入库"),
+            "{text}"
+        );
+        assert!(text.contains("没有开放获取的 PDF 链接，未入库"), "{text}");
+
+        let (title, authors, year): (String, String, Option<i64>) = conn
+            .query_row(
+                "SELECT title, authors, year FROM papers WHERE title = 'A Very New Paper'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("query");
+        assert_eq!(title, "A Very New Paper", "检索结果的标题要覆盖到新记录");
+        assert_eq!(authors, "Someone et al.");
+        assert_eq!(year, Some(2026));
+
+        // 同一份文件再入：内容哈希查重，跳过（一期逻辑）。
+        let (port, server) = serve_one_pdf(tiny_pdf(b"unique-arxiv-body-1"));
+        let answered = auto_answer(
+            &perms,
+            PermissionAnswer::Granted {
+                text: String::new(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({
+                "items": [
+                    { "title": "A Very New Paper", "source": "arxiv",
+                      "pdf_url": format!("http://127.0.0.1:{port}/pdf") }
+                ]
+            }),
+        )
+        .expect("call");
+        answered.join().expect("answered");
+        server.join().expect("server");
+        assert!(text.contains("库里已有同一份文件"), "{text}");
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM papers WHERE title = 'A Very New Paper'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("count");
+        assert_eq!(count, 1);
+
+        // 拒绝：一篇都不下。
+        let denied = auto_answer(
+            &perms,
+            PermissionAnswer::Denied {
+                reason: "读者没要这些".to_string(),
+            },
+        );
+        let text = call_with(
+            &conn,
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({
+                "items": [
+                    { "title": "Should Not Appear", "source": "arxiv",
+                      "pdf_url": "http://127.0.0.1:1/pdf" }
+                ]
+            }),
+        )
+        .expect("call");
+        denied.join().expect("denied");
+        assert!(text.contains("读者没有同意入库"), "{text}");
+
+        // 清单超上限：直接报错，不弹框。
+        let many: Vec<Value> = (0..IMPORT_ITEMS_CAP + 1)
+            .map(|i| json!({ "title": format!("P{i}"), "source": "arxiv" }))
+            .collect();
+        let error = call_with(
+            &conn,
+            &ui,
+            &perms,
+            &root,
+            "import_papers",
+            json!({ "items": many }),
+        )
+        .expect_err("超上限要报错");
+        assert!(error.contains("一次最多入库"), "{error}");
     }
 }

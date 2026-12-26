@@ -72,10 +72,14 @@ pub fn run() {
             // 起失败不致命（Agent 退化为没有工具），但要在状态里看得到。
             let shared_db = std::sync::Arc::new(Db::new(conn));
             let ui = std::sync::Arc::new(bridge::UiContext::new());
+            let perms = std::sync::Arc::new(bridge::PermissionHub::new());
+            let default_library_root = app_data.join("library");
             let tool_bridge = bridge::Bridge::start(
                 &app_data,
+                default_library_root.clone(),
                 std::sync::Arc::clone(&shared_db),
                 std::sync::Arc::clone(&ui),
+                std::sync::Arc::clone(&perms),
             )
             .inspect_err(|error| eprintln!("工具桥起不来（Agent 退化为没有工具）：{error}"))
             .ok();
@@ -86,8 +90,9 @@ pub fn run() {
 
             app.manage(AppState {
                 db: shared_db,
-                default_library_root: app_data.join("library"),
+                default_library_root,
                 ui,
+                perms,
                 agent: std::sync::Arc::clone(&agent),
                 tool_bridge,
             });
@@ -149,7 +154,9 @@ pub fn run() {
             commands::get_page_texts,
             commands::backfill_page_texts,
             commands::fts_search,
-            commands::update_ui_context
+            commands::update_ui_context,
+            commands::pending_permissions,
+            commands::answer_permission
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

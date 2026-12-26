@@ -16,6 +16,8 @@ import hljs from "highlight.js/lib/common";
 import katex from "katex";
 import { Marked, type Tokens, type TokenizerAndRendererExtension } from "marked";
 
+import { paperTitleOf } from "./refs";
+
 /**
  * 允许进页面的标签：Markdown 自己会生成的结构，加上少量无害的行内排版标签
  * （模型爱用 `<sub>`/`<sup>` 写下标上标）。公式占位元素用的 span 也在其中。
@@ -56,7 +58,18 @@ const ALLOWED_TAGS = [
 ];
 
 /** 属性同样走白名单：没有 style / id / class 之外的任意属性，也没有任意的 data-*。 */
-const ALLOWED_ATTR = ["href", "title", "class", "start", "align", "data-tex", "data-display"];
+const ALLOWED_ATTR = [
+  "href",
+  "title",
+  "class",
+  "start",
+  "align",
+  "data-tex",
+  "data-display",
+  // 引用芯片（二期 E1）：点击时由 MarkdownContent 读这两个属性做应用内跳转。
+  "data-ref-paper",
+  "data-ref-page",
+];
 
 // ---------- 公式记法（$...$ / $$...$$）----------
 // 规则参考 marked-katex-extension（MIT）与 KaTeX auto-render，针对中文语境放宽了
@@ -169,8 +182,57 @@ function mathExtension(): TokenizerAndRendererExtension[] {
   return [inline, block];
 }
 
+// ---------- 引用芯片（ref:12#p5，二期 E1）----------
+
+/** 引用标记：`ref:12#p5`（页码）或 `ref:12`（标题命中，没有页）。 */
+const REF_TOKEN = /^ref:(\d+)(#p(\d+))?/;
+
+interface RefToken extends Tokens.Generic {
+  type: "refChip";
+  paperId: number;
+  page: number | null;
+}
+
+function refExtension(): TokenizerAndRendererExtension {
+  return {
+    name: "refChip",
+    level: "inline",
+    start(src: string) {
+      const index = src.search(/ref:\d/);
+      return index === -1 ? undefined : index;
+    },
+    tokenizer(src: string) {
+      const match = REF_TOKEN.exec(src);
+      if (!match) {
+        return undefined;
+      }
+      const token: RefToken = {
+        type: "refChip",
+        raw: match[0],
+        paperId: Number(match[1]),
+        page: match[3] ? Number(match[3]) : null,
+      };
+      return token;
+    },
+    renderer(token: Tokens.Generic) {
+      const ref = token as RefToken;
+      // 标题从引用缓存里来（refs.ts）：缓存更新会让依赖它的渲染重画。链接本身没有
+      // 意义（点击由 MarkdownContent 拦下做应用内跳转），href 只给键盘焦点。
+      const title = escapeHtml(paperTitleOf(ref.paperId));
+      const label = ref.page === null ? title : `第 ${ref.page} 页 · ${title}`;
+      return `<a href="#ref" class="ref-chip" data-ref-paper="${ref.paperId}"${
+        ref.page === null ? "" : ` data-ref-page="${ref.page}"`
+      } title="${label}（点击打开出处）">${label}</a>`;
+    },
+  };
+}
+
 // 独立实例：不改动全局 marked 配置。breaks：模型常用单个换行分行，按换行显示。
-const markdown = new Marked({ gfm: true, breaks: true, extensions: mathExtension() });
+const markdown = new Marked({
+  gfm: true,
+  breaks: true,
+  extensions: [...mathExtension(), refExtension()],
+});
 
 /**
  * 把模型输出的 Markdown 渲染成可安全插入的 HTML（已消毒；公式是占位元素，

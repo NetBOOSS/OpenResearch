@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   agentCancel: vi.fn(),
   agentBackendStatus: vi.fn(),
   updateUiContext: vi.fn(),
+  pendingPermissions: vi.fn(),
+  answerPermission: vi.fn(),
 }));
 
 vi.mock("../../api/chat", async (importOriginal) => {
@@ -25,6 +27,11 @@ vi.mock("../../api/chat", async (importOriginal) => {
 
 vi.mock("../../api/agent", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/agent")>();
+  return { ...actual, ...mocks };
+});
+
+vi.mock("../../api/permissions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/permissions")>();
   return { ...actual, ...mocks };
 });
 
@@ -1392,5 +1399,96 @@ describe("划选翻译浮层（T6.1）", () => {
     await store.translateSelection("   ", { left: 0, top: 0, bottom: 0 });
     expect(mocks.streamTranslation).not.toHaveBeenCalled();
     expect(store.selection.open).toBe(false);
+  });
+});
+describe("工具的跳转与确认（二期 E1/E2/E3/E5）", () => {
+  it("open_paper 的工具调用一到，界面就发跳转请求", async () => {
+    vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    await store.openConversation(7);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "带我去看结论出处";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const refs = await import("../refs");
+    expect(refs.openRequest.value).toBeNull();
+    emit({
+      type: "toolCall",
+      id: "tu_1",
+      name: "open_paper",
+      summary: "paper_id=2 page=5",
+      args: { paper_id: 2, page: 5 },
+    });
+    expect(refs.openRequest.value).toEqual({ paperId: 2, page: 5, nonce: 1 });
+
+    // 参数用 camelCase 也认；页码缺省是 1。
+    emit({
+      type: "toolCall",
+      id: "tu_2",
+      name: "open_paper",
+      summary: "paperId=3",
+      args: { paperId: 3 },
+    });
+    expect(refs.openRequest.value).toEqual({ paperId: 3, page: 1, nonce: 2 });
+
+    resolve(outcome());
+    await sending;
+    vi.useRealTimers();
+  });
+
+  it("要确认的工具挂起时，轮询把请求放到界面上；回答送回去", async () => {
+    vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.pendingPermissions.mockResolvedValue([
+      {
+        id: 9,
+        kind: "ask_user",
+        title: "科研助手想问你",
+        body: "检索方向用哪个？",
+        options: ["图神经网络", "Transformer"],
+        args: {},
+      },
+    ]);
+    mocks.answerPermission.mockResolvedValue(true);
+    await store.openConversation(null);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "帮我扫一下这个方向的研究现状";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(0);
+
+    emit({ type: "toolCall", id: "tu_9", name: "ask_user", summary: "question=检索方向用哪个？" });
+    // 轮询间隔 500ms。
+    await vi.advanceTimersByTimeAsync(600);
+    expect(store.chat.permission).not.toBeNull();
+    expect(store.chat.permission?.kind).toBe("ask_user");
+    expect(store.chat.permission?.options).toEqual(["图神经网络", "Transformer"]);
+
+    await store.answerPermissionRequest(true, "Transformer");
+    expect(mocks.answerPermission).toHaveBeenCalledWith(9, true, "Transformer");
+    expect(store.chat.permission).toBeNull();
+
+    resolve(outcome());
+    await sending;
+    vi.useRealTimers();
+  });
+
+  it("没有要确认的请求时不弹框；不在应用里跑也不报错", async () => {
+    vi.useFakeTimers();
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.pendingPermissions.mockResolvedValue([]);
+    await store.openConversation(null);
+    let resolve!: (value: TurnOutcome) => void;
+    mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
+    store.chat.draft = "问一句";
+    const sending = store.send();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(store.chat.permission).toBeNull();
+
+    resolve(outcome());
+    await sending;
+    vi.useRealTimers();
   });
 });

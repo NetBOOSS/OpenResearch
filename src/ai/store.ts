@@ -42,7 +42,9 @@ import {
   updateUiContext,
 } from "../api/agent";
 import { describeLlmError } from "../api/providers";
+import { answerPermission, pendingPermissions, type PermissionRequest } from "../api/permissions";
 import { normalizeSelection } from "../reader/text";
+import { requestOpenPaper } from "./refs";
 
 /** 一条回答里的一次工具调用（卡片）：进行中 ok 还是 null。 */
 export interface ToolCallRecord {
@@ -152,6 +154,8 @@ export interface ChatState {
   sidecarLogPath: string;
   /** 可选外接的 Claude CLI 的状态（二期 C5）；还没读到是 null。 */
   claude: ClaudeCliStatus | null;
+  /** 等读者确认的工具请求（二期 E2/E3/E5）；null = 没有要确认的。 */
+  permission: PermissionRequest | null;
 }
 
 export type SelectionTranslationStatus = "streaming" | "done" | "error";
@@ -193,6 +197,7 @@ export const chat: ChatState = reactive({
   backendState: null,
   sidecarLogPath: "",
   claude: null,
+  permission: null,
 });
 
 export const selection: SelectionTranslation = reactive({
@@ -273,6 +278,50 @@ function syncTurnState(): void {
 /** 阅读器挂载时登记；卸载时传 null。 */
 export function registerReader(source: ReaderSource | null): void {
   reader = source;
+}
+
+// ---------- 工具的确认通道（二期 E2/E3/E5）----------
+// 工具（ask_user / append_note / import_papers）在主应用那头等读者点头；这里轮询
+// 待确认的请求、把它放到界面上，答案送回去。轮询只在「有轮在跑 / 还有请求挂着」时进行。
+
+const PERMISSION_POLL_MS = 500;
+let permissionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function schedulePermissionPoll(): void {
+  if (permissionTimer !== null) {
+    return;
+  }
+  permissionTimer = setTimeout(() => {
+    permissionTimer = null;
+    void pollPermissions();
+  }, PERMISSION_POLL_MS);
+}
+
+async function pollPermissions(): Promise<void> {
+  let requests: PermissionRequest[] = [];
+  try {
+    requests = await pendingPermissions();
+  } catch {
+    // 不在应用里跑（测试 / 浏览器调试）：当作没有。
+  }
+  chat.permission = requests[0] ?? null;
+  if (requests.length > 0) {
+    schedulePermissionPoll();
+  }
+}
+
+/** 读者对确认框的回答（同意 / 拒绝 + 一句话）。 */
+export async function answerPermissionRequest(granted: boolean, text: string): Promise<void> {
+  const request = chat.permission;
+  if (request === null) {
+    return;
+  }
+  chat.permission = null;
+  try {
+    await answerPermission(request.id, granted, text);
+  } catch {
+    // 这条请求已经不在了（超时）：界面上就当答过了。
+  }
 }
 
 function toMessage(record: ChatMessageRecord): ChatMessage {
@@ -589,6 +638,21 @@ function turnStatusOf(status: AgentStatusName): AgentStatusName | null {
   return status === "starting" || status === "compacting" || status === "stopping" ? status : null;
 }
 
+/** 从工具参数里读一个正整数（两种拼写都认）；没有或不是正数返回 null。 */
+function numberArg(args: Record<string, unknown> | undefined, ...names: string[]): number | null {
+  for (const name of names) {
+    const value = args?.[name];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      return Math.round(value);
+    }
+    const parsed = typeof value === "string" ? Number(value) : NaN;
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.round(parsed);
+    }
+  }
+  return null;
+}
+
 /**
  * 发送输入框里的内容并流式接收回答。还没有会话时先建一个（开着文献是文献会话，
  * 没开文献是工作台会话）。
@@ -683,6 +747,21 @@ export async function send(): Promise<void> {
           brief: "",
           detail: "",
         });
+        // open_paper 的跳转由界面执行（E2）：桥那头只负责校验与回话。
+        if (event.name === "open_paper") {
+          const paperId = numberArg(event.args, "paper_id", "paperId");
+          if (paperId !== null) {
+            requestOpenPaper(paperId, numberArg(event.args, "page", "page") ?? 1);
+          }
+        }
+        // 要读者确认的工具马上开始轮询（E2/E3/E5）。
+        if (
+          event.name === "ask_user" ||
+          event.name === "append_note" ||
+          event.name === "import_papers"
+        ) {
+          schedulePermissionPoll();
+        }
         break;
       case "toolResult":
         attachToolResult(assistant.toolCalls, event);
@@ -707,6 +786,8 @@ export async function send(): Promise<void> {
     const context = await contextFor(attachFullText);
     // 界面状态上报（二期 D4）：工具 get_session_context 读的就是它。失败不挡发送。
     reportUiContext({ paperId, page: context.pageNumber, selection: "" });
+    // 这一轮里可能有工具要读者确认：开始留意（E2/E3/E5）。
+    schedulePermissionPoll();
     if (sessionId === null) {
       // 还没有会话：第一条消息发出去时才建。
       const created = await createChatSession({ kind: sessionKind(paperId), paperId, backend });

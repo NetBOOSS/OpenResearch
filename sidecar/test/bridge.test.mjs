@@ -11,7 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 
-import { READ_ONLY_TOOLS, blockUnknownTool, bridgeTools, mcpToolList } from "../src/tools.mjs";
+import {
+  AGENT_TOOLS,
+  READ_ONLY_TOOLS,
+  blockUnknownTool,
+  bridgeTools,
+  mcpToolList,
+} from "../src/tools.mjs";
 
 const TOKEN = "test-token-123";
 
@@ -92,13 +98,13 @@ function fakeBridge({ respond, chunkBytes } = {}) {
   });
 }
 
-test("bridgeTools 给出 8 个只读工具，schema 与名字对得上", async () => {
+test("bridgeTools 给出面板 Agent 的 12 个工具，schema 与名字对得上", async () => {
   const bridge = await fakeBridge();
   try {
     const tools = bridgeTools(bridge.runtimePath, "pi:7");
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      READ_ONLY_TOOLS,
+      AGENT_TOOLS,
     );
     for (const tool of tools) {
       assert.equal(tool.parameters.type, "object", `${tool.name} 的参数要是 object`);
@@ -179,17 +185,21 @@ test("令牌不符与运行时文件缺失都有明确的报错", async () => {
   }
 });
 
-test("白名单：8 个只读工具放行，别的拦下并说明", async () => {
-  for (const name of READ_ONLY_TOOLS) {
+test("白名单：面板 Agent 的 12 个工具放行（含联动 / 写），别的拦下并说明", async () => {
+  for (const name of AGENT_TOOLS) {
     assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
   }
-  const blocked = await blockUnknownTool({ toolCall: { name: "append_note" } });
+  const blocked = await blockUnknownTool({ toolCall: { name: "delete_everything" } });
   assert.equal(blocked.block, true);
-  assert.match(blocked.reason, /append_note 不在白名单/);
+  assert.match(blocked.reason, /delete_everything 不在白名单/);
   assert.equal(blocked.terminate, true);
+  // 联动 / 写工具确实在面板的白名单里（E2/E3/E5）。
+  for (const name of ["open_paper", "ask_user", "append_note", "import_papers"]) {
+    assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
+  }
 });
 
-test("mcpToolList 是 MCP 的形态（inputSchema）", () => {
+test("mcpToolList 是 MCP 的形态（inputSchema），只列 8 个只读工具", () => {
   const listed = mcpToolList();
   assert.equal(listed.length, 8);
   assert.deepEqual(
@@ -197,6 +207,14 @@ test("mcpToolList 是 MCP 的形态（inputSchema）", () => {
     READ_ONLY_TOOLS,
   );
   assert.equal(listed[0].inputSchema.type, "object");
+  // 联动 / 写工具不对外部 Agent 开放（设计 6.1）。
+  for (const name of ["open_paper", "ask_user", "append_note", "import_papers"]) {
+    assert.equal(
+      listed.some((tool) => tool.name === name),
+      false,
+      name,
+    );
+  }
 });
 
 /** 跑一个 mcp-serve 子进程：把消息逐行写进去，把应答行收集出来。 */

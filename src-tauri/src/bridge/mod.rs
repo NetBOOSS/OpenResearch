@@ -10,7 +10,10 @@
 //! 阶段（`PermissionRequest` 事件已经在前端契约里）。应用退出时运行时文件与 socket
 //! 文件一起删掉（[`Bridge::shutdown`]，`lib.rs` 的 `RunEvent::Exit` 调）。
 
+pub mod permissions;
 pub mod tools;
+
+pub use permissions::{PermissionAnswer, PermissionHub, PermissionRequest};
 
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -29,8 +32,12 @@ use crate::db::Db;
 const RUNTIME_FILE: &str = "bridge.runtime";
 /// socket 文件的名字。
 const SOCKET_FILE: &str = "bridge.sock";
-/// 单个工具调用的执行上限：超过就按超时应答（数据库被长事务占住之类的情形）。
+/// 单个只读工具调用的执行上限：超过就按超时应答（数据库被长事务占住之类的情形）。
 const TOOL_TIMEOUT: Duration = Duration::from_secs(15);
+/// 要读者确认的工具（ask_user / append_note / import_papers）的上限：等读者点头 +
+/// 干活（import 要下载 PDF）都在这里面，得给足；pi 那头的空闲看门狗在工具执行期间
+/// 暂停计时（见 agent/pi.rs），不会把这当成卡死。
+const INTERACTIVE_TOOL_TIMEOUT: Duration = Duration::from_secs(170);
 /// 一行请求的上限（1 MiB）：超了直接断开这条连接。
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 /// 参数摘要落审计时最多留多少字符。
@@ -95,7 +102,16 @@ impl Bridge {
     /// listener 必须在 tokio 运行时里绑（要挂到 reactor 上），而调用方都在同步线程上
     /// （主应用 setup、联调桥例子）。所以整个启动过程交给 tauri 的全局运行时，这里只等
     /// 「绑好了没有」的结果：返回 `Ok` 时运行时文件一定已经可读，调用方可以立刻引用。
-    pub fn start(data_dir: &Path, db: Arc<Db>, ui: Arc<UiContext>) -> Result<Self, String> {
+    ///
+    /// `library_root` 是写工具（import_papers 复用一期导入）要用的库根；`perms` 是
+    /// 用户确认通道（ask_user / append_note / import_papers 都经它等读者点头）。
+    pub fn start(
+        data_dir: &Path,
+        library_root: PathBuf,
+        db: Arc<Db>,
+        ui: Arc<UiContext>,
+        perms: Arc<PermissionHub>,
+    ) -> Result<Self, String> {
         let socket_path = data_dir.join(SOCKET_FILE);
         let runtime_path = data_dir.join(RUNTIME_FILE);
         // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
@@ -124,10 +140,12 @@ impl Bridge {
                     _ = task_cancel.cancelled() => break,
                     accepted = listener.accept() => {
                         let Ok((stream, _)) = accepted else { break };
-                        let (db, ui) = (Arc::clone(&db), Arc::clone(&ui));
-                        let (token, cancel) = (token.clone(), task_cancel.clone());
+                        let (db, ui, perms) = (Arc::clone(&db), Arc::clone(&ui), Arc::clone(&perms));
+                        let (token, cancel, library_root) =
+                            (token.clone(), task_cancel.clone(), library_root.clone());
                         tauri::async_runtime::spawn(async move {
-                            serve_connection(stream, db, ui, &token, &cancel).await;
+                            serve_connection(stream, db, library_root, ui, perms, &token, &cancel)
+                                .await;
                         });
                     }
                 }
@@ -168,7 +186,9 @@ impl Drop for Bridge {
 async fn serve_connection(
     stream: tokio::net::UnixStream,
     db: Arc<Db>,
+    library_root: PathBuf,
     ui: Arc<UiContext>,
+    perms: Arc<PermissionHub>,
     token: &str,
     cancel: &CancellationToken,
 ) {
@@ -187,7 +207,7 @@ async fn serve_connection(
             break;
         }
         let response = match serde_json::from_str::<Value>(&line) {
-            Ok(request) => handle_request(request, &db, &ui, token).await,
+            Ok(request) => handle_request(request, &db, &library_root, &ui, &perms, token).await,
             Err(_) => json!({ "id": Value::Null, "ok": false, "error": "无法解析的请求行" }),
         };
         let mut out = response.to_string();
@@ -199,7 +219,14 @@ async fn serve_connection(
 }
 
 /// 一条请求的完整处理：验令牌 → 执行工具（带上限）→ 审计。应答恒为一条 JSON。
-async fn handle_request(request: Value, db: &Arc<Db>, ui: &Arc<UiContext>, token: &str) -> Value {
+async fn handle_request(
+    request: Value,
+    db: &Arc<Db>,
+    library_root: &Path,
+    ui: &Arc<UiContext>,
+    perms: &Arc<PermissionHub>,
+    token: &str,
+) -> Value {
     let id = request.get("id").cloned().unwrap_or(Value::Null);
     let tool = request
         .get("tool")
@@ -230,8 +257,10 @@ async fn handle_request(request: Value, db: &Arc<Db>, ui: &Arc<UiContext>, token
         }
         return json!({ "id": id, "ok": false, "code": "unauthorized", "error": UNAUTHORIZED });
     }
-    if !tools::TOOL_NAMES.contains(&tool.as_str()) {
-        let message = format!("未知的工具：{tool}（只提供 8 个只读工具）");
+    if !tools::is_known_tool(&tool) {
+        let message = format!(
+            "未知的工具：{tool}（提供 8 个只读工具和 4 个联动 / 写工具；写与交互工具要经读者确认）"
+        );
         if let Ok(conn) = db.lock() {
             record_audit(
                 &conn,
@@ -249,17 +278,23 @@ async fn handle_request(request: Value, db: &Arc<Db>, ui: &Arc<UiContext>, token
         return json!({ "id": id, "ok": false, "error": message });
     }
 
-    // 数据库是同步锁：放到阻塞线程池里做，连接线程只等结果（带 15 秒上限）。
+    // 数据库是同步锁：放到阻塞线程池里做，连接线程只等结果（按工具带上限）。
     // 注意：审计写库要用手里这同一个连接（guard 还在手上时再 lock 是重入，会 panic）。
-    let (task_db, task_ui) = (Arc::clone(db), Arc::clone(ui));
+    let (task_db, task_ui, task_perms) = (Arc::clone(db), Arc::clone(ui), Arc::clone(perms));
     let (task_tool, task_args, task_caller) = (tool.clone(), args.clone(), caller.clone());
+    let task_root = library_root.to_path_buf();
     let started = Instant::now();
     let executing = tokio::task::spawn_blocking(move || {
         let Ok(conn) = task_db.lock() else {
             let message = "数据库正忙，请稍后重试。".to_string();
             return json!({ "ok": false, "error": message });
         };
-        match tools::dispatch(&conn, &task_ui, &task_tool, &task_args) {
+        let context = tools::ToolContext {
+            ui: &task_ui,
+            perms: &task_perms,
+            library_root: &task_root,
+        };
+        match tools::dispatch(&conn, &context, &task_tool, &task_args) {
             Ok(text) => {
                 let (capped, truncated) = tools::cap_result_chars(&text);
                 let chars = text.chars().count();
@@ -299,12 +334,15 @@ async fn handle_request(request: Value, db: &Arc<Db>, ui: &Arc<UiContext>, token
             }
         }
     });
-    let executed = tokio::time::timeout(TOOL_TIMEOUT, executing).await;
+    let limit = tools::tool_timeout(&tool);
+    let executed = tokio::time::timeout(limit, executing).await;
     let outcome = match executed {
         Ok(Ok(value)) => value,
         // 执行中的任务晚一点还是会把审计补上（带着真实的耗时），这里先按超时应答。
         Ok(Err(_)) => json!({ "ok": false, "error": "工具执行失败（内部任务没有完成）" }),
-        Err(_) => json!({ "ok": false, "error": "工具执行超过 15 秒，已放弃这一条" }),
+        Err(_) => {
+            json!({ "ok": false, "error": format!("工具执行超过 {} 秒，已放弃这一条", limit.as_secs()) })
+        }
     };
     let mut response = json!({ "id": id });
     if let Some(fields) = outcome.as_object() {
@@ -499,9 +537,17 @@ mod tests {
         .expect("note");
         let db = Arc::new(Db::new(conn));
         let ui = Arc::new(UiContext::new());
+        let perms = Arc::new(PermissionHub::new());
         ui.update(Some(1), 2, "选区文字");
 
-        let bridge = Bridge::start(dir.path(), Arc::clone(&db), Arc::clone(&ui)).expect("start");
+        let bridge = Bridge::start(
+            dir.path(),
+            dir.path().join("library"),
+            Arc::clone(&db),
+            Arc::clone(&ui),
+            Arc::clone(&perms),
+        )
+        .expect("start");
         let runtime: Value = serde_json::from_str(
             &std::fs::read_to_string(dir.path().join(RUNTIME_FILE)).expect("runtime file"),
         )
@@ -562,10 +608,11 @@ mod tests {
                 .contains("令牌不符")
         );
 
-        // 未知工具（写工具不在这批里）：拒绝（不执行）。
+        // 未知工具（编出来的名字）：拒绝（不执行）。写工具现在是真的了，
+        // 得拿一个谁都不认识的名字来试。
         let response = round_trip(
             &socket,
-            json!({ "id": 3, "token": token, "caller": "pi:1", "tool": "append_note", "args": {} }),
+            json!({ "id": 3, "token": token, "caller": "pi:1", "tool": "delete_everything", "args": {} }),
         )
         .await;
         assert_eq!(response["ok"], json!(false));
@@ -584,7 +631,7 @@ mod tests {
         assert_eq!(audit.len(), 3, "{audit:?}");
         assert_eq!(
             (audit[0].tool.as_str(), audit[0].ok),
-            ("append_note", false)
+            ("delete_everything", false)
         );
         assert_eq!(
             (audit[1].tool.as_str(), audit[1].ok),

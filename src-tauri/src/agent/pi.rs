@@ -133,6 +133,8 @@ enum Ending {
     Gone,
     /// 看门狗到点：进程还在，这一轮却不动了。值 = 中断前是否有过输出。
     Stalled(bool),
+    /// 一个工具执行到工具看门狗还没回来（二期 E：等读者确认 / 下载 PDF 的兜底）。
+    ToolStalled,
     /// 用户取消了，宽限期内 sidecar 没收口。
     Abandoned,
 }
@@ -162,10 +164,16 @@ struct Progress {
     seen_event: bool,
     /// 正在压缩（看门狗停表）。
     paused: bool,
+    /// 有一个工具正在执行（空闲 / 首包看门狗停表，工具看门狗接管；二期 E）。
+    in_tool: bool,
     cancelled: bool,
 }
 
 static TURN_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// 工具看门狗：一个工具从开始执行到回来最多等这么久（二期 E）。桥那一头要读者确认的
+/// 工具上限 170 秒，比它短；到点说明真的挂了（通道死锁、下载端不回话之类）。
+const TOOL_WATCHDOG: Duration = Duration::from_secs(190);
 
 /// 轮次 id：毫秒时间 + 进程内序号，sidecar 在 `turn_done` 里原样回带。
 fn new_turn_id() -> String {
@@ -234,6 +242,9 @@ async fn run(
     let mut first_event = Box::pin(sleep(watchdog.first_event));
     let mut idle = Box::pin(sleep(watchdog.idle));
     let mut compaction = Box::pin(sleep(watchdog.compaction));
+    // 工具看门狗（二期 E）：ask_user 等读者点头、import_papers 下载 PDF 期间，空闲看门狗
+    // 停表，由它兜底——比空闲看门狗长，够桥那一头的上限（170 秒）先收口。
+    let mut tool_watchdog = Box::pin(sleep(TOOL_WATCHDOG));
 
     let mut ending = Ending::Gone;
     'turn: loop {
@@ -245,6 +256,9 @@ async fn run(
                             // 有输出之后，空闲看门狗从最后一个事件重新起算。
                             if progress.seen_event && !progress.paused {
                                 rearm(&mut idle, watchdog.idle);
+                            }
+                            if progress.in_tool {
+                                rearm(&mut tool_watchdog, TOOL_WATCHDOG);
                             }
                         }
                         Control::Resumed => {
@@ -274,16 +288,20 @@ async fn run(
                     break 'turn;
                 }
             }
-            _ = &mut first_event, if !progress.seen_event && !progress.paused => {
+            _ = &mut first_event, if !progress.seen_event && !progress.paused && !progress.in_tool => {
                 ending = if progress.cancelled { Ending::Abandoned } else { Ending::Stalled(false) };
                 break 'turn;
             }
-            _ = &mut idle, if progress.seen_event && !progress.paused => {
+            _ = &mut idle, if progress.seen_event && !progress.paused && !progress.in_tool => {
                 ending = if progress.cancelled { Ending::Abandoned } else { Ending::Stalled(true) };
                 break 'turn;
             }
             _ = &mut compaction, if progress.paused => {
                 ending = if progress.cancelled { Ending::Abandoned } else { Ending::Stalled(progress.seen_event) };
+                break 'turn;
+            }
+            _ = &mut tool_watchdog, if progress.in_tool => {
+                ending = Ending::ToolStalled;
                 break 'turn;
             }
             _ = cancel.cancelled(), if !progress.cancelled => {
@@ -295,6 +313,7 @@ async fn run(
                 rearm(&mut first_event, watchdog.cancel_grace);
                 rearm(&mut idle, watchdog.cancel_grace);
                 rearm(&mut compaction, watchdog.cancel_grace);
+                rearm(&mut tool_watchdog, watchdog.cancel_grace);
             }
         }
     }
@@ -317,6 +336,16 @@ async fn run(
             Err(AgentError::new(
                 FailureKind::Timeout,
                 format!("pi {what}（进程还在，可能卡住了）"),
+            ))
+        }
+        Ending::ToolStalled => {
+            supervisor.restart().await;
+            Err(AgentError::new(
+                FailureKind::Timeout,
+                format!(
+                    "pi 一次工具调用 {} 秒没有回来（进程还在，可能卡住了）",
+                    TOOL_WATCHDOG.as_secs()
+                ),
             ))
         }
         Ending::Abandoned => {
@@ -409,6 +438,17 @@ fn on_message(
                     // 归一化给的报错文案先记下，turn_done 没带 error 时用它。
                     AgentEvent::Done { .. } => {}
                     AgentEvent::Failed { message, .. } => progress.failure = Some(message),
+                    // 工具执行期间空闲看门狗停表（二期 E）：ask_user 要等读者点头、
+                    // import_papers 要下载 PDF，都可能超过 120 秒，不是卡死。另有专门的
+                    // 工具看门狗兜底（TOOL_WATCHDOG），真挂了也能收口。
+                    AgentEvent::ToolCall { .. } => {
+                        progress.in_tool = true;
+                        on_event(item);
+                    }
+                    AgentEvent::ToolResult { .. } => {
+                        progress.in_tool = false;
+                        on_event(item);
+                    }
                     other => on_event(other),
                 }
             }
@@ -767,6 +807,35 @@ mod tests {
             content: "半句".into()
         }));
         assert!(terminal(&events).is_empty());
+        supervisor.shutdown().await;
+    }
+
+    /// 工具执行期间空闲看门狗停表（二期 E）：工具停 0.9 秒（比这里的空闲看门狗长），
+    /// 轮次要照常完成——ask_user 等读者点头、import 下载 PDF 都比 120 秒的空闲线慢。
+    #[tokio::test]
+    async fn a_slow_tool_does_not_trip_the_idle_watchdog() {
+        let (_dir, supervisor, backend) = setup(
+            Stub::SlowTool,
+            Watchdog {
+                first_event: Duration::from_millis(200),
+                idle: Duration::from_millis(200),
+                ..Watchdog::fast()
+            },
+        );
+        let (log, forward) = sink();
+        let outcome = backend
+            .run_turn(&turn(), "问", &CancellationToken::new(), &forward)
+            .await
+            .expect("工具慢不是卡死");
+        assert_eq!(outcome.stop, StopKind::Stop);
+        let events = take(&log);
+        assert!(events.contains(&AgentEvent::ToolCall {
+            id: "tc_slow".into(),
+            name: "ask_user".into(),
+            summary: "question=检索方向用哪个？".into(),
+            args: serde_json::json!({ "question": "检索方向用哪个？" }),
+        }));
+        assert_eq!(terminal(&events), ["done:Stop"]);
         supervisor.shutdown().await;
     }
 

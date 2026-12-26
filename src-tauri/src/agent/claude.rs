@@ -414,6 +414,7 @@ fn on_line(line: &str, progress: &mut Progress, on_event: &EventSink<'_>) -> Con
                             id,
                             name: plain,
                             summary: super::normalize::summarize_args(&block["input"]),
+                            args: block["input"].clone(),
                         });
                     }
                 }
@@ -2024,10 +2025,16 @@ mod tests {
         let events = log.lock().expect("events lock").clone();
         assert_eq!(events.len(), 2);
         match &events[0] {
-            AgentEvent::ToolCall { id, name, summary } => {
+            AgentEvent::ToolCall {
+                id,
+                name,
+                summary,
+                args,
+            } => {
                 assert_eq!(id, "tu_1", "调用带 claude 的 tool_use id");
                 assert_eq!(name, "search_library", "名字要去掉 mcp 前缀");
                 assert!(summary.contains("query=注意力"), "{summary}");
+                assert_eq!(args["limit"], serde_json::json!(5), "参数要原样带给前端");
             }
             other => panic!("第一条该是 ToolCall：{other:?}"),
         }

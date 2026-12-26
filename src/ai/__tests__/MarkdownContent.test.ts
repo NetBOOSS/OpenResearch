@@ -109,3 +109,22 @@ describe("MarkdownContent：链接", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 });
+
+describe("MarkdownContent：引用芯片（二期 E1）", () => {
+  it("ref:12#p5 渲染成芯片，点击发应用内跳转而不是打开浏览器", async () => {
+    const refs = await import("../refs");
+    refs.openRequest.value = null;
+    const wrapper = await mountContent("结论见 ref:12#p5。");
+    const chip = wrapper.find("a.ref-chip");
+    expect(chip.exists()).toBe(true);
+    expect(chip.attributes("data-ref-paper")).toBe("12");
+    expect(chip.attributes("data-ref-page")).toBe("5");
+
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    chip.element.dispatchEvent(event);
+    await flushPromises();
+    expect(event.defaultPrevented).toBe(true);
+    expect(mocks.openUrl).not.toHaveBeenCalled();
+    expect(refs.openRequest.value).toEqual({ paperId: 12, page: 5, nonce: 1 });
+  });
+});

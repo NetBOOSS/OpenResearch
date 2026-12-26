@@ -1,12 +1,14 @@
 /**
- * 八个只读工具的定义（二期 D4）：名字、参数 schema、中文描述，执行经工具桥到主应用。
+ * 工具的定义（二期 D4 八个只读 + E2/E3/E5 四个联动与写）：名字、参数 schema、中文描述。
+ * 只读工具经工具桥到主应用，也在 mcp-serve 里对外部 Agent 开放；联动 / 写工具只给
+ * 面板里的 Agent（pi）用，mcp-serve 不列出（设计 6.1），桥那头另有读者确认把关。
  *
  * 描述写给模型看：说清楚「什么时候调、返回什么」。参数名与主应用侧 `bridge/tools.rs`
  * 的读取保持一致（两边都同时认 snake_case 与 camelCase，模型写哪种都行）。
  */
 import { callBridge } from "./bridge-client.mjs";
 
-/** 白名单：beforeToolCall 只放行这 8 个（写工具、别的名字一律拦）。 */
+/** 白名单的一半：外部 Agent（mcp-serve）与「只读」语义都认这 8 个。 */
 export const READ_ONLY_TOOLS = [
   "search_library",
   "list_collections",
@@ -16,6 +18,15 @@ export const READ_ONLY_TOOLS = [
   "read_translation",
   "get_reading_status",
   "get_session_context",
+];
+
+/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写（E2/E3/E5）。 */
+export const AGENT_TOOLS = [
+  ...READ_ONLY_TOOLS,
+  "open_paper",
+  "ask_user",
+  "append_note",
+  "import_papers",
 ];
 
 const definitions = [
@@ -118,14 +129,97 @@ const definitions = [
       "回答「当前这篇」「我选中的这段」相关的问题前先看它。",
     parameters: { type: "object", properties: {} },
   },
+  {
+    name: "open_paper",
+    label: "跳到文献",
+    description:
+      "让阅读器打开某篇文献并翻到某一页——「带我去看这个结论的出处」用它在读者眼前" +
+      "定位；返回一句确认，跳转由界面执行。",
+    parameters: {
+      type: "object",
+      properties: {
+        paper_id: { type: "integer", description: "文献 id" },
+        page: { type: "integer", description: "翻到第几页（默认 1）" },
+      },
+      required: ["paper_id"],
+    },
+  },
+  {
+    name: "ask_user",
+    label: "问读者",
+    description:
+      "向读者提一个问题并等他回答（界面上会弹确认框，读者可以选备选、也可以输入" +
+      "一句话）。研究现状扫描里确认检索方向、二选一的取舍、缺关键信息时用它；" +
+      "读者没回答或取消也会如实告诉你，不要反复追问。",
+    parameters: {
+      type: "object",
+      properties: {
+        question: { type: "string", description: "要问的问题（一句话说清楚）" },
+        options: {
+          type: "array",
+          items: { type: "string" },
+          description: "备选回答（按钮，可以不给）",
+        },
+      },
+      required: ["question"],
+    },
+  },
+  {
+    name: "append_note",
+    label: "存为笔记",
+    description:
+      "把对话里的结论写成某篇文献某一页的笔记（读者确认后写入，和他的手写笔记在" +
+      "同一个列表里）。只追加不改；单条最多 2000 字，请只存要点。",
+    parameters: {
+      type: "object",
+      properties: {
+        paper_id: { type: "integer", description: "文献 id" },
+        page: { type: "integer", description: "记在第几页（默认 1）" },
+        content: { type: "string", description: "笔记内容（≤2000 字）" },
+      },
+      required: ["paper_id", "content"],
+    },
+  },
+  {
+    name: "import_papers",
+    label: "论文入库",
+    description:
+      "把检索到的论文清单导入文献库（读者确认后逐篇下载开放获取的 PDF，走与手动导入" +
+      "相同的查重；只新增不改既有记录）。一次最多 4 篇，多了分几次调。条目要带" +
+      "search_academic 结果里的 pdf_url 与元数据；没有 pdf_url 的条目会如实跳过。",
+    parameters: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          description: "要入库的论文清单",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              authors: { type: "string" },
+              year: { type: "integer" },
+              source: { type: "string", description: "arxiv / semanticscholar / openalex" },
+              pdf_url: { type: "string", description: "开放获取的 PDF 链接" },
+              link: { type: "string", description: "来源页链接（没有 PDF 时给读者看）" },
+            },
+            required: ["title"],
+          },
+        },
+        collection_id: { type: "integer", description: "导入到哪个目录（不给 = 未分组）" },
+      },
+      required: ["items"],
+    },
+  },
 ];
 
 /**
- * 造 8 个 AgentTool（pi-agent-core 的形态：name/label/description/parameters/execute）。
- * 执行经工具桥到主应用；桥的应答 ok=false 时抛错（Agent 循环把它变成错误的工具结果）。
+ * 造面板 Agent（pi）用的 AgentTool（pi-agent-core 的形态：
+ * name/label/description/parameters/execute）。执行经工具桥到主应用；桥的应答
+ * ok=false 时抛错（Agent 循环把它变成错误的工具结果）。
  *
  * @param runtimePath 工具桥运行时文件的路径
- * @param caller 审计里的调用方（如 `pi:<会话>` 或 `mcp`）
+ * @param caller 审计里的调用方（如 `pi:<会话>`）
  */
 export function bridgeTools(runtimePath, caller) {
   const make = (definition) => ({
@@ -144,26 +238,29 @@ export function bridgeTools(runtimePath, caller) {
   return definitions.map(make);
 }
 
-/** MCP 形态（mcp-serve 用）：{ name, description, inputSchema }。 */
+/** MCP 形态（mcp-serve 用）：{ name, description, inputSchema }。只列 8 个只读工具——
+ *  外部 Agent（与面板的 Claude）不给联动 / 写工具（设计 6.1）。 */
 export function mcpToolList() {
-  return definitions.map((definition) => ({
-    name: definition.name,
-    description: definition.description,
-    inputSchema: definition.parameters,
-  }));
+  return definitions
+    .filter((definition) => READ_ONLY_TOOLS.includes(definition.name))
+    .map((definition) => ({
+      name: definition.name,
+      description: definition.description,
+      inputSchema: definition.parameters,
+    }));
 }
 
 /**
- * beforeToolCall 白名单（pi 侧的兜底，设计 5.1）：8 个只读工具之外的名字一律拦。
- * 给 [`pi-agent.mjs`] 的 Agent 用；将来加写工具时走 PermissionRequest，不从这里放行。
+ * beforeToolCall 白名单（pi 侧的兜底，设计 5.1）：面板 Agent 的 12 个工具之外的名字
+ * 一律拦。给 [`pi-agent.mjs`] 的 Agent 用；写与交互工具另有读者确认把关（E2/E3/E5）。
  */
 export async function blockUnknownTool({ toolCall }) {
-  if (READ_ONLY_TOOLS.includes(toolCall.name)) {
+  if (AGENT_TOOLS.includes(toolCall.name)) {
     return undefined;
   }
   return {
     block: true,
-    reason: `工具 ${toolCall.name} 不在白名单里（这个会话只提供 8 个只读工具）`,
+    reason: `工具 ${toolCall.name} 不在白名单里（这个会话提供 8 个只读工具和 4 个联动 / 写工具）`,
     terminate: true,
   };
 }

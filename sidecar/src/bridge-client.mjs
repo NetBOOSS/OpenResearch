@@ -3,15 +3,26 @@
  *
  * 发现入口只有运行时文件（bridge.runtime，主应用启动时写、退出时删）：内容是
  * { socket, token }。每次调用单独起一条连接（本机 Unix socket 的连接开销很小，
- * 换来的是不用管断线重连的状态）；一行请求、一行应答，带 12 秒上限，免得桥那头
- * 卡住把整轮对话拖死。
+ * 换来的是不用管断线重连的状态）；一行请求、一行应答，带调用上限，免得桥那头
+ * 卡住把整轮对话拖死。只读工具 12 秒；要读者确认的工具（ask_user / import_papers）
+ * 按工具名单独放宽——它们在桥那头等读者点头、下载 PDF，本来就慢。
  */
 import { createConnection } from "node:net";
 import { readFileSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 
-/** 单次调用的上限；到点按失败交回（Agent 循环会把它变成错误的工具结果）。 */
+/** 单次调用的默认上限；到点按失败交回（Agent 循环会把它变成错误的工具结果）。 */
 export const CALL_TIMEOUT_MS = 12_000;
+
+/** 要读者确认的工具的上限：与桥那头（170 秒）留出余量。 */
+export const CONFIRMING_CALL_TIMEOUT_MS = 165_000;
+
+/** 按工具选调用上限：确认类工具放宽，其余 12 秒。 */
+export function timeoutFor(tool) {
+  return tool === "ask_user" || tool === "append_note" || tool === "import_papers"
+    ? CONFIRMING_CALL_TIMEOUT_MS
+    : CALL_TIMEOUT_MS;
+}
 
 /** 读运行时文件（每调用都重读：令牌随应用启动更新，缓存的会失效）。 */
 export function readRuntime(path) {
@@ -23,7 +34,7 @@ export function readRuntime(path) {
 }
 
 /** 调一个工具： resolves 应答对象（{ ok, text, … } 或 { ok: false, error }）。 */
-export function callBridge(runtimePath, caller, tool, args, timeoutMs = CALL_TIMEOUT_MS) {
+export function callBridge(runtimePath, caller, tool, args, timeoutMs = timeoutFor(tool)) {
   return new Promise((resolve, reject) => {
     let runtime;
     try {

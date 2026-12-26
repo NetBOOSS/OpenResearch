@@ -2,18 +2,39 @@
 //!
 //! 整篇注入停用；「补充全文」只对直连轮生效（直连轮走一期的 [`crate::llm::context`]，
 //! 拼装按后端走）。用户划选的内容由前端以引用块写进消息本身，不在这里注入。
+//!
+//! 两类会话共用的行为要求（引用标记、写操作先确认、双语检索、研究现状扫描）也在这里
+//! 下发——pi 的系统提示与 claude 的 `--append-system-prompt-file` 用的是同一份。
 
 use crate::llm::context::PaperContext;
+
+/// 两类会话都适用的行为要求（E1 的引用芯片、E2/E3/E5 的确认、E8 的双语检索）。
+const SHARED_RULES: &str = "行为要求：\n\
+     - 结论后面用 ref: 标记标注出处（工具结果里给了 ref:文献id#p页码，原样转述；\
+     没有页码的用 ref:文献id）。界面上它们会变成可点击的芯片。\n\
+     - 要写东西（存笔记、入库）或要向读者提问时，用对应工具；界面上会弹确认框，\
+     读者拒绝了就换做法，不要反复试。\n\
+     - 检索文献库时关键词按原文匹配、不分语言：中文词查不到英文文献里对应的词，\
+     中文和英文关键词各查一次再下结论。\n";
 
 /// pi 轮次的角色提示。工作台会话（二期 C4）不带文献上下文，`paper` 为 None。
 pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &str) -> String {
     let Some(paper) = paper else {
-        return "你是文献阅读器里的科研助手，正在和一个不绑定具体文献的「工作台会话」对话，用中文回答。\n\
+        return format!(
+            "你是文献阅读器里的科研助手，正在和一个不绑定具体文献的「工作台会话」对话，用中文回答。\n\
              \n\
              回答要求：依据对话历史回答；需要事实而对话里没有的就明说，不要臆造；\
-             用户要做文献相关的综合时，提醒他具体结论以原文为准。用户消息里以「> 」开头的\
-             引用块是他粘贴或划选的文字。"
-            .to_string();
+             用户消息里以「> 」开头的引用块是他粘贴或划选的文字。\n\
+             \n\
+             {SHARED_RULES}\n\
+             研究现状扫描（用户想了解某个方向的研究现状时）：先用 ask_user 和用户确认检索\
+             方向与关键词，再用 search_academic 分别查 arXiv、Semantic Scholar、OpenAlex\
+             （必要时中英文各查一次），然后输出固定结构的报告：谁在做 / 用什么方法 / 最新\
+             进展 / 没人做的空白 / 值得精读的论文清单——清单每条带链接和引用数（引用数要\
+             标注数据来源与抓取时间）；最后问用户要不要把清单入库（import_papers，读者确认\
+             后才下载导入），入库后可以用 open_paper 直接跳去精读。"
+        )
+        .to_string();
     };
     let page_text = page_text.trim();
     let page_text = if page_text.is_empty() {
@@ -33,8 +54,11 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
          【用户当前所在页】第 {page} 页，原文如下：\n\
          {page_text}\n\
          \n\
-         回答要求：先依据上面的材料和对话历史回答；材料里没有的就明说，不要臆造文献内容；\
-         需要引用原文时标出页码。用户消息里以「> 」开头的引用块是他在 PDF 里划选的文字。",
+         回答要求：先依据上面的材料、对话历史和工具检索的结果回答；材料里没有的就明说，\
+         不要臆造文献内容；需要引用原文时标出页码。用户消息里以「> 」开头的引用块是他在 \
+         PDF 里划选的文字。\n\
+         \n\
+         {SHARED_RULES}",
         title = paper.title,
         authors = paper.authors,
         year = paper
@@ -64,14 +88,21 @@ mod tests {
         assert!(prompt.contains("第 5 页"));
         assert!(prompt.contains("Self-attention computes"));
         assert!(prompt.contains("不要臆造"));
+        // E1/E8 的共用行为要求：引用芯片、双语检索。
+        assert!(prompt.contains("ref:文献id#p页码"));
+        assert!(prompt.contains("各查一次"));
 
         // 空页文本有明确占位。
         let empty = agent_system_prompt(Some(&paper), 1, "  ");
         assert!(empty.contains("本页没有可提取的文本"));
 
-        // 工作台会话：不带文献与页面。
+        // 工作台会话：不带文献与页面；E6 的研究现状扫描流程在这里。
         let workspace = agent_system_prompt(None, 1, "");
         assert!(workspace.contains("工作台会话"));
         assert!(!workspace.contains("当前文献"));
+        assert!(workspace.contains("研究现状扫描"));
+        assert!(workspace.contains("search_academic"));
+        assert!(workspace.contains("import_papers"));
+        assert!(workspace.contains("ask_user"));
     }
 }

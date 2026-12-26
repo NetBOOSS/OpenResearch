@@ -709,6 +709,9 @@ pub(crate) mod test_support {
         Compacting,
         /// 先调一次工具（tool_execution_start / end）再回答（二期 D5 的卡片与落库）。
         Tooling,
+        /// 工具开始后停 0.9 秒才回（比测试里的空闲看门狗长）：验证工具执行期间
+        /// 空闲看门狗停表（二期 E：ask_user / import 都可能慢）。
+        SlowTool,
         /// pi 报错：message_end(stopReason=error) → turn_done(stop=error)。
         Failing,
     }
@@ -782,6 +785,18 @@ pub(crate) mod test_support {
                 format!("{TAKE_ID}\n{BOOKKEEPING}"),
                 emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolCallId":"tc_1","toolName":"search_library","args":{"query":"注意力","limit":5}}}"#),
                 emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolCallId":"tc_1","toolName":"search_library","isError":false,"durationMs":40,"headline":"检索「注意力」命中 1 篇：","excerpt":"检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比"}}"#),
+                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
+                emit(DELTA),
+                emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
+                emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
+                done("stop"),
+            ]
+            .concat(),
+            Stub::SlowTool => [
+                format!("{TAKE_ID}\n{BOOKKEEPING}"),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolCallId":"tc_slow","toolName":"ask_user","args":{"question":"检索方向用哪个？"}}}"#),
+                "sleep 0.9\n".to_string(),
+                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolCallId":"tc_slow","toolName":"ask_user","isError":false,"durationMs":910,"headline":"读者的回答：用 Transformer","excerpt":"读者的回答：用 Transformer"}}"#),
                 emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
                 emit(DELTA),
                 emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),

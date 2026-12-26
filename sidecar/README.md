@@ -5,9 +5,10 @@
 与 `pi-ai`，压缩函数取自 `pi-coding-agent`），配置与历史每轮由主应用传入，会话与压缩状态
 都由主应用持有（应用是唯一权威，sidecar 无状态）。
 
-二期 D 起 sidecar 还承担两件事：**8 个只读工具**（`AgentTool` 定义在 `src/tools.mjs`，
-执行经本机 Unix socket 的工具桥进主应用，见下）与 **`--mcp-serve` 子命令**（以 MCP server
-身份在 stdio 上服务同一批工具；claude 经 `--mcp-config` 用它，三期里外部 Agent 也用它）。
+二期 D 起 sidecar 还承担两件事：**只读工具与联动 / 写工具**（`AgentTool` 定义在
+`src/tools.mjs`，执行经本机 Unix socket 的工具桥进主应用，见下）与 **`--mcp-serve`
+子命令**（以 MCP server 身份在 stdio 上服务**只读的那 8 个**；claude 经 `--mcp-config`
+用它，三期里外部 Agent 也用它）。
 
 ## 构建（B0 产物管线）
 
@@ -60,21 +61,24 @@ sidecar → 主应用（stdout，每行一条）：
 工具本体全在主应用（Rust）里；sidecar 只是消费方。发现入口是运行时文件
 `bridge.runtime`（主应用启动时写、0600，内容 `{socket, token}`，退出即删）：
 
-- **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 8 个
-  `AgentTool` 注册进 Agent 循环；执行时 `src/bridge-client.mjs` 每次调用起一条连接、
-  一行请求一行应答（12 秒上限），审计里的调用方是 `pi:<会话号>`。
-  `beforeToolCall` 白名单只放行这 8 个名字。
+- **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 12 个
+  `AgentTool`（8 个只读 + 二期 E 的 open_paper / ask_user / append_note /
+  import_papers）注册进 Agent 循环；执行时 `src/bridge-client.mjs` 每次调用起一条连接、
+  一行请求一行应答（只读 12 秒上限；要读者确认的工具 165 秒——它们在桥那头等读者
+  点头、下载 PDF），审计里的调用方是 `pi:<会话号>`。
+  `beforeToolCall` 白名单只放行这 12 个名字。
 - **claude / 外部 Agent 路线**：`--mcp-serve <bridge.runtime 路径>` 以 MCP server 身份
-  起来（stdio 上的 JSON-RPC：initialize / tools/list / tools/call / ping），工具调用同样
-  经桥进主应用，审计里的调用方是 `mcp`。主应用没开时每个工具都返回明确的错误
-  （「请确认文献阅读器开着」），不挂起、不自己拉起应用。
+  起来（stdio 上的 JSON-RPC：initialize / tools/list / tools/call / ping），只列出与执行
+  8 个只读工具（联动 / 写不对外部开放），工具调用同样经桥进主应用，审计里的调用方是
+  `mcp`。主应用没开时每个工具都返回明确的错误（「请确认文献阅读器开着」），不挂起、
+  不自己拉起应用。
 
 请求一行 JSON：`{id, token, caller, tool, args}`；应答一行：`{id, ok, text, truncated, chars}`。
 `chars` 是截断前的字符数；超过 20,000 时 `text` 被截到上限并带一句缩小范围的提示
 （`truncated: true`）。令牌不符回 `{ok: false, code: "unauthorized"}`；令牌不符与未知工具
 都记审计。
 
-桥侧的令牌校验、审计与 8 个工具的实现见 `src-tauri/src/bridge/`。
+桥侧的令牌校验、审计与工具的实现（含读者确认通道）见 `src-tauri/src/bridge/`。
 
 ## 压缩（B4，src/compaction.mjs）
 
