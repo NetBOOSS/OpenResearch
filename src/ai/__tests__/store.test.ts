@@ -1401,6 +1401,26 @@ describe("划选翻译浮层（T6.1）", () => {
     expect(store.selection.open).toBe(false);
   });
 });
+describe("历史消息的后端标注（二期 E8）", () => {
+  it("落库记录里的 backend / model 显示到消息上；老消息没有就不显示", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.listChatMessages.mockResolvedValue([
+      record(1, "user", "问"),
+      { ...record(2, "assistant", "答"), backend: "claude", model: "claude-x" },
+      { ...record(3, "assistant", "老回答") },
+    ]);
+    await store.openConversation(7);
+    await flushPromises();
+
+    const messages = store.chat.messages;
+    expect(messages[0].backend).toBeNull();
+    expect(messages[1].backend).toBe("claude");
+    expect(messages[1].model).toBe("claude-x");
+    expect(messages[2].backend).toBeNull();
+    expect(messages[2].model).toBe("");
+  });
+});
+
 describe("工具的跳转与确认（二期 E1/E2/E3/E5）", () => {
   it("open_paper 的工具调用一到，界面就发跳转请求", async () => {
     vi.useFakeTimers();

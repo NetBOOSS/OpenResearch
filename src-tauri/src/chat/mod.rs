@@ -42,6 +42,10 @@ pub struct ChatMessageRecord {
     /// 工具调用记录（二期 D 起写入）：JSON 数组文本，元素 {name, summary, ok, brief}。
     /// 只给界面渲染卡片用，不进模型上下文。
     pub tool_calls: String,
+    /// 这条回答用的后端（pi / claude / direct；二期 E8 起写入，老消息与提问是 None）。
+    pub backend: Option<String>,
+    /// 这条回答用的模型名（后端事件里读到的；老消息是 None）。
+    pub model: Option<String>,
     pub created_at: String,
 }
 
@@ -166,7 +170,7 @@ pub fn set_session_agent_session_id(
 pub fn list_messages(conn: &Connection, session_id: i64) -> Result<Vec<ChatMessageRecord>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, created_at
+            "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, backend, model, created_at
              FROM chat_messages
              WHERE session_id = ?1
              ORDER BY id",
@@ -187,7 +191,7 @@ pub fn append_message(
     content: &str,
     reasoning: &str,
 ) -> Result<ChatMessageRecord, String> {
-    append_message_with_tools(conn, session_id, role, content, reasoning, "")
+    append_message_with_turn(conn, session_id, role, content, reasoning, "", None, None)
 }
 
 /// 追加一条消息，带上这一轮的工具调用记录（`tool_calls` 是 JSON 数组文本，二期 D 起写入；
@@ -200,11 +204,28 @@ pub fn append_message_with_tools(
     reasoning: &str,
     tool_calls: &str,
 ) -> Result<ChatMessageRecord, String> {
+    append_message_with_turn(
+        conn, session_id, role, content, reasoning, tool_calls, None, None,
+    )
+}
+
+/// 追加一条消息，带上工具记录与这一轮的后端 / 模型名（二期 E8：历史消息要标出是谁答的）。
+#[allow(clippy::too_many_arguments)] // 参数就是一条消息的字段，再包一层结构反而绕
+pub fn append_message_with_turn(
+    conn: &Connection,
+    session_id: i64,
+    role: &str,
+    content: &str,
+    reasoning: &str,
+    tool_calls: &str,
+    backend: Option<&str>,
+    model: Option<&str>,
+) -> Result<ChatMessageRecord, String> {
     conn.execute(
-        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning, tool_calls)
-         SELECT s.paper_id, s.id, ?2, ?3, ?4, ?5
+        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning, tool_calls, backend, model)
+         SELECT s.paper_id, s.id, ?2, ?3, ?4, ?5, ?6, ?7
          FROM chat_sessions s WHERE s.id = ?1",
-        rusqlite::params![session_id, role, content, reasoning, tool_calls],
+        rusqlite::params![session_id, role, content, reasoning, tool_calls, backend, model],
     )
     .map_err(|e| format!("保存消息失败：{e}"))?;
     if conn.changes() == 0 {
@@ -216,7 +237,7 @@ pub fn append_message_with_tools(
     );
     // INSERT…SELECT 不更新 last_insert_rowid：按会话里最大的一条取回。
     conn.query_row(
-        "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, created_at
+        "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, backend, model, created_at
          FROM chat_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
         [session_id],
         row_to_record,
@@ -272,7 +293,9 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatMessageRecord>
         content: row.get(4)?,
         reasoning: row.get(5)?,
         tool_calls: row.get(6)?,
-        created_at: row.get(7)?,
+        backend: row.get(7)?,
+        model: row.get(8)?,
+        created_at: row.get(9)?,
     })
 }
 
@@ -415,5 +438,36 @@ mod tests {
             .expect("count");
         assert_eq!(orphans, 0);
         assert_eq!(list_messages(&conn, workspace.id).expect("list").len(), 1);
+    }
+
+    /// 二期 E8 打磨项：助手消息带后端与模型名（界面据此标注历史消息），提问与老消息是 None。
+    #[test]
+    fn assistant_messages_carry_backend_and_model() {
+        let (conn, _dir) = setup();
+        let session = create_session(&conn, "paper", Some(1), "s").expect("create");
+        append_message(&conn, session.id, "user", "问", "").expect("user");
+        append_message_with_turn(
+            &conn,
+            session.id,
+            "assistant",
+            "答",
+            "",
+            "[]",
+            Some("pi"),
+            Some("qwen-test"),
+        )
+        .expect("assistant");
+
+        let messages = list_messages(&conn, session.id).expect("list");
+        assert_eq!(messages.len(), 2);
+        assert_eq!(
+            (messages[0].backend.as_deref(), messages[0].model.as_deref()),
+            (None, None),
+            "提问不带后端"
+        );
+        assert_eq!(
+            (messages[1].backend.as_deref(), messages[1].model.as_deref()),
+            (Some("pi"), Some("qwen-test"))
+        );
     }
 }

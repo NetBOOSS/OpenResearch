@@ -9,6 +9,7 @@
  */
 
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { AgentBackend } from "./agent";
 
 /** 会话类型：paper = 文献会话（绑定一篇文献）；workspace = 工作台会话（不绑定文献）。 */
 export type SessionKind = "paper" | "workspace";
@@ -67,6 +68,10 @@ export interface ChatMessageRecord {
    * （brief 是结果首行，detail 是结果开头的一段）；没有是空串
    */
   toolCalls: string;
+  /** 这条回答用的后端（二期 E8 起写入）；提问与老消息是 null。 */
+  backend?: AgentBackend | null;
+  /** 这条回答用的模型名（二期 E8 起写入）；老消息是 null。 */
+  model?: string | null;
   createdAt: string;
 }
 

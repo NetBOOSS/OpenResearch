@@ -15,6 +15,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (8, include_str!("migrations/0008_agent_sessions.sql")),
     (9, include_str!("migrations/0009_p2c_provider_limits.sql")),
     (10, include_str!("migrations/0010_bridge_audit.sql")),
+    (11, include_str!("migrations/0011_message_backend.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。

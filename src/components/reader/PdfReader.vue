@@ -40,6 +40,7 @@ import {
   closeSelectionTranslation,
   prefillFromSelection,
   registerReader,
+  reportReaderPage,
   selection,
   translateSelection,
 } from "../../ai/store";
@@ -1213,6 +1214,31 @@ function onKeydown(event: KeyboardEvent) {
 watch(currentPageNumber, () => {
   pageNumberInput.value = "";
   scheduleProgressSave();
+  // 翻页即上报（二期 E8 打磨项）：get_session_context 里「读者在第几页」保持最新。
+  // 防抖与进度保存共用节奏，别每滚一屏都发一条 IPC。
+  scheduleContextReport();
+});
+
+// ---------- 界面状态上报（二期 D4/E8：翻页即上报，防抖 500ms） ----------
+let contextReportTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleContextReport() {
+  if (props.devSourceUrl) {
+    return;
+  }
+  if (contextReportTimer !== null) {
+    clearTimeout(contextReportTimer);
+  }
+  contextReportTimer = setTimeout(() => {
+    contextReportTimer = null;
+    reportReaderPage(props.paper.id, currentPageNumber.value);
+  }, 500);
+}
+
+onBeforeUnmount(() => {
+  if (contextReportTimer !== null) {
+    clearTimeout(contextReportTimer);
+  }
 });
 
 // ---------- 阅读进度（T4.4：防抖 2s 保存，卸载时冲刷） ----------

@@ -325,12 +325,19 @@ export async function answerPermissionRequest(granted: boolean, text: string): P
 }
 
 function toMessage(record: ChatMessageRecord): ChatMessage {
+  const knownBackends: AgentBackend[] = ["pi", "claude", "direct"];
   return {
     ...freshMessage(record.role, record.content),
     // 历史里的回答都是入库的完整消息，不是正在生成的那一条。
     streaming: false,
     id: record.id,
     reasoning: record.reasoning,
+    // 二期 E8 起，回答带后端与模型名（界面据此标注历史消息）；老消息是 null。
+    backend:
+      knownBackends.includes(record.backend as AgentBackend) === true
+        ? (record.backend as AgentBackend)
+        : null,
+    model: typeof record.model === "string" ? record.model : "",
     // 工具卡片记录（二期 D 起落库；老消息是空串）。
     toolCalls: parseToolCalls(record.toolCalls),
   };
@@ -391,6 +398,14 @@ function reportUiContext(input: {
   } catch {
     // 不在 Tauri 环境里（测试 / 桥缺命令）：忽略。
   }
+}
+
+/**
+ * 翻页即上报（二期 E8 打磨项）：阅读器翻页时调，get_session_context 里「读者在第几页」
+ * 一直是最新的。翻页会清掉划选（选区是页内锚定的）。
+ */
+export function reportReaderPage(paperId: number, page: number): void {
+  reportUiContext({ paperId, page, selection: "" });
 }
 
 /** 当前上下文新建的会话是哪一种：开着文献是它的文献会话，没开文献是工作台会话。 */

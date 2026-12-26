@@ -520,13 +520,16 @@ impl AgentService {
                 input.user_content.trim(),
                 "",
             );
-            let _ = crate::chat::append_message_with_tools(
+            let _ = crate::chat::append_message_with_turn(
                 &conn,
                 input.session_id,
                 "assistant",
                 &outcome.content,
                 &outcome.reasoning,
                 tool_calls_json,
+                // 二期 E8：历史消息标出是哪个后端、哪个模型答的。
+                Some(outcome.backend.as_str()),
+                Some(outcome.model.as_str()),
             );
             if outcome.backend == "pi" {
                 store::save_baseline(
