@@ -1,5 +1,5 @@
 //! 统一后端接口（设计 4.1）：前端只认一种事件流 [`AgentEvent`]，
-//! pi / 直连（以及阶段 C 的 claude）都归一化到它，后端之间靠 [`AgentBackend`] 互换。
+//! pi（科研助手）与备用通道（直连代码路径）都归一化到它，后端之间靠 [`AgentBackend`] 互换。
 
 use std::future::Future;
 use std::pin::Pin;
@@ -17,13 +17,12 @@ pub type EventSink<'a> = dyn Fn(AgentEvent) + Send + Sync + 'a;
 pub type TurnFuture<'a> =
     Pin<Box<dyn Future<Output = Result<TurnOutcome, AgentError>> + Send + 'a>>;
 
-/// 后端种类。
+/// 后端种类。历史消息里还可能读到 `claude`（二期 C5 的外接后端，三期 R2/T1 退役），
+/// 那只是落库的旧值，不再有对应的运行时。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AgentKind {
     Pi,
-    /// 可选外接的 Claude CLI（二期 C5）。
-    Claude,
     Direct,
 }
 
@@ -31,7 +30,6 @@ impl AgentKind {
     pub fn label(&self) -> &'static str {
         match self {
             AgentKind::Pi => "pi",
-            AgentKind::Claude => "claude",
             AgentKind::Direct => "direct",
         }
     }
@@ -295,34 +293,28 @@ pub struct BackendTurn {
     /// 会话（chat_sessions.id）。
     pub session_id: i64,
     pub session_ref: String,
-    /// 会话在 claude 那边的号（chat_sessions.agent_session_id）；没用过是 None。
-    pub agent_session_id: Option<String>,
     /// Agent 后端的最小注入：文献元数据 + 当前页原文。
     pub agent_system_prompt: String,
-    /// 直连轮的一期注入：当前页全文。
+    /// 备用通道轮的一期注入：当前页全文。
     pub direct_system_prompt: String,
-    /// 全量历史（pi 带全量、自己做压缩；直连只取最近 12 条；claude 只在新起会话的那一轮
-    /// 带上最近 12 条，其余靠它自己的会话记忆）。
+    /// 全量历史（pi 带全量、自己做压缩；备用通道只取最近 12 条）。
     pub history: Vec<HistoryWire>,
     /// 应用持久化的压缩状态（pi 用）。
     pub compaction: CompactionWire,
     /// 模型端点（pi 用）。
     pub provider: ProviderWire,
-    /// 模型端点（直连用）。
+    /// 模型端点（备用通道用）。
     pub endpoint: Endpoint,
-    /// 设置页手填的 Claude CLI 路径、登录 shell 探测的缓存（claude 用，见 [`crate::agent::claude`]）。
-    pub claude_cli_path: Option<String>,
-    pub claude_shell_cache: Option<String>,
-    /// 模型配置里填的「最大输出」（token 数）：直连轮的 max_tokens。没填是 None——
+    /// 模型配置里填的「最大输出」（token 数）：备用通道轮的 max_tokens。没填是 None——
     /// 请求里不带，用服务端默认值（二期 C6 之前的现状）。
     pub max_output_tokens: Option<u32>,
-    /// 工具桥运行时文件的路径（二期 D）：pi 的 turn 消息带着它，claude 的 `--mcp-config`
-    /// 引用它。没起桥是 None（那一轮没有工具）。
+    /// 工具桥运行时文件的路径（二期 D）：pi 的 turn 消息带着它。没起桥是 None
+    /// （那一轮没有工具）。
     pub bridge_runtime: Option<String>,
-    /// 降级直连轮的读超时（D 的顺手项）：Agent 已经等过一次失败（pi 首包看门狗 60 秒），
+    /// 备用通道轮的读超时（D 的顺手项）：Agent 已经等过一次失败（pi 首包看门狗 60 秒），
     /// 直连兜底再按默认 120 秒等下去，黑洞端点的整轮要 180 秒；降级路径上收紧到 30 秒
     /// （只收紧「等下一块」的间隔，正常流式回答不受总时长限制）。
-    /// None = 正常直连轮，用默认读超时。
+    /// None = 非备用通道轮，用默认读超时。
     pub direct_read_timeout: Option<std::time::Duration>,
 }
 
@@ -340,13 +332,10 @@ pub struct TurnOutcome {
     pub usage: Option<TurnUsage>,
     /// 失败（出错 / 中途断流）时的原因。
     pub error: Option<String>,
-    /// pi 轮结束时的服务商口径上下文 token（下一轮 baseline；直连为 None）。
+    /// pi 轮结束时的服务商口径上下文 token（下一轮 baseline；备用通道轮为 None）。
     pub baseline_tokens: Option<u64>,
     /// baseline 对应的消息条数。
     pub baseline_message_count: Option<u64>,
-    /// claude 轮读到的会话号（下次 `--resume` 用）；别的后端是 None。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent_session_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

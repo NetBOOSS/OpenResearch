@@ -5,8 +5,9 @@
  * PdfReader 和 AiPanel 是布局上的兄弟组件，互相拿不到引用，经由这里通信：
  * 阅读器挂载时登记取文本的能力；划选动作从这里预填输入框或打开翻译浮层。
  *
- * 对话从二期 B 起走 Agent 后端（`src/api/agent.ts`）：默认是内置的科研助手（pi），它没能回答的
- * 那一轮由后端自动改走直连模型；读者也可以直接选直连。两种的回答是同一种事件流。
+ * 对话走 Agent 后端（`src/api/agent.ts`）。三期 R2 起只有科研助手（pi）一条路：它没能
+ * 回答的那一轮由后端自动改走备用通道（界面上没有「直连」这个选项，落库后端为 direct
+ * 的消息一律标「备用通道」）。旧会话记录里存过的 claude / direct 不影响发送（一律默认路线）。
  *
  * 会话（二期 C）：对话由会话表驱动。面板绑定一个上下文——打开的文献（null = 工作台）；
  * 会话列表随上下文筛过：开着文献时是「这篇文献的会话 + 工作台会话」，没开文献时只有工作台会话。
@@ -25,7 +26,6 @@ import {
   listChatMessages,
   listChatSessions,
   renameChatSession,
-  setChatSessionBackend,
   streamTranslation,
 } from "../api/chat";
 import {
@@ -33,11 +33,9 @@ import {
   type AgentBackendState,
   type AgentEvent,
   type AgentStatusName,
-  type ClaudeCliStatus,
   agentBackendStatus,
   agentCancel,
   agentSend,
-  type AgentChoice,
   type TurnOutcome,
   updateUiContext,
 } from "../api/agent";
@@ -60,8 +58,8 @@ export interface ToolCallRecord {
 }
 
 /**
- * 结果配回调用（和后端 ToolLedger 同一条规则）：两边都有 id 就按 id——claude 一条消息里
- * 可以并行调两次同名工具，按名字配会串；没有 id 配最早一个还没结果的同名调用。
+ * 结果配回调用（和后端 ToolLedger 同一条规则）：两边都有 id 就按 id（并行的同名调用
+ * 按名字配会串，旧 Claude 消息里出现过）；没有 id 配最早一个还没结果的同名调用。
  */
 function attachToolResult(
   calls: ToolCallRecord[],
@@ -90,8 +88,6 @@ export interface ChatMessage {
   streaming: boolean;
   /** 这一轮的回答用的是哪个后端。历史消息里没有记录，为 null。 */
   backend: AgentBackend | null;
-  /** 科研助手没能回答、这一轮改走了直连。 */
-  degraded: boolean;
   /** 模型名：从后端事件里读（不写死）。历史消息里没有记录，为空串。 */
   model: string;
   /**
@@ -133,9 +129,6 @@ export interface ChatState {
   draft: string;
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
-  /** 回答用哪个后端：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。
-   *  随会话保存：切到哪个会话就是那个会话上次选的。 */
-  backend: AgentChoice;
   /** 进行中这一轮的阶段性状态（启动中 / 压缩中 / 正在停止）；等首字和出字时是 null。 */
   turnStatus: AgentStatusName | null;
   /** 这一轮为什么降级（界面提示，空串 = 没降级）。下一次发送时清掉。 */
@@ -144,8 +137,6 @@ export interface ChatState {
   backendState: AgentBackendState | null;
   /** 科研助手日志文件的位置（排障入口）；没读到是空串。 */
   sidecarLogPath: string;
-  /** 可选外接的 Claude CLI 的状态（二期 C5）；还没读到是 null。 */
-  claude: ClaudeCliStatus | null;
   /** 等读者确认的工具请求（二期 E2/E3/E5）；null = 没有要确认的。 */
   permission: PermissionRequest | null;
 }
@@ -180,12 +171,10 @@ export const chat: ChatState = reactive({
   error: "",
   draft: "",
   focusRequest: 0,
-  backend: "auto",
   turnStatus: null,
   degradedNotice: "",
   backendState: null,
   sidecarLogPath: "",
-  claude: null,
   permission: null,
 });
 
@@ -367,7 +356,6 @@ function freshMessage(role: "user" | "assistant", content = ""): ChatMessage {
     reasoning: "",
     streaming: role === "assistant",
     backend: null,
-    degraded: false,
     model: "",
     cut: null,
     cutReason: "",
@@ -441,7 +429,6 @@ export async function openConversation(paperId: number | null): Promise<void> {
   chat.messages = [];
   chat.error = "";
   chat.draft = "";
-  chat.backend = "auto";
   chat.degradedNotice = "";
   chat.loadingHistory = true;
   syncTurnState();
@@ -455,11 +442,11 @@ export function bindContext(paperId: number | null): void {
   }
 }
 
-/** 打开某个会话：回答方式、历史都换成它的。 */
+/** 打开某个会话：历史都换成它的（旧会话记录里存的 claude / direct 不影响发送，
+ *  一律默认路线：pi，失败走备用通道）。 */
 async function showSession(target: ChatSession): Promise<void> {
   const token = ++conversationToken;
   chat.session = target;
-  chat.backend = target.backend;
   chat.messages = [];
   // 切走之后才失败的那一轮：问题放回输入框、原因重新显示。
   const leftover = undelivered.get(target.id);
@@ -506,7 +493,6 @@ export async function createSession(): Promise<void> {
     const session = await createChatSession({
       kind: sessionKind(chat.paperId),
       paperId: chat.paperId,
-      backend: chat.backend,
     });
     if (token !== conversationToken) {
       return;
@@ -583,7 +569,6 @@ export async function deleteSession(sessionId: number): Promise<void> {
     chat.messages = [];
     chat.draft = "";
     chat.error = "";
-    chat.backend = "auto";
     chat.loadingHistory = false;
     syncTurnState();
     return;
@@ -657,7 +642,6 @@ export async function send(): Promise<void> {
   // 这是会话里的第一句话吗（还是默认名的新会话拿它当标题）。
   const firstMessage = chat.messages.length === 0;
   let sessionTitle = current?.title ?? DEFAULT_TITLE;
-  const backend = chat.backend;
   chat.error = "";
   chat.draft = "";
   chat.degradedNotice = "";
@@ -711,7 +695,7 @@ export async function send(): Promise<void> {
         scheduleFlush();
         break;
       case "started":
-        // 降级轮会再发一次（后端换成了直连）：以最后出现的后端为准。
+        // 备用通道那一轮会再发一次（后端换成了 direct）：以最后出现的后端为准。
         assistant.backend = event.backend;
         assistant.model = event.model;
         break;
@@ -749,8 +733,7 @@ export async function send(): Promise<void> {
         break;
       case "status":
         if (event.status === "degraded") {
-          assistant.degraded = true;
-          turn.notice = event.reason ?? "科研助手没能回答，这一轮改用直连模型。";
+          turn.notice = event.reason ?? "科研助手没能回答，这一轮改走备用通道。";
           turn.status = null;
         } else {
           turn.status = turnStatusOf(event.status);
@@ -771,7 +754,7 @@ export async function send(): Promise<void> {
     schedulePermissionPoll();
     if (sessionId === null) {
       // 还没有会话：第一条消息发出去时才建。
-      const created = await createChatSession({ kind: sessionKind(paperId), paperId, backend });
+      const created = await createChatSession({ kind: sessionKind(paperId), paperId });
       sessionId = created.id;
       turn.sessionId = sessionId;
       sessionTitle = created.title;
@@ -785,7 +768,7 @@ export async function send(): Promise<void> {
     if (firstMessage && sessionTitle === DEFAULT_TITLE) {
       void tryRename(sessionId, titleFrom(text));
     }
-    const outcome = await agentSend({ sessionId, userContent: text, backend, ...context }, onEvent);
+    const outcome = await agentSend({ sessionId, userContent: text, ...context }, onEvent);
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
     }
@@ -807,7 +790,6 @@ function finishTurn(turn: ActiveTurn, outcome: TurnOutcome): void {
   assistant.reasoning = outcome.reasoning || assistant.reasoning;
   assistant.model = outcome.model || assistant.model;
   assistant.backend = outcome.backend;
-  assistant.degraded = outcome.degraded;
   assistant.streaming = false;
   if (outcome.stop === "aborted") {
     assistant.cut = "stopped";
@@ -837,31 +819,6 @@ export async function stop(): Promise<void> {
   }
 }
 
-/**
- * 选回答用的后端，随会话保存（切回这个会话时恢复）；还没有会话时先记着，
- * 建会话的时候一并写进去。
- */
-export async function setBackend(choice: AgentChoice): Promise<void> {
-  const token = conversationToken;
-  chat.backend = choice;
-  const session = chat.session;
-  if (session === null) {
-    return;
-  }
-  session.backend = choice;
-  const listed = chat.sessions.find((item) => item.id === session.id);
-  if (listed !== undefined) {
-    listed.backend = choice;
-  }
-  try {
-    await setChatSessionBackend(session.id, choice);
-  } catch (error) {
-    if (token === conversationToken) {
-      chat.error = `保存回答方式失败：${describeLlmError(error)}`;
-    }
-  }
-}
-
 const STATUS_POLL_MS = 500;
 /** 启动 / 重启都是几秒内的事；读这么多次还没稳定就不再追，等下一轮再读。 */
 const STATUS_POLL_LIMIT = 40;
@@ -878,11 +835,8 @@ export async function refreshBackendStatus(): Promise<void> {
     const status = await agentBackendStatus();
     state = status.state;
     chat.sidecarLogPath = status.logPath;
-    // 可选外接的 Claude CLI（二期 C5）：老的状态对象里没有就当没读到。
-    chat.claude = status.claude ?? null;
   } catch {
     chat.sidecarLogPath = "";
-    chat.claude = null;
   }
   chat.backendState = state;
   const transitional = state === "starting" || state === "restarting";

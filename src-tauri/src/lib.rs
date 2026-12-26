@@ -63,12 +63,11 @@ pub fn run() {
 
             let logs = app_data.join("logs");
             let _ = std::fs::create_dir_all(&logs);
-            let agent = agent::AgentService::with_workspace(
-                sidecar::Supervisor::new(sidecar_binary_path(), logs.join("sidecar.log")),
-                // 可选外接的 Claude CLI 用的空的固定工作目录（二期 C5）。
-                app_data.join("agent-workspace"),
-            );
-            // 工具桥（二期 D3）：sidecar / claude 的 mcp-serve 都经它调主应用的只读工具。
+            let agent = agent::AgentService::new(sidecar::Supervisor::new(
+                sidecar_binary_path(),
+                logs.join("sidecar.log"),
+            ));
+            // 工具桥（二期 D3）：sidecar 经它调主应用的工具（R2/T1 起它是唯一的消费方）。
             // 起失败不致命（Agent 退化为没有工具），但要在状态里看得到。
             let shared_db = std::sync::Arc::new(Db::new(conn));
             let ui = std::sync::Arc::new(bridge::UiContext::new());
@@ -84,7 +83,7 @@ pub fn run() {
             .inspect_err(|error| eprintln!("工具桥起不来（Agent 退化为没有工具）：{error}"))
             .ok();
             if let Some(bridge) = &tool_bridge {
-                // turn 消息与 claude 的 --mcp-config 都要引用运行时文件。
+                // turn 消息要引用运行时文件（通道地址 + 一次性令牌）。
                 agent.set_bridge_runtime(Some(bridge.runtime_path().to_path_buf()));
             }
 
@@ -98,11 +97,11 @@ pub fn run() {
             });
 
             // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
-            // （状态栏显示，轮次自动降级直连）。顺带把 Claude CLI 探测一遍。
+            //（状态栏显示，轮次自动走备用通道）。
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<AppState>();
-                state.agent.warm_up(&state.db).await;
+                state.agent.warm_up().await;
             });
             Ok(())
         })
@@ -129,13 +128,11 @@ pub fn run() {
             commands::create_chat_session,
             commands::rename_chat_session,
             commands::delete_chat_session,
-            commands::set_chat_session_backend,
             commands::list_chat_messages,
             commands::clear_chat,
             commands::agent_send,
             commands::agent_cancel,
             commands::agent_backend_status,
-            commands::claude_cli_redetect,
             commands::translate_selection,
             commands::warm_model,
             commands::translate_paper,
@@ -156,8 +153,7 @@ pub fn run() {
             commands::fts_search,
             commands::update_ui_context,
             commands::pending_permissions,
-            commands::answer_permission,
-            commands::external_agent_info
+            commands::answer_permission
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

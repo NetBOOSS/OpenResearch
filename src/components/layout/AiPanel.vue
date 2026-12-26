@@ -2,9 +2,10 @@
 // AI 助手面板的内容（三期 R1/T2 起收进右侧工具箱 ToolDock 的「AI 助手」标签：
 // 顶栏（标签条、清空、设置齿轮、收起）归 ToolDock 管，这里只留会话列表、模型状态与
 // 对话面板；「去配置」向上发 open-settings，由 ToolDock 打开设置）。
-// M4 起提供模型服务设置入口并显示当前使用中的模型；
-// M5 起里面是对话面板；二期 B7 起可以选「科研助手（内置）/ Claude / 直连模型」，并显示科研助手的状态；
-// 二期 C1 起是会话列表（新建 / 重命名 / 删除，随打开的文献筛过），没有打开文献时是工作台会话。
+// M4 起提供模型服务设置入口并显示当前使用中的模型；M5 起里面是对话面板。
+// 三期 R2/T1 起只有科研助手（pi sidecar）一条路：回答方式切换删掉，这里只显示它的
+// 状态（就绪 / 启动中 / 重启中 / 已降级 / 未检测到）与当前模型；它没能回答的那一轮
+// 由后端自动改走备用通道（界面上没有「直连」这个概念）。
 import { computed, onMounted, ref, watch } from "vue";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
@@ -18,7 +19,6 @@ import {
   refreshBackendStatus,
   renameSession,
   selectSession,
-  setBackend,
 } from "../../ai/store";
 import ChatPanel from "../ai/ChatPanel.vue";
 import PermissionDialog from "../ai/PermissionDialog.vue";
@@ -56,19 +56,13 @@ async function loadActive() {
   }
 }
 
-// ---------- 回答方式与科研助手状态（二期 B7；C5 加可选外接的 Claude CLI） ----------
+// ---------- 科研助手的状态（二期 B7；R2/T1 起唯一的回答方式） ----------
 
-/** 没检测到 Claude CLI：选项灰掉（选不了的轮次会直接降级直连，不如别让人点）。 */
-const claudeMissing = computed(() => chat.claude?.state === "missing");
-
-/** 状态芯片显示的是哪一种状态：进行中这一轮的阶段性状态（启动 / 压缩 / 停止）优先；
- *  选了 Claude 时其次显示 Claude CLI 的状态，否则是 sidecar 自己的状态。 */
+/** 状态芯片显示的是哪一种状态：进行中这一轮的阶段性状态（启动 / 压缩 / 停止）优先，
+ *  其次是 sidecar 自己的状态。 */
 const backendStateKind = computed(() => {
   if (chat.turnStatus !== null) {
     return chat.turnStatus;
-  }
-  if (chat.backend === "claude") {
-    return chat.claude?.state ?? null;
   }
   return chat.backendState;
 });
@@ -268,50 +262,10 @@ watch(
       </section>
 
       <div class="model-status" data-testid="active-provider">
-        <!-- 回答方式（设计 7.6）与科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到；
-             这一轮压缩中、停止中时芯片先显示它。 -->
+        <!-- 科研助手（R2/T1 起唯一的回答方式）的状态：就绪 / 启动中 / 重启中 / 已降级 /
+             未检测到；这一轮压缩中、停止中时芯片先显示它。 -->
         <div class="backend-row">
-          <div class="backend-switch" role="group" aria-label="回答方式">
-            <button
-              type="button"
-              class="backend-option"
-              :class="{ active: chat.backend === 'auto' }"
-              :aria-pressed="chat.backend === 'auto'"
-              data-testid="agent-backend-pi"
-              title="内置的科研助手：带着完整的对话历史回答；它没能回答的那一轮自动改走直连模型"
-              @click="setBackend('auto')"
-            >
-              科研助手
-            </button>
-            <!-- 可选外接的 Claude CLI（二期 C5）：没检测到时灰掉，去设置里填路径。 -->
-            <button
-              type="button"
-              class="backend-option"
-              :class="{ active: chat.backend === 'claude' }"
-              :aria-pressed="chat.backend === 'claude'"
-              data-testid="agent-backend-claude"
-              :disabled="claudeMissing"
-              :title="
-                claudeMissing
-                  ? '未检测到 Claude CLI：在模型服务设置里填写路径，或点「重新探测」'
-                  : '外接的 Claude Code 命令行：由它自己续接这个会话的历史；它没能回答的那一轮自动改走直连模型'
-              "
-              @click="setBackend('claude')"
-            >
-              Claude
-            </button>
-            <button
-              type="button"
-              class="backend-option"
-              :class="{ active: chat.backend === 'direct' }"
-              :aria-pressed="chat.backend === 'direct'"
-              data-testid="agent-backend-direct"
-              title="直接调用模型服务（一期的做法）：只带最近 12 条历史"
-              @click="setBackend('direct')"
-            >
-              直连模型
-            </button>
-          </div>
+          <span class="backend-label" data-testid="agent-backend-label">科研助手</span>
           <span
             v-if="showBackendState"
             class="backend-state"
@@ -545,7 +499,7 @@ watch(
   line-height: 1.5;
 }
 
-/* 回答方式的切换与科研助手状态（二期 B7） */
+/* 科研助手的标签与状态（二期 B7 的芯片保留，R2/T1 起不再有切换） */
 .backend-row {
   display: flex;
   align-items: center;
@@ -553,37 +507,14 @@ watch(
   margin-bottom: 4px;
 }
 
-.backend-switch {
-  display: inline-flex;
+.backend-label {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  overflow: hidden;
-}
-
-.backend-option {
-  border: none;
-  background: transparent;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-
-.backend-option + .backend-option {
-  border-left: 1px solid var(--color-border);
-}
-
-.backend-option.active {
   background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
   color: var(--color-text);
-  font-weight: 600;
-}
-
-/* 没检测到 Claude CLI 时它的选项灰掉（说明在悬停提示里） */
-.backend-option:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .backend-state {

@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   createChatSession: vi.fn(),
   renameChatSession: vi.fn(),
   deleteChatSession: vi.fn(),
-  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -59,14 +58,6 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
-  claude: {
-    state: "stopped",
-    path: "/tools/claude",
-    source: "fixed",
-    version: "2.1.351 (Claude Code)",
-    pid: null,
-    detail: null,
-  },
 });
 
 function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProvider {
@@ -161,9 +152,7 @@ beforeEach(async () => {
   mocks.deleteNote.mockResolvedValue(undefined);
   mocks.renameChatSession.mockResolvedValue(undefined);
   mocks.deleteChatSession.mockResolvedValue(undefined);
-  mocks.setChatSessionBackend.mockResolvedValue(undefined);
-  // 会话与工具箱状态是模块级单例：每个用例从「没有文献、默认科研助手、展开 + AI 标签」开始。
-  chat.backend = "auto";
+  // 会话与工具箱状态是模块级单例：每个用例从「没有文献、展开 + AI 标签」开始。
   chat.sending = false;
   chat.turnStatus = null;
   chat.degradedNotice = "";

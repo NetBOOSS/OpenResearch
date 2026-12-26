@@ -1,5 +1,5 @@
 /**
- * 工具桥的客户端（二期 D3/D4）：sidecar 里的 AgentTool 与 mcp-serve 都经它调主应用。
+ * 工具桥的客户端（二期 D3/D4）：sidecar 里的 AgentTool 经它调主应用（R2/T1 起桥只服务 pi）。
  *
  * 发现入口只有运行时文件（bridge.runtime，主应用启动时写、退出时删）：内容是
  * { socket, token }。每次调用单独起一条连接（本机 Unix socket 的连接开销很小，

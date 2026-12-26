@@ -49,18 +49,17 @@ describe("chat API：会话", () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_sessions", { paperId: null });
   });
 
-  it("新建会话：类型、文献、回答方式按 Rust 端参数名传过去", async () => {
+  it("新建会话：类型、文献按 Rust 端参数名传过去（R2/T1 起不再带 backend）", async () => {
     const api = await import("../chat");
 
-    await api.createChatSession({ kind: "workspace", paperId: null, backend: "direct" });
+    await api.createChatSession({ kind: "workspace", paperId: null });
     expect(mocks.invoke).toHaveBeenLastCalledWith("create_chat_session", {
       kind: "workspace",
       paperId: null,
-      backend: "direct",
     });
   });
 
-  it("重命名、删除、改回答方式、读历史、清空都按会话 id 调命令", async () => {
+  it("重命名、删除、读历史、清空都按会话 id 调命令", async () => {
     const api = await import("../chat");
 
     await api.renameChatSession(3, "方法对比");
@@ -71,12 +70,6 @@ describe("chat API：会话", () => {
 
     await api.deleteChatSession(3);
     expect(mocks.invoke).toHaveBeenLastCalledWith("delete_chat_session", { sessionId: 3 });
-
-    await api.setChatSessionBackend(3, "direct");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("set_chat_session_backend", {
-      sessionId: 3,
-      backend: "direct",
-    });
 
     await expect(api.listChatMessages(3)).resolves.toEqual(outcome as never);
     expect(mocks.invoke).toHaveBeenLastCalledWith("list_chat_messages", { sessionId: 3 });

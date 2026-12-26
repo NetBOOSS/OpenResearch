@@ -23,7 +23,8 @@ use serde_json::Value;
 use super::UiContext;
 use super::permissions::{PermissionAnswer, PermissionHub};
 
-/// 设计点名的八个只读工具（外部 Agent 经 `mcp-serve` 只拿得到这八个）。
+/// 设计点名的八个只读工具：不要读者确认，执行上限也短。二期外部 Agent 经 `mcp-serve`
+/// 只拿得到这八个（mcp-serve 已在三期 R2/T1 退役，「只读」的口径照旧保留）。
 pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
     "search_library",
     "list_collections",
@@ -35,7 +36,7 @@ pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
     "get_session_context",
 ];
 
-/// 联动与写工具（二期 E2/E3/E5）：面板里的 Agent 可用，外部接入不给。
+/// 联动与写工具（二期 E2/E3/E5）：要读者确认，外部接入曾不给（外部接入已退役）。
 pub const INTERACTIVE_TOOL_NAMES: [&str; 4] =
     ["open_paper", "ask_user", "append_note", "import_papers"];
 

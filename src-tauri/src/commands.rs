@@ -68,37 +68,8 @@ pub fn answer_permission(
     Ok(state.perms.answer(request_id, answer))
 }
 
-/// 外部 Agent 接入的信息（二期 E7）：注册命令要用的两个路径 + 桥在不在。
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ExternalAgentInfo {
-    /// 工具桥起没起（外部接入要应用开着才可用）。
-    pub running: bool,
-    /// sidecar 产物的绝对路径（注册命令的 command）。
-    pub sidecar_path: String,
-    /// bridge.runtime 的绝对路径（注册命令的第一个参数）。
-    pub runtime_path: String,
-}
-
-/// 给设置页「外部 Agent 接入」一节用：注册命令的两块路径与当前状态。
-#[tauri::command]
-pub fn external_agent_info(state: State<'_, AppState>) -> ExternalAgentInfo {
-    let runtime_path = state
-        .tool_bridge
-        .as_ref()
-        .map(|bridge| bridge.runtime_path().to_path_buf());
-    let running = runtime_path
-        .as_ref()
-        .map(|path| path.is_file())
-        .unwrap_or(false);
-    ExternalAgentInfo {
-        running,
-        sidecar_path: crate::sidecar_binary_path().display().to_string(),
-        runtime_path: runtime_path
-            .map(|path| path.display().to_string())
-            .unwrap_or_default(),
-    }
-}
+// 外部 Agent 接入的信息与注册入口在三期 R2/T1 随外部 Agent 一起退役；
+// `bridge.runtime` 只服务 pi（工具桥本体见 `crate::bridge`）。
 
 /// 批量导入 PDF。返回与输入顺序一致的逐文件结果。
 /// `target_collection`：落点目录（None = 未分组；选中目录拖入时由前端传当前范围）。
@@ -450,8 +421,9 @@ pub fn list_chat_sessions(
     crate::chat::list_sessions(&conn, paper_id)
 }
 
-/// 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（不给）；
-/// backend 可选（给了就随会话保存，不给是默认的 auto）。
+/// 新建会话。kind 是 "paper"（要给 paperId）或 "workspace"（不给）。
+/// backend 可选：R2 起界面不再传（一律默认 auto）；联调桥铺垫历史会话时用它
+/// 存下旧后端（claude / direct），验证旧数据只读兼容。
 #[tauri::command]
 pub fn create_chat_session(
     state: State<'_, AppState>,
@@ -489,17 +461,6 @@ pub fn delete_chat_session(state: State<'_, AppState>, session_id: i64) -> Resul
     let conn = state.db.lock().expect("db lock");
     crate::agent::store::clear_compaction(&conn, &crate::agent::session_ref(session_id));
     crate::chat::delete_session(&conn, session_id)
-}
-
-/// 会话的回答方式（随会话保存，选会话时读回）。
-#[tauri::command]
-pub fn set_chat_session_backend(
-    state: State<'_, AppState>,
-    session_id: i64,
-    backend: String,
-) -> Result<(), String> {
-    let conn = state.db.lock().expect("db lock");
-    crate::chat::set_session_backend(&conn, session_id, &backend)
 }
 
 /// 历史消息（回看用）。
@@ -589,21 +550,11 @@ pub fn agent_cancel(state: State<'_, AppState>) -> bool {
     state.agent.cancel_current()
 }
 
-/// 后端状态（前端显示：就绪 / 启动中 / 重启中 / 已降级 / 未检测到；含可选外接的 Claude CLI）。
+/// 后端状态（前端显示：就绪 / 启动中 / 重启中 / 已降级 / 未检测到）。R2/T1 起只有
+/// 科研助手（pi sidecar）一个后端。
 #[tauri::command]
 pub fn agent_backend_status(state: State<'_, AppState>) -> crate::agent::AgentStatus {
-    // 先按设置里的手填路径 / 缓存重探一遍 Claude CLI（几个 stat，很快），状态才跟得上设置页的修改。
-    state.agent.sync_claude(&state.db);
     state.agent.status()
-}
-
-/// 重新探测 Claude CLI（设置页的「重新探测」）：不看旧缓存，按发现顺序从头找；
-/// 固定目录都没有就用登录 shell 探测一次，结果缓存进设置。
-#[tauri::command]
-pub async fn claude_cli_redetect(
-    state: State<'_, AppState>,
-) -> Result<crate::agent::claude::ClaudeStatus, String> {
-    state.agent.redetect_claude(&state.db).await
 }
 
 /// 划选翻译（T6.1）：流式译文，不写会话。

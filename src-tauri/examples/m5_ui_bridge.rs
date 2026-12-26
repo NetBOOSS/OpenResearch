@@ -88,7 +88,7 @@ fn main() {
         provider::set_active_provider(&conn, saved.id).expect("启用模型配置");
     }
 
-    // 工具桥（二期 D3）：和主应用一样起在数据目录里（sidecar 与 claude 的 mcp-serve 连它）。
+    // 工具桥（二期 D3）：和主应用一样起在数据目录里（pi 的 sidecar 连它；R2/T1 起只服务 pi）。
     let shared_db = Arc::new(Db::new(conn));
     let ui = Arc::new(paper_reader_lib::bridge::UiContext::new());
     let perms = Arc::new(paper_reader_lib::bridge::PermissionHub::new());
@@ -106,13 +106,11 @@ fn main() {
         default_library_root: root.join("library"),
         perms,
         // 桥也要真 sidecar：和主应用同一个解析顺序（环境变量 → 主程序同目录 → target/）。
-        // Claude CLI 的工作目录也在自己的临时数据目录下（<数据库目录>/agent-workspace）。
-        agent: paper_reader_lib::agent::AgentService::with_workspace(
+        agent: paper_reader_lib::agent::AgentService::new(
             paper_reader_lib::sidecar::Supervisor::new(
                 paper_reader_lib::sidecar_binary_path(),
                 root.join("sidecar.log"),
             ),
-            root.join("agent-workspace"),
         ),
         ui,
         tool_bridge: Some(tool_bridge),
@@ -122,12 +120,11 @@ fn main() {
             .as_ref()
             .map(|bridge| bridge.runtime_path().to_path_buf()),
     );
-    // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来，
-    // 顺带把 Claude CLI 探测一遍。
+    // 和主应用的启动路径一致（lib.rs 的 setup）：面板没打开也先把 sidecar 拉起来。
     {
         let app = Arc::clone(&app);
         tauri::async_runtime::spawn(async move {
-            app.agent.warm_up(&app.db).await;
+            app.agent.warm_up().await;
         });
     }
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
@@ -282,13 +279,9 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
         // ---------- M5/B7/C1：流式 / 耗时的命令本体 ----------
         "agent_send" => stream_turn(app, args, reply),
         "agent_cancel" => Ok(Delivered::Value(json!(app.agent.cancel_current()))),
-        "agent_backend_status" => {
-            app.agent.sync_claude(&app.db);
-            Ok(Delivered::Value(
-                serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
-            ))
-        }
-        "claude_cli_redetect" => settle(run(app.agent.redetect_claude(&app.db))),
+        "agent_backend_status" => Ok(Delivered::Value(
+            serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
+        )),
         "translate_selection" => settle(run(commands::run_translate_selection(
             app,
             text("text"),
@@ -430,18 +423,7 @@ fn sync_command(
                 .map(|request| serde_json::to_value(request).unwrap_or(Value::Null))
                 .collect::<Vec<_>>()
         )),
-        // 二期 E7：设置页「外部 Agent 接入」一节读的注册命令素材。
-        "external_agent_info" => {
-            let runtime = app
-                .tool_bridge
-                .as_ref()
-                .map(|bridge| bridge.runtime_path().display().to_string());
-            Ok(json!({
-                "running": runtime.as_deref().map(|path| std::path::Path::new(path).is_file()).unwrap_or(false),
-                "sidecarPath": paper_reader_lib::sidecar_binary_path().display().to_string(),
-                "runtimePath": runtime.unwrap_or_default(),
-            }))
-        }
+        // 二期 E7 的「外部 Agent 接入」信息命令在三期 R2/T1 退役（bridge.runtime 只服务 pi）。
         "answer_permission" => {
             let answer = if arg("granted").as_bool().unwrap_or(false) {
                 paper_reader_lib::bridge::PermissionAnswer::Granted { text: text("text") }

@@ -1,10 +1,11 @@
 //! 工具桥（二期 D3）：主应用侧的本机服务端。
 //!
 //! 形态按设计 5.1：`<应用数据目录>/bridge.runtime`（权限 0600，内容是 socket 地址 +
-//! 一次性令牌）是唯一的发现入口——pi sidecar（每轮的 turn 消息里带它的路径）、claude 的
-//! `--mcp-config` 指向的 `mcp-serve` 子命令、以及三期里外部 Agent 注册的 `mcp-serve`，
-//! 启动时都读这一个文件。通道是本机 Unix domain socket，一行一个 JSON 请求、一行一个
-//! JSON 应答；令牌不符的请求直接拒绝，拒绝也一样落审计（迁移 `0010_bridge_audit`）。
+//! 一次性令牌）是唯一的发现入口——pi sidecar（每轮的 turn 消息里带它的路径）启动时读
+//! 这一个文件。通道是本机 Unix domain socket，一行一个 JSON 请求、一行一个 JSON
+//! 应答；令牌不符的请求直接拒绝，拒绝也一样落审计（迁移 `0010_bridge_audit`）。
+//!（claude 的 `--mcp-config` 与外部 Agent 注册的 `mcp-serve` 曾是另外两个消费方，
+//! 三期 R2/T1 起退役，桥只服务 pi。）
 //!
 //! 工具本体全在 [`tools`]（主应用 Rust 侧、只读）；写工具与交互工具按设计留给后面的
 //! 阶段（`PermissionRequest` 事件已经在前端契约里）。应用退出时运行时文件与 socket
@@ -163,7 +164,7 @@ impl Bridge {
         })
     }
 
-    /// 运行时文件的路径（turn 消息与 claude 的 `--mcp-config` 都要引用它）。
+    /// 运行时文件的路径（pi 的 turn 消息要引用它）。
     pub fn runtime_path(&self) -> &Path {
         &self.runtime_path
     }

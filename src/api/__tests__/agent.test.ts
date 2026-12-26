@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentEvent, AgentBackendStatus, ClaudeCliStatus, TurnOutcome } from "../agent";
+import type { AgentEvent, AgentBackendStatus, TurnOutcome } from "../agent";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 
@@ -12,10 +12,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 /** 最近一次调用里传给 Rust 的 Channel */
-function lastChannel(): { onmessage?: (message: AgentEvent) => void } {
+function lastChannel(): { onmessage?: (event: AgentEvent) => void } {
   const call = mocks.invoke.mock.calls[mocks.invoke.mock.calls.length - 1];
   const args = call?.[1] as Record<string, unknown>;
-  return args.onEvent as { onmessage?: (message: AgentEvent) => void };
+  return args.onEvent as { onmessage?: (event: AgentEvent) => void };
 }
 
 const answer: TurnOutcome = {
@@ -44,7 +44,6 @@ describe("agent API：发一轮", () => {
         userContent: "这段什么意思",
         pageNumber: 3,
         pageText: "页文本",
-        backend: "auto",
       },
       onEvent,
     );
@@ -56,8 +55,11 @@ describe("agent API：发一轮", () => {
       userContent: "这段什么意思",
       pageNumber: 3,
       pageText: "页文本",
-      backend: "auto",
     });
+    // R2/T1：没有后端可选，请求里不再带 backend（Rust 端按默认路线走）。
+    expect(args).not.toHaveProperty("backend");
+    expect(args).not.toHaveProperty("fullText");
+    expect(args).not.toHaveProperty("quickAnswer");
     expect(args.onEvent).toHaveProperty("onmessage", expect.any(Function));
 
     // 每一条事件原样交给回调（归一化是 Rust 端的事，这里不再加工）。
@@ -77,24 +79,6 @@ describe("agent API：发一轮", () => {
     await expect(pending).resolves.toEqual(answer);
   });
 
-  it("选了直连模型时 backend=direct；请求字段原样传（不再有全文与关思考字段，R0/F3）", async () => {
-    const api = await import("../agent");
-    await api.agentSend(
-      {
-        sessionId: 3,
-        userContent: "问",
-        pageNumber: 1,
-        pageText: "",
-        backend: "direct",
-      },
-      vi.fn(),
-    );
-    const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(args.backend).toBe("direct");
-    expect(args).not.toHaveProperty("fullText");
-    expect(args).not.toHaveProperty("quickAnswer");
-  });
-
   it("命令失败时原样 reject（错误对象由上层转成给用户看的文字）", async () => {
     const api = await import("../agent");
     const error = { kind: "network", message: "连接被拒绝。" };
@@ -106,7 +90,6 @@ describe("agent API：发一轮", () => {
           userContent: "问",
           pageNumber: 1,
           pageText: "",
-          backend: "auto",
         },
         vi.fn(),
       ),
@@ -125,60 +108,16 @@ describe("agent API：停止与状态", () => {
     await expect(api.agentCancel()).resolves.toBe(false);
   });
 
-  it("agent_backend_status 返回科研助手的状态", async () => {
+  it("agent_backend_status 返回科研助手的状态（R2/T1 起唯一的后端）", async () => {
     const api = await import("../agent");
     const status: AgentBackendStatus = {
       state: "restarting",
       failures: 1,
       pid: null,
       logPath: "/logs/sidecar.log",
-      claude: {
-        state: "stopped",
-        path: "/tools/claude",
-        source: "fixed",
-        version: "2.1.351 (Claude Code)",
-        pid: null,
-        detail: null,
-      },
     };
     mocks.invoke.mockResolvedValue(status);
     await expect(api.agentBackendStatus()).resolves.toEqual(status as never);
     expect(mocks.invoke).toHaveBeenLastCalledWith("agent_backend_status");
-  });
-});
-
-describe("agent API：Claude CLI（二期 C5）", () => {
-  const cli: ClaudeCliStatus = {
-    state: "stopped",
-    path: "/tools/claude",
-    source: "shell",
-    version: "2.1.351 (Claude Code)",
-    pid: null,
-    detail: null,
-  };
-
-  it("手填的路径存在 claude_cli_path 这个设置项里；没设过读出来是空串", async () => {
-    const api = await import("../agent");
-
-    mocks.invoke.mockResolvedValue("/opt/claude");
-    await expect(api.getClaudeCliPath()).resolves.toBe("/opt/claude");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("get_setting", { key: "claude_cli_path" });
-
-    mocks.invoke.mockResolvedValue(null);
-    await expect(api.getClaudeCliPath()).resolves.toBe("");
-
-    await api.setClaudeCliPath("/opt/claude");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("set_setting", {
-      key: "claude_cli_path",
-      value: "/opt/claude",
-    });
-  });
-
-  it("重新探测调 claude_cli_redetect，返回 CLI 的状态", async () => {
-    const api = await import("../agent");
-    mocks.invoke.mockResolvedValue(cli);
-
-    await expect(api.claudeCliRedetect()).resolves.toEqual(cli as never);
-    expect(mocks.invoke).toHaveBeenLastCalledWith("claude_cli_redetect");
   });
 });

@@ -155,11 +155,27 @@ mod tests {
         let chat = chat();
         assert!(!chat.system.is_empty());
         let user = chat.user("chat").expect("需要 chat 模板");
-        for name in ["title", "authors", "year", "journal", "page", "page_text", "question"] {
+        for name in ["title", "authors", "year", "journal", "page", "page_text"] {
             assert!(
                 user.contains(&format!("{{{{{name}}}}}")),
                 "chat 模板缺 {name} 占位符"
             );
         }
+        // R2/T1：`{{question}}` 从一期起就没人填充（fill 只替换传入键），system prompt 里
+        // 一直留着一行字面占位符；读者的问题本来就走 user 消息（R0 报告「八.1」），这里把它
+        // 从模板里删掉。防回归：把六个占位符全填掉之后，模板里不该再剩任何 {{ }}。
+        assert!(!user.contains("{{question}}"), "chat 模板不该再有 question 占位符");
+        let filled = fill(
+            user,
+            &[
+                ("title", "t"),
+                ("authors", "a"),
+                ("year", "2024"),
+                ("journal", "j"),
+                ("page", "1"),
+                ("page_text", "p"),
+            ],
+        );
+        assert!(!filled.contains("{{"), "填完还有残留占位符：{filled}");
     }
 }

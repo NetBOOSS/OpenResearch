@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import AiPanel from "../AiPanel.vue";
-import type { AgentBackendStatus, ClaudeCliStatus } from "../../../api/agent";
+import type { AgentBackendStatus } from "../../../api/agent";
 import type { ModelProvider } from "../../../api/providers";
 import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
 import type { PaperRecord } from "../../../api/library";
-import { chat, openConversation, refreshBackendStatus } from "../../../ai/store";
+import { chat, openConversation } from "../../../ai/store";
 
 enableAutoUnmount(afterEach);
 
@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   createChatSession: vi.fn(),
   renameChatSession: vi.fn(),
   deleteChatSession: vi.fn(),
-  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -51,14 +50,6 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
-  claude: {
-    state: "stopped",
-    path: "/tools/claude",
-    source: "fixed",
-    version: "2.1.351 (Claude Code)",
-    pid: null,
-    detail: null,
-  },
 });
 
 function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProvider {
@@ -91,34 +82,24 @@ beforeEach(async () => {
   mocks.listChatMessages.mockResolvedValue([]);
   mocks.renameChatSession.mockResolvedValue(undefined);
   mocks.deleteChatSession.mockResolvedValue(undefined);
-  mocks.setChatSessionBackend.mockResolvedValue(undefined);
-  // 会话状态是全局单例：每个用例从「没有打开文献、没有会话、默认科研助手」开始。
-  chat.backend = "auto";
+  // 会话状态是全局单例：每个用例从「没有打开文献、没有会话」开始。
   chat.turnStatus = null;
   chat.degradedNotice = "";
   await openConversation(null);
 });
 
-describe("AiPanel 回答方式与科研助手状态（二期 B7）", () => {
+describe("AiPanel 科研助手状态（二期 B7；R2/T1 起唯一的回答方式）", () => {
   const chip = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
     wrapper.find('[data-testid="agent-backend-state"]');
 
-  it("默认选科研助手；点「直连模型」切过去，再点切回来", async () => {
+  it("R2/T1：没有回答方式切换，只有一个「科研助手」标签", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountPanel();
-    const pi = wrapper.find('[data-testid="agent-backend-pi"]');
-    const direct = wrapper.find('[data-testid="agent-backend-direct"]');
-    expect(pi.attributes("aria-pressed")).toBe("true");
-    expect(direct.attributes("aria-pressed")).toBe("false");
-
-    await direct.trigger("click");
-    expect(chat.backend).toBe("direct");
-    expect(direct.attributes("aria-pressed")).toBe("true");
-    expect(pi.attributes("aria-pressed")).toBe("false");
-
-    await pi.trigger("click");
-    expect(chat.backend).toBe("auto");
-    expect(pi.attributes("aria-pressed")).toBe("true");
+    expect(wrapper.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    // 三个切换按钮（科研助手 / Claude / 直连模型）都不在了。
+    expect(wrapper.find('[data-testid="agent-backend-pi"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="agent-backend-claude"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="agent-backend-direct"]').exists()).toBe(false);
   });
 
   it("状态芯片显示科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到", async () => {
@@ -137,55 +118,6 @@ describe("AiPanel 回答方式与科研助手状态（二期 B7）", () => {
       expect(chip(wrapper).text()).toBe(text);
       expect(chip(wrapper).attributes("data-state")).toBe(state);
     }
-  });
-
-  /** 把后端状态里的 Claude CLI 部分换掉（其余照旧）。 */
-  const withClaude = (claude: Partial<ClaudeCliStatus>): AgentBackendStatus => ({
-    ...sidecar("ready"),
-    claude: { ...sidecar("ready").claude, ...claude },
-  });
-
-  it("Claude 选项（二期 C5）：检测到 CLI 才能选；选了之后芯片改显示 Claude CLI 的状态", async () => {
-    mocks.listModelProviders.mockResolvedValue([]);
-    mocks.agentBackendStatus.mockResolvedValue(withClaude({ state: "stopped" }));
-    const wrapper = await mountPanel();
-    const claude = wrapper.find('[data-testid="agent-backend-claude"]');
-    expect(claude.attributes("disabled")).toBeUndefined();
-    // 选的还是科研助手：芯片显示的是 sidecar 的状态。
-    expect(chip(wrapper).text()).toBe("就绪");
-
-    await claude.trigger("click");
-    expect(chat.backend).toBe("claude");
-    expect(claude.attributes("aria-pressed")).toBe("true");
-    // Claude CLI 找到了，但还没有常驻进程。
-    expect(chip(wrapper).text()).toBe("未启动");
-    expect(chip(wrapper).attributes("data-state")).toBe("stopped");
-
-    mocks.agentBackendStatus.mockResolvedValue(withClaude({ state: "ready", pid: 4242 }));
-    await refreshBackendStatus();
-    await flushPromises();
-    expect(chip(wrapper).text()).toBe("就绪");
-    expect(chat.claude).toMatchObject({ state: "ready", pid: 4242 });
-  });
-
-  it("没检测到 Claude CLI：选项灰掉、点不动，悬停说明去设置里填路径", async () => {
-    mocks.listModelProviders.mockResolvedValue([]);
-    mocks.agentBackendStatus.mockResolvedValue(
-      withClaude({
-        state: "missing",
-        path: "",
-        source: "",
-        detail: "没找到 claude 命令。",
-      }),
-    );
-    const wrapper = await mountPanel();
-    const claude = wrapper.find('[data-testid="agent-backend-claude"]');
-    expect(claude.attributes("disabled")).toBeDefined();
-    expect(claude.attributes("title")).toContain("未检测到 Claude CLI");
-    await claude.trigger("click");
-    expect(chat.backend).toBe("auto");
-    // 选的还是科研助手：芯片不受影响。
-    expect(chip(wrapper).text()).toBe("就绪");
   });
 
   it("读不到状态（不在应用里跑）时不显示芯片，也没有日志入口", async () => {
@@ -417,7 +349,6 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(mocks.createChatSession).toHaveBeenCalledWith({
       kind: "paper",
       paperId: 7,
-      backend: "auto",
     });
     expect(names(wrapper)).toEqual(["新会话"]);
     expect(chat.session?.id).toBe(9);
@@ -437,7 +368,6 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(mocks.createChatSession).toHaveBeenCalledWith({
       kind: "workspace",
       paperId: null,
-      backend: "auto",
     });
     expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("工作台");
   });

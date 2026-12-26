@@ -9,13 +9,13 @@
  *
  * 协议（sidecar → 主应用）：ready / pi（蒸馏后的 pi 事件）/ compacting / compaction /
  * turn_done / fatal，全部见 README。
+ *（二期 D4 的 `--mcp-serve` 子命令在三期 R2/T1 随外部 Agent 一起退役：桥只服务 pi。）
  *
  * SEA 打包要求入口是 CJS 且不能有顶层 await：main() 包装 + Promise 链。
  */
 import process from "node:process";
 import { readFileSync } from "node:fs";
 import { flushAndExit, log, readLines, send } from "./protocol.mjs";
-import { runMcpServe } from "./mcp-serve.mjs";
 import { runTurn } from "./pi-agent.mjs";
 
 /** 各依赖的版本（有的包不暴露 package.json 子路径，按文件读；SEA 里读不到就报 bundled）。 */
@@ -78,29 +78,6 @@ async function main() {
     process.stdout.write(
       `${JSON.stringify({ ok: true, mode: "--selftest", versions: versions() })}\n`,
     );
-    return;
-  }
-  // mcp-serve 子命令（二期 D4，也是外部接入 E7 的形态）：以 MCP server 的身份在 stdio
-  // 上服务 8 个只读工具，调用经工具桥进主应用（claude 的 --mcp-config 指到这里，外部
-  // Agent 也用它注册）。stdout 从这里起归 MCP 协议，不能再发 ready。
-  // `--caller <名字>` 进审计（E7：区分是哪个外部 Agent；面板的 claude 写 claude，
-  // 外部注册时用自己的名字，比如 codex）。
-  const mcpServeIndex = args.indexOf("--mcp-serve");
-  if (mcpServeIndex !== -1) {
-    const runtimePath = args[mcpServeIndex + 1];
-    if (!runtimePath) {
-      process.stderr.write("用法：--mcp-serve <bridge.runtime 的路径> [--caller <名字>]\n");
-      process.exitCode = 2;
-      return;
-    }
-    const callerIndex = args.indexOf("--caller");
-    const caller = callerIndex !== -1 ? args[callerIndex + 1] : undefined;
-    if (callerIndex !== -1 && !caller) {
-      process.stderr.write("--caller 要跟一个名字（比如 codex）\n");
-      process.exitCode = 2;
-      return;
-    }
-    runMcpServe(runtimePath, caller);
     return;
   }
 

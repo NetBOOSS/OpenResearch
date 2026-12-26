@@ -1,16 +1,16 @@
 /**
- * Agent 后端（二期 B7，C1 起按会话发送，C5 加可选外接的 Claude CLI）：对 `agent_send` /
- * `agent_cancel` / `agent_backend_status` / `claude_cli_redetect` 的薄封装。
+ * Agent 后端（二期 B7/C1；三期 R2/T1 起只剩科研助手一条路）：对 `agent_send` /
+ * `agent_cancel` / `agent_backend_status` 的薄封装。
  *
- * 界面只认这一种事件流（`AgentEvent`，与 Rust 端 `agent/backend.rs` 对应）：科研助手（内置 pi）、
- * Claude CLI 和直连模型都归一化到它。流式增量经 Tauri Channel（参数名 `onEvent`）推过来；
- * 命令的返回值是这一轮的权威结果，流结束后以它为准。会话与历史的管理见 `./chat.ts`。
+ * 界面只认这一种事件流（`AgentEvent`，与 Rust 端 `agent/backend.rs` 对应）：科研助手
+ * （内置 pi）与它的备用通道（直连代码路径，界面上不出现「直连」概念）都归一化到它。
+ * 流式增量经 Tauri Channel（参数名 `onEvent`）推过来；命令的返回值是这一轮的权威结果，
+ * 流结束后以它为准。会话与历史的管理见 `./chat.ts`。
  */
 
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { SessionBackend } from "./chat";
 
-/** 回答用的是哪个后端。 */
+/** 回答用的是哪个后端。`claude` 只会出现在历史消息里（二期 C5 的外接后端，R2/T1 退役）。 */
 export type AgentBackend = "pi" | "claude" | "direct";
 
 /** 轮次状态：拉起进程 / 进程就绪 / 开始出正文 / 压缩中 / 已请求停止 / 这一轮降级直连。 */
@@ -56,38 +56,14 @@ export interface TurnOutcome {
   /** 从后端事件里读到的模型名。 */
   model: string;
   backend: AgentBackend;
-  /** Agent（科研助手 / Claude）没能回答、这一轮改走了直连。 */
+  /** 科研助手没能回答、这一轮改走了备用通道（界面上标「备用通道」）。 */
   degraded: boolean;
   usage: { input: number; output: number } | null;
   /** 中途断流时的原因。 */
   error: string | null;
-  /** Claude 轮读到的会话号（下次续接用）；别的后端没有这个字段。 */
-  agentSessionId?: string;
 }
 
-/** 发送时选的后端（与会话上保存的回答方式是同一组取值）。 */
-export type AgentChoice = SessionBackend;
-
-/** 可选外接的 Claude CLI 的状态（与 Rust 端 ClaudeStatus 对应，二期 C5）。 */
-export interface ClaudeCliStatus {
-  /** missing（没找到 CLI）| stopped（找到了，没有常驻进程）| starting（正在起）| ready（常驻进程就绪） */
-  state: ClaudeCliState;
-  /** 生效的路径；没找到是空串。 */
-  path: string;
-  /** setting（设置页手填）| fixed（固定目录）| nvm | shell（登录 shell 探测，已缓存）；没找到是空串 */
-  source: ClaudeCliSource | "";
-  /** 版本（`claude --version` 的输出）；还没读到是 null。 */
-  version: string | null;
-  /** 常驻进程号；没有常驻进程是 null。 */
-  pid: number | null;
-  /** 没找到时的原因 / 建议；手填路径不可用时的说明。 */
-  detail: string | null;
-}
-
-export type ClaudeCliState = "missing" | "stopped" | "starting" | "ready";
-export type ClaudeCliSource = "setting" | "fixed" | "nvm" | "shell";
-
-/** 后端状态（与 Rust 端 AgentStatus 对应）：科研助手（sidecar）的，加上可选外接的 Claude CLI 的。 */
+/** 后端状态（与 Rust 端 AgentStatus 对应）：科研助手（pi sidecar）的。 */
 export interface AgentBackendStatus {
   /** ready | starting | restarting | degraded | missing | stopped */
   state: AgentBackendState;
@@ -95,13 +71,13 @@ export interface AgentBackendStatus {
   pid: number | null;
   /** sidecar 日志文件（排障入口）。 */
   logPath: string;
-  claude: ClaudeCliStatus;
 }
 
 export type AgentBackendState =
   "ready" | "starting" | "restarting" | "degraded" | "missing" | "stopped";
 
-/** 发一轮要给的输入（与 Rust 端 run_agent_send 的参数对应）。 */
+/** 发一轮要给的输入（与 Rust 端 run_agent_send 的参数对应）。R2/T1 起没有后端可选，
+ *  不再带 backend 字段（后端一律 pi，失败自动走备用通道）。 */
 export interface AgentSendInput {
   /** 发到哪个会话；文献上下文（元数据、历史、压缩状态）后端按它自己取 */
   sessionId: number;
@@ -110,7 +86,6 @@ export interface AgentSendInput {
   pageNumber: number;
   /** 当前页的文本（上下文） */
   pageText: string;
-  backend: AgentChoice;
 }
 
 /** 发一轮并流式接收事件；完成后 resolve 这一轮的权威结果 */
@@ -128,27 +103,9 @@ export function agentCancel(): Promise<boolean> {
   return invoke<boolean>("agent_cancel");
 }
 
-/** 后端状态：科研助手（sidecar）与可选外接的 Claude CLI。 */
+/** 后端状态：科研助手（pi sidecar）。 */
 export function agentBackendStatus(): Promise<AgentBackendStatus> {
   return invoke<AgentBackendStatus>("agent_backend_status");
-}
-
-/** 设置项：设置页手填的 Claude CLI 路径（发现顺序第 1 步；空串 = 不手填）。 */
-const SETTING_CLI_PATH = "claude_cli_path";
-
-/** 设置页手填的 Claude CLI 路径；没填过是空串。 */
-export async function getClaudeCliPath(): Promise<string> {
-  return (await invoke<string | null>("get_setting", { key: SETTING_CLI_PATH })) ?? "";
-}
-
-/** 保存手填的路径（空串 = 不手填，按发现顺序自动找）。 */
-export function setClaudeCliPath(path: string): Promise<void> {
-  return invoke("set_setting", { key: SETTING_CLI_PATH, value: path });
-}
-
-/** 重新探测 Claude CLI：按发现顺序从头找，固定目录都没有时用登录 shell 探测一次并缓存。 */
-export function claudeCliRedetect(): Promise<ClaudeCliStatus> {
-  return invoke<ClaudeCliStatus>("claude_cli_redetect");
 }
 
 /** 界面当前的状态快照（与 Rust 端 bridge::UiSnapshot 对应，二期 D4）。 */

@@ -138,8 +138,9 @@ impl Normalizer {
                     });
                 out.push(AgentEvent::ToolResult {
                     id: event["toolCallId"].as_str().unwrap_or_default().to_string(),
-                    // 摘要再截一道（sidecar 已经截过；防它哪天不截了）。
-                    detail: super::claude::truncate_chars(
+                    // 摘要再截一道（sidecar 已经截过；防它哪天不截了）。claude 退役前用的
+                    // 是它自己那份同实现的 truncate_chars，现在用本文件里的 truncate。
+                    detail: truncate(
                         event["excerpt"].as_str().unwrap_or_default(),
                         crate::agent::backend::TOOL_DETAIL_CHARS,
                     ),
@@ -155,7 +156,7 @@ impl Normalizer {
     }
 }
 
-/// 工具参数的短摘要（供界面「正在检索文献库…」这类文案）。claude 后端也用它。
+/// 工具参数的短摘要（供界面「正在检索文献库…」这类文案）。
 pub(crate) fn summarize_args(args: &Value) -> String {
     match args {
         Value::Null => String::new(),

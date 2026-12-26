@@ -12,7 +12,6 @@ function assistantWithTools(toolCalls: ToolCallRecord[]): ChatMessage {
     reasoning: "",
     streaming: false,
     backend: "pi",
-    degraded: false,
     model: "test-model",
     cut: null,
     cutReason: "",
@@ -138,5 +137,27 @@ describe("MessageBubble：工具调用卡片（二期 D5）", () => {
       },
     });
     expect(user.find('[data-testid="tool-calls"]').exists()).toBe(false);
+  });
+});
+
+describe("MessageBubble：回答来源的标注（R2/T1）", () => {
+  const bubble = (backend: ChatMessage["backend"]) =>
+    mount(MessageBubble, {
+      props: { message: { ...assistantWithTools([]), backend } },
+    });
+
+  it("科研助手答的标「科研助手」", () => {
+    expect(bubble("pi").find('[data-testid="chat-message-backend"]').text()).toBe("科研助手");
+  });
+
+  it("落库后端为 direct 的一律标「备用通道」，界面上不再出现「直连模型」", () => {
+    const wrapper = bubble("direct");
+    expect(wrapper.find('[data-testid="chat-message-backend"]').text()).toBe("备用通道");
+    expect(wrapper.text()).not.toContain("直连");
+  });
+
+  it("旧会话里 Claude 答的照旧标「Claude」（只读兼容）；没有后端记录的老消息不标", () => {
+    expect(bubble("claude").find('[data-testid="chat-message-backend"]').text()).toBe("Claude");
+    expect(bubble(null).find('[data-testid="chat-message-backend"]').exists()).toBe(false);
   });
 });

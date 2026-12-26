@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   createChatSession: vi.fn(),
   renameChatSession: vi.fn(),
   deleteChatSession: vi.fn(),
-  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -126,14 +125,6 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: "",
-  claude: {
-    state: "stopped",
-    path: "/tools/claude",
-    source: "fixed",
-    version: "2.1.351 (Claude Code)",
-    pid: null,
-    detail: null,
-  },
 });
 
 beforeEach(() => {
@@ -369,7 +360,7 @@ describe("ChatPanel：停止、降级与回答的来历（二期 B7）", () => {
     expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
   });
 
-  it("这一轮降级了：面板里给出原因，回答记为「直连模型（降级）」和模型名", async () => {
+  it("这一轮降级了：面板里给出原因，回答记为「备用通道」和模型名（R2/T1）", async () => {
     let resolve!: (value: TurnOutcome) => void;
     mocks.agentSend.mockImplementation(() => new Promise<TurnOutcome>((r) => (resolve = r)));
     const { wrapper } = await mountPanel();
@@ -381,19 +372,23 @@ describe("ChatPanel：停止、降级与回答的来历（二期 B7）", () => {
     emit({
       type: "status",
       status: "degraded",
-      reason: "科研助手没能回答（网络错误：fetch failed），这一轮改用直连模型。",
+      reason: "科研助手没能回答（网络错误：fetch failed），这一轮改走备用通道。",
     });
     await settle(wrapper);
     expect(wrapper.find('[data-testid="chat-degraded"]').text()).toContain("fetch failed");
 
     emit({ type: "started", backend: "direct", sessionRef: "paper-7", model: "配置里的" });
     emit({ type: "model", name: "真实模型名" });
-    emit({ type: "textDelta", content: "直连的回答" });
-    resolve({ ...answer("直连的回答"), backend: "direct", degraded: true, model: "真实模型名" });
+    emit({ type: "textDelta", content: "备用通道的回答" });
+    resolve({
+      ...answer("备用通道的回答"),
+      backend: "direct",
+      model: "真实模型名",
+    });
     await settle(wrapper);
 
     const bubble = wrapper.find('[data-testid="chat-message-assistant"]');
-    expect(bubble.find('[data-testid="chat-message-backend"]').text()).toBe("直连模型（降级）");
+    expect(bubble.find('[data-testid="chat-message-backend"]').text()).toBe("备用通道");
     expect(bubble.find('[data-testid="chat-message-model"]').text()).toBe("真实模型名");
   });
 

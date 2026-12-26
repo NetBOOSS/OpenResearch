@@ -41,7 +41,12 @@ const waitingText = computed(() => {
   return "正在思考…";
 });
 
-/** 回答用的后端：科研助手（内置）、Claude（外接 CLI）或直连模型；降级来的直连回答标出来。 */
+/**
+ * 回答用的后端怎么标：pi 是「科研助手」；落库后端为 direct 的一律标「备用通道」——
+ * 降级标记不入库，重开会话后分不出是降级的还是当年读者自己选的「直连」，而 R2/T1 起
+ * 界面上已经没有「直连模型」这个概念，按机制叫最省事；claude 是二期外接后端答的
+ * （已退役，只读兼容）。
+ */
 const backendText = computed(() => {
   if (props.message.backend === "pi") {
     return "科研助手";
@@ -50,7 +55,7 @@ const backendText = computed(() => {
     return "Claude";
   }
   if (props.message.backend === "direct") {
-    return props.message.degraded ? "直连模型（降级）" : "直连模型";
+    return "备用通道";
   }
   return "";
 });

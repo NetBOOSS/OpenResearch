@@ -1,7 +1,7 @@
 /**
  * 工具的定义（二期 D4 八个只读 + E2/E3/E5 四个联动与写）：名字、参数 schema、中文描述。
- * 只读工具经工具桥到主应用，也在 mcp-serve 里对外部 Agent 开放；联动 / 写工具只给
- * 面板里的 Agent（pi）用，mcp-serve 不列出（设计 6.1），桥那头另有读者确认把关。
+ * 工具都经工具桥到主应用，只给面板里的科研助手（pi）用——联动 / 写工具另有读者确认
+ * 把关；R2/T1 起 mcp-serve 外部入口退役，桥只服务 pi。
  *
  * 描述写给模型看：说清楚「什么时候调、返回什么」。参数名与主应用侧 `bridge/tools.rs`
  * 的读取保持一致（两边都同时认 snake_case 与 camelCase，模型写哪种都行）。
@@ -9,7 +9,7 @@
 import { formatAcademic, searchAcademic } from "./academic.mjs";
 import { callBridge } from "./bridge-client.mjs";
 
-/** 白名单的一半：外部 Agent（mcp-serve）与「只读」语义都认这 8 个。 */
+/** 「只读」口径认的 8 个（白名单的一半；AGENT_TOOLS 再加联动 / 写）。 */
 export const READ_ONLY_TOOLS = [
   "search_library",
   "list_collections",
@@ -277,21 +277,11 @@ export function bridgeTools(runtimePath, caller) {
   return definitions.map(make);
 }
 
-/** MCP 形态（mcp-serve 用）：{ name, description, inputSchema }。只列 8 个只读工具——
- *  外部 Agent（与面板的 Claude）不给联动 / 写工具（设计 6.1）。 */
-export function mcpToolList() {
-  return definitions
-    .filter((definition) => READ_ONLY_TOOLS.includes(definition.name))
-    .map((definition) => ({
-      name: definition.name,
-      description: definition.description,
-      inputSchema: definition.parameters,
-    }));
-}
-
 /**
  * beforeToolCall 白名单（pi 侧的兜底，设计 5.1）：面板 Agent 的 12 个工具之外的名字
  * 一律拦。给 [`pi-agent.mjs`] 的 Agent 用；写与交互工具另有读者确认把关（E2/E3/E5）。
+ *（二期 D4 曾有 `mcpToolList` 给 `--mcp-serve` 只列 8 个只读工具；三期 R2/T1 随外部
+ *  Agent 退役，「只读」的口径仍由 READ_ONLY_TOOLS 这张表保留。）
  */
 export async function blockUnknownTool({ toolCall }) {
   if (AGENT_TOOLS.includes(toolCall.name)) {

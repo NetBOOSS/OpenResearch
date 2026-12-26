@@ -15,8 +15,9 @@ import type { AgentBackend } from "./agent";
 export type SessionKind = "paper" | "workspace";
 
 /**
- * 会话用哪个后端回答：auto = 科研助手（内置 pi，失败该轮降级直连）；claude = 可选外接的
- * Claude CLI（同样失败降级直连）；direct = 直连模型。
+ * 会话记录里存的历史「回答方式」。R2/T1 起界面上没有后端切换，新会话都是 auto
+ *（pi，失败自动走备用通道）；`claude` / `direct` 只会出现在旧会话的记录里，
+ * 打开旧会话照常显示、发送按默认路线走。
  */
 export type SessionBackend = "auto" | "pi" | "claude" | "direct";
 
@@ -27,9 +28,9 @@ export interface ChatSession {
   paperId: number | null;
   kind: SessionKind;
   title: string;
-  /** 回答方式随会话保存：切回这个会话时恢复成上次选的 */
+  /** 历史记录（R2/T1 起不再随界面切换，只反映旧数据）。 */
   backend: SessionBackend;
-  /** 外接 agent 的会话号；没用过是空串 */
+  /** 外接 agent 时代的会话号（claude 的 --resume）；没有是空串，R2 起不再写入。 */
   agentSessionId: string;
   createdAt: string;
   updatedAt: string;
@@ -96,7 +97,6 @@ export function createChatSession(input: {
   kind: SessionKind;
   paperId: number | null;
   title?: string;
-  backend?: SessionBackend;
 }): Promise<ChatSession> {
   return invoke<ChatSession>("create_chat_session", { ...input });
 }
@@ -109,11 +109,6 @@ export function renameChatSession(sessionId: number, title: string): Promise<voi
 /** 删除会话（连同消息） */
 export function deleteChatSession(sessionId: number): Promise<void> {
   return invoke("delete_chat_session", { sessionId });
-}
-
-/** 保存会话的回答方式 */
-export function setChatSessionBackend(sessionId: number, backend: SessionBackend): Promise<void> {
-  return invoke("set_chat_session_backend", { sessionId, backend });
 }
 
 /** 某个会话的历史消息（按时间升序；还没有对话时为空数组） */

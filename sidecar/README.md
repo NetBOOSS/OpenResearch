@@ -1,15 +1,15 @@
-# pi sidecar（二期 B0/B3/B4，D 起带工具与 mcp-serve）
+# pi sidecar（二期 B0/B3/B4，D 起带工具；三期 R2 起只服务 pi）
 
 主应用（Tauri/Rust）与 pi 之间的桥：一个 Node SEA 单文件可执行，由主应用作为子进程拉起，
 双方在 **stdio 上按行交换 JSON**。pi 的 Agent 循环跑在这里（`@earendil-works/pi-agent-core`
 与 `pi-ai`，压缩函数取自 `pi-coding-agent`），配置与历史每轮由主应用传入，会话与压缩状态
 都由主应用持有（应用是唯一权威，sidecar 无状态）。
 
-二期 D 起 sidecar 还承担三件事：**只读工具与联动 / 写工具**（`AgentTool` 定义在
-`src/tools.mjs`，执行经本机 Unix socket 的工具桥进主应用，见下）、**学术检索**
+二期 D 起 sidecar 还承担两件事：**只读工具与联动 / 写工具**（`AgentTool` 定义在
+`src/tools.mjs`，执行经本机 Unix socket 的工具桥进主应用，见下）与**学术检索**
 （`src/academic.mjs`，二期 E4：arXiv / Semantic Scholar / OpenAlex 三个公开 API 的直调，
-sidecar 自己出网，不经桥）与 **`--mcp-serve` 子命令**（以 MCP server 身份在 stdio 上
-服务**只读的那 8 个**；claude 经 `--mcp-config` 用它，三期里外部 Agent 也用它）。
+sidecar 自己出网，不经桥）。（二期 D4 的 `--mcp-serve` 子命令——claude 与外部 Agent 经
+它只读接入——在三期 R2/T1 随这两个后端一起退役，工具桥只服务 pi。）
 
 ## 构建（B0 产物管线）
 
@@ -57,7 +57,7 @@ sidecar → 主应用（stdout，每行一条）：
 文本的首行，界面卡片的标题；`excerpt` 是结果开头 600 字，卡片展开后的摘要）。原始 `message_update` 带整条 partial
 消息，每个增量全量发，管道上吃不消，所以蒸馏在 sidecar 侧做。
 
-## 工具桥与 mcp-serve（二期 D3/D4）
+## 工具桥（二期 D3/D4；R2/T1 起只服务 pi）
 
 工具本体全在主应用（Rust）里；sidecar 只是消费方。发现入口是运行时文件
 `bridge.runtime`（主应用启动时写、0600，内容 `{socket, token}`，退出即删）：
@@ -68,15 +68,10 @@ sidecar → 主应用（stdout，每行一条）：
   一行请求一行应答（只读 12 秒上限；要读者确认的工具 165 秒——它们在桥那头等读者
   点头、下载 PDF），审计里的调用方是 `pi:<会话号>`。
   `beforeToolCall` 白名单只放行这 13 个名字。
-- **claude / 外部 Agent 路线**：`--mcp-serve <bridge.runtime 路径>` 以 MCP server 身份
-  起来（stdio 上的 JSON-RPC：initialize / tools/list / tools/call / ping），只列出与执行
-  8 个只读工具（联动 / 写不对外部开放），工具调用同样经桥进主应用，审计里的调用方是
-  `mcp`。主应用没开时每个工具都返回明确的错误（「请确认文献阅读器开着」），不挂起、
-  不自己拉起应用。
-- **外部注册（二期 E7）**：终端或 Orca 里的 claude / codex 把上面的命令写进自己的
-  MCP 配置即可；加 `--caller <名字>`（比如 `--caller codex`）后审计里就能区分是哪个
-  外部 Agent——面板里的 claude 由主应用自动带 `--caller claude`。注册命令与路径在
-  应用设置的「外部 Agent 接入」一节里现成可抄。
+- **claude / 外部 Agent 路线（已退役）**：二期 D4 曾有 `--mcp-serve` 子命令以 MCP
+  server 身份在 stdio 上只读接入，claude（`--mcp-config`）与终端里的外部 Agent 都用它；
+  三期 R2/T1 随这两个后端一起删除。审计表里历史的 `mcp` / `claude` / `codex` 调用方
+  记录仍然可读。
 
 请求一行 JSON：`{id, token, caller, tool, args}`；应答一行：`{id, ok, text, truncated, chars}`。
 `chars` 是截断前的字符数；超过 20,000 时 `text` 被截到上限并带一句缩小范围的提示

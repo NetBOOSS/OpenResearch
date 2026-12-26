@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   createChatSession: vi.fn(),
   renameChatSession: vi.fn(),
   deleteChatSession: vi.fn(),
-  setChatSessionBackend: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
   streamTranslation: vi.fn(),
@@ -78,14 +77,6 @@ const sidecar = (state: AgentBackendStatus["state"]): AgentBackendStatus => ({
   failures: 0,
   pid: null,
   logPath: state === "missing" ? "" : "/tmp/logs/sidecar.log",
-  claude: {
-    state: "stopped",
-    path: "/tools/claude",
-    source: "fixed",
-    version: "2.1.351 (Claude Code)",
-    pid: null,
-    detail: null,
-  },
 });
 
 /** 文献 7 的一个文献会话（id 自定）。 */
@@ -145,13 +136,11 @@ beforeEach(async () => {
   mocks.clearChat.mockResolvedValue(undefined);
   mocks.renameChatSession.mockResolvedValue(undefined);
   mocks.deleteChatSession.mockResolvedValue(undefined);
-  mocks.setChatSessionBackend.mockResolvedValue(undefined);
-  // 新建出来的会话：按传进去的类型、文献、回答方式建，名字是后端给的默认名。
+  // 新建出来的会话：按传进去的类型、文献建，名字是后端给的默认名。
   mocks.createChatSession.mockImplementation(async (input: Record<string, unknown>) => {
     const created = session(nextSessionId++, {
       kind: input.kind as ChatSession["kind"],
       paperId: (input.paperId ?? null) as number | null,
-      backend: (input.backend ?? "auto") as ChatSession["backend"],
       title: "新会话",
     });
     backendSessions = [created, ...backendSessions];
@@ -199,7 +188,6 @@ describe("openConversation：上下文与会话列表", () => {
       model: "",
       cut: null,
       streaming: false,
-      degraded: false,
     });
   });
 
@@ -269,7 +257,7 @@ describe("openConversation：上下文与会话列表", () => {
 });
 
 describe("会话管理：切换、新建、重命名、删除", () => {
-  it("切会话：回答方式与历史都换成那个会话的", async () => {
+  it("切会话：历史换成那个会话的（旧会话记录里的 backend 不影响发送，R2/T1）", async () => {
     mocks.listChatSessions.mockResolvedValue([
       session(1, { backend: "direct" }),
       session(2, { title: "方法对比" }),
@@ -278,12 +266,11 @@ describe("会话管理：切换、新建、重命名、删除", () => {
       id === 1 ? [record(1, "user", "第一个会话的问题")] : [record(5, "user", "第二个会话的问题")],
     );
     await store.openConversation(7);
-    expect(store.chat.backend).toBe("direct");
+    expect(store.chat.session?.id).toBe(1);
 
     await store.selectSession(2);
     expect(store.chat.session?.title).toBe("方法对比");
     expect(mocks.listChatMessages).toHaveBeenLastCalledWith(2);
-    expect(store.chat.backend).toBe("auto");
     expect(store.chat.messages.map((m) => m.content)).toEqual(["第二个会话的问题"]);
 
     // 列表里没有的 id：什么都不做。
@@ -297,19 +284,16 @@ describe("会话管理：切换、新建、重命名、删除", () => {
     expect(mocks.createChatSession).toHaveBeenLastCalledWith({
       kind: "paper",
       paperId: 7,
-      backend: "auto",
     });
     expect(store.chat.session).toMatchObject({ id: 100, kind: "paper", title: "新会话" });
     expect(store.chat.sessions.map((item) => item.id)).toEqual([100]);
     expect(store.chat.messages).toEqual([]);
 
     await store.openConversation(null);
-    store.chat.backend = "direct";
     await store.createSession();
     expect(mocks.createChatSession).toHaveBeenLastCalledWith({
       kind: "workspace",
       paperId: null,
-      backend: "direct",
     });
     expect(store.chat.session).toMatchObject({ id: 101, kind: "workspace", paperId: null });
   });
@@ -589,14 +573,13 @@ describe("send：流式对话", () => {
     const sending = store.send();
     await vi.advanceTimersByTimeAsync(0);
 
-    // 上下文来自阅读器：当前页、当前页文本。默认走科研助手（auto）；发到正在看的会话里。
-    // 默认保留思考（R0/F3 之后请求里不再有关思考与全文的字段）。
+    // 上下文来自阅读器：当前页、当前页文本。默认走科研助手；发到正在看的会话里。
+    // R2/T1 后请求里不再有 backend（也没有关思考与全文的字段，R0/F3）。
     expect(lastAgentCall().input).toEqual({
       sessionId: 1,
       userContent: "这一节讲了什么？",
       pageNumber: 3,
       pageText: "第 3 页的文本",
-      backend: "auto",
     });
     expect(store.chat.draft).toBe("");
     expect(store.chat.sending).toBe(true);
@@ -639,7 +622,6 @@ describe("send：流式对话", () => {
     expect(mocks.createChatSession).toHaveBeenCalledWith({
       kind: "paper",
       paperId: 7,
-      backend: "auto",
     });
     expect(lastAgentCall().input.sessionId).toBe(100);
     expect(store.chat.session?.id).toBe(100);
@@ -671,7 +653,6 @@ describe("send：流式对话", () => {
     expect(mocks.createChatSession).toHaveBeenCalledWith({
       kind: "workspace",
       paperId: null,
-      backend: "auto",
     });
     expect(lastAgentCall().input.sessionId).toBe(100);
     expect(store.chat.session).toMatchObject({ kind: "workspace", paperId: null });
@@ -721,7 +702,6 @@ describe("send：流式对话", () => {
     await sending;
     expect(store.chat.messages[1]).toMatchObject({
       backend: "pi",
-      degraded: false,
       model: "real-model",
       cut: null,
     });
@@ -821,7 +801,7 @@ describe("send：流式对话", () => {
     agentCall(0).onEvent({
       type: "status",
       status: "degraded",
-      reason: "科研助手没能回答，这一轮改用直连模型。",
+      reason: "科研助手没能回答，这一轮改走备用通道。",
     });
     agentCall(0).onEvent({ type: "textDelta", content: "晚到的增量" });
     resolvers[0]?.(outcome({ content: "晚到的完整回答", reasoning: "晚到的思考" }));
@@ -973,66 +953,21 @@ describe("send：流式对话", () => {
   });
 });
 
-describe("回答方式与降级（二期 B7）", () => {
-  it("选了直连模型：请求带 backend=direct，并随会话保存；切走再切回来还是直连", async () => {
-    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+describe("发送与降级（R2/T1：没有回答方式可选，一律默认路线）", () => {
+  it("旧会话记录里存的 backend（claude / direct）不影响发送：请求不带 backend 字段", async () => {
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { backend: "claude", agentSessionId: "old-claude-session" }),
+    ]);
     await store.openConversation(7);
-    mocks.agentSend.mockResolvedValue(outcome({ backend: "direct" }));
-
-    expect(store.chat.backend).toBe("auto");
-    await store.setBackend("direct");
-    expect(mocks.setChatSessionBackend).toHaveBeenCalledWith(1, "direct");
+    mocks.agentSend.mockResolvedValue(outcome({ backend: "pi" }));
     store.chat.draft = "问";
     await store.send();
-    expect(lastAgentCall().input.backend).toBe("direct");
-    // 直接选的直连不是降级。
-    expect(store.chat.messages[1]).toMatchObject({ backend: "direct", degraded: false });
-    expect(store.chat.degradedNotice).toBe("");
-
-    // 回答方式跟着会话走。
-    await store.selectSession(2);
-    expect(store.chat.backend).toBe("auto");
-    await store.selectSession(1);
-    expect(store.chat.backend).toBe("direct");
+    expect(lastAgentCall().input).not.toHaveProperty("backend");
+    expect(mocks.createChatSession).not.toHaveBeenCalled();
+    expect(store.chat.messages[1]).toMatchObject({ backend: "pi" });
   });
 
-  it("还没有会话时选的回答方式先记着，建会话时一并写进去", async () => {
-    await store.openConversation(7);
-    await store.setBackend("direct");
-    expect(mocks.setChatSessionBackend).not.toHaveBeenCalled();
-    expect(store.chat.backend).toBe("direct");
-
-    mocks.agentSend.mockResolvedValue(outcome({ backend: "direct" }));
-    store.chat.draft = "问";
-    await store.send();
-    expect(mocks.createChatSession).toHaveBeenCalledWith({
-      kind: "paper",
-      paperId: 7,
-      backend: "direct",
-    });
-    expect(store.chat.session?.backend).toBe("direct");
-  });
-
-  it("会话选了 Claude（二期 C5）：请求带 backend=claude，随会话保存，回答上记的是 claude", async () => {
-    mocks.listChatSessions.mockResolvedValue([session(1)]);
-    await store.openConversation(7);
-    await store.setBackend("claude");
-    expect(mocks.setChatSessionBackend).toHaveBeenCalledWith(1, "claude");
-
-    mocks.agentSend.mockResolvedValue(
-      outcome({ backend: "claude", model: "group/smart-split[1m]" }),
-    );
-    store.chat.draft = "问";
-    await store.send();
-    expect(lastAgentCall().input.backend).toBe("claude");
-    expect(store.chat.messages[1]).toMatchObject({
-      backend: "claude",
-      model: "group/smart-split[1m]",
-      degraded: false,
-    });
-  });
-
-  it("降级轮：记下原因给界面提示，回答记为「直连模型（降级）」；下一次发送时提示清掉", async () => {
+  it("降级轮：记下原因给界面提示，回答记为备用通道；下一次发送时提示清掉", async () => {
     mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     let resolve!: (value: TurnOutcome) => void;
@@ -1045,10 +980,10 @@ describe("回答方式与降级（二期 B7）", () => {
     emit({
       type: "status",
       status: "degraded",
-      reason: "科研助手没能回答（网络错误：fetch failed），这一轮改用直连模型。",
+      reason: "科研助手没能回答（网络错误：fetch failed），这一轮改走备用通道。",
     });
     expect(store.chat.degradedNotice).toBe(
-      "科研助手没能回答（网络错误：fetch failed），这一轮改用直连模型。",
+      "科研助手没能回答（网络错误：fetch failed），这一轮改走备用通道。",
     );
     expect(store.chat.turnStatus).toBeNull();
     emit({ type: "started", backend: "direct", sessionRef: "1", model: "m" });
@@ -1058,7 +993,6 @@ describe("回答方式与降级（二期 B7）", () => {
 
     expect(store.chat.messages[1]).toMatchObject({
       backend: "direct",
-      degraded: true,
       content: "直连的回答",
     });
     // 没有报错：降级轮照常拿到了回答。
@@ -1080,7 +1014,7 @@ describe("回答方式与降级（二期 B7）", () => {
     const sending = store.send();
     await flushPromises();
     emit({ type: "status", status: "degraded" });
-    expect(store.chat.degradedNotice).toBe("科研助手没能回答，这一轮改用直连模型。");
+    expect(store.chat.degradedNotice).toBe("科研助手没能回答，这一轮改走备用通道。");
     resolve(outcome({ backend: "direct", degraded: true }));
     await sending;
   });
@@ -1157,7 +1091,6 @@ describe("回答方式与降级（二期 B7）", () => {
       cut: "interrupted",
       cutReason: "pi sidecar 进程已退出",
       backend: "pi",
-      degraded: false,
     });
     expect(store.chat.error).toBe("");
     expect(store.chat.sending).toBe(false);
@@ -1201,15 +1134,6 @@ describe("科研助手状态（二期 B7）", () => {
     // 稳定之后不再追。
     await vi.advanceTimersByTimeAsync(5000);
     expect(mocks.agentBackendStatus).toHaveBeenCalledTimes(2);
-  });
-
-  it("状态里 Claude CLI 的部分一并读进来（二期 C5）；读不到就当没有", async () => {
-    await store.refreshBackendStatus();
-    expect(store.chat.claude).toMatchObject({ state: "stopped", path: "/tools/claude" });
-
-    mocks.agentBackendStatus.mockRejectedValue(new Error("没有 IPC"));
-    await store.refreshBackendStatus();
-    expect(store.chat.claude).toBeNull();
   });
 
   it("读不到状态（不在应用里跑）就当没有：不显示、不留日志位置", async () => {

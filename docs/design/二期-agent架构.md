@@ -8,6 +8,12 @@
 
 ## 变更记录
 
+### v0.3（2026-12-26，三期 R2/T1 事后补记）
+
+- **后端只剩 pi**：`ClaudeCliBackend`（4.3）与「直连后端」作为用户可见路线退役，代码已删；DirectApiBackend 保留为**内部备用通道**（sidecar 没能出结果时单轮顶上，界面只标「备用通道」）。
+- **外部 Agent 接入（6.1）退役**：sidecar 的 `--mcp-serve` 子命令与设置里的「Claude CLI」「外部 Agent」两个区块已删；`bridge.runtime` 只服务 pi。5.1 的运行时文件与 5.2 的工具口径不变。
+- 4.4 的会话模型不变：`chat_sessions.backend` / `chat_messages.backend` 两列保留，旧会话（claude / direct 的消息）照常只读打开。正文其余处仍是二期设计原文，未逐句改写。
+
 ### v0.2（2026-12-25）
 
 - 后端格局改写：二期主路线改为**内置 pi**（Node sidecar）；claude CLI 降为可选外接；**codex 适配器整节删除**；DirectApiBackend 保留（批任务 + 兜底）。
