@@ -99,6 +99,18 @@ describe("bbox 聚合（行 → 段落盒）", () => {
       bottom: 697.5 - DEFAULT_MASK_PADDING.y,
     });
   });
+
+  it("行矩形取行的真实横向范围（left / right）；行上没有时退回 x / endX", () => {
+    // pdf.js 把上标排在整行之后才给：按到达顺序记的 endX 被改短了，right 才是这一行真正排到的地方。
+    const stale = { ...line(54, 700, "x = f(a)2", { endX: 60 }), left: 54, right: 100 };
+    expect(lineBoxOf(stale).box).toEqual({ left: 54, right: 100, top: 710, bottom: 697.5 });
+    expect(lineBoxOf(line(54, 700, "plain")).box).toEqual({
+      left: 54,
+      right: 79,
+      top: 710,
+      bottom: 697.5,
+    });
+  });
 });
 
 describe("栏切分（detectColumns / splitParagraphByColumns）", () => {
@@ -165,6 +177,32 @@ describe("栏切分（detectColumns / splitParagraphByColumns）", () => {
     const columns = detectColumns(boxesOf(lines), LETTER_WIDTH);
     expect(columns).toHaveLength(1);
     expect(columns[0]?.right ?? 0).toBeGreaterThanOrEqual(558);
+  });
+
+  it("比栏带略宽几个点的行：归进重叠占到七成以上的那一栏，矩形收回栏里；真正跨栏的行仍自成一块", () => {
+    const columns = detectColumns(boxesOf(twoColumnLines(20)), LETTER_WIDTH);
+    // 左栏的一行伸出去 6pt（到 302，超出 3pt 容差）：不归栏的话它会被拆成一块「不属于任何栏」的块，
+    // 叠在它自己那个段落的块上。
+    const over = paragraph([
+      line(54, 712, "left column line that overruns a bit", { endX: 302 }),
+      line(54, 700, "left column body text line", { endX: 296 }),
+    ]);
+    const fitted = splitParagraphByColumns(over, columns);
+    expect(fitted).toHaveLength(1);
+    expect(fitted[0]?.column).toBe(columns[0] ?? null);
+    // 只有超出去的那一行被裁回栏带（右沿 = 296 + 容差 3），另一行原样。
+    expect(fitted[0]?.box.right).toBe(299);
+    expect(fitted[0]?.lines.map((item) => item.box.right)).toEqual([299, 296]);
+    expect(fitted[0]?.text).toBe(over.text);
+
+    // 从左栏中部一直伸到右栏中部（两栏各占一半）：哪一栏都不到七成，自成一块，矩形不裁。
+    const straddling = splitParagraphByColumns(
+      paragraph([line(200, 700, "straddling line", { endX: 420 })]),
+      columns,
+    );
+    expect(straddling).toHaveLength(1);
+    expect(straddling[0]?.column).toBeNull();
+    expect(straddling[0]?.box).toEqual({ left: 200, right: 420, top: 710, bottom: 697.5 });
   });
 
   it("行太少不成栏：返回空，段落整段一块（安全兜底）", () => {

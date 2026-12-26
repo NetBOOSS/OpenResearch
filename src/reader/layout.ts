@@ -1,9 +1,9 @@
 /**
- * 译文按原版式覆盖（P3S spike）的几何纯函数：
+ * 译文按原版式覆盖（三期 R3/T1）的几何纯函数：
  * 文本行 → 行矩形 → 段落盒（bbox 聚合）、栏切分、遮白矩形、译文块字号自适应。
  *
  * 坐标一律 PDF 用户空间（原点左下、y 向上，与 src/reader/text.ts 的行一致），
- * 不依赖 PDF 对象与 DOM，可单测；渲染层（src/spike/LayoutSpike.vue）再用 viewport
+ * 不依赖 PDF 对象与 DOM，可单测；渲染层（src/components/reader/TranslatedPageLayer.vue）再用 viewport
  * 换算成屏幕坐标。
  */
 import type { Line, PlacedParagraph } from "./text";
@@ -42,14 +42,17 @@ export interface ParagraphBox {
   column: Column | null;
 }
 
-/** 行的覆盖矩形：上沿 = 基线 + 字号（容下上伸部与上标），下沿 = 基线 − 0.25×字号（下伸部）。 */
+/**
+ * 行的覆盖矩形：上沿 = 基线 + 字号（容下上伸部与上标），下沿 = 基线 − 0.25×字号（下伸部）。
+ * 横向取行的真实范围（text.ts 的 `left` / `right`）；没有时退回 `x` / `endX`。
+ */
 export function lineBoxOf(line: Line): LineBox {
   return {
     text: line.text,
     size: line.size,
     box: {
-      left: line.x,
-      right: line.endX,
+      left: line.left ?? line.x,
+      right: line.right ?? line.endX,
       top: line.y + line.size,
       bottom: line.y - line.size * 0.25,
     },
@@ -178,6 +181,32 @@ function columnOf(line: LineBox, columns: Column[]): Column | null {
   return null;
 }
 
+/**
+ * 分块时行归哪条栏带：整条在带里的算；比带略宽几个点的（悬挂缩进、伸出去一截的公式）
+ * 与某条带的重叠占到行宽七成以上也算——不然这种行会被拆成一块「不属于任何栏」的块，
+ * 叠在它原来那个段落的块上面。真正横跨两栏的标题、题注重叠不到七成，仍然自成一块。
+ */
+function columnFor(line: LineBox, columns: Column[]): Column | null {
+  const inside = columnOf(line, columns);
+  if (inside) {
+    return inside;
+  }
+  const width = line.box.right - line.box.left;
+  if (width <= 0) {
+    return null;
+  }
+  let best: Column | null = null;
+  let bestOverlap = 0;
+  for (const column of columns) {
+    const overlap = Math.min(line.box.right, column.right) - Math.max(line.box.left, column.left);
+    if (overlap > bestOverlap) {
+      bestOverlap = overlap;
+      best = column;
+    }
+  }
+  return bestOverlap >= width * 0.7 ? best : null;
+}
+
 function medianSize(lines: LineBox[]): number {
   const sizes = lines.map((line) => line.size).sort((a, b) => a - b);
   return sizes[Math.floor(sizes.length / 2)] ?? 0;
@@ -191,17 +220,29 @@ function medianSize(lines: LineBox[]): number {
  * 分段启发式在那儿就把段落切开了，一个段落里不会横跨整块的图。
  */
 export function splitParagraphByColumns(
-  paragraph: PlacedParagraph,
+  paragraph: Pick<PlacedParagraph, "text" | "lines">,
   columns: Column[],
 ): ParagraphBox[] {
   const groups = new Map<Column | null, { lines: LineBox[]; first: number }>();
   paragraph.lines.map(lineBoxOf).forEach((line, index) => {
-    const column = columnOf(line, columns);
+    const column = columnFor(line, columns);
+    // 比栏略宽、按重叠归进来的行：矩形收到栏里，别探到隔壁那一栏的文字上。
+    const fitted =
+      column && columnOf(line, columns) === null
+        ? {
+            ...line,
+            box: {
+              ...line.box,
+              left: Math.max(line.box.left, column.left - COLUMN_TOLERANCE),
+              right: Math.min(line.box.right, column.right + COLUMN_TOLERANCE),
+            },
+          }
+        : line;
     const group = groups.get(column);
     if (group) {
-      group.lines.push(line);
+      group.lines.push(fitted);
     } else {
-      groups.set(column, { lines: [line], first: index });
+      groups.set(column, { lines: [fitted], first: index });
     }
   });
   return [...groups.entries()]

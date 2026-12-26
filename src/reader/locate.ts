@@ -39,8 +39,14 @@ export interface Locator {
 /** 超长段落后端按句子重新打包过，空白可能和全文不同：靠开头这么长一截仍然找得到。 */
 const PREFIX_CHARS = 24;
 
-/** 逐段在全文里的起止：按顺序往下找；找不到就顺着上一段的位置往下估，保证只往后、不乱跳。 */
-function locateSpans(fullText: string, texts: string[]): Array<{ start: number; end: number }> {
+/**
+ * 逐段在全文里的起止：按顺序往下找；找不到就顺着上一段的位置往下估，保证只往后、不乱跳。
+ * 导出给 translateLayout.ts（排版保真视图的段落对位）与 createLocator 共用。
+ */
+export function locateSpans(
+  fullText: string,
+  texts: string[],
+): Array<{ start: number; end: number }> {
   const spans: Array<{ start: number; end: number }> = [];
   let cursor = 0;
   for (const text of texts) {
@@ -57,6 +63,33 @@ function locateSpans(fullText: string, texts: string[]): Array<{ start: number; 
   return spans;
 }
 
+/**
+ * 每页文本在全文里的起点。全文是各页文本按顺序「页间空一行」拼起来的，空页不占位置：
+ * 空页记成后面第一篇有字的页的起点，后面都没有字的页记成全文末尾。
+ * 导出给 translateLayout.ts 与 createLocator 共用（同一套算法，两边才对得上）。
+ */
+export function pageStartOffsets(pageTexts: string[]): number[] {
+  const starts: number[] = new Array(pageTexts.length).fill(0);
+  let offset = 0;
+  for (let i = 0; i < pageTexts.length; i++) {
+    const text = pageTexts[i] ?? "";
+    if (text.trim() !== "") {
+      starts[i] = offset;
+      offset += text.length + 2;
+    }
+  }
+  // 全文长度 = 最后一个有字页的起点 + 它的文本 + 一个分隔；空页都往它身上对齐。
+  let nextStart = Math.max(offset - 2, 0);
+  for (let i = pageTexts.length - 1; i >= 0; i--) {
+    if ((pageTexts[i] ?? "").trim() === "") {
+      starts[i] = nextStart;
+    } else {
+      nextStart = starts[i] ?? 0;
+    }
+  }
+  return starts;
+}
+
 export function createLocator(
   pages: PageTextIndex[],
   bounds: Array<PageBounds | undefined>,
@@ -68,23 +101,7 @@ export function createLocator(
     .join("\n\n");
 
   // 每一页在全文里的起点。空页在全文里不占位置：记成后面第一篇有字的页的起点，后面都没有就是全文末尾。
-  const pageStart: number[] = new Array(pages.length).fill(0);
-  let offset = 0;
-  for (let i = 0; i < pages.length; i++) {
-    const text = pages[i]?.text ?? "";
-    if (text.trim() !== "") {
-      pageStart[i] = offset;
-      offset += text.length + 2;
-    }
-  }
-  let nextStart = fullText.length;
-  for (let i = pages.length - 1; i >= 0; i--) {
-    if ((pages[i]?.text ?? "").trim() === "") {
-      pageStart[i] = nextStart;
-    } else {
-      nextStart = pageStart[i] ?? 0;
-    }
-  }
+  const pageStart = pageStartOffsets(pages.map((page) => page.text));
 
   const spans = locateSpans(fullText, segmentTexts);
 

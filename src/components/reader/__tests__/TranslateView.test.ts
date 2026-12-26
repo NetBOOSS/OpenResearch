@@ -584,6 +584,12 @@ describe("TranslateView：滚动位置 ↔ 段（M7 F6 滚动联动的两头）"
     expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 2);
   });
 
+  it("「排版保真」按钮：请阅读器切到按原版式覆盖的译文页（三期 R3/T1）", async () => {
+    const { wrapper } = await mountWithSegments();
+    await wrapper.find('[data-testid="translate-view-switch"]').trigger("click");
+    expect(wrapper.emitted("switch-presentation")?.[0]).toEqual(["inplace"]);
+  });
+
   it("autostart：一打开就自动开始整篇翻译；没有说 autostart 就只读缓存", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     const { wrapper } = await mountView({ autostart: true });

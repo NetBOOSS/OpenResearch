@@ -72,6 +72,52 @@ export function jobOf(paperId: number): TranslationJob {
   return jobs[paperId];
 }
 
+// ---------- 进度与文案（对照视图与排版保真的工具条共用同一套，见三期 R3/T1） ----------
+
+export interface JobProgress {
+  /** 要译的总段数（这一轮没开始时按缓存里的段数算）。 */
+  total: number;
+  done: number;
+  percent: number;
+  /** 一句话进度；空串表示没东西可显示。 */
+  text: string;
+}
+
+export function jobProgress(job: TranslationJob): JobProgress {
+  const total = job.total > 0 ? job.total : job.segments.length;
+  const done =
+    job.total > 0 ? job.done : job.segments.filter((segment) => segment.status === "done").length;
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  const text = job.extracting
+    ? "正在提取全文…"
+    : job.translating && job.total > 0
+      ? `已翻译 ${job.done} / ${job.total} 段`
+      : total > 0
+        ? `已译 ${done} / ${total} 段`
+        : "";
+  return { total, done, percent, text };
+}
+
+/** 可以开始：没有在跑、缓存已读完，并且要么还没段落（第一次翻译），要么还有没译完的段。 */
+export function jobCanStart(job: TranslationJob): boolean {
+  return (
+    !job.translating &&
+    !job.loading &&
+    (job.segments.length === 0 || job.segments.some((segment) => segment.status !== "done"))
+  );
+}
+
+export function jobStartLabel(job: TranslationJob): string {
+  if (job.translating) {
+    return "翻译中…";
+  }
+  if (job.segments.length === 0) {
+    return "翻译全文";
+  }
+  const remaining = job.segments.filter((segment) => segment.status !== "done").length;
+  return remaining > 0 ? `翻译剩余 ${remaining} 段` : "已全部译完";
+}
+
 /**
  * 把「正在译」落到段落上。缓存里不记这个状态（段落在后端开始译时数据库不动），
  * 所以它只存在于这一轮的界面状态里：列表重新读出来之后要按 `running` 补回去。
@@ -115,6 +161,11 @@ async function loadSegments(paperId: number) {
 
 function onProgress(paperId: number, update: TranslationProgress) {
   const job = jobOf(paperId);
+  if (!job.translating) {
+    // 这一轮已经结束（命令的返回值先到、最后一个进度事件后到）：段落以返回的那份为准。
+    // 再记下来，下次读缓存时会把它补回去，顶掉之后重译的那一段。
+    return;
+  }
   job.done = update.done;
   job.total = update.total;
   if (update.segmentIndex < 0) {

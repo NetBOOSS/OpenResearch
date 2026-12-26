@@ -21,6 +21,7 @@ import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslateView from "./TranslateView.vue";
+import TranslatedPageLayer from "./TranslatedPageLayer.vue";
 import AnnotationBox from "./AnnotationBox.vue";
 import type { NoteRecord } from "../../api/annotations";
 import type { PdfDocument } from "../../reader/pdfjs";
@@ -31,10 +32,23 @@ import {
   type PageBounds,
   type PageTextIndex,
   pageTextIndex,
+  type PageTextSource,
   type TextItem,
 } from "../../reader/text";
 import { createLocator, type Locator, type PagePosition } from "../../reader/locate";
-import { jobOf } from "../../ai/translationStore";
+import { buildPageLayouts, type PageLayout } from "../../reader/translateLayout";
+import {
+  concurrency,
+  concurrencyError,
+  jobCanStart,
+  jobOf,
+  jobProgress,
+  jobStartLabel,
+  openTranslation,
+  saveConcurrency,
+  startTranslation,
+} from "../../ai/translationStore";
+import { CONCURRENCY_CHOICES } from "../../api/translation";
 import type { PaperRecord } from "../../api/library";
 import {
   closeSelectionTranslation,
@@ -272,10 +286,15 @@ function onSelectionAction(
   }
 }
 
-// ---------- 整篇译文：PDF 左、译文右的左右分栏（T6.5；M7 F6 改成分栏 + 滚动联动）----------
-/** 译文面板是否展开：展开时 PDF 在左、逐段译文在右，两边滚动联动。 */
+// ---------- 整篇译文（T6.5；M7 F6 分栏；三期 R3/T1 起默认是排版保真视图）----------
+/** 译文开着吗。 */
 const translateOpen = ref(false);
-/** 只看译文：PDF 藏起来，译文占满阅读区。 */
+/**
+ * 译文的展示方式：排版保真（默认，译文按原版式覆盖在原页上，图表公式在原位）/
+ * 列表对照（PDF 左、逐段译文在右，滚动联动）。收起译文再开会回到排版保真。
+ */
+const translatePresentation = ref<"inplace" | "list">("inplace");
+/** 只看译文（列表对照里）：PDF 藏起来，译文占满阅读区。 */
 const translationOnly = ref(false);
 /** PDF 那边正读到的段（译文面板里高亮它）。 */
 const activeSegment = ref<number | null>(null);
@@ -286,8 +305,34 @@ const autostartTranslation = ref(false);
 /** 各页的文字、段落锚点和页面范围：全文提取过一次才有。 */
 let pageIndex: PageTextIndex[] | null = null;
 let pageBounds: Array<PageBounds | undefined> = [];
+/** 各页的原文素材（文字片段 + 页面范围）：排版保真的段落几何从这里来（R3/T1）。 */
+let pageSources: PageTextSource[] | null = null;
 /** 译文段落 ↔ PDF 位置的对照表；全文和段落都有了才建得出来。 */
 let locator: Locator | null = null;
+
+/**
+ * 每页的排版保真块（段落几何 + 段落 ↔ 翻译段的对位）。段落几何来自全文提取，
+ * 对位取决于翻译段的原文，所以段落原文变了要重建；段落状态与译文变了不用重建
+ * （覆盖层按 segmentIndex 现取现用）。
+ */
+const translateLayouts = shallowRef<Map<number, PageLayout>>(new Map());
+
+function rebuildTranslateLayouts() {
+  if (pageSources === null) {
+    translateLayouts.value = new Map();
+    return;
+  }
+  translateLayouts.value = new Map(
+    buildPageLayouts(
+      pageSources,
+      translationJob.segments.map((segment) => segment.sourceText),
+    ).map((page) => [page.pageNumber, page]),
+  );
+}
+
+function pageLayoutOf(pageNumber: number): PageLayout | undefined {
+  return translateLayouts.value.get(pageNumber);
+}
 
 /**
  * 正在被带着滚的那一侧。联动是双向的：PDF 滚动带着译文滚，译文滚动也带着 PDF 滚；
@@ -322,22 +367,49 @@ function toggleTranslateView() {
   translateOpen.value = true;
   // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
   annotateMode.value = false;
-  // 已经有译文的话，联动要靠全文里每段的位置：先把它算出来。
+  // 排版保真模式下没有译文面板，读翻译缓存这一步在这里做（列表模式是面板挂载时自己读）。
+  if (translatePresentation.value === "inplace") {
+    void openTranslation(props.paper.id).catch(() => undefined);
+  }
+  // 已经有译文的话，列表模式的联动要靠全文里每段的位置：先把它算出来。
   // 打开文献时页级缓存可能已经把全文抽完（fullTextOf 立即返回），这时
   // extractFullText 结尾那次对齐赶不上面板打开——这里等文本到手再对齐一次，
   // 两种时序（先抽完 / 后抽完）都覆盖。
   void fullTextOf()
     .catch(() => undefined)
     .then(() => {
-      if (translateOpen.value) {
+      if (translateOpen.value && translatePresentation.value === "list") {
         void nextTick(() => syncTranslationFromPdf(true));
       }
     });
 }
 
-/** 收起译文面板：显示方式也复位，下次打开还是「PDF 左、译文右」。 */
+/**
+ * 切换译文的展示方式。列表 → 排版保真：「只看译文」这个状态带不过去（排版保真里
+ * 没有这个概念）；排版保真 → 列表：面板刚挂出来，按 PDF 现在读到的位置对齐一次。
+ */
+function setTranslatePresentation(value: "inplace" | "list") {
+  if (translatePresentation.value === value) {
+    return;
+  }
+  translatePresentation.value = value;
+  if (value === "inplace") {
+    translationOnly.value = false;
+    return;
+  }
+  void fullTextOf()
+    .catch(() => undefined)
+    .then(() => {
+      if (translateOpen.value && translatePresentation.value === "list") {
+        void nextTick(() => syncTranslationFromPdf(true));
+      }
+    });
+}
+
+/** 收起译文：展示方式复位，下次打开还是排版保真。 */
 function closeTranslation() {
   translateOpen.value = false;
+  translatePresentation.value = "inplace";
   translationOnly.value = false;
   activeSegment.value = null;
   activeFromPanel = false;
@@ -346,6 +418,19 @@ function closeTranslation() {
 
 /** 这篇文献的翻译任务状态（段落缓存、进度）。 */
 const translationJob = jobOf(props.paper.id);
+
+// ---------- 排版保真的工具条（三期 R3/T1）：进度、开始、视图切换 ----------
+const inplaceProgress = computed(() => jobProgress(translationJob));
+const inplaceCanStart = computed(() => jobCanStart(translationJob));
+const inplaceStartLabel = computed(() => jobStartLabel(translationJob));
+
+function onInplaceConcurrencyChange(event: Event) {
+  void saveConcurrency(Number((event.target as HTMLSelectElement).value));
+}
+
+function startInplaceTranslation() {
+  void startTranslation(props.paper.id, fullTextOf);
+}
 
 /** 重建对照表（全文的段落位置 × 当前的译文段落）。 */
 function rebuildLocator() {
@@ -402,10 +487,10 @@ function offsetInScroller(position: PagePosition): number | null {
   );
 }
 
-/** PDF 滚到了别处：把译文面板滚到正读到的这一段（同一段就不动）。 */
+/** PDF 滚到了别处：把译文面板滚到正读到的这一段（同一段就不动）。只在列表对照里联动。 */
 function syncTranslationFromPdf(force = false) {
   const position = readingPosition();
-  if (!locator || !position || translationOnly.value) {
+  if (!locator || !position || translationOnly.value || translatePresentation.value !== "list") {
     return;
   }
   if (drivenSide === "pdf") {
@@ -484,11 +569,13 @@ function onTranslationSeek(index: number) {
   revealSegment(index);
 }
 
-// 译文段落变了（第一次切好段、重译后重读缓存）：对照表跟着重建，并按 PDF 当前的位置对齐一次。
+// 译文段落变了（第一次切好段、重译后重读缓存）：对照表与排版保真的对位跟着重建，
+// 列表模式再按 PDF 当前的位置对齐一次。
 watch(
   () => translationJob.segments.map((segment) => segment.sourceText).join("\u0000"),
   async () => {
     rebuildLocator();
+    rebuildTranslateLayouts();
     if (translateOpen.value) {
       await nextTick();
       syncTranslationFromPdf();
@@ -895,7 +982,7 @@ async function pageItems(pageNumber: number): Promise<{ items: TextItem[]; bound
   const viewBox = viewport.viewBox;
   return {
     items: content.items as TextItem[],
-    bounds: { top: viewBox[3], bottom: viewBox[1] },
+    bounds: { top: viewBox[3], bottom: viewBox[1], left: viewBox[0], right: viewBox[2] },
   };
 }
 
@@ -907,7 +994,10 @@ async function pageTextOf(pageNumber: number): Promise<string> {
 
 let fullTextRequest: Promise<string> | null = null;
 
-/** 全文文本（「补充全文」与整篇翻译共用）；只提取一次，失败后可重试。 */
+/** 文献加载这一趟（open()）。加载完之前就被要全文的调用方先等它（见 extractFullText）。 */
+let openTask: Promise<void> = Promise.resolve();
+
+/** 全文文本（整篇翻译、译文 ↔ PDF 滚动联动、页级缓存共用）；只提取一次，失败后可重试。 */
 function fullTextOf(): Promise<string> {
   if (!fullTextRequest) {
     fullTextRequest = extractFullText().catch((error: unknown) => {
@@ -919,6 +1009,12 @@ function fullTextOf(): Promise<string> {
 }
 
 async function extractFullText(): Promise<string> {
+  // 文献还没加载完就被要全文（刚打开就点了「全文翻译」）：等加载完再抽。不等的话这里按 0 页
+  // 抽出一个空串，还会被 fullTextOf 记住——这一趟里排版保真再也没有版面可画，整篇翻译送出去的
+  // 也是空文。
+  if (loading.value) {
+    await openTask;
+  }
   const pages = [];
   for (let n = 1; n <= pageCount.value; n++) {
     pages.push(await pageItems(n));
@@ -926,7 +1022,10 @@ async function extractFullText(): Promise<string> {
   // 顺手记下每页的段落位置：译文面板和 PDF 滚动联动时要靠它互相找位置。
   pageIndex = pageTextIndex(pages);
   pageBounds = pages.map((page) => page.bounds);
+  // 排版保真的段落几何与段落对位（三期 R3/T1）：素材就是这几页的原文。
+  pageSources = pages;
   rebuildLocator();
+  rebuildTranslateLayouts();
   if (translateOpen.value) {
     // 译文缓存可能比全文先到（那次对齐时对照表还没建出来）：这里补一次。
     void nextTick(() => syncTranslationFromPdf(true));
@@ -956,7 +1055,7 @@ async function cachePageTexts(): Promise<void> {
 }
 
 onMounted(() => {
-  void open();
+  openTask = open();
   void loadNotes(props.paper.id);
   registerReader({
     currentPage: () => currentPageNumber.value,
@@ -1013,9 +1112,20 @@ async function open() {
       void cachePageTexts();
     }
     if (props.translateOnOpen) {
-      // 文献列表行尾菜单的「全文翻译」：一进来就是分栏，并直接开始整篇翻译。
+      // 文献列表行尾菜单的「全文翻译」：一进来就是排版保真视图，并直接开始整篇翻译。
       autostartTranslation.value = true;
       translateOpen.value = true;
+      void openTranslation(props.paper.id)
+        .catch(() => undefined)
+        .then(() => {
+          if (
+            translateOpen.value &&
+            translatePresentation.value === "inplace" &&
+            jobCanStart(translationJob)
+          ) {
+            void startTranslation(props.paper.id, fullTextOf);
+          }
+        });
     }
     // 恢复到上次的页（连续模式下滚动过去）。带着跳页请求的不恢复：目标页优先。
     if (restored > 1 && pendingJump === null) {
@@ -1143,7 +1253,8 @@ function onRendered() {
 // ---------- 缩放 ----------
 function setManualScale(scale: number) {
   fitWidth.value = false;
-  manualScale.value = Math.min(Math.max(scale, 0.5), 3);
+  // 手动缩放的范围与排版保真 spike 对齐（三期 R3/T1）：0.8–3 倍。
+  manualScale.value = Math.min(Math.max(scale, 0.8), 3);
 }
 
 function zoomIn() {
@@ -1306,10 +1417,14 @@ async function flushProgress() {
         class="tool-btn"
         :class="{ active: translateOpen }"
         data-testid="translate-toggle"
-        :title="translateOpen ? '收起译文面板' : '整篇翻译：PDF 在左、逐段译文在右，滚动联动'"
+        :title="
+          translateOpen
+            ? '收起译文'
+            : '整篇翻译：译文按原版式覆盖在原文上（图表公式在原位；也可切到逐段对照列表）'
+        "
         @click="toggleTranslateView"
       >
-        {{ translateOpen ? "收起译文" : "对照翻译" }}
+        {{ translateOpen ? "收起译文" : "全文翻译" }}
       </button>
 
       <button
@@ -1422,7 +1537,67 @@ async function flushProgress() {
       {{ errorMessage }}
     </div>
 
-    <div v-else class="reader-body">
+    <!-- 排版保真的工具条（三期 R3/T1）：译文覆盖在原页上时，进度与视图切换在这里 -->
+    <div
+      v-if="!loading && errorMessage === '' && translateOpen && translatePresentation === 'inplace'"
+      class="translate-inplace-bar"
+      data-testid="translate-inplace-bar"
+    >
+      <button
+        type="button"
+        class="switch"
+        data-testid="translate-view-switch"
+        title="切到逐段对照的列表视图（PDF 在左、译文在右）"
+        @click="setTranslatePresentation('list')"
+      >
+        列表对照
+      </button>
+      <span class="presentation-label">排版保真：译文按原版式覆盖，图表公式在原位</span>
+      <span class="progress-text" data-testid="translate-progress-text">
+        {{ inplaceProgress.text }}
+      </span>
+      <div
+        v-if="inplaceProgress.total > 0"
+        class="progress-bar"
+        role="progressbar"
+        aria-label="翻译进度"
+        :aria-valuenow="inplaceProgress.percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div class="progress-fill" :style="{ width: `${inplaceProgress.percent}%` }"></div>
+      </div>
+      <label class="concurrency" title="同时翻译的段数。本地模型算力有限时调小更稳">
+        并发
+        <select
+          :value="concurrency"
+          data-testid="translate-concurrency"
+          :disabled="translationJob.translating"
+          @change="onInplaceConcurrencyChange"
+        >
+          <option v-for="n in CONCURRENCY_CHOICES" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="start-button"
+        data-testid="translate-start"
+        :disabled="!inplaceCanStart"
+        @click="startInplaceTranslation"
+      >
+        {{ inplaceStartLabel }}
+      </button>
+      <span
+        v-if="translationJob.error !== '' || concurrencyError !== ''"
+        class="translate-error-text"
+        data-testid="translate-error"
+        role="alert"
+      >
+        {{ translationJob.error !== "" ? translationJob.error : concurrencyError }}
+      </span>
+    </div>
+
+    <div v-if="!loading && errorMessage === ''" class="reader-body">
       <!-- 书签侧栏（无书签时整个入口不渲染） -->
       <aside
         v-if="outlineOpen && outlineItems.length > 0 && !translateOpen"
@@ -1474,9 +1649,9 @@ async function flushProgress() {
         </div>
       </div>
 
-      <!-- 整篇译文面板（T6.5；M7 F6 分栏）：停靠在 PDF 右边，两边滚动联动 -->
+      <!-- 列表对照（三期 R3/T1）：停靠在 PDF 右边，两边滚动联动。排版保真模式下不挂 -->
       <TranslateView
-        v-if="translateOpen"
+        v-if="translateOpen && translatePresentation === 'list'"
         ref="translatePanel"
         v-model:translation-only="translationOnly"
         :paper-id="paper.id"
@@ -1485,6 +1660,7 @@ async function flushProgress() {
         :autostart="autostartTranslation"
         @viewing="onTranslationViewing"
         @seek="onTranslationSeek"
+        @switch-presentation="setTranslatePresentation"
         @close="toggleTranslateView"
       />
 
@@ -1506,7 +1682,20 @@ async function flushProgress() {
           :scale="effectiveScale"
           @rendered="onRendered"
         >
-          <template #overlay="{ pageNumber }">
+          <template #overlay="{ pageNumber, inView }">
+            <!-- 排版保真（三期 R3/T1）：遮白与译文按原版式覆盖；备注层在它上面（可点可拖）。
+                 只在页面露出来时挂：几十页的论文每次段状态变化只重算看得见的那几页 -->
+            <TranslatedPageLayer
+              v-if="
+                translateOpen &&
+                translatePresentation === 'inplace' &&
+                inView &&
+                pageLayoutOf(pageNumber) !== undefined
+              "
+              :layout="pageLayoutOf(pageNumber)!"
+              :scale="effectiveScale"
+              :segments="translationJob.segments"
+            />
             <div
               class="annotation-layer"
               :class="{ inserting: annotateMode }"
@@ -1790,5 +1979,107 @@ async function flushProgress() {
 .perf-timing {
   position: absolute;
   left: -9999px;
+}
+
+/* 排版保真的工具条（三期 R3/T1）：与译文面板的工具条同一套控件的观感。 */
+.translate-inplace-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.translate-inplace-bar .switch {
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.translate-inplace-bar .switch:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.presentation-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.translate-inplace-bar .progress-text {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.translate-inplace-bar .progress-bar {
+  flex: 0 1 160px;
+  min-width: 40px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: var(--color-surface-hover);
+  overflow: hidden;
+}
+
+.translate-inplace-bar .progress-fill {
+  height: 100%;
+  background-color: var(--color-accent);
+  transition: width 0.2s ease;
+}
+
+.translate-inplace-bar .concurrency {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.translate-inplace-bar .concurrency select {
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+
+.translate-inplace-bar .start-button {
+  flex: 0 0 auto;
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.translate-inplace-bar .start-button:disabled {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.translate-error-text {
+  font-size: 12px;
+  color: #d04545;
+  overflow-wrap: anywhere;
 }
 </style>

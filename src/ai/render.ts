@@ -18,6 +18,14 @@ import hljs from "highlight.js/lib/common";
 import katex from "katex";
 import { Marked, type Tokens, type TokenizerAndRendererExtension } from "marked";
 
+import {
+  AMOUNT_SOURCE,
+  BLOCK_MATH_SOURCE,
+  BRACKET_MATH_BLOCK_SOURCE,
+  BRACKET_MATH_LINE_SOURCE,
+  INLINE_MATH_SOURCE,
+  PAREN_MATH_SOURCE,
+} from "./mathSpans";
 import { paperTitleOf } from "./refs";
 
 /**
@@ -74,24 +82,20 @@ const ALLOWED_ATTR = [
 ];
 
 // ---------- 公式记法（$...$ / $$...$$）----------
-// 规则参考 marked-katex-extension（MIT）与 KaTeX auto-render，针对中文语境放宽了
-// 「$ 前后必须是空格」的限制：「其中$\alpha$是学习率」是中文回答里最常见的写法。
+// 规则的源头在 src/ai/mathSpans.ts（排版保真视图用同一套规则切缓存译文里的公式），
+// 这里只是加上行首锚定给 marked 的分词器用。
 
 /** 行内公式：`$` 或 `$$` 起头，内容不跨行、首尾不留空白，结尾的 `$` 后面不能是数字或 `$`。 */
-const INLINE_MATH = /^(\${1,2})(?![\s$])((?:\\.|[^\\$\n])*?(?:\\.|[^\\$\n\s]))\1(?![\d$])/;
+const INLINE_MATH = new RegExp(`^${INLINE_MATH_SOURCE}`);
 
-/**
- * 金额开头的判定：「$20」「$1,000」「$100元」「$5 or」不算公式起点。
- * 数字后面直接跟空白、中文/全角字符或收尾标点的是金额；
- * 空白后面紧跟运算符或反斜杠命令的仍是公式（如 `$1 \le n$`、`$2 + x$`）。
- */
-const AMOUNT = /^\$\d+(?:[.,]\d+)*(?:[^ -~]|[.,;:!?)\]]|\s(?![-+\\=<>([{\\]))/;
+/** 「$20」「$1,000」这类金额不算公式起点（详见 mathSpans.ts）。 */
+const AMOUNT = new RegExp(`^${AMOUNT_SOURCE}`);
 
 /** 独立公式：`$$` 与 `$$` 之间可以跨行；前后可以各占一行，也可以写在同一行。 */
-const BLOCK_MATH = /^\$\$[ \t]*\n?((?:\\[\s\S]|[^\\])+?)[ \t]*\n?\$\$(?:[ \t]*\n+|[ \t]*$)/;
+const BLOCK_MATH = new RegExp(`^${BLOCK_MATH_SOURCE}`);
 
 /** LaTeX 圆括号定界符的行内公式：`\( ... \)`，内容不跨行（与 `$...$` 同一规则）。 */
-const PAREN_MATH = /^\\\((?![\s$])((?:\\.|[^\\$\n])*?(?:\\.|[^\\$\n\s]))\\\)/;
+const PAREN_MATH = new RegExp(`^${PAREN_MATH_SOURCE}`);
 
 /**
  * LaTeX 方括号定界符的独立公式（`\[ ... \]`），只认两种「排版成立」的形状：
@@ -99,8 +103,8 @@ const PAREN_MATH = /^\\\((?![\s$])((?:\\.|[^\\$\n])*?(?:\\.|[^\\$\n\s]))\\\)/;
  * - 整条公式（含首尾定界符）写在一行里，行尾到行末只有空白。
  * 中间的普通文字、行内代码里出现 `\[` 都不算——那里多半是转义的字面方括号。
  */
-const BRACKET_MATH_BLOCK = /^\\\[[ \t]*\n((?:\\[\s\S]|[^\\])+?)\n?[ \t]*\\\][ \t]*(?:\n+|$)/;
-const BRACKET_MATH_LINE = /^\\\[[ \t]*((?:\\.|[^\\\n])+?)[ \t]*\\\](?:$|(?:[ \t]*\n)+[ \t]*$)/;
+const BRACKET_MATH_BLOCK = new RegExp(`^${BRACKET_MATH_BLOCK_SOURCE}`);
+const BRACKET_MATH_LINE = new RegExp(`^${BRACKET_MATH_LINE_SOURCE}`);
 
 interface MathToken extends Tokens.Generic {
   type: "inlineMath" | "blockMath";

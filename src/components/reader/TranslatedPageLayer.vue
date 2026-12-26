@@ -1,0 +1,404 @@
+<script setup lang="ts">
+/**
+ * 排版保真视图的单页覆盖层（三期 R3/T1）：画在原页画布上面——
+ * 有译文的块逐行遮白（图表 / 公式 / 表格的行间空隙留给底图），译文按段落矩形原位覆盖，
+ * 字号自适应块高，放不下的块加「展开」浮层；没有译文的块原文照常显示，只给一个微弱的
+ * 「待译 / 译中」角标。译文里的行内公式（`$…$`）用 KaTeX 排，和列表对照里一个样子。
+ * 几何与译文对位是纯函数（src/reader/translateLayout.ts），这里只做渲染与交互；
+ * 坐标是 PDF 用户空间（y 向上），按 scale 换算成屏幕像素。
+ */
+import { computed, nextTick, ref, watch } from "vue";
+import { enhanceRendered } from "../../ai/render";
+import { scanMath, type MathPart } from "../../ai/mathSpans";
+import {
+  blockViewOf,
+  layoutPerf,
+  type PageLayout,
+  type SegmentState,
+} from "../../reader/translateLayout";
+import "katex/dist/katex.min.css";
+
+const props = defineProps<{
+  layout: PageLayout;
+  scale: number;
+  segments: SegmentState[];
+}>();
+
+interface ScreenRect {
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+}
+
+/** 用户空间矩形 → 页面内的像素定位（PDF 的 y 向上，页面的 top 在屏幕上是 0）。 */
+function rectStyle(box: { left: number; right: number; top: number; bottom: number }): ScreenRect {
+  const scale = props.scale;
+  return {
+    left: `${round((box.left - props.layout.pageLeft) * scale)}px`,
+    top: `${round((props.layout.pageTop - box.top) * scale)}px`,
+    width: `${round((box.right - box.left) * scale)}px`,
+    height: `${round((box.top - box.bottom) * scale)}px`,
+  };
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function badgeStyle(row: BlockRow): Record<string, string> {
+  return {
+    left: row.rect.left,
+    top: `calc(${row.rect.top} - 0.9em)`,
+  };
+}
+
+interface BlockRow {
+  key: string;
+  rect: ScreenRect;
+  masks: ScreenRect[];
+  /** 估算出来的字号（像素）：每次量 DOM 之前先回到它。 */
+  fontSizePx: number;
+  /** 最小可读字号（像素）：按 DOM 实测往回收字号时，收到这里为止。 */
+  minFontPx: number;
+  text: string;
+  /** 块里上屏的切片切成的正文 / 公式片段。 */
+  parts: MathPart[];
+  /** 「展开」浮层里给的整段译文，同样切成片段。 */
+  fullParts: MathPart[];
+  badge: "pending" | "running" | null;
+  estimatedTruncated: boolean;
+}
+
+/** 应用耗时（性能读数，写进 layoutPerf；只量 JS 的译文对位与字号计算，不含 DOM 提交）。 */
+const applyMs = ref(0);
+/** 单页覆盖的总耗时（性能读数）：从重算开始，到公式排完、DOM 量完、字号收完为止。 */
+const overlayMs = ref(0);
+const rows = ref<BlockRow[]>([]);
+
+/**
+ * 译文对位与字号都是即算即用：段落状态一变（缓存读出、某段译完、单段重译）整个重算一遍。
+ * 几何（遮白矩形、块位置）来自 props.layout，是建好的，这里只按 scale 换算成像素。
+ * 放在 watcher 里而不是 computed：这里会写性能读数，别让读数触发重算。
+ */
+function rebuild() {
+  const started = performance.now();
+  const built = props.layout.blocks.map((block) => {
+    const view = blockViewOf(block, props.segments);
+    const rect = rectStyle(block.rect);
+    return {
+      key: block.key,
+      rect,
+      masks: view.text === "" ? [] : block.masks.map((mask) => rectStyle(mask)),
+      fontSizePx: round(view.fontSize * props.scale),
+      minFontPx: round(view.minFontSize * props.scale),
+      text: view.text,
+      parts: view.parts,
+      fullParts: scanMath(view.fullText),
+      badge: view.badge,
+      estimatedTruncated: view.truncated,
+    };
+  });
+  applyMs.value = Math.round((performance.now() - started) * 100) / 100;
+  layoutPerf.applyMs[props.layout.pageNumber] = applyMs.value;
+  rows.value = built;
+}
+
+watch(
+  () => [props.layout, props.scale],
+  () => rebuild(),
+  { immediate: true },
+);
+// 段落状态在 store 里原地改（某段译完只改那一项），要深着看。
+watch(
+  () => props.segments,
+  () => rebuild(),
+  { deep: true },
+);
+
+/** 有译文的块的遮白矩形（没译文的块不遮白，原文留在画布上）。 */
+const visibleMasks = computed(() => rows.value.flatMap((row) => row.masks));
+
+// ---------- 按 DOM 实测收字号、判截断 ----------
+/** null = 量不了（还没排上版、测试环境）；否则是确实放不下的块。 */
+const overflow = ref<Record<string, boolean> | null>(null);
+const rootEl = ref<HTMLElement | null>(null);
+
+/**
+ * 估算的字号只是初值（公式宽度、中英混排都估不准）：进 DOM 之后逐块量，放不下就往回收字号，
+ * 收到最小可读字号还放不下才算截断。每次都先回到估算值，别让上一轮收过的字号留下来。
+ */
+async function refit() {
+  const started = performance.now();
+  await nextTick();
+  const stage = rootEl.value;
+  if (!stage) {
+    return;
+  }
+  // 先把公式排出来再量：公式的宽高和源码长度不是一回事。
+  enhanceRendered(stage);
+  const blocks = [...stage.querySelectorAll<HTMLElement>("[data-block]")];
+  // 第一遍只写：字号复位到估算值（上一轮收过的不能留下来）。
+  for (const el of blocks) {
+    el.style.fontSize = `${el.dataset.font ?? "0"}px`;
+  }
+  // 第二遍只读：读与读之间没有写，浏览器只排一次版。
+  const measured = blocks.map((el) => ({ el, client: el.clientHeight, content: el.scrollHeight }));
+  const found: Record<string, boolean> = {};
+  let measurable = false;
+  for (const { el, client, content } of measured) {
+    if (client === 0) {
+      continue;
+    }
+    measurable = true;
+    const min = Number(el.dataset.minFont ?? "0");
+    let size = Number(el.dataset.font ?? "0");
+    let height = content;
+    // 只有放不下的块才写一次、读一次：第一次按「可见高 ÷ 内容高」一步收到位，以后每次收 6%。
+    for (let attempt = 0; attempt < 4 && height > client + 1 && size > min + 0.05; attempt += 1) {
+      const ratio = attempt === 0 ? (client / height) * 1.02 : 0.94;
+      size = Math.max(min, size * ratio);
+      el.style.fontSize = `${size}px`;
+      height = el.scrollHeight;
+    }
+    if (height > client + 1) {
+      found[el.dataset.block ?? ""] = true;
+    }
+  }
+  overflow.value = measurable ? found : null;
+  overlayMs.value = Math.round((performance.now() - started) * 100) / 100;
+  layoutPerf.overlayMs[props.layout.pageNumber] = overlayMs.value;
+}
+
+watch([rows, () => props.scale], () => {
+  void refit();
+});
+void refit();
+
+/** 量得到 DOM 就听 DOM 的；量不到（测试环境）才用估算。 */
+const isTruncated = (row: BlockRow) =>
+  overflow.value === null ? row.estimatedTruncated : overflow.value[row.key] === true;
+
+// ---------- 「展开」浮层 ----------
+const expandedKey = ref<string | null>(null);
+const expandedRow = computed(() => rows.value.find((row) => row.key === expandedKey.value) ?? null);
+
+function toggleExpanded(key: string) {
+  expandedKey.value = expandedKey.value === key ? null : key;
+}
+
+// 浮层里的公式也是挂进 DOM 之后才排的。
+watch(expandedKey, () => {
+  void nextTick(() => {
+    if (rootEl.value) {
+      enhanceRendered(rootEl.value);
+    }
+  });
+});
+
+const popoverStyle = computed(() => {
+  const row = expandedRow.value;
+  if (!row) {
+    return {};
+  }
+  const pageWidthPx = props.layout.pageWidth * props.scale;
+  const width = Math.min(380, pageWidthPx - 16);
+  return {
+    left: `${Math.max(8, Math.min(parseFloat(row.rect.left), pageWidthPx - width - 8))}px`,
+    top: row.rect.top,
+    width: `${width}px`,
+  };
+});
+</script>
+
+<template>
+  <div
+    ref="rootEl"
+    class="translate-page-layer"
+    :data-testid="`translate-layer-${layout.pageNumber}`"
+    :data-apply-ms="applyMs"
+    :data-overlay-ms="overlayMs"
+    :data-build-ms="layoutPerf.buildMs"
+    :data-blocks="rows.length"
+    :data-text-blocks="rows.filter((row) => row.text !== '').length"
+  >
+    <div
+      v-for="(mask, index) in visibleMasks"
+      :key="`mask-${index}`"
+      class="translate-mask"
+      :style="mask"
+    ></div>
+
+    <template v-for="row in rows" :key="row.key">
+      <span
+        v-if="row.badge !== null"
+        class="translate-badge"
+        :class="row.badge"
+        :style="badgeStyle(row)"
+        :data-testid="`translate-badge-${row.badge}`"
+      >
+        {{ row.badge === "running" ? "译中…" : "待译" }}
+      </span>
+      <div
+        v-if="row.text !== ''"
+        :data-block="row.key"
+        :data-font="row.fontSizePx"
+        :data-min-font="row.minFontPx"
+        class="translate-block"
+        :class="{ truncated: isTruncated(row) }"
+        :style="{ ...row.rect, 'font-size': `${row.fontSizePx}px` }"
+      >
+        <template v-for="(part, partIndex) in row.parts" :key="`${partIndex}:${part.value}`">
+          <span
+            v-if="part.type === 'math'"
+            class="math"
+            :data-tex="part.value"
+            :data-display="part.display ? '1' : undefined"
+          ></span>
+          <template v-else>{{ part.value }}</template>
+        </template>
+        <button
+          v-if="isTruncated(row)"
+          type="button"
+          class="translate-expand"
+          data-testid="translate-expand"
+          title="展开看这一段的完整译文"
+          @click.stop="toggleExpanded(row.key)"
+        >
+          展开
+        </button>
+      </div>
+    </template>
+
+    <div v-if="expandedRow" class="translate-popover" :style="popoverStyle">
+      <button
+        type="button"
+        class="translate-popover-close"
+        data-testid="translate-popover-close"
+        aria-label="收起浮层"
+        @click="expandedKey = null"
+      >
+        ×
+      </button>
+      <div class="translate-popover-text" data-testid="translate-popover-text">
+        <template
+          v-for="(part, partIndex) in expandedRow.fullParts"
+          :key="`${partIndex}:${part.value}`"
+        >
+          <span
+            v-if="part.type === 'math'"
+            class="math"
+            :data-tex="part.value"
+            :data-display="part.display ? '1' : undefined"
+          ></span>
+          <template v-else>{{ part.value }}</template>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.translate-page-layer {
+  position: absolute;
+  inset: 0;
+  /* 不挡划选与备注点击；可交互的只有「展开」按钮和浮层（它们自己开 pointer-events）。 */
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 逐行遮白：盖住原文字，行与行之间、行右侧绕排区的图表留给底图。 */
+.translate-mask {
+  position: absolute;
+  background: #fff;
+}
+
+/* 译文块：绝对定位在段落矩形上，字数少了留白，多了缩字号，还放不下截断 +「展开」。
+   不用两端对齐：译文里夹着公式时，一行里断不开的地方多，两端对齐会把字距拉得很开。 */
+.translate-block {
+  position: absolute;
+  overflow: hidden;
+  line-height: 1.5;
+  color: #111;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.translate-block.truncated {
+  /* 截断的最后一行淡出，提示还有下文；完整文字在「展开」浮层里。 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+
+.translate-expand {
+  pointer-events: auto;
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  border: 1px solid var(--color-accent);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+/* 待译 / 译中 的角标：微弱、不遮内容，贴在块的右上角外沿。 */
+.translate-badge {
+  position: absolute;
+  font-size: 10px;
+  line-height: 1.2;
+  padding: 0 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.translate-badge.pending {
+  color: color-mix(in srgb, var(--color-text-secondary) 80%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  opacity: 0.7;
+}
+
+.translate-badge.running {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  opacity: 0.85;
+}
+
+/* 展开浮层：贴着块放，不推挤任何版面。 */
+.translate-popover {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 10;
+  max-height: 320px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--color-accent);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  padding: 10px 30px 10px 12px;
+}
+
+.translate-popover-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.translate-popover-text {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #111;
+  white-space: pre-wrap;
+}
+</style>

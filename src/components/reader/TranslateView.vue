@@ -16,7 +16,10 @@ import { CONCURRENCY_CHOICES, type TranslationSegment } from "../../api/translat
 import {
   concurrency,
   concurrencyError,
+  jobCanStart,
   jobOf,
+  jobProgress,
+  jobStartLabel,
   openTranslation,
   retrySegment,
   saveConcurrency,
@@ -48,6 +51,8 @@ const emit = defineEmits<{
   seek: [segmentIndex: number];
   close: [];
   "update:translationOnly": [value: boolean];
+  /** 读者要切到排版保真视图（三期 R3/T1）：由 PdfReader 决定怎么摆 */
+  "switch-presentation": [value: "inplace" | "list"];
 }>();
 
 /** 每段译文上方是否显示原文。 */
@@ -55,43 +60,15 @@ const showSource = ref(false);
 
 const job = computed(() => jobOf(props.paperId));
 
-const doneCount = computed(() => job.value.segments.filter((s) => s.status === "done").length);
-const remainingCount = computed(() => job.value.segments.filter((s) => s.status !== "done").length);
-
-/** 进度条：翻译进行中看这一轮，平时看缓存里已译的比例。 */
-const total = computed(() => (job.value.total > 0 ? job.value.total : job.value.segments.length));
-const done = computed(() => (job.value.total > 0 ? job.value.done : doneCount.value));
-const percent = computed(() =>
-  total.value > 0 ? Math.round((done.value / total.value) * 100) : 0,
-);
-
-const progressText = computed(() => {
-  if (job.value.extracting) {
-    return "正在提取全文…";
-  }
-  if (job.value.translating && job.value.total > 0) {
-    return `已翻译 ${job.value.done} / ${job.value.total} 段`;
-  }
-  return total.value > 0 ? `已译 ${done.value} / ${total.value} 段` : "";
-});
+const progress = computed(() => jobProgress(job.value));
+const total = computed(() => progress.value.total);
+const percent = computed(() => progress.value.percent);
+const progressText = computed(() => progress.value.text);
 
 /** 可以开始：没有在跑、缓存已读完，并且要么还没有任何缓存（第一次翻译），要么还有没译完的段。 */
-const canStart = computed(
-  () =>
-    !job.value.translating &&
-    !job.value.loading &&
-    (job.value.segments.length === 0 || remainingCount.value > 0),
-);
+const canStart = computed(() => jobCanStart(job.value));
 
-const startLabel = computed(() => {
-  if (job.value.translating) {
-    return "翻译中…";
-  }
-  if (job.value.segments.length === 0) {
-    return "翻译全文";
-  }
-  return remainingCount.value > 0 ? `翻译剩余 ${remainingCount.value} 段` : "已全部译完";
-});
+const startLabel = computed(() => jobStartLabel(job.value));
 
 const errorText = computed(() => job.value.error || concurrencyError.value);
 
@@ -275,6 +252,15 @@ onBeforeUnmount(() => {
         @click="emit('update:translationOnly', !props.translationOnly)"
       >
         只看译文
+      </button>
+      <button
+        type="button"
+        class="switch"
+        data-testid="translate-view-switch"
+        title="切到按原版式覆盖的译文页：图表、公式、表格留在原位"
+        @click="emit('switch-presentation', 'inplace')"
+      >
+        排版保真
       </button>
       <button
         type="button"

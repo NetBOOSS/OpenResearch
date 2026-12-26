@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  isEquationLine,
   itemsToText,
   joinPages,
   normalizeSelection,
   type PageBounds,
   type PageTextSource,
+  pageLines,
+  pageParagraphs,
   pageTextIndex,
   pageTexts,
   pagesToText,
+  type Line,
   type TextItem,
 } from "../text";
 
@@ -16,7 +20,7 @@ function item(
   x: number,
   y: number,
   text: string,
-  options: { endX?: number; size?: number; eol?: boolean } = {},
+  options: { endX?: number; size?: number; eol?: boolean; font?: string } = {},
 ): TextItem {
   const size = options.size ?? 10;
   return {
@@ -25,6 +29,8 @@ function item(
     width: (options.endX ?? x + text.length * 5) - x,
     height: size,
     hasEOL: options.eol ?? true,
+    // 没给字体就不带这个字段（pdf.js 之外的素材、别的测试手搭的片段都是这样）。
+    ...(options.font === undefined ? {} : { fontName: options.font }),
   };
 }
 
@@ -406,5 +412,146 @@ describe("pageTextIndex：段落锚点（译文 ↔ PDF 滚动联动用）", () 
     ).toEqual(["First ", "Second", "Third "]);
     expect(index[1]?.anchors).toEqual([{ offset: 0, top: 510, bottom: 498 }]);
     expect(index[2]?.anchors).toEqual([]);
+  });
+});
+
+describe("pageLines / pageParagraphs：给排版保真视图的行与段落", () => {
+  it("每页的正文行（去页边带与重复页眉），还没并成段落——成不了段落的公式碎片也留着", () => {
+    const pages: PageTextSource[] = [
+      {
+        bounds: LETTER,
+        items: [
+          // 页边带里的页码不要。
+          item(108, 770, "1", { endX: 114 }),
+          bodyLine(600, "The loss is defined over all training triples."),
+          // 公式碎片：没有词，成不了段落；排版保真要靠它找散落的上下标。
+          item(300, 580, "∑", { endX: 310 }),
+        ],
+      },
+    ];
+    const lines = pageLines(pages)[0]!;
+    expect(lines.map((line) => line.text)).toEqual([
+      "The loss is defined over all training triples.",
+      "∑",
+    ]);
+    // 段落只有不碎的那一段，带着成员行和它在页文本里的范围。
+    const [paragraph] = pageParagraphs(pages)[0]!;
+    expect(paragraph?.paragraph.lines).toHaveLength(1);
+    expect(paragraph?.offset).toBe(0);
+    expect(paragraph?.end).toBe("The loss is defined over all training triples.".length);
+    // 与全文同一条管线：段落范围落进页文本，取出来就是这一段。
+    const text = pageTextIndex(pages)[0]!.text;
+    expect(text.slice(paragraph?.offset ?? -1, paragraph?.end ?? -1)).toBe(
+      paragraph?.paragraph.text,
+    );
+  });
+
+  it("行的真实横向范围（left / right）：片段乱序到达、按顺序记的 endX 变短时也不受影响", () => {
+    // pdf.js 把上标（这里是小一号的 "2"）排在整行之后才给：并进来时 endX 被改成了上标的右沿 60。
+    const [line] = pageLines([
+      {
+        bounds: LETTER,
+        items: [
+          item(54, 600, "x", { endX: 60, eol: false }),
+          item(60, 600, " = f(a)", { endX: 100, eol: false }),
+          item(56.5, 603.6, "2", { size: 6, endX: 60 }),
+        ],
+      },
+    ])[0]!;
+    expect(line.endX).toBe(60);
+    expect(line.left).toBe(54);
+    expect(line.right).toBe(100);
+    // 素材没乱序时 left / right 就是 x / endX。
+    const [plain] = pageLines([{ bounds: LETTER, items: [bodyLine(600, "plain line")] }])[0]!;
+    expect([plain?.left, plain?.right]).toEqual([108, 504]);
+  });
+
+  it("上下标标记（scripted）：行里有明显小一号的片段时才有", () => {
+    const lines = pageLines([
+      {
+        bounds: LETTER,
+        items: [
+          item(108, 600, "h", { endX: 114, eol: false }),
+          item(114.5, 603.6, "i", { size: 6, endX: 118.5, eol: false }),
+          item(118.5, 600, " is the hidden state", { endX: 200 }),
+          bodyLine(580, "a plain line without any script"),
+        ],
+      },
+    ])[0]!;
+    expect(lines.map((line) => line.scripted)).toEqual([true, false]);
+  });
+
+  it("字体代号（fonts）：行里出现过的字体去重；并进来的脚注编号带上它的字体；没给字体时没有这个字段", () => {
+    const [mixed, footnote, merged, plain] = pageLines([
+      {
+        bounds: LETTER,
+        items: [
+          item(108, 600, "The ", { endX: 130, eol: false, font: "f1" }),
+          item(130, 600, "entity", { endX: 160, eol: false, font: "f2" }),
+          item(160, 600, " names", { endX: 190, eol: false, font: "f1" }),
+          item(190, 600, " are italic.", { endX: 240, font: "f1" }),
+        ],
+      },
+      {
+        bounds: LETTER,
+        items: [
+          // 编号自成一行（它的行尾标记已到），并回下一行开头。
+          item(120.7, 305.6, "1", { size: 6, endX: 123.6, font: "sup" }),
+          item(124.1, 301.8, "The source code is available", { size: 9, endX: 234, font: "f1" }),
+        ],
+      },
+      {
+        bounds: LETTER,
+        items: [
+          item(120.7, 305.6, "1", { size: 6, endX: 123.6 }),
+          item(124.1, 301.8, "The source code is released", { size: 9, endX: 234 }),
+        ],
+      },
+      { bounds: LETTER, items: [bodyLine(600, "plain")] },
+    ]).map((lines) => lines[0]!);
+    expect(mixed?.text).toBe("The entity names are italic.");
+    expect(mixed?.fonts).toEqual(["f1", "f2"]);
+    expect(footnote?.text.startsWith("1 The source code is available")).toBe(true);
+    expect(footnote?.fonts).toEqual(["sup", "f1"]);
+    expect("fonts" in (merged ?? {})).toBe(false);
+    expect("fonts" in (plain ?? {})).toBe(false);
+  });
+});
+
+describe("isEquationLine：公式行（排版保真视图不遮白、不覆盖）", () => {
+  const at = (text: string, options: Partial<Line> = {}): Line => ({
+    text,
+    x: 108,
+    endX: 504,
+    y: 600,
+    size: 10,
+    leadSize: 10,
+    open: false,
+    ...options,
+  });
+
+  it("带上下标或数学记号、又没有可译的文字的行是公式行（算子名、夹在公式里的连接词不算文字）", () => {
+    expect(isEquationLine(at("hi(l+1) = σ(∑ 1/ci,r W (l) o h(l)o )"))).toBe(true);
+    expect(isEquationLine(at("A = (W − λI)−1 X~"))).toBe(true);
+    expect(isEquationLine(at("lim x → 0"))).toBe(true);
+    expect(isEquationLine(at("softmax(x)i", { scripted: true }))).toBe(true);
+    // 带注记的整条公式、pdf.js 把它拆成的一截（上下标是它自己的）：夹着 with / for 也还是公式。
+    expect(isEquationLine(at("Br) with Q", { scripted: true }))).toBe(true);
+    expect(isEquationLine(at("for all i in V", { scripted: true }))).toBe(true);
+    expect(isEquationLine(at("diag(Q(l)) with Q(br)", { scripted: true }))).toBe(true);
+  });
+
+  it("英文正文、带汉字的行、算子名和连接词之外的词都不是公式行", () => {
+    expect(isEquationLine(at("where x is the input vector of the layer"))).toBe(false);
+    // 带着上下标的正文行也不是。
+    expect(isEquationLine(at("where h(l+1) is the hidden state", { scripted: true }))).toBe(false);
+    expect(isEquationLine(at("其中 softmax(x)_i 的值由下式给出"))).toBe(false);
+    expect(isEquationLine(at("其中 x ≥ 0。"))).toBe(false);
+    expect(isEquationLine(at("max pooling is applied after each layer"))).toBe(false);
+    // 没有上下标也没有数学记号的短行（「图 1」「Table 1」、只剩连接词的）不算。
+    expect(isEquationLine(at("图 1"))).toBe(false);
+    expect(isEquationLine(at("Table 1"))).toBe(false);
+    expect(isEquationLine(at("with and or for"))).toBe(false);
+    expect(isEquationLine(at("   "))).toBe(false);
   });
 });

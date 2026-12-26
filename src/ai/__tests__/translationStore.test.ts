@@ -173,6 +173,72 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 0]);
   });
 
+  it("这一轮结束后才到的进度事件不再记：之后重译的那一段不会被它顶回旧译文", async () => {
+    const store = await freshStore();
+    let report: ((progress: TranslationProgress) => void) | undefined;
+    let finish: (segments: TranslationSegment[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _text: string, onProgress: (p: TranslationProgress) => void) =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          report = onProgress;
+          finish = resolve;
+        }),
+    );
+    mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1)]);
+
+    const running = store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(report).toBeDefined());
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(2));
+    report?.({
+      done: 0,
+      total: 2,
+      segmentIndex: 1,
+      started: true,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+
+    // 命令的返回值先到：这一轮结束，段落以返回的那份为准（第二段还没译完）。
+    finish([finished(0, "第一段"), segment(1)]);
+    await running;
+    expect(store.jobOf(7).translating).toBe(false);
+    // 第二段的完成事件这才到：不改段落，也不把进度计数拨回去。
+    report?.({
+      done: 2,
+      total: 2,
+      segmentIndex: 1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: "这一轮里译出来的第二段",
+    });
+    expect(store.jobOf(7).segments[1]?.translatedText).toBe("");
+    expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 0]);
+
+    // 重译第二段，再重读一次缓存：看到的是重译的结果。
+    mocks.retryTranslationSegment.mockResolvedValue(finished(1, "重译后的第二段"));
+    await store.retrySegment(7, 1);
+    mocks.getPaperTranslation.mockResolvedValue([
+      finished(0, "第一段"),
+      finished(1, "重译后的第二段"),
+    ]);
+    await store.openTranslation(7);
+    expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual([
+      "第一段",
+      "重译后的第二段",
+    ]);
+  });
+
   it("「开始」事件比段落列表先到也记得住；视图关了再开、列表重读，「翻译中」还在", async () => {
     const store = await freshStore();
     let report: ((progress: TranslationProgress) => void) | undefined;

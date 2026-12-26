@@ -493,6 +493,25 @@ describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
     expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("active");
   });
 
+  it("手动缩放的范围是 0.8–3 倍（三期 R3/T1 与排版保真对齐）：到头就停", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const zoomText = () => wrapper.find('[data-testid="zoom-indicator"]').text();
+    const press = async (key: string, times: number) => {
+      for (let index = 0; index < times; index += 1) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      }
+      await flushPromises();
+    };
+
+    // 默认 1.2：减三次是 1.0 → 0.8 → 到头。
+    await press("-", 3);
+    expect(zoomText()).toBe("80%");
+    // 0.8 起加十一次到 3.0，第十二次到头。
+    await press("+", 12);
+    expect(zoomText()).toBe("300%");
+  });
+
   it("页码输入框跳转", async () => {
     const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
     await flushPromises();
@@ -962,8 +981,8 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
   });
 });
 
-describe("PdfReader M5：对照翻译入口（T6.5）", () => {
-  it("点「对照翻译」：PDF 在左、译文在右的分栏；「只看译文」藏起 PDF；工具栏和面板上的 × 都能收起", async () => {
+describe("PdfReader M5→R3：全文翻译的入口与两种展示（T6.5；三期 R3/T1）", () => {
+  it("点「全文翻译」默认是排版保真：覆盖层上页、进度条在工具条里；切「列表对照」回到分栏；「只看译文」藏起 PDF；× 和工具栏都能收起，再开回到排版保真", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
@@ -975,8 +994,21 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("收起译文");
     expect(wrapper.find('[data-testid="translate-toggle"]').classes()).toContain("active");
+    // 默认排版保真：覆盖层挂在页面上，列表面板不在，进度条在工具条里。
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
+    // PDF 还在（覆盖层画在它上面），没有被藏起来。
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+
+    // 切到列表对照：分栏回来，覆盖层与工具条退场。
+    await wrapper
+      .find('[data-testid="translate-inplace-bar"] [data-testid="translate-view-switch"]')
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
-    // PDF 还在左边，没有被藏起来。
     expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
 
     // 只看译文：PDF 藏起来，译文占满。
@@ -991,15 +1023,47 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     // 面板上的 × 收起。
     await wrapper.find('[data-testid="translate-close"]').trigger("click");
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("对照翻译");
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("全文翻译");
     expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
 
-    // 再打开，这回用工具栏收起。
+    // 再打开回到排版保真（默认），这回用工具栏收起。
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(false);
+  });
+
+  it("列表对照里开着「只看译文」时切回排版保真：PDF 回来；再切回列表也不是「只看译文」了", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    const barSwitch = () =>
+      wrapper.find('[data-testid="translate-inplace-bar"] [data-testid="translate-view-switch"]');
+    const panelSwitch = () =>
+      wrapper.find('[data-testid="translate-view"] [data-testid="translate-view-switch"]');
+    await barSwitch().trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-only"]').trigger("click");
+    await nextTick();
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(false);
+
+    // 面板上的「排版保真」：PDF 回来（排版保真画在它上面），面板退场。
+    await panelSwitch().trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
+
+    // 再切回列表对照：不是「只看译文」了，是分栏。
+    await barSwitch().trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').classes()).not.toContain("full");
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
   });
 
   /**
@@ -1110,6 +1174,10 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
       },
     });
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    // R3/T1 起默认是排版保真：联动测试要看列表对照，切过去。
+    await wrapper
+      .find('[data-testid="translate-inplace-bar"] [data-testid="translate-view-switch"]')
+      .trigger("click");
     await flushPromises();
     return {
       wrapper,
@@ -1367,7 +1435,7 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     expect(view.activeRow()).toBe("0");
   });
 
-  it("行菜单的「全文翻译」：一打开就是分栏并直接开始翻译；面板收起后再展开不会重新发起", async () => {
+  it("行菜单的「全文翻译」：一打开就是排版保真并直接开始翻译（R3/T1）；收起后再展开不会重新发起", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     let finish: (segments: unknown[]) => void = () => undefined;
@@ -1383,9 +1451,11 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     });
     await flushPromises();
     await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
-    // PDF 还在左边，没有让位给译文。
+    // PDF 还在（译文覆盖在它上面），没有让位。
     expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
-    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…");
 
     // 这一轮翻译结束。
@@ -1394,11 +1464,12 @@ describe("PdfReader M5：对照翻译入口（T6.5）", () => {
     expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译全文");
 
     // 收起、再从工具栏展开：只是看译文，不会重新发起。
-    await wrapper.find('[data-testid="translate-close"]').trigger("click");
-    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(false);
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
     expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
   });
 
@@ -2286,5 +2357,342 @@ describe("PdfReader：适宽、当前页与阅读位置", () => {
     await nextTick();
     // 第 2 页的页头早就露出来了，但中线 650 这时才进第 2 页。
     expect(indicator(wrapper)).toBe("2 / 3");
+  });
+});
+
+// ---------- 三期 R3/T1：排版保真视图的数据接线 ----------
+
+describe("PdfReader R3/T1：排版保真视图的数据", () => {
+  /** 一页两段：两个自然段（行距 40 拉开了段落间距）。 */
+  function twoParagraphDoc() {
+    return {
+      numPages: 1,
+      getPage: () =>
+        Promise.resolve({
+          ...fakePage(1),
+          getTextContent: async () => ({
+            items: [
+              {
+                str: "First paragraph words here.",
+                transform: [10, 0, 0, 10, 108, 700],
+                width: 300,
+                height: 10,
+                hasEOL: true,
+              },
+              {
+                str: "Second paragraph words here.",
+                transform: [10, 0, 0, 10, 108, 660],
+                width: 300,
+                height: 10,
+                hasEOL: true,
+              },
+            ],
+          }),
+        }),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  const row = (overrides: Partial<Record<string, unknown>> & { segmentIndex: number }) => ({
+    paperId: 7,
+    sourceText: "",
+    translatedText: "",
+    status: "done" as const,
+    model: "",
+    updatedAt: "",
+    ...overrides,
+  });
+
+  it("覆盖层跟着缓存走：已译块出清洗后的译文，待译块挂角标不遮白；进度事件把新译的段顶上屏", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: twoParagraphDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "**第一段**的【1 行 / 共 2 行】译文。",
+        status: "done",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        status: "pending",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    let push: ((update: unknown) => void) | null = null;
+    let finish: (segments: unknown[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _fullText: string, onProgress: (update: unknown) => void) => {
+        push = onProgress;
+        // 这一轮先挂着不结束：进度事件是在翻译进行中到达的。
+        return new Promise<unknown[]>((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+
+    // 已译块：清洗后的译文上屏，遮白跟着出。
+    expect(wrapper.find('[data-block="1-0-0"]').text()).toBe("第一段的译文。");
+    expect(wrapper.findAll(".translate-mask")).toHaveLength(1);
+    // 待译块：原文不遮白（没有自己的遮白），挂「待译」角标。
+    expect(wrapper.find('[data-testid="translate-badge-pending"]').exists()).toBe(true);
+    expect(wrapper.find('[data-block="1-1-0"]').exists()).toBe(false);
+
+    // 点「翻译剩余 1 段」跑一轮：进度事件把第二段顶上屏，角标消失。
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+    expect(push).not.toBeNull();
+    push!({
+      done: 1,
+      total: 1,
+      segmentIndex: 1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: "第二段译好了。",
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-block="1-1-0"]').text()).toContain("第二段译好了。");
+    expect(wrapper.find('[data-testid="translate-badge-pending"]').exists()).toBe(false);
+    expect(wrapper.findAll(".translate-mask")).toHaveLength(2);
+
+    // 这一轮结束：以后端返回的完整列表为准。
+    finish([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "**第一段**的【1 行 / 共 2 行】译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段译好了。",
+      }),
+    ]);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("已全部译完");
+    expect(wrapper.find('[data-block="1-1-0"]').text()).toContain("第二段译好了。");
+  });
+
+  it("覆盖层只在页面露出来时挂：还没滚到的页不挂，滚进来再挂，滚出去就收掉", async () => {
+    // 假观察器不主动报告：页面打开、版面算好之后，这一页仍算没露在滚动区里。
+    const view = fakeIntersectionObserver();
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: twoParagraphDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "第一段的译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段的译文。",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    const layer = () => wrapper.find('[data-testid="translate-layer-1"]').exists();
+    expect(layer()).toBe(false);
+
+    view.show(1, true);
+    await flushPromises();
+    expect(layer()).toBe(true);
+    expect(wrapper.find('[data-block="1-0-0"]').text()).toBe("第一段的译文。");
+
+    view.show(1, false);
+    await flushPromises();
+    expect(layer()).toBe(false);
+  });
+
+  it("文献还在加载就点「全文翻译」：全文等加载完再抽，排版保真照常出块", async () => {
+    // 回归：这时按 0 页抽出一个空串、还被 fullTextOf 记住，这一趟里再也画不出版面，
+    // 页级缓存写下去的也是空的。
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mocks.loadPdf.mockImplementation(async () => {
+      await gate;
+      return { doc: twoParagraphDoc(), destroy: () => Promise.resolve() };
+    });
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "第一段的译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段的译文。",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    // 工具栏在加载中就点得到。
+    expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(false);
+
+    release();
+    await flushPromises();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-block="1-0-0"]').text()).toBe("第一段的译文。");
+    // 页级缓存写下去的是真的页文本（不是空的）。
+    expect(mocks.savePageTexts).toHaveBeenCalledWith(
+      7,
+      expect.arrayContaining([
+        expect.objectContaining({ pageNo: 1, text: expect.stringContaining("First paragraph") }),
+      ]),
+    );
+  });
+
+  it("开发直连源没有页级缓存那一步：加载中要全文的那一次调用自己等加载完", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      }),
+    );
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mocks.loadPdf.mockImplementation(async () => {
+      await gate;
+      return { doc: twoParagraphDoc(), destroy: () => Promise.resolve() };
+    });
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "第一段的译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段的译文。",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}), devSourceUrl: "/tmp-perf/x.pdf" },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(false);
+
+    // 这条路上加载完以后没有别的地方再要全文：只靠刚才那一次调用。
+    release();
+    await flushPromises();
+    await flushPromises();
+    expect(mocks.savePageTexts).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-block="1-0-0"]').text()).toBe("第一段的译文。");
+  });
+
+  it("排版保真里点「列表对照」带译文缓存：两边的读法都在（面板挂出来，覆盖层退场）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: twoParagraphDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "第一段的译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段的译文。",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper
+      .find('[data-testid="translate-inplace-bar"] [data-testid="translate-view-switch"]')
+      .trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(false);
+    // 对照列表里的两段都在，重译按钮也在（改 1 段只重译该段的入口不变）。
+    expect(wrapper.findAll(".segment-row")).toHaveLength(2);
+    expect(wrapper.find('[data-testid="translate-segment-retry"]').exists()).toBe(true);
+  });
+
+  it("改一段重译：在列表对照里点某一段的「重译」，回到排版保真只有那一块换了译文，别的块不动", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: twoParagraphDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: "First paragraph words here.",
+        translatedText: "第一段的译文。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段的译文。",
+      }),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    mocks.retryTranslationSegment.mockResolvedValue(
+      row({
+        segmentIndex: 1,
+        sourceText: "Second paragraph words here.",
+        translatedText: "第二段重译后的译文。",
+      }),
+    );
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    const blockText = (key: string) => wrapper.find(`[data-block="${key}"]`).text();
+    expect(blockText("1-0-0")).toBe("第一段的译文。");
+    expect(blockText("1-1-0")).toBe("第二段的译文。");
+
+    // 到列表对照里重译第二段。
+    await wrapper
+      .find('[data-testid="translate-inplace-bar"] [data-testid="translate-view-switch"]')
+      .trigger("click");
+    await flushPromises();
+    await wrapper.findAll('[data-testid="translate-segment-retry"]')[1]!.trigger("click");
+    await flushPromises();
+
+    // 回到排版保真：第二块换了译文，第一块没动，也没有重新发起整篇翻译。
+    await wrapper
+      .find('[data-testid="translate-view"] [data-testid="translate-view-switch"]')
+      .trigger("click");
+    await flushPromises();
+    expect(blockText("1-0-0")).toBe("第一段的译文。");
+    expect(blockText("1-1-0")).toBe("第二段重译后的译文。");
+    expect(mocks.retryTranslationSegment).toHaveBeenCalledTimes(1);
+    expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 1);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
   });
 });

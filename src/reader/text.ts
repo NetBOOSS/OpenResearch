@@ -16,12 +16,19 @@ export interface TextItem {
   width: number;
   height: number;
   hasEOL: boolean;
+  /**
+   * pdf.js 给这段文字的字体代号（如 "g_d0_f1"）。正文的各种字体（常规、斜体、粗体）各有各的代号，
+   * 作图软件嵌进矢量图的字体又有自己的一套。只给排版保真视图认「图里的文字」用（见 translateLayout.ts）。
+   */
+  fontName?: string;
 }
 
-/** 页面范围（PDF 用户空间），用来识别页眉页脚所在的页边带。 */
+/** 页面范围（PDF 用户空间），用来识别页眉页脚所在的页边带；left/right 是页面的 x 范围（栏切分、屏幕坐标换算用）。 */
 export interface PageBounds {
   top: number;
   bottom: number;
+  left?: number;
+  right?: number;
 }
 
 /** 一页的素材：文字片段 + 页面范围。 */
@@ -63,6 +70,24 @@ export interface Line {
   leadSize: number;
   /** 还可以往后接片段（没遇到行尾标记） */
   open: boolean;
+  /**
+   * 行在页面上的真实横向范围（最左片段的起点、最右片段的终点）。`x` / `endX` 是按片段
+   * 到达顺序记的，pdf.js 把上下标、大运算符排在行尾之后时，`endX` 会比实际的短
+   * （"…weights a_ij,r , where" 之后才到下一行开头的 ∑）。只给排版保真取矩形用；
+   * 分段启发式、全文都不看它，缓存照常复用。
+   */
+  left?: number;
+  right?: number;
+  /**
+   * 行里有没有上下标（有的片段字号明显小于行内最大字号）。公式行的特征之一：排版保真
+   * 视图据此把公式行排除在覆盖之外（见 isEquationLine）；拼行本身不受它影响。
+   */
+  scripted?: boolean;
+  /**
+   * 行里出现过的字体代号（去重）；素材没给字体时没有这个字段。只给排版保真认「图里的文字」用，
+   * 拼行本身不受它影响。
+   */
+  fonts?: string[];
 }
 
 /** 段落和它在页面上的纵向位置：{ 文字, 第一行上沿, 最后一行下沿, 成员行 }。 */
@@ -76,6 +101,28 @@ export type PlacedParagraph = {
    */
   lines: Line[];
 };
+
+/** 段落盒：段落连同它在页文本里的范围（整篇翻译的段落 ↔ 页面上的段落对位用，见 translateLayout.ts）。 */
+export interface PlacedParagraphBox {
+  paragraph: PlacedParagraph;
+  /** 段落第一个字符在页文本里的偏移。 */
+  offset: number;
+  /** 段落结束的位置（不含段后的空行分隔）。 */
+  end: number;
+}
+
+/**
+ * 段落在页文本里的起止。每段后面跟一个空行分隔（+2），这与 indexLines 的锚点偏移
+ * 是同一套累加——两边共用这一个函数，锚点和段落范围不会各走各的。
+ */
+function paragraphOffsets(paragraphs: PlacedParagraph[]): Array<{ offset: number; end: number }> {
+  let offset = 0;
+  return paragraphs.map((paragraph) => {
+    const start = offset;
+    offset += paragraph.text.length + 2;
+    return { offset: start, end: start + paragraph.text.length };
+  });
+}
 
 // 阈值都是「字号的倍数」。版式五花八门，取的是常见论文排版的中间值。
 /** 基线偏移超过它算另一行：要容得下上下标（约 0.3 倍），又要小于行距（约 1.2 倍）。 */
@@ -124,6 +171,10 @@ function hasLeadingMarker(line: Line): boolean {
 /** 把片段按基线拼成行。 */
 function buildLines(items: TextItem[]): Line[] {
   const lines: Line[] = [];
+  /** 每行里最小的字号（与 lines 一一对应；最后用来判断这一行有没有上下标）。 */
+  const minSizes: number[] = [];
+  /** 每行里出现过的字体代号（与 lines 一一对应）。 */
+  const lineFonts: Array<Set<string>> = [];
   let line: Line | null = null;
   for (const item of items) {
     // 旋转过的文字（arXiv 侧边水印、竖排表头）不是正文。
@@ -143,6 +194,12 @@ function buildLines(items: TextItem[]): Line[] {
       line.endX = e + item.width;
       line.size = Math.max(line.size, size);
       line.open = !item.hasEOL;
+      line.left = Math.min(line.left!, e);
+      line.right = Math.max(line.right!, e + item.width);
+      minSizes[minSizes.length - 1] = Math.min(minSizes[minSizes.length - 1]!, size);
+      if (item.fontName !== undefined) {
+        lineFonts[lineFonts.length - 1]!.add(item.fontName);
+      }
       continue;
     }
     line = {
@@ -153,9 +210,20 @@ function buildLines(items: TextItem[]): Line[] {
       size,
       leadSize: size,
       open: !item.hasEOL,
+      left: e,
+      right: e + item.width,
     };
     lines.push(line);
+    minSizes.push(size);
+    lineFonts.push(new Set(item.fontName === undefined ? [] : [item.fontName]));
   }
+  lines.forEach((built, index) => {
+    built.scripted = minSizes[index]! < built.size * 0.85;
+    const fonts = lineFonts[index]!;
+    if (fonts.size > 0) {
+      built.fonts = [...fonts];
+    }
+  });
   // 编号自成一行、紧贴在它标注的那行上方时（脚注标记），并到那行开头。
   return lines.flatMap((current, i) => {
     const next = lines[i + 1];
@@ -165,6 +233,10 @@ function buildLines(items: TextItem[]): Line[] {
       Math.abs(next.y - current.y) <= next.size * LINE_TOLERANCE
     ) {
       next.text = `${current.text.trim()} ${next.text}`;
+      const fonts = [...new Set([...(current.fonts ?? []), ...(next.fonts ?? [])])];
+      if (fonts.length > 0) {
+        next.fonts = fonts;
+      }
       return [];
     }
     return [current];
@@ -343,11 +415,60 @@ function isJunk(paragraph: string): boolean {
   return !(numbers.length >= 3 && /^[\d\s.,%()\[\]+\-−–:;/*]*$/.test(text));
 }
 
+/** 公式里的算子、函数名之外，还当作「公式记号名」的几个词（softmax、diag …）。 */
+const MATH_NAMES = new Set([
+  ...OPERATORS,
+  "diag",
+  "softmax",
+  "relu",
+  "sigmoid",
+  "sign",
+  "sgn",
+  "conv",
+  "embed",
+  "rank",
+  "tr",
+]);
+
+/** 数学关系与运算记号：正文里几乎不出现，出现就说明这一行是公式（或表格里的数）。 */
+const MATH_SYMBOL = /[=+×·⋅∑∏∫≤≥≠≈≡∈∉⊂⊆∪∩→←↔∞∂∇±⊕⊗⋯√∝≪≫∼‖|]/;
+
+/**
+ * 公式里夹着的连接词（"… ) with Q"）：算不上「可译的词」。只列进得了下面四字母起的词表的；
+ * and、or、for 三个字母，不会被查到，不用列。
+ */
+const MATH_CONNECTORS = new Set(["with"]);
+
+const PROSE_WORD = /[A-Za-z]{4,}/g;
+
+/**
+ * 这一行是不是公式（排版保真视图用，三期 R3/T1）：公式行不遮白、不覆盖，原版渲染留在原位。
+ * 只影响覆盖，不影响全文与翻译段。
+ *
+ * 认的是「没有可译的文字」：没有两个以上的汉字，也没有算子名、连接词之外四字母以上的词
+ * ——英文正文一行里几乎必有这样的词。此外还要带着上下标或数学记号，免得把「图 1」这类
+ * 短行、几个词凑成的一行当成公式。
+ */
+export function isEquationLine(line: Line): boolean {
+  const text = line.text.trim();
+  if ((text.match(/[\u4e00-\u9fff]/g) ?? []).length >= 2) {
+    return false;
+  }
+  for (const word of text.match(PROSE_WORD) ?? []) {
+    const lower = word.toLowerCase();
+    if (!MATH_NAMES.has(lower) && !MATH_CONNECTORS.has(lower)) {
+      return false;
+    }
+  }
+  return line.scripted === true || MATH_SYMBOL.test(text);
+}
+
 /**
  * 表格的数据行：一行里大多是独立的数（"TransE(2013) 0.168 0.345 …"）。
  * 行与行不并成段，逐行保留。正文里夹着几个引用号、基金号的行不算——要看数占多大比例。
+ * 排版保真视图据此认表格（表格不覆盖，见 src/reader/translateLayout.ts）。
  */
-function isDataRow(line: Line): boolean {
+export function isDataRow(line: Line): boolean {
   const tokens = line.text.trim().split(/\s+/);
   const numeric = tokens.filter((token) => /^\W*\d+(?:\.\d+)?\W*$/.test(token)).length;
   return numeric >= 4 && numeric / tokens.length >= 0.7;
@@ -452,19 +573,14 @@ function textFromLines(lines: Line[]): string {
 /** 一页的文字，和每个段落开头在这段文字里的位置。 */
 function indexLines(lines: Line[]): PageTextIndex {
   const paragraphs = paragraphsFromLines(lines);
-  let offset = 0;
-  const anchors = paragraphs.map((paragraph) => {
-    const anchor = {
-      offset,
-      top: paragraph.top,
-      bottom: paragraph.bottom,
-    };
-    offset += paragraph.text.length + 2;
-    return anchor;
-  });
+  const offsets = paragraphOffsets(paragraphs);
   return {
     text: paragraphs.map((item) => item.text).join("\n\n"),
-    anchors,
+    anchors: paragraphs.map((paragraph, i) => ({
+      offset: offsets[i]!.offset,
+      top: paragraph.top,
+      bottom: paragraph.bottom,
+    })),
   };
 }
 
@@ -502,20 +618,36 @@ export function pageTextIndex(pages: PageTextSource[]): PageTextIndex[] {
 }
 
 /**
- * 每页的段落（连同成员行，P3S 排版保真 spike 用）：与 [`pageTextIndex`] 同一条管线
- * （拼行、去页边带、去每页重复的页眉页脚），只是把段落切出来时连成员行一起留着——
- * 译文按原版式覆盖时，段落的矩形要从成员行聚合（见 src/reader/layout.ts）。
+ * 每页的正文行：与 [`pageTextIndex`] 同一条管线的前半段（拼行、去页边带、去每页重复的
+ * 页眉页脚），还没并成段落——公式碎片这类成不了段落的行也在这里。排版保真视图据此把
+ * 正文行旁边散落的上下标一并遮白（见 src/reader/translateLayout.ts）。
  */
-export function pageParagraphLines(pages: PageTextSource[]): PlacedParagraph[][] {
+export function pageLines(pages: PageTextSource[]): Line[][] {
   const built = pages.map((page) => ({ lines: buildLines(page.items), bounds: page.bounds }));
   const running = findRunningLines(built);
   return built.map(({ lines, bounds }) =>
-    paragraphsFromLines(
-      lines.filter(
-        (line) => keepBodyLine(line, bounds) && !running.has(runningKey(line, bounds) ?? ""),
-      ),
+    lines.filter(
+      (line) => keepBodyLine(line, bounds) && !running.has(runningKey(line, bounds) ?? ""),
     ),
   );
+}
+
+/**
+ * 每页的段落（连同成员行和在页文本里的范围）：与 [`pageTextIndex`] 同一条管线
+ * （拼行、去页边带、去每页重复的页眉页脚），把段落切出来时连成员行和偏移一起留着——
+ * 排版保真视图（三期 R3/T1）从成员行聚合段落矩形（见 src/reader/layout.ts），
+ * 从偏移把页面上的段落对到整篇翻译的段落上（见 src/reader/translateLayout.ts）。
+ */
+export function pageParagraphs(pages: PageTextSource[]): PlacedParagraphBox[][] {
+  return pageLines(pages).map((lines) => {
+    const paragraphs = paragraphsFromLines(lines);
+    const offsets = paragraphOffsets(paragraphs);
+    return paragraphs.map((paragraph, i) => ({
+      paragraph,
+      offset: offsets[i]!.offset,
+      end: offsets[i]!.end,
+    }));
+  });
 }
 
 /** 整篇的文字（各页之间空一行；空页跳过）。 */
