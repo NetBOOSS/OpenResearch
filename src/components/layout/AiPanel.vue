@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// 右栏：AI 助手。M4 起提供模型服务设置入口并显示当前使用中的模型；
+// AI 助手面板的内容（三期 R1/T1 起收进右侧工具箱 ToolDock：收起/展开的外壳与顶栏归
+// ToolDock 管，这里只留会话列表、模型状态与对话面板）。
+// M4 起提供模型服务设置入口并显示当前使用中的模型；
 // M5 起里面是对话面板；二期 B7 起顶栏可以选「科研助手（内置）/ 直连模型」，并显示科研助手的状态；
 // 二期 C1 起顶部是会话列表（新建 / 重命名 / 删除，随打开的文献筛过），没有打开文献时是工作台会话。
-// open 为 false 时收起为一条窄竖栏，点击可再展开。
 import { computed, onMounted, ref, watch } from "vue";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
@@ -25,22 +26,16 @@ import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ProviderSettingsDialog from "../settings/ProviderSettingsDialog.vue";
 
 const props = defineProps<{
-  /** AI 栏是否展开 */
-  open: boolean;
   /** 正在阅读的文献；null = 显示文献列表，AI 栏是工作台会话 */
   paper?: PaperRecord | null;
 }>();
 
 const emit = defineEmits<{
-  /** v-model:open 双向绑定 */
-  "update:open": [value: boolean];
+  /** 向上请求收起工具箱（ToolDock 的外壳负责真正的收起） */
+  collapse: [];
 }>();
 
 const currentPaper = computed(() => props.paper ?? null);
-
-function toggle() {
-  emit("update:open", !props.open);
-}
 
 /** 当前使用中的模型配置（null = 还没有启用任何配置） */
 const activeProvider = ref<ModelProvider | null>(null);
@@ -186,12 +181,7 @@ async function onClearConfirmed() {
 </script>
 
 <template>
-  <aside
-    v-if="props.open"
-    class="ai-panel"
-    data-testid="ai-panel"
-    :style="{ width: '340px', flex: '0 0 340px' }"
-  >
+  <aside class="ai-panel" data-testid="ai-panel">
     <header class="pane-header">
       <h2>AI 助手</h2>
       <div class="header-actions">
@@ -219,10 +209,10 @@ async function onClearConfirmed() {
         <button
           type="button"
           class="pane-toggle"
-          data-testid="ai-panel-collapse"
-          title="收起 AI 栏"
-          aria-label="收起 AI 栏"
-          @click="toggle"
+          data-testid="tool-dock-collapse"
+          title="收起工具箱"
+          aria-label="收起工具箱"
+          @click="emit('collapse')"
         >
           »
         </button>
@@ -408,24 +398,6 @@ async function onClearConfirmed() {
     </div>
   </aside>
 
-  <div
-    v-else
-    class="ai-rail"
-    data-testid="ai-panel-rail"
-    :style="{ width: '36px', flex: '0 0 36px' }"
-  >
-    <button
-      type="button"
-      class="pane-toggle"
-      data-testid="ai-panel-expand"
-      title="展开 AI 栏"
-      aria-label="展开 AI 栏"
-      @click="toggle"
-    >
-      «
-    </button>
-  </div>
-
   <ProviderSettingsDialog
     :open="settingsOpen"
     @close="settingsOpen = false"
@@ -457,18 +429,10 @@ async function onClearConfirmed() {
 .ai-panel {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
   background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
-}
-
-.ai-rail {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 8px;
-  background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
 }
 
 .header-actions {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
-import AiPanel from "../AiPanel.vue";
+import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { panelOpen } from "../../../ai/store";
@@ -41,8 +41,12 @@ vi.mock("../../../api/library", async (importOriginal) => {
 });
 
 // AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
+// 右侧工具箱的收起状态记在本地：每个用例都从「展开」开始，别沾上一个用例留下的值。
+const TOOLBOX_KEY = "paper-reader.toolbox-collapsed";
+
 beforeEach(() => {
   panelOpen.value = true;
+  localStorage.removeItem(TOOLBOX_KEY);
 });
 
 describe("App 三栏布局壳", () => {
@@ -57,10 +61,11 @@ describe("App 三栏布局壳", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it("渲染文献库侧栏、阅读区与 AI 栏三个区域", () => {
+  it("渲染文献库侧栏、阅读区与右侧工具箱三个区域", () => {
     const wrapper = mount(App);
     expect(wrapper.find('[data-testid="library-sidebar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="reader-pane"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
 
@@ -73,36 +78,85 @@ describe("App 三栏布局壳", () => {
     expect(reader.attributes("style")).toContain("min-width: 0");
   });
 
-  it("AI 栏默认展开且固定 340px", () => {
+  it("工具箱默认展开且固定 340px", () => {
     const wrapper = mount(App);
-    const aiPanel = wrapper.find('[data-testid="ai-panel"]');
-    expect(aiPanel.attributes("style")).toContain("340px");
+    const dock = wrapper.find('[data-testid="tool-dock"]');
+    expect(dock.attributes("style")).toContain("340px");
   });
 
-  it("点击收起按钮折叠 AI 栏，出现窄竖栏入口", async () => {
+  it("点击收起按钮折叠工具箱，出现窄竖栏入口", async () => {
     const wrapper = mount(App);
-    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
+    await wrapper.find('[data-testid="tool-dock-collapse"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
-    expect(panelOpen.value).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
   });
 
-  it("点击展开按钮恢复 AI 栏", async () => {
+  it("点击展开按钮恢复工具箱", async () => {
     const wrapper = mount(App);
-    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
-    await wrapper.find('[data-testid="ai-panel-expand"]').trigger("click");
+    await wrapper.find('[data-testid="tool-dock-collapse"]').trigger("click");
+    await wrapper.find('[data-testid="tool-dock-expand"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(false);
   });
 
-  it("AI 栏收着的时候别处把它拉开（划选「解释 / 提问」），界面跟着展开", async () => {
+  it("收起状态记在本地：重启（重新挂载）后还是收着的（R1 验收 3）", async () => {
+    const first = mount(App);
+    await first.find('[data-testid="tool-dock-collapse"]').trigger("click");
+    expect(localStorage.getItem(TOOLBOX_KEY)).toBe("1");
+    first.unmount();
+
+    // 模拟退出应用再打开：右栏是收着的窄竖栏；展开后记回「展开」。
+    const second = mount(App);
+    expect(second.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
+    await second.find('[data-testid="tool-dock-expand"]').trigger("click");
+    expect(localStorage.getItem(TOOLBOX_KEY)).toBe("0");
+    second.unmount();
+
+    const third = mount(App);
+    expect(third.find('[data-testid="tool-dock"]').exists()).toBe(true);
+  });
+
+  it("工具箱收着的时候别处把它拉开（划选「解释 / 提问」），界面跟着展开", async () => {
+    localStorage.setItem(TOOLBOX_KEY, "1");
     panelOpen.value = false;
     const wrapper = mount(App);
-    expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
 
     panelOpen.value = true;
     await Promise.resolve();
-    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(false);
+  });
+
+  it("窗口拉窄时右栏优先收起，不把中间区挤死（R1 验收 4）；拉回宽窗口不自动展开", async () => {
+    const wrapper = mount(App);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
+
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", {
+      value: 900,
+      configurable: true,
+      writable: true,
+    });
+    window.dispatchEvent(new Event("resize"));
+    await Promise.resolve();
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
+
+    // 拉回宽窗口：不自动展开（用户手动展开要尊重），本地状态记着「收起」。
+    Object.defineProperty(window, "innerWidth", {
+      value: 1600,
+      configurable: true,
+      writable: true,
+    });
+    window.dispatchEvent(new Event("resize"));
+    await Promise.resolve();
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
+    expect(localStorage.getItem(TOOLBOX_KEY)).toBe("1");
+    Object.defineProperty(window, "innerWidth", {
+      value: originalWidth,
+      configurable: true,
+      writable: true,
+    });
   });
 
   it("没有打开文献时 AI 栏是工作台会话：对话面板在，会话列表的范围是工作台", async () => {
@@ -171,20 +225,21 @@ describe("M7 F3：左侧目录栏可以收起", () => {
   });
 });
 
-describe("AiPanel 组件", () => {
-  it("open=false 时只渲染窄竖栏并向父组件发出 update:open", async () => {
-    const wrapper = mount(AiPanel, { props: { open: false } });
-    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="ai-panel-rail"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="ai-panel-expand"]').trigger("click");
-    expect(wrapper.emitted("update:open")?.[0]).toEqual([true]);
+describe("ToolDock 组件", () => {
+  it("collapsed=false 渲染 AI 面板内容；点收起钮发出 update:collapsed=true", async () => {
+    const wrapper = mount(ToolDock, { props: { collapsed: false } });
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="tool-dock-collapse"]').trigger("click");
+    expect(wrapper.emitted("update:collapsed")?.[0]).toEqual([true]);
   });
 
-  it("open=true 时点击收起按钮发出 update:open=false", async () => {
-    const wrapper = mount(AiPanel, { props: { open: true } });
-    await wrapper.find('[data-testid="ai-panel-collapse"]').trigger("click");
-    expect(wrapper.emitted("update:open")?.[0]).toEqual([false]);
+  it("collapsed=true 只渲染窄竖栏，点展开钮发出 update:collapsed=false", async () => {
+    const wrapper = mount(ToolDock, { props: { collapsed: true } });
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="tool-dock-expand"]').trigger("click");
+    expect(wrapper.emitted("update:collapsed")?.[0]).toEqual([false]);
   });
 });
 

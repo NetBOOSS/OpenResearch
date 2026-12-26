@@ -4,7 +4,7 @@ import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
 import ReaderPane from "./components/layout/ReaderPane.vue";
-import AiPanel from "./components/layout/AiPanel.vue";
+import ToolDock from "./components/layout/ToolDock.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import { panelOpen } from "./ai/store";
@@ -24,11 +24,15 @@ onMounted(() => {
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
   // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
   void ensurePaperTitles();
+  // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
+  syncToolboxToWidth();
+  window.addEventListener("resize", syncToolboxToWidth);
 });
 
 onBeforeUnmount(() => {
   stopModelWarmUp?.();
   stopModelWarmUp = null;
+  window.removeEventListener("resize", syncToolboxToWidth);
 });
 
 /** 当前文献列表范围（全部 / 某目录 / 未分组），由左栏目录树驱动 */
@@ -138,6 +142,51 @@ watch(sidebarCollapsed, (collapsed) => {
     // 存不了只影响「下次打开还记得」，不影响这一次。
   }
 });
+
+// ---------- 右侧工具箱（三期 R1/T1）：整体可收起，状态记在本地 ----------
+
+const TOOLBOX_COLLAPSED_KEY = "paper-reader.toolbox-collapsed";
+
+function readToolboxCollapsed(): boolean {
+  try {
+    return localStorage.getItem(TOOLBOX_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const toolboxCollapsed = ref(readToolboxCollapsed());
+
+watch(toolboxCollapsed, (collapsed) => {
+  try {
+    localStorage.setItem(TOOLBOX_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // 存不了只影响「下次打开还记得」，不影响这一次。
+  }
+});
+
+/**
+ * 划选「解释 / 提问」会拉起 AI 栏：工具箱收着时展开它（T2 起还会切到 AI 助手标签）。
+ * 反方向不同步：手动收起不动 panelOpen——它只在这一个 watcher 里被读。
+ */
+watch(panelOpen, (open) => {
+  if (open) {
+    toolboxCollapsed.value = false;
+  }
+});
+
+/**
+ * 窗口拉窄时右栏优先收起（验收 4：三栏不叠死）：宽度不够三栏并排就把工具箱收起来，
+ * 给中间的阅读区让位。只在变窄的方向上自动收，不自动展开（用户手动展开要尊重）。
+ * 阈值 1024：左栏 260 + 工具箱 340 之外，中间至少留 400 出头；再窄就并不下三栏了。
+ */
+const TOOLBOX_AUTO_COLLAPSE_WIDTH = 1024;
+
+function syncToolboxToWidth() {
+  if (window.innerWidth < TOOLBOX_AUTO_COLLAPSE_WIDTH) {
+    toolboxCollapsed.value = true;
+  }
+}
 </script>
 
 <template>
@@ -160,8 +209,9 @@ watch(sidebarCollapsed, (collapsed) => {
       />
       <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
     </ReaderPane>
-    <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开 -->
-    <AiPanel v-model:open="panelOpen" :paper="readingPaper" />
+    <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
+         右侧工具箱的整体收起由 App 记在本地（三期 R1/T1）。 -->
+    <ToolDock v-model:collapsed="toolboxCollapsed" :paper="readingPaper" />
   </div>
 </template>
 
