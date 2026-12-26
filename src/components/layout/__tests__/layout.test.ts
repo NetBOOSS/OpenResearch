@@ -242,6 +242,46 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="paper-library"]')).toBeTruthy();
   });
+
+  it("阅读中打开设置页：阅读器只是被盖住、不卸载（同一个实例）；✕ 回来原样还在", async () => {
+    const only = {
+      id: 1,
+      collectionId: 1,
+      title: "第一篇",
+      authors: "",
+      year: 2017,
+      journal: "",
+      remarks: "",
+      filePath: "papers/a.pdf",
+      currentPage: 1,
+      totalPages: 15,
+      progressPercent: null,
+      createdAt: "2026-12-24 12:00:00",
+    };
+    mocks.listPapers.mockResolvedValue([only]);
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    const reader = wrapper.findComponent(PdfReader);
+    expect(reader.exists()).toBe(true);
+    // 根元素是同一个 DOM 节点 = 没有卸载重建。
+    const readerElement = reader.element;
+
+    // 齿轮打开设置页：页盖在中间区上，阅读器实例还是那一个（卸载重建会丢阅读位置、
+    // 重载 PDF、把译文面板收起来），只是标成被盖住。
+    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    expect(wrapper.find(".pdf-reader").classes()).toContain("covered");
+
+    await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+    expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
+  });
 });
 
 describe("M7 F3：左侧目录栏可以收起", () => {

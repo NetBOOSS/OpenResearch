@@ -65,6 +65,11 @@ const props = defineProps<{
   translateOnOpen?: boolean;
   /** 外部要的跳页（二期 E1/E2：引用芯片与 open_paper）；nonce 变一次跳一次。 */
   jump?: { page: number; nonce: number } | null;
+  /**
+   * 被设置页盖住（三期 R1/T4）：设置页铺在中间区上面，阅读器不卸载、版面不动，只是看不见。
+   * 盖着时不响应快捷键（焦点在设置页的按钮 / 下拉框上，方向键不该翻底下这一页）。
+   */
+  covered?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -1189,6 +1194,9 @@ const modeHint = computed(() =>
 
 // ---------- 快捷键 ----------
 function onKeydown(event: KeyboardEvent) {
+  if (props.covered) {
+    return;
+  }
   const target = event.target as HTMLElement | null;
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
     return;
@@ -1284,7 +1292,7 @@ async function flushProgress() {
 </script>
 
 <template>
-  <section class="pdf-reader">
+  <section class="pdf-reader" :class="{ covered: props.covered }">
     <header class="reader-toolbar">
       <button type="button" class="back-btn" data-testid="reader-close" @click="emit('close')">
         ← 返回列表
@@ -1558,6 +1566,12 @@ async function flushProgress() {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+}
+
+/* 被设置页盖住（R1/T4）：只藏不撤——版面原样留着，滚动位置、缩放、译文面板都不动，
+   回来还在原处。不能用 display: none（滚动位置会清零）也不能卸载重建（会重载 PDF）。 */
+.pdf-reader.covered {
+  visibility: hidden;
 }
 
 .reader-toolbar {

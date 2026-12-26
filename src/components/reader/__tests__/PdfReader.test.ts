@@ -519,6 +519,25 @@ describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
   });
+
+  it("被设置页盖住时（covered，R1/T4）快捷键不翻页不缩放；盖子掀开就恢复", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}), covered: true } });
+    await flushPromises();
+
+    // 盖着的时候焦点在设置页的按钮 / 下拉框上，方向键不该动底下被盖住的阅读器。
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "+" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
+    expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("120%");
+    expect(wrapper.find(".pdf-reader").classes()).toContain("covered");
+
+    await wrapper.setProps({ covered: false });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+    expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
+  });
 });
 
 describe("PdfReader M7：阅读模式（F7 文案 / F8 单页从页首开始）", () => {

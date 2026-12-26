@@ -200,24 +200,31 @@ function syncToolboxToWidth() {
       @open-paper="openPaper($event)"
     />
     <ReaderPane>
-      <!-- 设置页是中间区的第三个视图：主区域整页切换（不是弹窗），✕ 或点目录树 / 打开文献离开。 -->
+      <!-- 设置页是中间区的第三个视图：铺满中间区（主区域整页切换，不是弹窗），
+           ✕ 或点目录树 / 打开文献离开。 -->
       <SettingsPage
         v-if="activeView === 'settings'"
         @close="activeView = 'library'"
         @changed="settingsVersion += 1"
       />
-      <template v-else>
-        <PdfReader
-          v-if="readingPaper !== null"
-          :key="readingPaper.id"
-          :paper="readingPaper"
-          :dev-source-url="devPdfUrl ?? undefined"
-          :translate-on-open="translateOnOpen"
-          :jump="readerJump"
-          @close="closePaper"
-        />
-        <PaperLibrary v-else ref="paperLibrary" :scope="selectedScope" @open="openPaper" />
-      </template>
+      <!-- 阅读中打开设置页：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、把译文面板和缩放
+           清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页回来变成 3/9）。 -->
+      <PdfReader
+        v-if="readingPaper !== null"
+        :key="readingPaper.id"
+        :paper="readingPaper"
+        :dev-source-url="devPdfUrl ?? undefined"
+        :translate-on-open="translateOnOpen"
+        :jump="readerJump"
+        :covered="activeView === 'settings'"
+        @close="closePaper"
+      />
+      <PaperLibrary
+        v-if="readingPaper === null && activeView !== 'settings'"
+        ref="paperLibrary"
+        :scope="selectedScope"
+        @open="openPaper"
+      />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
          工具箱的收起状态与标签记在 toolboxStore（三期 R1）。 -->

@@ -4,6 +4,9 @@
  * 现有各设置区块分区搬进来：模型服务（原对话框的列表+表单）、Claude CLI、
  * 页面缓存、外部 Agent——区块内容原样保留（服务商与外部 Agent 由 R2 统一重做）。
  * 右栏工具箱的齿轮与左下角的设置按钮都打开这一页。
+ *
+ * 这一页铺满中间区（绝对定位盖在上面）。阅读中打开时底下的阅读器不卸载、只是被盖住：
+ * 从设置页回来还在读到的那一处，PDF 不重载、译文面板不收。
  */
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import ClaudeCliSettings from "./ClaudeCliSettings.vue";
@@ -64,10 +67,12 @@ const emit = defineEmits<{
 
 <style scoped>
 .settings-page {
+  /* 铺满中间区，盖在阅读器上面（阅读器被盖住时不卸载，见 App） */
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
   overflow: hidden;
   background-color: var(--color-bg);
 }
