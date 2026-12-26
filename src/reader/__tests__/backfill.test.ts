@@ -172,8 +172,8 @@ describe("页文本缓存的隐藏补齐（E0）", () => {
 
   it("补不了的文献（文件没了 / 不是 PDF）会一直留在待补列表里：这一轮只试一次，循环收得住", async () => {
     vi.useFakeTimers();
-    // 真实行为：补不了的文献没有缓存行，每次挑活都还会被挑到（联调库里就有三篇这样的）；
-    // 补好的那篇存完就从列表里消失。
+    // 真实行为：补不了的文献没有缓存行，每次挑活都还会被挑到（联调库里那篇假 PDF
+    // 导入用的就一直被挑到）；补好的那篇存完就从列表里消失。
     let missing = [paper(1, "文件没了"), paper(4, "好的一篇"), paper(3, "不是 PDF")];
     mocks.papersMissingPageTexts.mockImplementation(async () => missing);
     mocks.savePageTexts.mockImplementation(async (id: number) => {
