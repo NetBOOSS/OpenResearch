@@ -1421,6 +1421,20 @@ describe("历史消息的后端标注（二期 E8）", () => {
   });
 });
 
+describe("翻页即上报（二期 E8）", () => {
+  it("reportReaderPage 把文献和页码报给界面状态（划选清空）；报不成也不抛", async () => {
+    mocks.updateUiContext.mockClear();
+    store.reportReaderPage(7, 5);
+    expect(mocks.updateUiContext).toHaveBeenCalledTimes(1);
+    expect(mocks.updateUiContext).toHaveBeenCalledWith({ paperId: 7, page: 5, selection: "" });
+
+    mocks.updateUiContext.mockClear();
+    mocks.updateUiContext.mockRejectedValueOnce(new Error("no invoke"));
+    expect(() => store.reportReaderPage(7, 6)).not.toThrow();
+    await Promise.resolve();
+  });
+});
+
 describe("工具的跳转与确认（二期 E1/E2/E3/E5）", () => {
   it("open_paper 的工具调用一到，界面就发跳转请求", async () => {
     vi.useFakeTimers();

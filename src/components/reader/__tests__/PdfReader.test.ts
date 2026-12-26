@@ -48,6 +48,7 @@ const agentMocks = vi.hoisted(() => ({
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
   agentBackendStatus: vi.fn(),
+  updateUiContext: vi.fn(),
 }));
 
 const annotationMocks = vi.hoisted(() => ({
@@ -61,6 +62,7 @@ vi.mock("../../../api/agent", () => ({
   agentSend: agentMocks.agentSend,
   agentCancel: agentMocks.agentCancel,
   agentBackendStatus: agentMocks.agentBackendStatus,
+  updateUiContext: agentMocks.updateUiContext,
 }));
 
 vi.mock("../../../api/library", () => ({
@@ -317,6 +319,55 @@ describe("PdfReader T4.1", () => {
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
     await wrapper.setProps({ jump: { page: 1, nonce: 2 } });
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("1 / 3");
+  });
+
+  it("翻页即上报界面状态（二期 E8）：500 毫秒防抖，连翻两页只报最后那一页", async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+      await flushPromises();
+      agentMocks.updateUiContext.mockClear();
+
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+      await flushPromises();
+      vi.advanceTimersByTime(300);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+      await flushPromises();
+      expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+      // 第二次翻页把 500 毫秒重新计：离第一次翻页已经过了 600 毫秒，还是不该报。
+      vi.advanceTimersByTime(300);
+      expect(agentMocks.updateUiContext).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(200);
+      expect(agentMocks.updateUiContext).toHaveBeenCalledTimes(1);
+      expect(agentMocks.updateUiContext).toHaveBeenLastCalledWith({
+        paperId: 7,
+        page: 3,
+        selection: "",
+      });
+      wrapper.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("开发直连源（devSourceUrl）不报界面状态；卸载时不再补报", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      }),
+    );
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}), devSourceUrl: "/tmp-perf/x.pdf" },
+    });
+    await flushPromises();
+    agentMocks.updateUiContext.mockClear();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    await flushPromises();
+    await new Promise<void>((resolve) => setTimeout(resolve, 700));
+    expect(agentMocks.updateUiContext).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("加载失败显示错误", async () => {
