@@ -142,6 +142,78 @@ describe("renderMarkdown：公式记法（$...$ / $$...$$）", () => {
   });
 });
 
+describe("renderMarkdown：\\( \\) 与 \\[ \\] 定界符归一化（三期 R0/F2）", () => {
+  it("行内 \\(\\alpha\\) 与 $...$ 归一化到同一个占位元素", () => {
+    const html = renderMarkdown("其中 \\(\\alpha\\) 是学习率。");
+    expect(html).toContain('class="math" data-tex="\\alpha"');
+    expect(html).not.toContain("data-display");
+    expect(html).not.toContain("\\alpha\\)");
+  });
+
+  it("块级 \\[...\\]（前后各占一行）成独立公式占位", () => {
+    const container = render("推导：\n\n\\[\nE = mc^2\n\\]\n\n后文\n");
+    const placeholders = container.querySelectorAll<HTMLElement>(".math");
+    expect(placeholders).toHaveLength(1);
+    expect(placeholders[0]?.dataset.display).toBe("1");
+    expect(placeholders[0]?.dataset.tex).toBe("E = mc^2");
+    expect(container.textContent).toContain("后文");
+  });
+
+  it("混合消息：$...$、$$...$$、\\(...\\)、\\[...\\] 四种写法各归其位", () => {
+    const container = render(
+      [
+        "质能关系是 $E = mc^2$，质量项写作 \\(m_0 c^2\\)。",
+        "",
+        "$$",
+        "\\int_0^1 x^2\\,dx = \\frac{1}{3}",
+        "$$",
+        "",
+        "矩阵形式：",
+        "",
+        "\\[",
+        "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}",
+        "\\]",
+        "",
+        "完。",
+      ].join("\n"),
+    );
+    const placeholders = [...container.querySelectorAll<HTMLElement>(".math")];
+    expect(placeholders).toHaveLength(4);
+    // 行内两种写法都不带 display；块级两种写法都带。
+    const inline = placeholders.filter((el) => el.dataset.display !== "1");
+    const display = placeholders.filter((el) => el.dataset.display === "1");
+    expect(inline.map((el) => el.dataset.tex)).toEqual(["E = mc^2", "m_0 c^2"]);
+    expect(display.map((el) => el.dataset.tex)).toEqual([
+      "\\int_0^1 x^2\\,dx = \\frac{1}{3}",
+      "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}",
+    ]);
+    expect(container.textContent).toContain("质能关系是");
+    expect(container.textContent).toContain("完。");
+  });
+
+  it("不成对的定界符不当公式：只有 \\( 留着字面括号", () => {
+    const html = renderMarkdown("开括号 \\( 没有闭括号；\\[ 也是。");
+    expect(html).not.toContain('class="math"');
+    expect(html).toContain("开括号 ( 没有闭括号；[ 也是。");
+  });
+
+  it("行内代码与代码块里的 \\( 与 \\[ 不当公式", () => {
+    const html = renderMarkdown(
+      '写法 `\\(x\\)` 与 `\\[y\\]`，代码块：\n\n```\nfn f() { let s = "\\("; }\n\\[not math\\]\n```\n',
+    );
+    expect(html).not.toContain('class="math"');
+    expect(html).toContain("<code>\\(x\\)</code>");
+    expect(html).toContain("\\[not math\\]");
+  });
+
+  it("KaTeX 展开后 \\(...\\) 行内公式与 \\[...\\] 独立公式都排版出来", () => {
+    const container = render("行内 \\(\\frac{a}{b}\\) 与独立：\n\n\\[\n\\sum_i x_i\n\\]\n");
+    expect(container.querySelectorAll(".katex")).toHaveLength(2);
+    expect(container.querySelector(".katex-display")).not.toBeNull();
+    expect(container.querySelector<HTMLElement>(".math")?.dataset.rendered).toBe("1");
+  });
+});
+
 describe("enhanceRendered：公式展开", () => {
   it("行内公式展开成 KaTeX，占位属性保留、源码不再以文本出现", () => {
     const container = render("其中$\\alpha$是学习率。");

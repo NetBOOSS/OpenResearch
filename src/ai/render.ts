@@ -8,7 +8,9 @@
  * 3. 高亮和公式在消毒之后、由可信库直接生成到 DOM 上。它们需要的行内样式、MathML、SVG
  *    从不经过白名单，白名单也就不必为它们开口子。
  *
- * 公式记法：行内 `$...$`，独立 `$$...$$`（成对写在一行，或前后各占一行）。
+ * 公式记法：行内 `$...$`（或 `\(...\)`），独立 `$$...$$`（或 `\[...\]`；成对写在一行，
+ * 或前后各占一行）。四种定界符都归一化到同一种公式占位元素（三期 R0/F2：模型不一定
+ * 按提示词用美元符号，`\(...\)`、`\[...\]` 也要能渲染）。
  */
 
 import DOMPurify from "dompurify";
@@ -88,6 +90,18 @@ const AMOUNT = /^\$\d+(?:[.,]\d+)*(?:[^ -~]|[.,;:!?)\]]|\s(?![-+\\=<>([{\\]))/;
 /** 独立公式：`$$` 与 `$$` 之间可以跨行；前后可以各占一行，也可以写在同一行。 */
 const BLOCK_MATH = /^\$\$[ \t]*\n?((?:\\[\s\S]|[^\\])+?)[ \t]*\n?\$\$(?:[ \t]*\n+|[ \t]*$)/;
 
+/** LaTeX 圆括号定界符的行内公式：`\( ... \)`，内容不跨行（与 `$...$` 同一规则）。 */
+const PAREN_MATH = /^\\\((?![\s$])((?:\\.|[^\\$\n])*?(?:\\.|[^\\$\n\s]))\\\)/;
+
+/**
+ * LaTeX 方括号定界符的独立公式（`\[ ... \]`），只认两种「排版成立」的形状：
+ * - 开头的 `\[` 单独占一行，内容可跨行，结尾 `\]` 在行尾或单独占一行；
+ * - 整条公式（含首尾定界符）写在一行里，行尾到行末只有空白。
+ * 中间的普通文字、行内代码里出现 `\[` 都不算——那里多半是转义的字面方括号。
+ */
+const BRACKET_MATH_BLOCK = /^\\\[[ \t]*\n((?:\\[\s\S]|[^\\])+?)\n?[ \t]*\\\][ \t]*(?:\n+|$)/;
+const BRACKET_MATH_LINE = /^\\\[[ \t]*((?:\\.|[^\\\n])+?)[ \t]*\\\](?:$|(?:[ \t]*\n)+[ \t]*$)/;
+
 interface MathToken extends Tokens.Generic {
   type: "inlineMath" | "blockMath";
   text: string;
@@ -119,6 +133,27 @@ function mathPlaceholder(tex: string, display: boolean): string {
 function findInlineMath(src: string): number {
   for (let index = src.indexOf("$"); index !== -1; index = src.indexOf("$", index + 1)) {
     if (INLINE_MATH.test(src.slice(index))) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** 从 `src` 里找下一个 `\( ` 起点且整条规则成立的位置；找不到返回 -1。 */
+function findParenMath(src: string): number {
+  for (let index = src.indexOf("\\("); index !== -1; index = src.indexOf("\\(", index + 1)) {
+    if (PAREN_MATH.test(src.slice(index))) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** 从 `src` 里找下一个 `\[` 起点且两种独立公式形状之一成立的位置；找不到返回 -1。 */
+function findBracketMath(src: string): number {
+  for (let index = src.indexOf("\\["); index !== -1; index = src.indexOf("\\[", index + 1)) {
+    const rest = src.slice(index);
+    if (BRACKET_MATH_BLOCK.test(rest) || BRACKET_MATH_LINE.test(rest)) {
       return index;
     }
   }
@@ -179,7 +214,56 @@ function mathExtension(): TokenizerAndRendererExtension[] {
     },
     renderer: render,
   };
-  return [inline, block];
+  // \( ... \)（三期 R0/F2）：与 $...$ 同一条规则、同一个占位元素，只是定界符不同。
+  const parenInline: TokenizerAndRendererExtension = {
+    name: "parenMath",
+    level: "inline",
+    start(src) {
+      const index = findParenMath(src);
+      return index === -1 ? undefined : index;
+    },
+    tokenizer(src) {
+      const match = PAREN_MATH.exec(src);
+      if (!match) {
+        return undefined;
+      }
+      const token: MathToken = {
+        type: "inlineMath",
+        raw: match[0],
+        text: match[1] ?? "",
+        displayMode: false,
+      };
+      return token;
+    },
+    renderer: render,
+  };
+  // \[ ... \]（三期 R0/F2）：与 $$...$$ 同一条规则，渲染成独立公式。
+  // start 只在整条规则成立的位置报告下标：块级切分会把段落从这里断开，乱报会把
+  // 行内代码、代码块一起卷进公式里（单测「行内代码与代码块里的 \( 与 \[ 不当公式」钉住）。
+  const bracketBlock: TokenizerAndRendererExtension = {
+    name: "bracketMath",
+    level: "block",
+    start(src) {
+      const index = findBracketMath(src);
+      return index === -1 ? undefined : index;
+    },
+    tokenizer(src) {
+      const block = BRACKET_MATH_BLOCK.exec(src);
+      const match = block ?? BRACKET_MATH_LINE.exec(src);
+      if (!match) {
+        return undefined;
+      }
+      const token: MathToken = {
+        type: "blockMath",
+        raw: match[0],
+        text: (match[1] ?? "").trim(),
+        displayMode: true,
+      };
+      return token;
+    },
+    renderer: render,
+  };
+  return [inline, parenInline, block, bracketBlock];
 }
 
 // ---------- 引用芯片（ref:12#p5，二期 E1）----------

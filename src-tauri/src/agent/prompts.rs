@@ -26,7 +26,8 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
             "你是文献阅读器里的科研助手，正在和一个不绑定具体文献的「工作台会话」对话，用中文回答。\n\
              \n\
              回答要求：依据对话历史回答；需要事实而对话里没有的就明说，不要臆造；\
-             用户消息里以「> 」开头的引用块是他粘贴或划选的文字。\n\
+             公式用 LaTeX 写（行内 $...$、独立公式 $$...$$ 且单独占一行），不要把公式\
+             写成纯文本记法。用户消息里以「> 」开头的引用块是他粘贴或划选的文字。\n\
              \n\
              {SHARED_RULES}\n\
              研究现状扫描（用户想了解某个方向的研究现状时）：先用 ask_user 和用户确认检索\
@@ -58,8 +59,10 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
          {page_text}\n\
          \n\
          回答要求：先依据上面的材料、对话历史和工具检索的结果回答；材料里没有的就明说，\
-         不要臆造文献内容；需要引用原文时标出页码。用户消息里以「> 」开头的引用块是他在 \
-         PDF 里划选的文字。\n\
+         不要臆造文献内容；需要引用原文时标出页码。公式用 LaTeX 写：行内公式用 $...$、\
+         独立公式用 $$...$$ 且单独占一行——界面按这套定界符把公式渲染成排版结果，\
+         不要把公式写成 h_i^(l+1) 这样的纯文本记法。用户消息里以「> 」开头的引用块是\
+         他在 PDF 里划选的文字。\n\
          \n\
          {SHARED_RULES}",
         title = paper.title,
@@ -94,6 +97,9 @@ mod tests {
         // E1/E8 的共用行为要求：引用芯片、双语检索。
         assert!(prompt.contains("ref:文献id#p页码"));
         assert!(prompt.contains("各查一次"));
+        // R0/F2：科研助手也要按可渲染的记法写公式（直连模板 chat.txt 本来就有这条）。
+        assert!(prompt.contains("公式用 LaTeX"));
+        assert!(prompt.contains("$$...$$"));
 
         // 空页文本有明确占位。
         let empty = agent_system_prompt(Some(&paper), 1, "  ");
