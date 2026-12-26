@@ -87,19 +87,27 @@ export async function refreshPageCacheStatus(): Promise<void> {
 let loopRunning = false;
 
 /**
+ * 这一轮里补不了的文献（文件没了、不是 PDF、加密了）。它们没有缓存行，每次挑活都会
+ * 再被挑到——不记下来跳过的话，循环会一直拿同一篇去试、永远停不下来（联调库里有三篇
+ * 这样的，实测后台空转）。下次启动（或手动「立即补齐」）会再试一遍。
+ */
+let givenUp = new Set<number>();
+
+/**
  * 补齐主循环（可重入：已在跑就只确保没有暂停）。挑「一篇缓存行都没有」的文献，
- * 用 pdf.js 逐页抽取并存库；全部补完或被暂停时结束。
+ * 用 pdf.js 逐页抽取并存库；全部补完、只剩补不了的、或被暂停时结束。
  */
 export async function runPageTextBackfill(): Promise<void> {
   if (loopRunning) {
     return;
   }
   loopRunning = true;
+  givenUp = new Set();
   pageCache.filled = 0;
   pageCache.failed = 0;
   try {
     while (!pageCache.pausedFlag) {
-      const batch = await papersMissingPageTexts(BATCH);
+      const batch = (await papersMissingPageTexts(BATCH)).filter((paper) => !givenUp.has(paper.id));
       pageCache.remaining = batch.length;
       if (batch.length === 0) {
         pageCache.status = "done";
@@ -125,6 +133,7 @@ export async function runPageTextBackfill(): Promise<void> {
           pageCache.filled += 1;
           pageCache.remaining = Math.max(0, pageCache.remaining - 1);
         } catch (cause) {
+          givenUp.add(paper.id);
           pageCache.failed += 1;
           pageCache.error = `「${pageCache.currentTitle}」补齐失败：${describe(cause)}`;
         }

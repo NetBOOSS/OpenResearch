@@ -170,6 +170,42 @@ describe("页文本缓存的隐藏补齐（E0）", () => {
     vi.useRealTimers();
   });
 
+  it("补不了的文献（文件没了 / 不是 PDF）会一直留在待补列表里：这一轮只试一次，循环收得住", async () => {
+    vi.useFakeTimers();
+    // 真实行为：补不了的文献没有缓存行，每次挑活都还会被挑到（联调库里就有三篇这样的）；
+    // 补好的那篇存完就从列表里消失。
+    let missing = [paper(1, "文件没了"), paper(4, "好的一篇"), paper(3, "不是 PDF")];
+    mocks.papersMissingPageTexts.mockImplementation(async () => missing);
+    mocks.savePageTexts.mockImplementation(async (id: number) => {
+      missing = missing.filter((pending) => pending.id !== id);
+      return { written: 1, skipped: 0 };
+    });
+    mocks.readPaper.mockImplementation(async (id: number) => {
+      if (id === 1) {
+        throw new Error("no such file");
+      }
+      return new ArrayBuffer(id === 3 ? 32 : 8);
+    });
+    mocks.loadPdf.mockImplementation(async (bytes: ArrayBuffer) => {
+      if (bytes.byteLength === 32) {
+        throw new Error("Invalid PDF structure");
+      }
+      return { doc: fakeDoc([["good"]]), destroy: () => Promise.resolve() };
+    });
+
+    const running = runPageTextBackfill();
+    await drain(10_000);
+    await running;
+
+    expect(pageCache.status).toBe("done");
+    expect(pageCache.filled).toBe(1);
+    expect(pageCache.failed).toBe(2);
+    expect(mocks.savePageTexts).toHaveBeenCalledTimes(1);
+    // 每篇只读一次：不重试。否则循环永远停不下来，后台一直空转。
+    expect(mocks.readPaper.mock.calls.map(([id]) => id)).toEqual([1, 4, 3]);
+    vi.useRealTimers();
+  });
+
   it("命令不可用（不在应用里跑）：状态收口成不可用，不抛出", async () => {
     vi.useFakeTimers();
     mocks.papersMissingPageTexts.mockRejectedValue(new Error("no invoke"));

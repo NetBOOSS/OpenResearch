@@ -23,7 +23,10 @@ const statusText = computed(() => {
     case "paused":
       return "已暂停";
     case "done":
-      return "没有待补齐的文献";
+      // 有补不了的（文件没了、不是 PDF）时不写成「没有待补的」：它们确实还没有正文。
+      return pageCache.failed > 0
+        ? `补完了，有 ${pageCache.failed} 篇补不了（文件缺失或不是 PDF）`
+        : "没有待补齐的文献";
     case "unavailable":
       return "不可用（没连上应用命令）";
     default:
