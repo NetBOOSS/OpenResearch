@@ -190,12 +190,14 @@ function syncToolboxToWidth() {
     <LibrarySidebar
       v-model:collapsed="sidebarCollapsed"
       :selected="selectedScope"
+      :reading="readingPaper !== null"
       @select="
         selectedScope = $event;
         activeView = 'library';
       "
       @changed="onTreeChanged"
       @open-settings="openSettings"
+      @open-paper="openPaper($event)"
     />
     <ReaderPane>
       <!-- 设置页是中间区的第三个视图：主区域整页切换（不是弹窗），✕ 或点目录树 / 打开文献离开。 -->

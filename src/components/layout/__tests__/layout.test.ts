@@ -173,6 +173,48 @@ describe("App 三栏布局壳", () => {
   });
 });
 
+describe("App：阅读时点目录弹小列表（R1/T5）", () => {
+  it("阅读器开着时点目录树：不切回文献列表，目录旁弹出小列表；点小列表里的文献换过去", async () => {
+    const first = {
+      id: 1,
+      collectionId: 1,
+      title: "第一篇",
+      authors: "",
+      year: 2017,
+      journal: "",
+      remarks: "",
+      filePath: "papers/a.pdf",
+      currentPage: 1,
+      totalPages: 15,
+      progressPercent: null,
+      createdAt: "2026-12-24 12:00:00",
+    };
+    const second = { ...first, id: 2, collectionId: 1, title: "第二篇", filePath: "papers/b.pdf" };
+    mocks.listPapers.mockImplementation(async (scope: { kind: string }) =>
+      scope.kind === "all" ? [first, second] : [second],
+    );
+    const wrapper = mount(App);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(1);
+
+    // 阅读中点目录：不出列表、不出设置页，阅读器还在；小列表挂在树旁。
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent(PdfReader).exists()).toBe(true);
+    const popover = wrapper.find('[data-testid="collection-popover"]');
+    expect(popover.exists()).toBe(true);
+    expect(popover.find('[data-testid="popover-paper-2"]').exists()).toBe(true);
+
+    // 点小列表里的另一篇：阅读器整篇换掉（不回列表）。
+    await popover.find('[data-testid="popover-paper-2"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+    expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(2);
+  });
+});
+
 describe("App 设置页（R1/T4）", () => {
   it("左下角设置按钮打开独立设置页（主区域切换，不是弹窗）；✕ 回到文献库", async () => {
     const wrapper = mount(App);

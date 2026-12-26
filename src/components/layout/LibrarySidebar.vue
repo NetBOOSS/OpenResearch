@@ -9,7 +9,7 @@
  * 可以收起成一条窄栏（collapsed），把宽度让给阅读区；收起只是换一副模板，目录树、
  * 新建输入框这些状态都还在，展开即恢复。收不收起由 App 记在本地。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   type CollectionTreeNodeData,
   type DeletePreview,
@@ -21,7 +21,7 @@ import {
   listCollections,
   renameCollection,
 } from "../../api/collections";
-import { movePaper } from "../../api/library";
+import { type PaperRecord, listPapers, movePaper } from "../../api/library";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
@@ -32,8 +32,10 @@ const props = withDefaults(
     selected: PaperScope;
     /** 收起成窄栏 */
     collapsed?: boolean;
+    /** 正在看 PDF（R1/T5）：点目录不再切走，弹目录内文献的小列表 */
+    reading?: boolean;
   }>(),
-  { collapsed: false },
+  { collapsed: false, reading: false },
 );
 
 const emit = defineEmits<{
@@ -45,6 +47,8 @@ const emit = defineEmits<{
   "update:collapsed": [value: boolean];
   /** 左下角的设置按钮（R1/T4：与工具箱齿轮打开同一个设置页） */
   "open-settings": [];
+  /** 小列表里点了一篇：阅读器换到这一篇（R1/T5） */
+  "open-paper": [paper: PaperRecord];
 }>();
 
 const tree = ref<CollectionTreeNodeData[]>([]);
@@ -201,6 +205,140 @@ async function confirmDelete() {
 function toggleCollapsed() {
   emit("update:collapsed", !props.collapsed);
 }
+
+// ---------- 阅读时的目录小文件列表（R1/T5，owner 意见 9） ----------
+/**
+ * 正在看 PDF 时点目录：不切走阅读视图，在点的那一行旁边弹一个小列表浮层，
+ * 列出该目录下的文献；点列表项才换文献，点别处 / Esc / 收起侧栏收起。
+ * 目录的新建、重命名、删除照旧（那些是节点悬停时的小按钮，不经过 select）。
+ */
+const popover = ref<null | {
+  scope: PaperScope;
+  title: string;
+  papers: PaperRecord[];
+  loading: boolean;
+  x: number;
+  y: number;
+}>(null);
+let popoverToken = 0;
+let popoverListening = false;
+/** 点的那一行的位置：capture 阶段记下（先于子节点冒上来的 select）。 */
+let lastClick = { x: 0, y: 0 };
+
+function recordClick(event: MouseEvent) {
+  lastClick = { x: event.clientX, y: event.clientY };
+}
+
+function scopeTitle(scope: PaperScope): string {
+  if (scope.kind === "all") {
+    return "全部文献";
+  }
+  if (scope.kind === "unassigned") {
+    return "未分组";
+  }
+  return findNode(tree.value, scope.id)?.name ?? "目录";
+}
+
+/** 范围点击的统一入口：平时切换列表范围；阅读中弹小列表。 */
+function onSelect(scope: PaperScope) {
+  if (props.reading) {
+    void showPopover(scope);
+    return;
+  }
+  emit("select", scope);
+}
+
+async function showPopover(scope: PaperScope) {
+  const token = ++popoverToken;
+  const anchor = clampPopoverPosition(lastClick.x + 12, lastClick.y - 4);
+  popover.value = {
+    scope,
+    title: scopeTitle(scope),
+    papers: [],
+    loading: true,
+    ...anchor,
+  };
+  startPopoverListeners();
+  try {
+    const papers = await listPapers(scope);
+    if (token !== popoverToken || popover.value === null) {
+      return;
+    }
+    popover.value = { ...popover.value, papers, loading: false };
+  } catch (e) {
+    if (token !== popoverToken) {
+      return;
+    }
+    errorMessage.value = `读取目录下的文献失败：${String(e)}`;
+    closePopover();
+  }
+}
+
+function closePopover() {
+  popoverToken += 1;
+  popover.value = null;
+  stopPopoverListeners();
+}
+
+function openFromPopover(target: PaperRecord) {
+  closePopover();
+  emit("open-paper", target);
+}
+
+function clampPopoverPosition(x: number, y: number) {
+  return {
+    x: Math.max(8, Math.min(x, window.innerWidth - 300)),
+    y: Math.max(8, Math.min(y, window.innerHeight - 160)),
+  };
+}
+
+function onPopoverPointerdown(event: Event) {
+  const target = event.target;
+  if (!(target instanceof Node)) {
+    return;
+  }
+  const el = document.querySelector('[data-testid="collection-popover"]');
+  if (el?.contains(target)) {
+    return;
+  }
+  closePopover();
+}
+
+function onPopoverKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    closePopover();
+  }
+}
+
+function startPopoverListeners() {
+  if (popoverListening) {
+    return;
+  }
+  popoverListening = true;
+  document.addEventListener("pointerdown", onPopoverPointerdown, true);
+  document.addEventListener("keydown", onPopoverKeydown, true);
+}
+
+function stopPopoverListeners() {
+  if (!popoverListening) {
+    return;
+  }
+  popoverListening = false;
+  document.removeEventListener("pointerdown", onPopoverPointerdown, true);
+  document.removeEventListener("keydown", onPopoverKeydown, true);
+}
+
+// 侧栏收起、或从阅读回到列表：浮层没有意义了，收掉。
+watch(
+  () => [props.collapsed, props.reading] as const,
+  ([collapsed, reading]) => {
+    if (collapsed || !reading) {
+      closePopover();
+    }
+  },
+);
+
+onBeforeUnmount(stopPopoverListeners);
 </script>
 
 <template>
@@ -274,12 +412,12 @@ function toggleCollapsed() {
       @cancel="cancelRootCreate"
     />
 
-    <div class="pane-body tree-body">
+    <div class="pane-body tree-body" @click.capture="recordClick">
       <div
         class="fixed-item"
         :class="{ selected: isAll }"
         data-testid="scope-all"
-        @click="emit('select', { kind: 'all' })"
+        @click="onSelect({ kind: 'all' })"
       >
         全部文献
       </div>
@@ -287,7 +425,7 @@ function toggleCollapsed() {
         class="fixed-item"
         :class="{ selected: isUnassigned, 'drop-hover': unassignedDropHover }"
         data-testid="scope-unassigned"
-        @click="emit('select', { kind: 'unassigned' })"
+        @click="onSelect({ kind: 'unassigned' })"
         @dragover.prevent="unassignedDropHover = true"
         @dragleave="unassignedDropHover = false"
         @drop.prevent="onUnassignedDrop"
@@ -301,7 +439,7 @@ function toggleCollapsed() {
           :key="node.id"
           :node="node"
           :selected="selected"
-          @select="(scope) => emit('select', scope)"
+          @select="onSelect"
           @create-child="handleCreateChild"
           @rename="handleRename"
           @delete-request="requestDelete"
@@ -326,6 +464,44 @@ function toggleCollapsed() {
         <span class="foot-gear">&#9881;</span>
         设置
       </button>
+    </div>
+
+    <!-- 阅读时点目录弹出的文献小列表（R1/T5）：贴着点的那一行，点别处 / Esc 收起 -->
+    <div
+      v-if="popover !== null"
+      class="scope-popover"
+      data-testid="collection-popover"
+      :style="{ left: `${popover.x}px`, top: `${popover.y}px` }"
+    >
+      <div class="popover-head">
+        <span class="popover-title">{{ popover.title }}</span>
+        <span class="popover-count" data-testid="collection-popover-count">
+          {{ popover.loading ? "读取中…" : `${popover.papers.length} 篇` }}
+        </span>
+      </div>
+      <p
+        v-if="!popover.loading && popover.papers.length === 0"
+        class="placeholder-hint popover-empty"
+        data-testid="collection-popover-empty"
+      >
+        这个目录还没有文献
+      </p>
+      <ul v-else class="popover-list">
+        <li v-for="target in popover.papers" :key="target.id">
+          <button
+            type="button"
+            class="popover-paper"
+            :data-testid="`popover-paper-${target.id}`"
+            :title="target.title"
+            @click="openFromPopover(target)"
+          >
+            <span class="popover-paper-title">
+              {{ target.title.trim() === "" ? "（未命名）" : target.title }}
+            </span>
+            <span class="popover-paper-year">{{ target.year ?? "" }}</span>
+          </button>
+        </li>
+      </ul>
     </div>
 
     <ConfirmDialog
@@ -460,5 +636,91 @@ function toggleCollapsed() {
 .rail-settings:hover {
   background-color: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+/* 阅读时的目录文献小列表（R1/T5）：固定定位贴着点击处，不受侧栏裁剪 */
+.scope-popover {
+  position: fixed;
+  z-index: 90;
+  width: 280px;
+  max-height: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  overflow: auto;
+}
+
+.popover-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.popover-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popover-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.popover-empty {
+  margin: 0;
+  padding: 4px 2px;
+}
+
+.popover-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.popover-paper {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 5px 6px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popover-paper:hover {
+  background-color: var(--color-surface-hover);
+}
+
+.popover-paper-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popover-paper-year {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-text-secondary);
 }
 </style>

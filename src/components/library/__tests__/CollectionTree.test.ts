@@ -14,10 +14,12 @@ const mocks = vi.hoisted(() => ({
   deleteCollectionPreview: vi.fn(),
   deleteCollection: vi.fn(),
   movePaper: vi.fn(),
+  listPapers: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   movePaper: mocks.movePaper,
+  listPapers: mocks.listPapers,
 }));
 
 vi.mock("../../../api/collections", () => ({
@@ -56,6 +58,7 @@ beforeEach(() => {
   // 一处失败会连带后面全红、看不出真正的问题。
   Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.listCollections.mockResolvedValue(treeFixture);
+  mocks.listPapers.mockResolvedValue([]);
 });
 
 describe("buildCollectionTree（纯函数）", () => {
@@ -398,5 +401,92 @@ describe("T3.3 拖拽移动", () => {
     await flushPromises();
 
     expect(mocks.movePaper).not.toHaveBeenCalled();
+  });
+});
+
+describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
+  const record = (id: number, title: string, overrides = {}) => ({
+    id,
+    collectionId: 1,
+    title,
+    authors: "",
+    year: 2020,
+    journal: "",
+    remarks: "",
+    filePath: `papers/${id}.pdf`,
+    currentPage: 1,
+    totalPages: null,
+    progressPercent: null,
+    createdAt: "2026-12-24 12:00:00",
+    ...overrides,
+  });
+
+  it("阅读中点目录：不发 select（不切走），弹出该目录的文献小列表", async () => {
+    mocks.listPapers.mockResolvedValue([record(9, "Attention Is All You Need")]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    expect(wrapper.emitted("select")).toBeUndefined();
+
+    await flushPromises();
+    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 1 });
+    const popover = wrapper.find('[data-testid="collection-popover"]');
+    expect(popover.exists()).toBe(true);
+    expect(popover.find('[data-testid="collection-popover-count"]').text()).toBe("1 篇");
+    expect(popover.find('[data-testid="popover-paper-9"]').text()).toContain(
+      "Attention Is All You Need",
+    );
+  });
+
+  it("阅读中点固定项（全部文献 / 未分组）同样弹小列表，按对应范围读", async () => {
+    mocks.listPapers.mockResolvedValue([]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
+    await flushPromises();
+    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "unassigned" });
+    expect(wrapper.find('[data-testid="collection-popover-empty"]').text()).toContain("还没有文献");
+  });
+
+  it("点小列表里的一篇：发 open-paper，浮层收起，仍不发 select", async () => {
+    const target = record(9, "Attention Is All You Need");
+    mocks.listPapers.mockResolvedValue([target]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    await flushPromises();
+
+    await wrapper.find('[data-testid="popover-paper-9"]').trigger("click");
+    expect(wrapper.emitted("open-paper")?.[0]).toEqual([target]);
+    expect(wrapper.emitted("select")).toBeUndefined();
+    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+  });
+
+  it("点浮层外面（document pointerdown）收起；不在阅读状态时点目录照旧切范围", async () => {
+    mocks.listPapers.mockResolvedValue([record(9, "有的一篇")]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(true);
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+
+    // 不在阅读状态：行为回到原来的切范围。
+    await wrapper.setProps({ reading: false });
+    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
+    expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
   });
 });
