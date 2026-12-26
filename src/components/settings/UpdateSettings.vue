@@ -18,7 +18,9 @@ const busy = computed(
 const statusText = computed(() => {
   switch (updater.status) {
     case "idle":
-      return "应用启动后会在后台自动检查更新，也可以现在手动检查。";
+      return updater.channelPending
+        ? "更新通道未启用（首次发布后自动开启）。"
+        : "应用启动后会在后台自动检查更新，也可以现在手动检查。";
     case "checking":
       return "正在检查…";
     case "upToDate":
@@ -40,11 +42,6 @@ const statusText = computed(() => {
     }
   }
 });
-
-/** 发布仓库还是私有的（或还没发布过版本）时拿不到更新清单：错误说明里带着 404。 */
-const privateRepoHint = computed(() => /\b404\b/u.test(updater.error));
-const PRIVATE_REPO_HINT =
-  "拿不到更新清单（404）：发布仓库还是私有的，或者还没有发布版本。怎么办见项目 README 的「发版与更新通道」。";
 
 const showNotes = computed(
   () =>
@@ -80,7 +77,7 @@ const showNotes = computed(
       <pre>{{ updater.notes }}</pre>
     </details>
     <p v-if="updater.error !== ''" class="error" data-testid="update-error">
-      {{ updater.error }}<template v-if="privateRepoHint">{{ ` ${PRIVATE_REPO_HINT}` }}</template>
+      {{ updater.error }}
     </p>
   </section>
 </template>

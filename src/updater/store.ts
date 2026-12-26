@@ -4,8 +4,9 @@
  * - 应用启动后在后台静默问一次有没有新版本（调试构建不问）。有 → 右下角出一条提示，
  *   设置页的「更新」分区里也写着；没有 → 什么都不显示。
  * - 下载与安装只由用户触发：点提示条或设置页里的「下载并安装」才开始。
- * - 检查、下载都可能失败（断网、更新仓库是私有的……）。用户没要求的检查（静默那次）失败了
+ * - 检查、下载都可能失败（断网、清单地址配错……）。用户没要求的检查（静默那次）失败了
  *   不出声，原因记在 `error` 里由设置页摆出来；用户点了按钮的那次失败了就明说。
+ *   例外：清单地址给 404（还没发过版 / 通道没启用）不是故障，给中性文案不报红（R3/T2）。
  * - 装完不会自动重启应用（macOS）：提示「重启后生效」，读者自己挑时间。
  *
  * 状态是模块级的（同一套界面里提示条和设置页读的是同一份）。
@@ -37,6 +38,11 @@ interface UpdaterState {
   totalBytes: number | null;
   /** 最近一次失败的原因；成功一次就清掉。空串 = 没有要显示的错误。 */
   error: string;
+  /**
+   * 更新通道还没启用（三期 R3/T2）：清单地址给 404——仓库还没发过版（或清单地址还没配好）。
+   * 这不是故障，设置页显示中性文案，不报红。真实的网络错误仍然走 error 报红。
+   */
+  channelPending: boolean;
   /** 右下角的提示条这次运行里被收起了 */
   toastDismissed: boolean;
 }
@@ -50,6 +56,7 @@ function initialState(): UpdaterState {
     downloadedBytes: 0,
     totalBytes: null,
     error: "",
+    channelPending: false,
     toastDismissed: false,
   };
 }
@@ -89,6 +96,7 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
   try {
     const update = await checkForUpdate();
     updater.currentVersion = update ? update.currentVersion : BUILD_VERSION;
+    updater.channelPending = false;
     if (update === null) {
       pending = null;
       updater.status = "upToDate";
@@ -103,9 +111,19 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
     updater.toastDismissed = !silent;
     updater.status = "available";
   } catch (error) {
+    const message = describeLlmError(error);
+    if (/\b404\b/u.test(message)) {
+      // 清单拿不到（404）：发布仓库还没发过版，或清单地址还没配好——「更新通道还没启用」，
+      // 不是故障（三期 R3/T2）：给中性文案，不报红；等第一次发布后这条自然消失。
+      updater.channelPending = true;
+      updater.error = "";
+      updater.status = silent ? previous : "idle";
+      return;
+    }
+    updater.channelPending = false;
     // 静默那次失败：读者没要求检查，不值得为它弹一条错；回到检查前的样子。
     updater.status = silent ? previous : "error";
-    updater.error = `${silent ? "上次检查没能完成" : "检查更新失败"}：${describeLlmError(error)}`;
+    updater.error = `${silent ? "上次检查没能完成" : "检查更新失败"}：${message}`;
   }
 }
 

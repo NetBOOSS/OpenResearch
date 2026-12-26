@@ -58,7 +58,17 @@ pub fn run() {
                 .map_err(|e| format!("无法定位应用数据目录：{e}"))?;
             std::fs::create_dir_all(&app_data).map_err(|e| format!("创建应用数据目录失败：{e}"))?;
 
-            let conn = db::open(&app_data.join("library.db"))
+            // identifier 换成规范反向域名后（三期 R3/T2），应用数据目录跟着换了位置：
+            // 老数据不搬过来，owner 的库就成了空库。新目录还空着、旧目录有库时搬一次。
+            if storage::migrate_legacy_app_data(&app_data) {
+                eprintln!(
+                    "已把旧 identifier 目录（{}）里的应用数据搬到 {}",
+                    storage::LEGACY_APP_DATA_DIRNAME,
+                    app_data.display()
+                );
+            }
+
+            let conn = db::open(&app_data.join(storage::LIBRARY_DB_FILENAME))
                 .map_err(|e| format!("打开数据库失败：{e}"))?;
             db::migrations::run_migrations(&conn)
                 .map_err(|e| format!("执行数据库迁移失败：{e}"))?;

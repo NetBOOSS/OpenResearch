@@ -74,13 +74,22 @@ describe("updater 静默检查（应用启动时）", () => {
     expect(update.install).not.toHaveBeenCalled();
   });
 
-  it("检查失败（比如私有仓库拿不到清单）：不出声，状态回到检查之前，原因留给设置页", async () => {
+  it("检查失败（真故障，比如断网）：不出声，状态回到检查之前，原因留给设置页", async () => {
     updater.status = "upToDate";
-    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+    mocks.checkForUpdate.mockRejectedValue("网络不可达");
     await checkSilentlyOnStartup();
     expect(updater.status).toBe("upToDate");
     expect(updater.toastDismissed).toBe(false);
-    expect(updater.error).toBe("上次检查没能完成：HTTP 404");
+    expect(updater.error).toBe("上次检查没能完成：网络不可达");
+    expect(updater.channelPending).toBe(false);
+  });
+
+  it("清单 404（首次发布前 / 通道没启用）：不算故障——channelPending 记上、没有红字（R3/T2）", async () => {
+    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+    await checkSilentlyOnStartup();
+    expect(updater.channelPending).toBe(true);
+    expect(updater.error).toBe("");
+    expect(updater.status).toBe("idle");
   });
 });
 
@@ -111,14 +120,37 @@ describe("updater 手动检查（设置页的按钮）", () => {
     expect(updater.error).toBe("检查更新失败：签名不对");
   });
 
-  it("上一次失败的原因在下一次检查成功后清掉", async () => {
+  it("上一次失败的原因在下一次检查成功后清掉（404 的「未启用」也一样）", async () => {
     mocks.checkForUpdate.mockRejectedValueOnce("HTTP 404");
     await checkForUpdates();
-    expect(updater.error).toBe("检查更新失败：HTTP 404");
+    expect(updater.channelPending).toBe(true);
+    expect(updater.error).toBe("");
+    mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
+    await checkForUpdates();
+    expect(updater.status).toBe("available");
+    expect(updater.channelPending).toBe(false);
+    expect(updater.error).toBe("");
+  });
+
+  it("上一次真故障的原因在下一次检查成功后清掉", async () => {
+    mocks.checkForUpdate.mockRejectedValueOnce("网络不可达");
+    await checkForUpdates();
+    expect(updater.error).toBe("检查更新失败：网络不可达");
     mocks.checkForUpdate.mockResolvedValue(null);
     await checkForUpdates();
     expect(updater.status).toBe("upToDate");
     expect(updater.error).toBe("");
+  });
+
+  it("清单 404 之后的下一次是真故障：「未启用」清掉，换成报红的原因（R3/T2）", async () => {
+    mocks.checkForUpdate.mockRejectedValueOnce("HTTP 404");
+    await checkForUpdates();
+    expect(updater.channelPending).toBe(true);
+    mocks.checkForUpdate.mockRejectedValueOnce("网络不可达");
+    await checkForUpdates();
+    expect(updater.channelPending).toBe(false);
+    expect(updater.status).toBe("error");
+    expect(updater.error).toBe("检查更新失败：网络不可达");
   });
 
   it("检查进行中不重复发请求", async () => {

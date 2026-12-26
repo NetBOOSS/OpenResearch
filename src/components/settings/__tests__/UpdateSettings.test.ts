@@ -115,21 +115,19 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
     expect(statusText(wrapper)).toBe("已安装 0.2.0，重启应用后生效");
   });
 
-  it("检查失败：显示原因；404 时点明私有仓库这件事", async () => {
+  it("清单还不存在（404，首次发布前）：中性文案说明通道未启用，不报红（R3/T2）", async () => {
     mocks.checkForUpdate.mockRejectedValue(
-      "an error occurred while checking for updates: https://github.com/acme/reader/releases/latest/download/latest.json: HTTP status 404",
+      "an error occurred while checking for updates: https://github.com/acme/reader/releases/latest/download/latest.json: HTTP status client error (404 Not Found)",
     );
     const wrapper = await open();
     await wrapper.find('[data-testid="update-check"]').trigger("click");
     await flushPromises();
 
-    const error = wrapper.find('[data-testid="update-error"]').text();
-    expect(error).toContain("检查更新失败");
-    expect(error).toContain("404");
-    expect(error).toContain("私有");
+    expect(wrapper.find('[data-testid="update-error"]').exists()).toBe(false);
+    expect(statusText(wrapper)).toContain("更新通道未启用（首次发布后自动开启）");
   });
 
-  it("检查失败（与私有仓库无关）：只显示原因", async () => {
+  it("检查失败（与通道启用无关的真故障）：只显示原因", async () => {
     mocks.checkForUpdate.mockRejectedValue("网络不可达");
     const wrapper = await open();
     await wrapper.find('[data-testid="update-check"]').trigger("click");
@@ -138,13 +136,21 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
     expect(error).toBe("检查更新失败：网络不可达");
   });
 
-  it("启动时的静默检查失败过：还没手动检查时也把原因摆出来", async () => {
-    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+  it("启动时的静默检查失败过（真故障）：还没手动检查时也把原因摆出来", async () => {
+    mocks.checkForUpdate.mockRejectedValue("网络不可达");
     await checkSilentlyOnStartup();
     const wrapper = await open();
     const error = wrapper.find('[data-testid="update-error"]').text();
     expect(error).toContain("上次检查没能完成");
-    expect(error).toContain("HTTP 404");
+    expect(error).toContain("网络不可达");
+  });
+
+  it("启动时的静默检查拿到 404（首次发布前）：不算故障，中性文案不报红（R3/T2）", async () => {
+    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+    await checkSilentlyOnStartup();
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="update-error"]').exists()).toBe(false);
+    expect(statusText(wrapper)).toContain("更新通道未启用");
   });
 
   it("安装失败：说明原因，新版本还留着可以再试", async () => {

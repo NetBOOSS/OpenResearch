@@ -13,6 +13,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const packageJson = JSON.parse(read("package.json")) as { version?: unknown };
 const tauriConf = JSON.parse(read("src-tauri/tauri.conf.json")) as {
   version?: unknown;
+  identifier?: unknown;
   bundle?: { createUpdaterArtifacts?: unknown };
   plugins?: { updater?: { pubkey?: unknown; endpoints?: unknown; requireSignedVersion?: unknown } };
 };
@@ -24,6 +25,12 @@ describe("版本号", () => {
     expect(packageJson.version).toBe(tauriConf.version);
     expect(cargoVersion).toBe(tauriConf.version);
     expect(BUILD_VERSION).toBe(tauriConf.version);
+  });
+
+  it("bundle identifier 是规范的反向域名，不以 .app 结尾（三期 R3/T2 改的，别改回去）", () => {
+    // 以 .app 结尾的 identifier 会让 tauri build 每次都警告（与应用包的后缀冲突），
+    // 也让 macOS 把它当应用包的名字的一部分。改回去等于把 owner 的数据目录又换一次位置。
+    expect(tauriConf.identifier).toBe("com.netboss.paper-reader");
   });
 });
 
