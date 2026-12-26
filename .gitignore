@@ -47,3 +47,6 @@ src-tauri/binaries/
 # secrets — never commit
 api_key.md
 *.key
+
+# Playwright MCP 取证产物与 spike 素材（本地临时）
+.playwright-mcp/

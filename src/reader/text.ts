@@ -49,7 +49,7 @@ export interface PageTextIndex {
 }
 
 /** 一行文字（由同一条基线上的片段拼成）。 */
-interface Line {
+export interface Line {
   text: string;
   /** 行首 x */
   x: number;
@@ -64,6 +64,18 @@ interface Line {
   /** 还可以往后接片段（没遇到行尾标记） */
   open: boolean;
 }
+
+/** 段落和它在页面上的纵向位置：{ 文字, 第一行上沿, 最后一行下沿, 成员行 }。 */
+export type PlacedParagraph = {
+  text: string;
+  top: number;
+  bottom: number;
+  /**
+   * 段落的成员行（P3S 排版保真）：正文走 pageTextIndex 时用不到，译文按原文版式覆盖的
+   * 实验页（见 src/reader/layout.ts）靠它取每段的完整矩形。
+   */
+  lines: Line[];
+};
 
 // 阈值都是「字号的倍数」。版式五花八门，取的是常见论文排版的中间值。
 /** 基线偏移超过它算另一行：要容得下上下标（约 0.3 倍），又要小于行距（约 1.2 倍）。 */
@@ -341,12 +353,10 @@ function isDataRow(line: Line): boolean {
   return numeric >= 4 && numeric / tokens.length >= 0.7;
 }
 
-/** 段落和它在页面上的纵向位置：{ 文字, 第一行上沿, 最后一行下沿 }。 */
-type PlacedParagraph = { text: string; top: number; bottom: number };
-
 /**
  * 行 → 段落（段落之间空一行），每个段落带上它在页面上的位置（见 ParagraphAnchor）。
- * 位置是给译文 ↔ PDF 滚动联动用的（见 locate.ts），文字本身只取 text。
+ * 位置是给译文 ↔ PDF 滚动联动用的（见 locate.ts），文字本身只取 text；
+ * 成员行（lines）给 P3S 排版保真的段落矩形聚合用。
  */
 function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
   const sizes = lines.map((line) => line.size).sort((a, b) => a - b);
@@ -362,6 +372,7 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
 
   const paragraphs: PlacedParagraph[] = [];
   let paragraph = "";
+  let paragraphLines: Line[] = [];
   let paragraphLeft = 0;
   let paragraphTop = 0;
   let paragraphBottom = 0;
@@ -404,6 +415,7 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
         text: paragraph,
         top: paragraphTop,
         bottom: paragraphBottom,
+        lines: paragraphLines,
       });
     }
     paragraph =
@@ -411,9 +423,11 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
         ? joinLines(paragraph, line.text.trim())
         : line.text.trim();
     if (startsParagraph) {
+      paragraphLines = [];
       paragraphLeft = line.x;
       paragraphTop = line.y + line.size;
     }
+    paragraphLines.push(line);
     // 最后一行的下沿：基线往下留一点（下伸部）。
     paragraphBottom = line.y - line.size * 0.2;
   }
@@ -422,6 +436,7 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
       text: paragraph,
       top: paragraphTop,
       bottom: paragraphBottom,
+      lines: paragraphLines,
     });
   }
   return paragraphs.filter((item) => !isJunk(item.text));
@@ -479,6 +494,23 @@ export function pageTextIndex(pages: PageTextSource[]): PageTextIndex[] {
   const running = findRunningLines(built);
   return built.map(({ lines, bounds }) =>
     indexLines(
+      lines.filter(
+        (line) => keepBodyLine(line, bounds) && !running.has(runningKey(line, bounds) ?? ""),
+      ),
+    ),
+  );
+}
+
+/**
+ * 每页的段落（连同成员行，P3S 排版保真 spike 用）：与 [`pageTextIndex`] 同一条管线
+ * （拼行、去页边带、去每页重复的页眉页脚），只是把段落切出来时连成员行一起留着——
+ * 译文按原版式覆盖时，段落的矩形要从成员行聚合（见 src/reader/layout.ts）。
+ */
+export function pageParagraphLines(pages: PageTextSource[]): PlacedParagraph[][] {
+  const built = pages.map((page) => ({ lines: buildLines(page.items), bounds: page.bounds }));
+  const running = findRunningLines(built);
+  return built.map(({ lines, bounds }) =>
+    paragraphsFromLines(
       lines.filter(
         (line) => keepBodyLine(line, bounds) && !running.has(runningKey(line, bounds) ?? ""),
       ),
