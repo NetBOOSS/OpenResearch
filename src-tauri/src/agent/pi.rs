@@ -546,7 +546,6 @@ mod tests {
                 ..ProviderWire::default()
             },
             endpoint: Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
-            quick_answer: false,
             claude_cli_path: None,
             claude_shell_cache: None,
             max_output_tokens: None,

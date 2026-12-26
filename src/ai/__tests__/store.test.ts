@@ -121,7 +121,6 @@ function reader(page = 3) {
   return {
     currentPage: () => page,
     pageText: vi.fn(async (n: number) => `第 ${n} 页的文本`),
-    fullText: vi.fn(async () => "全文文本"),
   };
 }
 
@@ -590,15 +589,13 @@ describe("send：流式对话", () => {
     const sending = store.send();
     await vi.advanceTimersByTimeAsync(0);
 
-    // 上下文来自阅读器：当前页、当前页文本、没点「补充全文」就是 null。默认保留思考。
-    // 默认走科研助手（auto）；发到正在看的会话里。
+    // 上下文来自阅读器：当前页、当前页文本。默认走科研助手（auto）；发到正在看的会话里。
+    // 默认保留思考（R0/F3 之后请求里不再有关思考与全文的字段）。
     expect(lastAgentCall().input).toEqual({
       sessionId: 1,
       userContent: "这一节讲了什么？",
       pageNumber: 3,
       pageText: "第 3 页的文本",
-      fullText: null,
-      quickAnswer: false,
       backend: "auto",
     });
     expect(store.chat.draft).toBe("");
@@ -730,22 +727,24 @@ describe("send：流式对话", () => {
     });
   });
 
-  it("点了「补充全文」的那一条带上全文，之后恢复为不带", async () => {
+  it("开关移除后问答默认带当前页上下文（R0/F3）：请求带页码页文本，不再有全文与关思考字段", async () => {
     mocks.listChatSessions.mockResolvedValue([session(1)]);
     await store.openConversation(7);
     store.registerReader(reader(1));
     mocks.agentSend.mockResolvedValue(outcome());
-    store.chat.attachFullText = true;
     store.chat.draft = "前文提出的方法有什么问题？";
 
     await store.send();
 
-    expect(lastAgentCall().input.fullText).toBe("全文文本");
-    expect(store.chat.attachFullText).toBe(false);
+    const input = lastAgentCall().input as unknown as Record<string, unknown>;
+    expect(input).toMatchObject({ pageNumber: 1, pageText: "第 1 页的文本" });
+    expect(input).not.toHaveProperty("fullText");
+    expect(input).not.toHaveProperty("quickAnswer");
 
+    // 连着发几条，每一条都同样带当前页上下文：行为不随轮次变化。
     store.chat.draft = "再问一个";
     await store.send();
-    expect(lastAgentCall().input.fullText).toBeNull();
+    expect(lastAgentCall().input).toMatchObject({ pageNumber: 1, pageText: "第 1 页的文本" });
   });
 
   it("阅读器还没登记时也能发送（按没有页文本处理）", async () => {
@@ -754,7 +753,7 @@ describe("send：流式对话", () => {
     mocks.agentSend.mockResolvedValue(outcome());
     store.chat.draft = "问题";
     await store.send();
-    expect(lastAgentCall().input).toMatchObject({ pageNumber: 1, pageText: "", fullText: null });
+    expect(lastAgentCall().input).toMatchObject({ pageNumber: 1, pageText: "" });
   });
 
   it("发送失败：这一轮撤出对话，问题放回输入框，显示原因", async () => {
@@ -774,55 +773,6 @@ describe("send：流式对话", () => {
     expect(store.chat.error).toBe("发送失败：未配置：尚未启用任何模型服务。");
     expect(store.chat.sending).toBe(false);
     expect(store.chat.turnSessionId).toBeNull();
-  });
-
-  it("快速回答：默认关（保留思考）；开着时请求带上 quickAnswer，开关跨发送保留", async () => {
-    mocks.listChatSessions.mockResolvedValue([session(1)]);
-    await store.openConversation(7);
-    mocks.agentSend.mockResolvedValue(outcome());
-
-    expect(store.chat.quickAnswer).toBe(false);
-    store.chat.draft = "第一问";
-    await store.send();
-    expect(lastAgentCall().input.quickAnswer).toBe(false);
-
-    store.toggleQuickAnswer();
-    expect(store.chat.quickAnswer).toBe(true);
-    store.chat.draft = "第二问";
-    await store.send();
-    store.chat.draft = "第三问";
-    await store.send();
-    expect(
-      mocks.agentSend.mock.calls.map((call) => (call[0] as Record<string, unknown>).quickAnswer),
-    ).toEqual([false, true, true]);
-
-    store.toggleQuickAnswer();
-    expect(store.chat.quickAnswer).toBe(false);
-  });
-
-  it("开着快速回答、回答却仍然带了思考过程：记下来给界面提示；没带思考或开关关着时不提示", async () => {
-    mocks.listChatSessions.mockResolvedValue([session(1)]);
-    await store.openConversation(7);
-    store.toggleQuickAnswer();
-
-    // 这家服务没理会关思考的请求。
-    mocks.agentSend.mockResolvedValue(outcome({ reasoning: "想了想" }));
-    store.chat.draft = "问";
-    await store.send();
-    expect(store.chat.quickAnswerIgnored).toBe(true);
-
-    // 下一问没有思考过程：提示撤掉。
-    mocks.agentSend.mockResolvedValue(outcome({ reasoning: "  " }));
-    store.chat.draft = "再问";
-    await store.send();
-    expect(store.chat.quickAnswerIgnored).toBe(false);
-
-    // 开关关着时带回思考是正常的，不算「没理会」。
-    store.toggleQuickAnswer();
-    mocks.agentSend.mockResolvedValue(outcome({ reasoning: "想了想" }));
-    store.chat.draft = "三问";
-    await store.send();
-    expect(store.chat.quickAnswerIgnored).toBe(false);
   });
 
   it("空内容不发送；正在回答时再点发送不重复发；历史还在读的时候也不发", async () => {

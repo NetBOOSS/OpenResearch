@@ -111,8 +111,6 @@ export interface ReaderSource {
   currentPage(): number;
   /** 某一页的文本 */
   pageText(pageNumber: number): Promise<string>;
-  /** 全文文本 */
-  fullText(): Promise<string>;
 }
 
 export interface ChatState {
@@ -133,12 +131,6 @@ export interface ChatState {
   error: string;
   /** 输入框内容；划选「解释 / 提问」会预填进来 */
   draft: string;
-  /** 下一条消息是否附带全文节选；只在紧接着的那一条上生效 */
-  attachFullText: boolean;
-  /** 「快速回答」（T7.3）：开着时对话请求让模型不先思考。默认关，保留思考。 */
-  quickAnswer: boolean;
-  /** 开着快速回答，但最近一条回答仍然带了思考过程：这家模型服务多半不支持关思考。 */
-  quickAnswerIgnored: boolean;
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
   /** 回答用哪个后端：auto = 科研助手（内置 pi，失败该轮降级直连）；direct = 直连模型。
@@ -187,9 +179,6 @@ export const chat: ChatState = reactive({
   turnSessionId: null,
   error: "",
   draft: "",
-  attachFullText: false,
-  quickAnswer: false,
-  quickAnswerIgnored: false,
   focusRequest: 0,
   backend: "auto",
   turnStatus: null,
@@ -231,7 +220,6 @@ interface ActiveTurn {
   sessionId: number;
   user: ChatMessage;
   assistant: ChatMessage;
-  quickAnswer: boolean;
   status: AgentStatusName | null;
   notice: string;
 }
@@ -453,8 +441,6 @@ export async function openConversation(paperId: number | null): Promise<void> {
   chat.messages = [];
   chat.error = "";
   chat.draft = "";
-  chat.attachFullText = false;
-  chat.quickAnswerIgnored = false;
   chat.backend = "auto";
   chat.degradedNotice = "";
   chat.loadingHistory = true;
@@ -480,8 +466,6 @@ async function showSession(target: ChatSession): Promise<void> {
   undelivered.delete(target.id);
   chat.draft = leftover?.draft ?? "";
   chat.error = leftover?.error ?? "";
-  chat.attachFullText = false;
-  chat.quickAnswerIgnored = false;
   chat.degradedNotice = "";
   chat.loadingHistory = true;
   syncTurnState();
@@ -622,30 +606,17 @@ function titleFrom(text: string): string {
 }
 
 /** 取这一条消息要带的上下文；取不到（阅读器还没就绪）就按「没有」处理。 */
-async function contextFor(attachFullText: boolean): Promise<{
+async function contextFor(): Promise<{
   pageNumber: number;
   pageText: string;
-  fullText: string | null;
 }> {
   const source = reader;
   if (!source) {
-    return { pageNumber: 1, pageText: "", fullText: null };
+    return { pageNumber: 1, pageText: "" };
   }
   const pageNumber = source.currentPage();
-  const [pageText, fullText] = await Promise.all([
-    source.pageText(pageNumber).catch(() => ""),
-    attachFullText ? source.fullText().catch(() => null) : Promise.resolve(null),
-  ]);
-  return { pageNumber, pageText, fullText };
-}
-
-/**
- * 「快速回答」开关：开着时对话请求让模型不先思考、直接回答（更快，但可能更浅）。
- * 只对本次运行有效，重启后回到默认的关。开关本身跨会话保留。
- */
-export function toggleQuickAnswer(): void {
-  chat.quickAnswer = !chat.quickAnswer;
-  chat.quickAnswerIgnored = false;
+  const pageText = await source.pageText(pageNumber).catch(() => "");
+  return { pageNumber, pageText };
 }
 
 /** 轮次状态里要给界面看的几种；等首字、出字都不算，降级另有提示。 */
@@ -686,14 +657,10 @@ export async function send(): Promise<void> {
   // 这是会话里的第一句话吗（还是默认名的新会话拿它当标题）。
   const firstMessage = chat.messages.length === 0;
   let sessionTitle = current?.title ?? DEFAULT_TITLE;
-  const attachFullText = chat.attachFullText;
-  const quickAnswer = chat.quickAnswer;
   const backend = chat.backend;
   chat.error = "";
   chat.draft = "";
   chat.degradedNotice = "";
-  chat.attachFullText = false;
-  chat.quickAnswerIgnored = false;
   const user = freshMessage("user", text);
   const assistant = reactive<ChatMessage>(freshMessage("assistant"));
   chat.messages.push(user, assistant);
@@ -701,7 +668,6 @@ export async function send(): Promise<void> {
     sessionId: current?.id ?? -1,
     user,
     assistant,
-    quickAnswer,
     status: null,
     notice: "",
   };
@@ -798,7 +764,7 @@ export async function send(): Promise<void> {
   };
 
   try {
-    const context = await contextFor(attachFullText);
+    const context = await contextFor();
     // 界面状态上报（二期 D4）：工具 get_session_context 读的就是它。失败不挡发送。
     reportUiContext({ paperId, page: context.pageNumber, selection: "" });
     // 这一轮里可能有工具要读者确认：开始留意（E2/E3/E5）。
@@ -819,10 +785,7 @@ export async function send(): Promise<void> {
     if (firstMessage && sessionTitle === DEFAULT_TITLE) {
       void tryRename(sessionId, titleFrom(text));
     }
-    const outcome = await agentSend(
-      { sessionId, userContent: text, quickAnswer, backend, ...context },
-      onEvent,
-    );
+    const outcome = await agentSend({ sessionId, userContent: text, backend, ...context }, onEvent);
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
     }
@@ -853,9 +816,6 @@ function finishTurn(turn: ActiveTurn, outcome: TurnOutcome): void {
     assistant.cutReason = outcome.error ?? "";
   }
   activeTurn = null;
-  // 开着快速回答却还是等到了思考过程：这家模型服务没理会关思考的请求。
-  const shown = turn.sessionId === chat.session?.id;
-  chat.quickAnswerIgnored = shown && turn.quickAnswer && assistant.reasoning.trim() !== "";
   syncTurnState();
   void refreshBackendStatus();
   // 刚用过的会话排到最前面。

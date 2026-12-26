@@ -285,10 +285,6 @@ pub struct TurnInput {
     pub user_content: String,
     pub page_number: i64,
     pub page_text: String,
-    /// 「补充全文」开着时的全文（直连轮注入用）。
-    pub full_text: Option<String>,
-    /// 「快速回答」：关思考。
-    pub quick_answer: bool,
 }
 
 /// 一轮开始前应用备齐的材料（设计 7.3：拼装按后端走），各后端各取所需。
@@ -303,7 +299,7 @@ pub struct BackendTurn {
     pub agent_session_id: Option<String>,
     /// Agent 后端的最小注入：文献元数据 + 当前页原文。
     pub agent_system_prompt: String,
-    /// 直连轮的一期注入：当前页全文 + 「补充全文」节选。
+    /// 直连轮的一期注入：当前页全文。
     pub direct_system_prompt: String,
     /// 全量历史（pi 带全量、自己做压缩；直连只取最近 12 条；claude 只在新起会话的那一轮
     /// 带上最近 12 条，其余靠它自己的会话记忆）。
@@ -314,8 +310,6 @@ pub struct BackendTurn {
     pub provider: ProviderWire,
     /// 模型端点（直连用）。
     pub endpoint: Endpoint,
-    /// 「快速回答」：关思考。只有直连做得到，见 [`crate::agent::AgentService::turn_inner`]。
-    pub quick_answer: bool,
     /// 设置页手填的 Claude CLI 路径、登录 shell 探测的缓存（claude 用，见 [`crate::agent::claude`]）。
     pub claude_cli_path: Option<String>,
     pub claude_shell_cache: Option<String>,

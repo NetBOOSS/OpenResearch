@@ -155,16 +155,7 @@ mod tests {
         let chat = chat();
         assert!(!chat.system.is_empty());
         let user = chat.user("chat").expect("需要 chat 模板");
-        for name in [
-            "title",
-            "authors",
-            "year",
-            "journal",
-            "page",
-            "page_text",
-            "full_text_section",
-            "question",
-        ] {
+        for name in ["title", "authors", "year", "journal", "page", "page_text", "question"] {
             assert!(
                 user.contains(&format!("{{{{{name}}}}}")),
                 "chat 模板缺 {name} 占位符"

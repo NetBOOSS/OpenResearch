@@ -2,15 +2,13 @@
 /**
  * 右栏对话面板（T6.3，二期 B7、C1）：消息列表 + 输入区，显示 `src/ai/store.ts` 里正在看的会话。
  * 绑定到哪个上下文（打开的文献 / 工作台）、切会话、读历史都由 AiPanel 经 store 处理，这里只管
- * 当前会话的呈现。上下文是文献元数据 + 当前页，「补充全文」让下一条消息额外带上全文节选。
+ * 当前会话的呈现。上下文是文献元数据 + 当前页；翻页自动上报（E8）负责把界面状态同步给工具。
  * 回答过程中发送按钮变成「停止」（已输出的文本保留）；这一轮如果从科研助手降级到了
  * 直连模型，面板里给出原因。
- * 「快速回答」（T7.3）是输入区的一个开关：开着时对话请求让模型不先思考。
- * 这两个开关都只有直连模型做得到，开着的那一条会走直连。
  * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
  */
 import { computed, nextTick, ref, watch } from "vue";
-import { chat, send, stop, toggleQuickAnswer } from "../../ai/store";
+import { chat, send, stop } from "../../ai/store";
 import MessageBubble from "./MessageBubble.vue";
 
 // ---------- 发送 ----------
@@ -160,31 +158,6 @@ watch(
         @input="autoGrow"
       ></textarea>
       <div class="composer-actions">
-        <div class="composer-toggles">
-          <button
-            type="button"
-            class="attach-button"
-            :class="{ active: chat.quickAnswer }"
-            :aria-pressed="chat.quickAnswer"
-            data-testid="chat-quick-answer"
-            title="快速回答：让模型不先思考、直接回答（走直连模型）。更快，但可能更浅"
-            @click="toggleQuickAnswer"
-          >
-            {{ chat.quickAnswer ? "✓ 快速回答" : "快速回答" }}
-          </button>
-          <span class="quick-answer-note" data-testid="chat-quick-answer-note">更快但可能更浅</span>
-          <button
-            type="button"
-            class="attach-button"
-            :class="{ active: chat.attachFullText }"
-            :aria-pressed="chat.attachFullText"
-            data-testid="chat-attach-fulltext"
-            title="下一条消息附带全文节选（走直连模型；太长时只取与问题相关的段落）"
-            @click="chat.attachFullText = !chat.attachFullText"
-          >
-            {{ chat.attachFullText ? "✓ 已补充全文" : "补充全文" }}
-          </button>
-        </div>
         <button
           v-if="chat.sending"
           type="button"
@@ -204,13 +177,6 @@ watch(
           发送
         </button>
       </div>
-      <p
-        v-if="chat.quickAnswerIgnored"
-        class="quick-answer-ignored"
-        data-testid="chat-quick-answer-ignored"
-      >
-        开着快速回答，但当前模型服务仍然先思考了：它可能不支持关闭思考。
-      </p>
     </form>
   </section>
 </template>
@@ -329,33 +295,11 @@ watch(
 .composer-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.composer-toggles {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-/* 「快速回答」旁边的标注：常驻，开之前就看得到取舍 */
-.quick-answer-note {
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.quick-answer-ignored {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.attach-button,
 .send-button {
   border: 1px solid var(--color-border);
   border-radius: 6px;
@@ -367,14 +311,8 @@ watch(
   cursor: pointer;
 }
 
-.attach-button:hover,
 .send-button:hover {
   background-color: var(--color-surface-hover);
-}
-
-.attach-button.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 
 .send-button:disabled {

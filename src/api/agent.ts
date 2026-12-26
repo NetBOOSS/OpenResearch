@@ -110,10 +110,6 @@ export interface AgentSendInput {
   pageNumber: number;
   /** 当前页的文本（上下文） */
   pageText: string;
-  /** 点了「补充全文」时的全文文本；平时为 null */
-  fullText: string | null;
-  /** 开着「快速回答」时为 true：这次请求让模型不先思考、直接回答（T7.3） */
-  quickAnswer: boolean;
   backend: AgentChoice;
 }
 

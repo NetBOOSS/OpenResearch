@@ -44,8 +44,6 @@ describe("agent API：发一轮", () => {
         userContent: "这段什么意思",
         pageNumber: 3,
         pageText: "页文本",
-        fullText: null,
-        quickAnswer: false,
         backend: "auto",
       },
       onEvent,
@@ -58,8 +56,6 @@ describe("agent API：发一轮", () => {
       userContent: "这段什么意思",
       pageNumber: 3,
       pageText: "页文本",
-      fullText: null,
-      quickAnswer: false,
       backend: "auto",
     });
     expect(args.onEvent).toHaveProperty("onmessage", expect.any(Function));
@@ -81,7 +77,7 @@ describe("agent API：发一轮", () => {
     await expect(pending).resolves.toEqual(answer);
   });
 
-  it("选了直连模型时 backend=direct；「补充全文」「快速回答」原样传", async () => {
+  it("选了直连模型时 backend=direct；请求字段原样传（不再有全文与关思考字段，R0/F3）", async () => {
     const api = await import("../agent");
     await api.agentSend(
       {
@@ -89,16 +85,14 @@ describe("agent API：发一轮", () => {
         userContent: "问",
         pageNumber: 1,
         pageText: "",
-        fullText: "全文",
-        quickAnswer: true,
         backend: "direct",
       },
       vi.fn(),
     );
     const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(args.backend).toBe("direct");
-    expect(args.fullText).toBe("全文");
-    expect(args.quickAnswer).toBe(true);
+    expect(args).not.toHaveProperty("fullText");
+    expect(args).not.toHaveProperty("quickAnswer");
   });
 
   it("命令失败时原样 reject（错误对象由上层转成给用户看的文字）", async () => {
@@ -112,8 +106,6 @@ describe("agent API：发一轮", () => {
           userContent: "问",
           pageNumber: 1,
           pageText: "",
-          fullText: null,
-          quickAnswer: false,
           backend: "auto",
         },
         vi.fn(),

@@ -879,7 +879,7 @@ function onReaderScroll() {
   }
 }
 
-// ---------- 给 AI 用的文本（对话上下文、补充全文、整篇翻译）----------
+// ---------- 给 AI 用的文本（对话上下文、整篇翻译）----------
 /** 某一页的文字片段与页面范围；没有文本层的页按空页处理。 */
 async function pageItems(pageNumber: number): Promise<{ items: TextItem[]; bounds?: PageBounds }> {
   const page = await getPage(pageNumber);
@@ -959,7 +959,6 @@ onMounted(() => {
   registerReader({
     currentPage: () => currentPageNumber.value,
     pageText: pageTextOf,
-    fullText: fullTextOf,
   });
   window.addEventListener("keydown", onKeydown);
 });

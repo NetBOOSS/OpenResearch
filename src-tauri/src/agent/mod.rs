@@ -14,8 +14,9 @@
 //! （避免重复回答）。
 //! 降级只发生在轮次级，不改会话默认后端；连续 3 次降级提示检查设置。
 //!
-//! 两种单条消息固定走直连，因为只有直连做得到：「快速回答」（pi-ai 的 openai-completions
-//! 关不掉默认就思考的模型）和「补充全文」（Agent 模式停用整篇注入，决策 4）。
+//! （三期 R0/F3 移除了「快速回答」「补充全文」两个开关：原来只有直连做得到的这两条
+//! 单轮直连路径随之删除。整篇注入保持停用（决策 4），上下文是文献元数据 + 当前页，
+//! 翻页自动上报（E8）把界面状态同步给工具。）
 
 pub mod backend;
 pub mod claude;
@@ -322,8 +323,7 @@ impl AgentService {
         on_event: &EventSink<'_>,
     ) -> Result<TurnOutcome, AgentError> {
         let turn = prepare(db, input, self.bridge_runtime())?;
-        let forced_direct = input.quick_answer || input.full_text.is_some();
-        if choice == BackendChoice::Direct || forced_direct {
+        if choice == BackendChoice::Direct {
             let outcome = self
                 .fallback
                 .run_turn(&turn, &input.user_content, token, on_event)
@@ -729,15 +729,7 @@ fn prepare(
             &input.page_text,
         ),
         direct_system_prompt: match &paper_context {
-            Some(context) => build_system_prompt(
-                context,
-                input.page_number,
-                &input.page_text,
-                input
-                    .full_text
-                    .as_deref()
-                    .map(|text| (input.user_content.as_str(), text)),
-            ),
+            Some(context) => build_system_prompt(context, input.page_number, &input.page_text),
             None => build_workspace_system_prompt(),
         },
         history: history
@@ -751,7 +743,6 @@ fn prepare(
         provider: provider_wire(&provider),
         endpoint: Endpoint::from(&provider),
         max_output_tokens: provider.max_output_tokens.map(|value| value as u32),
-        quick_answer: input.quick_answer,
         claude_cli_path: setting(SETTING_CLI_PATH)?,
         claude_shell_cache: setting(SETTING_SHELL_CACHE)?,
         session_ref,
@@ -811,8 +802,6 @@ mod tests {
             user_content: text.into(),
             page_number: 3,
             page_text: "第 3 页的原文".into(),
-            full_text: None,
-            quick_answer: false,
         }
     }
 
@@ -823,8 +812,6 @@ mod tests {
             user_content: text.into(),
             page_number: 1,
             page_text: String::new(),
-            full_text: None,
-            quick_answer: false,
         }
     }
 
@@ -1337,52 +1324,6 @@ mod tests {
         assert!(!notices[1].contains("次降级"), "{}", notices[1]);
         assert!(notices[2].contains("已连续 3 次降级"), "{}", notices[2]);
         assert_eq!(f.agent.status().state, "missing");
-        f.supervisor.shutdown().await;
-    }
-
-    /// 「快速回答」「补充全文」只有直连做得到：开着时这一轮固定走直连，pi 不被调用。
-    #[tokio::test]
-    async fn quick_answer_and_full_text_force_the_direct_backend() {
-        let f = fixture(Some(Stub::Answer), Watchdog::fast()).await;
-        let (log, forward) = sink();
-        let mut quick = input("快问");
-        quick.quick_answer = true;
-        let outcome = f
-            .agent
-            .run_turn(&f.db, &quick, BackendChoice::Pi, &forward)
-            .await
-            .expect("应成功");
-        assert_eq!(outcome.backend, "direct");
-        assert!(!outcome.degraded, "这是按规则选的直连，不是降级");
-        // 关思考的参数确实带上了（custom 类型用 OpenAI 的写法）。
-        let body = f.server.requests()[0].json();
-        assert_eq!(body["reasoning_effort"], "none");
-
-        let mut full = input("全文里有什么");
-        full.full_text = Some("Introduction talks about apples.".into());
-        let outcome = f
-            .agent
-            .run_turn(&f.db, &full, BackendChoice::Auto, &forward)
-            .await
-            .expect("应成功");
-        assert_eq!(outcome.backend, "direct");
-        let body = f.server.requests()[1].json();
-        assert!(
-            body["messages"][0]["content"]
-                .as_str()
-                .unwrap_or_default()
-                .contains("全文节选"),
-            "补充全文的一轮带全文节选"
-        );
-        let events = log.lock().expect("events lock").clone();
-        assert!(!statuses(&events).contains(&"degraded".to_string()));
-        assert!(
-            !events.iter().any(
-                |event| matches!(event, AgentEvent::Started { backend, .. } if backend == "pi")
-            ),
-            "pi 不该被调用"
-        );
-        assert_eq!(messages(&f.db).len(), 4);
         f.supervisor.shutdown().await;
     }
 

@@ -195,7 +195,8 @@ export async function runTurn(turn, emit, controller) {
   // 白名单兜底（设计 5.1）：8 个只读工具之外的名字一律拦（模型臆造的名字、
   // 将来悄悄加的写工具都不该从这里过）。写工具要走 PermissionRequest，留待后面的阶段。
   // 不带 thinkingLevel：Agent 默认就是 "off"，即不请求任何推理参数——思考模型照常输出
-  // 思考流，非思考模型不会被强加参数。关思考（一期的「快速回答」）由应用把那一轮改走直连。
+  // 思考流，非思考模型不会被强加参数。（R0/F3 之前还有一期的「快速回答」经直连关思考；
+  // 现在对话一律保留思考。）
   const agent = new Agent({
     initialState: {
       model,

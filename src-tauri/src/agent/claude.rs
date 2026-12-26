@@ -1230,7 +1230,6 @@ mod tests {
             compaction: CompactionWire::default(),
             provider: ProviderWire::default(),
             endpoint: Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
-            quick_answer: false,
             agent_session_id: agent_session_id.map(str::to_string),
             claude_cli_path: None,
             claude_shell_cache: None,

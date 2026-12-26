@@ -1,7 +1,6 @@
 //! DirectApiBackend（B6）：把现有 `llm` 模块包装成统一事件流。
 //!
-//! 直连轮（用户选定 **或降级**，以及「快速回答」「补充全文」的单条消息）按一期注入：
-//! 当前页全文，「补充全文」开着就带全文节选——system prompt 由调用方用
+//! 直连轮（用户选定 **或降级**）按一期注入：当前页全文——system prompt 由调用方用
 //! [`crate::llm::context`] 组装好随 [`BackendTurn`] 传进来（设计 7.3：拼装按后端走）。
 //! 取消：把 `chat_stream` 的 future 丢掉，连接随之断开，已输出文本保留。
 
@@ -57,7 +56,8 @@ async fn run(
         // 配置里填了「最大输出」才带 max_tokens（二期 C6）；没填不带，用服务端默认值。
         max_tokens: turn.max_output_tokens,
         temperature: None,
-        disable_thinking: turn.quick_answer,
+        // 对话保留思考（R0/F3 移除了「快速回答」开关；关思考现在只有翻译用）。
+        disable_thinking: false,
         // 降级轮给更短的读超时（D 的顺手项：Agent 已经等过一次失败，别再等满 120 秒）。
         read_timeout: turn.direct_read_timeout,
         timeout: crate::llm::DEFAULT_TIMEOUT,
@@ -135,7 +135,6 @@ mod tests {
             compaction: Default::default(),
             provider: ProviderWire::default(),
             endpoint: crate::llm::Endpoint::new(base_url, "k", "test-model"),
-            quick_answer: false,
             claude_cli_path: None,
             claude_shell_cache: None,
             max_output_tokens: None,

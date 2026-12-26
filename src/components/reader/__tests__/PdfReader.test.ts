@@ -886,7 +886,7 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     };
   }
 
-  it("对话带上当前页的页码与页文本；点「补充全文」时带全文", async () => {
+  it("对话带上当前页的页码与页文本（R0/F3 之后请求里没有全文字段）", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: docWithText(),
       destroy: () => Promise.resolve(),
@@ -901,18 +901,12 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
 
     chat.draft = "这一页讲了什么？";
     await send();
-    expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
+    const input = agentMocks.agentSend.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(input).toMatchObject({
       pageNumber: 2,
       pageText: "Experiments show consistent improvements on three benchmarks.",
-      fullText: null,
     });
-
-    chat.attachFullText = true;
-    chat.draft = "全文的方法是什么？";
-    await send();
-    expect(agentMocks.agentSend.mock.calls[1]?.[0].fullText).toBe(
-      `${PAGE_ONE.join(" ")}\n\n${PAGE_TWO.join(" ")}`,
-    );
+    expect(input).not.toHaveProperty("fullText");
   });
 
   it("阅读器卸载后不再提供页文本", async () => {
@@ -926,13 +920,11 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
 
     agentMocks.agentSend.mockResolvedValue(answered());
     await openConversation(7);
-    chat.attachFullText = true;
     chat.draft = "问题";
     await send();
     expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
       pageNumber: 1,
       pageText: "",
-      fullText: null,
     });
   });
 
@@ -942,13 +934,11 @@ describe("PdfReader M5：给 AI 的文本（对话上下文 / 补充全文）", 
     await flushPromises();
     agentMocks.agentSend.mockResolvedValue(answered());
     await openConversation(7);
-    chat.attachFullText = true;
     chat.draft = "问题";
     await send();
     expect(agentMocks.agentSend.mock.calls[0]?.[0]).toMatchObject({
       pageNumber: 1,
       pageText: "",
-      fullText: "",
     });
   });
 });

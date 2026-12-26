@@ -85,8 +85,8 @@ pub enum OutgoingMessage {
 ///
 /// 没有「思考开关」字段：pi-ai 的 openai-completions 只会按需带 `reasoning_effort`，
 /// 关不掉「默认就思考」的模型（Splash 的 Qwen、DeepSeek 的思考档）；sidecar 一律不带
-/// 推理参数，思考模型照常输出思考流。要真正关思考（一期的「快速回答」）由应用把那一轮
-/// 改走直连——那里的参数是按服务商类型验证过的（见 [`crate::agent`]）。
+/// 推理参数，思考模型照常输出思考流。（R0/F3 之前还有一期的「快速回答」经直连关思考；
+/// 现在对话一律保留思考，关思考只有翻译在做。）
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TurnWire {

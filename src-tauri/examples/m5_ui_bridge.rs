@@ -354,13 +354,11 @@ fn stream_turn(
     let arg = |name: &str| args.get(name).cloned().unwrap_or(Value::Null);
     let text = |name: &str| arg(name).as_str().unwrap_or_default().to_string();
     // 先把参数取成自有值：任务要 'static，不能借着这一帧的 args。
-    let (session_id, user_content, page_number, page_text, full_text, quick_answer, backend) = (
+    let (session_id, user_content, page_number, page_text, backend) = (
         arg("sessionId").as_i64().unwrap_or_default(),
         text("userContent"),
         arg("pageNumber").as_i64().unwrap_or_default(),
         text("pageText"),
-        arg("fullText").as_str().map(str::to_string),
-        arg("quickAnswer").as_bool().unwrap_or(false),
         arg("backend").as_str().map(str::to_string),
     );
     let queued: EventQueue = Arc::default();
@@ -373,8 +371,6 @@ fn stream_turn(
             user_content,
             page_number,
             page_text,
-            full_text,
-            quick_answer,
             backend,
             move |event| sink.lock().expect("event queue").push_back(event),
         )

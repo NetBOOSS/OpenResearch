@@ -529,7 +529,6 @@ pub fn clear_chat(state: State<'_, AppState>, session_id: i64) -> Result<(), Str
 /// 上下文由前端照旧传（工作台会话没有页文本）；`backend`（"pi" | "claude" | "direct"，
 /// 缺省自动：pi 失败该轮降级直连）。返回值是这一轮的权威结果；一轮恰好一条终止事件
 /// （`done` 或 `failed`），出错时命令本身一并 reject。
-#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn agent_send(
     state: State<'_, AppState>,
@@ -537,8 +536,6 @@ pub async fn agent_send(
     user_content: String,
     page_number: i64,
     page_text: String,
-    full_text: Option<String>,
-    quick_answer: bool,
     backend: Option<String>,
     on_event: Channel<crate::agent::backend::AgentEvent>,
 ) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
@@ -548,8 +545,6 @@ pub async fn agent_send(
         user_content,
         page_number,
         page_text,
-        full_text,
-        quick_answer,
         backend,
         move |event| {
             let _ = on_event.send(event);
@@ -559,15 +554,12 @@ pub async fn agent_send(
 }
 
 /// [`agent_send`] 的本体（公开：本地联调桥直接调它）。
-#[allow(clippy::too_many_arguments)]
 pub async fn run_agent_send(
     app: &AppState,
     session_id: i64,
     user_content: String,
     page_number: i64,
     page_text: String,
-    full_text: Option<String>,
-    quick_answer: bool,
     backend: Option<String>,
     on_event: impl Fn(crate::agent::backend::AgentEvent) + Send + Sync,
 ) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
@@ -580,8 +572,6 @@ pub async fn run_agent_send(
         user_content: content,
         page_number,
         page_text,
-        full_text,
-        quick_answer,
     };
     app.agent
         .run_turn(
@@ -1090,11 +1080,7 @@ mod tests {
     }
 
     /// 走 Agent 直连后端发一条消息（会话先建好），返回这一轮的权威结果。
-    fn send_direct(
-        app: &Arc<AppState>,
-        session_id: i64,
-        quick_answer: bool,
-    ) -> crate::agent::backend::TurnOutcome {
+    fn send_direct(app: &Arc<AppState>, session_id: i64) -> crate::agent::backend::TurnOutcome {
         let app = Arc::clone(app);
         run("agent_send(direct)", move || {
             tauri::async_runtime::block_on(run_agent_send(
@@ -1103,8 +1089,6 @@ mod tests {
                 "这篇文章讲什么？".into(),
                 1,
                 "当前页文本".into(),
-                None,
-                quick_answer,
                 Some("direct".into()),
                 |_| {},
             ))
@@ -1181,7 +1165,7 @@ mod tests {
         // 走 Agent 直连后端发消息（一期 send_chat_message 已由它接管）：回答完成后
         // user / assistant 两条落库，历史挂在会话上。
         let session = paper_session(&app);
-        let outcome = send_direct(&app, session, false);
+        let outcome = send_direct(&app, session);
         assert_eq!(outcome.content, "文献阅读");
         {
             let conn = app.db.lock().expect("lock");
@@ -1226,36 +1210,27 @@ mod tests {
         assert_eq!(requests[before].json()["max_tokens"], 1);
     }
 
-    /// T7.3：对话默认保留思考，开着「快速回答」才关。
+    /// 对话默认保留思考（R0/F3 移除了「快速回答」开关）：请求里不带任何关思考的参数。
     #[test]
-    fn quick_answer_switches_thinking_off_only_when_asked() {
+    fn chat_requests_carry_no_thinking_switch() {
         let (app, server, _dir) = app_with_mock();
         let session = paper_session(&app);
 
-        assert_eq!(send_direct(&app, session, false).reasoning, "想一想");
-        assert_eq!(send_direct(&app, session, true).content, "文献阅读");
+        assert_eq!(send_direct(&app, session).reasoning, "想一想");
 
         let requests = server.requests();
-        assert_eq!(requests.len(), 2);
+        assert_eq!(requests.len(), 1);
         // 默认：请求里没有任何关思考的参数，思考过程照常回来。
         assert!(requests[0].json().get("chat_template_kwargs").is_none());
         assert!(requests[0].json().get("reasoning_effort").is_none());
         assert!(requests[0].json().get("thinking").is_none());
-        // 快速回答：Splash 认的是 chat_template_kwargs。
-        assert_eq!(
-            requests[1].json()["chat_template_kwargs"],
-            serde_json::json!({ "enable_thinking": false })
-        );
     }
 
-    /// T7.3：云端配置下对话和翻译同样关思考，用的是那一家认的参数。
+    /// T7.3：云端配置下翻译按那一家认的写法关思考。
     ///（M5 时翻译的关思考只对 Splash 发，云端一律不发。）
     #[test]
-    fn cloud_providers_get_their_own_thinking_switch_for_chat_and_translation() {
+    fn cloud_providers_get_their_own_thinking_switch_for_translation() {
         let (app, server, _dir) = app_with_provider("deepseek");
-        let session = paper_session(&app);
-
-        send_direct(&app, session, true);
         {
             let app = Arc::clone(&app);
             run("translate_selection", move || {
@@ -1269,15 +1244,13 @@ mod tests {
         .expect("translate_selection ok");
 
         let requests = server.requests();
-        assert_eq!(requests.len(), 2);
-        for request in &requests {
-            assert_eq!(
-                request.json()["thinking"],
-                serde_json::json!({ "type": "disabled" }),
-                "对话和翻译都按 DeepSeek 的写法关思考"
-            );
-            assert!(request.json().get("chat_template_kwargs").is_none());
-        }
+        assert_eq!(requests.len(), 1);
+        assert_eq!(
+            requests[0].json()["thinking"],
+            serde_json::json!({ "type": "disabled" }),
+            "翻译按 DeepSeek 的写法关思考"
+        );
+        assert!(requests[0].json().get("chat_template_kwargs").is_none());
     }
 
     #[test]
