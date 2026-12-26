@@ -8,6 +8,7 @@
  */
 import { createConnection } from "node:net";
 import { readFileSync } from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 
 /** 单次调用的上限；到点按失败交回（Agent 循环会把它变成错误的工具结果）。 */
 export const CALL_TIMEOUT_MS = 12_000;
@@ -39,6 +40,10 @@ export function callBridge(runtimePath, caller, tool, args, timeoutMs = CALL_TIM
       tool,
       args: args ?? {},
     });
+    // 应答会分成好几块到。不能一块一块各自解码：中文一个字占 3 个字节，正好跨在两块
+    // 之间的话会被拆成替换字符，而 JSON 照样解析得出来，模型看到的正文就多了乱码
+    // （20,000 个字符的中文结果按 4,096 字节分块时实测坏 12 处）。用流式解码器拼。
+    const decoder = new StringDecoder("utf8");
     let buffer = "";
     const timer = setTimeout(() => {
       socket.destroy();
@@ -48,7 +53,7 @@ export function callBridge(runtimePath, caller, tool, args, timeoutMs = CALL_TIM
       socket.write(`${request}\n`);
     });
     socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
+      buffer += decoder.write(chunk);
       const newline = buffer.indexOf("\n");
       if (newline === -1) {
         return;

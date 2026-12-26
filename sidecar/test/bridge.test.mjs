@@ -17,9 +17,10 @@ const TOKEN = "test-token-123";
 
 /**
  * 假的主应用：收一行请求，令牌对就按脚本回（默认 ok + 固定文本），令牌错回主应用
- * 那句拒绝话术。收到的请求都记下来供断言。
+ * 那句拒绝话术。收到的请求都记下来供断言。给了 chunkBytes 就把应答按这个字节数
+ * 分块发（多字节字符会被从中间切开）。
  */
-function fakeBridge({ respond } = {}) {
+function fakeBridge({ respond, chunkBytes } = {}) {
   const received = [];
   const server = createServer((socket) => {
     let buffer = "";
@@ -55,7 +56,21 @@ function fakeBridge({ respond } = {}) {
         truncated: false,
         chars: 7,
       };
-      socket.write(`${JSON.stringify({ id: request.id, ...reply })}\n`);
+      const replyLine = `${JSON.stringify({ id: request.id, ...reply })}\n`;
+      if (!chunkBytes) {
+        socket.write(replyLine);
+        return;
+      }
+      // 一块发完（写回调到了）再发下一块，客户端那头就是分开的几次 data 事件。
+      const bytes = Buffer.from(replyLine, "utf8");
+      const writeSlice = (start) => {
+        if (start >= bytes.length) {
+          return;
+        }
+        const end = Math.min(start + chunkBytes, bytes.length);
+        socket.write(bytes.subarray(start, end), () => writeSlice(end));
+      };
+      writeSlice(0);
     });
   });
   const dir = mkdtempSync(join(tmpdir(), "p2d-bridge-test-"));
@@ -101,6 +116,25 @@ test("bridgeTools 给出 8 个只读工具，schema 与名字对得上", async (
     assert.equal(sent.tool, "search_library");
     assert.equal(sent.caller, "pi:7");
     assert.deepEqual(sent.args, { query: "注意力" });
+  } finally {
+    await bridge.close();
+  }
+});
+
+test("应答分成多块、中文从字节中间被切开时，拼回来的文本一字不差", async () => {
+  // 20,000 个字符、60,000 字节的中文结果（上限附近的 read_paper_text 就是这个量级）。
+  const text = "注意力机制".repeat(4000);
+  const bridge = await fakeBridge({
+    respond: () => ({ ok: true, text, truncated: false, chars: text.length }),
+    chunkBytes: 4096,
+  });
+  try {
+    const result = await bridgeTools(bridge.runtimePath, "pi:1")
+      .find((tool) => tool.name === "read_paper_text")
+      .execute("call-chunked", { paper_id: 1 });
+    // 按块各自解码会把跨块的字拆成 U+FFFD，而 JSON 照样解析得出来：只能逐字比对。
+    assert.equal(result.content[0].text, text);
+    assert.ok(!result.content[0].text.includes("\uFFFD"), "不该有替换字符");
   } finally {
     await bridge.close();
   }
