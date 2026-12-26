@@ -15,7 +15,7 @@ import {
   selection,
   send,
 } from "../../../ai/store";
-import { loadNotes, noteStore } from "../../../reader/annotationStore";
+import { noteStore, requestNoteJump } from "../../../reader/annotationStore";
 
 // 每个用例结束后自动卸载组件（清理全局 keydown 监听，避免用例间串扰）。
 enableAutoUnmount(afterEach);
@@ -1496,11 +1496,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     return wrapper;
   }
 
-  async function openPanel(wrapper: VueWrapper) {
-    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-  }
-
-  it("打开时读入这篇文献的备注：工具栏显示条数，框按比例落在各自的页上，侧栏按页分组", async () => {
+  it("打开时读入这篇文献的备注：工具栏显示条数，框按比例落在各自的页上", async () => {
     seedNotes(
       { id: 31, page: 3, posX: 0.6, posY: 0.8, color: "#90caf9", content: "第三页的备注" },
       { id: 11, page: 1, content: "第一页的备注" },
@@ -1510,7 +1506,6 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
 
     expect(annotationMocks.listNotes).toHaveBeenCalledWith(7);
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 3");
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
 
     // 框渲染在它所在那一页的备注图层里，锚点是相对页面的比例。
     const box = boxOf(wrapper, 31);
@@ -1525,47 +1520,21 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(
       wrapper.find('[data-testid="annotation-layer-2"] [data-testid^="note-box-"]').exists(),
     ).toBe(false);
-
-    await openPanel(wrapper);
-    const panel = wrapper.find('[data-testid="annotations-panel"]');
-    expect(panel.text()).toContain("备注（3）");
-    expect(wrapper.findAll(".annotations-page").map((el) => el.text())).toEqual([
-      "第 1 页",
-      "第 3 页",
-    ]);
-    expect(wrapper.findAll(".annotation-item").map((el) => el.attributes("data-testid"))).toEqual([
-      "annotation-item-11",
-      "annotation-item-31",
-      "annotation-item-32",
-    ]);
-    expect(wrapper.find('[data-testid="annotation-item-31"]').text()).toBe("第三页的备注");
-    expect(wrapper.find('[data-testid="annotation-item-32"]').text()).toBe("（空备注）");
   });
 
-  it("没有备注时侧栏说明怎么加；长备注只显示开头一行", async () => {
+  it("工具箱备注面板点了某条（noteUi 信号）：切到备注所在页，把框滚到视口中间，滚动停下后闪一下", async () => {
+    const note = {
+      id: 21,
+      paperId: 7,
+      page: 2,
+      posX: 0.5,
+      posY: 0.5,
+      color: "#ffd54a",
+      content: "第二页",
+      createdAt: "2026-12-25 10:00:00",
+    };
+    seedNotes(note);
     const wrapper = await openReader();
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
-    await openPanel(wrapper);
-    expect(wrapper.find('[data-testid="annotations-empty"]').text()).toContain("在页面上添加");
-
-    seedNotes(
-      { id: 12, page: 1, content: `${"很长的备注".repeat(20)}\n第二行` },
-      { id: 13, page: 2, content: "  \n  缩进的一行" },
-    );
-    await loadNotes(7);
-    await nextTick();
-    const snippet = wrapper.find('[data-testid="annotation-item-12"]').text();
-    expect(snippet).toHaveLength(41);
-    expect(snippet.endsWith("…")).toBe(true);
-    expect(wrapper.find('[data-testid="annotations-item-does-not-exist"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="annotation-item-13"]').text()).toBe("缩进的一行");
-    expect(wrapper.find('[data-testid="annotations-empty"]').exists()).toBe(false);
-  });
-
-  it("点侧栏条目：切到备注所在页，把框滚到视口中间，滚动停下后闪一下", async () => {
-    seedNotes({ id: 21, page: 2, content: "第二页" });
-    const wrapper = await openReader();
-    await openPanel(wrapper);
     // jsdom 没有 scrollIntoView：记下「滚的是哪个元素、用什么参数」。
     const scrolled: Element[] = [];
     const scrollOptions: unknown[] = [];
@@ -1578,7 +1547,8 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     };
     try {
       vi.useFakeTimers();
-      await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
+      requestNoteJump(note);
+      await nextTick();
       expect(indicator(wrapper)).toBe("2 / 3");
       expect(scrolled).toEqual([boxOf(wrapper, 21).element]);
       expect(scrollOptions).toEqual([{ block: "center", behavior: "smooth" }]);
@@ -1602,16 +1572,26 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
   });
 
   it("跳转的滚动途中，路过的页面改不了页码；停下后是备注所在页", async () => {
-    seedNotes({ id: 21, page: 2, content: "第二页" });
+    const note = {
+      id: 21,
+      paperId: 7,
+      page: 2,
+      posX: 0.5,
+      posY: 0.5,
+      color: "#ffd54a",
+      content: "第二页",
+      createdAt: "2026-12-25 10:00:00",
+    };
+    seedNotes(note);
     // 中线先在第 1 页；平滑滚动一路往下，中线依次经过第 2、3 页。
     let layout = stackedPages(0);
     stubRects(() => layout);
     const wrapper = await openReader();
     const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
     Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
-    await openPanel(wrapper);
     vi.useFakeTimers();
-    await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
+    requestNoteJump(note);
+    await nextTick();
     expect(indicator(wrapper)).toBe("2 / 3");
 
     for (const firstTop of [0, -912, -1824]) {
@@ -1635,7 +1615,17 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
   });
 
   it("没等滚动停就自己滚走了：停下后按视口中线所在的页算，不硬改回目标页", async () => {
-    seedNotes({ id: 21, page: 2, content: "第二页" });
+    const note = {
+      id: 21,
+      paperId: 7,
+      page: 2,
+      posX: 0.5,
+      posY: 0.5,
+      color: "#ffd54a",
+      content: "第二页",
+      createdAt: "2026-12-25 10:00:00",
+    };
+    seedNotes(note);
     // 第 2 页在视口上方很远；第 3 页占着滚动区 100–1000px，中线 430px 落在它里面。
     stubRects({
       "reader-scroll": { top: 0, height: 860 },
@@ -1645,10 +1635,10 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     const wrapper = await openReader();
     const scroller = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
     Object.defineProperty(scroller, "clientHeight", { value: 860, configurable: true });
-    await openPanel(wrapper);
 
     vi.useFakeTimers();
-    await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
+    requestNoteJump(note);
+    await nextTick();
     expect(indicator(wrapper)).toBe("2 / 3");
     scroller.dispatchEvent(new Event("scroll"));
     vi.advanceTimersByTime(250);
@@ -1661,10 +1651,9 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     const wrapper = await openReader(true);
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
 
-    // 放置模式：页面接住点击（光标是十字），侧栏打开并说明怎么用。
+    // 放置模式：页面接住点击（光标是十字），顶部提示条说明怎么用。
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("点页面放备注…");
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="annotations-hint"]').text()).toContain("Esc");
 
     // 点在页面的 (200, 250)px 处 → 比例 (0.25, 0.25)。
@@ -1715,13 +1704,12 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       content: "这里要回头再看",
     });
     expect(draft().exists()).toBe(false);
-    // 存好的备注落在同一个位置，是显示态；侧栏同步。
+    // 存好的备注落在同一个位置，是显示态。
     const box = boxOf(wrapper, 100);
     expect(box.attributes("data-anchor")).toBe("0.25,0.25");
     expect(box.attributes("style")).toContain("--note-color: #90caf9");
     expect(box.text()).toContain("这里要回头再看");
     expect(box.find('[data-testid="note-text"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="annotation-item-100"]').text()).toBe("这里要回头再看");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
     expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(false);
   });
@@ -1801,7 +1789,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(annotationMocks.deleteNote).not.toHaveBeenCalled();
   });
 
-  it("不在放置模式时点页面不会建备注；Esc 或再点工具栏退出放置；侧栏用 × 收起", async () => {
+  it("不在放置模式时点页面不会建备注；Esc 或再点工具栏退出放置", async () => {
     const wrapper = await openReader();
     // 点击落在标注层上，位置也算得出来（平时靠样式把点击挡在标注层外面；这里是里面那道保险）。
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1400 } });
@@ -1812,48 +1800,27 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(annotationMocks.createNote).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid^="note-box-"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
 
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
-    // Esc 退出放置，侧栏还开着。
+    // Esc 退出放置。
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
 
-    // 侧栏开着时再点工具栏：重新进入放置。
+    // 再点工具栏重新进入；放置中点工具栏是「退出放置」。
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
-    // 放置中点工具栏是「退出放置」，不是收侧栏。
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     await nextTick();
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(true);
-
-    // 侧栏里的「在页面上添加」是放置模式的第二个入口。
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
-    expect(wrapper.find('[data-testid="annotation-add"]').text()).toBe("退出放置");
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
-
-    // 侧栏标题栏上的 × 才是收侧栏（顺带退出放置）。
-    await wrapper.find('[data-testid="annotation-add"]').trigger("click");
-    await wrapper.find('[data-testid="annotations-close"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotations-panel"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
   });
 
-  it("备注框上的编辑、换色、拖动、删除都写回后端，侧栏同步", async () => {
+  it("备注框上的编辑、换色、拖动、删除都写回后端", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 500 } });
     seedNotes({ id: 11, page: 1, posX: 0.25, posY: 0.2, content: "旧内容" });
     const wrapper = await openReader();
-    await openPanel(wrapper);
-    // 这条用例只动已有的备注：先退出放置模式（工具栏点开侧栏时是顺带进入的）。
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await nextTick();
     const inBox = (selector: string) => wrapper.find(`[data-testid="note-box-11"] ${selector}`);
 
     // 编辑：点正文 → 改 → Enter。
@@ -1865,7 +1832,6 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     await flushPromises();
     expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, { content: "新内容" });
     expect(inBox('[data-testid="note-body"]').text()).toContain("新内容");
-    expect(wrapper.find('[data-testid="annotation-item-11"]').text()).toBe("新内容");
 
     // 换色。
     await inBox('[data-testid="note-body"]').trigger("click");
@@ -1908,11 +1874,10 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     await flushPromises();
     expect(annotationMocks.deleteNote).toHaveBeenCalledWith(11);
     expect(boxOf(wrapper, 11).exists()).toBe(false);
-    expect(wrapper.find('[data-testid="annotations-empty"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
   });
 
-  it("后端出错时侧栏给出原因（可以关掉）；草稿带着写好的字留在页面上，再存一次就成了", async () => {
+  it("后端出错时顶部提示条给出原因（可以关掉）；草稿带着写好的字留在页面上，再存一次就成了", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
     const wrapper = await openReader(true);
     const layer = () => wrapper.find('[data-testid="annotation-layer-1"]');
@@ -1943,23 +1908,33 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(error().exists()).toBe(false);
   });
 
-  it("读不出备注时侧栏给出原因", async () => {
+  it("读不出备注时顶部提示条给出原因", async () => {
     annotationMocks.listNotes.mockRejectedValue(new Error("no ipc"));
     const wrapper = await openReader();
-    await openPanel(wrapper);
+    await flushPromises();
     expect(wrapper.find('[data-testid="annotations-error"]').text()).toContain("读取备注失败");
   });
 
-  it("单页模式只渲染当前页的备注；从侧栏跳到别的页，备注出现在新页上并闪一下", async () => {
-    seedNotes({ id: 11, page: 1, content: "第一页" }, { id: 31, page: 3, content: "第三页" });
+  it("单页模式只渲染当前页的备注；从工具箱备注面板跳到别的页，备注出现在新页上并闪一下", async () => {
+    const note31 = {
+      id: 31,
+      paperId: 7,
+      page: 3,
+      posX: 0.5,
+      posY: 0.5,
+      color: "#ffd54a",
+      content: "第三页",
+      createdAt: "2026-12-25 10:00:00",
+    };
+    seedNotes({ id: 11, page: 1, content: "第一页" }, note31);
     const wrapper = await openReader();
     await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
     expect(boxOf(wrapper, 11).exists()).toBe(true);
     expect(boxOf(wrapper, 31).exists()).toBe(false);
 
-    await openPanel(wrapper);
     vi.useFakeTimers();
-    await wrapper.find('[data-testid="annotation-item-31"]').trigger("click");
+    requestNoteJump(note31);
+    await nextTick();
     expect(indicator(wrapper)).toBe("3 / 3");
     expect(boxOf(wrapper, 11).exists()).toBe(false);
     expect(boxOf(wrapper, 31).exists()).toBe(true);
@@ -1989,7 +1964,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     const wrapper = await openReader();
-    await openPanel(wrapper);
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("点页面放备注…");
 
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");

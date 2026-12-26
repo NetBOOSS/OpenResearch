@@ -1,0 +1,209 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import NotesPanel from "../NotesPanel.vue";
+import {
+  noteStore,
+  noteUi,
+  notesOf,
+  requestNoteJump,
+  requestPlaceNote,
+} from "../../../reader/annotationStore";
+import type { NoteRecord } from "../../../api/annotations";
+import type { PaperRecord } from "../../../api/library";
+
+enableAutoUnmount(afterEach);
+
+const mocks = vi.hoisted(() => ({
+  listNotes: vi.fn(),
+  deleteNote: vi.fn(),
+}));
+
+vi.mock("../../../api/annotations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/annotations")>();
+  return { ...actual, listNotes: mocks.listNotes, deleteNote: mocks.deleteNote };
+});
+
+function paper(id = 7): PaperRecord {
+  return {
+    id,
+    collectionId: null,
+    title: "Attention Is All You Need",
+    authors: "",
+    year: 2017,
+    journal: "",
+    remarks: "",
+    filePath: "papers/a.pdf",
+    currentPage: 1,
+    totalPages: 15,
+    progressPercent: null,
+    createdAt: "2026-12-24 12:00:00",
+  };
+}
+
+function note(overrides: Partial<NoteRecord>): NoteRecord {
+  return {
+    id: 1,
+    paperId: 7,
+    page: 1,
+    posX: 0.5,
+    posY: 0.5,
+    color: "#ffd54a",
+    content: "一条备注",
+    createdAt: "2026-12-25 10:00:00",
+    ...overrides,
+  };
+}
+
+function mountPanel(props: { paper: PaperRecord | null } = { paper: paper() }) {
+  return mount(NotesPanel, { props });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.listNotes.mockResolvedValue([]);
+  mocks.deleteNote.mockResolvedValue(undefined);
+  noteStore.byPaper = {};
+  noteStore.error = "";
+  noteUi.placeNonce = 0;
+  noteUi.jump = null;
+});
+
+describe("NotesPanel：备注列表（R1/T3）", () => {
+  it("没打开文献时给占位提示，不读备注", async () => {
+    const wrapper = mountPanel({ paper: null });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="notes-no-paper"]').exists()).toBe(true);
+    expect(mocks.listNotes).not.toHaveBeenCalled();
+  });
+
+  it("打开文献时读入备注；列表每条是页码+摘要+时间（时区固定断言）", async () => {
+    process.env.TZ = "Asia/Shanghai";
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 11, page: 2, content: "第二页的备注", createdAt: "2026-12-25 10:00:05" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(mocks.listNotes).toHaveBeenCalledWith(7);
+
+    const item = wrapper.find('[data-testid="annotation-item-11"]');
+    expect(item.exists()).toBe(true);
+    expect(item.text()).toContain("第 2 页");
+    expect(item.text()).toContain("第二页的备注");
+    expect(item.text()).toContain("2026-12-25 18:00");
+    // 悬停提示与空态都不在。
+    expect(wrapper.find('[data-testid="notes-empty"]').exists()).toBe(false);
+  });
+
+  it("一条备注都没有时说明怎么加；空备注显示占位摘要", async () => {
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="notes-empty"]').text()).toContain("新增备注");
+
+    noteStore.byPaper[7] = [note({ id: 12, content: "" })];
+    await flushPromises();
+    expect(wrapper.find('[data-testid="annotation-item-12"]').text()).toContain("（空备注）");
+  });
+
+  it("长备注截到一行（40 字 + 省略号），多行取第一条非空行", async () => {
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 12, content: `${"很长的备注".repeat(20)}\n第二行` }),
+      note({ id: 13, page: 2, content: "  \n  缩进的一行" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+    const snippet = wrapper.find('[data-testid="annotation-item-12"]').text();
+    expect(snippet).toContain("…");
+    expect(wrapper.find('[data-testid="annotation-item-13"]').text()).toContain("缩进的一行");
+  });
+
+  it("按页码排序（默认，后端顺序）与按时间排序（新的在前）可切", async () => {
+    // 后端本来就按（页, 创建顺序）给：这里照它的顺序给。
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 12, page: 1, content: "第一页", createdAt: "2026-12-25 11:00:00" }),
+      note({ id: 13, page: 2, content: "第二页", createdAt: "2026-12-25 12:00:00" }),
+      note({ id: 11, page: 3, content: "第三页", createdAt: "2026-12-25 09:00:00" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const ids = () =>
+      wrapper
+        .findAll('[data-testid^="annotation-item-"]')
+        .map((el) => el.attributes("data-testid"));
+    // 默认按页码（后端顺序）。
+    expect(ids()).toEqual(["annotation-item-12", "annotation-item-13", "annotation-item-11"]);
+    expect(wrapper.find('[data-testid="notes-sort-page"]').classes()).toContain("active");
+
+    // 按时间：新的在前（13 是 12:00，12 是 11:00，11 是 09:00）。
+    await wrapper.find('[data-testid="notes-sort-time"]').trigger("click");
+    expect(wrapper.find('[data-testid="notes-sort-time"]').classes()).toContain("active");
+    expect(ids()).toEqual(["annotation-item-13", "annotation-item-12", "annotation-item-11"]);
+
+    // 切回页码：恢复后端顺序。
+    await wrapper.find('[data-testid="notes-sort-page"]').trigger("click");
+    expect(ids()).toEqual(["annotation-item-12", "annotation-item-13", "annotation-item-11"]);
+  });
+
+  it("点一条备注：经 noteUi 信号请求阅读器跳转", async () => {
+    const target = note({ id: 21, page: 2, content: "第二页" });
+    mocks.listNotes.mockResolvedValue([target]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
+    expect(noteUi.jump).not.toBeNull();
+    expect(noteUi.jump?.note.id).toBe(21);
+    expect(noteUi.jump?.nonce).toBe(1);
+
+    // 再点另一条：nonce 递增（阅读器认增量）。
+    requestNoteJump(note({ id: 22, page: 3 }));
+    await wrapper.find('[data-testid="annotation-item-21"]').trigger("click");
+    expect(noteUi.jump?.note.id).toBe(21);
+    expect(noteUi.jump?.nonce).toBe(3);
+  });
+
+  it("「新增备注」经 noteUi 信号请求阅读器进入放置模式", async () => {
+    mocks.listNotes.mockResolvedValue([]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="notes-add"]').trigger("click");
+    expect(noteUi.placeNonce).toBe(1);
+    await wrapper.find('[data-testid="notes-add"]').trigger("click");
+    expect(noteUi.placeNonce).toBe(2);
+  });
+
+  it("换一篇文献重新读它的备注；工具箱清空后（store 被清）列表跟着空", async () => {
+    mocks.listNotes.mockResolvedValueOnce([note({ id: 11 })]);
+    const wrapper = mountPanel({ paper: paper(7) });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="annotation-item-11"]').exists()).toBe(true);
+
+    await wrapper.setProps({ paper: paper(8) });
+    await flushPromises();
+    expect(mocks.listNotes).toHaveBeenLastCalledWith(8);
+    expect(wrapper.find('[data-testid="annotation-item-11"]').exists()).toBe(false);
+
+    noteStore.byPaper[8] = [];
+    await flushPromises();
+    expect(wrapper.find('[data-testid="notes-empty"]').exists()).toBe(true);
+  });
+});
+
+// noteUi 的信号语义是面板与阅读器的契约，这里补两条 store 级断言钉住增量行为。
+describe("noteUi 信号（R1/T3 契约）", () => {
+  it("requestPlaceNote 让 placeNonce 递增", () => {
+    const before = noteUi.placeNonce;
+    requestPlaceNote();
+    expect(noteUi.placeNonce).toBe(before + 1);
+  });
+
+  it("requestNoteJump 带上备注与递增的 nonce；notesOf 仍按文献读", () => {
+    noteStore.byPaper[7] = [note({ id: 31 })];
+    expect(notesOf(7)).toHaveLength(1);
+    const before = noteUi.jump?.nonce ?? 0;
+    requestNoteJump(note({ id: 31 }));
+    expect(noteUi.jump?.note.id).toBe(31);
+    expect(noteUi.jump?.nonce).toBe(before + 1);
+  });
+});

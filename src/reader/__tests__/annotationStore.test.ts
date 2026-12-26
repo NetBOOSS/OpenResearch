@@ -173,4 +173,26 @@ describe("编辑 / 拖动 / 删除", () => {
     await store.saveNoteContent(5, "改");
     expect(store.noteStore.error).toBe("");
   });
+
+  it("clearNotesOf 逐条删除整篇备注（R1/T2 工具箱「清空」在备注标签下的动作）", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5 }), record({ id: 6 })]);
+    await store.loadNotes(7);
+
+    await store.clearNotesOf(7);
+    expect(mocks.deleteNote).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteNote).toHaveBeenCalledWith(5);
+    expect(mocks.deleteNote).toHaveBeenCalledWith(6);
+    expect(store.notesOf(7)).toEqual([]);
+    expect(store.noteStore.error).toBe("");
+  });
+
+  it("noteSnippet：取第一条非空行，超 40 字截断，空备注给占位", async () => {
+    const store = await freshStore();
+    expect(store.noteSnippet(record({ content: "" }))).toBe("（空备注）");
+    expect(store.noteSnippet(record({ content: "  \n  缩进的一行" }))).toBe("缩进的一行");
+    const long = store.noteSnippet(record({ content: "字".repeat(41) }));
+    expect(long).toHaveLength(41);
+    expect(long.endsWith("…")).toBe(true);
+  });
 });

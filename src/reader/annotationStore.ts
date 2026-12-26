@@ -28,9 +28,37 @@ export const noteStore = reactive({
   error: "",
 });
 
+/**
+ * 备注面板（工具箱「备注」标签，三期 R1/T3）与阅读器之间的动作信号：
+ * 面板发请求（新增 / 跳转），PdfReader 认增量后执行各自的交互。
+ */
+export const noteUi = reactive({
+  /** 面板请求「新增一条备注」：每次请求 +1，PdfReader 认增量进入放置模式 */
+  placeNonce: 0,
+  /** 面板请求跳到某条备注：PdfReader 认增量后翻页并高亮 */
+  jump: null as null | { note: NoteRecord; nonce: number },
+});
+
+/** 备注面板的「新增备注」：让阅读器进入放置模式（M7 的点一次放置交互）。 */
+export function requestPlaceNote(): void {
+  noteUi.placeNonce += 1;
+}
+
+/** 备注面板点某条备注：让阅读器翻到那一页并高亮这条。 */
+export function requestNoteJump(note: NoteRecord): void {
+  noteUi.jump = { note, nonce: (noteUi.jump?.nonce ?? 0) + 1 };
+}
+
 /** 某篇文献的备注（没有加载过时是空数组）。 */
 export function notesOf(paperId: number): NoteRecord[] {
   return noteStore.byPaper[paperId] ?? [];
+}
+
+/** 列表条目上的摘要：第一条非空行，超过 40 字截断（阅读器侧栏与工具箱备注面板共用）。 */
+export function noteSnippet(note: NoteRecord): string {
+  const first = note.content.split("\n").find((line) => line.trim() !== "") ?? "";
+  const text = first.trim();
+  return text === "" ? "（空备注）" : text.length > 40 ? `${text.slice(0, 40)}…` : text;
 }
 
 function replaceNote(paperId: number, updated: NoteRecord) {

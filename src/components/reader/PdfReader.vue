@@ -50,6 +50,7 @@ import {
   loadNotes,
   moveNote,
   noteStore,
+  noteUi,
   notesOf,
   removeNote,
   saveNoteContent,
@@ -498,12 +499,11 @@ watch(translationOnly, async (only) => {
   }
 });
 
-// ---------- 页内原位备注（T7.1 / T7.2；M7 F4 改成「放置模式」）----------
-/** 备注侧栏是否展开。 */
-const annotationsOpen = ref(false);
+// ---------- 页内原位备注（T7.1 / T7.2；M7 F4 改成「放置模式」；R1/T3 起列表在工具箱备注标签）----------
 /**
- * 放置模式：工具栏点「备注」进入，页面上的光标变成十字；在页面上点一下，那个位置出现一条
- * 新备注的输入框并聚焦。放一条就退出（不再连续点着插入）；Esc 或再点工具栏也可以退出。
+ * 放置模式：工具栏点「备注」或工具箱备注面板点「新增备注」进入，页面上的光标变成十字；
+ * 在页面上点一下，那个位置出现一条新备注的输入框并聚焦。放一条就退出（不再连续点着插入）；
+ * Esc 或再点工具栏也可以退出。
  */
 const annotateMode = ref(false);
 /** 正在编辑的备注（同一时间只有一条）。 */
@@ -553,6 +553,26 @@ let jumpTimer: ReturnType<typeof setTimeout> | null = null;
 
 const notes = computed(() => notesOf(props.paper.id));
 
+// ---------- 工具箱备注面板发来的动作（R1/T3，信号见 annotationStore.noteUi） ----------
+// 面板点「新增备注」：进入放置模式（与工具栏按钮同一条路径）。
+watch(
+  () => noteUi.placeNonce,
+  () => {
+    if (!annotateMode.value) {
+      toggleAnnotateMode();
+    }
+  },
+);
+// 面板点某条备注：翻到那一页并高亮（只认当前文献的；面板也只列当前文献的）。
+watch(
+  () => noteUi.jump,
+  (request) => {
+    if (request !== null && request.note.paperId === props.paper.id) {
+      jumpToNote(request.note);
+    }
+  },
+);
+
 const notesByPage = computed(() => {
   const groups = new Map<number, NoteRecord[]>();
   for (const note of notes.value) {
@@ -571,30 +591,14 @@ function notesForPage(pageNumber: number): NoteRecord[] {
 }
 
 /**
- * 工具栏「备注」：开始添加——打开侧栏并进入放置模式；放置中点它是「退出放置」。
- * 侧栏用它标题栏上的 × 收起。
+ * 工具栏「备注」：切换放置模式——进入后页面光标变十字，点一下放一条。
+ * 备注列表本身在工具箱的备注标签里（R1/T3）。
  */
-function toggleAnnotations() {
-  if (annotateMode.value) {
-    annotateMode.value = false;
-    return;
-  }
-  annotationsOpen.value = true;
-  annotateMode.value = true;
-}
-
-/** 侧栏里的「在页面上添加」：放置模式的第二个入口，同样放一条就退出。 */
 function toggleAnnotateMode() {
   annotateMode.value = !annotateMode.value;
   if (annotateMode.value) {
     closeTranslation();
   }
-}
-
-/** 收起备注侧栏（顺带退出放置模式）。 */
-function closeAnnotations() {
-  annotationsOpen.value = false;
-  annotateMode.value = false;
 }
 
 function clearNoteError() {
@@ -846,13 +850,6 @@ function onNoteRemove(id: number) {
     highlightNoteId.value = null;
   }
   void removeNote(id);
-}
-
-/** 侧栏里显示的一句话摘要。 */
-function noteSnippet(note: NoteRecord): string {
-  const first = note.content.split("\n").find((line) => line.trim() !== "") ?? "";
-  const text = first.trim();
-  return text === "" ? "（空备注）" : text.length > 40 ? `${text.slice(0, 40)}…` : text;
 }
 
 /** 滚动：选区离开原位就关掉翻译浮层；并按位置更新当前页；译文面板开着时带着它滚。 */
@@ -1310,14 +1307,14 @@ async function flushProgress() {
       <button
         type="button"
         class="tool-btn"
-        :class="{ active: annotationsOpen || annotateMode }"
+        :class="{ active: annotateMode }"
         data-testid="annotations-toggle"
         :title="
           annotateMode
             ? '正在添加备注：点击页面上的位置放一条备注；Esc 或再点这里退出'
-            : '添加备注：点一下，再点页面上的位置。已有的备注点开就能编辑'
+            : '添加备注：点一下，再点页面上的位置。已有的备注在右侧工具箱的「备注」标签里'
         "
-        @click="toggleAnnotations"
+        @click="toggleAnnotateMode"
       >
         {{ annotateMode ? "点页面放备注…" : notes.length > 0 ? `备注 ${notes.length}` : "备注" }}
       </button>
@@ -1436,37 +1433,12 @@ async function flushProgress() {
         </ul>
       </aside>
 
-      <!-- 备注侧栏（T7.2）：这篇文献的全部备注按页分组，点击跳转 -->
-      <aside
-        v-if="annotationsOpen && !translateOpen"
-        class="annotations-panel"
-        data-testid="annotations-panel"
+      <!-- 备注的放置提示与出错提示（R1/T3 起备注列表在工具箱的备注标签里，这里只剩提示条） -->
+      <div
+        v-if="annotateMode || noteDraft !== null || noteStore.error !== ''"
+        class="annotation-status"
+        data-testid="annotation-status"
       >
-        <div class="annotations-head">
-          <h3>备注（{{ notes.length }}）</h3>
-          <div class="header-actions">
-            <button
-              type="button"
-              class="tool-btn annotation-add"
-              :class="{ active: annotateMode }"
-              data-testid="annotation-add"
-              :title="annotateMode ? '退出放置' : '点页面上的任意位置放一条备注'"
-              @click="toggleAnnotateMode"
-            >
-              {{ annotateMode ? "退出放置" : "在页面上添加" }}
-            </button>
-            <button
-              type="button"
-              class="pane-toggle annotation-close"
-              data-testid="annotations-close"
-              title="收起备注栏"
-              aria-label="收起备注栏"
-              @click="closeAnnotations"
-            >
-              ×
-            </button>
-          </div>
-        </div>
         <div v-if="annotateMode" class="annotations-hint" data-testid="annotations-hint">
           点页面上的任意位置放一条备注，写完点别处保存；Esc 取消放置。
         </div>
@@ -1492,25 +1464,7 @@ async function flushProgress() {
             ×
           </button>
         </div>
-        <div v-if="notes.length === 0" class="annotations-empty" data-testid="annotations-empty">
-          还没有备注。点「在页面上添加」，再点页面上的任意位置。
-        </div>
-        <template v-for="group in notesByPage" :key="group.page">
-          <div class="annotations-page">第 {{ group.page }} 页</div>
-          <button
-            v-for="note in group.notes"
-            :key="note.id"
-            type="button"
-            class="annotation-item"
-            :data-testid="`annotation-item-${note.id}`"
-            :title="`跳到第 ${note.page} 页的这条备注`"
-            @click="jumpToNote(note)"
-          >
-            <span class="annotation-dot" :style="{ background: note.color }"></span>
-            <span class="annotation-snippet">{{ noteSnippet(note) }}</span>
-          </button>
-        </template>
-      </aside>
+      </div>
 
       <!-- 整篇译文面板（T6.5；M7 F6 分栏）：停靠在 PDF 右边，两边滚动联动 -->
       <TranslateView
@@ -1709,6 +1663,7 @@ async function flushProgress() {
 }
 
 .reader-body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
@@ -1735,71 +1690,39 @@ async function flushProgress() {
   padding: 0;
 }
 
-.annotations-panel {
-  width: 240px;
-  flex: 0 0 240px;
-  border-right: 1px solid var(--color-border);
-  background-color: var(--color-surface);
-  overflow: auto;
-  padding: 10px 8px;
-}
-
-.annotations-head {
+/* 放置/出错的提示条（R1/T3）：浮在阅读区顶部居中，不再占一列侧栏 */
+.annotation-status {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 8px;
-}
-
-.annotations-head h3 {
-  margin: 0;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
-.annotation-add {
-  flex: 0 0 auto;
-}
-
-.annotations-head .header-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.annotation-close {
-  font-size: 15px;
-}
-
-.annotations-empty {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.6;
+  max-width: min(520px, 80%);
 }
 
 .annotations-hint {
-  margin-bottom: 8px;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--color-text);
-  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  background-color: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .annotations-error {
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  margin-bottom: 8px;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.5;
   color: #a43030;
-  background-color: color-mix(in srgb, #d04545 12%, transparent);
+  background-color: color-mix(in srgb, #d04545 12%, var(--color-surface));
   overflow-wrap: anywhere;
 }
 
@@ -1812,46 +1735,6 @@ async function flushProgress() {
   line-height: 1;
   padding: 0 2px;
   cursor: pointer;
-}
-
-.annotations-page {
-  margin: 10px 0 4px;
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.annotation-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--color-text);
-  text-align: left;
-  font-size: 12px;
-  padding: 5px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.annotation-item:hover {
-  background-color: var(--color-surface-hover);
-}
-
-.annotation-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  border: 1px solid rgba(0, 0, 0, 0.2);
-}
-
-.annotation-snippet {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .annotation-layer {

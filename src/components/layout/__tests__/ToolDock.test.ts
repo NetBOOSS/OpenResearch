@@ -188,8 +188,8 @@ describe("ToolDock 标签条（R1/T2）", () => {
     await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
     expect(toolbox.tab).toBe("notes");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
-    // 开着文献：备注标签是 T3 前的过渡占位（写着文献名）。
-    expect(wrapper.find('[data-testid="notes-placeholder"]').exists()).toBe(true);
+    // 开着文献：备注标签是这篇文献的备注列表（还没有备注时是引导文案）。
+    expect(wrapper.find('[data-testid="notes-empty"]').exists()).toBe(true);
 
     await wrapper.find('[data-testid="toolbox-tab-ai"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
@@ -255,7 +255,7 @@ describe("ToolDock 清空（按当前标签生效，R1/T2）", () => {
   });
 
   it("备注标签：确认后清空当前文献的全部备注（逐条删除）", async () => {
-    noteStore.byPaper[7] = [
+    mocks.listNotes.mockResolvedValue([
       {
         id: 11,
         paperId: 7,
@@ -276,7 +276,7 @@ describe("ToolDock 清空（按当前标签生效，R1/T2）", () => {
         content: "第二条",
         createdAt: "2026-12-25 10:00:02",
       },
-    ];
+    ]);
     const wrapper = mount(ToolDock, { props: { paper: paper(7) } });
     await flushPromises();
     await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
