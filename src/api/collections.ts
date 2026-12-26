@@ -9,6 +9,8 @@ export interface Collection {
   id: number;
   name: string;
   parentId: number | null;
+  /** 目录内文献数（Rust 端统计；老测试夹具里可以没有） */
+  paperCount?: number;
 }
 
 /** 组装后的树节点 */
@@ -16,6 +18,8 @@ export interface CollectionTreeNodeData {
   id: number;
   name: string;
   children: CollectionTreeNodeData[];
+  /** 目录内文献数（有就显示在行尾，等宽小字） */
+  paperCount?: number;
 }
 
 /** 文献列表的范围：全部 / 某目录 / 未分组 */
@@ -68,6 +72,7 @@ export function buildCollectionTree(collections: Collection[]): CollectionTreeNo
       id: node.id,
       name: node.name,
       children: build(node.id),
+      paperCount: node.paperCount,
     }));
 
   return build(null);

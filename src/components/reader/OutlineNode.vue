@@ -55,10 +55,10 @@ const emit = defineEmits<{
   text-align: left;
   border: none;
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg);
   font-size: 12px;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -66,11 +66,11 @@ const emit = defineEmits<{
 }
 
 .outline-link:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .outline-link.disabled {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   cursor: default;
 }
 

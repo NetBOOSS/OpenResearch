@@ -15,6 +15,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--color-bg);
+  background-color: var(--bg);
 }
 </style>

@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>文献阅读器</title>
+    <script>
+      // 主题要在首帧之前定下来（三期 R4/T1）：先用 localStorage 缓存打底，挂载后
+      // theme.ts 再以设置表（入库的权威值）为准校正。深色是默认。
+      try {
+        if (localStorage.getItem("paper-reader.theme") === "light") {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      } catch (e) {}
+    </script>
   </head>
 
   <body>

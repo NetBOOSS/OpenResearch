@@ -212,24 +212,36 @@ function toggleTool(index: number): void {
 </template>
 
 <style scoped>
+/* 原型 .msg：整条消息一张卡（用户 = surface-warm，AI = 透明），直角、边框分层。 */
 .message {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+}
+
+.message.user {
+  background: var(--surface-warm);
+}
+
+.message.assistant {
+  background: transparent;
 }
 
 .message-role {
-  font-size: 11px;
-  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
 }
 
 .message.user .message-body {
-  align-self: flex-end;
-  max-width: 92%;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 .user-text {
@@ -239,7 +251,7 @@ function toggleTool(index: number): void {
 
 .message-state {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 /* 回答的来历：后端、模型名；停止 / 中断的标记 */
@@ -249,18 +261,20 @@ function toggleTool(index: number): void {
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .message-cut {
-  padding: 0 7px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-text);
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg);
 }
 
 .message-cut.interrupted {
-  border-color: color-mix(in srgb, #d04545 50%, var(--color-border));
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
 }
 
 .message-model {
@@ -278,12 +292,12 @@ function toggleTool(index: number): void {
   padding: 2px 0;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   cursor: pointer;
 }
 
 .reasoning-toggle:hover {
-  color: var(--color-text);
+  color: var(--fg);
 }
 
 .reasoning-arrow {
@@ -296,13 +310,13 @@ function toggleTool(index: number): void {
   padding: 6px 8px;
   max-height: 220px;
   overflow: auto;
-  border-left: 2px solid var(--color-border);
+  border-left: 2px solid var(--border);
   font-family: inherit;
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 /* 工具调用卡片（二期 D5） */
@@ -320,30 +334,30 @@ function toggleTool(index: number): void {
   font-size: 12px;
   font-family: inherit;
   text-align: left;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .tool-call-toggle:hover {
-  color: var(--color-text);
+  color: var(--fg);
 }
 
 .tool-call-toggle.error {
-  color: #d04545;
+  color: var(--danger);
 }
 
 .tool-call-toggle.pending {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .tool-call-detail {
   margin: 2px 0 4px 12px;
   padding: 6px 8px;
-  border-left: 2px solid var(--color-border);
+  border-left: 2px solid var(--border);
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .tool-call-row {

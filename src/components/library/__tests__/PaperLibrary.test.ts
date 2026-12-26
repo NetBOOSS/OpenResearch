@@ -244,10 +244,11 @@ describe("PaperLibrary T3.2：范围、进度、排序、删除", () => {
     mocks.listPapers
       .mockResolvedValueOnce([paper({ id: 7, title: "Attention" })])
       .mockResolvedValueOnce([]);
-    const wrapper = mount(PaperLibrary);
+    const wrapper = mount(PaperLibrary, { attachTo: document.body });
     await flushPromises();
 
-    await wrapper.find('[data-testid="delete-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-delete"]').trigger("click");
     const dialog = wrapper.find('[data-testid="confirm-dialog"]');
     expect(dialog.exists()).toBe(true);
     expect(dialog.text()).toContain("Attention");
@@ -263,10 +264,11 @@ describe("PaperLibrary T3.2：范围、进度、排序、删除", () => {
 
   it("取消删除不调 API", async () => {
     mocks.listPapers.mockResolvedValue([paper({ id: 7, title: "Keep" })]);
-    const wrapper = mount(PaperLibrary);
+    const wrapper = mount(PaperLibrary, { attachTo: document.body });
     await flushPromises();
 
-    await wrapper.find('[data-testid="delete-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-delete"]').trigger("click");
     await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
     await flushPromises();
 
@@ -387,7 +389,7 @@ describe("PaperLibrary M7 F5：行尾的「…」菜单", () => {
     expect(wrapper.emitted("open")).toBeUndefined();
   });
 
-  it("菜单里是「全文翻译」和「打开」；点「打开」就是普通地打开这一篇", async () => {
+  it("菜单里是「全文翻译 / 打开 / 编辑 / 删除」；点「打开」就是普通地打开这一篇", async () => {
     const wrapper = mountList();
     await flushPromises();
 
@@ -396,6 +398,8 @@ describe("PaperLibrary M7 F5：行尾的「…」菜单", () => {
     expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
       "全文翻译",
       "打开",
+      "编辑",
+      "删除",
     ]);
     await wrapper.find('[data-testid="row-menu-2-open"]').trigger("click");
     expect(wrapper.emitted("open")).toEqual([[expect.objectContaining({ id: 2 }), undefined]]);

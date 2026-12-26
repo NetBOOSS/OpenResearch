@@ -100,25 +100,24 @@ function act(kind: "translate" | "explain" | "ask") {
   display: flex;
   gap: 2px;
   padding: 4px;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   z-index: 100;
 }
 
 .selection-toolbar button {
   border: none;
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg);
   font-size: 13px;
   padding: 4px 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .selection-toolbar button:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-accent);
+  background-color: var(--surface-hover);
+  color: var(--fg);
 }
 </style>

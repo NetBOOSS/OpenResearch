@@ -7,6 +7,7 @@
  * 点击不会传到外面的行上（行自己点击是「打开」）。
  */
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import AppIcon from "./AppIcon.vue";
 
 export interface ActionMenuItem {
   key: string;
@@ -149,14 +150,15 @@ onBeforeUnmount(stopListening);
     <button
       ref="trigger"
       type="button"
-      class="menu-trigger"
+      class="icon-btn menu-trigger"
       :data-testid="`${props.testId}-trigger`"
       title="更多操作"
+      aria-label="更多操作"
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="toggle"
     >
-      ⋯
+      <AppIcon name="dots" />
     </button>
     <div
       v-if="open"
@@ -183,57 +185,41 @@ onBeforeUnmount(stopListening);
 </template>
 
 <style scoped>
+/* 原型 shared.css 的 .menu：bg 底 + border-strong、直角、无内边距、项悬停浮面。 */
 .action-menu {
   display: inline-flex;
-}
-
-.menu-trigger {
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-secondary);
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-size: 12px;
-  line-height: 1.2;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.menu-trigger:hover,
-.menu-trigger[aria-expanded="true"] {
-  color: var(--color-text);
-  background-color: var(--color-surface-hover);
 }
 
 .menu {
   position: fixed;
   z-index: 100;
-  min-width: 120px;
-  padding: 4px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-surface);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  min-width: 128px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
 }
 
 .menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   border: none;
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg-2);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   text-align: left;
-  padding: 6px 10px;
-  border-radius: 5px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .menu-item:hover,
 .menu-item:focus-visible {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface);
+  color: var(--fg);
   outline: none;
 }
 </style>

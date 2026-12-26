@@ -10,6 +10,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { chat, send, stop } from "../../ai/store";
 import MessageBubble from "./MessageBubble.vue";
+import AppIcon from "../common/AppIcon.vue";
 
 // ---------- 发送 ----------
 const inputEl = ref<HTMLTextAreaElement | null>(null);
@@ -161,7 +162,7 @@ watch(
         <button
           v-if="chat.sending"
           type="button"
-          class="send-button stop-button"
+          class="btn btn-ghost btn-sm stop-button"
           data-testid="chat-stop"
           @click="stop"
         >
@@ -170,11 +171,13 @@ watch(
         <button
           v-else
           type="submit"
-          class="send-button"
+          class="icon-btn send-button"
           :disabled="!canSend"
           data-testid="chat-send"
+          title="发送（Enter）"
+          aria-label="发送"
         >
-          发送
+          <AppIcon name="send" />
         </button>
       </div>
     </form>
@@ -195,9 +198,9 @@ watch(
   gap: 6px;
   margin-bottom: 8px;
   padding: 6px 8px;
-  border: 1px solid color-mix(in srgb, #d04545 50%, var(--color-border));
-  border-radius: 8px;
-  color: var(--color-text);
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--fg);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -205,7 +208,7 @@ watch(
 .error-dismiss {
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 14px;
   line-height: 1;
   padding: 0 2px;
@@ -216,9 +219,9 @@ watch(
 .chat-notice {
   margin: 0 0 8px;
   padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  color: var(--color-text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -232,18 +235,18 @@ watch(
 /* 「另一个会话还在回答」提示里的停止按钮 */
 .notice-stop {
   margin-left: 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: transparent;
   padding: 0 6px;
   font-family: inherit;
   font-size: 11px;
-  color: var(--color-text);
+  color: var(--fg);
   cursor: pointer;
 }
 
 .notice-stop:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .chat-scroll {
@@ -255,7 +258,7 @@ watch(
 
 .chat-hint {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -270,7 +273,7 @@ watch(
   gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--border);
 }
 
 .chat-input {
@@ -278,10 +281,10 @@ watch(
   min-height: 52px;
   max-height: 140px;
   padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
   font-family: inherit;
   font-size: 13px;
   line-height: 1.5;
@@ -289,7 +292,7 @@ watch(
 
 .chat-input:focus {
   outline: none;
-  border-color: var(--color-accent);
+  border-color: var(--fg);
 }
 
 .composer-actions {
@@ -301,27 +304,10 @@ watch(
 }
 
 .send-button {
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text);
-  font-family: inherit;
-  font-size: 12px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-.send-button:hover {
-  background-color: var(--color-surface-hover);
-}
-
-.send-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  /* 原型 chat-input 的发送钮：icon-btn（发亮 = 可发送）。 */
 }
 
 .send-button:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  color: var(--fg);
 }
 </style>

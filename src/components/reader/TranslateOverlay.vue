@@ -134,10 +134,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   width: 380px;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   z-index: 110;
   overflow: hidden;
 }
@@ -147,7 +146,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
 }
 
@@ -159,7 +158,7 @@ onBeforeUnmount(() => {
 .overlay-state,
 .overlay-state-text {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .overlay-state {
@@ -169,17 +168,17 @@ onBeforeUnmount(() => {
 .overlay-close {
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 16px;
   line-height: 1;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .overlay-close:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  background-color: var(--surface-hover);
+  color: var(--fg);
 }
 
 .overlay-source {
@@ -187,7 +186,7 @@ onBeforeUnmount(() => {
   padding: 8px 12px 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -203,7 +202,7 @@ onBeforeUnmount(() => {
 }
 
 .overlay-error {
-  color: #d04545;
+  color: var(--danger);
   font-size: 12px;
 }
 </style>

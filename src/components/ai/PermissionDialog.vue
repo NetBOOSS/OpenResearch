@@ -103,9 +103,9 @@ function answer(granted: boolean, text: string): void {
 .permission {
   margin: 6px 0;
   padding: 8px 10px;
-  border: 1px solid var(--color-accent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-size: 12px;
   display: flex;
   flex-direction: column;
@@ -119,7 +119,7 @@ function answer(granted: boolean, text: string): void {
 }
 
 .permission-kind {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   flex: none;
 }
 
@@ -147,16 +147,16 @@ function answer(granted: boolean, text: string): void {
 .permission-allow,
 .permission-deny {
   padding: 3px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .permission-option:hover {
-  border-color: var(--color-accent);
+  border-color: var(--fg);
 }
 
 .permission-free {
@@ -168,12 +168,12 @@ function answer(granted: boolean, text: string): void {
   flex: 1;
   min-width: 0;
   padding: 3px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-family: inherit;
   font-size: 12px;
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--surface);
+  color: var(--fg);
 }
 
 .permission-actions {
@@ -182,10 +182,10 @@ function answer(granted: boolean, text: string): void {
 }
 
 .permission-allow {
-  border-color: var(--color-accent);
+  border-color: var(--fg);
 }
 
 .permission-deny:hover {
-  border-color: #d04545;
+  border-color: var(--danger);
 }
 </style>

@@ -6,8 +6,10 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ActionMenu, { type ActionMenuItem } from "../common/ActionMenu.vue";
+import AppIcon from "../common/AppIcon.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
+import { listCollections } from "../../api/collections";
 import { refinePaperTitle } from "../../reader/title-refine";
 import { formatStoredTimeAsLocal } from "../../time";
 import {
@@ -47,7 +49,7 @@ const emit = defineEmits<{
   open: [paper: PaperRecord, options?: { translate?: boolean }];
 }>();
 
-/** 行尾「…」菜单里的操作。 */
+/** 行尾「…」菜单里的操作（三期 R4/T1 起并入编辑 / 删除，原型 02 页的行操作形态）。 */
 const ROW_MENU_ITEMS: ActionMenuItem[] = [
   {
     key: "translate",
@@ -55,9 +57,19 @@ const ROW_MENU_ITEMS: ActionMenuItem[] = [
     title: "在阅读器里打开，左边 PDF、右边逐段译文，并直接开始整篇翻译",
   },
   { key: "open", label: "打开", title: "在阅读器里打开" },
+  { key: "edit", label: "编辑", title: "编辑标题 / 作者 / 年份等元数据" },
+  { key: "delete", label: "删除", title: "删除这篇文献（连 PDF 与备注）" },
 ];
 
 function onRowMenu(paper: PaperRecord, key: string) {
+  if (key === "edit") {
+    editing.value = paper;
+    return;
+  }
+  if (key === "delete") {
+    deleting.value = paper;
+    return;
+  }
   emit("open", paper, key === "translate" ? { translate: true } : undefined);
 }
 
@@ -293,6 +305,7 @@ async function refresh() {
   } catch (e) {
     notices.value = [{ kind: "error", text: `加载文献列表失败：${String(e)}` }];
   }
+  void loadCollectionNames();
 }
 
 function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error"; text: string } {
@@ -393,6 +406,44 @@ function progressText(paper: PaperRecord): string {
   return paper.progressPercent === null ? "—" : `${paper.progressPercent}%`;
 }
 
+// ---------- 原型 02 页的列表形态（三期 R4/T1）：目录标签 + 行副标题 ----------
+
+/** 目录 id → 名称（标签列用；读不到时退回「未分组」样式，不影响列表本身）。 */
+const collectionNames = ref<Map<number, string>>(new Map());
+
+async function loadCollectionNames() {
+  try {
+    const collections = await listCollections();
+    collectionNames.value = new Map(collections.map((c) => [c.id, c.name]));
+  } catch {
+    // 浏览器调试 / 命令不可用：标签列退回「未分组」占位。
+  }
+}
+
+function collectionTag(paper: PaperRecord): string {
+  if (paper.collectionId === null || paper.collectionId === undefined) {
+    return "未分组";
+  }
+  return collectionNames.value.get(paper.collectionId) ?? "未分组";
+}
+
+/** 标题下的小字（原型：PDF · 9 页 · 2.4 MB；这里拿得到的只有页数）。 */
+function paperSub(paper: PaperRecord): string {
+  const pages = paper.totalPages === null ? "" : ` · ${paper.totalPages} 页`;
+  return `PDF${pages}`;
+}
+
+/** 列表头的大标题跟着左栏选中的范围走。 */
+const scopeTitle = computed(() => {
+  if (props.scope.kind === "unassigned") {
+    return "未分组";
+  }
+  if (props.scope.kind === "collection") {
+    return collectionNames.value.get(props.scope.id) ?? "目录";
+  }
+  return "全部文献";
+});
+
 /** 与目录树节点约定的拖拽数据类型 */
 const PAPER_DRAG_TYPE = "application/x-paper-id";
 
@@ -406,30 +457,46 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 
 <template>
   <section class="paper-library">
-    <header class="import-bar">
-      <button
-        type="button"
-        class="import-btn"
-        data-testid="import-button"
-        :disabled="busy"
-        @click="importViaDialog"
-      >
-        {{ busy ? "导入中…" : "导入 PDF" }}
-      </button>
-      <span class="import-hint">或把 PDF 拖进窗口</span>
-      <div class="search-box">
-        <input
-          v-model="searchQuery"
-          type="search"
-          class="search-input"
-          data-testid="search-input"
-          placeholder="检索：标题 / 作者 / 期刊 / 备注 / 笔记"
-        />
-        <span v-if="isSearching" class="search-count" data-testid="search-count">
-          {{ filteredPapers.length }} / {{ papers.length }} 篇
-        </span>
+    <header class="lib-head">
+      <div class="lib-title-row">
+        <p class="eyebrow">Library</p>
+        <h2>
+          {{ scopeTitle }}
+          <span class="mono lib-count" data-testid="lib-count">{{
+            String(papers.length).padStart(2, "0")
+          }}</span>
+        </h2>
+      </div>
+      <div class="lib-searchbar">
+        <div class="searchbox">
+          <AppIcon name="search" />
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="search-input"
+            data-testid="search-input"
+            placeholder="检索：标题 / 作者 / 期刊 / 备注 / 笔记"
+          />
+          <span v-if="isSearching" class="search-count mono" data-testid="search-count">
+            {{ filteredPapers.length }} / {{ papers.length }} 篇
+          </span>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary import-btn"
+          data-testid="import-button"
+          :disabled="busy"
+          @click="importViaDialog"
+        >
+          <AppIcon name="upload" />
+          {{ busy ? "导入中…" : "导入文献" }}
+        </button>
       </div>
     </header>
+
+    <div class="dropzone" data-testid="import-dropzone">
+      将 PDF 拖入此处导入，或点击右上角「导入文献」选择文件
+    </div>
 
     <div v-if="notices.length > 0" class="notices" data-testid="import-notices">
       <p
@@ -447,47 +514,67 @@ function onRowDragStart(paperId: number, event: DragEvent) {
       <p>还没有文献。点击「导入 PDF」或直接把文件拖进窗口。</p>
     </div>
 
-    <div v-else-if="noMatch" class="empty-state" data-testid="no-match">
-      <p>没有匹配「{{ searchQuery.trim() }}」的文献。</p>
+    <div v-else-if="noMatch" class="lib-empty" data-testid="no-match">
+      <span>没有找到与「{{ searchQuery.trim() }}」相关的文献</span>
     </div>
 
-    <table v-else-if="!noMatch" class="paper-table" data-testid="paper-table">
-      <thead>
-        <tr>
-          <th class="sortable" data-testid="sort-title" @click="toggleSort('title')">
-            标题 <span>{{ sortIndicator("title") }}</span>
-          </th>
-          <th class="sortable" data-testid="sort-authors" @click="toggleSort('authors')">
-            作者 <span>{{ sortIndicator("authors") }}</span>
-          </th>
-          <th class="sortable col-year" data-testid="sort-year" @click="toggleSort('year')">
-            年份 <span>{{ sortIndicator("year") }}</span>
-          </th>
-          <th
-            class="sortable col-progress"
-            data-testid="sort-progress"
-            @click="toggleSort('progress')"
-          >
-            进度 <span>{{ sortIndicator("progress") }}</span>
-          </th>
-          <th class="sortable col-date" data-testid="sort-created" @click="toggleSort('createdAt')">
-            添加时间 <span>{{ sortIndicator("createdAt") }}</span>
-          </th>
-          <th class="col-action"></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="paper in sortedPapers"
-          :key="paper.id"
-          :data-testid="`paper-row-${paper.id}`"
-          draggable="true"
-          :data-paper-id="paper.id"
-          class="clickable-row"
-          @click="emit('open', paper)"
-          @dragstart="onRowDragStart(paper.id, $event)"
+    <div v-else class="list-scroll">
+      <div class="lib-headrow" data-testid="paper-table">
+        <button
+          type="button"
+          class="sortable"
+          data-testid="sort-title"
+          @click="toggleSort('title')"
         >
-          <td class="col-title">
+          标题 <span class="mono">{{ sortIndicator("title") }}</span>
+        </button>
+        <button
+          type="button"
+          class="sortable"
+          data-testid="sort-authors"
+          @click="toggleSort('authors')"
+        >
+          作者 <span class="mono">{{ sortIndicator("authors") }}</span>
+        </button>
+        <span class="col-tags-label">标签</span>
+        <button
+          type="button"
+          class="sortable col-year"
+          data-testid="sort-year"
+          @click="toggleSort('year')"
+        >
+          年份 <span class="mono">{{ sortIndicator("year") }}</span>
+        </button>
+        <button
+          type="button"
+          class="sortable col-progress"
+          data-testid="sort-progress"
+          @click="toggleSort('progress')"
+        >
+          进度 <span class="mono">{{ sortIndicator("progress") }}</span>
+        </button>
+        <button
+          type="button"
+          class="sortable col-date"
+          data-testid="sort-created"
+          @click="toggleSort('createdAt')"
+        >
+          添加时间 <span class="mono">{{ sortIndicator("createdAt") }}</span>
+        </button>
+        <span></span>
+      </div>
+      <div
+        v-for="paper in sortedPapers"
+        :key="paper.id"
+        :data-testid="`paper-row-${paper.id}`"
+        draggable="true"
+        :data-paper-id="paper.id"
+        class="lib-row clickable-row"
+        @click="emit('open', paper)"
+        @dragstart="onRowDragStart(paper.id, $event)"
+      >
+        <div class="cell-title">
+          <span class="lib-title" :title="paper.title">
             <template v-if="paper.title.trim() !== ''">
               <template v-for="(segment, i) in segments(paper.title, paper.id)" :key="i"
                 ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
@@ -495,44 +582,32 @@ function onRowDragStart(paperId: number, event: DragEvent) {
               >
             </template>
             <template v-else>（未命名）</template>
-          </td>
-          <!-- 作者列单行截断（三期 R0/F1）：完整作者名放 title，悬停可见。 -->
-          <td class="col-authors" :title="paper.authors">
-            <template v-for="(segment, i) in segments(paper.authors, paper.id)" :key="i"
-              ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
-              ><template v-else>{{ segment.text }}</template></template
-            >
-          </td>
-          <td class="col-year">{{ paper.year ?? "—" }}</td>
-          <td class="col-progress">{{ progressText(paper) }}</td>
-          <td class="col-date">{{ formatStoredTimeAsLocal(paper.createdAt) }}</td>
-          <td class="col-action">
-            <button
-              type="button"
-              class="edit-btn"
-              :data-testid="`edit-button-${paper.id}`"
-              @click.stop="editing = paper"
-            >
-              编辑
-            </button>
-            <button
-              type="button"
-              class="edit-btn delete"
-              :data-testid="`delete-button-${paper.id}`"
-              @click.stop="deleting = paper"
-            >
-              删除
-            </button>
-            <ActionMenu
-              class="row-menu"
-              :items="ROW_MENU_ITEMS"
-              :test-id="`row-menu-${paper.id}`"
-              @select="onRowMenu(paper, $event)"
-            />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          </span>
+          <span class="cell-sub mono">{{ paperSub(paper) }}</span>
+        </div>
+        <!-- 作者列单行截断（三期 R0/F1）：完整作者名放 title，悬停可见。 -->
+        <div class="col-authors cell-authors" :title="paper.authors">
+          <template v-for="(segment, i) in segments(paper.authors, paper.id)" :key="i"
+            ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
+            ><template v-else>{{ segment.text }}</template></template
+          >
+        </div>
+        <div class="cell-tags">
+          <span class="tag">{{ collectionTag(paper) }}</span>
+        </div>
+        <div class="cell-year mono">{{ paper.year ?? "—" }}</div>
+        <div class="cell-progress mono">{{ progressText(paper) }}</div>
+        <div class="cell-time mono">{{ formatStoredTimeAsLocal(paper.createdAt) }}</div>
+        <div class="cell-ops">
+          <ActionMenu
+            class="row-menu"
+            :items="ROW_MENU_ITEMS"
+            :test-id="`row-menu-${paper.id}`"
+            @select="onRowMenu(paper, $event)"
+          />
+        </div>
+      </div>
+    </div>
 
     <PaperEditDialog :paper="editing" @close="editing = null" @save="saveEdit" />
 
@@ -557,92 +632,99 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 </template>
 
 <style scoped>
+/* 原型 02 页「文献库列表」的形态（三期 R4/T1）。 */
 .paper-library {
   position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px 16px;
-  gap: 12px;
-  overflow: auto;
+  overflow: hidden;
 }
 
-.import-bar {
+.lib-head {
+  flex: none;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
 }
 
-.import-btn {
-  border: 1px solid var(--color-border);
-  background-color: var(--color-accent);
-  color: #fff;
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-size: 13px;
-  cursor: pointer;
+.lib-title-row h2 {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--fg);
+  margin-top: 6px;
 }
 
-.import-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.import-hint {
-  color: var(--color-text-secondary);
+.lib-count {
   font-size: 12px;
+  color: var(--muted);
+  margin-left: 8px;
 }
 
-.search-box {
-  margin-left: auto;
+.lib-searchbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+
+.searchbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchbox .od-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--muted);
+  pointer-events: none;
 }
 
 .search-input {
-  width: 220px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-surface);
-}
-
-.search-input:focus {
-  outline: 1px solid var(--color-accent);
+  padding-left: 30px;
+  width: 300px;
 }
 
 .search-count {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
+  position: absolute;
+  right: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-/* 检索命中词的高亮（FTS 片段里「」包着的词） */
-.paper-table mark {
-  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
-  color: inherit;
-  padding: 0 1px;
-  border-radius: 2px;
+.import-btn {
+  flex: none;
+}
+
+.dropzone {
+  flex: none;
+  margin: 0 20px 14px;
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .notices {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 10px;
 }
 
 .notice {
   margin: 0;
   padding: 4px 10px;
-  border-radius: 4px;
+  border: 1px solid var(--border);
   font-size: 12px;
+  color: var(--fg-2);
 }
 
 .notice.ok {
@@ -662,146 +744,164 @@ function onRowDragStart(paperId: number, event: DragEvent) {
 
 .dismiss {
   border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
+  background: none;
+  padding: 0;
   font-size: 12px;
+  color: var(--muted);
   cursor: pointer;
-  padding: 2px 4px;
+}
+
+.dismiss:hover {
+  color: var(--fg);
 }
 
 .empty-state {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary);
-}
-
-.paper-table {
-  width: 100%;
-  border-collapse: collapse;
+  margin: auto;
+  padding: 40px 20px;
+  text-align: center;
   font-size: 13px;
+  color: var(--muted);
 }
 
-.paper-table th,
-.paper-table td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border);
+.lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.paper-table th {
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+.list-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 20px 20px;
 }
 
-.paper-table tbody tr:hover {
-  background-color: var(--color-surface-hover);
+.lib-headrow,
+.lib-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px 110px 64px 64px 150px 44px;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 4px;
 }
 
-.clickable-row {
-  cursor: pointer;
-}
-
-.col-title {
-  max-width: 0;
-  width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 作者列与标题列同一套截断（三期 R0/F1）：单行省略号，超长不再把行撑高；
-   完整作者名在单元格的 title 里，悬停可见。 */
-.col-authors {
-  max-width: 0;
-  width: 25%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.col-year,
-.col-date {
-  white-space: nowrap;
-}
-
-.col-progress {
-  white-space: nowrap;
+.lib-headrow {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .sortable {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
-  user-select: none;
 }
 
 .sortable:hover {
-  color: var(--color-text);
+  color: var(--fg);
 }
 
-.col-action {
-  width: 1%;
-  white-space: nowrap;
-}
-
-/* 行尾三个元素（三期 R0/F4）：统一按中线对齐——以前只有第二个按钮和菜单有
-   vertical-align: middle，编辑按钮按基线对齐，几个元素上下错开几像素。 */
-.col-action .edit-btn,
-.col-action .row-menu {
-  vertical-align: middle;
-}
-
-.col-action .edit-btn + .edit-btn,
-.col-action .row-menu {
-  margin-left: 4px;
-}
-
-.edit-btn.delete {
-  color: #d04545;
-}
-
-.edit-btn {
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text-secondary);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 12px;
+.lib-row {
+  border-bottom: 1px solid var(--border-soft);
   cursor: pointer;
+}
+
+.lib-row:hover {
+  background: var(--surface);
+}
+
+.cell-title {
+  min-width: 0;
+}
+
+.lib-title {
+  display: block;
+  font-size: 13px;
+  color: var(--fg);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lib-row:hover .lib-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cell-sub {
+  display: block;
+  font-size: 10.5px;
+  color: var(--meta);
+  margin-top: 3px;
+}
+
+.col-authors {
+  font-size: 12px;
+  color: var(--fg-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cell-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.cell-year,
+.cell-progress {
+  font-size: 11px;
+  color: var(--fg-2);
   white-space: nowrap;
 }
 
-.edit-btn:hover {
-  color: var(--color-text);
-  background-color: var(--color-surface-hover);
+.cell-time {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
+.cell-ops {
+  display: flex;
+  justify-content: center;
+}
+
+.paper-table mark {
+  background: var(--mark-bg);
+  color: inherit;
+}
+
+/* 拖放覆盖层（系统级拖拽）：全屏提示 */
 .drop-overlay {
   position: absolute;
-  inset: 8px;
+  inset: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed var(--color-accent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  color: var(--color-accent);
+  background: var(--scrim);
   font-size: 16px;
-  pointer-events: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .notice.ok {
-    color: #6fd7a1;
-  }
-
-  .notice.warn {
-    color: #ecb96b;
-  }
-
-  .notice.error {
-    color: #ef8b8b;
-  }
+  color: var(--fg);
 }
 </style>

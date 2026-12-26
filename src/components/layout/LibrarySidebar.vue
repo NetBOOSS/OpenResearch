@@ -22,6 +22,8 @@ import {
   renameCollection,
 } from "../../api/collections";
 import { type PaperRecord, listPapers, movePaper } from "../../api/library";
+import { setTheme, theme, type ThemeName } from "../../theme";
+import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
@@ -206,6 +208,16 @@ function toggleCollapsed() {
   emit("update:collapsed", !props.collapsed);
 }
 
+/** 主题切换（三期 R4/T1）：太阳 / 月亮两枚钮，当前主题那枚高亮（样式在全局 theme-set）。 */
+function switchTheme(name: ThemeName) {
+  void setTheme(name);
+}
+
+/** 当前主题（窄栏那枚单钮要在太阳 / 月亮之间换图标）。 */
+function currentTheme(): ThemeName {
+  return theme.current;
+}
+
 // ---------- 阅读时的目录小文件列表（R1/T5，owner 意见 9） ----------
 /**
  * 正在看 PDF 时点目录：不切走阅读视图，在点的那一行旁边弹一个小列表浮层，
@@ -361,13 +373,23 @@ onBeforeUnmount(stopPopoverListeners);
     </button>
     <button
       type="button"
-      class="rail-settings"
+      class="pane-toggle rail-settings"
       data-testid="app-settings-open"
       title="设置"
       aria-label="设置"
       @click="emit('open-settings')"
     >
-      &#9881;
+      <AppIcon name="gear" />
+    </button>
+    <button
+      type="button"
+      class="pane-toggle rail-theme"
+      data-testid="theme-toggle-rail"
+      title="切换深浅主题"
+      aria-label="切换深浅主题"
+      @click="switchTheme(currentTheme() === 'light' ? 'dark' : 'light')"
+    >
+      <AppIcon :name="currentTheme() === 'light' ? 'moon' : 'sun'" />
     </button>
   </div>
 
@@ -454,16 +476,41 @@ onBeforeUnmount(stopPopoverListeners);
     </div>
 
     <div class="sidebar-foot">
-      <button
-        type="button"
-        class="foot-settings"
-        data-testid="app-settings-open"
-        title="设置"
-        @click="emit('open-settings')"
-      >
-        <span class="foot-gear">&#9881;</span>
-        设置
-      </button>
+      <div class="side-foot-row">
+        <button
+          type="button"
+          class="side-foot-link"
+          data-testid="app-settings-open"
+          @click="emit('open-settings')"
+        >
+          <AppIcon name="gear" />
+          <span>设置</span>
+        </button>
+        <div class="side-foot-actions">
+          <button
+            type="button"
+            class="icon-btn theme-set"
+            data-theme-set="light"
+            data-testid="theme-light"
+            aria-label="切换到浅色主题"
+            title="浅色主题"
+            @click="switchTheme('light')"
+          >
+            <AppIcon name="sun" />
+          </button>
+          <button
+            type="button"
+            class="icon-btn theme-set"
+            data-theme-set="dark"
+            data-testid="theme-dark"
+            aria-label="切换到深色主题"
+            title="深色主题"
+            @click="switchTheme('dark')"
+          >
+            <AppIcon name="moon" />
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- 阅读时点目录弹出的文献小列表（R1/T5）：贴着点的那一行，点别处 / Esc 收起 -->
@@ -524,8 +571,8 @@ onBeforeUnmount(stopPopoverListeners);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background-color: var(--bg);
+  border-right: 1px solid var(--border);
 }
 
 .library-rail {
@@ -534,8 +581,8 @@ onBeforeUnmount(stopPopoverListeners);
   align-items: center;
   gap: 8px;
   padding-top: 8px;
-  background-color: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  background-color: var(--bg);
+  border-right: 1px solid var(--border);
 }
 
 .header-actions {
@@ -551,22 +598,22 @@ onBeforeUnmount(stopPopoverListeners);
 
 .fixed-item {
   padding: 4px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   cursor: pointer;
 }
 
 .fixed-item:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .fixed-item.selected {
-  background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
-  color: var(--color-accent);
+  background-color: var(--surface-warm);
+  color: var(--fg);
 }
 
 .fixed-item.drop-hover {
-  outline: 2px dashed var(--color-accent);
+  outline: 2px dashed var(--border-strong);
   outline-offset: -2px;
 }
 
@@ -582,60 +629,70 @@ onBeforeUnmount(stopPopoverListeners);
 .error-text {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #d04545;
+  color: var(--danger);
 }
 
 .root-edit {
   padding: 4px 8px;
 }
 
-/* 左下角的设置入口（R1/T4）：贴着侧栏底边，与目录树之间留白 */
+/* 左下角：设置链接 + 主题双钮（三期 R4/T1，原型 side-foot） */
 .sidebar-foot {
   flex: 0 0 auto;
   margin-top: auto;
-  padding: 8px 10px;
-  border-top: 1px solid var(--color-border);
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
 }
 
-.foot-settings {
+.side-foot-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-family: inherit;
+  gap: 4px;
+}
+
+.side-foot-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 13px;
-  padding: 5px 6px;
+  color: var(--fg-2);
+  border: none;
+  background: none;
+  padding: 6px 8px;
   cursor: pointer;
+  border-radius: var(--radius-sm);
 }
 
-.foot-settings:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+.side-foot-link:hover {
+  color: var(--fg);
+  background: var(--surface);
 }
 
-.foot-gear {
-  font-size: 14px;
-  line-height: 1;
+.side-foot-actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.rail-theme {
+  margin-top: 0;
 }
 
 .rail-settings {
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 14px;
+  color: var(--fg-2);
   padding: 4px 6px;
   margin-top: 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .rail-settings:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  background-color: var(--surface);
+  color: var(--fg);
 }
 
 /* 阅读时的目录文献小列表（R1/T5）：固定定位贴着点击处，不受侧栏裁剪 */
@@ -647,10 +704,9 @@ onBeforeUnmount(stopPopoverListeners);
   display: flex;
   flex-direction: column;
   padding: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-surface);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
   overflow: auto;
 }
 
@@ -673,7 +729,7 @@ onBeforeUnmount(stopPopoverListeners);
 .popover-count {
   flex: none;
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .popover-empty {
@@ -697,9 +753,9 @@ onBeforeUnmount(stopPopoverListeners);
   gap: 8px;
   width: 100%;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 5px 6px;
@@ -708,7 +764,7 @@ onBeforeUnmount(stopPopoverListeners);
 }
 
 .popover-paper:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .popover-paper-title {
@@ -721,6 +777,6 @@ onBeforeUnmount(stopPopoverListeners);
 .popover-paper-year {
   flex: none;
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 </style>

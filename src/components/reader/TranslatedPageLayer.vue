@@ -336,10 +336,11 @@ const popoverStyle = computed(() => {
   position: absolute;
   right: 2px;
   bottom: 1px;
-  border: 1px solid var(--color-accent);
-  border-radius: 5px;
+  /* 叠在 PDF 白纸上的控件不跟主题走：固定墨色（深色主题里 --fg 是白，会白底白字）。 */
+  border: 1px solid rgba(31, 34, 40, 0.35);
+  border-radius: var(--radius-sm);
   background: #fff;
-  color: var(--color-accent);
+  color: #1f2228;
   font-family: inherit;
   font-size: 10px;
   line-height: 1;
@@ -353,19 +354,19 @@ const popoverStyle = computed(() => {
   font-size: 10px;
   line-height: 1.2;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
 }
 
 .translate-badge.pending {
-  color: color-mix(in srgb, var(--color-text-secondary) 80%, transparent);
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  color: color-mix(in srgb, var(--fg-2) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
   opacity: 0.7;
 }
 
 .translate-badge.running {
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--fg);
+  background: var(--surface);
   opacity: 0.85;
 }
 
@@ -377,9 +378,8 @@ const popoverStyle = computed(() => {
   max-height: 320px;
   overflow: auto;
   background: #fff;
-  border: 1px solid var(--color-accent);
-  border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(31, 34, 40, 0.35);
+  border-radius: var(--radius-sm);
   padding: 10px 30px 10px 12px;
 }
 
@@ -389,7 +389,7 @@ const popoverStyle = computed(() => {
   right: 6px;
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;

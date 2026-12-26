@@ -99,7 +99,7 @@ onMounted(() => {
 .page-cache {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--border);
   font-size: 13px;
 }
 
@@ -109,7 +109,7 @@ onMounted(() => {
   padding: 2px 0;
   font-family: inherit;
   font-size: 13px;
-  color: var(--color-text);
+  color: var(--fg);
   cursor: pointer;
   text-align: left;
 }
@@ -121,7 +121,7 @@ onMounted(() => {
 
 .page-cache-summary {
   margin-left: 8px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .page-cache-body {
@@ -133,7 +133,7 @@ onMounted(() => {
 
 .hint {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   line-height: 1.6;
 }
 
@@ -143,7 +143,7 @@ onMounted(() => {
 
 .error {
   margin: 0;
-  color: #d04545;
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 
@@ -154,15 +154,15 @@ onMounted(() => {
 
 .action {
   padding: 3px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .action:hover {
-  border-color: var(--color-accent);
+  border-color: var(--fg);
 }
 </style>

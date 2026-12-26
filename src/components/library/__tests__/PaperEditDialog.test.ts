@@ -106,10 +106,11 @@ describe("PaperLibrary 编辑流程", () => {
       .mockResolvedValueOnce([sample]) // 初始
       .mockResolvedValueOnce([{ ...sample, title: "Updated Title", year: 2024 }]); // 保存后
 
-    const wrapper = mount(PaperLibrary);
+    const wrapper = mount(PaperLibrary, { attachTo: document.body });
     await flushPromises();
 
-    await wrapper.find('[data-testid="edit-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-edit"]').trigger("click");
     const dialog = wrapper.find('[data-testid="edit-dialog"]');
     expect(dialog.exists()).toBe(true);
     expect((dialog.find('[data-testid="edit-title"]').element as HTMLInputElement).value).toBe(
@@ -139,7 +140,8 @@ describe("PaperLibrary 编辑流程", () => {
 
     const wrapper = mount(PaperLibrary);
     await flushPromises();
-    await wrapper.find('[data-testid="edit-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-edit"]').trigger("click");
     await wrapper.find('[data-testid="edit-save"]').trigger("click");
     await flushPromises();
 
@@ -152,7 +154,8 @@ describe("PaperLibrary 编辑流程", () => {
     mocks.listPapers.mockResolvedValue([sample]);
     const wrapper = mount(PaperLibrary);
     await flushPromises();
-    await wrapper.find('[data-testid="edit-button-7"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="row-menu-7-edit"]').trigger("click");
     await wrapper.find('[data-testid="edit-cancel"]').trigger("click");
     await flushPromises();
     expect(mocks.updatePaper).not.toHaveBeenCalled();

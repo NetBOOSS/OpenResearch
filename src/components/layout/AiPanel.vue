@@ -330,7 +330,7 @@ watch(
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  background-color: var(--color-surface);
+  background-color: var(--bg);
 }
 
 .header-actions {
@@ -356,21 +356,21 @@ watch(
   gap: 2px;
   padding: 8px 10px;
   margin-bottom: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .status-label {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 /* 会话列表（二期 C） */
 .session-block {
   margin-bottom: 10px;
   padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .session-header {
@@ -388,7 +388,7 @@ watch(
 .session-scope {
   flex: 1 1 auto;
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 /* 会话多了自己内部滚动，不挤占对话区 */
@@ -404,12 +404,12 @@ watch(
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .session-item:hover,
 .session-item.current {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .session-item.current .session-name {
@@ -427,7 +427,7 @@ watch(
   background: transparent;
   font-family: inherit;
   font-size: 12px;
-  color: var(--color-text);
+  color: var(--fg);
   text-align: left;
   cursor: pointer;
 }
@@ -446,35 +446,35 @@ watch(
 
 .session-tag {
   padding: 0 3px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  color: var(--color-text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
 }
 
 .session-running {
-  color: var(--color-accent);
+  color: var(--fg);
 }
 
 .session-action {
   flex: none;
   padding: 2px 5px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font-family: inherit;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   cursor: pointer;
 }
 
 .session-action:hover {
-  color: var(--color-text);
+  color: var(--fg);
 }
 
 .session-new {
   padding: 1px 7px;
-  border: 1px solid var(--color-border);
-  color: var(--color-accent);
+  border: 1px solid var(--border);
+  color: var(--fg);
 }
 
 .session-rename {
@@ -482,17 +482,17 @@ watch(
   min-width: 0;
   margin: 2px 6px;
   padding: 2px 4px;
-  border: 1px solid var(--color-accent);
-  border-radius: 4px;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
 }
 
 .session-empty {
   margin: 2px 0 0;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -509,27 +509,27 @@ watch(
   font-size: 12px;
   font-weight: 600;
   padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
-  color: var(--color-text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-warm);
+  color: var(--fg);
 }
 
 .backend-state {
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .backend-state[data-state="degraded"],
 .backend-state[data-state="missing"] {
-  color: #d04545;
+  color: var(--danger);
 }
 
 .backend-state[data-state="starting"],
 .backend-state[data-state="restarting"],
 .backend-state[data-state="compacting"],
 .backend-state[data-state="stopping"] {
-  color: var(--color-accent);
+  color: var(--fg);
 }
 
 .log-button {
@@ -539,12 +539,12 @@ watch(
   padding: 0;
   font-size: 11px;
   font-family: inherit;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   cursor: pointer;
 }
 
 .log-button:hover {
-  color: var(--color-text);
+  color: var(--fg);
 }
 
 .status-name {
@@ -555,7 +555,7 @@ watch(
 
 .status-model {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   word-break: break-all;
 }
 
@@ -566,7 +566,7 @@ watch(
   padding: 0;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-accent);
+  color: var(--fg);
   cursor: pointer;
 }
 </style>

@@ -411,8 +411,8 @@ onBeforeUnmount(() => {
   max-width: 720px;
   min-height: 0;
   overflow: hidden;
-  background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
+  background-color: var(--surface);
+  border-left: 1px solid var(--border);
 }
 
 /* 只看译文：PDF 藏起来了，占满。 */
@@ -426,36 +426,36 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
 }
 
 .switch {
   flex: 0 0 auto;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .switch:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .switch.active {
-  border-color: var(--color-accent);
-  background-color: color-mix(in srgb, var(--color-accent) 16%, transparent);
-  color: var(--color-accent);
+  border-color: var(--fg);
+  background-color: var(--surface-warm);
+  color: var(--fg);
 }
 
 .progress-text {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
 }
 
@@ -464,13 +464,13 @@ onBeforeUnmount(() => {
   min-width: 40px;
   height: 6px;
   border-radius: 3px;
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background-color: var(--color-accent);
+  background-color: var(--fg);
   transition: width 0.2s ease;
 }
 
@@ -479,15 +479,15 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
 }
 
 .concurrency select {
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 2px 4px;
@@ -495,10 +495,10 @@ onBeforeUnmount(() => {
 
 .start-button {
   flex: 0 0 auto;
-  border: 1px solid var(--color-accent);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 3px 10px;
@@ -507,8 +507,8 @@ onBeforeUnmount(() => {
 }
 
 .start-button:disabled {
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
+  border-color: var(--border);
+  color: var(--fg-2);
   cursor: default;
 }
 
@@ -516,24 +516,24 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 15px;
   line-height: 1;
   padding: 3px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .panel-close:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  background-color: var(--surface-hover);
+  color: var(--fg);
 }
 
 .translate-error {
   margin: 0;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border);
-  color: #d04545;
+  border-bottom: 1px solid var(--border);
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -542,13 +542,13 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: auto;
   padding: 10px 12px 24px;
-  background-color: var(--color-bg);
+  background-color: var(--bg);
   /* 滚动位置由自己算（最上面露出来的是哪一段），不要浏览器替我们锚定 */
   overflow-anchor: none;
 }
 
 .translate-state {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 13px;
 }
 
@@ -562,20 +562,20 @@ onBeforeUnmount(() => {
   grid-template-columns: 22px minmax(0, 1fr);
   column-gap: 8px;
   padding: 8px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-  border-radius: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 /* PDF 那边正读到的这一段：左边一条强调色的竖线，一眼找得到。 */
 .segment-row.active {
-  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  box-shadow: inset 3px 0 0 var(--color-accent);
+  background-color: var(--surface);
+  box-shadow: inset 3px 0 0 var(--fg);
 }
 
 .segment-index {
   font-size: 11px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   padding-top: 3px;
 }
 
@@ -587,7 +587,7 @@ onBeforeUnmount(() => {
   margin-bottom: 3px;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   overflow-wrap: anywhere;
 }
 
@@ -601,12 +601,12 @@ onBeforeUnmount(() => {
 }
 
 .segment-state {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 12px;
 }
 
 .segment-state.failed {
-  color: #d04545;
+  color: var(--danger);
 }
 
 /* 正在译的段：强调色，旁边一小条来回伸缩的线——和「等待翻译…」一眼分得开。 */
@@ -614,7 +614,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--color-accent);
+  color: var(--fg);
 }
 
 .segment-state.running::after {
@@ -646,10 +646,10 @@ onBeforeUnmount(() => {
   position: absolute;
   right: 0;
   top: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background-color: var(--color-surface);
-  color: var(--color-text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--fg-2);
   font-family: inherit;
   font-size: 11px;
   padding: 1px 6px;
@@ -666,7 +666,7 @@ onBeforeUnmount(() => {
 }
 
 .segment-retry:hover:not(:disabled) {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
+  color: var(--fg);
+  border-color: var(--fg);
 }
 </style>

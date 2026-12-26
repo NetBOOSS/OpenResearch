@@ -891,8 +891,8 @@ async function confirmDelete() {
   grid-template-columns: 300px minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 @media (max-width: 640px) {
@@ -902,12 +902,12 @@ async function confirmDelete() {
 
   .list-pane {
     border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--border);
   }
 }
 
 .list-pane {
-  border-right: 1px solid var(--color-border);
+  border-right: 1px solid var(--border);
   padding: 12px;
   min-width: 0;
   overflow: auto;
@@ -917,7 +917,7 @@ async function confirmDelete() {
   display: flex;
   align-items: center;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   margin-bottom: 8px;
 }
 
@@ -936,15 +936,15 @@ async function confirmDelete() {
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .provider-item:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .provider-item.selected {
-  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  border-color: var(--fg);
 }
 
 .provider-row {
@@ -957,7 +957,7 @@ async function confirmDelete() {
 .active-radio {
   flex: 0 0 auto;
   margin: 2px 0 0;
-  accent-color: var(--color-accent);
+  accent-color: var(--fg);
   cursor: pointer;
 }
 
@@ -993,18 +993,18 @@ async function confirmDelete() {
 }
 
 .type-tag {
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+  color: var(--fg-2);
+  border: 1px solid var(--border);
 }
 
 .badge {
   color: #fff;
-  background-color: var(--color-accent);
+  background-color: var(--fg);
 }
 
 .provider-meta {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   word-break: break-all;
 }
 
@@ -1020,7 +1020,7 @@ async function confirmDelete() {
 .add-section {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px dashed var(--color-border);
+  border-top: 1px dashed var(--border);
 }
 
 .form-pane {
@@ -1061,22 +1061,23 @@ async function confirmDelete() {
 
 .field-label {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .field input {
   width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   font-size: 13px;
   font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
 }
 
 .field input:focus {
-  outline: 1px solid var(--color-accent);
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .preset-grid {
@@ -1086,24 +1087,24 @@ async function confirmDelete() {
 }
 
 .preset-option {
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-text);
+  color: var(--fg);
   background-color: transparent;
   cursor: pointer;
 }
 
 .preset-option:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .preset-option.selected {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  border-color: var(--fg);
+  color: var(--fg);
+  background-color: var(--surface-warm);
 }
 
 .advanced-toggle {
@@ -1116,7 +1117,7 @@ async function confirmDelete() {
   flex-direction: column;
   gap: 12px;
   padding: 2px 0 4px 10px;
-  border-left: 2px solid var(--color-border);
+  border-left: 2px solid var(--border);
 }
 
 .limits-row {
@@ -1133,14 +1134,14 @@ async function confirmDelete() {
 
 .field-hint {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   word-break: break-all;
 }
 
 .field-error,
 .error-text {
   font-size: 12px;
-  color: #d04545;
+  color: var(--danger);
   /* 错误原因里常带很长的 URL：优先在词边界断行，实在放不下才从中间断开。 */
   overflow-wrap: anywhere;
 }
@@ -1148,8 +1149,8 @@ async function confirmDelete() {
 .error-text {
   margin: 0 0 8px;
   padding: 6px 10px;
-  border: 1px solid color-mix(in srgb, #d04545 40%, var(--color-border));
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-radius: var(--radius-sm);
   word-break: break-all;
 }
 
@@ -1166,16 +1167,16 @@ async function confirmDelete() {
   padding: 0;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-accent);
+  color: var(--fg);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .small-button {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background-color: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 3px 10px;
   font-size: 12px;
   font-family: inherit;
@@ -1183,7 +1184,7 @@ async function confirmDelete() {
 }
 
 .small-button:hover:not(:disabled) {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .small-button:disabled {
@@ -1199,10 +1200,10 @@ async function confirmDelete() {
 }
 
 .actions button {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background-color: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 6px 14px;
   font-size: 13px;
   font-family: inherit;
@@ -1210,8 +1211,8 @@ async function confirmDelete() {
 }
 
 .actions button.primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
+  background-color: var(--fg);
+  border-color: var(--fg);
   color: #fff;
 }
 
@@ -1223,7 +1224,7 @@ async function confirmDelete() {
 .privacy-note {
   margin: 0;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .inline-row {
@@ -1244,13 +1245,13 @@ async function confirmDelete() {
 
 .model-select {
   width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 5px 8px;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
 }
 
 .spacer {
@@ -1268,6 +1269,6 @@ async function confirmDelete() {
 }
 
 .test-result.failed {
-  color: #d04545;
+  color: var(--danger);
 }
 </style>

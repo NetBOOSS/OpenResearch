@@ -128,14 +128,13 @@ function submit() {
 .dialog {
   width: 420px;
   max-width: calc(100vw - 48px);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
 }
 
 h3 {
@@ -151,29 +150,30 @@ h3 {
 
 .field-label {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .field input,
 .field textarea {
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   font-size: 13px;
   font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
   resize: vertical;
 }
 
 .field input:focus,
 .field textarea:focus {
-  outline: 1px solid var(--color-accent);
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .field-error {
   font-size: 12px;
-  color: #d04545;
+  color: var(--danger);
 }
 
 .actions {
@@ -184,18 +184,18 @@ h3 {
 }
 
 .actions button {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 6px 14px;
   font-size: 13px;
   cursor: pointer;
 }
 
 .actions button.primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
+  background-color: var(--fg);
+  border-color: var(--fg);
   color: #fff;
 }
 

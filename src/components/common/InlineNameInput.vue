@@ -95,29 +95,29 @@ function onBlur() {
 .inline-input {
   flex: 1 1 auto;
   min-width: 0;
-  border: 1px solid var(--color-accent);
-  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   padding: 3px 6px;
   font-size: 13px;
   font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
 }
 
 .inline-cancel {
   flex: 0 0 auto;
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 15px;
   line-height: 1;
   padding: 3px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .inline-cancel:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  background-color: var(--surface-hover);
+  color: var(--fg);
 }
 </style>

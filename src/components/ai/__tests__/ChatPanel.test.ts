@@ -258,7 +258,7 @@ describe("ChatPanel：发送与流式回答（T6.3）", () => {
     expect(wrapper.find('[data-testid="chat-generating"]').exists()).toBe(false);
     // 回答结束后发送按钮回来（输入框空着时按钮自然是禁用的）。
     expect(wrapper.find('[data-testid="chat-stop"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="chat-send"]').text()).toBe("发送");
+    expect(wrapper.find('[data-testid="chat-send"]').attributes("aria-label")).toBe("发送");
     await wrapper.find('[data-testid="chat-input"]').setValue("再问一个");
     expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeUndefined();
   });

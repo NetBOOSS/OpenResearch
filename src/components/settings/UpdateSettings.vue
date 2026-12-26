@@ -104,10 +104,10 @@ const showNotes = computed(
 }
 
 .update-row button {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background-color: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 5px 12px;
   font-size: 12px;
   font-family: inherit;
@@ -116,7 +116,7 @@ const showNotes = computed(
 }
 
 .update-row button:hover:not(:disabled) {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .update-row button:disabled {
@@ -125,13 +125,13 @@ const showNotes = computed(
 }
 
 .update-row button.primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
+  background-color: var(--fg);
+  border-color: var(--fg);
   color: #fff;
 }
 
 .update-row button.primary:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--color-accent) 85%, #000);
+  background-color: var(--accent-hover);
 }
 
 .status,
@@ -142,11 +142,11 @@ const showNotes = computed(
 }
 
 .status {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .error {
-  color: #d04545;
+  color: var(--danger);
 }
 
 .notes {
@@ -156,9 +156,9 @@ const showNotes = computed(
 .notes pre {
   margin: 6px 0 0;
   padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background-color: var(--color-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: inherit;

@@ -320,9 +320,9 @@ function stopClick(event: MouseEvent) {
   width: 200px;
   max-width: calc(100% - 12px);
   border: 1.5px solid var(--note-color);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   /* 不透明：底下的正文不能透上来干扰阅读。底色按备注颜色淡淡染一层，一眼能分出不同颜色。 */
-  background-color: color-mix(in srgb, var(--note-color) 24%, var(--color-surface));
+  background-color: color-mix(in srgb, var(--note-color) 24%, var(--surface));
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
   font-size: 12px;
   user-select: none;
@@ -338,7 +338,7 @@ function stopClick(event: MouseEvent) {
 @keyframes note-flash {
   0%,
   60% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 55%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 35%, transparent);
   }
   100% {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
@@ -373,7 +373,7 @@ function stopClick(event: MouseEvent) {
 .note-page {
   flex: 1 1 auto;
   min-width: 0;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -400,21 +400,21 @@ function stopClick(event: MouseEvent) {
   min-height: 20px;
   border: none;
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 13px;
   line-height: 1;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
 .note-btn:hover {
-  background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  background-color: var(--surface-hover);
+  color: var(--fg);
 }
 
 .note-remove.danger {
-  background-color: #d04545;
+  background-color: var(--danger);
   color: #fff;
   font-size: 12px;
 }
@@ -439,19 +439,19 @@ function stopClick(event: MouseEvent) {
 }
 
 .note-swatch.active {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--fg);
   outline-offset: 1px;
 }
 
 .note-text {
   width: 100%;
   resize: none;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 4px 6px;
   font: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
 }
 
 .note-body {
@@ -462,10 +462,10 @@ function stopClick(event: MouseEvent) {
   overflow-y: auto;
   max-height: 220px;
   cursor: text;
-  color: var(--color-text);
+  color: var(--fg);
 }
 
 .note-empty {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 </style>

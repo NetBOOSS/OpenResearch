@@ -14,6 +14,7 @@ import { clearNotesOf, notesOf } from "../../reader/annotationStore";
 import { switchToolboxTab, toolbox, type ToolboxTab } from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
+import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import PermissionDialog from "../ai/PermissionDialog.vue";
 
@@ -84,12 +85,12 @@ async function onClearConfirmed() {
     :style="{ width: '340px', flex: '0 0 340px' }"
   >
     <header class="pane-header tool-header" data-testid="tool-dock-header">
-      <div class="tab-bar" role="tablist" aria-label="工具箱标签">
+      <div class="seg tab-bar" role="tablist" aria-label="工具箱标签">
         <button
           type="button"
           role="tab"
-          class="tool-tab"
-          :class="{ active: toolbox.tab === 'ai' }"
+          class="seg-btn"
+          :class="{ 'is-active': toolbox.tab === 'ai' }"
           :aria-selected="toolbox.tab === 'ai'"
           data-testid="toolbox-tab-ai"
           @click="selectTab('ai')"
@@ -99,8 +100,8 @@ async function onClearConfirmed() {
         <button
           type="button"
           role="tab"
-          class="tool-tab"
-          :class="{ active: toolbox.tab === 'notes' }"
+          class="seg-btn"
+          :class="{ 'is-active': toolbox.tab === 'notes' }"
           :aria-selected="toolbox.tab === 'notes'"
           data-testid="toolbox-tab-notes"
           @click="selectTab('notes')"
@@ -111,7 +112,7 @@ async function onClearConfirmed() {
       <div class="header-actions">
         <button
           type="button"
-          class="pane-toggle clear-button"
+          class="btn btn-ghost btn-sm clear-button"
           data-testid="toolbox-clear"
           :title="clearTitle"
           aria-label="清空"
@@ -122,23 +123,23 @@ async function onClearConfirmed() {
         </button>
         <button
           type="button"
-          class="pane-toggle"
+          class="icon-btn"
           data-testid="toolbox-settings"
           title="设置"
           aria-label="设置"
           @click="emit('open-settings')"
         >
-          &#9881;
+          <AppIcon name="gear" />
         </button>
         <button
           type="button"
-          class="pane-toggle"
+          class="icon-btn"
           data-testid="tool-dock-collapse"
           title="收起工具箱"
           aria-label="收起工具箱"
           @click="toggle"
         >
-          »
+          <AppIcon name="chevrons-right" />
         </button>
       </div>
     </header>
@@ -166,13 +167,13 @@ async function onClearConfirmed() {
   >
     <button
       type="button"
-      class="pane-toggle"
+      class="icon-btn"
       data-testid="tool-dock-expand"
       title="展开工具箱"
       aria-label="展开工具箱"
       @click="toggle"
     >
-      «
+      <AppIcon name="chevrons-left" />
     </button>
   </div>
 
@@ -192,8 +193,8 @@ async function onClearConfirmed() {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
+  background-color: var(--bg);
+  border-left: 1px solid var(--border);
 }
 
 .tool-header {
@@ -207,30 +208,13 @@ async function onClearConfirmed() {
 }
 
 .tab-bar {
-  display: inline-flex;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  overflow: hidden;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
-.tool-tab {
-  border: none;
-  background: transparent;
-  padding: 2px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-}
-
-.tool-tab + .tool-tab {
-  border-left: 1px solid var(--color-border);
-}
-
-.tool-tab.active {
-  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
-  color: var(--color-text);
-  font-weight: 600;
+.tab-bar .seg-btn {
+  flex: 1;
+  justify-content: center;
 }
 
 .header-actions {
@@ -253,7 +237,7 @@ async function onClearConfirmed() {
   align-items: flex-start;
   justify-content: center;
   padding-top: 8px;
-  background-color: var(--color-surface);
-  border-left: 1px solid var(--color-border);
+  background-color: var(--bg);
+  border-left: 1px solid var(--border);
 }
 </style>

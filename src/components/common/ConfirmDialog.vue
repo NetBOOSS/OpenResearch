@@ -21,13 +21,20 @@ const emit = defineEmits<{
 <template>
   <div v-if="open" class="dialog-backdrop" data-testid="confirm-dialog">
     <div class="dialog" role="alertdialog" aria-modal="true" :aria-label="title">
-      <h3>{{ title }}</h3>
+      <div class="msg-label">{{ title }}</div>
       <p class="message">{{ message }}</p>
       <div class="actions">
-        <button type="button" data-testid="confirm-cancel" @click="emit('cancel')">取消</button>
         <button
           type="button"
-          class="primary"
+          class="btn btn-ghost"
+          data-testid="confirm-cancel"
+          @click="emit('cancel')"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
           :class="{ danger }"
           data-testid="confirm-ok"
           @click="emit('confirm')"
@@ -40,39 +47,45 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+/* 原型 shared.css 的 confirm-dialog：scrim + bg 底 + border-strong，直角、无阴影。 */
 .dialog-backdrop {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--scrim);
   z-index: 60;
 }
 
 .dialog {
-  width: 360px;
+  width: 380px;
   max-width: calc(100vw - 48px);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 18px 20px;
+  background-color: var(--bg);
+  color: var(--fg-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
 }
 
-h3 {
-  margin: 0;
-  font-size: 15px;
+.msg-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
 }
 
 .message {
-  margin: 0;
+  margin: 0 0 16px;
   font-size: 13px;
-  color: var(--color-text-secondary);
+  line-height: 1.7;
+  color: var(--fg-2);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .actions {
@@ -81,19 +94,14 @@ h3 {
   gap: 8px;
 }
 
-.actions button {
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-size: 13px;
-  cursor: pointer;
+/* 危险操作的确认钮保持红色（安全提醒，原型里没有对应状态）。 */
+.btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 
-.actions button.primary.danger {
-  background-color: #d04545;
-  border-color: #d04545;
-  color: #fff;
+.btn.danger:hover {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
 }
 </style>

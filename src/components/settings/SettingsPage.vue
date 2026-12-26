@@ -73,11 +73,12 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--color-bg);
+  background-color: var(--bg);
 }
 
 .settings-header {
-  background-color: var(--color-surface);
+  background-color: transparent;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings-body {
@@ -92,9 +93,9 @@ const emit = defineEmits<{
 }
 
 .settings-section {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -110,6 +111,6 @@ const emit = defineEmits<{
 .section-hint {
   margin: 0;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 </style>

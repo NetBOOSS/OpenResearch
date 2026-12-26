@@ -7,6 +7,7 @@
  */
 import { ref } from "vue";
 import type { CollectionTreeNodeData, PaperScope } from "../../api/collections";
+import AppIcon from "../common/AppIcon.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 
 const props = defineProps<{
@@ -27,6 +28,8 @@ const emit = defineEmits<{
 /** 本节点的内联输入状态：null=空闲，"create"=新建子目录，"rename"=重命名 */
 const editing = ref<null | "create" | "rename">(null);
 const draft = ref("");
+/** 子目录展开 / 收起（三期 R4/T1 起有子目录的节点带箭头；默认展开） */
+const expanded = ref(true);
 /** 拖拽悬停高亮 */
 const dropHover = ref(false);
 
@@ -79,7 +82,7 @@ function isSelected(): boolean {
 </script>
 
 <template>
-  <li class="tree-node">
+  <li class="tree-node" :class="{ 'is-open': expanded }">
     <div
       class="node-row"
       :class="{ selected: isSelected(), 'drop-hover': dropHover }"
@@ -89,34 +92,55 @@ function isSelected(): boolean {
       @dragleave="dropHover = false"
       @drop.prevent="onDrop"
     >
-      <span class="node-name">{{ node.name }}</span>
+      <button
+        v-if="node.children.length > 0"
+        type="button"
+        class="node-chev"
+        :data-testid="`collection-chev-${node.id}`"
+        :title="expanded ? '收起子目录' : '展开子目录'"
+        aria-label="展开或收起子目录"
+        @click.stop="expanded = !expanded"
+      >
+        <AppIcon name="chevron-right" :size="12" />
+      </button>
+      <span v-else class="node-chev-spacer"></span>
+      <span class="node-name" :title="node.name">{{ node.name }}</span>
+      <span
+        v-if="node.paperCount !== undefined"
+        class="node-count mono"
+        :data-testid="`collection-count-${node.id}`"
+        >{{ node.paperCount }}</span
+      >
       <span class="node-actions" @click.stop>
         <button
           type="button"
-          class="mini"
+          class="icon-btn mini"
           :data-testid="`collection-add-${node.id}`"
           title="新建子目录"
+          aria-label="新建子目录"
           @click="beginCreate"
         >
-          +
+          <AppIcon name="plus" :size="12" />
         </button>
         <button
           type="button"
-          class="mini"
+          class="icon-btn mini"
           :data-testid="`collection-rename-${node.id}`"
           title="重命名"
+          aria-label="重命名"
           @click="beginRename"
         >
-          ✎
+          <AppIcon name="pencil" :size="12" />
         </button>
         <button
           type="button"
-          class="mini"
+          class="icon-btn mini"
           :data-testid="`collection-delete-${node.id}`"
           title="删除"
+          aria-label="删除"
           @click="emit('delete-request', node.id)"
         >
-          ×
+          <AppIcon name="trash" :size="12" />
         </button>
       </span>
     </div>
@@ -132,7 +156,7 @@ function isSelected(): boolean {
       @cancel="cancel"
     />
 
-    <ul v-if="node.children.length > 0" class="tree-children">
+    <ul v-if="node.children.length > 0 && expanded" class="tree-children">
       <CollectionTreeNode
         v-for="child in node.children"
         :key="child.id"
@@ -149,6 +173,7 @@ function isSelected(): boolean {
 </template>
 
 <style scoped>
+/* 原型 01 页左栏的树：行 = 箭头 + 名称 + 计数，悬停出操作；直角、浮面高亮。 */
 .tree-node {
   list-style: none;
 }
@@ -156,57 +181,77 @@ function isSelected(): boolean {
 .node-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 3px 6px;
-  border-radius: 4px;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
+  color: var(--fg);
 }
 
 .node-row:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface);
 }
 
 .node-row.selected {
-  background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
-  color: var(--color-accent);
+  background-color: var(--surface-warm);
 }
 
 .node-row.drop-hover {
-  outline: 2px dashed var(--color-accent);
+  outline: 2px dashed var(--border-strong);
   outline-offset: -2px;
 }
 
+.node-chev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  padding: 0;
+  width: 14px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.tree-node.is-open > .node-row .node-chev {
+  transform: rotate(90deg);
+}
+
+.node-chev-spacer {
+  flex: none;
+  width: 14px;
+}
+
 .node-name {
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.node-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--meta);
+}
+
 .node-actions {
   display: none;
   gap: 2px;
+  flex: none;
 }
 
-.node-row:hover .node-actions {
+.node-row:hover .node-actions,
+.node-row.selected .node-actions {
   display: inline-flex;
 }
 
-.mini {
-  border: none;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.mini:hover {
-  background-color: var(--color-border);
-  color: var(--color-text);
+.node-actions .mini {
+  width: 22px;
+  height: 22px;
 }
 
 .node-edit {
@@ -215,7 +260,6 @@ function isSelected(): boolean {
 
 .tree-children {
   margin: 0;
-  padding-left: 14px;
-  border-left: 1px solid var(--color-border);
+  padding-left: 16px;
 }
 </style>

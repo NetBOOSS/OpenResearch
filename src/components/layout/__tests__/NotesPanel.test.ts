@@ -87,7 +87,7 @@ describe("NotesPanel：备注列表（R1/T3）", () => {
 
     const item = wrapper.find('[data-testid="annotation-item-11"]');
     expect(item.exists()).toBe(true);
-    expect(item.text()).toContain("第 2 页");
+    expect(item.text()).toContain("P2");
     expect(item.text()).toContain("第二页的备注");
     expect(item.text()).toContain("2026-12-25 18:00");
     // 悬停提示与空态都不在。
@@ -132,11 +132,11 @@ describe("NotesPanel：备注列表（R1/T3）", () => {
         .map((el) => el.attributes("data-testid"));
     // 默认按页码（后端顺序）。
     expect(ids()).toEqual(["annotation-item-12", "annotation-item-13", "annotation-item-11"]);
-    expect(wrapper.find('[data-testid="notes-sort-page"]').classes()).toContain("active");
+    expect(wrapper.find('[data-testid="notes-sort-page"]').classes()).toContain("is-active");
 
     // 按时间：新的在前（13 是 12:00，12 是 11:00，11 是 09:00）。
     await wrapper.find('[data-testid="notes-sort-time"]').trigger("click");
-    expect(wrapper.find('[data-testid="notes-sort-time"]').classes()).toContain("active");
+    expect(wrapper.find('[data-testid="notes-sort-time"]').classes()).toContain("is-active");
     expect(ids()).toEqual(["annotation-item-13", "annotation-item-12", "annotation-item-11"]);
 
     // 切回页码：恢复后端顺序。

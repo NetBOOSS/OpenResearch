@@ -1768,17 +1768,17 @@ async function flushProgress() {
   align-items: center;
   gap: 10px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
   flex: 0 0 auto;
   flex-wrap: nowrap;
 }
 
 .back-btn {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
   font-size: 12px;
   cursor: pointer;
@@ -1796,10 +1796,10 @@ async function flushProgress() {
 }
 
 .tool-btn {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-text);
-  border-radius: 6px;
+  color: var(--fg);
+  border-radius: var(--radius-sm);
   padding: 3px 8px;
   font-size: 12px;
   cursor: pointer;
@@ -1807,12 +1807,12 @@ async function flushProgress() {
 }
 
 .tool-btn:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .tool-btn.active {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  border-color: var(--fg);
+  color: var(--fg);
 }
 
 .zoom-group,
@@ -1826,7 +1826,7 @@ async function flushProgress() {
   min-width: 42px;
   text-align: center;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .page-jump {
@@ -1837,18 +1837,18 @@ async function flushProgress() {
 
 .page-input {
   width: 52px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 3px 6px;
   font-size: 12px;
   font-family: inherit;
-  color: var(--color-text);
-  background-color: var(--color-bg);
+  color: var(--fg);
+  background-color: var(--bg);
   text-align: center;
 }
 
 .page-indicator {
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -1858,11 +1858,11 @@ async function flushProgress() {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .reader-state.error {
-  color: #d04545;
+  color: var(--danger);
 }
 
 .reader-body {
@@ -1876,8 +1876,8 @@ async function flushProgress() {
 .outline-panel {
   width: 220px;
   flex: 0 0 220px;
-  border-right: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  border-right: 1px solid var(--border);
+  background-color: var(--surface);
   overflow: auto;
   padding: 10px 8px;
 }
@@ -1885,7 +1885,7 @@ async function flushProgress() {
 .outline-panel h3 {
   margin: 0 0 8px;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
 }
 
 .outline-root {
@@ -1908,12 +1908,11 @@ async function flushProgress() {
 
 .annotations-hint {
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-text);
-  background-color: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  color: var(--fg);
+  background-color: var(--surface-warm);
 }
 
 .annotations-error {
@@ -1921,11 +1920,11 @@ async function flushProgress() {
   align-items: flex-start;
   gap: 4px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   line-height: 1.5;
-  color: #a43030;
-  background-color: color-mix(in srgb, #d04545 12%, var(--color-surface));
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 14%, var(--surface));
   overflow-wrap: anywhere;
 }
 
@@ -1959,7 +1958,7 @@ async function flushProgress() {
   min-height: 0;
   overflow: auto;
   padding: 16px 0;
-  background-color: color-mix(in srgb, #808080 14%, var(--color-bg));
+  background-color: color-mix(in srgb, #808080 14%, var(--bg));
   /* 阅读位置由组件自己在比例变化时锚定（见 captureAnchor）；浏览器的滚动锚定在 WebKit 里没有，
      关掉它，两种引擎的行为才一致。 */
   overflow-anchor: none;
@@ -1987,32 +1986,32 @@ async function flushProgress() {
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  border-bottom: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
   flex: 0 0 auto;
   overflow: hidden;
 }
 
 .translate-inplace-bar .switch {
   flex: 0 0 auto;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-text);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
 .translate-inplace-bar .switch:hover {
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
 }
 
 .presentation-label {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2020,7 +2019,7 @@ async function flushProgress() {
 
 .translate-inplace-bar .progress-text {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
 }
 
@@ -2029,13 +2028,13 @@ async function flushProgress() {
   min-width: 40px;
   height: 6px;
   border-radius: 3px;
-  background-color: var(--color-surface-hover);
+  background-color: var(--surface-hover);
   overflow: hidden;
 }
 
 .translate-inplace-bar .progress-fill {
   height: 100%;
-  background-color: var(--color-accent);
+  background-color: var(--fg);
   transition: width 0.2s ease;
 }
 
@@ -2044,15 +2043,15 @@ async function flushProgress() {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--fg-2);
   white-space: nowrap;
 }
 
 .translate-inplace-bar .concurrency select {
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 2px 4px;
@@ -2060,10 +2059,10 @@ async function flushProgress() {
 
 .translate-inplace-bar .start-button {
   flex: 0 0 auto;
-  border: 1px solid var(--color-accent);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent);
+  color: var(--fg);
   font-family: inherit;
   font-size: 12px;
   padding: 3px 10px;
@@ -2072,14 +2071,14 @@ async function flushProgress() {
 }
 
 .translate-inplace-bar .start-button:disabled {
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
+  border-color: var(--border);
+  color: var(--fg-2);
   cursor: default;
 }
 
 .translate-error-text {
   font-size: 12px;
-  color: #d04545;
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 </style>
