@@ -1,0 +1,92 @@
+{
+  "runtime": {
+    "socket": "/tmp/pr_smoke/p2d/db-smoke/bridge.sock",
+    "tokenLength": 64
+  },
+  "searchLibrary": {
+    "request": {
+      "query": "注意力"
+    },
+    "chars": 107,
+    "id": "tvf7a9l",
+    "ok": true,
+    "text": "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…\n",
+    "truncated": false
+  },
+  "searchLibraryEn": {
+    "ok": true,
+    "chars": 97,
+    "truncated": false,
+    "firstLine": "检索「attention」命中 1 篇：",
+    "text": "检索「attention」命中 1 篇：\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need\n"
+  },
+  "searchLibraryMiss": {
+    "ok": true,
+    "chars": 33,
+    "truncated": false,
+    "firstLine": "检索「量子纠错」没有命中（元数据、笔记、已缓存的正文页里都没有）。",
+    "text": "检索「量子纠错」没有命中（元数据、笔记、已缓存的正文页里都没有）。"
+  },
+  "listCollections": {
+    "ok": true,
+    "chars": 40,
+    "truncated": false,
+    "firstLine": "文献目录：",
+    "text": "文献目录：\n- 未分组（1 篇）\n- 综述（1 篇）\n（库里共 2 篇文献。）\n"
+  },
+  "getPaperMeta": {
+    "ok": true,
+    "chars": 209,
+    "truncated": false,
+    "firstLine": "《Attention Is All You Need》（id=1）",
+    "text": "《Attention Is All You Need》（id=1）\n作者：Vaswani et al.\n年份：2017\n期刊：NeurIPS\n备注：（无）\n阅读进度：第 1 页 / 共 未知 页\n\n《Deep Residual Learning for Image Recognition》（id=2）\n作者：He et al.\n年份：2016\n期刊：CVPR\n备注：（无）\n阅读进度：第 5 页 / 共 未知 页\n\n"
+  },
+  "readPaperText": {
+    "ok": true,
+    "chars": 238,
+    "truncated": false,
+    "firstLine": "《Attention Is All You Need》（id=1）第 1–2 页（缓存到第 2 页，共 未知 页）的原文：",
+    "text": "《Attention Is All You Need》（id=1）第 1–2 页（缓存到第 2 页，共 未知 页）的原文：\n\n【第 1 页】\nWe propose a new simple network architecture, the Transformer.\n\n【第 2 页】\nThe Transformer is based solely on attention mechanisms, dispensing with recurrence entirely.\n\n"
+  },
+  "readNotes": {
+    "ok": true,
+    "chars": 116,
+    "truncated": false,
+    "firstLine": "《Deep Residual Learning for Image Recognition》（id=2）的笔记：",
+    "text": "《Deep Residual Learning for Image Recognition》（id=2）的笔记：\n第 5 页（2026-12-26 00:13:51）：残差连接和注意力的对比：这篇在 ImageNet 上做了消融。\n"
+  },
+  "readTranslation": {
+    "ok": true,
+    "chars": 44,
+    "truncated": false,
+    "firstLine": "《Attention Is All You Need》（id=1）还没有整篇翻译的记录。",
+    "text": "《Attention Is All You Need》（id=1）还没有整篇翻译的记录。"
+  },
+  "getReadingStatus": {
+    "ok": true,
+    "chars": 349,
+    "truncated": false,
+    "firstLine": "最近变动：",
+    "text": "最近变动：\n- 《Deep Residual Learning for Image Recognition》（id=2，第 5/未知 页，最近变动 2026-12-26 00:13:51）\n- 《Attention Is All You Need》（id=1，第 1/未知 页，最近变动 2026-12-26 00:13:51）\n\n在读（1）：\n- 《Deep Residual Learning for Image Recognition》（id=2，第 5/未知 页，最近变动 2026-12-26 00:13:51）\n\n未读（1，还停在第 1 页）：\n- 《Attention Is All You Need》（id=1，第 1/未知 页，最近变动 2026-12-26 00:13:51）\n"
+  },
+  "getSessionContext": {
+    "ok": true,
+    "chars": 116,
+    "truncated": false,
+    "firstLine": "当前打开：《Attention Is All You Need》（id=1），第 2 页（库里记的进度：第 1 页 / 共 未知 页）。",
+    "text": "当前打开：《Attention Is All You Need》（id=1），第 2 页（库里记的进度：第 1 页 / 共 未知 页）。\n用户划选的文字：\n> based solely on attention mechanisms"
+  },
+  "tenPageCap": {
+    "ok": true,
+    "chars": 396,
+    "truncated": false,
+    "firstLine": "《Attention Is All You Need》（id=1）第 1–10 页（缓存到第 3 页，共 未知 页）的原文：",
+    "text": "《Attention Is All You Need》（id=1）第 1–10 页（缓存到第 3 页，共 未知 页）的原文：\n\n【第 1 页】\nWe propose a new simple network architecture, the Transformer.\n\n【第 2 页】\nThe Transformer is based solely on attention mechanisms, dispensing with recurrence entirely.\n\n【第 3 页】\nExperiments on machine translation show the model generalizes well.\n\n（这几页还没有文本缓存，内容缺失：第 4、5、6、7、8、9、10 页。）\n（一次最多读 10 页：这里给到第 10 页，后面还有，请从第 11 页继续调。）\n"
+  },
+  "wrongToken": {
+    "code": "unauthorized",
+    "error": "令牌不符，已拒绝。bridge.runtime 随每次应用启动更新，请重新读取。",
+    "id": "thstp2k",
+    "ok": false
+  }
+}

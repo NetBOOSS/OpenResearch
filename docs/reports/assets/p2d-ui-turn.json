@@ -1,0 +1,32 @@
+{
+  "how": "真实前端（vite dev，http://localhost:1420/smoke-bridge.html）+ 联调桥 18002 + 最终的 sidecar 产物；Playwright 在工作台会话里提问，30 ms 一拍记录卡片文字",
+  "question": "我库里有哪些文献提到注意力？请给出处（文献名和页码）。",
+  "elapsedMs": 2865,
+  "cardTransitions": [
+    { "at": 1, "cards": "" },
+    {
+      "at": 902,
+      "cards": "[完成] ▸ 检索文献库 · 检索「注意力」命中 1 篇： || [完成] ▸ 检索文献库 · 检索「attention」命中 1 篇："
+    }
+  ],
+  "expanded": [
+    {
+      "title": "▾ 检索文献库 · 检索「注意力」命中 1 篇：",
+      "detail": "工具\nsearch_library\n参数\nquery=注意力\n结果\n完成\n摘要\n检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…"
+    },
+    {
+      "title": "▾ 检索文献库 · 检索「attention」命中 1 篇：",
+      "detail": "工具\nsearch_library\n参数\nquery=attention\n结果\n完成\n摘要\n检索「attention」命中 1 篇：\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need"
+    }
+  ],
+  "excerptWhiteSpace": "pre-wrap",
+  "answerHead": "检索到 2 篇提到「注意力 / attention」的文献（中英文各查了一次）：《Attention Is All You Need》（id=1）出处：标题本身，以及正文第 2 页；《Deep Residual Learning for Image Recognition》（id=2）出处：第 5 页的笔记",
+  "afterReload": {
+    "cardsFromHistory": [
+      "▸ 检索文献库 · 检索「注意力」命中 1 篇：",
+      "▸ 检索文献库 · 检索「attention」命中 1 篇："
+    ],
+    "firstExpandedDetail": "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…"
+  },
+  "screenshot": "/tmp/pr_smoke/p2d/ui-tool-cards-r9.png（入库的是 p2d-ui-tool-cards.png）"
+}

@@ -1,0 +1,146 @@
+{
+  "papers": 200,
+  "pagesPerPaper": 20,
+  "seedPapersMs": 135,
+  "pagesWritten": 4000,
+  "writePagesMs": 379,
+  "searchRareMiss": {
+    "args": {
+      "query": "量子纠错"
+    },
+    "ok": true,
+    "firstLine": "检索「量子纠错」没有命中（元数据、笔记、已缓存的正文页里都没有）。",
+    "chars": 33,
+    "roundTripMs": [
+      16,
+      14,
+      15,
+      15,
+      15
+    ],
+    "medianMs": 15,
+    "maxMs": 16
+  },
+  "searchRareWordMiss": {
+    "args": {
+      "query": "zzqx-marker"
+    },
+    "ok": true,
+    "firstLine": "检索「zzqx-marker」没有命中（元数据、笔记、已缓存的正文页里都没有）。",
+    "chars": 40,
+    "roundTripMs": [
+      7,
+      7,
+      7,
+      7,
+      7
+    ],
+    "medianMs": 7,
+    "maxMs": 7
+  },
+  "searchCommonEn": {
+    "args": {
+      "query": "attention"
+    },
+    "ok": true,
+    "firstLine": "检索「attention」命中 12 篇：",
+    "chars": 1499,
+    "roundTripMs": [
+      2,
+      1,
+      1,
+      1,
+      1
+    ],
+    "medianMs": 1,
+    "maxMs": 2
+  },
+  "searchTitle": {
+    "args": {
+      "query": "性能取样论文 199"
+    },
+    "ok": true,
+    "firstLine": "检索「性能取样论文 199」命中 1 篇：",
+    "chars": 62,
+    "roundTripMs": [
+      15,
+      16,
+      15,
+      16,
+      15
+    ],
+    "medianMs": 15,
+    "maxMs": 16
+  },
+  "readTenPages": {
+    "args": {
+      "paper_id": 150,
+      "from_page": 5,
+      "to_page": 14
+    },
+    "ok": true,
+    "firstLine": "《性能取样论文 150》（id=150）第 5–14 页（缓存到第 14 页，共 未知 页）的原文：",
+    "chars": 30191,
+    "roundTripMs": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "medianMs": 1,
+    "maxMs": 1
+  },
+  "readingStatus": {
+    "args": {},
+    "ok": true,
+    "firstLine": "最近变动：",
+    "chars": 1008,
+    "roundTripMs": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "medianMs": 1,
+    "maxMs": 1
+  },
+  "auditDurationMs": [
+    "get_reading_status:0",
+    "get_reading_status:0",
+    "get_reading_status:0",
+    "get_reading_status:0",
+    "get_reading_status:0",
+    "read_paper_text:0",
+    "read_paper_text:0",
+    "read_paper_text:0",
+    "read_paper_text:0",
+    "read_paper_text:0",
+    "search_library:14",
+    "search_library:14",
+    "search_library:14",
+    "search_library:15",
+    "search_library:14",
+    "search_library:0",
+    "search_library:0",
+    "search_library:0",
+    "search_library:0",
+    "search_library:1",
+    "search_library:6",
+    "search_library:6",
+    "search_library:6",
+    "search_library:6",
+    "search_library:6",
+    "search_library:14",
+    "search_library:14",
+    "search_library:14",
+    "search_library:13",
+    "search_library:14"
+  ],
+  "dbFacts": {
+    "papers": 200,
+    "pageRows": 4000,
+    "pageTextChars": 12013450
+  }
+}

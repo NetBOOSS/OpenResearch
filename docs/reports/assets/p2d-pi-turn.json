@@ -1,0 +1,719 @@
+{
+  "session": {
+    "agentSessionId": "",
+    "backend": "auto",
+    "createdAt": "2026-12-26 00:13:51",
+    "id": 1,
+    "kind": "paper",
+    "paperId": 1,
+    "title": "pi 工具轮",
+    "updatedAt": "2026-12-26 00:13:51"
+  },
+  "question": "我库里有哪些文献提到注意力？请给出处（文献名和页码），一句话即可。",
+  "timeline": [
+    {
+      "at": 23,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "at": 23,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "at": 23,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "1",
+      "type": "started"
+    },
+    {
+      "at": 3421,
+      "content": "User",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3483,
+      "content": "'s",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3483,
+      "content": " question",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3483,
+      "content": ":",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3503,
+      "content": " Which",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3520,
+      "content": " papers",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3520,
+      "content": " in",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": " my",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": " library",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": " mention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": " \"",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": "attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3553,
+      "content": "\"?",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3570,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3570,
+      "content": "'ll",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3612,
+      "content": " use",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3612,
+      "content": " search",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3612,
+      "content": "_library",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3628,
+      "content": " with",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3628,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3663,
+      "content": " keyword",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3663,
+      "content": " \"",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3663,
+      "content": "attention",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3663,
+      "content": "\".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3680,
+      "content": " It",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3680,
+      "content": " might",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3680,
+      "content": " also",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3699,
+      "content": " be",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3699,
+      "content": " good",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3699,
+      "content": " to",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3699,
+      "content": " search",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3720,
+      "content": " with",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3720,
+      "content": " the",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3720,
+      "content": " Chinese",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3763,
+      "content": " \"",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3763,
+      "content": "注意力",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3763,
+      "content": "\".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3763,
+      "content": " Let",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3785,
+      "content": " me",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3802,
+      "content": " try",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3802,
+      "content": " both",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 3825,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4186,
+      "input": 45,
+      "output": 92,
+      "type": "usage"
+    },
+    {
+      "at": 4186,
+      "name": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "type": "model"
+    },
+    {
+      "at": 4186,
+      "id": "call_aa9e8086d8b4249741e8ed5bb0bec676_0",
+      "name": "search_library",
+      "summary": "query=attention",
+      "type": "toolCall"
+    },
+    {
+      "at": 4186,
+      "id": "call_aa9e8086d8b4249741e8ed5bb0bec676_1",
+      "name": "search_library",
+      "summary": "query=注意力",
+      "type": "toolCall"
+    },
+    {
+      "at": 4186,
+      "brief": "检索「attention」命中 1 篇：",
+      "detail": "检索「attention」命中 1 篇：\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need",
+      "id": "call_aa9e8086d8b4249741e8ed5bb0bec676_0",
+      "name": "search_library",
+      "ok": true,
+      "type": "toolResult"
+    },
+    {
+      "at": 4186,
+      "brief": "检索「注意力」命中 1 篇：",
+      "detail": "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…",
+      "id": "call_aa9e8086d8b4249741e8ed5bb0bec676_1",
+      "name": "search_library",
+      "ok": true,
+      "type": "toolResult"
+    },
+    {
+      "at": 4343,
+      "content": "Both",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4409,
+      "content": " searches",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4428,
+      "content": " each",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4446,
+      "content": " turned",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4479,
+      "content": " up",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4479,
+      "content": " one",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4497,
+      "content": " hit",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4497,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4530,
+      "content": " I",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4530,
+      "content": "'ll",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4530,
+      "content": " answer",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4547,
+      "content": " in",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4547,
+      "content": " one",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4562,
+      "content": " sentence",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4562,
+      "content": " with",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4595,
+      "content": " sources",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4632,
+      "content": " attached",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4632,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 4654,
+      "status": "answering",
+      "type": "status"
+    },
+    {
+      "at": 4654,
+      "content": "提到",
+      "type": "textDelta"
+    },
+    {
+      "at": 4654,
+      "content": "「",
+      "type": "textDelta"
+    },
+    {
+      "at": 4655,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "at": 4670,
+      "content": "」",
+      "type": "textDelta"
+    },
+    {
+      "at": 4670,
+      "content": "的",
+      "type": "textDelta"
+    },
+    {
+      "at": 4670,
+      "content": "文献",
+      "type": "textDelta"
+    },
+    {
+      "at": 4670,
+      "content": "有两",
+      "type": "textDelta"
+    },
+    {
+      "at": 4708,
+      "content": "篇",
+      "type": "textDelta"
+    },
+    {
+      "at": 4708,
+      "content": "：",
+      "type": "textDelta"
+    },
+    {
+      "at": 4708,
+      "content": "《",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": "Attention",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": " Is",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": " All",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": " You",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": " Need",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": "》",
+      "type": "textDelta"
+    },
+    {
+      "at": 4730,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": "正文",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "at": 4747,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "at": 4768,
+      "content": "和",
+      "type": "textDelta"
+    },
+    {
+      "at": 4768,
+      "content": "《",
+      "type": "textDelta"
+    },
+    {
+      "at": 4769,
+      "content": "Deep",
+      "type": "textDelta"
+    },
+    {
+      "at": 4769,
+      "content": " Res",
+      "type": "textDelta"
+    },
+    {
+      "at": 4769,
+      "content": "idual",
+      "type": "textDelta"
+    },
+    {
+      "at": 4769,
+      "content": " Learning",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": " for",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": " Image",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": " Recognition",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": "》",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "at": 4809,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 4830,
+      "content": "5",
+      "type": "textDelta"
+    },
+    {
+      "at": 4830,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 4830,
+      "content": "页",
+      "type": "textDelta"
+    },
+    {
+      "at": 4830,
+      "content": "笔记",
+      "type": "textDelta"
+    },
+    {
+      "at": 4872,
+      "content": "中",
+      "type": "textDelta"
+    },
+    {
+      "at": 4889,
+      "content": "对比",
+      "type": "textDelta"
+    },
+    {
+      "at": 4889,
+      "content": "了",
+      "type": "textDelta"
+    },
+    {
+      "at": 4905,
+      "content": "残",
+      "type": "textDelta"
+    },
+    {
+      "at": 4905,
+      "content": "差",
+      "type": "textDelta"
+    },
+    {
+      "at": 4905,
+      "content": "连接",
+      "type": "textDelta"
+    },
+    {
+      "at": 4905,
+      "content": "与",
+      "type": "textDelta"
+    },
+    {
+      "at": 4928,
+      "content": "「",
+      "type": "textDelta"
+    },
+    {
+      "at": 4928,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "at": 4928,
+      "content": "」",
+      "type": "textDelta"
+    },
+    {
+      "at": 4928,
+      "content": "）。",
+      "type": "textDelta"
+    },
+    {
+      "at": 4928,
+      "input": 214,
+      "output": 72,
+      "type": "usage"
+    },
+    {
+      "at": 4928,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "at": 4946
+    }
+  ],
+  "outcome": {
+    "type": "ok",
+    "value": {
+      "backend": "pi",
+      "baselineMessageCount": 2,
+      "baselineTokens": 1438,
+      "content": "提到「注意力」的文献有两篇：《Attention Is All You Need》（正文第 2 页）和《Deep Residual Learning for Image Recognition》（第 5 页笔记中对比了残差连接与「注意力」）。",
+      "degraded": false,
+      "error": null,
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "reasoning": "Both searches each turned up one hit. I'll answer in one sentence with sources attached.",
+      "stop": "stop",
+      "usage": {
+        "input": 214,
+        "output": 72
+      }
+    }
+  },
+  "history": [
+    {
+      "content": "我库里有哪些文献提到注意力？请给出处（文献名和页码），一句话即可。",
+      "createdAt": "2026-12-26 00:13:56",
+      "id": 1,
+      "paperId": 1,
+      "reasoning": "",
+      "role": "user",
+      "sessionId": 1,
+      "toolCalls": ""
+    },
+    {
+      "content": "提到「注意力」的文献有两篇：《Attention Is All You Need》（正文第 2 页）和《Deep Residual Learning for Image Recognition》（第 5 页笔记中对比了残差连接与「注意力」）。",
+      "createdAt": "2026-12-26 00:13:56",
+      "id": 2,
+      "paperId": 1,
+      "reasoning": "Both searches each turned up one hit. I'll answer in one sentence with sources attached.",
+      "role": "assistant",
+      "sessionId": 1,
+      "toolCalls": "[{\"brief\":\"检索「attention」命中 1 篇：\",\"detail\":\"检索「attention」命中 1 篇：\\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need\",\"name\":\"search_library\",\"ok\":true,\"summary\":\"query=attention\"},{\"brief\":\"检索「注意力」命中 1 篇：\",\"detail\":\"检索「注意力」命中 1 篇：\\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…\",\"name\":\"search_library\",\"ok\":true,\"summary\":\"query=注意力\"}]"
+    }
+  ],
+  "audit": [
+    {
+      "args": "{\"query\":\"注意力\"}",
+      "at": "2026-12-26 00:13:55",
+      "caller": "pi:1",
+      "durationMs": 3,
+      "error": "",
+      "id": 14,
+      "ok": true,
+      "resultChars": 107,
+      "tool": "search_library"
+    },
+    {
+      "args": "{\"query\":\"attention\"}",
+      "at": "2026-12-26 00:13:55",
+      "caller": "pi:1",
+      "durationMs": 1,
+      "error": "",
+      "id": 13,
+      "ok": true,
+      "resultChars": 97,
+      "tool": "search_library"
+    }
+  ],
+  "ms": 4951
+}

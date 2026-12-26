@@ -1,0 +1,62 @@
+{
+  "paper1": {
+    "type": "ok",
+    "value": null
+  },
+  "paper2": {
+    "type": "ok",
+    "value": null
+  },
+  "collection": {
+    "type": "ok",
+    "value": {
+      "id": 1,
+      "name": "综述",
+      "parentId": null
+    }
+  },
+  "moved": {
+    "type": "ok",
+    "value": null
+  },
+  "pages1": {
+    "type": "ok",
+    "value": {
+      "skipped": 0,
+      "written": 3
+    }
+  },
+  "pages2": {
+    "type": "ok",
+    "value": {
+      "skipped": 0,
+      "written": 2
+    }
+  },
+  "note": {
+    "type": "ok",
+    "value": {
+      "color": "#ffd54a",
+      "content": "残差连接和注意力的对比：这篇在 ImageNet 上做了消融。",
+      "createdAt": "2026-12-26 00:13:51",
+      "id": 1,
+      "page": 5,
+      "paperId": 2,
+      "posX": 0.1,
+      "posY": 0.1
+    }
+  },
+  "progress": {
+    "type": "ok",
+    "value": null
+  },
+  "uiContext": {
+    "type": "ok",
+    "value": {
+      "page": 2,
+      "paperId": 1,
+      "selection": "based solely on attention mechanisms",
+      "updatedUnix": 1798244031
+    }
+  }
+}

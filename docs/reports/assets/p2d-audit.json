@@ -1,0 +1,134 @@
+[
+  {
+    "args": "{\"query\":\"x\"}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "令牌不符，已拒绝。bridge.runtime 随每次应用启动更新，请重新读取。",
+    "id": 12,
+    "ok": false,
+    "resultChars": 0,
+    "tool": "search_library"
+  },
+  {
+    "args": "{\"from_page\":1,\"paper_id\":1,\"to_page\":40}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 11,
+    "ok": true,
+    "resultChars": 396,
+    "tool": "read_paper_text"
+  },
+  {
+    "args": "{}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 10,
+    "ok": true,
+    "resultChars": 116,
+    "tool": "get_session_context"
+  },
+  {
+    "args": "{}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 9,
+    "ok": true,
+    "resultChars": 349,
+    "tool": "get_reading_status"
+  },
+  {
+    "args": "{\"paper_id\":1}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 8,
+    "ok": true,
+    "resultChars": 44,
+    "tool": "read_translation"
+  },
+  {
+    "args": "{\"paper_id\":2}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 7,
+    "ok": true,
+    "resultChars": 116,
+    "tool": "read_notes"
+  },
+  {
+    "args": "{\"from_page\":1,\"paper_id\":1,\"to_page\":2}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 6,
+    "ok": true,
+    "resultChars": 238,
+    "tool": "read_paper_text"
+  },
+  {
+    "args": "{\"paper_ids\":[1,2]}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 5,
+    "ok": true,
+    "resultChars": 209,
+    "tool": "get_paper_meta"
+  },
+  {
+    "args": "{}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 4,
+    "ok": true,
+    "resultChars": 40,
+    "tool": "list_collections"
+  },
+  {
+    "args": "{\"query\":\"量子纠错\"}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 3,
+    "ok": true,
+    "resultChars": 33,
+    "tool": "search_library"
+  },
+  {
+    "args": "{\"query\":\"attention\"}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 2,
+    "ok": true,
+    "resultChars": 97,
+    "tool": "search_library"
+  },
+  {
+    "args": "{\"query\":\"注意力\"}",
+    "at": "2026-12-26 00:13:51",
+    "caller": "probe",
+    "durationMs": 0,
+    "error": "",
+    "id": 1,
+    "ok": true,
+    "resultChars": 107,
+    "tool": "search_library"
+  }
+]

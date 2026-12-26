@@ -1,0 +1,45 @@
+{
+  "what": "真 Claude Code CLI 2.1.351 对 --mcp-config 的三轮预实验（阶段 D 开工前做的；每轮只让它回一个字）",
+  "rounds": {
+    "round1": {
+      "mcpServerStatusCounts": {
+        "failed": 1
+      },
+      "deniedToolUseCount": 0,
+      "denialExample": null,
+      "toolUseBlocks": 0,
+      "toolUseNames": [],
+      "toolResultBlocks": 0,
+      "model": "group/smart-split[1m]",
+      "stderr": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}"
+    },
+    "round2": {
+      "mcpServerStatusCounts": {
+        "connected": 1
+      },
+      "deniedToolUseCount": 3,
+      "denialExample": "Permission to use mcp__paper_reader__paper_reader_test_echo has been denied because Claude Code is running in don't ask mode",
+      "toolUseBlocks": 2,
+      "toolUseNames": [
+        "mcp__paper_reader__paper_reader_test_echo"
+      ],
+      "toolResultBlocks": 1,
+      "model": "group/smart-split[1m]",
+      "stderr": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}"
+    },
+    "round3": {
+      "mcpServerStatusCounts": {
+        "connected": 1
+      },
+      "deniedToolUseCount": 0,
+      "denialExample": null,
+      "toolUseBlocks": 2,
+      "toolUseNames": [
+        "mcp__paper_reader__paper_reader_test_echo"
+      ],
+      "toolResultBlocks": 0,
+      "model": "group/smart-split[1m]",
+      "stderr": "[claude-code:unrecognized_model] {\"model\":\"group/smart-split[1m]\",\"query_source\":\"sdk\"}"
+    }
+  }
+}

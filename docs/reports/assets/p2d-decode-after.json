@@ -1,0 +1,10 @@
+{
+  "chunkBytes": 4096,
+  "replyBytes": 60000,
+  "ok": true,
+  "expectedChars": 20000,
+  "receivedCodePoints": 20000,
+  "identical": true,
+  "replacementChars": 0,
+  "firstDifferenceAt": -1
+}

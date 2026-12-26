@@ -1,0 +1,20 @@
+{
+  "runtimeFile": {
+    "name": "bridge.runtime",
+    "mode": "0o600",
+    "sizeBytes": 126,
+    "fields": [
+      "socket",
+      "token"
+    ],
+    "tokenLength": 64,
+    "tokenIsHex": true,
+    "socketIsUnderDataDir": true,
+    "contentHashPrefix": "7228ca2cb9b0"
+  },
+  "socketFile": {
+    "name": "bridge.sock",
+    "isSocket": true,
+    "mode": "0o755"
+  }
+}

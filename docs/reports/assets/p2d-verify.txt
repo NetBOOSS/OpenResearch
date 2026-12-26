@@ -1,0 +1,58 @@
+$ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ vue-tsc --noEmit
+$ vitest run && pnpm --dir sidecar test
+
+ RUN  v5.1.2 /Users/netboss/project/paper_reader
+
+
+ Test Files  31 passed (31)
+      Tests  528 passed (528)
+   Start at  08:12:50
+   Duration  7.92s (environment 52%, tests 43%, import 4%, transform 1%)
+
+    Isolate  31 workers spawned · ~508ms startup each (spawn + environment, per file)
+             at least ~418ms faster with isolate: false — reuses workers across files instead of one per file
+
+$ node --test test/
+✔ bridgeTools 给出 8 个只读工具，schema 与名字对得上 (3.684959ms)
+✔ 应答分成多块、中文从字节中间被切开时，拼回来的文本一字不差 (1.218833ms)
+✔ 桥回 ok=false 时 execute 抛错（Agent 循环转成错误的工具结果） (0.958917ms)
+✔ 令牌不符与运行时文件缺失都有明确的报错 (0.87875ms)
+✔ 白名单：8 个只读工具放行，别的拦下并说明 (0.132625ms)
+✔ mcpToolList 是 MCP 的形态（inputSchema） (0.068084ms)
+✔ mcp-serve 子命令：握手、列工具、调工具、拒未知工具、退出 (410.20575ms)
+✔ mcp-serve 在主应用没开时给出明确的错误（不挂起） (325.200708ms)
+✔ 阈值之下不压缩、不回调 (0.712542ms)
+✔ 过阈值压缩一次：切点在 user 消息、立刻回调持久化、发出摘要+保留尾部 (0.314875ms)
+✔ 跨轮 baseline：上一轮的服务商口径 + 新增估算，没过阈值就不重新摘要 (0.125709ms)
+✔ 反例：压缩后的服务商口径仍超阈值时，下一轮继续压缩（P2A 报告「四」） (0.117916ms)
+✔ 清空会话后条数对不上：丢弃旧摘要，从头重做 (0.070209ms)
+✔ 切点自检：扫一遍保留量，切点只能落在 user 消息上 (0.806042ms)
+✔ 摘要超长时硬截断到上限 (0.128834ms)
+✔ 要摘要的内容一次请求装不下：在 user 消息处分段，从最早的一段起依次摘要 (0.237625ms)
+✔ 分段摘要的预算：按 pi-ai 的估算口径留足输出，每段都装得进窗口 (0.200208ms)
+✔ 一轮对话本身就超过一段的预算：把最长的那条截到装得下再送 (0.194375ms)
+✔ 段数超过上限：留最早的一段与最近的几段，中段的丢掉并在摘要里注明 (0.264416ms)
+✔ 分段摘要做到一半失败：已摘要完的前几段照常生效，剩下的原样留着下一轮再压 (0.217917ms)
+✔ 第一段摘要就失败：整次压缩报错，什么都不落库 (0.210708ms)
+✔ 摘要撞了输出上限但已经有正文：收下并截到上限 (1.024167ms)
+✔ 撞了输出上限又几乎没有正文：仍按失败处理，压缩状态复位 (0.122833ms)
+✔ contextTokens：最近的有效助手 usage + 其后估算；无效 usage 跳过 (0.0325ms)
+✔ 照搬应用的 {role, content}：pi-ai 估算上下文时抛 TypeError（踩坑的现场） (0.4135ms)
+✔ 换成 pi 的消息形态后：估算不抛错，历史里的零用量不冒充服务商口径 (0.318333ms)
+✔ 空正文与缺字段的历史消息不会让 pi 崩 (0.068333ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 780.388583
+$ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+   Compiling paper_reader v0.1.0 (/Users/netboss/project/paper_reader/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.84s

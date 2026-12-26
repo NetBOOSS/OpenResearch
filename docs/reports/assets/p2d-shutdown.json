@@ -1,0 +1,6 @@
+{
+  "outcome": "connection closed (TypeError)",
+  "runtimeStillThere": false,
+  "socketStillThere": false,
+  "databaseStillThere": true
+}

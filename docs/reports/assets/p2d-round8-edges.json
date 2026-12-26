@@ -1,0 +1,39 @@
+{
+  "capped": {
+    "ok": true,
+    "chars": 40077,
+    "truncated": true,
+    "textLength": 20052,
+    "head": "《Attention Is All You Need》（id=1）第 20–20 页（缓存到第 20 页，共 未知 页）",
+    "tail": "长长长长长长长长长长长长长长长长长长长长长长长长长\n\n（结果超过 20000 个字符，已截断。请缩小范围——例如只读更少的页——再调一次。）"
+  },
+  "unknown": {
+    "error": "未知的工具：append_note（只提供 8 个只读工具）",
+    "id": "euunz99",
+    "ok": false
+  },
+  "audit": [
+    {
+      "args": "{\"content\":\"x\",\"paper_id\":1}",
+      "at": "2026-12-25 23:51:15",
+      "caller": "probe",
+      "durationMs": 0,
+      "error": "未知的工具：append_note（只提供 8 个只读工具）",
+      "id": 18,
+      "ok": false,
+      "resultChars": 0,
+      "tool": "append_note"
+    },
+    {
+      "args": "{\"from_page\":20,\"paper_id\":1,\"to_page\":20}",
+      "at": "2026-12-25 23:51:15",
+      "caller": "probe",
+      "durationMs": 1,
+      "error": "",
+      "id": 17,
+      "ok": true,
+      "resultChars": 40077,
+      "tool": "read_paper_text"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "initialize": {
+    "name": "paper-reader",
+    "version": "p2d"
+  },
+  "toolsListed": 8,
+  "isError": false,
+  "expectedChars": 20000,
+  "receivedCodePoints": 20000,
+  "identical": true,
+  "replacementChars": 0,
+  "bridgeSaw": [
+    {
+      "tool": "read_paper_text",
+      "caller": "mcp"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "session": {
+    "agentSessionId": "",
+    "backend": "auto",
+    "createdAt": "2026-12-26 00:17:24",
+    "id": 1,
+    "kind": "workspace",
+    "paperId": null,
+    "title": "黑洞轮",
+    "updatedAt": "2026-12-26 00:17:24"
+  },
+  "timeline": [
+    {
+      "at": 17,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "at": 17,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "at": 17,
+      "backend": "pi",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "1",
+      "type": "started"
+    },
+    {
+      "at": 60023,
+      "reason": "科研助手没能回答（超时：pi 60 秒内模型没有返回任何内容（进程还在，可能卡住了）），这一轮改用直连模型。",
+      "status": "degraded",
+      "type": "status"
+    },
+    {
+      "at": 60023,
+      "backend": "direct",
+      "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+      "sessionRef": "1",
+      "type": "started"
+    },
+    {
+      "at": 90032,
+      "kind": "timeout",
+      "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。",
+      "type": "failed"
+    },
+    {
+      "at": 90033
+    }
+  ],
+  "outcome": {
+    "error": {
+      "kind": "timeout",
+      "message": "请求在限定时间内没有完成（operation timed out）。本地模型首次加载较慢，稍后重试或调大超时。"
+    },
+    "type": "err"
+  },
+  "ms": 90033
+}

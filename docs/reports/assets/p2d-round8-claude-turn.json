@@ -1,0 +1,563 @@
+{
+  "session": {
+    "agentSessionId": "",
+    "backend": "claude",
+    "createdAt": "2026-12-25 23:51:12",
+    "id": 2,
+    "kind": "paper",
+    "paperId": 1,
+    "title": "claude 工具轮",
+    "updatedAt": "2026-12-25 23:51:12"
+  },
+  "question": "我库里有哪些文献提到注意力？请给出处（文献名和页码），一句话即可。",
+  "timeline": [
+    {
+      "at": 21,
+      "status": "starting",
+      "type": "status"
+    },
+    {
+      "at": 21,
+      "status": "ready",
+      "type": "status"
+    },
+    {
+      "at": 21,
+      "backend": "claude",
+      "model": "",
+      "sessionRef": "2",
+      "type": "started"
+    },
+    {
+      "at": 412,
+      "name": "group/smart-split[1m]",
+      "type": "model"
+    },
+    {
+      "at": 1237,
+      "id": "call_ee430aac69714edbaa11fda5",
+      "name": "search_library",
+      "summary": "query=attention",
+      "type": "toolCall"
+    },
+    {
+      "at": 1280,
+      "brief": "检索「attention」命中 1 篇：",
+      "detail": "检索「attention」命中 1 篇：\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need",
+      "id": "call_ee430aac69714edbaa11fda5",
+      "name": "search_library",
+      "ok": true,
+      "type": "toolResult"
+    },
+    {
+      "at": 1364,
+      "id": "call_05dd04b7818f4fdc9a3bdbef",
+      "name": "search_library",
+      "summary": "query=注意力",
+      "type": "toolCall"
+    },
+    {
+      "at": 1387,
+      "brief": "检索「注意力」命中 1 篇：",
+      "detail": "检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…",
+      "id": "call_05dd04b7818f4fdc9a3bdbef",
+      "name": "search_library",
+      "ok": true,
+      "type": "toolResult"
+    },
+    {
+      "at": 2102,
+      "content": "Report",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 2153,
+      "content": " both",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 2209,
+      "content": ".",
+      "type": "reasoningDelta"
+    },
+    {
+      "at": 2209,
+      "content": "库里",
+      "type": "textDelta"
+    },
+    {
+      "at": 2209,
+      "content": "提到",
+      "type": "textDelta"
+    },
+    {
+      "at": 2249,
+      "content": "「",
+      "type": "textDelta"
+    },
+    {
+      "at": 2250,
+      "content": "注意力",
+      "type": "textDelta"
+    },
+    {
+      "at": 2250,
+      "content": "」",
+      "type": "textDelta"
+    },
+    {
+      "at": 2250,
+      "content": "的有",
+      "type": "textDelta"
+    },
+    {
+      "at": 2286,
+      "content": "两",
+      "type": "textDelta"
+    },
+    {
+      "at": 2324,
+      "content": "篇",
+      "type": "textDelta"
+    },
+    {
+      "at": 2324,
+      "content": "：\n\n",
+      "type": "textDelta"
+    },
+    {
+      "at": 2324,
+      "content": "1",
+      "type": "textDelta"
+    },
+    {
+      "at": 2324,
+      "content": ".",
+      "type": "textDelta"
+    },
+    {
+      "at": 2324,
+      "content": " **",
+      "type": "textDelta"
+    },
+    {
+      "at": 2382,
+      "content": "《",
+      "type": "textDelta"
+    },
+    {
+      "at": 2382,
+      "content": "Attention",
+      "type": "textDelta"
+    },
+    {
+      "at": 2382,
+      "content": " Is",
+      "type": "textDelta"
+    },
+    {
+      "at": 2382,
+      "content": " All",
+      "type": "textDelta"
+    },
+    {
+      "at": 2382,
+      "content": " You",
+      "type": "textDelta"
+    },
+    {
+      "at": 2420,
+      "content": " Need",
+      "type": "textDelta"
+    },
+    {
+      "at": 2420,
+      "content": "》",
+      "type": "textDelta"
+    },
+    {
+      "at": 2462,
+      "content": "**",
+      "type": "textDelta"
+    },
+    {
+      "at": 2462,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "at": 2462,
+      "content": "V",
+      "type": "textDelta"
+    },
+    {
+      "at": 2462,
+      "content": "as",
+      "type": "textDelta"
+    },
+    {
+      "at": 2462,
+      "content": "w",
+      "type": "textDelta"
+    },
+    {
+      "at": 2504,
+      "content": "ani",
+      "type": "textDelta"
+    },
+    {
+      "at": 2504,
+      "content": " et",
+      "type": "textDelta"
+    },
+    {
+      "at": 2504,
+      "content": " al",
+      "type": "textDelta"
+    },
+    {
+      "at": 2504,
+      "content": ".,",
+      "type": "textDelta"
+    },
+    {
+      "at": 2525,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 2543,
+      "content": "201",
+      "type": "textDelta"
+    },
+    {
+      "at": 2543,
+      "content": "7",
+      "type": "textDelta"
+    },
+    {
+      "at": 2543,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "at": 2576,
+      "content": "—",
+      "type": "textDelta"
+    },
+    {
+      "at": 2576,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 2618,
+      "content": "标",
+      "type": "textDelta"
+    },
+    {
+      "at": 2618,
+      "content": "题",
+      "type": "textDelta"
+    },
+    {
+      "at": 2618,
+      "content": "及",
+      "type": "textDelta"
+    },
+    {
+      "at": 2661,
+      "content": "正文",
+      "type": "textDelta"
+    },
+    {
+      "at": 2661,
+      "content": "第",
+      "type": "textDelta"
+    },
+    {
+      "at": 2661,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 2661,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "at": 2661,
+      "content": " 页",
+      "type": "textDelta"
+    },
+    {
+      "at": 2699,
+      "content": "：「",
+      "type": "textDelta"
+    },
+    {
+      "at": 2757,
+      "content": "Attention",
+      "type": "textDelta"
+    },
+    {
+      "at": 2795,
+      "content": "」",
+      "type": "textDelta"
+    },
+    {
+      "at": 2829,
+      "content": "Is",
+      "type": "textDelta"
+    },
+    {
+      "at": 2829,
+      "content": " All",
+      "type": "textDelta"
+    },
+    {
+      "at": 2829,
+      "content": " You",
+      "type": "textDelta"
+    },
+    {
+      "at": 2829,
+      "content": " Need",
+      "type": "textDelta"
+    },
+    {
+      "at": 2829,
+      "content": "。\n",
+      "type": "textDelta"
+    },
+    {
+      "at": 2879,
+      "content": "2",
+      "type": "textDelta"
+    },
+    {
+      "at": 2879,
+      "content": ".",
+      "type": "textDelta"
+    },
+    {
+      "at": 2879,
+      "content": " **",
+      "type": "textDelta"
+    },
+    {
+      "at": 2880,
+      "content": "《",
+      "type": "textDelta"
+    },
+    {
+      "at": 2880,
+      "content": "Deep",
+      "type": "textDelta"
+    },
+    {
+      "at": 2919,
+      "content": " Res",
+      "type": "textDelta"
+    },
+    {
+      "at": 2919,
+      "content": "idual",
+      "type": "textDelta"
+    },
+    {
+      "at": 2920,
+      "content": " Learning",
+      "type": "textDelta"
+    },
+    {
+      "at": 2920,
+      "content": " for",
+      "type": "textDelta"
+    },
+    {
+      "at": 2920,
+      "content": " Image",
+      "type": "textDelta"
+    },
+    {
+      "at": 2962,
+      "content": " Recognition",
+      "type": "textDelta"
+    },
+    {
+      "at": 2962,
+      "content": "》",
+      "type": "textDelta"
+    },
+    {
+      "at": 2962,
+      "content": "**",
+      "type": "textDelta"
+    },
+    {
+      "at": 2962,
+      "content": "（",
+      "type": "textDelta"
+    },
+    {
+      "at": 2962,
+      "content": "Res",
+      "type": "textDelta"
+    },
+    {
+      "at": 3001,
+      "content": "Net",
+      "type": "textDelta"
+    },
+    {
+      "at": 3001,
+      "content": "）",
+      "type": "textDelta"
+    },
+    {
+      "at": 3001,
+      "content": "—",
+      "type": "textDelta"
+    },
+    {
+      "at": 3041,
+      "content": " 第",
+      "type": "textDelta"
+    },
+    {
+      "at": 3041,
+      "content": " ",
+      "type": "textDelta"
+    },
+    {
+      "at": 3042,
+      "content": "5",
+      "type": "textDelta"
+    },
+    {
+      "at": 3042,
+      "content": " 页",
+      "type": "textDelta"
+    },
+    {
+      "at": 3042,
+      "content": "笔记",
+      "type": "textDelta"
+    },
+    {
+      "at": 3084,
+      "content": "里",
+      "type": "textDelta"
+    },
+    {
+      "at": 3124,
+      "content": "对比",
+      "type": "textDelta"
+    },
+    {
+      "at": 3162,
+      "content": "了",
+      "type": "textDelta"
+    },
+    {
+      "at": 3162,
+      "content": "残",
+      "type": "textDelta"
+    },
+    {
+      "at": 3162,
+      "content": "差",
+      "type": "textDelta"
+    },
+    {
+      "at": 3162,
+      "content": "连接",
+      "type": "textDelta"
+    },
+    {
+      "at": 3162,
+      "content": "和",
+      "type": "textDelta"
+    },
+    {
+      "at": 3199,
+      "content": "注意力。",
+      "type": "textDelta"
+    },
+    {
+      "at": 3241,
+      "stop": "stop",
+      "type": "done"
+    },
+    {
+      "at": 3241
+    }
+  ],
+  "outcome": {
+    "type": "ok",
+    "value": {
+      "agentSessionId": "512a49ab-5284-4d29-8508-e2d0e5c007d2",
+      "backend": "claude",
+      "baselineMessageCount": null,
+      "baselineTokens": null,
+      "content": "库里提到「注意力」的有两篇：\n\n1. **《Attention Is All You Need》**（Vaswani et al., 2017）— 标题及正文第 2 页：「Attention」Is All You Need。\n2. **《Deep Residual Learning for Image Recognition》**（ResNet）— 第 5 页笔记里对比了残差连接和注意力。",
+      "degraded": false,
+      "error": null,
+      "model": "group/smart-split[1m]",
+      "reasoning": "Report both.",
+      "stop": "stop",
+      "usage": {
+        "input": 123,
+        "output": 121
+      }
+    }
+  },
+  "history": [
+    {
+      "content": "我库里有哪些文献提到注意力？请给出处（文献名和页码），一句话即可。",
+      "createdAt": "2026-12-25 23:51:15",
+      "id": 3,
+      "paperId": 1,
+      "reasoning": "",
+      "role": "user",
+      "sessionId": 2,
+      "toolCalls": ""
+    },
+    {
+      "content": "库里提到「注意力」的有两篇：\n\n1. **《Attention Is All You Need》**（Vaswani et al., 2017）— 标题及正文第 2 页：「Attention」Is All You Need。\n2. **《Deep Residual Learning for Image Recognition》**（ResNet）— 第 5 页笔记里对比了残差连接和注意力。",
+      "createdAt": "2026-12-25 23:51:15",
+      "id": 4,
+      "paperId": 1,
+      "reasoning": "Report both.",
+      "role": "assistant",
+      "sessionId": 2,
+      "toolCalls": "[{\"brief\":\"检索「attention」命中 1 篇：\",\"detail\":\"检索「attention」命中 1 篇：\\n1. 《Attention Is All You Need》（id=1，标题；正文第 2 页）：「Attention」 Is All You Need\",\"name\":\"search_library\",\"ok\":true,\"summary\":\"query=attention\"},{\"brief\":\"检索「注意力」命中 1 篇：\",\"detail\":\"检索「注意力」命中 1 篇：\\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比：这篇在 ImageNet…\",\"name\":\"search_library\",\"ok\":true,\"summary\":\"query=注意力\"}]"
+    }
+  ],
+  "audit": [
+    {
+      "args": "{\"query\":\"注意力\"}",
+      "at": "2026-12-25 23:51:13",
+      "caller": "mcp",
+      "durationMs": 0,
+      "error": "",
+      "id": 16,
+      "ok": true,
+      "resultChars": 107,
+      "tool": "search_library"
+    },
+    {
+      "args": "{\"query\":\"attention\"}",
+      "at": "2026-12-25 23:51:13",
+      "caller": "mcp",
+      "durationMs": 1,
+      "error": "",
+      "id": 15,
+      "ok": true,
+      "resultChars": 97,
+      "tool": "search_library"
+    }
+  ],
+  "ms": 3245
+}
