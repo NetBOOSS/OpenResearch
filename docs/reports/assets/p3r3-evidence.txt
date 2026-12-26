@@ -1,0 +1,794 @@
+三期 R3（2026-12-26 22:58 – 12-27）文字证据合订本。截图见同目录 p3r3-*.jpg；报告见 ../P3R3-验收报告.md。
+原件在取证机的 /tmp/p3r3-evidence/ 下（重启即失），这里留的是结论性的几份。
+代码提交：d67cf97（T1）→ e140f2e（T2）→ 1b9755b（T3）；基于 main 9d2a141。
+
+================================================================
+一、门禁（每次提交都与全量门禁串在一条命令里：门禁绿才提交）
+================================================================
+
+---- 提交 T1（d67cf97）当次门禁输出
+== prettier OK
+== eslint OK
+== vue-tsc OK
+== vitest OK
+Test Files  45 passed (45)
+Tests  770 passed (770)
+== sidecar OK
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+== clippy OK
+== cargo-test OK
+test result: ok. 291 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.50s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== GATE OK（commit-t1）
+ M README.md
+D  layout-spike.html
+ M src-tauri/Cargo.toml
+ M src-tauri/src/lib.rs
+ M src-tauri/src/storage/mod.rs
+ M src-tauri/tauri.conf.json
+ M src/__tests__/version.test.ts
+A  src/ai/__tests__/mathSpans.test.ts
+M  src/ai/__tests__/translationStore.test.ts
+A  src/ai/mathSpans.ts
+M  src/ai/render.ts
+M  src/ai/translationStore.ts
+M  src/components/reader/PdfPage.vue
+M  src/components/reader/PdfReader.vue
+M  src/components/reader/TranslateView.vue
+A  src/components/reader/TranslatedPageLayer.vue
+M  src/components/reader/__tests__/PdfReader.test.ts
+M  src/components/reader/__tests__/TranslateView.test.ts
+A  src/components/reader/__tests__/TranslatedPageLayer.test.ts
+ M src/components/settings/UpdateSettings.vue
+ M src/components/settings/__tests__/UpdateSettings.test.ts
+M  src/reader/__tests__/layout.test.ts
+M  src/reader/__tests__/text.test.ts
+A  src/reader/__tests__/translateLayout.test.ts
+M  src/reader/layout.ts
+M  src/reader/locate.ts
+M  src/reader/text.ts
+A  src/reader/translateLayout.ts
+D  src/spike/LayoutSpike.vue
+D  src/spike/__tests__/mock.test.ts
+D  src/spike/main.ts
+D  src/spike/mock.ts
+ M src/updater/__tests__/store.test.ts
+ M src/updater/store.ts
+d67cf97 feat(reader): layout-faithful translated pages for full-text translation (R3/T1)
+ src/reader/translateLayout.ts                      | 909 +++++++++++++++++++++
+ src/spike/LayoutSpike.vue                          | 794 ------------------
+ src/spike/__tests__/mock.test.ts                   |  54 --
+ src/spike/main.ts                                  |   9 -
+ src/spike/mock.ts                                  | 185 -----
+ 24 files changed, 3934 insertions(+), 1196 deletions(-)
+EXIT=0
+
+---- 提交 T2（e140f2e）当次门禁输出
+== prettier OK
+== eslint OK
+== vue-tsc OK
+== vitest OK
+Test Files  45 passed (45)
+Tests  770 passed (770)
+== sidecar OK
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+== clippy OK
+== cargo-test OK
+test result: ok. 291 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.59s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== GATE OK（commit-t2）
+M  README.md
+M  src-tauri/Cargo.toml
+M  src-tauri/src/lib.rs
+M  src-tauri/src/storage/mod.rs
+M  src-tauri/tauri.conf.json
+M  src/__tests__/version.test.ts
+M  src/components/settings/UpdateSettings.vue
+M  src/components/settings/__tests__/UpdateSettings.test.ts
+M  src/updater/__tests__/store.test.ts
+M  src/updater/store.ts
+e140f2e fix(updater,app): neutral copy for a 404 update channel; identifier com.netboss.paper-reader (R3/T2)
+e140f2e fix(updater,app): neutral copy for a 404 update channel; identifier com.netboss.paper-reader (R3/T2)
+
+ README.md                                          |   3 +-
+ src-tauri/Cargo.toml                               |   2 +-
+ src-tauri/src/lib.rs                               |  12 +-
+ src-tauri/src/storage/mod.rs                       | 458 +++++++++++++++++++++
+ src-tauri/tauri.conf.json                          |   2 +-
+ src/__tests__/version.test.ts                      |   7 +
+ src/components/settings/UpdateSettings.vue         |  11 +-
+ .../settings/__tests__/UpdateSettings.test.ts      |  26 +-
+ src/updater/__tests__/store.test.ts                |  42 +-
+ src/updater/store.ts                               |  22 +-
+ 10 files changed, 557 insertions(+), 28 deletions(-)
+EXIT=0
+
+---- 提交 T3（1b9755b）当次门禁输出
+== prettier OK
+== eslint OK
+== vue-tsc OK
+== vitest OK
+Test Files  45 passed (45)
+Tests  770 passed (770)
+== sidecar OK
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+== clippy OK
+== cargo-test OK
+test result: ok. 291 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.66s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+== GATE OK（commit-t3）
+A  "docs/reports/\344\270\211\346\234\237\351\252\214\346\224\266\347\202\271\346\243\200\345\215\225.md"
+M  "docs/reports/\344\272\214\346\234\237\351\252\214\346\224\266\347\202\271\346\243\200\345\215\225.md"
+1b9755b docs(p3r3): phase-3 acceptance checklist (R3/T3)
+
+ ...224\266\347\202\271\346\243\200\345\215\225.md" | 229 +++++++++++++++++++++
+ ...224\266\347\202\271\346\243\200\345\215\225.md" |   1 +
+ 2 files changed, 230 insertions(+)
+EXIT=0
+
+---- T1 那个提交单独一棵树（临时 worktree，只挂 T1 的改动）：vue-tsc、vitest、eslint
+
+ RUN  v5.1.2 /private/tmp/p3r3-wt-t1
+
+
+ Test Files  45 passed (45)
+      Tests  765 passed (765)
+   Start at  06:18:48
+   Duration  9.01s (environment 47%, tests 37%, transform 10%, import 5%)
+
+Environment  jsdom was created 45 times · 18.52s total, 47% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+WT_EXIT=0
+
+---- 各测试文件的用例数（vitest JSON 报告，最终代码）
+文件 45，用例 770，没过的 0
+    39  src/reader/__tests__/translateLayout.test.ts
+    15  src/reader/__tests__/layout.test.ts
+     8  src/components/reader/__tests__/TranslatedPageLayer.test.ts
+     8  src/ai/__tests__/mathSpans.test.ts
+    80  src/components/reader/__tests__/PdfReader.test.ts
+    33  src/reader/__tests__/text.test.ts
+    12  src/ai/__tests__/translationStore.test.ts
+    27  src/updater/__tests__/store.test.ts
+     9  src/components/settings/__tests__/UpdateSettings.test.ts
+     8  src/__tests__/version.test.ts
+    21  src/components/reader/__tests__/TranslateView.test.ts
+
+---- 说明：门禁链与 pnpm verify 等价（prettier → eslint → vue-tsc → vitest → sidecar node --test → clippy），另加 cargo test；
+唯一的不同是排除了主工作区里别的会话正在写的未跟踪目录 prototype/（见 /tmp/p3r3-evidence/foreign-ignore 与 gate.sh）。
+# 三期 R3 门禁用：主工作区里别的会话正在写的未跟踪目录（2026-12-26 23:47 出现），不是本工位的产物。
+# 它还没过 prettier / eslint；门禁只验本工位要提交的代码，所以把它排除在外。
+prototype/
+
+================================================================
+二、变异检查（改坏一处 → 跑对应测试 → 必须有用例变红 → 恢复并核对字节）
+================================================================
+
+---- 各轮合计
+mutation.log:合计 57：红 50，存活 7，出错 0，没恢复 []
+mutation-2.log:合计 59：红 59，存活 0，出错 0，没恢复 []
+mutation-3.log:合计 137：红 126，存活 11，出错 0，没恢复 []
+mutation-3b.log:合计 136：红 133，存活 2，出错 1，没恢复 []
+mutation-3c.log:合计 139：红 138，存活 1，出错 0，没恢复 []
+mutation-3d.log:合计 139：红 139，存活 0，出错 0，没恢复 []
+mutation-3e.log:合计 143：红 142，存活 1，出错 0，没恢复 []
+mutation-3f.log:合计 143：红 143，存活 0，出错 0，没恢复 []
+mutation-3g.log:合计 143：红 143，存活 0，出错 0，没恢复 []
+
+---- 第三轮（mutation-3.log）存活的 11 个
+TN03  存活   Tests  32 passed (32)  切块偏移：找过的位置推进到这一块最后一行的末尾  (0.5s)
+TN06  存活   Tests  32 passed (32)  块的矩形从这一块的首行起，不罩住上方的公式行  (0.4s)
+TN07  存活   Tests  32 passed (32)  块的矩形到这一块的末行止，不罩住下方的公式行  (0.4s)
+TT03  存活   Tests  32 passed (32)  只有一行数据行时整段像表格才算种子  (0.5s)
+TT06  存活   Tests  32 passed (32)  表头一层层往外加，不止一层  (0.4s)
+TT07  存活   Tests  32 passed (32)  表格上方的段落也算挨着  (0.5s)
+DF02  存活   Tests  32 passed (32)  算「正文是哪个字体」时只数正文字号的行  (0.4s)
+MS01  存活   Tests  39 passed (39)  金额不是公式起点  (0.6s)
+MS05  存活   Tests  7 passed (7)  $$…$$ 写在一行里是独立公式  (0.5s)
+EQ07  存活   Tests  33 passed (33)  for 是公式里夹着的连接词  (0.4s)
+PR13  存活   Tests  77 passed (77)  覆盖层只在页面露出来时挂  (8.4s)
+合计 137：红 126，存活 11，出错 0，没恢复 []
+  存活 TN03 src/reader/translateLayout.ts：切块偏移：找过的位置推进到这一块最后一行的末尾
+  存活 TN06 src/reader/translateLayout.ts：块的矩形从这一块的首行起，不罩住上方的公式行
+  存活 TN07 src/reader/translateLayout.ts：块的矩形到这一块的末行止，不罩住下方的公式行
+  存活 TT03 src/reader/translateLayout.ts：只有一行数据行时整段像表格才算种子
+  存活 TT06 src/reader/translateLayout.ts：表头一层层往外加，不止一层
+  存活 TT07 src/reader/translateLayout.ts：表格上方的段落也算挨着
+  存活 DF02 src/reader/translateLayout.ts：算「正文是哪个字体」时只数正文字号的行
+  存活 MS01 src/ai/mathSpans.ts：金额不是公式起点
+  存活 MS05 src/ai/mathSpans.ts：$$…$$ 写在一行里是独立公式
+  存活 EQ07 src/reader/text.ts：for 是公式里夹着的连接词
+  存活 PR13 src/components/reader/PdfReader.vue：覆盖层只在页面露出来时挂
+
+---- 3b（误把 --check 放在后面跑成的一整轮）、3c、3e 里存活的
+合计 136：红 133，存活 2，出错 1，没恢复 []
+  存活 TN03 src/reader/translateLayout.ts：切块偏移：找过的位置推进到这一块最后一行的末尾
+  存活 MS01 src/ai/mathSpans.ts：金额不是公式起点
+TN03  存活   Tests  34 passed (34)  行开头的偏移落在行文字之前  (0.4s)
+合计 139：红 138，存活 1，出错 0，没恢复 []
+  存活 TN03 src/reader/translateLayout.ts：行开头的偏移落在行文字之前
+TT07  存活   Tests  38 passed (38)  全是引用号的行不是数据行  (0.5s)
+合计 143：红 142，存活 1，出错 0，没恢复 []
+  存活 TT07 src/reader/translateLayout.ts：全是引用号的行不是数据行
+
+---- 最终一轮 mutation-3g（去掉表格种子的词数上限之后重跑，143 个变异全文）
+基线-vitest: exit=0 Tests  227 passed (227) (8.7s)
+TL01  红    Tests  2 failed | 37 passed (39)  合并段的译文按原文长度比例分摊  (0.5s)
+TL02  红    Tests  2 failed | 37 passed (39)  分摊的末块到尾、中间块不越界  (0.5s)
+TL03  红    Tests  4 failed | 35 passed (39)  段落归到「起点不晚于它」的那一段  (0.5s)
+TL04  红    Tests  1 failed | 38 passed (39)  第一段翻译段之前的段落对不上任何段  (0.5s)
+TL05  红    Tests  1 failed | 38 passed (39)  段内栏切块按面积分摊  (0.5s)
+TL06  红    Tests  2 failed | 37 passed (39)  最小字号按原文字号折算  (0.5s)
+TL07  红    Tests  1 failed | 38 passed (39)  译文字号不超过原文字号  (0.5s)
+TL08  红    Tests  1 failed | 46 passed (47)  没译完的段不上屏  (0.6s)
+TL09  红    Tests  2 failed | 37 passed (39)  去掉模型自己加的进度标记  (0.5s)
+TL10  红    Tests  1 failed | 46 passed (47)  展开浮层给整段译文  (0.6s)
+TL11  红    Tests  2 failed | 45 passed (47)  译中的段给「译中」角标  (0.6s)
+TL12  红    Tests  3 failed | 36 passed (39)  去掉 markdown 粗体记号  (0.5s)
+TL13  红    Tests  3 failed | 44 passed (47)  放不下的块标记截断  (0.6s)
+TL14  红    Tests  9 failed | 38 passed (47)  对不上段的块不给角标  (0.5s)
+TN01  红    Tests  3 failed | 36 passed (39)  段落里有公式行才切  (0.5s)
+TN02  红    Tests  2 failed | 37 passed (39)  行开头的偏移照拼段文本的拼法累加  (0.5s)
+TN03  红    Tests  1 failed | 38 passed (39)  行开头的偏移落在行文字之前  (0.5s)
+TN05  红    Tests  2 failed | 37 passed (39)  切块偏移加上首行在段里的位置  (0.5s)
+TN06  红    Tests  3 failed | 36 passed (39)  块只带这一块自己的正文行（不带公式行）  (0.5s)
+TN07  红    Tests  1 failed | 38 passed (39)  同一翻译段分给公式两侧的正文时按各自的原文长度分摊  (0.5s)
+TN08  红    Tests  3 failed | 36 passed (39)  公式行两侧的正文各成一块  (0.5s)
+TN09  红    Tests  3 failed | 36 passed (39)  公式行不成块  (0.5s)
+TT01  红    Tests  2 failed | 37 passed (39)  带小写词的句子不像表格里的标签  (0.5s)
+TT02  红    Tests  1 failed | 38 passed (39)  「Table 1 …」起头的是表题，不是表格的一部分  (0.5s)
+TT03  红    Tests  5 failed | 34 passed (39)  只有一行数据行时整段像表格才算种子  (0.5s)
+TT04  红    Tests  1 failed | 38 passed (39)  带一行「几个数」的正文不是表格  (0.5s)
+TT05  红    Tests  5 failed | 34 passed (39)  「栏名 + 两三个数」的行是数据行  (0.5s)
+TT06  红    Tests  2 failed | 37 passed (39)  表头一层层往外加，不止一轮  (0.5s)
+TT07  红    Tests  1 failed | 38 passed (39)  全是引用号的行不是数据行  (0.5s)
+TT08  红    Tests  2 failed | 37 passed (39)  上下隔出一个字号以上就不算相接  (0.5s)
+TT09  红    Tests  1 failed | 38 passed (39)  与表格横向搭不上的段落不算相接  (0.5s)
+TT10  红    Tests  1 failed | 38 passed (39)  字号不同的段落不并进表格（表格下面的小节标题）  (0.5s)
+TT11  红    Tests  1 failed | 38 passed (39)  年份不算数据格里的数  (0.5s)
+TT12  红    Tests  1 failed | 38 passed (39)  字号差两成的（12pt 标题挨着 10pt 的表）不算同一套字号  (0.5s)
+TT13  红    Tests  1 failed | 38 passed (39)  上下被表格夹住的段落是表格里的格子  (0.5s)
+TT14  红    Tests  1 failed | 38 passed (39)  挨着表格的句子要带两个以上的数才算表格  (0.5s)
+TT15  红    Tests  3 failed | 36 passed (39)  「夹住」只看跟它相接的那几段（两张表之间的正文不算夹在表格中间）  (0.5s)
+KF01  红    Tests  2 failed | 37 passed (39)  字号明显小于正文的段落不覆盖  (0.5s)
+KF02  红    Tests  2 failed | 37 passed (39)  图表题不受小字号规则影响  (0.5s)
+KF03  红    Tests  1 failed | 38 passed (39)  不是论文自己的字体的段落，字号不超过正文才不覆盖  (0.5s)
+KF04  红    Tests  1 failed | 38 passed (39)  要每一行都小才算小字段落  (0.5s)
+DF01  红    Tests  1 failed | 38 passed (39)  与正文同一行出现过的字体（粗体、斜体）算论文自己的字体  (0.5s)
+DF02  红    Tests  1 failed | 38 passed (39)  算「正文是哪个字体」时只数正文字号的行  (0.5s)
+DF03  红    Tests  1 failed | 38 passed (39)  正文字体是字数最多的那个  (0.5s)
+SS01  红    Tests  1 failed | 38 passed (39)  散落的上下标跟着正文行一起遮白  (0.5s)
+SS02  红    Tests  1 failed | 38 passed (39)  只有紧贴基线（0.7 倍字号以内）的碎片才跟着遮白  (0.5s)
+SS03  红    Tests  1 failed | 38 passed (39)  行左边很远的碎片不跟着遮白  (0.5s)
+SS04  红    Tests  1 failed | 38 passed (39)  行尾很远的碎片不跟着遮白  (0.5s)
+SS05  红    Tests  1 failed | 38 passed (39)  上下标碎片只有几个字符  (0.5s)
+SS06  红    Tests  1 failed | 38 passed (39)  上下标碎片字号明显小于正文  (0.5s)
+SS07  红    Tests  1 failed | 38 passed (39)  正文行的基线位置  (0.5s)
+CT01  红    Tests  5 failed | 34 passed (39)  清洗只动公式外面的正文  (0.5s)
+CT02  红    Tests  1 failed | 38 passed (39)  独立公式拼回去还是 $$…$$  (0.5s)
+CT03  红    Tests  1 failed | 38 passed (39)  行尾空白压掉  (0.5s)
+FO01  红    Tests  3 failed | 36 passed (39)  公式之外还有字的译文不是「只有公式」  (0.5s)
+FO02  红    Tests  3 failed | 36 passed (39)  公式之外的字数很少才算「只有公式」  (0.5s)
+FO03  红    Tests  1 failed | 38 passed (39)  没有公式的译文不是「只有公式」  (0.5s)
+CP01  红    Tests  1 failed | 38 passed (39)  公式里面的分号、句点不算句末  (0.5s)
+CP02  红    Tests  1 failed | 38 passed (39)  长公式正中也只切在公式边上  (0.5s)
+CP03  红    Tests  2 failed | 37 passed (39)  句末是最优先的切点  (0.5s)
+CP04  红    Tests  1 failed | 38 passed (39)  分句末不如句末优先  (0.5s)
+CP05  红    Tests  1 failed | 38 passed (39)  公式边不如句末优先  (0.5s)
+CP06  红    Tests  3 failed | 36 passed (39)  任意位置是最后的退路  (0.5s)
+CP07  红    Tests  9 failed | 30 passed (39)  份额为零不切  (0.5s)
+CP08  红    Tests  1 failed | 38 passed (39)  份额为 1 取到末尾  (0.5s)
+CP10  红    Tests  6 failed | 33 passed (39)  切片的右端按份额 to 算  (0.5s)
+LZ01  红    Tests  2 failed | 37 passed (39)  公式宽度按比正文大两成补一点  (0.5s)
+LZ02  红    Tests  1 failed | 38 passed (39)  分式取分子分母里较长的那个  (0.5s)
+LZ03  红    Tests  1 failed | 38 passed (39)  二项式系数只留第一项  (0.5s)
+LZ04  红    Tests  1 failed | 38 passed (39)  不占宽度的命令删掉  (0.5s)
+LZ05  红    Tests  1 failed | 38 passed (39)  不认识的命令也不留源码  (0.5s)
+LZ06  红    Tests  1 failed | 38 passed (39)  花括号和上下标记号删掉  (0.5s)
+FT01  红    Tests  1 failed | 38 passed (39)  正文里的换行按空格算  (0.5s)
+FT02  红    Tests  2 failed | 37 passed (39)  公式按摊平后的长度估  (0.5s)
+BV01  红    Tests  1 failed | 38 passed (39)  译文只是公式的块不覆盖  (0.5s)
+BV02  红    Tests  1 failed | 38 passed (39)  块上屏的是自己那一截  (0.5s)
+BV03  红    Tests  1 failed | 38 passed (39)  上屏的译文切成正文 / 公式片段  (0.5s)
+BV04  红    Tests  1 failed | 38 passed (39)  块给出最小可读字号  (0.5s)
+MS01  红    Tests  1 failed | 46 passed (47)  金额不是公式起点  (0.6s)
+MS02  红    Tests  2 failed | 6 passed (8)  \(…\) 是公式  (0.5s)
+MS03  红    Tests  2 failed | 6 passed (8)  \[…\] 是公式  (0.5s)
+MS04  红    Tests  2 failed | 6 passed (8)  写在一行里的 \[…\] 也是公式  (0.5s)
+MS05  红    Tests  1 failed | 7 passed (8)  $$…$$ 写在一行里是独立公式  (0.6s)
+MS06  红    Tests  2 failed | 6 passed (8)  跨行的 $$…$$ 是独立公式  (0.5s)
+MS07  红    Tests  2 failed | 6 passed (8)  \[…\] 是独立公式  (0.5s)
+MS08  红    Tests  2 failed | 6 passed (8)  $$ 起头的先按独立公式试  (0.5s)
+MS09  红    Tests  1 failed | 7 passed (8)  半截公式要看着像 LaTeX 才算  (0.5s)
+MS10  红    Tests  2 failed | 45 passed (47)  没收尾的半截公式按公式渲染到行尾  (0.6s)
+TX01  红    Tests  1 failed | 32 passed (33)  行的真实左沿  (0.5s)
+TX02  红    Tests  1 failed | 32 passed (33)  行的真实右沿（片段乱序时不被带短）  (0.4s)
+TX03  红    Tests  1 failed | 32 passed (33)  没给字体的行不带 fonts 字段  (0.4s)
+TX04  红    Tests  1 failed | 32 passed (33)  行里有明显小一号的片段才算带上下标  (0.5s)
+TX05  红    Tests  1 failed | 32 passed (33)  上下标看的是行里最小的字号  (0.4s)
+TX06  红    Tests  1 failed | 32 passed (33)  接上去的片段的字体也记进行里  (0.4s)
+TX07  红    Tests  1 failed | 32 passed (33)  并回的编号没给字体时不给行添空的 fonts  (0.4s)
+TX08  红    Tests  1 failed | 32 passed (33)  新起一行的真实左沿是片段起点  (0.4s)
+EQ01  红    Tests  1 failed | 32 passed (33)  带两个以上汉字的行不是公式行  (0.4s)
+EQ02  红    Tests  1 failed | 32 passed (33)  夹在公式里的连接词不算可译的文字  (0.5s)
+EQ03  红    Tests  1 failed | 32 passed (33)  算子名、连接词之外还有词的行不是公式行  (0.4s)
+EQ04  红    Tests  1 failed | 32 passed (33)  公式行还要带着上下标或数学记号  (0.4s)
+EQ05  红    Tests  1 failed | 32 passed (33)  数学记号也算公式行的特征  (0.4s)
+EQ06  红    Tests  1 failed | 32 passed (33)  上下标也算公式行的特征  (0.4s)
+EQ07  红    Tests  1 failed | 32 passed (33)  with 是公式里夹着的连接词  (0.5s)
+EQ09  红    Tests  1 failed | 32 passed (33)  diag 是公式记号名  (0.5s)
+LB01  红    Tests  1 failed | 14 passed (15)  行矩形取行的真实横向范围  (0.5s)
+LB02  红    Tests  1 failed | 14 passed (15)  遮白矩形向下外扩边距  (0.5s)
+CF01  红    Tests  2 failed | 13 passed (15)  真正跨栏的行不归任何一栏  (0.4s)
+CF02  红    Tests  1 failed | 14 passed (15)  按重叠归进栏的行矩形收回栏里  (0.4s)
+CF03  红    Tests  1 failed | 14 passed (15)  归进栏的行右沿收到栏带  (0.4s)
+VL01  红    Tests  3 failed | 5 passed (8)  没有译文的块不遮白  (0.5s)
+VL02  红    Tests  3 failed | 5 passed (8)  纵向按页面顶端换算  (0.5s)
+VL03  红    Tests  1 failed | 7 passed (8)  横向按页面左边换算  (0.5s)
+VL04  红    Tests  2 failed | 6 passed (8)  没有译文的块不渲染译文块  (0.5s)
+VL05  红    Tests  1 failed | 7 passed (8)  store 里原地改段状态时覆盖层跟着重算  (0.5s)
+VL06  红    Tests  1 failed | 7 passed (8)  截断块末行淡出  (0.5s)
+VL07  红    Tests  1 failed | 7 passed (8)  译中角标的文字  (0.5s)
+VL09  红    Tests  1 failed | 7 passed (8)  字号按缩放换算成像素  (0.5s)
+VL10  红    Tests  1 failed | 7 passed (8)  最小可读字号按缩放换算成像素  (0.5s)
+VL11  红    Tests  1 failed | 7 passed (8)  块里的译文按正文 / 公式片段排  (0.5s)
+VL12  红    Tests  1 failed | 7 passed (8)  浮层里的整段译文按正文 / 公式片段排  (0.5s)
+VL13  红    Tests  1 failed | 7 passed (8)  量不了 DOM 时按估算判截断  (0.5s)
+PR01  红    Tests  5 failed | 75 passed (80)  列表面板只在列表对照模式挂  (8.3s)
+PR02  红    Tests  2 failed | 78 passed (80)  覆盖层只在排版保真模式挂  (8.4s)
+PR03  红    Tests  1 failed | 79 passed (80)  收起译文后展示方式复位  (8.4s)
+PR04  红    Tests  19 failed | 61 passed (80)  默认是排版保真  (1.7s)
+PR05  红    Tests  1 failed | 79 passed (80)  手动缩放下限 0.8  (8.3s)
+PR06  红    Tests  1 failed | 79 passed (80)  手动缩放上限 3  (8.4s)
+PR07  红    Tests  1 failed | 79 passed (80)  翻译段变了（缓存到 / 重译）对位跟着重建  (8.4s)
+PR08  红    Tests  8 failed | 72 passed (80)  全文抽完建对位  (8.3s)
+PR09  红    Tests  4 failed | 76 passed (80)  排版保真模式打开译文时读翻译缓存  (8.3s)
+PR10  红    Tests  1 failed | 79 passed (80)  排版保真工具条只在排版保真模式出现  (8.3s)
+PR11  红    Tests  1 failed | 79 passed (80)  列表切回排版保真时「只看译文」不带过去  (8.4s)
+PR12  红    Tests  2 failed | 78 passed (80)  列表面板上的「排版保真」按钮接到了切换函数  (8.4s)
+PR13  红    Tests  1 failed | 79 passed (80)  覆盖层只在页面露出来时挂  (8.4s)
+PR14  红    Tests  2 failed | 78 passed (80)  文献还在加载时被要全文：等加载完再抽（不按 0 页抽成空串）  (8.4s)
+TS01  红    Tests  1 failed | 91 passed (92)  这一轮结束后才到的进度事件不再记  (8.4s)
+UP01  红    Tests  5 failed | 31 passed (36)  404 走中性路径  (0.5s)
+UP02  红    Tests  1 failed | 26 passed (27)  检查成功后清掉「通道未启用」  (0.4s)
+UP03  红    Tests  4 failed | 32 passed (36)  404 不报红  (0.5s)
+UP04  红    Tests  1 failed | 35 passed (36)  404 不进错误态  (0.5s)
+UP05  红    Tests  1 failed | 26 passed (27)  真实故障要清掉「通道未启用」  (0.5s)
+UV01  红    Tests  1 failed | 8 passed (9)  中性文案的字句  (0.5s)
+UV02  红    Tests  2 failed | 7 passed (9)  设置页按 channelPending 给中性文案  (0.5s)
+合计 143：红 143，存活 0，出错 0，没恢复 []
+exit=0
+
+================================================================
+三、真实论文上的差分与审计（块按矩形四边对齐比对；规则照抄进取证脚本）
+================================================================
+
+---- piecesOf 重构前后（偏移按拼段文本的拼法累加）
+# piecesOf 重构（偏移按拼法累加，不再在段文本里找行文字）前后的排版块差分
+rgcn: 相同 176，字段不同 0，只有改前有 0，只有改后有 0；块数 改前 176 / 改后 176
+survey: 相同 805，字段不同 0，只有改前有 0，只有改后有 0；块数 改前 805 / 改后 805
+
+---- 表格认定重写前后
+rgcn: 相同 176，字段不同 0，只有改前有 0，只有改后有 0；块数 改前 176 / 改后 176
+survey p2 只有改后有: {'key': '2-9-0', 'rect': [304.724, 725.669, 547.092, 187.114], 'masks': 31, 'originalSize': 11.955, 'segmentIndex': 25, 'from': 0, 'to': 1}
+survey p6 只有改后有: {'key': '6-5-0', 'rect': [48.189, 215.831, 290.557, 200.887], 'masks': 1, 'originalSize': 11.955, 'segmentIndex': 131, 'from': 0, 'to': 1}
+survey p6 只有改后有: {'key': '6-6-0', 'rect': [48.189, 198.496, 290.557, 183.552], 'masks': 1, 'originalSize': 11.955, 'segmentIndex': 132, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-3-0', 'rect': [73.055, 635.231, 519.729, 622.777], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 141, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-4-0', 'rect': [73.055, 614.895, 514.613, 573.748], 'masks': 3, 'originalSize': 9.963, 'segmentIndex': 142, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-5-0', 'rect': [73.055, 571.856, 225.727, 559.402], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 144, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-6-0', 'rect': [73.055, 557.51, 514.613, 502.018], 'masks': 4, 'originalSize': 9.963, 'segmentIndex': 146, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-7-0', 'rect': [73.055, 500.126, 514.609, 473.325], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 148, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-8-0', 'rect': [73.055, 457.087, 225.727, 444.633], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 150, 'from': 0, 'to': 1}
+survey p7 只有改前有: {'key': '7-9-0', 'rect': [73.055, 442.741, 514.609, 415.941], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 152, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-2-0', 'rect': [70.949, 678.269, 513.865, 665.815], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 206, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-3-0', 'rect': [70.949, 657.933, 509.083, 631.133], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 207, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-4-0', 'rect': [273.956, 643.587, 509.083, 631.133], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 208, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-5-0', 'rect': [70.949, 629.241, 509.083, 602.441], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 209, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-6-0', 'rect': [70.949, 600.549, 509.083, 573.748], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 211, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-7-0', 'rect': [273.956, 571.856, 511.574, 559.402], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 212, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-8-0', 'rect': [70.949, 557.51, 509.083, 530.71], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 213, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-9-0', 'rect': [70.949, 528.818, 509.083, 473.325], 'masks': 4, 'originalSize': 9.963, 'segmentIndex': 215, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-10-0', 'rect': [273.956, 485.779, 511.574, 473.325], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 216, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-11-0', 'rect': [70.949, 471.433, 245.517, 458.979], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 217, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-12-0', 'rect': [273.956, 471.433, 509.083, 458.979], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 218, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-13-0', 'rect': [70.949, 457.087, 245.517, 444.633], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 219, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-14-0', 'rect': [273.956, 457.087, 511.574, 444.633], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 220, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-15-0', 'rect': [70.949, 442.741, 245.517, 430.287], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 221, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-16-0', 'rect': [273.956, 442.741, 509.083, 430.287], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 222, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-17-0', 'rect': [273.956, 422.405, 511.574, 409.951], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 224, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-18-0', 'rect': [70.949, 408.059, 245.517, 395.605], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 225, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-19-0', 'rect': [273.956, 408.059, 511.574, 395.605], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 226, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-20-0', 'rect': [70.949, 393.713, 245.517, 381.259], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 227, 'from': 0, 'to': 1}
+survey p9 只有改前有: {'key': '9-21-0', 'rect': [273.956, 393.712, 511.574, 381.258], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 228, 'from': 0, 'to': 1}
+survey p14 只有改后有: {'key': '14-3-0', 'rect': [48.189, 427.413, 290.557, 412.469], 'masks': 1, 'originalSize': 11.955, 'segmentIndex': 338, 'from': 0, 'to': 1}
+survey p16 只有改前有: {'key': '16-12-0', 'rect': [304.724, 725.669, 550.242, 572.045], 'masks': 9, 'originalSize': 11.955, 'segmentIndex': 365, 'from': 0, 'to': 1}
+survey p16 只有改前有: {'key': '16-13-0', 'rect': [304.724, 569.638, 550.242, 502.689], 'masks': 4, 'originalSize': 11.955, 'segmentIndex': 366, 'from': 0, 'to': 1}
+survey p16 只有改前有: {'key': '16-19-0', 'rect': [304.724, 285.171, 550.242, 62.208], 'masks': 13, 'originalSize': 11.955, 'segmentIndex': 373, 'from': 0, 'to': 1}
+survey p16 只有改后有: {'key': '16-12-0', 'rect': [304.724, 725.669, 550.237, 572.045], 'masks': 9, 'originalSize': 11.955, 'segmentIndex': 365, 'from': 0, 'to': 1}
+survey p16 只有改后有: {'key': '16-13-0', 'rect': [304.724, 569.638, 550.237, 502.689], 'masks': 4, 'originalSize': 11.955, 'segmentIndex': 366, 'from': 0, 'to': 1}
+survey p16 只有改后有: {'key': '16-17-0', 'rect': [304.724, 371.862, 547.092, 356.918], 'masks': 1, 'originalSize': 11.955, 'segmentIndex': 370, 'from': 0, 'to': 1}
+survey p16 只有改后有: {'key': '16-20-0', 'rect': [304.724, 285.171, 550.237, 62.208], 'masks': 13, 'originalSize': 11.955, 'segmentIndex': 373, 'from': 0, 'to': 1}
+survey: 相同 775，字段不同 0，只有改前有 30，只有改后有 8；块数 改前 805 / 改后 783
+
+---- 表格种子去掉词数上限前后
+# 表格种子去掉词数上限（第五轮，2026-12-27 06:04）：四篇真实论文的排版块差分
+# 改前快照 blocks-5a-*.json，改后 blocks-5b-*.json（blocks-snapshot.mjs），比对 blocks-diff.py（块按矩形四边对齐，忽略 key）
+rgcn: 相同 176，字段不同 0，只有改前有 0，只有改后有 0；块数 改前 176 / 改后 176
+survey p8 只有改前有: {'key': '8-0-0', 'rect': [48.189, 725.59, 543.96, 698.79], 'masks': 2, 'originalSize': 9.963, 'segmentIndex': 171, 'from': 0, 'to': 1}
+survey p8 只有改前有: {'key': '8-2-0', 'rect': [69.887, 466.534, 522.897, 454.08], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 196, 'from': 0, 'to': 1}
+survey p8 只有改前有: {'key': '8-3-0', 'rect': [69.887, 446.198, 512.85, 362.013], 'masks': 6, 'originalSize': 9.963, 'segmentIndex': 197, 'from': 0, 'to': 1}
+survey p8 只有改前有: {'key': '8-4-0', 'rect': [48.189, 352.224, 296.032, 233.27], 'masks': 7, 'originalSize': 11.955, 'segmentIndex': 198, 'from': 0, 'to': 1}
+survey p8 只有改后有: {'key': '8-0-0', 'rect': [48.189, 725.59, 543.96, 713.136], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 171, 'from': 0, 'to': 0.838297686}
+survey p8 只有改后有: {'key': '8-0-1', 'rect': [48.189, 711.244, 143.82, 698.79], 'masks': 1, 'originalSize': 9.963, 'segmentIndex': 171, 'from': 0.838297686, 'to': 1}
+survey p8 只有改后有: {'key': '8-2-0', 'rect': [48.189, 352.224, 293.556, 233.27], 'masks': 7, 'originalSize': 11.955, 'segmentIndex': 198, 'from': 0, 'to': 1}
+survey: 相同 779，字段不同 0，只有改前有 4，只有改后有 3；块数 改前 783 / 改后 782
+episodic p6 只有改前有: {'key': '6-0-0', 'rect': [99.691, 686.186, 493.291, 674.978], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 51, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-1-0', 'rect': [99.691, 675.227, 495.533, 664.019], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 52, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-2-0', 'rect': [99.691, 664.269, 495.533, 653.061], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 53, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-3-0', 'rect': [99.691, 652.911, 493.291, 641.703], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 54, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-4-0', 'rect': [99.691, 641.952, 493.291, 630.744], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 55, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-5-0', 'rect': [99.691, 630.993, 493.291, 619.785], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 56, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-6-0', 'rect': [99.691, 619.636, 495.533, 608.428], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 57, 'from': 0, 'to': 1}
+episodic p6 只有改前有: {'key': '6-7-0', 'rect': [99.691, 608.677, 495.533, 597.469], 'masks': 1, 'originalSize': 8.966, 'segmentIndex': 58, 'from': 0, 'to': 1}
+episodic: 相同 118，字段不同 0，只有改前有 8，只有改后有 0；块数 改前 126 / 改后 118
+smash: 相同 257，字段不同 0，只有改前有 0，只有改后有 0；块数 改前 257 / 改后 257
+
+---- 回查：表格认定重写之前，综述里最终被认成表格的段落有多少当时被译文盖住
+p7: 最终代码认成表格的段落 26，其中重写前被译文盖住 9
+p8: 最终代码认成表格的段落 25，其中重写前被译文盖住 2
+p9: 最终代码认成表格的段落 23，其中重写前被译文盖住 21
+p20: 最终代码认成表格的段落 13，其中重写前被译文盖住 0
+survey: 合计被盖住的表格段落 32
+
+---- 最终代码：单行的数据行段落有没有被译文覆盖
+rgcn: 单行数据段 20，其中被译文覆盖 0
+    ≤12 词: 20 段，被覆盖 0
+    13–30 词: 0 段，被覆盖 0
+    >30 词: 0 段，被覆盖 0
+survey: 单行数据段 30，其中被译文覆盖 0
+    ≤12 词: 30 段，被覆盖 0
+    13–30 词: 0 段，被覆盖 0
+    >30 词: 0 段，被覆盖 0
+episodic: 单行数据段 12，其中被译文覆盖 2
+    ≤12 词: 4 段，被覆盖 2
+    13–30 词: 8 段，被覆盖 0
+    >30 词: 0 段，被覆盖 0
+    p9 top=534.3 9.0pt 有小写词 views, | views, 2017. 2, 3, 4, 5, 7
+    p9 top=367.5 9.0pt 有小写词 ing, | ing, 2017. 1, 2, 6
+smash: 单行数据段 39，其中被译文覆盖 0
+    ≤12 词: 37 段，被覆盖 0
+    13–30 词: 2 段，被覆盖 0
+    >30 词: 0 段，被覆盖 0
+
+---- 最终代码：紧挨着表格却被覆盖的段落（逐条看过：都是表题、表注、正文、参考文献条目或坐标轴标题）
+p5: 表格段落 2，本页块 19
+    挨着表格却覆盖 top=654.4–642.5 x=424.3–486.1 行=1 | Average degree
+rgcn: 挨着表格却被覆盖的段落 1；数占一半却被覆盖的段落（线索） 0
+p7: 表格段落 26，本页块 7
+    挨着表格却覆盖 top=696.9–641.9 x=48.2–541.6 行=4 | techniques include Cross-Domain Learning (CDL), Zero-Shot Prompting (ZS Pr), In-Context 
+p8: 表格段落 25，本页块 9
+    挨着表格却覆盖 top=725.6–699.3 x=48.2–544 行=2 | Table 2 Comparison of LLMs for relation extraction with the “relation strict” [4] Micro-
+    挨着表格却覆盖 top=485.2–473.2 x=48.2–400.9 行=1 | Table 3 Comparison of LLMs for relation classification with the Micro-F1 metric (%).
+    挨着表格却覆盖 top=352.2–233.9 x=48.2–296 行=7 | strations with reasoning logic to improve the low relevance between entity and relation 
+    挨着表格却覆盖 top=352.2–320.5 x=304.7–547.1 行=2 | RE are more pronounced, thereby highlighting the potential of LLM in addressing RE tasks
+p9: 表格段落 23，本页块 7
+    挨着表格却覆盖 top=696.9–684.9 x=48.2–175.9 行=1 | that the model is discriminative.
+p20: 表格段落 13，本页块 2
+    挨着表格却覆盖 top=715–672.1 x=48.2–542.8 行=3 | Table 7 Statistics of common datasets for information extraction. ∗ denotes the dataset 
+survey: 挨着表格却被覆盖的段落 7；数占一半却被覆盖的段落（线索） 0
+p9: 表格段落 3，本页块 31
+    挨着表格却覆盖 top=211.7–168.1 x=50.1–286.4 行=4 | [13] SM Ali Eslami, Danilo Jimenez Rezende, Frederic Besse, Fabio Viola, Ari S Morcos, M
+    挨着表格却覆盖 top=100.9–79.2 x=50.1–286.4 行=2 | [15] Daniel Gordon, Aniruddha Kembhavi, Mohammad Rastegari, Joseph Redmon, Dieter Fox, a
+episodic: 挨着表格却被覆盖的段落 2；数占一半却被覆盖的段落（线索） 0
+p9: 表格段落 4，本页块 5
+    挨着表格却覆盖 top=561.2–551.7 x=317.9–348.7 行=1 | Table 4)
+p18: 表格段落 5，本页块 8
+    挨着表格却覆盖 top=448.6–329.1 x=61.8–551.2 行=10 | Figure 6: Closure Withholding Ablation, Lossless Closure Compression, and Wild-Trace Geo
+    挨着表格却覆盖 top=322.6–82.3 x=313.8–550.9 行=20 | ($0.28 total write, 2,476 records and 377 edges; zero slot/synonym hints or "Uncertain" 
+smash: 挨着表格却被覆盖的段落 3；数占一半却被覆盖的段落（线索） 0
+
+---- 缓存里的翻译段原文与页面段落逐字包含关系（决定不加「原文对不上就不盖」的护栏）
+rgcn: 页面段落 138，出块的段落里原文被翻译段逐字包含 138，对不上 0（其中对不上翻译段 0）；翻译段 224
+p2 原文对不上: 16, 17, 18, 19]. This enhances LLMs with the capability to perform zer  ⇄  16, 17, 18, 19]. This enhances LLMs with the capability to perform zer
+survey: 页面段落 737，出块的段落里原文被翻译段逐字包含 736，对不上 1（其中对不上翻译段 0）；翻译段 1009
+
+================================================================
+四、性能读数（联调桥 + Playwright Chromium 159，无头）
+================================================================
+== episodic-7mb：《Episodic Memory Question Answering》 10 页，缩放 218%，视口 [1440, 900]，已译 130 / 130 段
+   逐页跳转 9 页（第 2–10 页），读数时刻 2026-12-26T21:43:19.388Z
+   单页总耗时 ms（滚动到位 → 画布出图 + 覆盖层排完 + 两帧）：中位 61.9 / p90 107.4 / 最大 152.8（最小 39.5）
+     其中画布出图 ms：中位 37.4 / p90 98.1 / 最大 139.9（最小 24.5）
+     其中覆盖层挂完 ms：中位 21.2 / p90 22.9 / 最大 24.9（最小 13.4）
+     覆盖层自报 applyMs（对位 + 估字号，纯 JS）：中位 0.6 / p90 1.6 / 最大 1.6（最小 0.4）
+     覆盖层自报 overlayMs（到 DOM 量完为止）：中位 4.7 / p90 9.2 / 最大 9.8（最小 2.1）
+   整篇建几何与对位 buildMs：['4.4']
+   每页块数 7–31（合计 111），有译文的块合计 111，遮白矩形合计 697，「展开」按钮合计 21
+   超过 500ms 的页：无
+   最慢的三页：p8 152.8ms（画布 139.9，覆盖层 13.4，9 块）；p4 107.4ms（画布 98.1，覆盖层 21.3，10 块）；p7 95.5ms（画布 80.8，覆盖层 15.6，9 块）
+   跳转期间主线程长任务（>50ms）：{'count': 0, 'sumMs': 0, 'maxMs': 0}，分布 无
+   画布像素：[(1335, 1728)]
+
+== smash-30p：《SMASH: Structured Memory from Agent Session Hypergraphs》 30 页，缩放 218%，视口 [1440, 900]，已译 852 / 852 段
+   逐页跳转 29 页（第 2–30 页），读数时刻 2026-12-26T21:44:19.179Z
+   单页总耗时 ms（滚动到位 → 画布出图 + 覆盖层排完 + 两帧）：中位 64.9 / p90 96.6 / 最大 135.5（最小 48.1）
+     其中画布出图 ms：中位 52.8 / p90 81.5 / 最大 125.4（最小 32.7）
+     其中覆盖层挂完 ms：中位 26.3 / p90 39.3 / 最大 50.0（最小 19.8）
+     覆盖层自报 applyMs（对位 + 估字号，纯 JS）：中位 0.4 / p90 0.7 / 最大 1.1（最小 0.1）
+     覆盖层自报 overlayMs（到 DOM 量完为止）：中位 2.8 / p90 4.9 / 最大 5.9（最小 0.8）
+   整篇建几何与对位 buildMs：['20.3']
+   每页块数 1–20（合计 247），有译文的块合计 246，遮白矩形合计 1885，「展开」按钮合计 46
+   超过 500ms 的页：无
+   最慢的三页：p21 135.5ms（画布 125.4，覆盖层 30.3，8 块）；p18 122ms（画布 109.8，覆盖层 26.3，8 块）；p14 98.4ms（画布 85.4，覆盖层 46.7，7 块）
+   跳转期间主线程长任务（>50ms）：{'count': 1, 'sumMs': 51, 'maxMs': 51}，分布 [(22, [51])]
+   画布像素：[(1335, 1728)]
+
+== survey-47p：《REVIEW ARTICLE》 47 页，缩放 224%，视口 [1440, 900]，已译 1009 / 1009 段
+   逐页跳转 46 页（第 2–47 页），读数时刻 2026-12-26T21:45:02.337Z
+   单页总耗时 ms（滚动到位 → 画布出图 + 覆盖层排完 + 两帧）：中位 47.3 / p90 63.6 / 最大 88.5（最小 37.7）
+     其中画布出图 ms：中位 33.6 / p90 45.8 / 最大 82.3（最小 27.6）
+     其中覆盖层挂完 ms：中位 22.7 / p90 26.7 / 最大 33.3（最小 13.0）
+     覆盖层自报 applyMs（对位 + 估字号，纯 JS）：中位 0.5 / p90 0.8 / 最大 1.1（最小 0.1）
+     覆盖层自报 overlayMs（到 DOM 量完为止）：中位 2.9 / p90 5.0 / 最大 8.1（最小 1.6）
+   整篇建几何与对位 buildMs：['20.7']
+   每页块数 1–35（合计 768），有译文的块合计 768，遮白矩形合计 2841，「展开」按钮合计 295
+   超过 500ms 的页：无
+   最慢的三页：p12 88.5ms（画布 73.8，覆盖层 29.9，16 块）；p47 88.4ms（画布 82.3，覆盖层 22.9，4 块）；p10 83.5ms（画布 74.9，覆盖层 20.6，8 块）
+   跳转期间主线程长任务（>50ms）：{'count': 0, 'sumMs': 0, 'maxMs': 0}，分布 无
+   画布像素：[(1336, 1762)]
+
+== rgcn-9p：《Modeling Relational Data with Graph Convolutional Networks》 9 页，缩放 218%，视口 [1440, 900]，已译 224 / 224 段
+   逐页跳转 8 页（第 2–9 页），读数时刻 2026-12-26T21:45:35.204Z
+   单页总耗时 ms（滚动到位 → 画布出图 + 覆盖层排完 + 两帧）：中位 56.9 / p90 65.6 / 最大 82.6（最小 53.2）
+     其中画布出图 ms：中位 40.7 / p90 54.1 / 最大 72.1（最小 30.6）
+     其中覆盖层挂完 ms：中位 27.9 / p90 32.2 / 最大 47.6（最小 18.5）
+     覆盖层自报 applyMs（对位 + 估字号，纯 JS）：中位 0.7 / p90 0.8 / 最大 1.5（最小 0.5）
+     覆盖层自报 overlayMs（到 DOM 量完为止）：中位 8.5 / p90 14.0 / 最大 27.4（最小 3.7）
+   整篇建几何与对位 buildMs：['9.4']
+   每页块数 9–36（合计 152），有译文的块合计 151，遮白矩形合计 676，「展开」按钮合计 1
+   超过 500ms 的页：无
+   最慢的三页：p2 82.6ms（画布 72.1，覆盖层 47.6，24 块）；p5 65.6ms（画布 54.1，覆盖层 31.5，19 块）；p9 63.9ms（画布 38.1，覆盖层 28.7，12 块）
+   跳转期间主线程长任务（>50ms）：{'count': 0, 'sumMs': 0, 'maxMs': 0}，分布 无
+   画布像素：[(1335, 1728)]
+
+== survey-wide：《REVIEW ARTICLE》 47 页，缩放 413%，视口 [2560, 1400]，已译 1009 / 1009 段
+   逐页跳转 13 页（第 2–14 页），读数时刻 2026-12-26T21:51:16.967Z
+   单页总耗时 ms（滚动到位 → 画布出图 + 覆盖层排完 + 两帧）：中位 65.0 / p90 77.8 / 最大 104.7（最小 48.7）
+     其中画布出图 ms：中位 43.3 / p90 68.6 / 最大 96.1（最小 34.3）
+     其中覆盖层挂完 ms：中位 25.7 / p90 33.0 / 最大 38.1（最小 15.0）
+     覆盖层自报 applyMs（对位 + 估字号，纯 JS）：中位 0.4 / p90 0.6 / 最大 1.8（最小 0.2）
+     覆盖层自报 overlayMs（到 DOM 量完为止）：中位 3.5 / p90 5.1 / 最大 7.2（最小 1.7）
+   整篇建几何与对位 buildMs：['22.2']
+   每页块数 1–16（合计 124），有译文的块合计 124，遮白矩形合计 670，「展开」按钮合计 44
+   超过 500ms 的页：无
+   最慢的三页：p10 104.7ms（画布 96.1，覆盖层 38.1，8 块）；p12 84.7ms（画布 77，覆盖层 34.3，16 块）；p4 77.8ms（画布 45.2，覆盖层 28.9，14 块）
+   跳转期间主线程长任务（>50ms）：{'count': 0, 'sumMs': 0, 'maxMs': 0}，分布 无
+   画布像素：[(2456, 3239)]
+
+== rgcn-p8：《Modeling Relational Data with Graph Convolutional Networks》第 8 页，36 块 / 109 个遮白矩形 / 0 个「展开」，视口 [1440, 900]，起点 218%，读数时刻 2026-12-26T21:48:02.912Z
+   单步放大一档：42.3ms（画布 42.3，覆盖层 16.2）→ 238%；38.5ms（画布 38.5，覆盖层 14）→ 238%
+   连点到上限 3×（从最后一次起作用的点击算起）：31.1ms（画布 31.1，覆盖层 8.7）→ 300%，3 下；37.8ms（画布 37.8，覆盖层 13.8）→ 300%，3 下
+   点「适宽」回去：50.5ms（画布 50.5，覆盖层 20.2）→ 218%；44.9ms（画布 44.9，覆盖层 16.3）→ 218%
+   连点到下限 0.8×（同上）：41.1ms（画布 41.1，覆盖层 16.9）→ 80%，6 下；33.2ms（画布 33.2，覆盖层 10.6）→ 80%，6 下
+   再点「适宽」：59.9ms（画布 59.9，覆盖层 28.9）→ 218%；53.3ms（画布 53.3，覆盖层 23.7）→ 218%
+   两轮里的主线程长任务（>50ms）：无
+
+== survey-p21：《REVIEW ARTICLE》第 21 页，35 块 / 77 个遮白矩形 / 13 个「展开」，视口 [1440, 900]，起点 224%，读数时刻 2026-12-26T21:50:46.120Z
+   单步放大一档：47.9ms（画布 47.9，覆盖层 24.7）→ 244%；34.5ms（画布 34.5，覆盖层 13.2）→ 244%
+   连点到上限 3×（从最后一次起作用的点击算起）：34.5ms（画布 34.5，覆盖层 13.1）→ 300%，2 下；38.4ms（画布 38.4，覆盖层 16.1）→ 300%，2 下
+   点「适宽」回去：37.6ms（画布 37.6，覆盖层 14.5）→ 224%；36.7ms（画布 36.7，覆盖层 13.5）→ 224%
+   连点到下限 0.8×（同上）：35.9ms（画布 35.9，覆盖层 13.6）→ 80%，7 下；30ms（画布 30，覆盖层 9.8）→ 80%，7 下
+   再点「适宽」：49.8ms（画布 49.8，覆盖层 23.9）→ 224%；42ms（画布 42，覆盖层 17.8）→ 224%
+   两轮里的主线程长任务（>50ms）：无
+
+# 三期 R3/T1 性能读数的补充记录（打开、开译文、整篇翻译）
+
+这些数字来自浏览器取证脚本的返回值（2026-12-27 05:36–05:51，联调桥 + Playwright Chromium 159，无头，视口 1440×900，dpr 1）。
+逐页跳转与缩放的读数见 perf-summary.log、perf-zoom-summary.log（由 perf-*.json 生成）。
+
+## 打开文献到首页画布出图（点列表行 → `[data-testid="pdf-page-1"][data-rendered="true"]`）
+
+| 文献 | 大小 / 页数 | 打开 → 首页出图 | 备注 |
+| --- | --- | --- | --- |
+| 《Episodic Memory Question Answering》（paper 3） | 7,103,167 字节 / 10 页 | 335 ms | 首次打开 |
+| 《SMASH…》（paper 4） | 1,040,345 字节 / 30 页 | 207 ms | 首次打开（页文本还没抽） |
+| 《Large Language Models for Generative Information Extraction: A Survey》（paper 2） | 8,453,203 字节 / 47 页 | 814 ms | 8.45MB 的文档加载占大头 |
+| 《Modeling Relational Data…》（R-GCN，paper 1） | 331,387 字节 / 9 页 | 205 ms | |
+| 综述第二次打开 | 同上 | 等首页超时 | **不是故障**：阅读器回到上次读到的第 47 页，首页不在视口里、按需不出图；当前页正常出图 |
+
+这一段是 PDF 加载与首页画布，和排版保真无关（没有开译文也一样）。
+
+## 点「全文翻译」到覆盖层出现（排版保真视图）
+
+| 文献 | 点按钮 → 第 1 页覆盖层挂出 | 整篇建几何与对位 buildMs |
+| --- | --- | --- |
+| Episodic（10 页） | 22 ms | 4.4 |
+| SMASH（30 页） | 32 ms（第 1 页 10 块，全无译文） | 15.1（开始翻译、段落切好后重建一次：20.3） |
+| 综述（47 页） | 未单独计时（上一轮 22 ms 量级） | 20.7（重开一次后 22.2） |
+| R-GCN（9 页） | 未单独计时 | 9.4 |
+
+## 整篇翻译期间（假上游，每请求 0.05 秒，并发 4）
+
+| 文献 | 段数 | 耗时 | 翻译期间主线程长任务（>50ms） |
+| --- | --- | --- | --- |
+| Episodic | 130 | 约 3.0 秒（假上游日志 05:35:54–05:35:57） | 未单独量 |
+| SMASH | 852 | 12.5 秒 | 0 个（观察窗口 12.5 秒；第 1 页在视口里，每段译完都重算一次覆盖层） |
+| 综述 | 1009 | 约 20.2 秒（假上游日志 01:31:29–01:31:50） | 未单独量 |
+
+假上游每秒完成几十段，比真实后端（云端每秒几段、本地模型更慢）密得多；这个压力下主线程没有长任务。
+
+================================================================
+五、打包核对（只读检查，没有启动）
+================================================================
+== Info.plist
+com.netboss.paper-reader
+0.1.0
+paper_reader
+paper_reader
+== 进程核对（应为空）
+没有 paper_reader 进程
+== 体积
+123956	/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app
+47020	/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg
+主程序字节: 15872560
+sidecar 字节: 110948208
+包内文件合计字节: 126920201 文件数: 4
+== sha256
+3b439c4a6b8da08a504a9d339f0a61297a8650f58741ee1800aa35301d0fb185  /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg
+2b2c319646be10cff34d0466aabc8694a1f404a0f01d6304ba7ea5c57d798267  /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app/Contents/MacOS/paper_reader
+74e0331091d60538b315d0d1a895b0550a05164d05a137a27239c078d318a26b  /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app/Contents/MacOS/pi-agent
+== 包里是新前端的依据
+dist 里含「排版保真」字样的前端产物：
+index-DNCDIDcB.js
+dist 里含旧 spike 入口字样（LayoutSpike）的产物数（应为 0）：
+       0
+Dec 27 06:24:41 2026  /Users/netboss/project/paper_reader/dist/index.html
+Dec 27 06:25:49 2026  /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app/Contents/MacOS/paper_reader
+Dec 27 06:23:49 2026  /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg
+== owner 的数据目录
+ls: /Users/netboss/Library/Application Support/com.netboss.paper-reader: No such file or directory
+Dec 26 14:59:51 2026  458752 字节  /Users/netboss/Library/Application Support/com.paperreader.app/library.db
+schema 11
+
+---- DMG 里的那个 .app（只读挂载后核对，随即卸载）
+com.netboss.paper-reader
+2b2c319646be10cff34d0466aabc8694a1f404a0f01d6304ba7ea5c57d798267  /tmp/p3r3-dmg-mount/paper_reader.app/Contents/MacOS/paper_reader
+74e0331091d60538b315d0d1a895b0550a05164d05a137a27239c078d318a26b  /tmp/p3r3-dmg-mount/paper_reader.app/Contents/MacOS/pi-agent
+15872560 字节 /tmp/p3r3-dmg-mount/paper_reader.app/Contents/MacOS/paper_reader
+110948208 字节 /tmp/p3r3-dmg-mount/paper_reader.app/Contents/MacOS/pi-agent
+
+---- .app 构建日志末尾
+       Built application at: /Users/netboss/project/paper_reader/src-tauri/target/release/paper_reader
+    Bundling paper_reader.app (/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app)
+    Finished 1 bundle at:
+        /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app (121.04 MiB)
+
+BUILD_APP_EXIT=0
+
+---- DMG 构建日志末尾
+    Bundling paper_reader_0.1.0_aarch64.dmg (/Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg)
+     Running bundle_dmg.sh
+    Cleaning /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/macos/paper_reader.app
+    Finished 1 bundle at:
+        /Users/netboss/project/paper_reader/src-tauri/target/release/bundle/dmg/paper_reader_0.1.0_aarch64.dmg (45.92 MiB)
+
+BUILD_DMG_EXIT=0
+
+================================================================
+六、纪律自查：本批会话记录里含 heredoc 的命令
+================================================================
+2026-12-26T15:22:06.713Z id=call_fbece1a
+  命令：cat > /private/tmp/layer-debug.test.ts <<'EOF' ⏎ EOF ⏎ rm -f /private/tmp/layer-debug.test.ts; node -e "1" ; pnpm vitest run src/components/reader/__tests__/TranslatedPageLayer.test.ts 2>&1 | grep -B2 -A12 "first test\|style)" | head -5; echo "=== dump styles 
+  结果：=== dump styles via a temp test ===
+2026-12-26T15:37:09.206Z id=call_6ec4d9e
+  命令：cd /Users/netboss/project/paper_reader; grep -c "<<" scripts/p3r3-testcount.sh; ls docs/reports | head -60; echo ---; ls docs/reports/evidence 2>/dev/null | head -40; echo ---; ls scripts 2>/dev/null | head -30
+  结果：1 ⏎ M1-验收报告.md ⏎ M2-验收报告.md ⏎ M3-验收报告.md ⏎ M4-验收报告.md ⏎ M5-验收报告.md ⏎ M6-验收报告.md ⏎ M7-验收报告.md ⏎ P2-前置改造-验收报告.md ⏎ P2A-pi技术验证报告.md ⏎ P2B-验收报告.md ⏎ P2C-验收报告.md ⏎ P2D-验收报告.md ⏎ P2E-验收报告.md ⏎ P
+2026-12-26T15:37:46.964Z id=call_cc5c080
+  命令：cd /Users/netboss/project/paper_reader; grep -c "<<" scripts/p3r3-testcount.sh scripts/p3r3-testcount.mjs; git ls-files | grep -i "evidence\|取证\|smoke\|scripts/" | head -40; echo ---; git show --stat --format="%h %s" 9d2a141 | head -30; echo ---; ls /tmp | gre
+  结果：scripts/p3r3-testcount.sh:0 ⏎ scripts/p3r3-testcount.mjs:0 ⏎ docs/reports/assets/m4-llm-smoke.txt ⏎ docs/reports/assets/m4-smoke-connection.json ⏎ docs/reports/assets/m
+2026-12-26T20:54:36.454Z id=call_42b3ab9
+  命令：python3 - <<'EOF' ⏎ EOF ⏎ echo skip
+  结果：skip
+（上面第 2、3 条是 grep 搜「<<」这个串的命令，不是 heredoc；第 1、4 条是空 heredoc，记名。）
+
+================================================================
+附、没有合入的建议补丁：pdf.js 把叠排的上下标拆成独立的行（已知问题 1）
+================================================================
+做法是在 text.ts 的 buildLines 里把「基线只差一点、起点几乎相同」的上下标片段并回它所在的行。
+在 R-GCN 上试过：被切碎的公式解释句并回了整段，但全文的段落数从 224 变成 218（删 11 并、新增 5），
+段落编号整体后移，库里按段号存的译文缓存会对不上号、要重译。所以这一批没有合入，留作下一批的起点。
+
+---- 段落层面的变化（- 改前 / + 改后）
+before=224 after=218 changed: removed=11 added=5
+  - "where N r"
+  - "i denotes the set of neighbor indices of node i un-"
+  - "der relation r ∈ R. ci,r is a problem-specific normalization constant that can either be learned or chosen in "
+  - "Thereby, W (l)r are block-diagonal matrices: diag(Q(l)"
+  - "Br) with Q"
+  - "Results All results in Table 2 are reported on the train/test benchmark splits from Ristoski, de Vries, and Pa"
+  - "i |. Further details on (baseline) models"
+  - "and hyperparameter choices are provided in the supplementary material."
+  - "For R-GCN, we choose an l2 penalty on first layer weights Cl2 ∈ {0, 5 · 10−4} and the number of basis function"
+  - "i | (normalization constant). We do not use dropout. For AM, we use a reduced number"
+  - "of 10 hidden units for R-GCN to reduce the memory footprint."
+  + "where N ri denotes the set of neighbor indices of node i under relation r ∈ R. ci,r is a problem-specific norm"
+  + "Thereby, W (l)r are block-diagonal matrices: diag(Q(l)1r , . . . , Q(l)Br) with Q(l)br ∈ R(d"
+  + "f (s, r, o) = eTs Rr eo . (6)"
+  + "Results All results in Table 2 are reported on the train/test benchmark splits from Ristoski, de Vries, and Pa"
+  + "For R-GCN, we choose an l2 penalty on first layer weights Cl2 ∈ {0, 5 · 10−4} and the number of basis function"
+
+---- 补丁正文（针对 2026-12-27 02:52 的 text.ts，合入前要重新对位）
+--- /Users/netboss/project/paper_reader/src/reader/text.ts	2026-12-27 02:52:18
++++ /tmp/p3r3-evidence/proposed/text-stacked-script.ts	2026-12-27 02:51:41
+@@ -127,6 +127,13 @@
+ // 阈值都是「字号的倍数」。版式五花八门，取的是常见论文排版的中间值。
+ /** 基线偏移超过它算另一行：要容得下上下标（约 0.3 倍），又要小于行距（约 1.2 倍）。 */
+ const LINE_TOLERANCE = 0.6;
++/**
++ * 叠排的上下标之间的基线起伏：上标上浮约 0.36 倍、下标下沉约 0.26 倍，加起来不到这个数。
++ * 下一行的上标离上一行的基线至少有半倍（行距最紧 0.85 倍减去上浮的 0.36 倍）。
++ */
++const STACKED_TOLERANCE = 0.45;
++/** 叠排的上下标横向占的是同一个位置：起点相差不超过这么多（半个字符以内）。 */
++const STACKED_OFFSET = 0.3;
+ /** 片段之间空隙超过它补一个空格（词间距约 0.25 倍，字距调整在 0.1 倍以内）。 */
+ const WORD_GAP = 0.14;
+ /**
+@@ -176,6 +183,8 @@
+   /** 每行里出现过的字体代号（与 lines 一一对应）。 */
+   const lineFonts: Array<Set<string>> = [];
+   let line: Line | null = null;
++  /** 当前这一行末尾那一串片段的起点，和它是不是上下标（用来看行尾标记是不是落在了上下标上）。 */
++  let trail: { start: number; script: boolean } = { start: 0, script: false };
+   for (const item of items) {
+     // 旋转过的文字（arXiv 侧边水印、竖排表头）不是正文。
+     if (item.str === "" || isRotated(item.transform)) {
+@@ -186,7 +195,20 @@
+     const size =
+       Math.abs(item.transform[0] ?? 0) || Math.abs(item.transform[3] ?? 0) || item.height;
+     // 容差按两者里较大的字号算：行首是上下标（小字号）时也能把正文接上。
+-    if (line && line.open && Math.abs(f - line.y) <= Math.max(line.size, size) * LINE_TOLERANCE) {
++    const baselineGap = line === null ? Infinity : Math.abs(f - line.y);
++    const tolerance = line === null ? size : Math.max(line.size, size);
++    // 这一行已经收尾，行尾又是一串上下标，紧接着来的还是上下标（几乎同一条基线、横向叠在一起）：
++    // pdf.js 把叠排的记号（N_i^r）的行尾标记标在了上标上，这一行其实没排完，接着排。不接着排的话
++    // 下标和后面的正文会另起一行，一句话被切成三段。只认这一种：别的行尾之后照样另起一行。
++    const script = size < tolerance * 0.85;
++    const stacked =
++      line !== null &&
++      !line.open &&
++      trail.script &&
++      script &&
++      baselineGap <= tolerance * STACKED_TOLERANCE &&
++      Math.abs(e - trail.start) <= tolerance * STACKED_OFFSET;
++    if (line && (line.open || stacked) && baselineGap <= tolerance * LINE_TOLERANCE) {
+       const labeled = /^\d{1,2}$/.test(line.text) && line.size < size;
+       const gap = e - line.endX;
+       line.text +=
+@@ -197,6 +219,7 @@
+       line.left = Math.min(line.left!, e);
+       line.right = Math.max(line.right!, e + item.width);
+       minSizes[minSizes.length - 1] = Math.min(minSizes[minSizes.length - 1]!, size);
++      trail = trail.script && script ? trail : { start: e, script };
+       if (item.fontName !== undefined) {
+         lineFonts[lineFonts.length - 1]!.add(item.fontName);
+       }
+@@ -215,6 +238,7 @@
+     };
+     lines.push(line);
+     minSizes.push(size);
++    trail = { start: e, script };
+     lineFonts.push(new Set(item.fontName === undefined ? [] : [item.fontName]));
+   }
+   lines.forEach((built, index) => {
