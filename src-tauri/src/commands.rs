@@ -92,6 +92,17 @@ pub fn delete_paper(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     crate::paper::list::delete_paper_record(&conn, id, &root)
 }
 
+/// 还没有页文本缓存的文献（二期 E0：前端隐藏渲染的补齐任务挑活用；
+/// 文本由前端用 pdf.js 抽，与打开文献同一条管线）。
+#[tauri::command]
+pub fn papers_missing_page_texts(
+    state: State<'_, AppState>,
+    limit: Option<i64>,
+) -> Result<Vec<PaperRecord>, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::paper::list::papers_missing_page_texts(&conn, limit)
+}
+
 /// 移动文献到目录（target_collection 为 null = 未分组）。
 #[tauri::command]
 pub fn move_paper(

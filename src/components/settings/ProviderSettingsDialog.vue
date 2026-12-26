@@ -29,6 +29,7 @@ import {
   testProviderConnection,
 } from "../../api/providers";
 import ClaudeCliSettings from "./ClaudeCliSettings.vue";
+import PageCacheSettings from "./PageCacheSettings.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
 const props = defineProps<{
@@ -821,6 +822,8 @@ async function confirmDelete() {
 
       <!-- 可选外接的 Claude CLI（二期 C5）：收起时一行，展开后能手填路径、重新探测。 -->
       <ClaudeCliSettings />
+      <!-- 正文缓存补齐（二期 E0）：后台把从未打开过的文献一篇一篇补上页文本。 -->
+      <PageCacheSettings />
     </div>
   </div>
 

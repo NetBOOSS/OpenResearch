@@ -9,6 +9,7 @@ import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import { panelOpen } from "./ai/store";
 import { startModelWarmUp } from "./ai/warm";
+import { runPageTextBackfill } from "./reader/backfill";
 
 /** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
 let stopModelWarmUp: (() => void) | null = null;
@@ -17,6 +18,9 @@ let stopModelWarmUp: (() => void) | null = null;
 // 赶在打开文献、划选文字之前；之后只要窗口在前台就保温。
 onMounted(() => {
   stopModelWarmUp = startModelWarmUp();
+  // 二期 E0：闲下来以后在后台补齐「从未打开过的文献」的页文本（可暂停，见设置）。
+  // 不在应用里跑（测试 / 浏览器调试）时循环自己收口成不可用，不影响界面。
+  window.setTimeout(() => void runPageTextBackfill(), 10_000);
 });
 
 onBeforeUnmount(() => {

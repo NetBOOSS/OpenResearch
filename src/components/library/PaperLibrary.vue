@@ -21,6 +21,7 @@ import {
   pickPdfFiles,
   updatePaper,
 } from "../../api/library";
+import { ftsSearch, type SearchHit } from "../../api/search";
 
 const props = withDefaults(
   defineProps<{
@@ -68,20 +69,41 @@ type SortKey = "title" | "authors" | "year" | "progress" | "createdAt" | null;
 
 const hasPapers = computed(() => papers.value.length > 0);
 
-/** 检索框：标题/作者/年份模糊匹配（大小写不敏感），清空恢复全量。 */
+/**
+ * 检索框（二期 E0 起走全文检索）：标题 / 作者 / 期刊 / 备注 / 笔记经 `fts_search`
+ * （中英文都行），正文页不在索引里、由工具桥的 search_library 另行扫描；年份和
+ * 单个汉字（bigram 切不出来）保留本地匹配兜底。FTS 不可用（浏览器调试、桥缺命令）
+ * 时整条退回本地的标题 / 作者 / 年份过滤。
+ */
 const searchQuery = ref("");
+
+/** 检索输入的防抖（毫秒）：停稳了才去查 FTS，本地过滤照旧即时生效。 */
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** 当前检索词的 FTS 命中文献 id（null = 还没结果或不可用，只剩本地过滤）。 */
+const ftsIds = ref<Set<number> | null>(null);
+/** 检索不可用（invoke 失败）后不再反复试，直到检索词清空。 */
+let ftsBroken = false;
+/** 每篇文献要高亮的词（来自 FTS 片段里「」包着的匹配词）。 */
+const highlightWords = ref<Map<number, string[]>>(new Map());
+/** 防抖句柄；组件卸载时清掉。 */
+let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+
+function localMatch(paper: PaperRecord, query: string): boolean {
+  return (
+    paper.title.toLowerCase().includes(query) ||
+    paper.authors.toLowerCase().includes(query) ||
+    (paper.year !== null && String(paper.year).includes(query))
+  );
+}
 
 const filteredPapers = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   if (query === "") {
     return papers.value;
   }
-  return papers.value.filter(
-    (p) =>
-      p.title.toLowerCase().includes(query) ||
-      p.authors.toLowerCase().includes(query) ||
-      (p.year !== null && String(p.year).includes(query)),
-  );
+  const ids = ftsIds.value;
+  return papers.value.filter((paper) => localMatch(paper, query) || (ids?.has(paper.id) ?? false));
 });
 
 /** 是否有检索词（控制匹配数与无匹配提示的显示）。 */
@@ -89,6 +111,91 @@ const isSearching = computed(() => searchQuery.value.trim() !== "");
 
 /** 过滤后无结果（但库里有文献）。 */
 const noMatch = computed(() => hasPapers.value && filteredPapers.value.length === 0);
+
+/** FTS 片段里「」包着的词 → 这篇文献的高亮词表（去重、保序）。 */
+function wordsOfHit(hit: SearchHit, into: Map<number, string[]>): void {
+  const words = into.get(hit.paperId) ?? [];
+  for (const word of hit.snippet.matchAll(/「([^」]{1,60})」/g)) {
+    if (!words.includes(word[1])) {
+      words.push(word[1]);
+    }
+  }
+  into.set(hit.paperId, words);
+}
+
+watch(searchQuery, (query) => {
+  if (searchDebounce !== null) {
+    clearTimeout(searchDebounce);
+  }
+  const trimmed = query.trim();
+  if (trimmed === "") {
+    ftsIds.value = null;
+    highlightWords.value = new Map();
+    ftsBroken = false;
+    return;
+  }
+  if (ftsBroken) {
+    return;
+  }
+  searchDebounce = setTimeout(() => {
+    searchDebounce = null;
+    void Promise.resolve()
+      .then(() => ftsSearch(trimmed, 50))
+      .then((hits) => {
+        // 检索词已经变了：这批结果作废（下一轮防抖会重查）。
+        if (searchQuery.value.trim() !== trimmed) {
+          return;
+        }
+        const ids = new Set<number>();
+        const words = new Map<number, string[]>();
+        for (const hit of hits) {
+          ids.add(hit.paperId);
+          wordsOfHit(hit, words);
+        }
+        ftsIds.value = ids;
+        highlightWords.value = words;
+      })
+      .catch(() => {
+        // 不在 Tauri 环境里（测试 / 浏览器调试）或命令失败：退回本地过滤。
+        ftsBroken = true;
+        ftsIds.value = null;
+        highlightWords.value = new Map();
+      });
+  }, SEARCH_DEBOUNCE_MS);
+});
+
+onUnmounted(() => {
+  if (searchDebounce !== null) {
+    clearTimeout(searchDebounce);
+  }
+});
+
+/** 把一段文本按高亮词切开（大小写不敏感；没词就整段一段）。 */
+function segments(text: string, paperId: number): Array<{ text: string; hit: boolean }> {
+  const words = highlightWords.value.get(paperId) ?? [];
+  const meaningful = words.filter((word) => word.trim() !== "");
+  if (meaningful.length === 0 || text === "") {
+    return [{ text, hit: false }];
+  }
+  const pattern = new RegExp(
+    meaningful.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+    "gi",
+  );
+  const out: Array<{ text: string; hit: boolean }> = [];
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > last) {
+      out.push({ text: text.slice(last, index), hit: false });
+    }
+    out.push({ text: match[0], hit: true });
+    last = index + match[0].length;
+  }
+  if (last < text.length) {
+    out.push({ text: text.slice(last), hit: false });
+  }
+  return out.length === 0 ? [{ text, hit: false }] : out;
+}
 
 /** 排序后的列表（先过滤后排序；Array.prototype.sort 是稳定排序，同键保持原相对顺序）。 */
 const sortedPapers = computed(() => {
@@ -381,9 +488,20 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           @dragstart="onRowDragStart(paper.id, $event)"
         >
           <td class="col-title">
-            {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
+            <template v-if="paper.title.trim() !== ''">
+              <template v-for="(segment, i) in segments(paper.title, paper.id)" :key="i"
+                ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
+                ><template v-else>{{ segment.text }}</template></template
+              >
+            </template>
+            <template v-else>（未命名）</template>
           </td>
-          <td>{{ paper.authors }}</td>
+          <td>
+            <template v-for="(segment, i) in segments(paper.authors, paper.id)" :key="i"
+              ><mark v-if="segment.hit" data-testid="search-highlight">{{ segment.text }}</mark
+              ><template v-else>{{ segment.text }}</template></template
+            >
+          </td>
           <td class="col-year">{{ paper.year ?? "—" }}</td>
           <td class="col-progress">{{ progressText(paper) }}</td>
           <td class="col-date">{{ formatStoredTimeAsLocal(paper.createdAt) }}</td>
@@ -502,6 +620,14 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   color: var(--color-text-secondary);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* 检索命中词的高亮（FTS 片段里「」包着的词） */
+.paper-table mark {
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
 }
 
 .notices {

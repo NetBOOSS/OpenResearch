@@ -136,6 +136,14 @@ export function backfillPageTexts(limit?: number): Promise<BackfillReport> {
   return invoke<BackfillReport>("backfill_page_texts", { limit: limit ?? null });
 }
 
+/**
+ * 还没有任何页文本缓存的文献（二期 E0）：前端隐藏渲染的补齐任务挑活用。
+ * 文本由前端用 pdf.js 抽（与打开文献同一条管线），不走 Rust 侧的 pdf-extract。
+ */
+export function papersMissingPageTexts(limit?: number): Promise<PaperRecord[]> {
+  return invoke<PaperRecord[]>("papers_missing_page_texts", { limit: limit ?? null });
+}
+
 /** 把拖拽进来的路径过滤成 PDF 列表（大小写不敏感） */
 export function filterPdfPaths(paths: string[]): string[] {
   return paths.filter((p) => p.toLowerCase().endsWith(".pdf"));

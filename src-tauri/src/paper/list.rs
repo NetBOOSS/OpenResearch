@@ -127,6 +127,49 @@ fn progress_percent(current_page: i64, total_pages: Option<i64>) -> Option<i64> 
     Some((current * 100 + total - 1) / total)
 }
 
+/// 还没有任何页文本缓存的文献（二期 E0：给前端隐藏渲染的补齐任务挑活用）。
+///
+/// 与 Rust 侧的 [`crate::paper::pages::backfill_page_texts`] 挑的是同一批文献，但文本
+/// 由前端用 pdf.js 抽（与打开文献时的同一条管线，段落规整质量一致）；这里只回答
+/// 「哪些文献还没缓存」。`limit` 为 None 时不限量。
+pub fn papers_missing_page_texts(
+    conn: &Connection,
+    limit: Option<i64>,
+) -> Result<Vec<PaperRecord>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, collection_id, title, authors, year, journal, remarks, file_path,
+                    current_page, total_pages, created_at
+             FROM papers p
+             WHERE NOT EXISTS (SELECT 1 FROM paper_pages pp WHERE pp.paper_id = p.id)
+             ORDER BY p.id
+             LIMIT ?1",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([limit.unwrap_or(-1)], |row: &rusqlite::Row<'_>| {
+            let current_page: i64 = row.get(8)?;
+            let total_pages: Option<i64> = row.get(9)?;
+            Ok(PaperRecord {
+                id: row.get(0)?,
+                collection_id: row.get(1)?,
+                title: row.get(2)?,
+                authors: row.get(3)?,
+                year: row.get(4)?,
+                journal: row.get(5)?,
+                remarks: row.get(6)?,
+                file_path: row.get(7)?,
+                current_page,
+                total_pages,
+                progress_percent: progress_percent(current_page, total_pages),
+                created_at: row.get(10)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())
+}
+
 /// 删除一篇文献：先删库内 PDF 文件（不存在则跳过），再删记录
 /// （notes / chat_messages 随外键级联清理）。
 pub fn delete_paper_record(conn: &Connection, id: i64, library_root: &Path) -> Result<(), String> {
@@ -291,5 +334,48 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM papers", [], |r| r.get(0))
             .expect("c");
         assert_eq!(count, 0);
+    }
+
+    /// E0：前端隐藏渲染的补齐任务挑活——只给「一篇缓存行都没有」的文献，
+    /// 有部分缓存的（打开过又没翻完的）不算：打开文献时的回传自会补齐它们。
+    #[test]
+    fn missing_page_texts_lists_only_uncached_papers_in_id_order() {
+        let (conn, _root, _dir) = setup();
+        seed(&conn, 3, "third", None, 1, None, "2026-01-03 10:00:00");
+        seed(&conn, 1, "first", None, 1, None, "2026-01-01 10:00:00");
+        seed(&conn, 2, "second", None, 1, Some(9), "2026-01-02 10:00:00");
+        // id=2 有一页缓存：不再算「未缓存」。
+        conn.execute(
+            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash) VALUES (2, 1, 'x', 'h')",
+            [],
+        )
+        .expect("cache");
+
+        let pending = papers_missing_page_texts(&conn, None).expect("pending");
+        assert_eq!(
+            pending.iter().map(|p| p.title.as_str()).collect::<Vec<_>>(),
+            ["first", "third"],
+            "只列没缓存的，按 id 升序"
+        );
+        assert_eq!(pending[1].progress_percent, None);
+        assert_eq!(pending[0].file_path, "papers/p1.pdf");
+
+        let limited = papers_missing_page_texts(&conn, Some(1)).expect("limited");
+        assert_eq!(limited.len(), 1);
+
+        // 都缓存上之后：空列表。
+        conn.execute(
+            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash) VALUES (1, 1, 'x', 'h')",
+            [],
+        )
+        .expect("cache 1");
+        conn.execute(
+            "INSERT INTO paper_pages(paper_id, page_no, text, text_hash) VALUES (3, 1, 'x', 'h')",
+            [],
+        )
+        .expect("cache 3");
+        assert!(papers_missing_page_texts(&conn, None)
+            .expect("none")
+            .is_empty());
     }
 }

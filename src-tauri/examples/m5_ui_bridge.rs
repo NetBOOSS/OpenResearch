@@ -415,6 +415,10 @@ fn sync_command(
                 conn, &scope,
             ))
         }
+        // 二期 E0：前端隐藏渲染的正文补齐任务挑活。
+        "papers_missing_page_texts" => json_of(
+            paper_reader_lib::paper::list::papers_missing_page_texts(conn, arg("limit").as_i64()),
+        ),
         "import_pdfs" => {
             let paths = serde_json::from_value::<Vec<String>>(arg("paths")).map_err(reason)?;
             let root = library_root()?;

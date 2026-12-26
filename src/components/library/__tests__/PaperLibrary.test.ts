@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import PaperLibrary from "../PaperLibrary.vue";
 import type { PaperRecord } from "../../../api/library";
+import type { SearchHit } from "../../../api/search";
 
 // 添加时间的展示测的是时区转换：固定时区让断言在任何机器上都一致。
 process.env.TZ = "Asia/Shanghai";
@@ -22,6 +23,12 @@ vi.mock("../../../api/library", () => ({
   deletePaper: mocks.deletePaper,
   filterPdfPaths: (paths: string[]) => paths.filter((p) => p.toLowerCase().endsWith(".pdf")),
 }));
+
+// 二期 E0：检索走 fts_search。默认实现给「空命中」，老用例不经意触发检索也不受影响。
+const ftsMocks = vi.hoisted(() => ({
+  ftsSearch: vi.fn((): Promise<SearchHit[]> => Promise.resolve([])),
+}));
+vi.mock("../../../api/search", () => ({ ftsSearch: ftsMocks.ftsSearch }));
 
 function paper(overrides: Partial<PaperRecord>): PaperRecord {
   return {
@@ -464,5 +471,119 @@ describe("PaperLibrary 一期收尾 S2：添加时间显示本地时间", () => 
     const row = wrapper.find('[data-testid="paper-row-1"]');
     expect(row.text()).toContain("2026-12-24 20:00:00"); // UTC+8
     expect(row.text()).not.toContain("2026-12-24 12:00:00");
+  });
+});
+
+describe("PaperLibrary 二期 E0：检索走全文检索（fts_search）", () => {
+  const fixtures = () => [
+    paper({ id: 1, title: "Attention Is All You Need", authors: "Vaswani et al.", year: 2017 }),
+    paper({ id: 2, title: "Deep Residual Learning", authors: "Kaiming He", year: 2015 }),
+    paper({ id: 3, title: "知识图谱综述", authors: "张三", year: 2023 }),
+  ];
+
+  async function mounted() {
+    mocks.listPapers.mockResolvedValue(fixtures());
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+    return wrapper;
+  }
+
+  /** 走完检索防抖（250ms）并让 FTS 的结果落进状态。 */
+  async function settleDebounce(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+  }
+
+  beforeEach(() => {
+    ftsMocks.ftsSearch.mockReset();
+    ftsMocks.ftsSearch.mockResolvedValue([]);
+  });
+
+  it("FTS 命中的文献进列表（哪怕标题、作者里都没有这个词，比如笔记命中）", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mounted();
+    ftsMocks.ftsSearch.mockResolvedValue([
+      {
+        paperId: 3,
+        title: "知识图谱综述",
+        field: "note",
+        snippet: "笔记里提到了「跨模态」",
+        page: 2,
+      },
+    ]);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("跨模态");
+    await settleDebounce();
+
+    expect(ftsMocks.ftsSearch).toHaveBeenCalledWith("跨模态", 50);
+    expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-row-1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="search-count"]').text()).toContain("1 / 3");
+    vi.useRealTimers();
+  });
+
+  it("FTS 片段里「」包着的词在标题、作者上高亮", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mounted();
+    ftsMocks.ftsSearch.mockResolvedValue([
+      {
+        paperId: 1,
+        title: "Attention Is All You Need",
+        field: "title",
+        snippet: "标题里的「attention」命中",
+        page: null,
+      },
+    ]);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("att");
+    await settleDebounce();
+
+    const marks = wrapper.findAll('[data-testid="search-highlight"]');
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks[0].text().toLowerCase()).toContain("attention");
+    // 没有命中词的文献不渲染 mark。
+    expect(wrapper.find('[data-testid="paper-row-2"] mark').exists()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("FTS 不可用时退回本地的标题 / 作者 / 年份过滤，之后不再反复试", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mounted();
+    ftsMocks.ftsSearch.mockRejectedValue(new Error("不在 Tauri 里"));
+
+    await wrapper.find('[data-testid="search-input"]').setValue("kaiming");
+    await settleDebounce();
+
+    expect(wrapper.find('[data-testid="paper-row-2"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-row-1"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("attention");
+    await settleDebounce();
+    expect(ftsMocks.ftsSearch).toHaveBeenCalledTimes(1);
+
+    // 清空之后重新可用。
+    await wrapper.find('[data-testid="search-input"]').setValue("");
+    await settleDebounce();
+    await wrapper.find('[data-testid="search-input"]').setValue("2023");
+    await settleDebounce();
+    expect(ftsMocks.ftsSearch).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("检索词清空时回到全量，防抖里在途的那次结果不生效", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mounted();
+    ftsMocks.ftsSearch.mockResolvedValue([
+      { paperId: 1, title: "Attention", field: "title", snippet: "「attention」", page: null },
+    ]);
+
+    await wrapper.find('[data-testid="search-input"]').setValue("atten");
+    await wrapper.find('[data-testid="search-input"]').setValue("");
+    await settleDebounce();
+
+    expect(wrapper.findAll('[data-testid^="paper-row-"]').length).toBe(3);
+    expect(wrapper.find('[data-testid="search-count"]').exists()).toBe(false);
+    vi.useRealTimers();
   });
 });

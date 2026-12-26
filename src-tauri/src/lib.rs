@@ -104,6 +104,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::import_pdfs,
             commands::list_papers,
+            commands::papers_missing_page_texts,
             commands::update_paper,
             commands::delete_paper,
             commands::move_paper,
