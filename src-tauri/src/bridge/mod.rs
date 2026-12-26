@@ -285,16 +285,19 @@ async fn handle_request(
     let task_root = library_root.to_path_buf();
     let started = Instant::now();
     let executing = tokio::task::spawn_blocking(move || {
-        let Ok(conn) = task_db.lock() else {
-            let message = "数据库正忙，请稍后重试。".to_string();
-            return json!({ "ok": false, "error": message });
-        };
+        // 工具自己决定什么时候拿数据库锁（要读者确认的工具必须「先放锁再等确认」），
+        // 这里只在收尾写审计时拿一次。
         let context = tools::ToolContext {
+            db: &task_db,
             ui: &task_ui,
             perms: &task_perms,
             library_root: &task_root,
         };
-        match tools::dispatch(&conn, &context, &task_tool, &task_args) {
+        let executed = tools::dispatch(&context, &task_tool, &task_args);
+        let Ok(conn) = task_db.lock() else {
+            return json!({ "ok": false, "error": "数据库正忙，请稍后重试。" });
+        };
+        match executed {
             Ok(text) => {
                 let (capped, truncated) = tools::cap_result_chars(&text);
                 let chars = text.chars().count();

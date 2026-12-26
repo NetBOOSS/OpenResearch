@@ -70,12 +70,26 @@ pub fn tool_timeout(tool: &str) -> Duration {
     }
 }
 
-/// 工具执行时要用的旁路状态。
+/// 工具执行时要用的旁路状态。数据库以 [`Db`] 传入：工具自己决定什么时候拿锁——
+/// 要读者确认的工具必须**先放锁再等确认**（等确认的几十秒里不能堵住全应用的命令），
+/// 确认完为写库再拿一次。
 pub struct ToolContext<'a> {
+    pub db: &'a crate::db::Db,
     pub ui: &'a UiContext,
     pub perms: &'a PermissionHub,
     /// 库根目录（import_papers 复用一期导入要用）。
     pub library_root: &'a Path,
+}
+
+/// 拿一下数据库连接做一段活（拿不到就报「数据库正忙」）。
+fn with_conn<T>(
+    db: &crate::db::Db,
+    work: impl FnOnce(&Connection) -> Result<T, String>,
+) -> Result<T, String> {
+    let conn = db
+        .lock()
+        .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+    work(&conn)
 }
 
 /// 单次工具返回的上限（字符数，二期 D4 的验收口径）。
@@ -101,25 +115,39 @@ const IMPORT_MAX_BYTES: u64 = 200 * 1024 * 1024;
 
 /// 执行一个工具，返回给模型看的文本。参数不对 / 查询出错用 `Err`（会作为错误结果
 /// 回给模型，并落审计）。「读者拒绝」不是错误：照样 `Ok`，让模型看到拒绝的说明。
-pub fn dispatch(
-    conn: &Connection,
-    context: &ToolContext<'_>,
-    tool: &str,
-    args: &Value,
-) -> Result<String, String> {
+pub fn dispatch(context: &ToolContext<'_>, tool: &str, args: &Value) -> Result<String, String> {
+    // 只读工具全程快：统一在这里拿一次锁就够。
+    let reads = [
+        "search_library",
+        "list_collections",
+        "get_paper_meta",
+        "read_paper_text",
+        "read_notes",
+        "read_translation",
+        "get_reading_status",
+        "get_session_context",
+        "open_paper",
+    ];
+    if reads.contains(&tool) {
+        return with_conn(context.db, |conn| match tool {
+            "search_library" => search_library(conn, args),
+            "list_collections" => list_collections(conn),
+            "get_paper_meta" => get_paper_meta(conn, args),
+            "read_paper_text" => read_paper_text(conn, args),
+            "read_notes" => read_notes(conn, args),
+            "read_translation" => read_translation(conn, args),
+            "get_reading_status" => reading_status(conn),
+            "get_session_context" => session_context(conn, context.ui),
+            "open_paper" => open_paper(conn, args),
+            other => Err(format!("未知的工具：{other}")),
+        });
+    }
     match tool {
-        "search_library" => search_library(conn, args),
-        "list_collections" => list_collections(conn),
-        "get_paper_meta" => get_paper_meta(conn, args),
-        "read_paper_text" => read_paper_text(conn, args),
-        "read_notes" => read_notes(conn, args),
-        "read_translation" => read_translation(conn, args),
-        "get_reading_status" => reading_status(conn),
-        "get_session_context" => session_context(conn, context.ui),
-        "open_paper" => open_paper(conn, args),
+        // ask_user 一点库都不碰：问题与备选都在参数里。
         "ask_user" => ask_user(context.perms, args),
-        "append_note" => append_note(conn, context.perms, args),
-        "import_papers" => import_papers(conn, context, args),
+        // append_note / import_papers：先拿锁校验，放锁等确认，确认后再拿锁干活。
+        "append_note" => append_note(context, args),
+        "import_papers" => import_papers(context, args),
         other => Err(format!("未知的工具：{other}")),
     }
 }
@@ -911,7 +939,8 @@ fn ask_user(perms: &PermissionHub, args: &Value) -> Result<String, String> {
 
 /// append_note（E3）：把对话结论写成一篇文献某一页的笔记（一期的 notes 表，
 /// 阅读器的备注列表直接能看到）。只追加，不改不删；要读者确认。
-fn append_note(conn: &Connection, perms: &PermissionHub, args: &Value) -> Result<String, String> {
+fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String> {
+    let perms = context.perms;
     let paper_id = paper_id_arg(args)?;
     let page = args.get("page").and_then(Value::as_i64).unwrap_or(1).max(1);
     let content = args
@@ -926,7 +955,8 @@ fn append_note(conn: &Connection, perms: &PermissionHub, args: &Value) -> Result
             crate::note::MAX_CONTENT_CHARS
         ));
     }
-    let label = require_paper(conn, paper_id)?;
+    // 先拿锁校验（文献在不在、叫什么），拿完就放：等确认不占锁。
+    let label = with_conn(context.db, |conn| require_paper(conn, paper_id))?;
     let preview = if content.chars().count() > 500 {
         format!("{}…", content.chars().take(500).collect::<String>())
     } else {
@@ -950,7 +980,9 @@ fn append_note(conn: &Connection, perms: &PermissionHub, args: &Value) -> Result
                 color: crate::note::PALETTE[2].to_string(),
                 content: content.to_string(),
             };
-            let note = crate::note::create(conn, paper_id, &input)?;
+            let note = with_conn(context.db, |conn| {
+                crate::note::create(conn, paper_id, &input)
+            })?;
             Ok(format!(
                 "已把笔记写进{label}第 {page} 页（笔记 id={}）。读者在阅读器的备注列表里能看到它。",
                 note.id
@@ -1012,11 +1044,7 @@ impl ImportItem {
 /// import_papers（E5）：研究扫描清单一键入库。要读者确认；对每个条目下载开放获取的
 /// PDF 后走一期导入（内容哈希查重、复制进 papers/、提取元数据），检索结果里带的
 /// 元数据覆盖到新记录上；只新增，不改既有记录。
-fn import_papers(
-    conn: &Connection,
-    context: &ToolContext<'_>,
-    args: &Value,
-) -> Result<String, String> {
+fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, String> {
     let items_value = args
         .get("items")
         .and_then(Value::as_array)
@@ -1063,8 +1091,11 @@ fn import_papers(
         }
     }
 
-    let root = crate::storage::prepare_library(conn, context.library_root)
-        .map_err(|e| format!("准备库目录失败：{e}"))?;
+    // 下载与导入都不占着确认期的锁：这里起为每一段活各自拿锁。
+    let root = with_conn(context.db, |conn| {
+        crate::storage::prepare_library(conn, context.library_root)
+            .map_err(|e| format!("准备库目录失败：{e}"))
+    })?;
     let deadline = Instant::now() + IMPORT_ITEMS_CAP as u32 * IMPORT_DOWNLOAD_TIMEOUT;
     let mut out = String::from("入库结果：\n");
     let mut added = 0;
@@ -1095,25 +1126,38 @@ fn import_papers(
                 continue;
             }
         };
-        let outcome = crate::paper::import::import_pdf(conn, &root, &downloaded, target_collection);
+        let outcome = with_conn(context.db, |conn| {
+            Ok(crate::paper::import::import_pdf(
+                conn,
+                &root,
+                &downloaded,
+                target_collection,
+            ))
+        });
         let _ = std::fs::remove_file(&downloaded);
         match outcome {
-            crate::paper::import::ImportOutcome::Added { paper_id } => {
+            Ok(crate::paper::import::ImportOutcome::Added { paper_id }) => {
                 added += 1;
-                apply_search_metadata(conn, paper_id, item);
+                let _ = with_conn(context.db, |conn| {
+                    apply_search_metadata(conn, paper_id, item);
+                    Ok(())
+                });
                 out.push_str(&format!(
                     "• {}：已入库（id={paper_id}）。导入后可以用 open_paper 打开它。\n",
                     item.describe()
                 ));
             }
-            crate::paper::import::ImportOutcome::Duplicate { existing_id } => {
+            Ok(crate::paper::import::ImportOutcome::Duplicate { existing_id }) => {
                 duplicates += 1;
                 out.push_str(&format!(
                     "• {}：库里已有同一份文件（id={existing_id}），跳过。\n",
                     item.describe()
                 ));
             }
-            crate::paper::import::ImportOutcome::Failed { message } => {
+            Ok(crate::paper::import::ImportOutcome::Failed { message }) => {
+                out.push_str(&format!("• {}：导入失败（{message}）。\n", item.describe()));
+            }
+            Err(message) => {
                 out.push_str(&format!("• {}：导入失败（{message}）。\n", item.describe()));
             }
         }
@@ -1246,9 +1290,16 @@ mod tests {
         .expect("seed");
     }
 
-    fn call(conn: &Connection, ui: &UiContext, tool: &str, args: Value) -> Result<String, String> {
+    fn call(
+        conn: &Connection,
+        dir: &Path,
+        ui: &UiContext,
+        tool: &str,
+        args: Value,
+    ) -> Result<String, String> {
         call_with(
             conn,
+            dir,
             ui,
             &PermissionHub::new(),
             Path::new("/nonexistent"),
@@ -1257,21 +1308,32 @@ mod tests {
         )
     }
 
-    /// 带上真库根与确认通道的调用（import / 确认类工具的用例用）。
+    /// 带上真库根与确认通道的调用（import / 确认类工具的用例用）。`conn` 是测试本体
+    /// 断言用的那条连接（工具用的是同一库文件的另一条，见下）。
     fn call_with(
         conn: &Connection,
+        dir: &Path,
         ui: &UiContext,
         perms: &PermissionHub,
         library_root: &Path,
         tool: &str,
         args: Value,
     ) -> Result<String, String> {
+        // 同一个库文件再开一条连接包成 Db 给工具用（生产走共享的那一个 Db）。
+        // 迁移再跑一遍是幂等的：为的是在**这条**连接上注册 fts_bigram 标量函数
+        // （notes / papers 的 FTS 触发器要用；共享连接的生产代码不需要这一步）。
+        // `conn` 本身这里不用——测试拿它做事后断言。
+        let _ = conn;
+        let tool_conn = Connection::open(dir.join("t.db")).expect("test db");
+        crate::db::migrations::run_migrations(&tool_conn).expect("migrations on tool connection");
+        let db = crate::db::Db::new(tool_conn);
         let context = ToolContext {
+            db: &db,
             ui,
             perms,
             library_root,
         };
-        dispatch(conn, &context, tool, &args)
+        dispatch(&context, tool, &args)
     }
 
     #[test]
@@ -1281,8 +1343,14 @@ mod tests {
         let ui = UiContext::new();
 
         // 标题：全文索引。
-        let text =
-            call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "文本检索" }),
+        )
+        .expect("call");
         assert!(text.contains("命中 1 篇"), "{text}");
         assert!(
             text.contains("《基于深度学习的文本检索》（id=1，标题（ref:1））"),
@@ -1290,17 +1358,29 @@ mod tests {
         );
 
         // 笔记：带页码（与引用标记）。
-        let text =
-            call(&conn, &ui, "search_library", json!({ "query": "自注意力" })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "自注意力" }),
+        )
+        .expect("call");
         assert!(text.contains("（id=1，第 2 页笔记（ref:1#p2））"), "{text}");
 
         // 什么都没有：明说。
-        let text =
-            call(&conn, &ui, "search_library", json!({ "query": "量子纠缠" })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "量子纠缠" }),
+        )
+        .expect("call");
         assert!(text.contains("没有命中"), "{text}");
 
         // 参数缺失：报错。
-        assert!(call(&conn, &ui, "search_library", json!({})).is_err());
+        assert!(call(&conn, _dir.path(), &ui, "search_library", json!({})).is_err());
     }
 
     #[test]
@@ -1312,6 +1392,7 @@ mod tests {
         // 索引没命中的英文片段：正文页扫出来，带页码和上下文片段。
         let text = call(
             &conn,
+            _dir.path(),
             &ui,
             "search_library",
             json!({ "query": "transduction" }),
@@ -1330,6 +1411,7 @@ mod tests {
         // 一篇多处命中：页码都带上。
         let text = call(
             &conn,
+            _dir.path(),
             &ui,
             "search_library",
             json!({ "query": "self-attention" }),
@@ -1344,8 +1426,14 @@ mod tests {
             [],
         )
         .expect("page");
-        let text =
-            call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "文本检索" }),
+        )
+        .expect("call");
         assert!(text.contains("命中 2 篇"), "{text}");
         assert!(
             text.contains("《基于深度学习的文本检索》（id=1，标题（ref:1））"),
@@ -1364,8 +1452,14 @@ mod tests {
             [],
         )
         .expect("page");
-        let text =
-            call(&conn, &ui, "search_library", json!({ "query": "文本检索" })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "search_library",
+            json!({ "query": "文本检索" }),
+        )
+        .expect("call");
         assert!(
             text.contains("（id=1，标题（ref:1）；正文第 4 页（ref:1#p4））"),
             "{text}"
@@ -1386,6 +1480,7 @@ mod tests {
         }
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "search_library",
             json!({ "query": "zzq-marker" }),
@@ -1401,6 +1496,7 @@ mod tests {
         // 单个汉字切不出 bigram，索引查不到：元数据用 LIKE 兜底也要能查到。
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "search_library",
             json!({ "query": "检" }),
@@ -1417,7 +1513,14 @@ mod tests {
     fn collections_tree_with_counts() {
         let (conn, _dir) = migrated();
         seed(&conn);
-        let text = call(&conn, &UiContext::new(), "list_collections", json!({})).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &UiContext::new(),
+            "list_collections",
+            json!({}),
+        )
+        .expect("call");
         assert!(text.contains("未分组（1 篇）"), "{text}");
         assert!(text.contains("综述（1 篇）"), "{text}");
         assert!(text.contains("经典（0 篇）"), "{text}");
@@ -1437,6 +1540,7 @@ mod tests {
         seed(&conn);
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "get_paper_meta",
             json!({ "paper_ids": [2, 99] }),
@@ -1448,6 +1552,7 @@ mod tests {
         assert!(
             call(
                 &conn,
+                _dir.path(),
                 &UiContext::new(),
                 "get_paper_meta",
                 json!({ "paper_ids": [] })
@@ -1463,6 +1568,7 @@ mod tests {
         // 只缓存了 5–7 页；要 5–15 页：一次只给 10 页（到第 14 页），缺的页列出来，并提示从第 15 页续读。
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_paper_text",
             json!({ "paper_id": 2, "from_page": 5, "to_page": 15 }),
@@ -1484,6 +1590,7 @@ mod tests {
         // 再要 40 页：同样只给 10 页。
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_paper_text",
             json!({ "paper_id": 2, "from_page": 1, "to_page": 40 }),
@@ -1495,6 +1602,7 @@ mod tests {
         assert!(
             call(
                 &conn,
+                _dir.path(),
                 &UiContext::new(),
                 "read_paper_text",
                 json!({ "paper_id": 9 })
@@ -1504,6 +1612,7 @@ mod tests {
         // 全没缓存的文献。
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_paper_text",
             json!({ "paper_id": 1, "from_page": 1, "to_page": 3 }),
@@ -1518,6 +1627,7 @@ mod tests {
         seed(&conn);
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_notes",
             json!({ "paper_id": 1 }),
@@ -1527,6 +1637,7 @@ mod tests {
         assert!(text.contains("自注意力"), "{text}");
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_notes",
             json!({ "paper_id": 1, "page": 9 }),
@@ -1539,6 +1650,7 @@ mod tests {
         );
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_notes",
             json!({ "paper_id": 2 }),
@@ -1552,6 +1664,7 @@ mod tests {
         assert!(
             call(
                 &conn,
+                _dir.path(),
                 &UiContext::new(),
                 "read_notes",
                 json!({ "paper_id": 9 })
@@ -1569,6 +1682,7 @@ mod tests {
             .expect("clear total pages");
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_paper_text",
             json!({ "paper_id": 2, "from_page": 5, "to_page": 7 }),
@@ -1584,6 +1698,7 @@ mod tests {
         seed(&conn);
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_translation",
             json!({ "paper_id": 1 }),
@@ -1598,6 +1713,7 @@ mod tests {
         assert!(text.contains("段 1：（pending，还没有译文）"), "{text}");
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_translation",
             json!({ "paper_id": 2 }),
@@ -1611,6 +1727,7 @@ mod tests {
         assert!(
             call(
                 &conn,
+                _dir.path(),
                 &UiContext::new(),
                 "read_translation",
                 json!({ "paper_id": 9 })
@@ -1623,7 +1740,14 @@ mod tests {
     fn reading_status_classifies_papers() {
         let (conn, _dir) = migrated();
         seed(&conn);
-        let text = call(&conn, &UiContext::new(), "get_reading_status", json!({})).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &UiContext::new(),
+            "get_reading_status",
+            json!({}),
+        )
+        .expect("call");
         assert!(text.contains("在读（1）"), "{text}");
         assert!(text.contains("基于深度学习的文本检索"), "{text}");
         assert!(text.contains("未读（1"), "{text}");
@@ -1636,16 +1760,16 @@ mod tests {
         let (conn, _dir) = migrated();
         seed(&conn);
         let ui = UiContext::new();
-        let text = call(&conn, &ui, "get_session_context", json!({})).expect("call");
+        let text = call(&conn, _dir.path(), &ui, "get_session_context", json!({})).expect("call");
         assert!(text.contains("没有打开任何文献"), "{text}");
         ui.update(Some(2), 6, "  self-attention  ");
-        let text = call(&conn, &ui, "get_session_context", json!({})).expect("call");
+        let text = call(&conn, _dir.path(), &ui, "get_session_context", json!({})).expect("call");
         assert!(text.contains("《Attention Is All You Need》"), "{text}");
         assert!(text.contains("第 6 页"), "{text}");
         assert!(text.contains("> self-attention"), "{text}");
         // 划选清掉后不再出现。
         ui.update(Some(2), 6, "");
-        let text = call(&conn, &ui, "get_session_context", json!({})).expect("call");
+        let text = call(&conn, _dir.path(), &ui, "get_session_context", json!({})).expect("call");
         assert!(text.contains("当前没有划选的文字"), "{text}");
     }
 
@@ -1661,6 +1785,7 @@ mod tests {
         .expect("page");
         let text = call(
             &conn,
+            _dir.path(),
             &UiContext::new(),
             "read_paper_text",
             json!({ "paper_id": 1, "from_page": 1, "to_page": 1 }),
@@ -1703,6 +1828,7 @@ mod tests {
 
         let text = call(
             &conn,
+            _dir.path(),
             &ui,
             "open_paper",
             json!({ "paper_id": 2, "page": 5 }),
@@ -1714,10 +1840,26 @@ mod tests {
         );
 
         // 不给页码默认第 1 页；库里的 id 不存在要如实报错。
-        let text = call(&conn, &ui, "open_paper", json!({ "paper_id": 2 })).expect("call");
+        let text = call(
+            &conn,
+            _dir.path(),
+            &ui,
+            "open_paper",
+            json!({ "paper_id": 2 }),
+        )
+        .expect("call");
         assert!(text.contains("第 1 页"), "{text}");
-        assert!(call(&conn, &ui, "open_paper", json!({ "paper_id": 99 })).is_err());
-        assert!(call(&conn, &ui, "open_paper", json!({})).is_err());
+        assert!(
+            call(
+                &conn,
+                _dir.path(),
+                &ui,
+                "open_paper",
+                json!({ "paper_id": 99 })
+            )
+            .is_err()
+        );
+        assert!(call(&conn, _dir.path(), &ui, "open_paper", json!({})).is_err());
     }
 
     #[test]
@@ -1735,6 +1877,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            _dir.path(),
             &ui,
             &perms,
             Path::new("/nonexistent"),
@@ -1759,6 +1902,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            _dir.path(),
             &ui,
             &perms,
             Path::new("/nonexistent"),
@@ -1787,6 +1931,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            _dir.path(),
             &ui,
             &perms,
             Path::new("/nonexistent"),
@@ -1813,6 +1958,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            _dir.path(),
             &ui,
             &perms,
             Path::new("/nonexistent"),
@@ -1832,6 +1978,7 @@ mod tests {
         let long = "字".repeat(crate::note::MAX_CONTENT_CHARS + 1);
         let error = call_with(
             &conn,
+            _dir.path(),
             &ui,
             &perms,
             Path::new("/nonexistent"),
@@ -1886,6 +2033,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            dir.path(),
             &ui,
             &perms,
             &root,
@@ -1930,6 +2078,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            dir.path(),
             &ui,
             &perms,
             &root,
@@ -1963,6 +2112,7 @@ mod tests {
         );
         let text = call_with(
             &conn,
+            dir.path(),
             &ui,
             &perms,
             &root,
@@ -1984,6 +2134,7 @@ mod tests {
             .collect();
         let error = call_with(
             &conn,
+            dir.path(),
             &ui,
             &perms,
             &root,
