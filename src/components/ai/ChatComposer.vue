@@ -2,8 +2,9 @@
 /**
  * 对话输入框（三期 R5-A/A1 起两个地方共用）：右栏 AI 面板（variant="panel"）与主区的
  * 聊天视图（variant="view"）。内容与发送都在 `src/ai/store.ts`（chat.draft / chat.images / send），
- * 这里只管输入框本身：按键行为（enterToSend，设置项）、跟着内容长高、划选预填后的
- * 焦点、发送 / 停止按钮、图片的进与出。错误与「另一个会话还在回答」的提示归各自的视图。
+ * 这里只管输入框本身：按键行为（设置里的发送键，见 `src/sendKey.ts`，R5/C4 的设置项）、
+ * 跟着内容长高、划选预填后的焦点、发送 / 停止按钮、图片的进与出。错误与「另一个会话
+ * 还在回答」的提示归各自的视图。
  *
  * 图片（三期 R5-A/A3）三条进路：粘贴（剪贴板里有图就收图，纯文字的粘贴照旧交给输入框）、
  * 拖进来、「+」选。拖入分两种：应用里（Tauri）系统拖放只给文件路径，经后端读成 base64；
@@ -18,7 +19,7 @@ import {
   isImageFile,
   MAX_IMAGES,
 } from "../../ai/imageInput";
-import { isSendKey, keyHint } from "../../ai/composerSettings";
+import { sendKey } from "../../sendKey";
 import AppIcon from "../common/AppIcon.vue";
 
 const props = withDefaults(
@@ -58,7 +59,15 @@ function submit() {
   void send();
 }
 
-/** 回车 / Shift+回车谁是发送，读设置（composerSettings）；组字中的回车是「上屏」。 */
+/** 这一下按键是不是「发送」。输入法组字中的回车是「上屏」，永远不算；别的键也不算。 */
+function isSendKey(event: KeyboardEvent): boolean {
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) {
+    return false;
+  }
+  return sendKey.mode === "enter" ? !event.shiftKey : event.shiftKey;
+}
+
+/** 回车 / Shift+回车谁是发送，读设置（sendKey.mode，设置页改了立刻生效）；组字中的回车是「上屏」。 */
 function onKeydown(event: KeyboardEvent) {
   if (isSendKey(event)) {
     event.preventDefault();
@@ -206,7 +215,12 @@ onBeforeUnmount(() => {
   unlistenDrop = null;
 });
 
-const placeholderText = computed(() => `${props.placeholder}（${keyHint()}）`);
+/** 占位提示里的按键说明：和设置页「发送键」那两档的说法一致（去掉括号，免得套两层）。 */
+const keyHint = computed(() =>
+  sendKey.mode === "enter" ? "回车发送，Shift+回车换行" : "Shift+回车发送，回车换行",
+);
+
+const placeholderText = computed(() => `${props.placeholder}（${keyHint.value}）`);
 </script>
 
 <template>

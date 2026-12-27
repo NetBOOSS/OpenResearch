@@ -116,10 +116,10 @@ describe("ChatView：整页聊天视图（R5-A/A1，owner 意见 1b/8/10a）", (
     const messages = wrapper.findAll('[data-testid^="chat-message-"]');
     expect(messages).toHaveLength(2);
     expect(wrapper.text()).toContain("第一问");
-    // 输入框在（宽版），发送键行为与右栏共用同一份设置。
+    // 输入框在（宽版），发送键行为与右栏共用同一份设置（sendKey.mode）。
     expect(wrapper.find('[data-testid="chat-input"]').classes()).toContain("wide");
     expect(wrapper.find('[data-testid="chat-input"]').attributes("placeholder")).toContain(
-      "Enter 发送",
+      "回车发送，Shift+回车换行",
     );
   });
 

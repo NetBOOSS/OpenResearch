@@ -13,7 +13,6 @@ import SettingsPage from "./components/settings/SettingsPage.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import PermissionDialog from "./components/ai/PermissionDialog.vue";
 import { panelOpen } from "./ai/store";
-import { refreshEnterToSend } from "./ai/composerSettings";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
@@ -34,8 +33,6 @@ onMounted(() => {
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
   // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
   void ensurePaperTitles();
-  // 输入框的按键行为（R5-A/A1）：enterToSend 读一次，之后设置页改了再读。
-  void refreshEnterToSend();
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
   syncToolboxToWidth();
   window.addEventListener("resize", syncToolboxToWidth);
@@ -142,12 +139,8 @@ function closePaper() {
 /** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
 const activeView = ref<"home" | "library" | "settings" | "chat">("home");
 
-/** 设置页里改了配置就加一：工具箱的模型状态据此重读；输入框的按键行为也重读一遍。 */
+/** 设置页里改了配置就加一：工具箱的模型状态据此重读（发送键偏好在 sendKey.ts 里是响应式的，不用经这里）。 */
 const settingsVersion = ref(0);
-
-watch(settingsVersion, () => {
-  void refreshEnterToSend();
-});
 
 /** 打开设置之前中间区在哪个视图：✕ 按它回去（library = 阅读器露着那一页）。 */
 let settingsReturnView: "home" | "library" | "chat" = "home";

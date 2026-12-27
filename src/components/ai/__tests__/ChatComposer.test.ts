@@ -5,17 +5,11 @@ import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/t
 const b64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 
 const mocks = vi.hoisted(() => ({
-  getSetting: vi.fn(),
   prepareImage: vi.fn(),
   readImageFile: vi.fn(),
   /** 组件挂载时向 Tauri 登记的拖放回调（下面 @tauri-apps/api/webview 的替身存它）。 */
   dropHandler: null as ((event: unknown) => void) | null,
 }));
-
-vi.mock("../../../api/settings", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../../api/settings")>();
-  return { ...actual, ...mocks };
-});
 
 // 缩图要用真的 canvas（jsdom 没有 2D 上下文）：这里换成「认格式、记下文件」的替身；
 // 缩图本身的做法在 src/ai/__tests__/imageInput.test.ts 里用假的画布测。
@@ -44,18 +38,19 @@ vi.mock("@tauri-apps/api/webview", () => ({
 
 enableAutoUnmount(afterEach);
 
-/** store 是模块级单例：每个用例前取一份干净的实例（enterToSend 也在里面一起复位）。 */
+/** store 与发送键偏好（R5/C4 的 sendKey）都是模块级单例：每个用例前取一份干净的实例、一起复位。 */
 async function fresh() {
   vi.resetModules();
   const store = await import("../../../ai/store");
-  const settings = await import("../../../ai/composerSettings");
+  const { sendKey } = await import("../../../sendKey");
   const { default: ChatComposer } = await import("../ChatComposer.vue");
-  return { store, settings, ChatComposer };
+  sendKey.mode = "enter";
+  return { store, sendKey, ChatComposer };
 }
 
-async function mounted(enterToSend: boolean) {
+async function mounted(mode: "enter" | "shift-enter" = "enter") {
   const freshes = await fresh();
-  freshes.settings.enterToSend.value = enterToSend;
+  freshes.sendKey.mode = mode;
   // 发送只验证「按键有没有把它叫起来」，真实轮次（建会话、发模型）不在这些用例里。
   const send = vi.spyOn(freshes.store, "send").mockResolvedValue();
   const wrapper = mount(freshes.ChatComposer, { attachTo: document.body });
@@ -77,62 +72,44 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("composerSettings：enterToSend（R5-A/A1，Lane-C 的设置项）", () => {
-  it('设置里存 "false" 才是回车换行；没存 / 存别的都按缺省 true', async () => {
-    const { refreshEnterToSend, enterToSend } = await (await fresh()).settings;
-    mocks.getSetting.mockResolvedValue(null);
-    await refreshEnterToSend();
-    expect(mocks.getSetting).toHaveBeenCalledWith("enterToSend");
-    expect(enterToSend.value).toBe(true);
-
-    mocks.getSetting.mockResolvedValue("false");
-    await refreshEnterToSend();
-    expect(enterToSend.value).toBe(false);
-
-    mocks.getSetting.mockResolvedValue("true");
-    await refreshEnterToSend();
-    expect(enterToSend.value).toBe(true);
-
-    // 不在应用里跑（invoke 失败）：保持缺省，不炸。
-    mocks.getSetting.mockRejectedValue(new Error("no ipc"));
-    await refreshEnterToSend();
-    expect(enterToSend.value).toBe(true);
+describe("发送键（R5/C4 的设置项 sendKey.mode；读库与设置页在 sendKey.ts / AppearanceSettings 里测）", () => {
+  it("输入法组字中的回车是「上屏」：两档都不当发送；别的键也不算", async () => {
+    for (const mode of ["enter", "shift-enter"] as const) {
+      const { wrapper, store, send } = await mounted(mode);
+      store.chat.draft = "问题";
+      const input = wrapper.find('[data-testid="chat-input"]');
+      await input.trigger("keydown", { key: "Enter", isComposing: true, shiftKey: true });
+      await input.trigger("keydown", { key: "Enter", keyCode: 229 });
+      await input.trigger("keydown", { key: "a" });
+      await flushPromises();
+      expect(send).not.toHaveBeenCalled();
+      expect(wrapper.emitted("submitted")).toBeUndefined();
+    }
   });
 
-  it("isSendKey：true 档 Enter 发送、Shift+Enter 换行；false 档反过来；组字中的回车不算", async () => {
-    const { enterToSend, isSendKey } = (await fresh()).settings;
-    const key = (init: Record<string, unknown>) =>
-      isSendKey({
-        key: "Enter",
-        shiftKey: false,
-        isComposing: false,
-        keyCode: 13,
-        ...init,
-      } as KeyboardEvent);
+  it("设置页改了档，开着的输入框立刻跟着换（不用重开应用）", async () => {
+    const { wrapper, store, send, sendKey } = await mounted("enter");
+    const input = wrapper.find('[data-testid="chat-input"]');
+    expect(input.attributes("placeholder")).toContain("回车发送，Shift+回车换行");
 
-    enterToSend.value = true;
-    expect(key({})).toBe(true);
-    expect(key({ shiftKey: true })).toBe(false);
-    enterToSend.value = false;
-    expect(key({})).toBe(false);
-    expect(key({ shiftKey: true })).toBe(true);
-
-    // 输入法组字中的回车是「上屏」，两档都不当发送。
-    enterToSend.value = true;
-    expect(key({ isComposing: true })).toBe(false);
-    enterToSend.value = false;
-    expect(key({ isComposing: true, shiftKey: true })).toBe(false);
-    // 别的键永远不算。
-    expect(isSendKey({ key: "a" } as KeyboardEvent)).toBe(false);
+    sendKey.mode = "shift-enter";
+    await flushPromises();
+    expect(input.attributes("placeholder")).toContain("Shift+回车发送，回车换行");
+    store.chat.draft = "问题";
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(send).not.toHaveBeenCalled();
+    await input.trigger("keydown", { key: "Enter", shiftKey: true });
+    await flushPromises();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("ChatComposer：按键行为跟着设置走（两个输入框共用）", () => {
-  it("缺省（true）：Enter 发送、Shift+Enter 留在输入框；占位提示写明按键", async () => {
-    mocks.getSetting.mockResolvedValue(null);
-    const { wrapper, store, send } = await mounted(true);
+  it("缺省（回车发送）：Enter 发送、Shift+Enter 留在输入框；占位提示写明按键", async () => {
+    const { wrapper, store, send } = await mounted("enter");
     const input = wrapper.find('[data-testid="chat-input"]');
-    expect(input.attributes("placeholder")).toContain("Enter 发送，Shift+Enter 换行");
+    expect(input.attributes("placeholder")).toContain("回车发送，Shift+回车换行");
 
     store.chat.draft = "问题";
     await input.trigger("keydown", { key: "Enter" });
@@ -148,10 +125,10 @@ describe("ChatComposer：按键行为跟着设置走（两个输入框共用）"
     expect(wrapper.emitted("submitted")).toHaveLength(1);
   });
 
-  it("设置成 false：回车换行、Shift+回车发送；提示跟着换", async () => {
-    const { wrapper, store, send } = await mounted(false);
+  it("设置成 Shift+回车发送：回车换行、Shift+回车发送；提示跟着换", async () => {
+    const { wrapper, store, send } = await mounted("shift-enter");
     const input = wrapper.find('[data-testid="chat-input"]');
-    expect(input.attributes("placeholder")).toContain("Enter 换行，Shift+Enter 发送");
+    expect(input.attributes("placeholder")).toContain("Shift+回车发送，回车换行");
 
     store.chat.draft = "问题";
     await input.trigger("keydown", { key: "Enter" });
@@ -167,7 +144,7 @@ describe("ChatComposer：按键行为跟着设置走（两个输入框共用）"
   });
 
   it("空着的时候 Enter 不发（发送钮也是禁用的）；有字才亮", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const input = wrapper.find('[data-testid="chat-input"]');
     expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeDefined();
 
@@ -181,7 +158,7 @@ describe("ChatComposer：按键行为跟着设置走（两个输入框共用）"
   });
 
   it("variant=view 是宽版输入框（聊天视图的样子），variant=panel 保持紧凑", async () => {
-    const { wrapper } = await mounted(true);
+    const { wrapper } = await mounted();
     expect(wrapper.find('[data-testid="chat-input"]').classes()).not.toContain("wide");
     const view = mount((await fresh()).ChatComposer, {
       props: { variant: "view" },
@@ -215,7 +192,7 @@ const chipsOf = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="chat-ima
 
 describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   it("粘贴：剪贴板里有图就收成 chip（缩略图是 data URL）；纯文字的粘贴不拦，交给输入框", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const input = wrapper.find('[data-testid="chat-input"]');
     expect(wrapper.find('[data-testid="chat-images"]').exists()).toBe(false);
 
@@ -245,7 +222,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   });
 
   it("HTML5 拖放（不在应用里跑的时候）：图片收下，非图片说明一句；拖着经过时描边，松手收起", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const form = wrapper.find('[data-testid="chat-form"]');
     await form.trigger("dragover");
     expect(form.classes()).toContain("drag-over");
@@ -268,7 +245,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   });
 
   it("「+」选图：点按钮就是点文件框；认不出图片格式的说明一句；选完清空，同一张能连选", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const picker = wrapper.find('[data-testid="chat-image-input"]');
     expect(picker.attributes("accept")).toBe("image/png,image/jpeg,image/webp,image/gif");
     const click = vi
@@ -293,7 +270,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   });
 
   it("chip 上的 × 移除那一张（按下标，不是每次都移第一张）", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     await wrapper.find('[data-testid="chat-form"]').trigger("drop", {
       dataTransfer: {
         files: [imageFile("a.png"), imageFile("b.png"), imageFile("c.png")],
@@ -309,7 +286,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   });
 
   it("一次最多 4 张：满了再加不进去，说明一声；已有的不受影响", async () => {
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const files = ["a", "b", "c", "d", "e"].map((name) => imageFile(`${name}.png`));
     await wrapper.find('[data-testid="chat-form"]').trigger("drop", { dataTransfer: { files } });
     await flushPromises();
@@ -318,7 +295,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
   });
 
   it("只带图没写字也能发：占位提示换成「配一句话」，发送钮亮着，回车就叫发送", async () => {
-    const { wrapper, store, send } = await mounted(true);
+    const { wrapper, store, send } = await mounted();
     expect(wrapper.find('[data-testid="chat-send"]').attributes("disabled")).toBeDefined();
     await wrapper.find('[data-testid="chat-form"]').trigger("drop", {
       dataTransfer: { files: [imageFile("a.png")] },
@@ -342,7 +319,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
       mimeType: "image/png",
       data: b64(`read:${path}`),
     }));
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     const drop = mocks.dropHandler;
     expect(drop).not.toBeNull();
     // jsdom 没有排版：输入框的矩形是 (0,0)-(0,0)。(0,0) 算落在上面，(500,500) 不算。
@@ -385,7 +362,7 @@ describe("ChatComposer：图片的进与出（三期 R5-A/A3）", () => {
       }
       return { mimeType: "image/png", data: b64(`read:${path}`) };
     });
-    const { wrapper, store } = await mounted(true);
+    const { wrapper, store } = await mounted();
     mocks.dropHandler?.({
       payload: {
         type: "drop",
