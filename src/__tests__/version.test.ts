@@ -39,7 +39,7 @@ describe("更新通道的接线", () => {
     const endpoints = tauriConf.plugins?.updater?.endpoints;
     expect(Array.isArray(endpoints)).toBe(true);
     expect(endpoints).toEqual([
-      "https://github.com/NetBOOSS/paper_reader/releases/latest/download/latest.json",
+      "https://github.com/NetBOOSS/OpenResearch/releases/latest/download/latest.json",
     ]);
   });
 

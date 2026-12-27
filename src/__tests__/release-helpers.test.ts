@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * 真实密钥对的端到端验证见 P3R2 验收报告（真包 + 真公钥，并与插件同款的 Rust 库对过结论）。
  */
 const SCRIPT = resolve(process.cwd(), "scripts/release-helpers.mjs");
-const TAR_NAME = "paper_reader.app.tar.gz";
+const TAR_NAME = "OpenResearch.app.tar.gz";
 const KEY_ID = Buffer.alloc(8, 0x5a);
 const OTHER_KEY_ID = Buffer.alloc(8, 0x11);
 const FILE_FIELDS = { timestamp: "1", file: TAR_NAME, version: "0.2.0" };
@@ -115,7 +115,7 @@ describe("release-helpers manifest：生成更新清单", () => {
     expect(latest.pub_date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u);
     expect(Object.keys(latest.platforms)).toEqual(["darwin-aarch64"]);
     expect(latest.platforms["darwin-aarch64"].url).toBe(
-      "https://github.com/NetBOOSS/paper_reader/releases/download/v0.2.0/paper_reader.app.tar.gz",
+      "https://github.com/NetBOOSS/OpenResearch/releases/download/v0.2.0/OpenResearch.app.tar.gz",
     );
     // 清单里的签名就是签名文件的内容（去掉首尾空白），应用原样拿去验包。
     expect(latest.platforms["darwin-aarch64"].signature).toBe(
@@ -159,7 +159,7 @@ describe("release-helpers manifest：验签", () => {
   it("老式签名（直接对内容签，算法标记 Ed）也认", () => {
     const keys = setUp();
     const inner = sign(null, data, keys.privateKey);
-    const trustedComment = "timestamp:1\tfile:paper_reader.app.tar.gz\tversion:0.2.0";
+    const trustedComment = "timestamp:1\tfile:OpenResearch.app.tar.gz\tversion:0.2.0";
     const global = sign(null, Buffer.concat([inner, Buffer.from(trustedComment)]), keys.privateKey);
     writeFileSync(files.sig, signatureFile(inner, "Ed", trustedComment, global));
     expect(manifest().code).toBe(0);
@@ -255,7 +255,7 @@ describe("release-helpers manifest：清单与签名里记的信息", () => {
       files.sig,
       makeSignature(keys.privateKey, data, { ...FILE_FIELDS, file: "other.app.tar.gz" }),
     );
-    expect(manifest().err).toContain("不是「paper_reader.app.tar.gz」");
+    expect(manifest().err).toContain("不是「OpenResearch.app.tar.gz」");
   });
 
   it("下载地址、应用里配的检查端点、发版脚本用的是同一个仓库", () => {
@@ -265,7 +265,7 @@ describe("release-helpers manifest：清单与签名里记的信息", () => {
       readFileSync(join(repo, "src-tauri/tauri.conf.json"), "utf8"),
     ).plugins.updater.endpoints[0];
     const slug = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\//u.exec(endpoint)?.[1];
-    expect(slug).toBe("NetBOOSS/paper_reader");
+    expect(slug).toBe("NetBOOSS/OpenResearch");
     expect(readFileSync(join(repo, "scripts/release.sh"), "utf8")).toContain(
       `readonly REPO=${slug}`,
     );
