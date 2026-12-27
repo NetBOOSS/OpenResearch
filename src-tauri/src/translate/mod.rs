@@ -1,11 +1,17 @@
 //! 整篇翻译引擎（T6.4）：分段切分、逐段翻译入缓存、失败段可单独重译。
 //!
-//! 缓存按 `(paper_id, segment_index)` 存一行，段原文的哈希没变就直接复用译文——
-//! 重开不重译、改一段只重译那一段。同时在飞的请求数受并发度约束（默认 2，可在设置里调），
+//! 缓存按内容指纹对齐（P3R4-C/C1）：一行 = `(paper_id, segment_index)`，段号只是
+//! 显示与寻址（对照视图的行号、进度事件的落点），不再是缓存身份——段落顺序变化、
+//! 增删段之后，原文没变的段落照样命中旧译文，只有内容真的变了的段才重译。
+//! 指纹是段落规范化文本（空白串压成一个空格、去首尾）的 SHA-256：
+//! 拼行/分段侧的微小空白差异（词间补不补空格）不再误伤缓存。旧库里按段号存的行
+//! `source_hash` 是未规范化的原文哈希，配对时指纹一律由 `source_text` 现算
+//! （查询侧回填，幂等、无需迁移）；行落库时 `source_hash` 顺手写成新指纹。
+//! 同时在飞的请求数受并发度约束（默认 2，可在设置里调），
 //! 每完成一段就回调一次 [`translate_all`] 的 `on_done`，调用方据此写库、报进度。
 //! 译文可疑（顺着往下写、整段没翻译）的段会开着思考重来一次，见 [`looks_untranslated_or_runaway`]。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -43,6 +49,18 @@ fn sha256_hex(text: &str) -> String {
     hex
 }
 
+/// 段落规范化文本：所有空白串（空格、换行、制表符）压成一个空格，去首尾空白。
+/// 指纹的稳定性靠它——行拼接侧「词间补不补空格」这类微小差异不再改变段落身份；
+/// 真正改了内容的段落（增删字符、上下标挪位）规范化之后照旧对不上，照旧重译。
+pub fn normalize_source(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// 段落的内容指纹：规范化文本的 SHA-256（缓存身份，与段号无关）。
+pub fn source_fingerprint(text: &str) -> String {
+    sha256_hex(&normalize_source(text))
+}
+
 /// 读出某文献的全部段落缓存（按段序升序；还没有任何缓存时为空）。
 pub fn list_segments(conn: &Connection, paper_id: i64) -> Result<Vec<TranslationSegment>, String> {
     let mut stmt = conn
@@ -58,12 +76,34 @@ pub fn list_segments(conn: &Connection, paper_id: i64) -> Result<Vec<Translation
         .map_err(|e| e.to_string())
 }
 
-/// 把切分结果与缓存对齐：
-/// - 库里没有的段 → 插入 pending；
-/// - 段序存在且原文哈希相同、状态 done → 保留译文（不重译）；
-/// - 哈希变了（或译文是空的失败段）→ 重置为 pending；
-/// - 库里多出来的段（全文变短了）→ 删除。
+/// 一行旧缓存（按内容配对时在内存里搬动；source_text 只用来现算指纹）。
+struct CachedRow {
+    translated_text: String,
+    status: String,
+    model: String,
+    created_at: String,
+    updated_at: String,
+}
+
+/// 队列里取一条可复用的行：只有带着译文的完成段才算数，其余（pending/running/failed、
+/// 空译文）用不上就丢弃——它们本来也要重译。
+fn take_reusable(queue: &mut VecDeque<CachedRow>) -> Option<CachedRow> {
+    while let Some(row) = queue.pop_front() {
+        if row.status == "done" && !row.translated_text.is_empty() {
+            return Some(row);
+        }
+    }
+    None
+}
+
+/// 把切分结果与缓存按内容指纹对齐（P3R4-C/C1）：
+/// - 段落原文（规范化后）在旧缓存里出现过、带着译文 → 保留译文，搬到新段号（不重译）；
+/// - 对不上的段（内容变了、新增的段、上次失败/没译的段）→ 插入 pending；
+/// - 旧缓存里新全文里不再出现的内容 → 删除。
 ///
+/// 段落顺序变化、增删段只影响段号（显示用），不影响命中；改一段只重译那一段。
+/// 指纹由 `source_text` 现算，不信任库里存的 `source_hash`（旧库是未规范化原文的哈希），
+/// 所以旧库按段号存的缓存不用迁移就能对上；重写落库时把新指纹写回去，跑过一遍即回填。
 /// 返回需要翻译的段序。
 pub fn sync_segments(
     conn: &Connection,
@@ -73,44 +113,81 @@ pub fn sync_segments(
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| format!("开启事务失败：{e}"))?;
-    tx.execute(
-        "DELETE FROM translations WHERE paper_id = ?1 AND segment_index >= ?2",
-        [paper_id, segments.len() as i64],
-    )
-    .map_err(|e| format!("同步段落失败：{e}"))?;
 
-    let mut pending = Vec::new();
-    for segment in segments {
-        let hash = sha256_hex(&segment.text);
-        let existing: Option<(String, String)> = tx
-            .query_row(
-                "SELECT source_hash, status FROM translations
-                 WHERE paper_id = ?1 AND segment_index = ?2",
-                rusqlite::params![paper_id, segment.index as i64],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+    // 旧缓存按指纹排队：同文段落（重复的短段）各占一队，逐个配对，译文只用一次。
+    let mut by_fingerprint: HashMap<String, VecDeque<CachedRow>> = HashMap::new();
+    {
+        let mut stmt = tx
+            .prepare(
+                "SELECT source_text, translated_text, status, model, created_at, updated_at
+                 FROM translations WHERE paper_id = ?1",
             )
-            .map(Some)
-            .unwrap_or(None);
-        match existing {
-            Some((stored_hash, status)) if stored_hash == hash && status == "done" => {}
-            Some(_) => {
+            .map_err(|e| format!("读取段落缓存失败：{e}"))?;
+        let rows = stmt
+            .query_map([paper_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    CachedRow {
+                        translated_text: row.get(1)?,
+                        status: row.get(2)?,
+                        model: row.get(3)?,
+                        created_at: row.get(4)?,
+                        updated_at: row.get(5)?,
+                    },
+                ))
+            })
+            .map_err(|e| format!("读取段落缓存失败：{e}"))?;
+        for row in rows {
+            let (source_text, cached) = row.map_err(|e| format!("读取段落缓存失败：{e}"))?;
+            by_fingerprint
+                .entry(source_fingerprint(&source_text))
+                .or_default()
+                .push_back(cached);
+        }
+    }
+
+    // 新段落列表的每一行：指纹、原文，和配上的旧译文（没有就待译）。
+    let mut pending = Vec::new();
+    let mut rows = Vec::with_capacity(segments.len());
+    for segment in segments {
+        let hash = source_fingerprint(&segment.text);
+        let cached = by_fingerprint.get_mut(&hash).and_then(take_reusable);
+        if cached.is_none() {
+            pending.push(segment.index);
+        }
+        rows.push((segment.index, hash, &segment.text, cached));
+    }
+
+    // 整表重写：行跟着新的段落列表走（段号是显示与寻址，不是缓存身份）。
+    tx.execute("DELETE FROM translations WHERE paper_id = ?1", [paper_id])
+        .map_err(|e| format!("同步段落失败：{e}"))?;
+    for (index, hash, text, cached) in rows.iter() {
+        match cached {
+            Some(old) => {
                 tx.execute(
-                    "UPDATE translations
-                     SET source_hash = ?3, source_text = ?4, translated_text = '', status = 'pending', model = '', updated_at = datetime('now')
-                     WHERE paper_id = ?1 AND segment_index = ?2",
-                    rusqlite::params![paper_id, segment.index as i64, hash, segment.text],
+                    "INSERT INTO translations(paper_id, segment_index, source_hash, source_text,
+                                              translated_text, status, model, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 'done', ?6, ?7, ?8)",
+                    rusqlite::params![
+                        paper_id,
+                        *index as i64,
+                        hash,
+                        text,
+                        old.translated_text,
+                        old.model,
+                        old.created_at,
+                        old.updated_at
+                    ],
                 )
                 .map_err(|e| format!("同步段落失败：{e}"))?;
-                pending.push(segment.index);
             }
             None => {
                 tx.execute(
                     "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, status)
                      VALUES (?1, ?2, ?3, ?4, 'pending')",
-                    rusqlite::params![paper_id, segment.index as i64, hash, segment.text],
+                    rusqlite::params![paper_id, *index as i64, hash, text],
                 )
                 .map_err(|e| format!("同步段落失败：{e}"))?;
-                pending.push(segment.index);
             }
         }
     }
@@ -472,6 +549,73 @@ mod tests {
         crate::llm::segment::split_into_segments(text)
     }
 
+    /// 真实数据的证据读数（P3R4-C/C1，`cargo test -- --ignored` 手动跑，CI 跳过）。
+    ///
+    /// 从环境变量拿两份数据：`P3R4C_FULLTEXT`（整篇全文）与 `P3R4C_TRANSLATIONS`
+    /// （旧库按段号存的段落缓存 JSON 数组：segment_index / source_hash / source_text /
+    /// translated_text / status / model）。把旧缓存原样灌进临时库，用给定全文跑一遍
+    /// [`sync_segments`]，报告：切出几段、命中几段（保留译文）、待译几段。
+    /// 数据只读、库在临时目录里，不碰真实应用库。
+    #[test]
+    #[ignore = "需要 P3R4C_FULLTEXT / P3R4C_TRANSLATIONS 指向真实导出数据"]
+    fn real_data_sync_report() {
+        let fulltext_path = std::env::var("P3R4C_FULLTEXT").expect("P3R4C_FULLTEXT");
+        let cache_path = std::env::var("P3R4C_TRANSLATIONS").expect("P3R4C_TRANSLATIONS");
+        let fulltext = std::fs::read_to_string(&fulltext_path).expect("read fulltext");
+        let cached: Vec<serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(&cache_path).expect("read cache"))
+                .expect("parse cache");
+
+        let (conn, _dir) = setup();
+        conn.execute_batch("DELETE FROM translations WHERE paper_id = 1")
+            .expect("clear");
+        for row in &cached {
+            conn.execute(
+                "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
+                 VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![
+                    row["segment_index"].as_i64().expect("segment_index"),
+                    row["source_hash"].as_str().expect("source_hash"),
+                    row["source_text"].as_str().expect("source_text"),
+                    row["translated_text"].as_str().expect("translated_text"),
+                    row["status"].as_str().expect("status"),
+                    row["model"].as_str().expect("model"),
+                ],
+            )
+            .expect("seed row");
+        }
+        let cached_rows = list_segments(&conn, 1).expect("list");
+        println!("旧缓存：{} 段（按段号存的原始行）", cached_rows.len());
+
+        let segments = segments_from(&fulltext);
+        println!("新全文切出：{} 段", segments.len());
+        let pending = sync_segments(&conn, 1, &segments).expect("sync");
+        let after = list_segments(&conn, 1).expect("list after");
+        let done = after
+            .iter()
+            .filter(|segment| segment.status == "done" && !segment.translated_text.is_empty())
+            .count();
+        // 命中的译文必须一字不差还是旧缓存里的那一条（同指纹的旧段落里随便抽一条对得上即可）。
+        let old_texts: std::collections::HashMap<&str, &str> = cached_rows
+            .iter()
+            .map(|row| (row.source_text.as_str(), row.translated_text.as_str()))
+            .collect();
+        let carried_intact = after
+            .iter()
+            .filter(|segment| segment.status == "done")
+            .filter(|segment| {
+                old_texts
+                    .get(segment.source_text.as_str())
+                    .is_some_and(|old| *old == segment.translated_text)
+            })
+            .count();
+        println!(
+            "同步后：命中保留 {done} 段（其中与旧缓存译文逐字一致 {carried_intact} 段）、待译 {} 段",
+            pending.len()
+        );
+        println!("待译段号：{:?}", pending);
+    }
+
     fn status_of(conn: &Connection, index: i64) -> (String, String) {
         conn.query_row(
             "SELECT status, translated_text FROM translations WHERE paper_id = 1 AND segment_index = ?1",
@@ -517,6 +661,128 @@ mod tests {
         let stored = list_segments(&conn, 1).expect("list");
         assert_eq!(stored.len(), 2);
         assert_eq!(stored[1].source_text, "二。");
+    }
+
+    fn hash_of(conn: &Connection, index: i64) -> String {
+        conn.query_row(
+            "SELECT source_hash FROM translations WHERE paper_id = 1 AND segment_index = ?1",
+            [index],
+            |row| row.get(0),
+        )
+        .expect("row")
+    }
+
+    #[test]
+    fn sync_keeps_translations_when_paragraph_order_changes() {
+        let (conn, _dir) = setup();
+        let segments = segments_from("第一段。\n\n第二段。\n\n第三段。");
+        sync_segments(&conn, 1, &segments).expect("sync");
+        save_translation(&conn, 1, 0, "译一", "m").expect("save");
+        save_translation(&conn, 1, 1, "译二", "m").expect("save");
+        save_translation(&conn, 1, 2, "译三", "m").expect("save");
+
+        // 段落顺序变化：段号全乱，原文没变，译文跟着内容走。
+        let reordered = segments_from("第三段。\n\n第一段。\n\n第二段。");
+        let pending = sync_segments(&conn, 1, &reordered).expect("sync");
+        assert!(pending.is_empty(), "{pending:?}");
+        assert_eq!(status_of(&conn, 0).1, "译三");
+        assert_eq!(status_of(&conn, 1).1, "译一");
+        assert_eq!(status_of(&conn, 2).1, "译二");
+    }
+
+    #[test]
+    fn sync_hits_cache_across_insert_and_delete() {
+        let (conn, _dir) = setup();
+        let segments = segments_from("第一段。\n\n第二段。\n\n第三段。");
+        sync_segments(&conn, 1, &segments).expect("sync");
+        for index in 0..3 {
+            save_translation(&conn, 1, index, &format!("译{index}"), "m").expect("save");
+        }
+
+        // 中间删一段、插一段新段：没变的段照常命中，新段待译，被删的段清理掉。
+        let changed = segments_from("第一段。\n\n新插的段。\n\n第三段。");
+        let pending = sync_segments(&conn, 1, &changed).expect("sync");
+        assert_eq!(pending, vec![1]);
+        assert_eq!(status_of(&conn, 0).1, "译0");
+        assert_eq!(status_of(&conn, 1), ("pending".to_string(), "".to_string()));
+        assert_eq!(status_of(&conn, 2).1, "译2");
+        let stored = list_segments(&conn, 1).expect("list");
+        assert_eq!(stored.len(), 3);
+        assert_eq!(stored[1].source_text, "新插的段。");
+    }
+
+    #[test]
+    fn sync_ignores_whitespace_differences() {
+        let (conn, _dir) = setup();
+        // 行拼接的微小空白差异（词间多了一个空格、换行折叠）不改变段落身份。
+        let segments = segments_from("折行\n相接  多了一个空格的段落。");
+        assert_eq!(segments.len(), 1);
+        sync_segments(&conn, 1, &segments).expect("sync");
+        save_translation(&conn, 1, 0, "译文", "m").expect("save");
+
+        let respaced = segments_from("折行 相接 多了一个空格的段落。");
+        let pending = sync_segments(&conn, 1, &respaced).expect("sync");
+        assert!(pending.is_empty(), "{pending:?}");
+        assert_eq!(status_of(&conn, 0).1, "译文");
+        // 落库的是规范化后的新指纹（幂等回填）。
+        assert_eq!(
+            hash_of(&conn, 0),
+            source_fingerprint("折行 相接 多了一个空格的段落。")
+        );
+    }
+
+    #[test]
+    fn sync_matches_old_by_index_rows_by_recomputed_fingerprint() {
+        let (conn, _dir) = setup();
+        // 旧库按段号存缓存：source_hash 是未规范化原文的哈希，与内容指纹对不上号。
+        conn.execute(
+            "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
+             VALUES (1, 0, 'legacy-raw-hash', 'where N r  i denotes the set', '旧缓存译文', 'done', 'old-model')",
+            [],
+        )
+        .expect("seed legacy");
+
+        // 配对只看 source_text 现算的指纹：旧行不用迁移就能命中，译文与模型一并保留。
+        let segments = segments_from("where N r i denotes\nthe set");
+        let pending = sync_segments(&conn, 1, &segments).expect("sync");
+        assert!(pending.is_empty(), "{pending:?}");
+        assert_eq!(
+            status_of(&conn, 0),
+            ("done".to_string(), "旧缓存译文".to_string())
+        );
+        let stored = list_segments(&conn, 1).expect("list");
+        assert_eq!(stored[0].model, "old-model");
+        // 回填：行上落库的 source_hash 已换成内容指纹。
+        assert_eq!(
+            hash_of(&conn, 0),
+            source_fingerprint("where N r i denotes the set")
+        );
+    }
+
+    #[test]
+    fn sync_reuses_each_cached_translation_once_for_duplicate_texts() {
+        let (conn, _dir) = setup();
+        let segments = segments_from("同文段。\n\n别的段。");
+        sync_segments(&conn, 1, &segments).expect("sync");
+        save_translation(&conn, 1, 0, "译文一", "m").expect("save");
+        save_translation(&conn, 1, 1, "译文二", "m").expect("save");
+
+        // 同文段落出现两次：旧译文只有一份，第二份待译；别的段照常命中。
+        let duplicated = segments_from("同文段。\n\n同文段。\n\n别的段。");
+        let pending = sync_segments(&conn, 1, &duplicated).expect("sync");
+        assert_eq!(pending, vec![1]);
+        assert_eq!(status_of(&conn, 0).1, "译文一");
+        assert_eq!(status_of(&conn, 1).0, "pending");
+        assert_eq!(status_of(&conn, 2).1, "译文二");
+    }
+
+    #[test]
+    fn fingerprint_normalizes_whitespace_only() {
+        assert_eq!(
+            source_fingerprint("a  b\n\nc\t d"),
+            source_fingerprint("a b c d")
+        );
+        assert_ne!(source_fingerprint("a b"), source_fingerprint("a c"));
     }
 
     #[test]
