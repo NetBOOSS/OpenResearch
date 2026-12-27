@@ -7,6 +7,8 @@
  * 备用通道（R2/T1 起界面上没有「直连」这个概念），面板里给出原因。
  * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
  * 输入框本体（按键行为、发送 / 停止）R5-A/A1 起抽成 ChatComposer，与主区聊天视图共用。
+ * R5-A/A4 起消息区最上面（吸顶）挂着自动通过档的常驻提示条（PermissionBanner），作用域行
+ * 右端是「清空当前对话」（ClearConversation，R5-C 从标签条交接过来）；会话权限菜单在 AiPanel。
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { applyScopeChoice, chat, stop } from "../../ai/store";
@@ -14,6 +16,8 @@ import { useScopeOptions } from "../../ai/scopeOptions";
 import MessageBubble from "./MessageBubble.vue";
 import ScopeChip from "./ScopeChip.vue";
 import ChatComposer from "./ChatComposer.vue";
+import ClearConversation from "./ClearConversation.vue";
+import PermissionBanner from "./PermissionBanner.vue";
 
 const { options: scopeOptions, current: currentScope } = useScopeOptions();
 
@@ -79,6 +83,13 @@ watch(
     </p>
 
     <div ref="scrollEl" class="chat-scroll" data-testid="chat-scroll" @scroll="onScroll">
+      <!-- 会话在「替我批准」或「完全访问」档时常驻的提示条（R5-A/A4）：写明这一档哪些操作不再
+           逐次确认，右边「收回」一键退回「请求批准」（请求批准 / 接受编辑档不显示）。它是消息区
+           最上面的一条、吸顶：右栏又窄又矮时消息区被压扁，提示条跟着一起扁，不会把下面的输入区
+           挤出窗口。 -->
+      <div class="scroll-banner">
+        <PermissionBanner />
+      </div>
       <p v-if="chat.loadingHistory" class="chat-hint" data-testid="chat-loading">
         正在读取对话历史…
       </p>
@@ -110,6 +121,8 @@ watch(
         :locked="scopeOptions.length === 1"
         @select="applyScopeChoice"
       />
+      <!-- 清空当前对话（R5-C 交接给本工位，owner 意见 13）：标签条上的那个删掉后挪到这里。 -->
+      <ClearConversation />
     </div>
 
     <ChatComposer
@@ -192,6 +205,24 @@ watch(
   padding-right: 2px;
 }
 
+/* 常驻的权限提示条（PermissionBanner）：消息区最上面的一条，吸顶——往上翻历史时它留在顶上。
+   底色与面板一致，消息从它下面滚过去；没有提示条时这个壳子不占地方。 */
+.scroll-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--bg);
+  padding-bottom: 8px;
+}
+
+.scroll-banner:empty {
+  padding-bottom: 0;
+}
+
+.scroll-banner :deep(.permission-banner) {
+  margin-bottom: 0;
+}
+
 .chat-hint {
   margin: 0;
   color: var(--fg-2);
@@ -205,7 +236,13 @@ watch(
 
 .scope-row {
   display: flex;
+  align-items: center;
   padding: 8px 10px 0;
+}
+
+/* 清空钮靠右（ClearConversation 是片段根组件，类传不进去，只能从这里选）。 */
+.scope-row :deep(.clear-conversation) {
+  margin-left: auto;
 }
 
 /* 输入区（ChatComposer）：与消息流之间留一道分隔。 */

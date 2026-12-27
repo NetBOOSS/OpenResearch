@@ -11,8 +11,10 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
   其余     → 回「注意力机制」（正常路径）
 - 划选翻译 / 整篇翻译：回一段带长 URL 的演示译文（给布局施压）。
 - 其余（头脑风暴、科研助手）：回一段分片的演示回复。
-  带工具的请求（走 pi sidecar）里用户文本带 TOOLNOTE 时，回一次 append_note 的工具调用，
-  让科研助手真的去调写工具——界面上会弹「等待你确认」；被拒绝后的那一轮回正文收尾。
+  带工具的请求（走 pi sidecar）里用户文本带 TOOLNOTE / TOOLIMPORT / TOOLSEARCH 记号时，回一次对应的
+  工具调用（append_note / import_papers / search_academic），让科研助手真的去调工具——执行前要不要
+  弹「等待你确认」由会话的权限档定（三期 R5-A/A4）；被拒绝后的那一轮回正文收尾。TOOLIMPORT 那一条的
+  pdf_url 指回本假上游的 GET /pdf（样本 PDF）：入库真的下载、真的进临时库，不出网。
 - 带图片的请求（三期 R5-A/A3）：照常回正文。最后一条 user 消息里既有图片、文本里又带
   IMGFAIL 记号时，回 HTTP 400「image content is not supported by this model」——像一个不支持
   图片的服务端，验主应用「去掉图、只按文字重问」。请求日志里的图片只记格式、base64 长度
@@ -28,6 +30,7 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
 
 import hashlib
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -63,6 +66,41 @@ def frames_of(text, reasoning=None):
     out.append('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
     out.append("data: [DONE]\n\n")
     return out
+
+
+# 用户文本里的记号 → 回哪一次工具调用（联调取证用，见 Handler.do_POST）。append_note 写的是 1 号
+# 文献的第 4 页：取证前先往临时库里导入一篇（overflow/permissionFlow.test.ts 开头做）。import 的那一条
+# 指回本假上游的 /pdf（__UPSTREAM__ 运行时换成 http://127.0.0.1:<端口>）：入库真的下载，不出本机。
+# search 的那一次只在「完全访问」档会真的放行——放行之后 sidecar 会真的出网检索一次（公开的学术
+# 检索 API）；sidecar 起在干净环境里，主应用这头的代理环境变量传不进去，拦不在本机。
+TOOLCALLS = {
+    "TOOLNOTE": {
+        "id": "call_appendnote_1",
+        "name": "append_note",
+        "arguments": {"paper_id": 1, "page": 4, "content": "这个图的实验设置回头和 5.2 节对照。"},
+    },
+    "TOOLIMPORT": {
+        "id": "call_importpapers_1",
+        "name": "import_papers",
+        "arguments": {
+            "items": [
+                {
+                    "title": "A Very New Paper",
+                    "authors": "Someone et al.",
+                    "year": 2026,
+                    "source": "arxiv",
+                    # 指回这个假上游自己的 /pdf（样本 PDF）：入库真的下载、真的进临时库，不出网。
+                    "pdf_url": "__UPSTREAM__/pdf",
+                }
+            ]
+        },
+    },
+    "TOOLSEARCH": {
+        "id": "call_searchacademic_1",
+        "name": "search_academic",
+        "arguments": {"source": "openalex", "query": "attention is all you need", "limit": 3},
+    },
+}
 
 
 def describe_image(url):
@@ -102,12 +140,20 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path.endswith("/__stats"):
+        if self.path.endswith("/pdf"):
+            # import_papers 下载用的样本 PDF：TOOLIMPORT 记号那一条的 pdf_url 指回这里，
+            # 入库真的下载、真的进临时库，不出网。
+            with open(FIXTURE_PDF, "rb") as handle:
+                body = handle.read()
+            content_type = "application/pdf"
+        elif self.path.endswith("/__stats"):
             body = json.dumps({"ok": True}).encode()
+            content_type = "application/json"
         else:
             body = json.dumps({"object": "list", "data": [{"id": "fake-model"}]}).encode()
+            content_type = "application/json"
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -179,19 +225,24 @@ class Handler(BaseHTTPRequestHandler):
             content = None
             reasoning = None
             error_text = "image content is not supported by this model"
-        # 用户文本里带 TOOLNOTE、而且这一请求带着工具（走 pi sidecar）：回一次 append_note 的
-        # 工具调用，让科研助手真的去调写工具——界面上会弹「等待你确认」（验收 2 的原型 page-3）。
+        # 用户文本里带记号、而且这一请求带着工具（走 pi sidecar）：回一次对应的工具调用，让科研助手
+        # 真的去调工具。TOOLNOTE → append_note（界面上会不会弹「等待你确认」看会话的权限档，验收 2
+        # 的原型 page-3）；TOOLIMPORT → import_papers（一条没有下载地址的条目，入库不下载任何东西）；
+        # TOOLSEARCH → search_academic（三期 R5-A/A4：联网检索的闸）。
         # 这一轮里已经有工具结果（被拒绝过）就不再要工具：回一段正文收尾，免得助手原地打转。
         answered_tool = any(m.get("role") == "tool" for m in messages)
+        marker = next((name for name in TOOLCALLS if name in last_user), None)
         toolcall = (
             kind == "chat"
-            and "TOOLNOTE" in last_user
+            and marker is not None
             and bool(request.get("tools"))
             and not answered_tool
         )
         entry["kind"] = "toolcall" if toolcall else kind
+        if marker is not None:
+            entry["marker"] = marker
         if toolcall:
-            content = "append_note(paper_id=1, page=4)"
+            content = "%s(...)" % TOOLCALLS[marker]["name"]
         entry["status"] = status
         entry["content"] = content
         if LOG:
@@ -207,9 +258,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             frames = frames_of(content or "", reasoning)
             if toolcall:
-                arguments = json.dumps(
-                    {"paper_id": 1, "page": 4, "content": "这个图的实验设置回头和 5.2 节对照。"},
-                    ensure_ascii=False,
+                tool = TOOLCALLS[marker]
+                # 工具参数里的 __UPSTREAM__ 换成本假上游的地址（pdf_url 指回自己的 /pdf）。
+                arguments = json.dumps(tool["arguments"], ensure_ascii=False).replace(
+                    "__UPSTREAM__", "http://127.0.0.1:%d" % PORT
                 )
                 call = {
                     "choices": [
@@ -218,9 +270,9 @@ class Handler(BaseHTTPRequestHandler):
                                 "tool_calls": [
                                     {
                                         "index": 0,
-                                        "id": "call_appendnote_1",
+                                        "id": tool["id"],
                                         "type": "function",
-                                        "function": {"name": "append_note", "arguments": arguments},
+                                        "function": {"name": tool["name"], "arguments": arguments},
                                     }
                                 ]
                             },
@@ -250,9 +302,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 LOG = ""
+PORT = 0
+# GET /pdf 给的样本 PDF（与单测用的同一份）：路径相对本文件。
+FIXTURE_PDF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "fixtures", "1706.03762.pdf")
 
 if __name__ == "__main__":
     port = int(sys.argv[1])
+    PORT = port
     LOG = sys.argv[2] if len(sys.argv) > 2 else ""
     print("fake upstream on %d" % port, flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

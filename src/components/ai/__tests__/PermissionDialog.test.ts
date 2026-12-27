@@ -80,4 +80,31 @@ describe("PermissionDialog（二期 E2/E3/E5 的确认框）", () => {
     expect(answer).toHaveBeenCalledWith(true, "继续，但只看 2024 之后的");
     spy.mockRestore();
   });
+
+  it("联网检索（三期 R5-A/A4）：写明检索源与关键词，同意才出网，取消按拒绝送回", async () => {
+    setPermission({
+      id: 6,
+      kind: "external_search",
+      title: "要联网检索学术源",
+      body: "检索源：OpenAlex\n关键词：attention is all you need\n这一步会从本机出网。",
+      options: [],
+      args: {},
+    });
+    const answer = vi.fn().mockResolvedValue(undefined);
+    const store = await import("../../../ai/store");
+    const spy = vi.spyOn(store, "answerPermissionRequest").mockImplementation(answer);
+
+    const wrapper = mount(PermissionDialog);
+    expect(wrapper.find('[data-testid="permission-kind"]').text()).toBe("科研助手想联网检索");
+    expect(wrapper.find('[data-testid="permission-body"]').text()).toContain("OpenAlex");
+    expect(wrapper.find('[data-testid="permission-body"]').text()).toContain("本机出网");
+    // 不是向读者提问：没有备选与输入框，只有同意与取消。
+    expect(wrapper.find('[data-testid="permission-input"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="permission-allow"]').text()).toBe("同意");
+    expect(wrapper.find('[data-testid="permission-deny"]').text()).toBe("取消");
+
+    await wrapper.find('[data-testid="permission-allow"]').trigger("click");
+    expect(answer).toHaveBeenCalledWith(true, "");
+    spy.mockRestore();
+  });
 });

@@ -18,6 +18,8 @@ export type ViewName =
   | "assistant"
   | "chat"
   | "chat-images"
+  | "panel-permission"
+  | "chat-permission"
   | "translate"
   | "selection"
   | "settings"
@@ -34,6 +36,8 @@ export const VIEWS: ViewName[] = [
   "assistant",
   "chat",
   "chat-images",
+  "panel-permission",
+  "chat-permission",
   "translate",
   "selection",
   "settings",
@@ -465,6 +469,46 @@ export async function dropImages(page: Page, count: number): Promise<void> {
   );
 }
 
+/** 四档在按钮上显示的名字（三期 R5-A/A4；与 src/ai/permissionLevels.ts 同一份文案）。 */
+const PERMISSION_LABELS: Record<string, string> = {
+  ask: "请求批准",
+  accept_edits: "接受编辑",
+  approve_for_me: "替我批准",
+  full_access: "完全访问",
+};
+
+/**
+ * 把正在看的会话换到某一档，再把权限菜单点开（三期 R5-A/A4）：菜单里有四项、选中行的圆点、
+ * 默认档的「默认」标与底部的说明；选到自动通过档时旁边还挂着常驻提示条。右栏面板与聊天
+ * 视图里是同一个按钮（同一时刻只挂载一处），所以两处都能用。
+ */
+export async function openPermissionMenu(
+  page: Page,
+  level: "accept_edits" | "approve_for_me" | "full_access",
+): Promise<void> {
+  await page.locator(tid("permission-menu-toggle")).click();
+  await waitFor(
+    page,
+    "权限菜单",
+    () => !!document.querySelector('[data-testid="permission-menu"]'),
+  );
+  await page.locator(tid(`permission-option-${level}`)).click();
+  await waitFor(
+    page,
+    "权限档换好",
+    (label: string) =>
+      document.querySelector('[data-testid="permission-current"]')?.textContent === label,
+    { arg: PERMISSION_LABELS[level] },
+  );
+  await page.locator(tid("permission-menu-toggle")).click();
+  await waitFor(
+    page,
+    "权限菜单再点开",
+    () => !!document.querySelector('[data-testid="permission-menu"]'),
+  );
+  await page.waitForTimeout(300);
+}
+
 /**
  * 把应用点到某个关键视图。每一步都走界面上的真实入口；view 之间按「最少步数」接续
  * （调用方每个用例新开一个页面，所以都从首页出发）。
@@ -551,6 +595,20 @@ export async function openView(
       await page.waitForTimeout(300);
       return;
     }
+    case "panel-permission":
+      // 右栏里的会话权限（三期 R5-A/A4，owner 验收意见 18）：开着文献看右栏自动打开的那个会话，
+      // 把它换到「替我批准」（面板顶部挂常驻提示条），再把菜单点开。提示条取最长的一档。
+      await goHome(page);
+      await openPaper(page, index, options.paperKeyword);
+      await openConversation(page, options.sessionKeyword);
+      await openPermissionMenu(page, "approve_for_me");
+      return;
+    case "chat-permission":
+      // 聊天视图里的会话权限（三期 R5-A/A4）：首页发一句话落进聊天视图，换到「完全访问」
+      // （输入框上方挂提示条），再把菜单点开——头部右侧要放得下状态、清空钮与菜单。
+      await openChatFromHome(page);
+      await openPermissionMenu(page, "full_access");
+      return;
     case "assistant-permission":
       // 原型 page-3：科研助手要调写工具，面板上弹「等待你确认」。要真的 sidecar + 假上游按
       // 用户文本里的 TOOLNOTE 记号回一次 append_note 的工具调用，所以只在联调桥上跑。

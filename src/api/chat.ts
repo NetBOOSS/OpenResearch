@@ -18,6 +18,13 @@ export type SessionKind = "paper" | "workspace";
 export type SessionScope = "document" | "directory" | "software";
 
 /**
+ * 会话的权限档（三期 R5-A/A4，owner 验收意见 18），从严到宽：请求批准 / 接受编辑 /
+ * 替我批准 / 完全访问。写法与 Rust 端 `PermissionLevel::as_str` 一致；工具桥按它决定写工具与
+ * 联网检索执行前要不要先问读者。名字、图标与说明见 `src/ai/permissionLevels.ts`。
+ */
+export type PermissionLevel = "ask" | "accept_edits" | "approve_for_me" | "full_access";
+
+/**
  * 会话记录里存的历史「回答方式」。R2/T1 起界面上没有后端切换，新会话都是 auto
  *（pi，失败自动走备用通道）；`claude` / `direct` 只会出现在旧会话的记录里，
  * 打开旧会话照常显示、发送按默认路线走。
@@ -39,6 +46,11 @@ export interface ChatSession {
   scope: SessionScope;
   /** 目录级会话绑定的目录；其余为 null */
   collectionId: number | null;
+  /**
+   * 这个会话单独选过的权限档（三期 R5-A/A4）；null 或没有这个字段 = 没选过，跟设置里的
+   * 默认档（老数据与假后端的样本可以没有这个字段）。
+   */
+  permission?: PermissionLevel | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -129,6 +141,17 @@ export function renameChatSession(sessionId: number, title: string): Promise<voi
 /** 删除会话（连同消息） */
 export function deleteChatSession(sessionId: number): Promise<void> {
   return invoke("delete_chat_session", { sessionId });
+}
+
+/**
+ * 改一个会话的权限档（三期 R5-A/A4）；null = 回到跟设置里的默认档。工具桥每次工具调用都按
+ * 会话读这一栏，改完对下一次调用就生效。不动会话的 updated_at（不打乱会话列表的次序）。
+ */
+export function setChatSessionPermission(
+  sessionId: number,
+  permission: PermissionLevel | null,
+): Promise<void> {
+  return invoke("set_chat_session_permission", { sessionId, permission });
 }
 
 /** 某个会话的历史消息（按时间升序；还没有对话时为空数组） */

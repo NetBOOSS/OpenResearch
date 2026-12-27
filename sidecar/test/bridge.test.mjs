@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { AGENT_TOOLS, blockUnknownTool, bridgeTools } from "../src/tools.mjs";
+import { CONFIRMING_CALL_TIMEOUT_MS, timeoutFor } from "../src/bridge-client.mjs";
 
 const TOKEN = "test-token-123";
 
@@ -208,4 +209,122 @@ test("白名单：面板 Agent 的 12 个工具放行（含联动 / 写），别
   for (const name of ["open_paper", "ask_user", "append_note", "import_papers"]) {
     assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
   }
+});
+
+// ---------- 外部检索的闸（三期 R5-A/A4） ----------
+
+/** 假的 OpenAlex 应答（不出网）。 */
+const OPENALEX_PAGE = {
+  results: [
+    {
+      id: "https://openalex.org/W1",
+      doi: "https://doi.org/10.1/example",
+      display_name: "Attention Is All You Need",
+      publication_year: 2017,
+      authorships: [{ author: { display_name: "A. Vaswani" } }],
+      cited_by_count: 3,
+      best_oa_location: { pdf_url: null },
+      abstract_inverted_index: null,
+    },
+  ],
+};
+
+/** 记下每次调用的假 fetch（只认 OpenAlex 的查询接口）。 */
+function fakeOpenAlex(calls) {
+  return async (url) => {
+    calls.push(String(url));
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => OPENALEX_PAGE };
+  };
+}
+
+test("search_academic 先过桥的闸：闸放行才真的去检索；闸带着会话 id、只传源和关键词", async () => {
+  const bridge = await fakeBridge({
+    respond: (request) =>
+      request.tool === "external_search"
+        ? {
+            ok: true,
+            granted: true,
+            text: "已放行：本会话是「完全访问」档，联网检索不用逐次确认。",
+          }
+        : { ok: true, text: "不该调别的工具", truncated: false, chars: 7 },
+  });
+  try {
+    const calls = [];
+    const tool = bridgeTools(bridge.runtimePath, "pi:9", 9, {
+      fetchImpl: fakeOpenAlex(calls),
+    }).find((item) => item.name === "search_academic");
+    const result = await tool.execute("call-gate-1", {
+      source: "openalex",
+      query: "attention",
+      limit: 3,
+    });
+    // 桥只收到闸这一条请求：工具名、参数（只有源和关键词，不带 limit）、会话 id 都对。
+    assert.deepEqual(
+      bridge.received.map((request) => request.tool),
+      ["external_search"],
+    );
+    assert.deepEqual(bridge.received[0].args, { source: "openalex", query: "attention" });
+    assert.equal(bridge.received[0].session_id, 9);
+    assert.equal(bridge.received[0].caller, "pi:9");
+    // 放行之后才出网：查的是 OpenAlex 的接口，limit 也带上了。
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0], "https://api.openalex.org/works?search=attention&per-page=3");
+    assert.match(result.content[0].text, /OpenAlex 检索「attention」命中 1 条/);
+    assert.match(result.content[0].text, /《Attention Is All You Need》/);
+    assert.deepEqual(result.details, { source: "openalex", count: 1 });
+  } finally {
+    await bridge.close();
+  }
+});
+
+test("闸没放行（读者没同意联网）：桥给的那句话原样当作结果交回模型，不出网", async () => {
+  const denied = "读者没有同意这次联网检索（读者取消了这次提问）。不要再试联网检索。";
+  const bridge = await fakeBridge({ respond: () => ({ ok: true, granted: false, text: denied }) });
+  try {
+    const calls = [];
+    const tool = bridgeTools(bridge.runtimePath, "pi:9", 9, {
+      fetchImpl: fakeOpenAlex(calls),
+    }).find((item) => item.name === "search_academic");
+    const result = await tool.execute("call-gate-2", { source: "arxiv", query: "attention" });
+    assert.equal(result.content[0].text, denied);
+    assert.equal(calls.length, 0, "没放行就不该出网");
+    assert.deepEqual(result.details, { source: "arxiv", count: 0, granted: false });
+  } finally {
+    await bridge.close();
+  }
+});
+
+test("应答里没有 granted 也算没放行（宁可不出网）；闸自己报错时 execute 抛错", async () => {
+  const bridge = await fakeBridge({
+    respond: (request) =>
+      request.tool === "external_search" && request.args.source === "wiki"
+        ? { ok: false, error: "不认识的检索源：wiki（arxiv / semanticscholar / openalex）" }
+        : { ok: true, text: "一个老桥的普通应答，没有 granted 这一项" },
+  });
+  try {
+    const calls = [];
+    const tool = bridgeTools(bridge.runtimePath, "pi:9", 9, {
+      fetchImpl: fakeOpenAlex(calls),
+    }).find((item) => item.name === "search_academic");
+    const result = await tool.execute("call-gate-3", { source: "openalex", query: "attention" });
+    assert.equal(result.content[0].text, "一个老桥的普通应答，没有 granted 这一项");
+    assert.equal(result.details.granted, false);
+    await assert.rejects(
+      tool.execute("call-gate-4", { source: "wiki", query: "attention" }),
+      /不认识的检索源：wiki/,
+    );
+    assert.equal(calls.length, 0);
+  } finally {
+    await bridge.close();
+  }
+});
+
+test("闸不是给模型调的：白名单里没有它，模型自己叫会被拦下；它按「可能要等读者」的时限调桥", async () => {
+  assert.ok(!AGENT_TOOLS.includes("external_search"));
+  const blocked = await blockUnknownTool({ toolCall: { name: "external_search" } });
+  assert.equal(blocked.block, true);
+  assert.equal(blocked.terminate, true);
+  assert.equal(timeoutFor("external_search"), CONFIRMING_CALL_TIMEOUT_MS);
+  assert.equal(timeoutFor("ask_user"), CONFIRMING_CALL_TIMEOUT_MS);
+  assert.equal(timeoutFor("search_library"), 12_000);
 });

@@ -17,6 +17,7 @@ import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
 import { ensurePaperTitles, openRequest } from "./ai/refs";
+import { refreshPermissionDefault } from "./ai/permissionLevels";
 import { checkSilentlyOnStartup } from "./updater/store";
 
 /** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
@@ -33,6 +34,9 @@ onMounted(() => {
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
   // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
   void ensurePaperTitles();
+  // 会话权限的默认档（三期 R5-A/A4）：设置表里的 agent_permission，权限菜单与提示条要知道
+  // 「哪一档是默认档」。读不到（不在应用里跑）就按「请求批准」。
+  void refreshPermissionDefault();
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
   syncToolboxToWidth();
   window.addEventListener("resize", syncToolboxToWidth);

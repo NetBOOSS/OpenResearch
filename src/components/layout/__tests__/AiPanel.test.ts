@@ -6,6 +6,7 @@ import type { ModelProvider } from "../../../api/providers";
 import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
 import type { PaperRecord } from "../../../api/library";
 import { chat, openConversation } from "../../../ai/store";
+import { permissionDefault } from "../../../ai/permissionLevels";
 
 enableAutoUnmount(afterEach);
 
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   deleteChatSession: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
+  setChatSessionPermission: vi.fn(),
   streamTranslation: vi.fn(),
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
@@ -456,5 +458,89 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(names(wrapper)).toEqual(["会话2"]);
     expect(chat.session?.id).toBe(2);
   });
-  // 「清空」的用例搬去了 ToolDock.test.ts：R1/T2 起清空按钮在工具箱顶栏，按当前标签生效。
+  // 「清空当前对话」的用例在 ai/__tests__/ClearConversation.test.ts：R5-C 交接后入口在对话
+  // 面板里面（R5-A/A4），不在工具箱顶栏上了。
+});
+
+describe("AiPanel 会话权限与清空当前对话（三期 R5-A/A4；R5-C 交接）", () => {
+  const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
+    id,
+    paperId: null,
+    kind: "workspace",
+    title: `会话${id}`,
+    backend: "auto",
+    agentSessionId: "",
+    scope: "software",
+    collectionId: null,
+    createdAt: "2026-12-28 10:00:00",
+    updatedAt: "2026-12-28 10:00:00",
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    permissionDefault.level = "ask";
+    mocks.setChatSessionPermission.mockResolvedValue(undefined);
+  });
+
+  it("权限菜单在科研助手那一行里；清空当前对话在对话面板里（输入框上方那一行的右端）", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1, { permission: "accept_edits" })]);
+    await openConversation(null);
+    const wrapper = await mountPanel();
+
+    const row = wrapper.find(".backend-row");
+    expect(row.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    expect(row.find('[data-testid="permission-menu-toggle"]').exists()).toBe(true);
+    expect(row.find('[data-testid="permission-current"]').text()).toBe("接受编辑");
+    // 两个控件各只有一个，清空钮在对话面板里、作用域芯片的同一行。
+    expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
+    expect(
+      wrapper.find('[data-testid="chat-panel"] .scope-row [data-testid="chat-clear"]').exists(),
+    ).toBe(true);
+    expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeUndefined();
+    // 接受编辑不是自动通过档：没有提示条。
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+  });
+
+  it("在这个面板里换档：接口收到会话 id 与档，按钮跟着换；自动通过档在面板顶部挂提示条，「收回」退回", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await openConversation(null);
+    const wrapper = await mountPanel();
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
+
+    await wrapper.find('[data-testid="permission-menu-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="permission-menu"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="permission-option-full_access"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledTimes(1);
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledWith(1, "full_access");
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("完全访问");
+    expect(wrapper.find('[data-testid="permission-menu"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="permission-banner-text"]').text()).toContain(
+      "本会话是「完全访问」档",
+    );
+    // 提示条是消息区（自己滚的那一块）最上面的一条：右栏又窄又矮时消息区被压扁，提示条跟着
+    // 一起扁，不会把下面的输入区挤出窗口。
+    const scroll = wrapper.find('[data-testid="chat-scroll"]').element;
+    const bannerBox = scroll.querySelector('[data-testid="permission-banner"]')?.parentElement;
+    expect(bannerBox?.classList).toContain("scroll-banner");
+    expect(scroll.firstElementChild).toBe(bannerBox ?? null);
+
+    await wrapper.find('[data-testid="permission-revoke"]').trigger("click");
+    await flushPromises();
+    expect(mocks.setChatSessionPermission).toHaveBeenLastCalledWith(1, "ask");
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+  });
+
+  it("还没有会话：权限菜单灰着（按设置里的默认档），清空钮也灰着", async () => {
+    const wrapper = await mountPanel();
+    expect(
+      wrapper.find('[data-testid="permission-menu-toggle"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
+    expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeDefined();
+  });
 });

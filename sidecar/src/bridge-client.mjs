@@ -4,8 +4,9 @@
  * 发现入口只有运行时文件（bridge.runtime，主应用启动时写、退出时删）：内容是
  * { socket, token }。每次调用单独起一条连接（本机 Unix socket 的连接开销很小，
  * 换来的是不用管断线重连的状态）；一行请求、一行应答，带调用上限，免得桥那头
- * 卡住把整轮对话拖死。只读工具 12 秒；要读者确认的工具（ask_user / import_papers）
- * 按工具名单独放宽——它们在桥那头等读者点头、下载 PDF，本来就慢。
+ * 卡住把整轮对话拖死。只读工具 12 秒；要读者确认的工具（ask_user / append_note /
+ * import_papers）和外部检索的闸按工具名单独放宽——它们在桥那头等读者点头、下载 PDF，
+ * 本来就慢。
  */
 import { createConnection } from "node:net";
 import { readFileSync } from "node:fs";
@@ -17,11 +18,19 @@ export const CALL_TIMEOUT_MS = 12_000;
 /** 要读者确认的工具的上限：与桥那头（170 秒）留出余量。 */
 export const CONFIRMING_CALL_TIMEOUT_MS = 165_000;
 
+/**
+ * 外部检索的闸（三期 R5-A/A4）：主应用工具桥上的一个内部工具，不是给模型调的。
+ * sidecar 执行 search_academic 之前先调它一次，桥按会话的权限档决定直接放行还是先问读者，
+ * 应答里的 `granted` 明说放行与否。
+ */
+export const EXTERNAL_SEARCH_GATE = "external_search";
+
+/** 桥那头可能要等读者点头的工具。 */
+const CONFIRMING_TOOLS = ["ask_user", "append_note", "import_papers", EXTERNAL_SEARCH_GATE];
+
 /** 按工具选调用上限：确认类工具放宽，其余 12 秒。 */
 export function timeoutFor(tool) {
-  return tool === "ask_user" || tool === "append_note" || tool === "import_papers"
-    ? CONFIRMING_CALL_TIMEOUT_MS
-    : CALL_TIMEOUT_MS;
+  return CONFIRMING_TOOLS.includes(tool) ? CONFIRMING_CALL_TIMEOUT_MS : CALL_TIMEOUT_MS;
 }
 
 /** 读运行时文件（每调用都重读：令牌随应用启动更新，缓存的会失效）。 */

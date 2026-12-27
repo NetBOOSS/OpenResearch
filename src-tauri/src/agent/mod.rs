@@ -846,6 +846,7 @@ fn prepare(
             input.page_number,
             &input.page_text,
             &scope_note(&conn, &session)?,
+            &permission_note(&conn, &session),
         ),
         direct_system_prompt: match &paper_context {
             Some(context) => build_system_prompt(context, input.page_number, &input.page_text),
@@ -923,6 +924,21 @@ fn scope_note(
         }
         _ => "本轮会话的作用域是「软件级 · 全部文献」：可检索整个文献库与全部笔记。".to_string(),
     })
+}
+
+/// 系统提示里【权限】一段的正文（三期 R5-A/A4）：这一会话生效的权限档。把关在工具桥
+/// （每次调用都按会话读档，不靠提示词），这里只是让模型知道哪些动作会被拦下来问读者、
+/// 哪些直接做——自动通过的在工具结果里也会注明「读者没有逐条确认」。
+fn permission_note(
+    conn: &rusqlite::Connection,
+    session: &crate::chat::ChatSessionRecord,
+) -> String {
+    let level = chat::effective_permission(conn, Some(session.id));
+    format!(
+        "本会话的权限档是「{}」：{}没让你做的事不要因为不用确认就多做；向读者提问（ask_user）照常。",
+        level.label(),
+        level.rule()
+    )
 }
 
 /// 使用中的模型配置（pi 轮与备用通道都走它）。
@@ -2176,5 +2192,42 @@ mod tests {
         let software =
             scope_note(&conn, &crate::chat::get_session(&conn, 3).expect("会话 3")).expect("note");
         assert!(software.contains("「软件级 · 全部文献」"), "{software}");
+    }
+
+    /// 【权限】一段跟着会话生效的权限档（R5-A/A4）：没单独选过的跟设置里的默认档，选了的
+    /// 用自己那一档；文字里写明档名和这一档的规矩。
+    #[test]
+    fn permission_note_follows_the_session_permission() {
+        let conn = rusqlite::Connection::open_in_memory().expect("内存库");
+        crate::db::migrations::run_migrations(&conn).expect("迁移");
+        conn.execute_batch(
+            "INSERT INTO chat_sessions(id, kind, paper_id, title, scope, permission) VALUES
+                 (1, 'workspace', NULL, '跟默认档', 'software', NULL),
+                 (2, 'workspace', NULL, '替我批准', 'software', 'approve_for_me');",
+        )
+        .expect("seed");
+
+        // 设置里没存 = 请求批准。
+        let default = permission_note(&conn, &crate::chat::get_session(&conn, 1).expect("会话 1"));
+        assert!(default.contains("「请求批准」"), "{default}");
+        assert!(default.contains("每一步都会先弹确认框"), "{default}");
+        assert!(default.contains("ask_user"), "{default}");
+
+        // 选了「替我批准」的会话：写操作不用确认，联网检索仍要问。
+        let chosen = permission_note(&conn, &crate::chat::get_session(&conn, 2).expect("会话 2"));
+        assert!(chosen.contains("「替我批准」"), "{chosen}");
+        assert!(chosen.contains("存笔记、入库都不用确认"), "{chosen}");
+        assert!(chosen.contains("联网检索会先弹确认框"), "{chosen}");
+
+        // 默认档改成「完全访问」：没单独选过的会话跟着变，选了的不变。
+        crate::settings::set_setting(&conn, chat::PERMISSION_SETTING_KEY, "full_access")
+            .expect("setting");
+        let default = permission_note(&conn, &crate::chat::get_session(&conn, 1).expect("会话 1"));
+        assert!(
+            default.contains("「完全访问」") && default.contains("都不用确认"),
+            "{default}"
+        );
+        let chosen = permission_note(&conn, &crate::chat::get_session(&conn, 2).expect("会话 2"));
+        assert!(chosen.contains("「替我批准」"), "{chosen}");
     }
 }

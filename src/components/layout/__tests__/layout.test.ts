@@ -7,6 +7,7 @@ import HomeView from "../HomeView.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { chat, panelOpen } from "../../../ai/store";
 import * as aiStore from "../../../ai/store";
+import { permissionDefault } from "../../../ai/permissionLevels";
 import { toolbox } from "../toolboxStore";
 import { requestOpenPaper } from "../../../ai/refs";
 import { resetUpdater } from "../../../updater/store";
@@ -21,7 +22,14 @@ const mocks = vi.hoisted(() => ({
   listPapers: vi.fn(),
   isDebugBuild: vi.fn(),
   checkForUpdate: vi.fn(),
+  setChatSessionPermission: vi.fn(),
 }));
+
+// 换会话权限档（三期 R5-A/A4）要走库：这里只记下换了哪一档、哪个会话。
+vi.mock("../../../api/chat", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/chat")>();
+  return { ...actual, setChatSessionPermission: mocks.setChatSessionPermission };
+});
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
 vi.mock("../../../ai/warm", async (importOriginal) => ({
@@ -71,6 +79,9 @@ beforeEach(() => {
   toolbox.width = 340;
   mocks.isDebugBuild.mockResolvedValue(true);
   mocks.checkForUpdate.mockResolvedValue(null);
+  mocks.setChatSessionPermission.mockResolvedValue(undefined);
+  permissionDefault.level = "ask";
+  chat.session = null;
   resetUpdater();
 });
 
@@ -534,6 +545,84 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+  });
+
+  it("权限菜单与清空当前对话：右栏一组、聊天视图一组，同一时刻只有一组（R5-A/A4；R5-C 交接）", async () => {
+    permissionDefault.level = "ask";
+    const wrapper = mount(App);
+    await flushPromises();
+    /** 这些节点里落在某个容器（右栏 / 聊天视图）里面的那几个。 */
+    const inside = (testId: string, container: string) =>
+      wrapper
+        .findAll(`[data-testid="${testId}"]`)
+        .filter((node) => node.element.closest(`[data-testid="${container}"]`) !== null);
+    // 首页 + 右栏：两个控件都在右栏里（权限菜单在科研助手那一行，清空钮在对话面板的作用域行）。
+    expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
+    expect(inside("permission-menu-toggle", "tool-dock")).toHaveLength(1);
+    expect(wrapper.find('.backend-row [data-testid="permission-menu-toggle"]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
+    expect(inside("chat-clear", "tool-dock")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="chat-panel"] [data-testid="chat-clear"]').exists()).toBe(
+      true,
+    );
+    // 还没有会话：两个都灰着；请求批准档没有提示条。
+    expect(
+      wrapper.find('[data-testid="permission-menu-toggle"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+
+    // 点右栏历史会话里的一条进聊天视图（工具箱不挂载）：同一组控件换到聊天视图头部。
+    chat.sessions = [WORKSPACE_SESSION_7];
+    chat.session = { ...WORKSPACE_SESSION_7 };
+    const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
+    await flushPromises();
+    await panelRow(wrapper, 7).trigger("click");
+    await flushPromises();
+    select.mockRestore();
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
+    expect(inside("permission-menu-toggle", "chat-view")).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
+    expect(inside("chat-clear", "chat-view")).toHaveLength(1);
+    expect(
+      wrapper
+        .find('[data-testid="chat-view"] .header-right [data-testid="chat-model-status"]')
+        .exists(),
+    ).toBe(true);
+    expect(wrapper.find('[data-testid="chat-model-status"]').text()).toContain("科研助手");
+    // 有会话了：能点。
+    expect(
+      wrapper.find('[data-testid="permission-menu-toggle"]').attributes("disabled"),
+    ).toBeUndefined();
+    expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeUndefined();
+
+    // 换档走的是会话（接口收到会话 id）；自动通过档在输入框上方挂提示条，「收回」退回请求批准。
+    await wrapper.find('[data-testid="permission-menu-toggle"]').trigger("click");
+    expect(wrapper.findAll('[data-testid="permission-menu"]')).toHaveLength(1);
+    await wrapper.find('[data-testid="permission-option-approve_for_me"]').trigger("click");
+    await flushPromises();
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledWith(7, "approve_for_me");
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("替我批准");
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(true);
+    expect(inside("permission-banner", "chat-view")).toHaveLength(1);
+
+    await wrapper.find('[data-testid="permission-revoke"]').trigger("click");
+    await flushPromises();
+    expect(mocks.setChatSessionPermission).toHaveBeenLastCalledWith(7, "ask");
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+
+    // 退出聊天视图：右栏那一组回来（请求批准档，没有提示条）。
+    await wrapper.find('[data-testid="chat-back"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
+    expect(inside("permission-menu-toggle", "tool-dock")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
+    expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
+    permissionDefault.level = "ask";
+    // 会话状态是全局单例：别留给后面的用例。
+    chat.session = null;
+    chat.sessions = [];
   });
 
   it("左栏不再有「科研对话」分组：目录树里只列目录（R5-A/A2）", async () => {

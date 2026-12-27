@@ -14,6 +14,7 @@
 pub mod permissions;
 pub mod tools;
 
+pub use crate::chat::PermissionLevel;
 pub use permissions::{PermissionAnswer, PermissionHub, PermissionRequest};
 
 use std::io::Write;
@@ -37,7 +38,8 @@ const SOCKET_FILE: &str = "bridge.sock";
 const TOOL_TIMEOUT: Duration = Duration::from_secs(15);
 /// 要读者确认的工具（ask_user / append_note / import_papers）的上限：等读者点头 +
 /// 干活（import 要下载 PDF）都在这里面，得给足；pi 那头的空闲看门狗在工具执行期间
-/// 暂停计时（见 agent/pi.rs），不会把这当成卡死。
+/// 暂停计时（见 agent/pi.rs），不会把这当成卡死。外部检索的闸（R5-A/A4）在同一档里
+/// （tools::tool_timeout）：它也可能等读者点头。
 const INTERACTIVE_TOOL_TIMEOUT: Duration = Duration::from_secs(170);
 /// 一行请求的上限（1 MiB）：超了直接断开这条连接。
 const MAX_LINE_BYTES: usize = 1024 * 1024;
@@ -260,7 +262,7 @@ async fn handle_request(
     }
     if !tools::is_known_tool(&tool) {
         let message = format!(
-            "未知的工具：{tool}（提供 8 个只读工具和 4 个联动 / 写工具；写与交互工具要经读者确认）"
+            "未知的工具：{tool}（提供 8 个只读工具和 4 个联动 / 写工具；要不要先问读者看会话的权限档）"
         );
         if let Ok(conn) = db.lock() {
             record_audit(
@@ -289,10 +291,13 @@ async fn handle_request(
     let started = Instant::now();
     let executing = tokio::task::spawn_blocking(move || {
         // 工具自己决定什么时候拿数据库锁（要读者确认的工具必须「先放锁再等确认」），
-        // 这里只在收尾写审计时拿一次。作用域要先用一条连接解析出来——解析不了（库锁坏了）
-        // 就不执行：安全边界宁可失败，也不退回最宽的作用域。
-        let scope = match task_db.lock() {
-            Ok(conn) => tools::resolve_scope(&conn, task_session),
+        // 这里只在收尾写审计时拿一次。作用域和权限档要先用一条连接解析出来——解析不了
+        // （库锁坏了）就不执行：安全边界宁可失败，也不退回最宽的作用域 / 最宽的档。
+        let (scope, permission) = match task_db.lock() {
+            Ok(conn) => (
+                tools::resolve_scope(&conn, task_session),
+                crate::chat::effective_permission(&conn, task_session),
+            ),
             Err(_) => {
                 return json!({ "ok": false, "error": "数据库正忙，请稍后重试。" });
             }
@@ -303,15 +308,16 @@ async fn handle_request(
             perms: &task_perms,
             library_root: &task_root,
             scope,
+            permission,
         };
-        let executed = tools::dispatch(&context, &task_tool, &task_args);
+        let executed = tools::run(&context, &task_tool, &task_args);
         let Ok(conn) = task_db.lock() else {
             return json!({ "ok": false, "error": "数据库正忙，请稍后重试。" });
         };
         match executed {
-            Ok(text) => {
-                let (capped, truncated) = tools::cap_result_chars(&text);
-                let chars = text.chars().count();
+            Ok(executed) => {
+                let (capped, truncated) = tools::cap_result_chars(&executed.text);
+                let chars = executed.text.chars().count();
                 record_audit(
                     &conn,
                     &AuditEntry {
@@ -324,12 +330,17 @@ async fn handle_request(
                         result_chars: chars as i64,
                     },
                 );
-                json!({
+                let mut value = json!({
                     "ok": true,
                     "text": capped,
                     "truncated": truncated,
                     "chars": chars,
-                })
+                });
+                // 外部检索的闸（三期 R5-A/A4）：放行与否要明确告诉 sidecar，不能让它去猜文本。
+                if let Some(granted) = executed.granted {
+                    value["granted"] = json!(granted);
+                }
+                value
             }
             Err(message) => {
                 record_audit(
@@ -742,6 +753,178 @@ mod tests {
             audit[1].error
         );
         assert_eq!((audit[2].tool.as_str(), audit[2].ok), ("read_notes", true));
+
+        bridge.shutdown();
+    }
+
+    /// 等确认通道里挂上请求（最多 5 秒）。
+    async fn wait_pending(perms: &PermissionHub) -> PermissionRequest {
+        for _ in 0..250 {
+            if let Some(first) = perms.pending().first() {
+                return first.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("确认通道里一直没有挂起的请求");
+    }
+
+    /// 三期 R5-A/A4：权限档随会话传到桥——桥每次调用按会话 id 读它，不靠提示词。同一个闸、
+    /// 同一个令牌：会话没单独选档就跟设置里的默认档（没存 = 请求批准，先问读者，应答里用
+    /// granted 明说放行与否）；会话选了「完全访问」就不问、直接放行。写工具同理；设置里的
+    /// 默认档一改，没单独选档的会话下一次调用就按新档办。
+    #[tokio::test]
+    async fn the_session_permission_level_is_enforced_over_the_socket() {
+        let (conn, dir) = migrated();
+        seed_paper(&conn, 1, "Attention Is All You Need");
+        conn.execute_batch(
+            "INSERT INTO chat_sessions(id, paper_id, kind, title, scope, permission) VALUES
+                 (200, NULL, 'workspace', '跟默认档的会话', 'software', NULL),
+                 (201, NULL, 'workspace', '完全访问的会话', 'software', 'full_access');",
+        )
+        .expect("sessions");
+        let db = Arc::new(Db::new(conn));
+        let perms = Arc::new(PermissionHub::new());
+        let bridge = Bridge::start(
+            dir.path(),
+            dir.path().join("library"),
+            Arc::clone(&db),
+            Arc::new(UiContext::new()),
+            Arc::clone(&perms),
+        )
+        .expect("start");
+        let runtime: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join(RUNTIME_FILE)).expect("runtime file"),
+        )
+        .expect("runtime json");
+        let socket = runtime["socket"].as_str().expect("socket").to_string();
+        let token = runtime["token"].as_str().expect("token").to_string();
+        let call = |id: i64, session: i64, tool: &str, args: Value| {
+            json!({ "id": id, "token": token, "caller": format!("pi:{session}"),
+                    "session_id": session, "tool": tool, "args": args })
+        };
+
+        // 跟默认档的会话（设置里没存 = 请求批准）调闸：请求挂起，等读者点头。
+        let asking_socket = socket.clone();
+        let first = call(
+            1,
+            200,
+            "external_search",
+            json!({ "source": "arxiv", "query": "attention" }),
+        );
+        let asking = tokio::spawn(async move { round_trip(&asking_socket, first).await });
+        let request = wait_pending(&perms).await;
+        assert_eq!(request.kind, "external_search");
+        assert!(request.body.contains("arXiv") && request.body.contains("attention"));
+        assert!(perms.answer(
+            request.id,
+            PermissionAnswer::Granted {
+                text: String::new()
+            }
+        ));
+        let response = asking.await.expect("join");
+        assert_eq!(response["ok"], json!(true), "{response}");
+        assert_eq!(response["granted"], json!(true), "{response}");
+        assert!(perms.pending().is_empty());
+
+        // 完全访问的会话调闸：不挂起，直接放行，应答里写明是哪一档放行的。
+        let response = round_trip(
+            &socket,
+            call(
+                2,
+                201,
+                "external_search",
+                json!({ "source": "openalex", "query": "attention" }),
+            ),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+        assert_eq!(response["granted"], json!(true), "{response}");
+        assert!(
+            response["text"]
+                .as_str()
+                .expect("text")
+                .contains("完全访问"),
+            "{response}"
+        );
+        assert!(perms.pending().is_empty(), "完全访问不该弹确认框");
+
+        // 写工具同理：完全访问的会话存笔记不问；闸之外的工具应答里没有 granted 这一项。
+        let response = round_trip(
+            &socket,
+            call(
+                3,
+                201,
+                "append_note",
+                json!({ "paper_id": 1, "page": 2, "content": "桥上直接写的笔记" }),
+            ),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+        assert!(response.get("granted").is_none(), "{response}");
+        assert!(perms.pending().is_empty());
+
+        // 设置里的默认档改成「接受编辑」：没单独选档的会话 200 下一次调用就按新档办（存笔记不问）。
+        {
+            let conn = db.lock().expect("db");
+            crate::settings::set_setting(
+                &conn,
+                crate::chat::PERMISSION_SETTING_KEY,
+                PermissionLevel::AcceptEdits.as_str(),
+            )
+            .expect("setting");
+        }
+        let response = round_trip(
+            &socket,
+            call(
+                4,
+                200,
+                "append_note",
+                json!({ "paper_id": 1, "page": 2, "content": "跟着新默认档写的笔记" }),
+            ),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+        assert!(perms.pending().is_empty(), "默认档改了就该不问");
+
+        // 桥不认识的调用方没带会话 id：也按默认档。
+        let response = round_trip(
+            &socket,
+            json!({ "id": 5, "token": token, "caller": "pi:none", "tool": "append_note",
+                    "args": { "paper_id": 1, "page": 2, "content": "没带会话 id 的笔记" } }),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+        assert!(perms.pending().is_empty());
+
+        let notes: i64 = {
+            let conn = db.lock().expect("db");
+            conn.query_row(
+                "SELECT COUNT(*) FROM notes WHERE paper_id = 1 AND page = 2",
+                [],
+                |r| r.get(0),
+            )
+            .expect("count")
+        };
+        assert_eq!(notes, 3, "三条笔记都是不问直接写的");
+        let audit = {
+            let conn = db.lock().expect("db");
+            list_audit(&conn, 10).expect("audit")
+        };
+        // 新的在前：没带会话 id 的、会话 200、201 的 append_note，201 / 200 的闸。
+        let seen: Vec<(&str, bool)> = audit
+            .iter()
+            .map(|row| (row.tool.as_str(), row.ok))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("append_note", true),
+                ("append_note", true),
+                ("append_note", true),
+                ("external_search", true),
+                ("external_search", true),
+            ]
+        );
 
         bridge.shutdown();
     }

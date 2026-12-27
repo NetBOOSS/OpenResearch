@@ -19,6 +19,7 @@ import { reactive, ref, toRaw } from "vue";
 import {
   type ChatMessageRecord,
   type ChatSession,
+  type PermissionLevel,
   type SessionKind,
   type SessionScope,
   clearChat,
@@ -27,6 +28,7 @@ import {
   listChatMessages,
   listChatSessions,
   renameChatSession,
+  setChatSessionPermission,
 } from "../api/chat";
 import {
   type AgentBackend,
@@ -45,6 +47,7 @@ import { describeLlmError } from "../api/providers";
 import { answerPermission, pendingPermissions, type PermissionRequest } from "../api/permissions";
 import { normalizeSelection } from "../reader/text";
 import { blobOf, type ImageEnv, browserEnv, MAX_IMAGES, prepareImage } from "./imageInput";
+import { permissionDefault } from "./permissionLevels";
 import { requestOpenPaper } from "./refs";
 
 /** 一条回答里的一次工具调用（卡片）：进行中 ok 还是 null。 */
@@ -684,6 +687,46 @@ export async function renameSession(sessionId: number, title: string): Promise<v
   }
   if (token === conversationToken) {
     chat.error = "重命名失败：名称不能为空，或会话已经不在了。";
+  }
+}
+
+/**
+ * 正在看的这个会话实际生效的权限档（三期 R5-A/A4）：会话里单独选过就用它，没选过跟设置里的
+ * 默认档。把关在工具桥（每次工具调用都按会话读档，不靠提示词），这里只是给界面显示与切换用。
+ */
+export function effectivePermission(): PermissionLevel {
+  return chat.session?.permission ?? permissionDefault.level;
+}
+
+/**
+ * 换正在看的这个会话的权限档（三期 R5-A/A4）。null = 回到跟设置里的默认档。只动这一个会话；
+ * 工具桥下一次调用就按新档办。没有会话时什么都不做（发第一条消息或点「新会话」之后才有会话）。
+ */
+export async function setSessionPermission(level: PermissionLevel | null): Promise<void> {
+  const session = chat.session;
+  if (session === null) {
+    return;
+  }
+  const token = conversationToken;
+  try {
+    await setChatSessionPermission(session.id, level);
+    // 写库的这一会儿可能切走了会话：只认 id——正在看的还是它才换当前会话，列表里那一份
+    // （还在的话）如实记下已经写进库的档。
+    //
+    // 换成新对象，不就地改一个字段：命令那头可能与这里共用同一个对象（浏览器里的假后端
+    // 就是——真 IPC 回的是副本），库写完字段其实已经变了，再赋同一个值界面不会重画。
+    const updated: ChatSession = { ...session, permission: level };
+    if (chat.session?.id === session.id) {
+      chat.session = updated;
+    }
+    const index = chat.sessions.findIndex((item) => item.id === session.id);
+    if (index !== -1) {
+      chat.sessions[index] = updated;
+    }
+  } catch (error) {
+    if (token === conversationToken) {
+      chat.error = `修改权限档失败：${describeLlmError(error)}`;
+    }
   }
 }
 

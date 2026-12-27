@@ -470,6 +470,20 @@ pub fn rename_chat_session(
     crate::chat::rename_session(&conn, session_id, &title)
 }
 
+/// 改一个会话的权限档（三期 R5-A/A4，owner 验收意见 18）。`permission` 是四档之一
+/// （ask / accept_edits / approve_for_me / full_access）；不给 = 回到跟设置里的默认档。
+/// 工具桥每次调用都按会话读这一栏，所以改完对下一次工具调用就生效。
+#[tauri::command]
+pub fn set_chat_session_permission(
+    state: State<'_, AppState>,
+    session_id: i64,
+    permission: Option<String>,
+) -> Result<(), String> {
+    let level = crate::chat::permission_arg(permission.as_deref())?;
+    let conn = state.db.lock().expect("db lock");
+    crate::chat::set_session_permission(&conn, session_id, level)
+}
+
 /// 删除会话（连同消息与压缩状态）。
 #[tauri::command]
 pub fn delete_chat_session(state: State<'_, AppState>, session_id: i64) -> Result<(), String> {

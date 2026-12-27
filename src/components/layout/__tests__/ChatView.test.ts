@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   deleteChatSession: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
+  setChatSessionPermission: vi.fn(),
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
   agentBackendStatus: vi.fn(),
@@ -91,6 +92,7 @@ beforeEach(() => {
   mocks.createChatSession.mockResolvedValue(session(9, { title: "新会话" }));
   mocks.deleteChatSession.mockResolvedValue(undefined);
   mocks.renameChatSession.mockResolvedValue(undefined);
+  mocks.setChatSessionPermission.mockResolvedValue(undefined);
   mocks.agentBackendStatus.mockResolvedValue({
     state: "ready",
     failures: 0,
@@ -194,5 +196,80 @@ describe("ChatView：整页聊天视图（R5-A/A1，owner 意见 1b/8/10a）", (
     await store.openConversation(7);
     await flushPromises();
     expect(wrapper.find('[data-testid="chat-empty"]').text()).toContain("就这篇文献提问");
+  });
+
+  it("头部右侧：模型状态、清空当前对话、权限菜单（三期 R5-A/A4；R5-C 交接）", async () => {
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { permission: "accept_edits" }),
+      session(2),
+    ]);
+    const { wrapper } = await mountView();
+
+    const right = wrapper.find('[data-testid="chat-view"] .header-right');
+    expect(right.find('[data-testid="chat-model-status"]').text()).toBe(
+      "科研助手 · 就绪 · qwen-test",
+    );
+    expect(right.find('[data-testid="chat-clear"]').exists()).toBe(true);
+    expect(right.find('[data-testid="permission-menu-toggle"]').exists()).toBe(true);
+    // 整个视图里各只有一个（右栏不挂载）。
+    expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("接受编辑");
+
+    // 模型状态那一段可以截断：模型名再长，头部也不会被撑出横向滚动。
+    expect(right.find('[data-testid="chat-model-status"]').classes()).toContain("model-status");
+    // 接受编辑不是自动通过档：没有提示条。
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+  });
+
+  it("在这个视图里换档：接口收到会话 id 与档；自动通过档在输入框上方挂提示条，「收回」退回", async () => {
+    const { wrapper, store } = await mountView();
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="permission-menu-toggle"]').trigger("click");
+    await wrapper.find('[data-testid="permission-option-approve_for_me"]').trigger("click");
+    await flushPromises();
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledTimes(1);
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledWith(1, "approve_for_me");
+    expect(store.chat.session?.permission).toBe("approve_for_me");
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("替我批准");
+
+    // 提示条钉在输入框上方（chat-foot 里、输入框之前）。
+    const banner = wrapper.find('[data-testid="permission-banner"]');
+    expect(banner.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="permission-banner-text"]').text()).toContain(
+      "本会话是「替我批准」档",
+    );
+    const foot = wrapper.find(".chat-foot").element;
+    expect(
+      foot
+        .querySelector('[data-testid="permission-banner"]')!
+        .compareDocumentPosition(foot.querySelector('[data-testid="chat-input"]')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await wrapper.find('[data-testid="permission-revoke"]').trigger("click");
+    await flushPromises();
+    expect(mocks.setChatSessionPermission).toHaveBeenLastCalledWith(1, "ask");
+    expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
+  });
+
+  it("还没有会话、默认档是自动通过档：提示新会话会按它；权限菜单与清空钮都灰着", async () => {
+    mocks.listChatSessions.mockResolvedValue([]);
+    const { wrapper } = await mountView();
+    const levels = await import("../../../ai/permissionLevels");
+    levels.permissionDefault.level = "full_access";
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="permission-banner-text"]').text()).toContain(
+      "新会话会按「完全访问」档",
+    );
+    expect(
+      wrapper.find('[data-testid="permission-menu-toggle"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("完全访问");
+    expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeDefined();
+    levels.permissionDefault.level = "ask";
   });
 });

@@ -8,7 +8,8 @@
 二期 D 起 sidecar 还承担两件事：**只读工具与联动 / 写工具**（`AgentTool` 定义在
 `src/tools.mjs`，执行经本机 Unix socket 的工具桥进主应用，见下）与**学术检索**
 （`src/academic.mjs`，二期 E4：arXiv / Semantic Scholar / OpenAlex 三个公开 API 的直调，
-sidecar 自己出网，不经桥）。（二期 D4 的 `--mcp-serve` 子命令——claude 与外部 Agent 经
+sidecar 自己出网；三期 R5-A/A4 起检索之前先经工具桥的闸 `external_search`——桥按会话的
+权限档决定直接放行还是先问读者，没放行就不出网）。（二期 D4 的 `--mcp-serve` 子命令——claude 与外部 Agent 经
 它只读接入——在三期 R2/T1 随这两个后端一起退役，工具桥只服务 pi。）
 
 ## 构建（B0 产物管线）
@@ -71,15 +72,19 @@ sidecar → 主应用（stdout，每行一条）：
 - **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 13 个
   `AgentTool`（8 个只读 + 二期 E 的 search_academic / open_paper / ask_user /
   append_note / import_papers）注册进 Agent 循环；执行时 `src/bridge-client.mjs` 每次调用起一条连接、
-  一行请求一行应答（只读 12 秒上限；要读者确认的工具 165 秒——它们在桥那头等读者
-  点头、下载 PDF），审计里的调用方是 `pi:<会话号>`。
-  `beforeToolCall` 白名单只放行这 13 个名字。
+  一行请求一行应答（只读 12 秒上限；要读者确认的工具与外部检索的闸 165 秒——它们在桥
+  那头等读者点头、下载 PDF），审计里的调用方是 `pi:<会话号>`。
+  `beforeToolCall` 白名单只放行这 13 个名字（闸 `external_search` 不在其中：模型自己叫它
+  会被拦下，只有 sidecar 替 search_academic 去调）。要不要先弹确认框由桥按会话的权限档
+  决定（三期 R5-A/A4：请求批准 / 接受编辑 / 替我批准 / 完全访问），sidecar 不掺和。
 - **claude / 外部 Agent 路线（已退役）**：二期 D4 曾有 `--mcp-serve` 子命令以 MCP
   server 身份在 stdio 上只读接入，claude（`--mcp-config`）与终端里的外部 Agent 都用它；
   三期 R2/T1 随这两个后端一起删除。审计表里历史的 `mcp` / `claude` / `codex` 调用方
   记录仍然可读。
 
-请求一行 JSON：`{id, token, caller, tool, args}`；应答一行：`{id, ok, text, truncated, chars}`。
+请求一行 JSON：`{id, token, caller, tool, args, session_id}`（`session_id` 三期 R4/T4 起，
+桥按它查会话的作用域与权限档）；应答一行：`{id, ok, text, truncated, chars}`；只有闸
+`external_search` 的应答多一项 `granted`（放行与否，不给模型看）。
 `chars` 是截断前的字符数；超过 20,000 时 `text` 被截到上限并带一句缩小范围的提示
 （`truncated: true`）。令牌不符回 `{ok: false, code: "unauthorized"}`；令牌不符与未知工具
 都记审计。

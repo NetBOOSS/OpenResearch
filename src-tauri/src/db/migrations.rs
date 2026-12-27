@@ -19,6 +19,10 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (12, include_str!("migrations/0012_provider_presets.sql")),
     (13, include_str!("migrations/0013_r4_scope_anchors.sql")),
     (14, include_str!("migrations/0014_r5_message_images.sql")),
+    (
+        15,
+        include_str!("migrations/0015_r5_session_permission.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -857,6 +861,78 @@ mod tests {
         );
 
         // 幂等：版本表只记一次 14，再跑一遍什么都不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// R5-A/A4 的验收口径：带着会话的 0014 库升级到 0015。老会话的 permission 是 NULL
+    /// （跟设置里的默认档，行为与原来一致）；能存四档之一，别的值被约束挡住。
+    #[test]
+    fn upgrading_a_v14_database_adds_the_session_permission_column() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v14 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 14)
+            .expect("0014 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v14) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO chat_sessions(id, paper_id, kind, title) VALUES
+                 (1, NULL, 'workspace', '升级前的工作台会话');",
+        )
+        .expect("seed v14 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 老会话：没有单独选过档（NULL）。
+        let old: Option<Option<String>> = conn
+            .query_row(
+                "SELECT permission FROM chat_sessions WHERE id = 1",
+                [],
+                |r| r.get(0),
+            )
+            .expect("old session");
+        assert_eq!(old, None);
+
+        // 四档都能存；五档之外的值被列约束挡住。
+        for level in ["ask", "accept_edits", "approve_for_me", "full_access"] {
+            conn.execute(
+                "UPDATE chat_sessions SET permission = ?1 WHERE id = 1",
+                [level],
+            )
+            .unwrap_or_else(|e| panic!("存 {level}：{e}"));
+        }
+        conn.execute(
+            "UPDATE chat_sessions SET permission = NULL WHERE id = 1",
+            [],
+        )
+        .expect("回到跟默认档");
+        let rejected = conn.execute(
+            "UPDATE chat_sessions SET permission = 'yolo' WHERE id = 1",
+            [],
+        );
+        assert!(rejected.is_err(), "约束之外的值不该存得进去");
+
+        // 幂等：版本表只记一次 15，再跑一遍什么都不变。
         run_migrations(&conn).expect("replay");
         let versions: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))

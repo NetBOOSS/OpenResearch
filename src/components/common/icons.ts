@@ -2,6 +2,9 @@
  * 线性描边图标库（三期 R4/T1）：路径全部照抄原型（prototype/*.html 的 <symbol>），
  * 视觉合同以原型为准，不要自创形状。渲染见 AppIcon.vue；描边样式在 style.css
  * （svg.od-icon 规则：1.5px currentColor）。
+ *
+ * 例外四个（三期 R5-A/A4）：权限档的图标（hand / pencil-square / shield-check / shield-alert）。
+ * 原型里没有它们，照 owner 给的参考图（请求批准 / 接受编辑 / 替我批准 / 完全访问那个菜单）画。
  */
 
 export type IconName = keyof typeof ICONS;
@@ -34,6 +37,13 @@ export const ICONS = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
   dots: '<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>',
   shield: '<path d="M12 3l7 3v5c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6l7-3Z"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  "pencil-square":
+    '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L11 16l-4 1 1-4 9.5-9.5Z"/>',
+  "shield-check":
+    '<path d="M12 3l7 3v5c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6l7-3Z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.4"/>',
+  "shield-alert":
+    '<path d="M12 3l7 3v5c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6l7-3Z"/><path d="M12 8v4.5"/><path d="M12 15.8h.01"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
   play: '<path d="M8 6l10 6-10 6V6Z"/>',
   refresh: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>',

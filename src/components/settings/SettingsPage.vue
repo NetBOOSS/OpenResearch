@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 独立设置页（三期 R1/T4；三期 R4/T8 按原型 06 页重排；R5/C4 加外观与对话两节）：
- * 主区域整页视图，不再是弹窗。分区：外观（主题三选）、对话（发送键）、模型服务
+ * 主区域整页视图，不再是弹窗。分区：外观（主题三选）、对话（发送键、新会话权限）、模型服务
  * （供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新。二期 C5 的 Claude CLI 与
  * E7 的外部 Agent 两块在 R2/T1 随后端一起退役。左下角的设置按钮打开这一页
  * （工具箱标签条上的齿轮按 owner 意见 13 删掉了）。
@@ -11,6 +11,7 @@
  */
 import ThemeSettings from "./ThemeSettings.vue";
 import SendKeySettings from "./SendKeySettings.vue";
+import PermissionDefaultSettings from "./PermissionDefaultSettings.vue";
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
@@ -66,6 +67,8 @@ const emit = defineEmits<{
           <h3 id="settings-sec-sendkey">对话</h3>
         </div>
         <SendKeySettings />
+        <!-- 新会话的权限（三期 R5-A/A4，owner 验收意见 18）：设置页的默认档，只在这里挂一行。 -->
+        <PermissionDefaultSettings />
       </section>
 
       <section

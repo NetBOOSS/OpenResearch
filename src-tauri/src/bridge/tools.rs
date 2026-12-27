@@ -13,6 +13,11 @@
 //! 写与交互工具（`ask_user` / `append_note` / `import_papers`）经 [`ToolContext::perms`]
 //! 弹确认框等读者点头；`open_paper` 的跳转由前端拿工具调用参数自己做（同一份事件流
 //! 里就有参数），桥这边只负责校验与回话。
+//!
+//! 权限档（三期 R5-A/A4）：要不要弹确认框由会话的权限档决定，矩阵只有一个地方——
+//! [`needs_confirmation`]。「接受编辑」起写笔记自动通过，「替我批准」起入库也自动通过，
+//! 「完全访问」连联网检索也放行。外部检索（`search_academic`）的 HTTP 在 sidecar 里，
+//! 所以 sidecar 执行它之前先调桥的内部闸 [`EXTERNAL_SEARCH_GATE`]。
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -22,6 +27,7 @@ use serde_json::Value;
 
 use super::UiContext;
 use super::permissions::{PermissionAnswer, PermissionHub};
+use crate::chat::PermissionLevel;
 
 /// 设计点名的八个只读工具：不要读者确认，执行上限也短。二期外部 Agent 经 `mcp-serve`
 /// 只拿得到这八个（mcp-serve 已在三期 R2/T1 退役，「只读」的口径照旧保留）。
@@ -37,11 +43,17 @@ pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
 ];
 
 /// 联动与写工具（二期 E2/E3/E5）：要读者确认，外部接入曾不给（外部接入已退役）。
+/// 三期 R5-A/A4 起确认与否跟着会话的权限档走（见 [`needs_confirmation`]）。
 pub const INTERACTIVE_TOOL_NAMES: [&str; 4] =
     ["open_paper", "ask_user", "append_note", "import_papers"];
 
-/// 桥认识的所有工具。
-pub const TOOL_NAMES: [&str; 12] = [
+/// 外部检索的闸（三期 R5-A/A4）。不是给模型调的：模型的白名单（sidecar 的 AGENT_TOOLS）
+/// 里没有它，sidecar 在执行 `search_academic` 之前先调它一次，桥按会话的权限档决定
+/// 「直接放行」还是「先问读者」，应答里用 `granted` 明说。
+pub const EXTERNAL_SEARCH_GATE: &str = "external_search";
+
+/// 桥认识的所有工具（12 个给模型的 + 内部闸）。
+pub const TOOL_NAMES: [&str; 13] = [
     READ_ONLY_TOOL_NAMES[0],
     READ_ONLY_TOOL_NAMES[1],
     READ_ONLY_TOOL_NAMES[2],
@@ -54,6 +66,7 @@ pub const TOOL_NAMES: [&str; 12] = [
     INTERACTIVE_TOOL_NAMES[1],
     INTERACTIVE_TOOL_NAMES[2],
     INTERACTIVE_TOOL_NAMES[3],
+    EXTERNAL_SEARCH_GATE,
 ];
 
 /// 这个桥认不认这个工具。
@@ -62,13 +75,39 @@ pub fn is_known_tool(tool: &str) -> bool {
 }
 
 /// 单个工具的执行上限：只读工具很快（15 秒顶天）；要读者确认的工具得把「等点头 +
-/// 干活」都算上（import 还要下载 PDF）。
+/// 干活」都算上（import 还要下载 PDF）；外部检索的闸也可能等读者点头。
 pub fn tool_timeout(tool: &str) -> Duration {
-    if INTERACTIVE_TOOL_NAMES.contains(&tool) {
+    if INTERACTIVE_TOOL_NAMES.contains(&tool) || tool == EXTERNAL_SEARCH_GATE {
         super::INTERACTIVE_TOOL_TIMEOUT
     } else {
         super::TOOL_TIMEOUT
     }
+}
+
+/// 权限矩阵（三期 R5-A/A4，owner 验收意见 18）：这一档下这个工具执行前要不要先问读者。
+/// 要改口径只动这一个函数；四档 × 四个工具的对照在下面的测试里钉着。
+///
+/// | 工具                      | 请求批准 | 接受编辑 | 替我批准 | 完全访问 |
+/// | ------------------------- | -------- | -------- | -------- | -------- |
+/// | ask_user（向读者提问）     | 问       | 问       | 问       | 问       |
+/// | append_note（写笔记）      | 问       | 自动     | 自动     | 自动     |
+/// | import_papers（入库）      | 问       | 问       | 自动     | 自动     |
+/// | external_search（联网检索） | 问       | 问       | 问       | 自动     |
+///
+/// ask_user 哪一档都问：它本身就是向读者提问，不是替读者把关。四档各自有别靠的是最后
+/// 两行——「替我批准」之后唯一还被拦的是联网检索，到「完全访问」才全放开。只读工具
+/// 不在这一栏里（从不设防）。
+pub fn needs_confirmation(permission: PermissionLevel, tool: &str) -> bool {
+    // 到哪一档（1–4）才不用问。
+    let auto_from: u8 = match tool {
+        "append_note" => 2,
+        "import_papers" => 3,
+        EXTERNAL_SEARCH_GATE => 4,
+        // 向读者提问永远要问；只读工具与不认识的名字不用问。
+        "ask_user" => 5,
+        _ => 1,
+    };
+    (permission as u8) + 1 < auto_from
 }
 
 /// 工具执行时要用的旁路状态。数据库以 [`Db`] 传入：工具自己决定什么时候拿锁——
@@ -82,6 +121,8 @@ pub struct ToolContext<'a> {
     pub library_root: &'a Path,
     /// 这一轮会话的作用域（三期 R4/T4 的安全边界，见 []）。
     pub scope: SessionScope,
+    /// 这一轮会话的权限档（三期 R5-A/A4）：写工具与联网检索要不要先问读者。
+    pub permission: PermissionLevel,
 }
 
 /// 会话的作用域（三期 R4/T4）：工具能读哪些文献由它决定，不靠提示词约定。
@@ -1157,8 +1198,114 @@ fn ask_user(perms: &PermissionHub, args: &Value) -> Result<String, String> {
     }
 }
 
+/// 权限档放行了、没弹确认框时，接在工具结果后面的一句：让模型知道读者没有逐条看过，
+/// 别说成「你已经同意了」。
+fn auto_granted_note(permission: PermissionLevel) -> &'static str {
+    match permission {
+        PermissionLevel::Ask => "",
+        PermissionLevel::AcceptEdits => {
+            "（本会话是「接受编辑」档：这次没有弹确认框，读者没有逐条确认。）"
+        }
+        PermissionLevel::ApproveForMe => {
+            "（本会话是「替我批准」档：这次没有弹确认框，读者没有逐条确认。）"
+        }
+        PermissionLevel::FullAccess => {
+            "（本会话是「完全访问」档：这次没有弹确认框，读者没有逐条确认。）"
+        }
+    }
+}
+
+/// 桥执行一个工具的结果：`text` 给模型看；`granted` 只有外部检索的闸有（放行与否，
+/// sidecar 据此决定要不要真的去检索），别的工具是 None。
+#[derive(Debug)]
+pub struct Executed {
+    pub text: String,
+    pub granted: Option<bool>,
+}
+
+/// 桥对一条请求的执行入口（审计在 `handle_request` 里）：12 个给模型的工具走
+/// [`dispatch`]，外部检索的闸走 [`external_search`]。
+pub fn run(context: &ToolContext<'_>, tool: &str, args: &Value) -> Result<Executed, String> {
+    if tool == EXTERNAL_SEARCH_GATE {
+        return external_search(context, args).map(|gate| Executed {
+            text: gate.text,
+            granted: Some(gate.granted),
+        });
+    }
+    dispatch(context, tool, args).map(|text| Executed {
+        text,
+        granted: None,
+    })
+}
+
+/// 外部检索的闸的结论：`text` 给模型看，`granted` 给 sidecar 看。
+struct GateOutcome {
+    granted: bool,
+    text: String,
+}
+
+/// 学术检索的三个源（sidecar 的 search_academic 认的那三个）：键与确认框里的名字。
+const ACADEMIC_SOURCES: [(&str, &str); 3] = [
+    ("arxiv", "arXiv"),
+    ("semanticscholar", "Semantic Scholar"),
+    ("openalex", "OpenAlex"),
+];
+
+/// 外部检索的闸（三期 R5-A/A4）。按会话的权限档：要问就弹确认框等读者，不问直接放行。
+/// 参数先验一遍（源认不认得、关键词有没有），别让读者为一个必然失败的检索点头。
+/// 「读者拒绝」不是错误：`granted = false` 加一句给模型的话，桥那头照常记审计。
+fn external_search(context: &ToolContext<'_>, args: &Value) -> Result<GateOutcome, String> {
+    let source = args
+        .get("source")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let Some(source_name) = ACADEMIC_SOURCES
+        .iter()
+        .find(|(key, _)| *key == source)
+        .map(|(_, name)| *name)
+    else {
+        return Err(format!(
+            "不认识的检索源：{source}（arxiv / semanticscholar / openalex）"
+        ));
+    };
+    let query = query_arg(args)?;
+    if !needs_confirmation(context.permission, EXTERNAL_SEARCH_GATE) {
+        return Ok(GateOutcome {
+            granted: true,
+            text: format!(
+                "已放行：本会话是「{}」档，联网检索不用逐次确认（{source_name}，关键词：{query}）。",
+                context.permission.label()
+            ),
+        });
+    }
+    let answer = context.perms.ask(
+        "external_search",
+        "要联网检索学术源",
+        &format!(
+            "{source_name}，关键词：{query}\n\n会把这个词发给公开的学术检索服务（本机出网）。"
+        ),
+        Vec::new(),
+        args.clone(),
+        PERMISSION_WAIT,
+    );
+    Ok(match answer {
+        PermissionAnswer::Granted { .. } => GateOutcome {
+            granted: true,
+            text: format!("读者同意了这次联网检索（{source_name}，关键词：{query}）。"),
+        },
+        PermissionAnswer::Denied { reason } => GateOutcome {
+            granted: false,
+            text: format!(
+                "读者没有同意这次联网检索（{reason}）。不要再试联网检索：用文献库里已有的内容\
+                 回答，或告诉读者想联网的话可以在权限菜单里换一档。"
+            ),
+        },
+    })
+}
+
 /// append_note（E3）：把对话结论写成一篇文献某一页的笔记（一期的 notes 表，
-/// 阅读器的备注列表直接能看到）。只追加，不改不删；要读者确认。
+/// 阅读器的备注列表直接能看到）。只追加，不改不删。要不要读者确认看会话的权限档：
+/// 「接受编辑」起直接写。
 fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String> {
     let perms = context.perms;
     let paper_id = paper_id_arg(args)?;
@@ -1190,14 +1337,27 @@ fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String
     } else {
         content.to_string()
     };
-    let answer = perms.ask(
-        "append_note",
-        "把结论存为笔记",
-        &format!("写进{label}第 {page} 页：\n\n{preview}"),
-        Vec::new(),
-        args.clone(),
-        PERMISSION_WAIT,
-    );
+    // 要不要问读者看会话的权限档（矩阵见 needs_confirmation）：不问就是权限档替读者点了头。
+    let ask = needs_confirmation(context.permission, "append_note");
+    let answer = if ask {
+        perms.ask(
+            "append_note",
+            "把结论存为笔记",
+            &format!("写进{label}第 {page} 页：\n\n{preview}"),
+            Vec::new(),
+            args.clone(),
+            PERMISSION_WAIT,
+        )
+    } else {
+        PermissionAnswer::Granted {
+            text: String::new(),
+        }
+    };
+    let auto_note = if ask {
+        ""
+    } else {
+        auto_granted_note(context.permission)
+    };
     match answer {
         PermissionAnswer::Granted { .. } => {
             let input = crate::note::NoteInput {
@@ -1215,7 +1375,7 @@ fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String
                 crate::note::create(conn, paper_id, &input)
             })?;
             Ok(format!(
-                "已把笔记写进{label}第 {page} 页（笔记 id={}）。读者在阅读器的备注列表里能看到它。",
+                "已把笔记写进{label}第 {page} 页（笔记 id={}）{auto_note}读者在阅读器的备注列表里能看到它。",
                 note.id
             ))
         }
@@ -1322,17 +1482,25 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         .map(|item| format!("• {}", item.describe()))
         .collect::<Vec<_>>()
         .join("\n");
-    let answer = context.perms.ask(
-        "import_papers",
-        "把检索到的论文入库",
-        &format!(
-            "以下 {} 篇会下载 PDF 并导入文献库（已有的会跳过）：\n\n{listing}",
-            items.len()
-        ),
-        Vec::new(),
-        args.clone(),
-        IMPORT_PERMISSION_WAIT,
-    );
+    // 要不要问读者看会话的权限档：「替我批准」起直接入库（矩阵见 needs_confirmation）。
+    let ask = needs_confirmation(context.permission, "import_papers");
+    let answer = if ask {
+        context.perms.ask(
+            "import_papers",
+            "把检索到的论文入库",
+            &format!(
+                "以下 {} 篇会下载 PDF 并导入文献库（已有的会跳过）：\n\n{listing}",
+                items.len()
+            ),
+            Vec::new(),
+            args.clone(),
+            IMPORT_PERMISSION_WAIT,
+        )
+    } else {
+        PermissionAnswer::Granted {
+            text: String::new(),
+        }
+    };
     // 下载预算从调起就算：等读者确认的时间也算在内，整次调用不会越过桥两头的上限。
     let deadline = started + IMPORT_BUDGET;
     match answer {
@@ -1427,6 +1595,9 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         "（共 {added} 篇入库、{duplicates} 篇跳过、{} 篇没成。）",
         items.len() - added - duplicates
     ));
+    if !ask {
+        out.push_str(auto_granted_note(context.permission));
+    }
     // 设计 7.4 的「入库后跳精读」：跳转靠模型调 open_paper，这里把下一步直接交代清楚
     // （实测只说「可以用 open_paper」时，模型会反过来问读者要不要打开）。
     if let Some(paper_id) = first_added {
@@ -1622,7 +1793,10 @@ fn paper_id_arg(args: &Value) -> Result<i64, String> {
 mod tests {
     use super::*;
     use serde_json::json;
-    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    use super::super::permissions::PermissionRequest;
 
     fn migrated() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -1652,6 +1826,35 @@ mod tests {
         .expect("seed");
     }
 
+    /// 最通用的一个：带上确认通道、库根、作用域、权限档，走生产用的 [`run`]
+    /// （外部检索的闸也走它）。工具用的是同一库文件的另一条连接（生产走共享的那一个 Db）。
+    #[allow(clippy::too_many_arguments)] // 测试替身：把 ToolContext 的每一项都摆成参数
+    fn execute(
+        dir: &Path,
+        ui: &UiContext,
+        perms: &PermissionHub,
+        library_root: &Path,
+        scope: &SessionScope,
+        permission: PermissionLevel,
+        tool: &str,
+        args: Value,
+    ) -> Result<Executed, String> {
+        // 迁移再跑一遍是幂等的：为的是在**这条**连接上注册 fts_bigram 标量函数
+        // （notes / papers 的 FTS 触发器要用；共享连接的生产代码不需要这一步）。
+        let tool_conn = Connection::open(dir.join("t.db")).expect("test db");
+        crate::db::migrations::run_migrations(&tool_conn).expect("migrations on tool connection");
+        let db = crate::db::Db::new(tool_conn);
+        let context = ToolContext {
+            db: &db,
+            ui,
+            perms,
+            library_root,
+            scope: scope.clone(),
+            permission,
+        };
+        run(&context, tool, &args)
+    }
+
     /// 指定作用域的调用（R4/T4 的作用域用例）。
     fn call_scoped(
         conn: &Connection,
@@ -1674,7 +1877,8 @@ mod tests {
         )
     }
 
-    /// [`call_scoped`] 的本体：带确认通道与库根（append_note 用）。
+    /// [`call_scoped`] 的本体：带确认通道与库根（append_note 用）。权限档是「请求批准」
+    /// （每一档都先问读者，R5-A/A4 之前的行为）。
     fn call_with_scope(
         dir: &Path,
         ui: &UiContext,
@@ -1684,17 +1888,17 @@ mod tests {
         tool: &str,
         args: Value,
     ) -> Result<String, String> {
-        let tool_conn = Connection::open(dir.join("t.db")).expect("open tool connection");
-        crate::db::migrations::run_migrations(&tool_conn).expect("migrations on tool connection");
-        let db = crate::db::Db::new(tool_conn);
-        let context = ToolContext {
-            db: &db,
+        execute(
+            dir,
             ui,
             perms,
             library_root,
-            scope: scope.clone(),
-        };
-        dispatch(&context, tool, &args)
+            scope,
+            PermissionLevel::Ask,
+            tool,
+            args,
+        )
+        .map(|done| done.text)
     }
 
     fn call(
@@ -1716,7 +1920,7 @@ mod tests {
     }
 
     /// 带上真库根与确认通道的调用（import / 确认类工具的用例用）。`conn` 是测试本体
-    /// 断言用的那条连接（工具用的是同一库文件的另一条，见下）。
+    /// 断言用的那条连接（工具用的是同一库文件的另一条，见 [`execute`]）。
     fn call_with(
         conn: &Connection,
         dir: &Path,
@@ -1726,22 +1930,40 @@ mod tests {
         tool: &str,
         args: Value,
     ) -> Result<String, String> {
-        // 同一个库文件再开一条连接包成 Db 给工具用（生产走共享的那一个 Db）。
-        // 迁移再跑一遍是幂等的：为的是在**这条**连接上注册 fts_bigram 标量函数
-        // （notes / papers 的 FTS 触发器要用；共享连接的生产代码不需要这一步）。
-        // `conn` 本身这里不用——测试拿它做事后断言。
         let _ = conn;
-        let tool_conn = Connection::open(dir.join("t.db")).expect("test db");
-        crate::db::migrations::run_migrations(&tool_conn).expect("migrations on tool connection");
-        let db = crate::db::Db::new(tool_conn);
-        let context = ToolContext {
-            db: &db,
+        execute(
+            dir,
             ui,
             perms,
             library_root,
-            scope: SessionScope::Software,
-        };
-        dispatch(&context, tool, &args)
+            &SessionScope::Software,
+            PermissionLevel::Ask,
+            tool,
+            args,
+        )
+        .map(|done| done.text)
+    }
+
+    /// 指定权限档、软件级的调用（R5-A/A4 的权限矩阵用例用）。
+    fn call_as(
+        dir: &Path,
+        ui: &UiContext,
+        perms: &PermissionHub,
+        library_root: &Path,
+        permission: PermissionLevel,
+        tool: &str,
+        args: Value,
+    ) -> Result<Executed, String> {
+        execute(
+            dir,
+            ui,
+            perms,
+            library_root,
+            &SessionScope::Software,
+            permission,
+            tool,
+            args,
+        )
     }
 
     #[test]
@@ -3059,5 +3281,450 @@ mod tests {
         }
         // 确认通道里没有挂起的请求。
         assert!(perms.pending().is_empty(), "越权时确认框都不该出现");
+    }
+
+    // ---------- 权限档（三期 R5-A/A4） ----------
+
+    /// 盯着确认通道的看门人：一有请求就记下它、按给定的回答替读者答——该弹框的用例不用等，
+    /// 不该弹框的用例也不会卡到超时才知道（记下来的请求就是证据）。离开作用域就收工。
+    struct PromptWatch {
+        requests: Arc<Mutex<Vec<PermissionRequest>>>,
+        stop: Arc<AtomicBool>,
+    }
+
+    impl PromptWatch {
+        fn requests(&self) -> Vec<PermissionRequest> {
+            self.requests.lock().expect("watch lock").clone()
+        }
+    }
+
+    impl Drop for PromptWatch {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn watch_prompts(perms: &Arc<PermissionHub>, answer: PermissionAnswer) -> PromptWatch {
+        let hub = Arc::clone(perms);
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (log, flag) = (Arc::clone(&requests), Arc::clone(&stop));
+        std::thread::spawn(move || {
+            // 最多盯 10 秒（用例忘了 drop 看门人也不会一直转）。
+            for _ in 0..5_000 {
+                if flag.load(Ordering::SeqCst) {
+                    return;
+                }
+                if let Some(first) = hub.pending().first() {
+                    log.lock().expect("watch lock").push(first.clone());
+                    let _ = hub.answer(first.id, answer.clone());
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        });
+        PromptWatch { requests, stop }
+    }
+
+    /// 权限矩阵：四档 × 四个工具的逐格对照（owner 那四种说法）。改口径就改 needs_confirmation
+    /// 和这张表。
+    #[test]
+    fn permission_matrix_decides_which_tools_ask() {
+        use PermissionLevel::{AcceptEdits, ApproveForMe, Ask, FullAccess};
+        // (工具, [请求批准, 接受编辑, 替我批准, 完全访问])：true = 执行前先问读者。
+        let matrix = [
+            ("ask_user", [true, true, true, true]),
+            ("append_note", [true, false, false, false]),
+            ("import_papers", [true, true, false, false]),
+            (EXTERNAL_SEARCH_GATE, [true, true, true, false]),
+        ];
+        let levels = [Ask, AcceptEdits, ApproveForMe, FullAccess];
+        for (tool, expected) in matrix {
+            for (level, ask) in levels.into_iter().zip(expected) {
+                assert_eq!(
+                    needs_confirmation(level, tool),
+                    ask,
+                    "{tool} @ {}",
+                    level.label()
+                );
+            }
+        }
+        // 只读工具与界面跳转哪一档都不问；闸是桥认识的名字、按交互工具的时限等读者。
+        for tool in READ_ONLY_TOOL_NAMES {
+            for level in levels {
+                assert!(
+                    !needs_confirmation(level, tool),
+                    "{tool} @ {}",
+                    level.label()
+                );
+            }
+        }
+        assert!(!needs_confirmation(Ask, "open_paper"));
+        assert!(is_known_tool(EXTERNAL_SEARCH_GATE));
+        assert_eq!(
+            tool_timeout(EXTERNAL_SEARCH_GATE),
+            super::super::INTERACTIVE_TOOL_TIMEOUT
+        );
+    }
+
+    /// 写笔记：「接受编辑」起不弹确认框、直接写，结果里注明这一档和「读者没有逐条确认」；
+    /// 「请求批准」照旧先问，读者不点头就不写。
+    #[test]
+    fn append_note_writes_without_asking_from_accept_edits() {
+        let (conn, dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let root = dir.path().join("library");
+        let args = json!({"paper_id": 1, "page": 3, "content": "自动写的结论"});
+        for level in [
+            PermissionLevel::AcceptEdits,
+            PermissionLevel::ApproveForMe,
+            PermissionLevel::FullAccess,
+        ] {
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Denied {
+                    reason: "不该问到这里".into(),
+                },
+            );
+            let done = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                "append_note",
+                args.clone(),
+            )
+            .expect("直接写");
+            assert!(
+                watch.requests().is_empty(),
+                "{} 不该弹确认框：{:?}",
+                level.label(),
+                watch.requests()
+            );
+            assert_eq!(done.granted, None, "闸之外的工具有没有 granted 这一项");
+            assert!(
+                done.text.contains("已把笔记写进") && done.text.contains("没有弹确认框"),
+                "{}",
+                done.text
+            );
+            assert!(done.text.contains(level.label()), "{}", done.text);
+            assert!(perms.pending().is_empty());
+        }
+        let written: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM notes WHERE paper_id = 1 AND page = 3 AND content = '自动写的结论'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count");
+        assert_eq!(written, 3, "三档各写了一条");
+
+        // 「请求批准」：先问；读者取消就不写，结果里说明被拒、不带「没有弹确认框」。
+        let perms = Arc::new(PermissionHub::new());
+        let watch = watch_prompts(
+            &perms,
+            PermissionAnswer::Denied {
+                reason: "读者取消了这次提问".into(),
+            },
+        );
+        let done = call_as(
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            PermissionLevel::Ask,
+            "append_note",
+            args,
+        )
+        .expect("问过了");
+        let requests = watch.requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].kind, "append_note");
+        assert!(
+            requests[0].body.contains("自动写的结论"),
+            "{}",
+            requests[0].body
+        );
+        assert!(
+            done.text.contains("读者没有同意写这条笔记") && !done.text.contains("没有弹确认框"),
+            "{}",
+            done.text
+        );
+        let still: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM notes WHERE content = '自动写的结论'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("count");
+        assert_eq!(still, 3, "读者没同意，不该多写");
+    }
+
+    /// 入库：「接受编辑」还要问（入库不是编辑类），读者不点头就不下载；「替我批准」起不问、
+    /// 直接做，结果里注明。条目不带 pdf_url：不联网、不下载，只看确认与否。
+    #[test]
+    fn import_papers_asks_until_approve_for_me() {
+        let (conn, dir) = migrated();
+        seed(&conn);
+        let ui = UiContext::new();
+        let root = dir.path().join("library");
+        let args = json!({
+            "items": [{ "title": "No PDF Here", "source": "openalex", "link": "https://example.org/p/1" }]
+        });
+
+        for level in [PermissionLevel::Ask, PermissionLevel::AcceptEdits] {
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Denied {
+                    reason: "读者取消了这次提问".into(),
+                },
+            );
+            let denied = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                "import_papers",
+                args.clone(),
+            )
+            .expect("问过了");
+            let requests = watch.requests();
+            assert_eq!(requests.len(), 1, "{}", level.label());
+            assert_eq!(requests[0].kind, "import_papers");
+            assert!(
+                requests[0].body.contains("No PDF Here"),
+                "{}",
+                requests[0].body
+            );
+            assert!(
+                denied.text.contains("读者没有同意入库") && !denied.text.contains("没有弹确认框"),
+                "{}",
+                denied.text
+            );
+        }
+
+        for level in [PermissionLevel::ApproveForMe, PermissionLevel::FullAccess] {
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Denied {
+                    reason: "不该问到这里".into(),
+                },
+            );
+            let done = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                "import_papers",
+                args.clone(),
+            )
+            .expect("直接入库");
+            assert!(
+                watch.requests().is_empty(),
+                "{} 不该弹确认框",
+                level.label()
+            );
+            assert!(
+                done.text.contains("没有开放获取的 PDF 链接，未入库"),
+                "{}",
+                done.text
+            );
+            assert!(
+                done.text.contains("没有弹确认框") && done.text.contains(level.label()),
+                "{}",
+                done.text
+            );
+        }
+    }
+
+    /// 联网检索的闸：到「替我批准」为止都先问读者（确认框里写明哪个源、什么词、要出网），
+    /// 同意才放行、不同意明确不放行；「完全访问」不问、直接放行。参数不对在问之前就报错。
+    #[test]
+    fn external_search_gate_asks_until_full_access() {
+        let (_conn, dir) = migrated();
+        let ui = UiContext::new();
+        let root = dir.path().join("library");
+        let args = json!({"source": "openalex", "query": "attention is all you need"});
+        for level in [
+            PermissionLevel::Ask,
+            PermissionLevel::AcceptEdits,
+            PermissionLevel::ApproveForMe,
+        ] {
+            // 读者取消：不放行，给模型的话里说明别再试、可以请读者换一档。
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Denied {
+                    reason: "读者取消了这次提问".into(),
+                },
+            );
+            let denied = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                EXTERNAL_SEARCH_GATE,
+                args.clone(),
+            )
+            .expect("问过了");
+            let requests = watch.requests();
+            assert_eq!(requests.len(), 1, "{}", level.label());
+            assert_eq!(requests[0].kind, "external_search");
+            assert!(
+                requests[0].title.contains("联网检索"),
+                "{}",
+                requests[0].title
+            );
+            assert!(
+                requests[0].body.contains("OpenAlex")
+                    && requests[0].body.contains("attention is all you need")
+                    && requests[0].body.contains("本机出网"),
+                "{}",
+                requests[0].body
+            );
+            assert_eq!(denied.granted, Some(false));
+            assert!(
+                denied.text.contains("读者没有同意这次联网检索"),
+                "{}",
+                denied.text
+            );
+
+            // 读者同意：放行。
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Granted {
+                    text: String::new(),
+                },
+            );
+            let allowed = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                EXTERNAL_SEARCH_GATE,
+                args.clone(),
+            )
+            .expect("问过了");
+            assert_eq!(watch.requests().len(), 1, "{}", level.label());
+            assert_eq!(allowed.granted, Some(true));
+            assert!(
+                allowed.text.contains("读者同意了这次联网检索"),
+                "{}",
+                allowed.text
+            );
+        }
+
+        // 完全访问：不问，直接放行。
+        let perms = Arc::new(PermissionHub::new());
+        let watch = watch_prompts(
+            &perms,
+            PermissionAnswer::Denied {
+                reason: "不该问到这里".into(),
+            },
+        );
+        let passed = call_as(
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            PermissionLevel::FullAccess,
+            EXTERNAL_SEARCH_GATE,
+            args.clone(),
+        )
+        .expect("直接放行");
+        assert!(watch.requests().is_empty(), "完全访问不该弹确认框");
+        assert_eq!(passed.granted, Some(true));
+        assert!(
+            passed.text.contains("「完全访问」档") && passed.text.contains("不用逐次确认"),
+            "{}",
+            passed.text
+        );
+
+        // 参数不对：问之前就报错，不浪费读者一次点头（连「请求批准」档也不弹框）。
+        let perms = Arc::new(PermissionHub::new());
+        let unknown = call_as(
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            PermissionLevel::Ask,
+            EXTERNAL_SEARCH_GATE,
+            json!({"source": "wiki", "query": "anything"}),
+        )
+        .expect_err("不认识的源");
+        assert!(unknown.contains("不认识的检索源"), "{unknown}");
+        let blank = call_as(
+            dir.path(),
+            &ui,
+            &perms,
+            &root,
+            PermissionLevel::Ask,
+            EXTERNAL_SEARCH_GATE,
+            json!({"source": "arxiv", "query": "  "}),
+        )
+        .expect_err("没给关键词");
+        assert!(blank.contains("缺少 query"), "{blank}");
+        assert!(perms.pending().is_empty());
+    }
+
+    /// 向读者提问哪一档都照常问（它不是替读者把关，是模型在问问题）。
+    #[test]
+    fn ask_user_asks_at_every_level() {
+        let (_conn, dir) = migrated();
+        let ui = UiContext::new();
+        let root = dir.path().join("library");
+        for level in crate::chat::PERMISSION_LEVELS {
+            let perms = Arc::new(PermissionHub::new());
+            let watch = watch_prompts(
+                &perms,
+                PermissionAnswer::Granted {
+                    text: "先查综述".into(),
+                },
+            );
+            let done = call_as(
+                dir.path(),
+                &ui,
+                &perms,
+                &root,
+                level,
+                "ask_user",
+                json!({"question": "先查哪个方向？"}),
+            )
+            .expect("问到");
+            assert_eq!(watch.requests().len(), 1, "{}", level.label());
+            assert_eq!(done.text, "读者的回答：先查综述");
+        }
+    }
+
+    /// 权限档只管「要不要先问」，不放宽作用域：完全访问的会话往作用域外的文献写笔记，
+    /// 照样连确认框都不弹就拒绝。
+    #[test]
+    fn permission_level_does_not_widen_the_scope() {
+        let (conn, dir) = migrated();
+        seed_scoped(&conn);
+        let ui = UiContext::new();
+        let perms = Arc::new(PermissionHub::new());
+        let error = execute(
+            dir.path(),
+            &ui,
+            &perms,
+            Path::new("/nonexistent"),
+            &SessionScope::Document(1),
+            PermissionLevel::FullAccess,
+            "append_note",
+            json!({"paper_id": 2, "page": 1, "content": "越权笔记"}),
+        )
+        .expect_err("越权写入要拒绝");
+        assert!(error.contains("越权"), "{error}");
+        assert!(perms.pending().is_empty());
     }
 }

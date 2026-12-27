@@ -608,6 +608,11 @@ fn sync_command(
         "rename_chat_session" => {
             json_of(chat::rename_session(conn, num("sessionId"), &text("title")))
         }
+        // 三期 R5-A/A4：与 `commands::set_chat_session_permission` 一致（不给 = 跟默认档）。
+        "set_chat_session_permission" => json_of(
+            chat::permission_arg(arg("permission").as_str())
+                .and_then(|level| chat::set_session_permission(conn, num("sessionId"), level)),
+        ),
         "delete_chat_session" => {
             let session_id = num("sessionId");
             agent::store::clear_compaction(conn, &agent::session_ref(session_id));

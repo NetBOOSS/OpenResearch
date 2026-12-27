@@ -6,7 +6,11 @@
  * 浏览文献时调工具）；退出回到进来之前的视图（开着文献回阅读器，否则回首页）。
  *
  * 会话与消息都在 `src/ai/store.ts`，这里只管视图：头部（返回、会话菜单、作用域芯片、
- * 模型状态）、通知（错误 / 降级 / 另一轮在回答 / 首页带进来的导入结果）、消息流与输入框。
+ * 模型状态、清空当前对话、权限菜单）、通知（错误 / 降级 / 另一轮在回答 / 首页带进来的
+ * 导入结果 / 自动通过档的常驻提示条）、消息流与输入框。
+ *
+ * 清空当前对话（R5-C 交接，owner 意见 13）与权限菜单（R5-A/A4，owner 意见 18）右栏 AI 面板里
+ * 各有一个：聊天视图开着时工具箱不挂载，同一时刻只有一处。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { type ModelProvider, listModelProviders } from "../../api/providers";
@@ -24,6 +28,9 @@ import { useScopeOptions } from "../../ai/scopeOptions";
 import type { ChatSession } from "../../api/chat";
 import MessageBubble from "../ai/MessageBubble.vue";
 import ChatComposer from "../ai/ChatComposer.vue";
+import ClearConversation from "../ai/ClearConversation.vue";
+import PermissionBanner from "../ai/PermissionBanner.vue";
+import PermissionMenu from "../ai/PermissionMenu.vue";
 import SessionHistoryList from "../ai/SessionHistoryList.vue";
 import ScopeChip from "../ai/ScopeChip.vue";
 import AppIcon from "../common/AppIcon.vue";
@@ -89,6 +96,12 @@ const backendStateText = computed(() => {
       return activeProvider.value === null ? "未配置模型" : "就绪";
   }
 });
+
+/** 头部右侧那一行字：科研助手 · 状态 · 模型名。窄窗口下会被省略号截断，所以同时挂成悬停提示。 */
+const modelStatusText = computed(
+  () =>
+    `科研助手 · ${backendStateText.value}${activeProvider.value !== null ? ` · ${activeProvider.value.model}` : ""}`,
+);
 
 // ---------- 会话菜单（聊天视图里右栏藏着，切换 / 新建 / 改名 / 删除都在这里） ----------
 
@@ -252,9 +265,12 @@ function onSubmitted() {
           @select="applyScopeChoice"
         />
       </div>
-      <div class="header-right mono" data-testid="chat-model-status">
-        科研助手 · {{ backendStateText
-        }}<template v-if="activeProvider !== null"> · {{ activeProvider.model }}</template>
+      <div class="header-right">
+        <span class="model-status mono" data-testid="chat-model-status" :title="modelStatusText">
+          {{ modelStatusText }}
+        </span>
+        <ClearConversation />
+        <PermissionMenu />
       </div>
     </header>
 
@@ -303,6 +319,8 @@ function onSubmitted() {
 
     <div class="chat-foot">
       <div class="chat-column">
+        <!-- 自动通过档的常驻提示条（R5-A/A4）：与右栏面板同一份状态，钉在输入框上方。 -->
+        <PermissionBanner />
         <div v-if="chat.error !== ''" class="chat-error" data-testid="chat-error" role="alert">
           <span>{{ chat.error }}</span>
           <button
@@ -423,9 +441,19 @@ function onSubmitted() {
   flex: none;
 }
 
+/* 右侧一组：模型状态（可截断，截了有悬停提示）+ 清空当前对话 + 权限菜单（两个控件不收缩）。
+   上限取一半：960 宽的窗口里状态那一行还放得下全文，更窄才截。 */
 .header-right {
-  flex: none;
-  max-width: 40%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.model-status {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

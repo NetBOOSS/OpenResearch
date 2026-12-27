@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   deleteChatSession: vi.fn(),
   listChatMessages: vi.fn(),
   clearChat: vi.fn(),
+  setChatSessionPermission: vi.fn(),
   streamTranslation: vi.fn(),
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
@@ -1179,6 +1180,103 @@ describe("clearConversation", () => {
     mocks.clearChat.mockRejectedValue("数据库正忙");
     await store.clearConversation();
     expect(store.chat.error).toBe("清空失败：数据库正忙");
+  });
+});
+
+describe("会话权限档（三期 R5-A/A4，owner 验收意见 18）", () => {
+  /** permissionLevels 与 store 同一批模块：随 freshStore 一起取新的一份。 */
+  async function levels() {
+    return import("../permissionLevels");
+  }
+
+  it("实际生效的档：会话里单独选过用它，没选过跟设置里的默认档，没有会话也是默认档", async () => {
+    const { permissionDefault } = await levels();
+    await store.openConversation(7);
+    expect(store.effectivePermission()).toBe("ask");
+
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { permission: null }),
+      session(2, { permission: "full_access" }),
+    ]);
+    await store.openConversation(7);
+    // 打开的是最近用过的那个（列表第一个：会话 1，没单独选过）。
+    expect(store.chat.session?.id).toBe(1);
+    expect(store.effectivePermission()).toBe("ask");
+
+    permissionDefault.level = "accept_edits";
+    expect(store.effectivePermission()).toBe("accept_edits");
+
+    await store.selectSession(2);
+    expect(store.effectivePermission()).toBe("full_access");
+
+    permissionDefault.level = "ask";
+    expect(store.effectivePermission()).toBe("full_access");
+  });
+
+  it("换档：接口收到会话 id 与档；当前会话与列表里那一份同步；不动 updated_at（不打乱列表次序）", async () => {
+    const before = "2026-12-25 10:00:00";
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { permission: null, updatedAt: before }),
+      session(2, { updatedAt: "2026-12-25 09:00:00" }),
+    ]);
+    await store.openConversation(7);
+    mocks.setChatSessionPermission.mockResolvedValue(undefined);
+
+    await store.setSessionPermission("approve_for_me");
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledTimes(1);
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledWith(1, "approve_for_me");
+    expect(store.chat.session?.permission).toBe("approve_for_me");
+    expect(store.chat.sessions[0]?.permission).toBe("approve_for_me");
+    expect(store.chat.session?.updatedAt).toBe(before);
+    expect(store.chat.sessions.map((item) => item.id)).toStrictEqual([1, 2]);
+    expect(store.chat.error).toBe("");
+
+    // 选回默认档：记成 null。
+    await store.setSessionPermission(null);
+    expect(mocks.setChatSessionPermission).toHaveBeenLastCalledWith(1, null);
+    expect(store.chat.session?.permission).toBeNull();
+    expect(store.chat.sessions[0]?.permission).toBeNull();
+  });
+
+  it("还没有会话时什么都不做；写库失败时给出原因、档不变", async () => {
+    await store.openConversation(7);
+    await store.setSessionPermission("full_access");
+    expect(mocks.setChatSessionPermission).not.toHaveBeenCalled();
+
+    mocks.listChatSessions.mockResolvedValue([session(1, { permission: "ask" })]);
+    await store.openConversation(7);
+    mocks.setChatSessionPermission.mockRejectedValue("数据库正忙");
+    await store.setSessionPermission("full_access");
+    expect(store.chat.error).toBe("修改权限档失败：数据库正忙");
+    expect(store.chat.session?.permission).toBe("ask");
+    expect(store.chat.sessions[0]?.permission).toBe("ask");
+  });
+
+  it("写库的这一会儿切走了会话：结果不落到新看的那个会话上", async () => {
+    let release: (value: undefined) => void = () => undefined;
+    mocks.setChatSessionPermission.mockImplementation(
+      () =>
+        new Promise<undefined>((resolve) => {
+          release = resolve;
+        }),
+    );
+    mocks.listChatSessions.mockResolvedValue([
+      session(1, { permission: "ask" }),
+      session(2, { permission: "ask" }),
+    ]);
+    await store.openConversation(7);
+
+    const pending = store.setSessionPermission("full_access");
+    await store.selectSession(2);
+    release(undefined);
+    await pending;
+
+    expect(mocks.setChatSessionPermission).toHaveBeenCalledWith(1, "full_access");
+    expect(store.chat.session?.id).toBe(2);
+    expect(store.chat.session?.permission).toBe("ask");
+    // 会话 1 那一份（列表里）如实记下已经写进库的档，列表次序不变。
+    expect(store.chat.sessions.find((item) => item.id === 1)?.permission).toBe("full_access");
+    expect(store.chat.error).toBe("");
   });
 });
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * 工具的确认框（二期 E2/E3/E5，设计 5.1 的 PermissionRequest）：ask_user 的问题、
- * append_note 的内容预览、import_papers 的清单，都在这里等读者点头或回答。
- * 挂在工具箱（ToolDock）顶层，不属于任何一个标签：切到备注标签时它也在——
- * 工具在主应用那头阻塞等着，读者不答它就按超时拒绝（三期 R2/T4 从 AI 面板里挪出来的）。
+ * append_note 的内容预览、import_papers 的清单、external_search 的联网检索（三期 R5-A/A4），
+ * 都在这里等读者点头或回答。挂在应用顶层，不属于任何一个面板：切到备注标签、进了聊天视图
+ * 它也在——工具在主应用那头阻塞等着，读者不答它就按超时拒绝（R2/T4 从 AI 面板里挪出来，
+ * R5-A/A1 再挪到 App）。要不要弹这个框由工具桥按会话的权限档决定。
  */
 import { computed, ref, watch } from "vue";
 import { answerPermissionRequest, chat } from "../../ai/store";
@@ -27,6 +28,8 @@ const kindText = computed(() => {
       return "要把结论存为笔记";
     case "import_papers":
       return "要把检索到的论文入库";
+    case "external_search":
+      return "科研助手想联网检索";
     default:
       return "一个工具请求确认";
   }

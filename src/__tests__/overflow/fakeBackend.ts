@@ -142,6 +142,7 @@ const DATA = {
       agentSessionId: "",
       scope: "directory",
       collectionId: 2,
+      permission: null,
       createdAt: AT,
       updatedAt: AT,
     },
@@ -155,6 +156,7 @@ const DATA = {
       agentSessionId: "",
       scope: "document",
       collectionId: null,
+      permission: null,
       createdAt: AT,
       updatedAt: AT,
     },
@@ -167,6 +169,7 @@ const DATA = {
       agentSessionId: "",
       scope: "software",
       collectionId: null,
+      permission: null,
       createdAt: AT,
       updatedAt: AT,
     },
@@ -427,6 +430,7 @@ function installFakeBackend(data: {
         agentSessionId: "",
         scope: args.scope ?? (args.kind === "paper" ? "document" : "software"),
         collectionId: args.collectionId ?? null,
+        permission: null,
         createdAt: NOW,
         updatedAt: NOW,
       };
@@ -442,6 +446,18 @@ function installFakeBackend(data: {
     delete_chat_session: (args) => {
       data.sessions = data.sessions.filter((item) => item.id !== args.sessionId);
       delete data.messages[String(args.sessionId)];
+      return null;
+    },
+    // 清空当前会话的对话历史（R5-C 交接：入口挪回对话面板里面，R5-A/A4）：会话本身留着。
+    clear_chat: (args) => {
+      data.messages[String(args.sessionId)] = [];
+      return null;
+    },
+    // 换这个会话的权限档（R5-A/A4）：null = 回到「跟设置里的默认档」。不动 updatedAt（不打乱
+    // 列表次序），与 Rust 端 set_session_permission 一致。
+    set_chat_session_permission: (args) => {
+      const target = data.sessions.find((item) => item.id === args.sessionId);
+      if (target) target.permission = args.permission ?? null;
       return null;
     },
     agent_send: async (args) => {

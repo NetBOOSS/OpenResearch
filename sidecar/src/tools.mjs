@@ -7,7 +7,7 @@
  * 的读取保持一致（两边都同时认 snake_case 与 camelCase，模型写哪种都行）。
  */
 import { formatAcademic, searchAcademic } from "./academic.mjs";
-import { callBridge } from "./bridge-client.mjs";
+import { callBridge, EXTERNAL_SEARCH_GATE } from "./bridge-client.mjs";
 
 /** 「只读」口径认的 8 个（白名单的一半；AGENT_TOOLS 再加联动 / 写）。 */
 export const READ_ONLY_TOOLS = [
@@ -21,7 +21,9 @@ export const READ_ONLY_TOOLS = [
   "get_session_context",
 ];
 
-/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写 + 学术检索（E2/E3/E4/E5）。 */
+/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写 + 学术检索（E2/E3/E4/E5）。
+ *  三期 R5-A/A4 起学术检索执行前先过桥的内部闸 `external_search`——闸不在这张表里：
+ *  模型自己叫它会被白名单拦下，只有 sidecar 替 search_academic 去调。 */
 export const AGENT_TOOLS = [
   ...READ_ONLY_TOOLS,
   "search_academic",
@@ -251,14 +253,36 @@ const definitions = [
  *
  * @param runtimePath 工具桥运行时文件的路径
  * @param caller 审计里的调用方（如 `pi:<会话>`）
+ * @param sessionId 这一轮的会话 id（R4/T4：桥按会话的作用域与权限档把关）
+ * @param options `fetchImpl` 只给单测换假的 fetch（学术检索那一步），应用里不传
  */
-export function bridgeTools(runtimePath, caller, sessionId = null) {
+export function bridgeTools(runtimePath, caller, sessionId = null, options = {}) {
   const make = (definition) => ({
     ...definition,
     async execute(_toolCallId, params) {
-      // 学术检索（E4）是本地工具：sidecar 直连公开 API，不走工具桥。
+      // 学术检索（E4）的 HTTP 在 sidecar 里（本地直连公开 API），不走工具桥取结果；但三期
+      // R5-A/A4 起要先过桥的闸：桥按会话的权限档决定「直接放行」还是「先问读者」。
+      // 没放行就把桥给的那句话当结果交回模型，不去检索（不出网）。
       if (definition.name === "search_academic") {
-        const result = await searchAcademic(params?.source, params?.query, params?.limit ?? 8);
+        const { source, query } = params ?? {};
+        const gate = await callBridge(
+          runtimePath,
+          caller,
+          EXTERNAL_SEARCH_GATE,
+          { source, query },
+          undefined,
+          sessionId,
+        );
+        if (!gate || gate.ok !== true) {
+          throw new Error(gate?.error ?? "联网检索的确认没有通过");
+        }
+        if (gate.granted !== true) {
+          return {
+            content: [{ type: "text", text: gate.text }],
+            details: { source, count: 0, granted: false },
+          };
+        }
+        const result = await searchAcademic(source, query, params?.limit ?? 8, options.fetchImpl);
         return {
           content: [{ type: "text", text: formatAcademic(result) }],
           details: { source: result.source, count: result.items.length },

@@ -47,6 +47,9 @@ import { formatFindings, measureOverflow, type OverflowReport } from "./measure"
 import {
   BRIDGE_ONLY_VIEWS,
   VIEWS,
+  openConversation,
+  openPaper,
+  openPermissionMenu,
   openView,
   selectToolboxTab,
   setTheme,
@@ -96,6 +99,8 @@ const VIEW_TITLES: Record<ViewName, string> = {
   assistant: "科研助手 · 对话",
   chat: "聊天视图（整页会话）",
   "chat-images": "聊天视图 · 带图片（缩略图与 chips）",
+  "panel-permission": "科研助手 · 权限菜单与提示条",
+  "chat-permission": "聊天视图 · 权限菜单与提示条",
   translate: "全文翻译 · 左原文右译文并排",
   selection: "划线翻译",
   settings: "设置",
@@ -420,6 +425,229 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
             await context.close();
           }
         }, 120_000);
+      }
+    }
+  });
+
+  /** 右栏最窄时会话权限那几个盒子的位置（整段送进页面执行，不引用模块里的东西）。 */
+  function readPermissionLayout() {
+    const PICK = '[data-testid="ai-panel"] ';
+    const rect = (selector: string) => {
+      const el = document.querySelector(selector) as HTMLElement | null;
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      return {
+        left: Math.round(box.left * 10) / 10,
+        right: Math.round(box.right * 10) / 10,
+        top: Math.round(box.top * 10) / 10,
+        bottom: Math.round(box.bottom * 10) / 10,
+        width: Math.round(box.width * 10) / 10,
+        height: Math.round(box.height * 10) / 10,
+      };
+    };
+    return {
+      dock: rect('[data-testid="tool-dock"]'),
+      panel: rect(PICK),
+      statusRow: rect(`${PICK}.backend-row`),
+      toggle: rect(`${PICK}[data-testid="permission-menu-toggle"]`),
+      menu: rect(`${PICK}[data-testid="permission-menu"]`),
+      banner: rect(`${PICK}[data-testid="permission-banner"]`),
+      bannerInScroll:
+        document
+          .querySelector(`${PICK}[data-testid="permission-banner"]`)
+          ?.closest('[data-testid="chat-scroll"]') !== null,
+      bannerLongShown:
+        (
+          document.querySelector(
+            `${PICK}[data-testid="permission-banner-text"]`,
+          ) as HTMLElement | null
+        )?.offsetParent !== null &&
+        getComputedStyle(
+          document.querySelector(`${PICK}[data-testid="permission-banner-text"]`) as HTMLElement,
+        ).display !== "none",
+      bannerShortText:
+        document.querySelector(`${PICK}[data-testid="permission-banner-text-short"]`)
+          ?.textContent ?? "",
+      bannerShortShown:
+        getComputedStyle(
+          document.querySelector(
+            `${PICK}[data-testid="permission-banner-text-short"]`,
+          ) as HTMLElement,
+        ).display !== "none",
+      bannerTitle:
+        document.querySelector(`${PICK}[data-testid="permission-banner"]`)?.getAttribute("title") ??
+        "",
+      options: [...document.querySelectorAll(`${PICK}[data-testid^="permission-option-"]`)].map(
+        (el) => ({
+          id: el.getAttribute("data-testid"),
+          checked: el.getAttribute("aria-checked"),
+          defaultTag: el.querySelector('[data-testid="permission-default-tag"]') !== null,
+          left: Math.round(el.getBoundingClientRect().left * 10) / 10,
+          right: Math.round(el.getBoundingClientRect().right * 10) / 10,
+        }),
+      ),
+      messages: rect(`${PICK}[data-testid="chat-scroll"]`),
+      input: rect(`${PICK}[data-testid="chat-input"]`),
+      send: rect(`${PICK}[data-testid="chat-send"]`),
+      window: { width: window.innerWidth, height: window.innerHeight },
+    };
+  }
+
+  /**
+   * 右栏里的会话权限菜单与提示条（三期 R5-A/A4，owner 验收意见 18），默认宽（340）与拉到最窄
+   * （260）各量一遍：菜单从按钮右缘往左展开，四项都不能伸出面板；设置里的默认档换了，菜单里的
+   * 「默认」标跟着挪、选中的还是这个会话自己那一档；提示条是一句话、只占一行；对话区（输入框 +
+   * 发送钮）还在面板里、在窗口里，消息区没被挤没。只跑假后端——要去设置页点默认档，不动联调桥的库。
+   */
+  describe.skipIf(BACKEND !== "fake")("右栏里的权限菜单与提示条", () => {
+    for (const dockWidth of [340, 260]) {
+      for (const size of SIZES) {
+        const sizeLabel = `${size.width}×${size.height}`;
+        for (const theme of THEMES) {
+          const fileStem = `panel-permission-narrow${dockWidth === 340 ? "" : `-${dockWidth}`}-${theme}${sizeSuffix(size)}`;
+          it(`${theme === "dark" ? "深色" : "浅色"} · ${sizeLabel} · 右栏 ${dockWidth}：菜单不出面板，「默认」标跟着设置走，对话区不被挤没`, async () => {
+            if (!browser || !vite) throw new Error("运行环境没起来");
+            const { context, page } = await openApp(
+              browser,
+              vite.base,
+              "fake",
+              fakeInitScript(theme),
+              size,
+            );
+            const pageErrors: string[] = [];
+            page.on("pageerror", (error) => pageErrors.push(`pageerror: ${error.message}`));
+            try {
+              // 设置里的默认档点成「接受编辑」（走设置页上的真按钮）。
+              await page.locator('[data-testid="app-settings-open"]').click();
+              await waitFor(
+                page,
+                "设置页的新会话权限",
+                () =>
+                  !!document.querySelector(
+                    '[data-testid="permission-default-option-accept_edits"]',
+                  ),
+              );
+              await page.locator('[data-testid="permission-default-option-accept_edits"]').click();
+              await page.locator('[data-testid="settings-page-close"]').click();
+
+              // 先开那篇有会话的文献：最小窗口下右栏拉开后文献列表只剩 360 宽、标题列看不见，
+              // 趁右栏还收着（最小窗口下工具箱默认收成窄竖栏）的时候点行。
+              await openPaper(page, 0, FAKE_VIEW_OPTIONS.paperKeyword);
+              // 拉开工具箱（读者手点的那一下）。
+              await selectToolboxTab(page, "ai");
+              await waitFor(
+                page,
+                "右栏会话列表",
+                () =>
+                  !!document.querySelector('[data-testid="ai-panel"] [data-testid="session-list"]'),
+              );
+              // 默认宽那一轮不拖；最窄那一轮：拖着分隔条往右拖一大段，右栏收到 260 就不再收。
+              if (dockWidth < 340) {
+                const handle = (await page
+                  .locator('[data-testid="tool-dock-resizer"]')
+                  .boundingBox())!;
+                const gripY = handle.y + Math.min(20, handle.height / 2);
+                await page.mouse.move(handle.x + handle.width / 2, gripY);
+                await page.mouse.down();
+                await page.mouse.move(handle.x + 900, gripY, { steps: 10 });
+                await page.mouse.up();
+              }
+              await waitFor(
+                page,
+                "右栏到了要量的宽度",
+                (width: number) =>
+                  Math.round(
+                    document.querySelector('[data-testid="tool-dock"]')?.getBoundingClientRect()
+                      .width ?? 0,
+                  ) === width,
+                { arg: dockWidth },
+              );
+
+              // 指名看这篇文献的会话（右栏自动打开的是列表第一个）→ 换到「替我批准」→ 把菜单点开。
+              await openConversation(page, FAKE_VIEW_OPTIONS.sessionKeyword);
+              await openPermissionMenu(page, "approve_for_me");
+              await page.waitForTimeout(200);
+              const layout = await page.evaluate(readPermissionLayout);
+              const report: OverflowReport = await page.evaluate(measureOverflow);
+              if (OUT_DIR) {
+                await shot(page, `${fileStem}.png`);
+                await writeFile(
+                  path.join(OUT_DIR, `${fileStem}.json`),
+                  JSON.stringify({ layout, report, pageErrors }, null, 2),
+                );
+              }
+              const where = (box: Record<string, number> | null) =>
+                box === null
+                  ? "(没有这个元素)"
+                  : `左 ${box.left} 右 ${box.right} 上 ${box.top} 下 ${box.bottom}`;
+
+              expect(layout.dock?.width, "右栏宽度").toBe(dockWidth);
+              // 菜单四项，都在面板里（菜单从按钮右缘往左展开，右缘不超出面板，左缘也不伸出面板左边）。
+              expect(layout.menu, "权限菜单没点开").not.toBeNull();
+              expect(layout.menu!.left).toBeGreaterThanOrEqual(layout.panel!.left);
+              expect(layout.menu!.right).toBeLessThanOrEqual(layout.panel!.right + 0.5);
+              expect(layout.menu!.bottom).toBeLessThanOrEqual(layout.window.height);
+              expect(layout.options.map((option) => option.id)).toStrictEqual([
+                "permission-option-ask",
+                "permission-option-accept_edits",
+                "permission-option-approve_for_me",
+                "permission-option-full_access",
+              ]);
+              for (const option of layout.options) {
+                expect(option.left, `${option.id} 左缘`).toBeGreaterThanOrEqual(layout.menu!.left);
+                expect(option.right, `${option.right} 右缘`).toBeLessThanOrEqual(
+                  layout.menu!.right + 0.5,
+                );
+              }
+              // 选中的是这个会话自己的档（替我批准）；「默认」标在设置里那一档上（接受编辑）。
+              expect(layout.options.filter((option) => option.checked === "true")).toStrictEqual([
+                expect.objectContaining({ id: "permission-option-approve_for_me" }),
+              ]);
+              expect(layout.options.filter((option) => option.defaultTag)).toStrictEqual([
+                expect.objectContaining({ id: "permission-option-accept_edits" }),
+              ]);
+              // 常驻提示条：右栏里是消息区最上面的一条（吸顶的壳子里）；一句话只占一行，整句在悬停提示上。
+              expect(layout.banner, "提示条").not.toBeNull();
+              expect(layout.bannerInScroll, "提示条不在消息区里").toBe(true);
+              expect(layout.banner!.left).toBeGreaterThanOrEqual(layout.panel!.left);
+              expect(layout.banner!.right).toBeLessThanOrEqual(layout.panel!.right + 0.5);
+              expect(layout.bannerLongShown, "右栏里不该显示整句").toBe(false);
+              expect(layout.bannerShortShown, "右栏里该显示一句话").toBe(true);
+              expect(layout.bannerShortText).toBe("替我批准档：不再逐次确认");
+              expect(layout.bannerTitle).toBe(
+                "本会话是「替我批准」档：存笔记、入库不再逐次确认；联网检索仍会问你。",
+              );
+              expect(
+                layout.banner!.height,
+                `提示条占了一行以上：${where(layout.banner)}`,
+              ).toBeLessThanOrEqual(34);
+              // 输入框与发送钮还在面板里、在窗口里；消息区没被挤没。
+              expect(layout.input, "输入框").not.toBeNull();
+              expect(layout.send, "发送钮").not.toBeNull();
+              const lowest = Math.max(layout.input!.bottom, layout.send!.bottom);
+              expect(
+                lowest,
+                `输入框 ${where(layout.input)}，发送钮 ${where(layout.send)}`,
+              ).toBeLessThanOrEqual(layout.window.height);
+              expect(lowest).toBeLessThanOrEqual(layout.panel!.bottom + 0.5);
+              expect(
+                layout.messages?.height ?? 0,
+                `消息区被挤没了：输入框 ${where(layout.input)}，面板 ${where(layout.panel)}，` +
+                  `状态行 ${where(layout.statusRow)}，窗口高 ${layout.window.height}`,
+              ).toBeGreaterThanOrEqual(40);
+              expect(
+                report.findings,
+                `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+              ).toEqual([]);
+              expect(pageErrors).toEqual([]);
+            } catch (error) {
+              await saveFailureState(page, fileStem, error);
+              throw error;
+            } finally {
+              await context.close();
+            }
+          }, 120_000);
+        }
       }
     }
   });

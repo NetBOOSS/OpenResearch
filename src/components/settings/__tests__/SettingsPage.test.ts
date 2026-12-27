@@ -75,4 +75,23 @@ describe("SettingsPage：独立设置页（R1/T4；R4/T8 按原型 06 页重排�
     await flushPromises();
     expect(wrapper.emitted("changed")).toHaveLength(1);
   });
+
+  it("「对话」分区里是两行：发送键，新会话权限（三期 R5-A/A4 加的后一行）", async () => {
+    const wrapper = await open();
+    const section = wrapper.find('[data-testid="settings-section-sendkey"]');
+    expect(section.find('[data-testid="send-key-settings"]').exists()).toBe(true);
+    const permission = section.find('[data-testid="permission-default-settings"]');
+    expect(permission.exists()).toBe(true);
+    // 与权限菜单同一份四档（名字与次序）。
+    expect(
+      permission
+        .findAll('[data-testid^="permission-default-option-"]')
+        .map((option) => option.text()),
+    ).toEqual(["请求批准", "接受编辑", "替我批准", "完全访问"]);
+    // 行的样式沿用这一页的 cache-row（窄版时按钮挪到说明下面靠右）。
+    expect(permission.classes()).toContain("cache-row");
+    expect(section.findAll(".cache-row")).toHaveLength(2);
+    // 分区数不变：默认档挂在「对话」里，没有另起一节。
+    expect(wrapper.findAll(".set-scroll > .set-section")).toHaveLength(5);
+  });
 });

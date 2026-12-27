@@ -27,6 +27,9 @@ pub struct ChatSessionRecord {
     pub scope: String,
     /// 目录级会话绑定的目录；其余为 None。
     pub collection_id: Option<i64>,
+    /// 这个会话单独选过的权限档（三期 R5-A/A4；[`PermissionLevel::as_str`] 的值）；
+    /// None = 没选过，跟设置里的默认档。真正生效的是 [`effective_permission`]。
+    pub permission: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -206,6 +209,139 @@ impl std::fmt::Debug for ChatMessageRecord {
 /// 会话的后端取值（与应用层的选择一致）。
 pub const SESSION_BACKENDS: [&str; 4] = ["auto", "pi", "claude", "direct"];
 
+// ---------- 权限档（三期 R5-A/A4，owner 验收意见 18） ----------
+
+/// 会话的权限档，从严到宽。工具桥按它决定写工具与联网检索执行前要不要先弹确认框
+/// （矩阵在 `bridge::tools::needs_confirmation`）；系统提示里也照它说一遍。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PermissionLevel {
+    /// 1 请求批准：写笔记、入库、联网检索逐次确认（原来的行为）。
+    Ask,
+    /// 2 接受编辑：写笔记自动通过；入库、联网检索仍确认。
+    AcceptEdits,
+    /// 3 替我批准：写操作都自动通过；联网检索仍确认。
+    ApproveForMe,
+    /// 4 完全访问：全部自动通过，含联网检索。
+    FullAccess,
+}
+
+/// 四档，按菜单里的次序。
+pub const PERMISSION_LEVELS: [PermissionLevel; 4] = [
+    PermissionLevel::Ask,
+    PermissionLevel::AcceptEdits,
+    PermissionLevel::ApproveForMe,
+    PermissionLevel::FullAccess,
+];
+
+/// 设置表里的键：新会话默认的权限档（没存 = ask）。设置页的「对话」分区写它。
+pub const PERMISSION_SETTING_KEY: &str = "agent_permission";
+
+impl PermissionLevel {
+    /// 存库 / 设置表 / 前端接口里的写法。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PermissionLevel::Ask => "ask",
+            PermissionLevel::AcceptEdits => "accept_edits",
+            PermissionLevel::ApproveForMe => "approve_for_me",
+            PermissionLevel::FullAccess => "full_access",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        PERMISSION_LEVELS
+            .into_iter()
+            .find(|level| level.as_str() == raw)
+    }
+
+    /// 菜单里的名字（照 owner 的说法）。
+    pub fn label(self) -> &'static str {
+        match self {
+            PermissionLevel::Ask => "请求批准",
+            PermissionLevel::AcceptEdits => "接受编辑",
+            PermissionLevel::ApproveForMe => "替我批准",
+            PermissionLevel::FullAccess => "完全访问",
+        }
+    }
+
+    /// 这一档下哪些会先问读者（系统提示里的【权限】一段用）。
+    pub fn rule(self) -> &'static str {
+        match self {
+            PermissionLevel::Ask => {
+                "存笔记、入库、联网检索每一步都会先弹确认框问读者，同意了才执行。"
+            }
+            PermissionLevel::AcceptEdits => {
+                "存笔记不用确认、直接做；入库和联网检索会先弹确认框问读者，同意了才执行。"
+            }
+            PermissionLevel::ApproveForMe => {
+                "存笔记、入库都不用确认、直接做；联网检索会先弹确认框问读者，同意了才执行。"
+            }
+            PermissionLevel::FullAccess => "存笔记、入库、联网检索都不用确认、直接做。",
+        }
+    }
+
+    /// 写操作会不会自动通过（3、4 档）：界面上为它常驻一条提示。
+    pub fn approves_automatically(self) -> bool {
+        self >= PermissionLevel::ApproveForMe
+    }
+}
+
+/// 设置里的默认权限档（没存、存了认不出的值都按 ask）。
+pub fn default_permission(conn: &Connection) -> PermissionLevel {
+    crate::settings::get_setting(conn, PERMISSION_SETTING_KEY)
+        .ok()
+        .flatten()
+        .and_then(|raw| PermissionLevel::parse(&raw))
+        .unwrap_or(PermissionLevel::Ask)
+}
+
+/// 这一会话实际生效的权限档：会话里单独选过就用它，没选过跟设置里的默认档。会话查不到
+/// （已删 / 调用方没带 id）也按默认档。工具桥每次调用都读一遍：菜单里换了档，下一次
+/// 工具调用立刻按新档办，不用等下一轮。
+pub fn effective_permission(conn: &Connection, session_id: Option<i64>) -> PermissionLevel {
+    session_id
+        .and_then(|id| {
+            conn.query_row(
+                "SELECT permission FROM chat_sessions WHERE id = ?1",
+                [id],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .ok()
+        })
+        .flatten()
+        .and_then(|raw| PermissionLevel::parse(&raw))
+        .unwrap_or_else(|| default_permission(conn))
+}
+
+/// 前端 / 联调桥传来的权限档参数：不给（或空串）= 回到跟设置里的默认档；四档之外报错
+/// （文案直接给读者看）。
+pub fn permission_arg(raw: Option<&str>) -> Result<Option<PermissionLevel>, String> {
+    match raw.map(str::trim).filter(|raw| !raw.is_empty()) {
+        None => Ok(None),
+        Some(raw) => PermissionLevel::parse(raw).map(Some).ok_or_else(|| {
+            format!("未知的权限档：{raw}（ask / accept_edits / approve_for_me / full_access）")
+        }),
+    }
+}
+
+/// 改一个会话的权限档；None = 回到跟设置里的默认档。不动 updated_at（换一档不算
+/// 「最近用过」，不打乱会话列表的次序）。
+pub fn set_session_permission(
+    conn: &Connection,
+    id: i64,
+    level: Option<PermissionLevel>,
+) -> Result<(), String> {
+    let changed = conn
+        .execute(
+            "UPDATE chat_sessions SET permission = ?1 WHERE id = ?2",
+            rusqlite::params![level.map(PermissionLevel::as_str), id],
+        )
+        .map_err(|e| format!("修改权限档失败：{e}"))?;
+    if changed == 0 {
+        return Err("会话不存在，可能已被删除。".to_string());
+    }
+    Ok(())
+}
+
 /// 新建会话。文献会话要给 paper_id，工作台会话给 None。
 ///
 /// 作用域（R4/T2 起）：paper 会话恒为 document；workspace 会话可以是 software（头脑风暴，
@@ -280,7 +416,7 @@ pub fn list_sessions(
     let mut stmt = conn
         .prepare(
             "SELECT id, paper_id, kind, title, backend, agent_session_id, scope, collection_id,
-                    created_at, updated_at
+                    permission, created_at, updated_at
              FROM chat_sessions
              WHERE (?1 IS NULL AND kind = 'workspace')
                 OR (?1 IS NOT NULL AND (paper_id = ?1 OR kind = 'workspace'))
@@ -535,7 +671,7 @@ pub fn clear_messages(conn: &Connection, session_id: i64) -> Result<(), String> 
 fn fetch_session(conn: &Connection, id: i64) -> Option<ChatSessionRecord> {
     conn.query_row(
         "SELECT id, paper_id, kind, title, backend, agent_session_id, scope, collection_id,
-                created_at, updated_at
+                permission, created_at, updated_at
          FROM chat_sessions WHERE id = ?1",
         [id],
         row_to_session,
@@ -553,8 +689,9 @@ fn row_to_session(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatSessionRecord
         agent_session_id: row.get(5)?,
         scope: row.get(6)?,
         collection_id: row.get(7)?,
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
+        permission: row.get(8)?,
+        created_at: row.get(9)?,
+        updated_at: row.get(10)?,
     })
 }
 
@@ -962,5 +1099,112 @@ mod tests {
             Err("读不到这个文件（可能已经被移走或删除）。".to_string())
         );
         assert!(read_image_file(dir.path().to_str().expect("utf8 path")).is_err());
+    }
+
+    /// 三期 R5-A/A4：会话的权限档。没单独选过（NULL）的跟设置里的默认档（没存 = ask）；
+    /// 单独选过的记住自己那一档，设置再改也不跟；换档不动 updated_at（不打乱列表次序）；
+    /// 回到 NULL 又开始跟默认档；不存在的会话报错；查不到的会话按默认档。
+    #[test]
+    fn session_permission_follows_the_default_until_set_explicitly() {
+        let (conn, _dir) = setup();
+        let first = create_session(&conn, "workspace", None, "一", None, None).expect("会话 1");
+        let second = create_session(&conn, "workspace", None, "二", None, None).expect("会话 2");
+        assert_eq!(first.permission, None, "新会话没有单独选过档");
+
+        // 都没选过：跟默认档（设置里没存 = 请求批准）；没有会话 id 也一样。
+        assert_eq!(
+            effective_permission(&conn, Some(first.id)),
+            PermissionLevel::Ask
+        );
+        assert_eq!(effective_permission(&conn, None), PermissionLevel::Ask);
+        assert_eq!(
+            effective_permission(&conn, Some(9999)),
+            PermissionLevel::Ask
+        );
+
+        // 设置里改成「接受编辑」：没选过的跟着变。
+        crate::settings::set_setting(&conn, PERMISSION_SETTING_KEY, "accept_edits")
+            .expect("setting");
+        assert_eq!(
+            effective_permission(&conn, Some(first.id)),
+            PermissionLevel::AcceptEdits
+        );
+
+        // 会话二单独选了「完全访问」：记住自己那一档，设置再改也不跟。
+        set_session_permission(&conn, second.id, Some(PermissionLevel::FullAccess)).expect("set");
+        assert_eq!(
+            get_session(&conn, second.id)
+                .expect("会话 2")
+                .permission
+                .as_deref(),
+            Some("full_access")
+        );
+        crate::settings::set_setting(&conn, PERMISSION_SETTING_KEY, "ask").expect("setting");
+        assert_eq!(
+            effective_permission(&conn, Some(first.id)),
+            PermissionLevel::Ask
+        );
+        assert_eq!(
+            effective_permission(&conn, Some(second.id)),
+            PermissionLevel::FullAccess
+        );
+
+        // 换档不动 updated_at：会话列表还是「最近用过的在前」的次序。
+        set_session_permission(&conn, second.id, Some(PermissionLevel::ApproveForMe)).expect("set");
+        assert_eq!(
+            get_session(&conn, second.id).expect("会话 2").updated_at,
+            second.updated_at
+        );
+        assert_eq!(
+            list_sessions(&conn, None).expect("list")[0].id,
+            second.id,
+            "换档不该把会话顶到最前"
+        );
+
+        // 回到跟默认档。
+        set_session_permission(&conn, second.id, None).expect("clear");
+        assert_eq!(
+            get_session(&conn, second.id).expect("会话 2").permission,
+            None
+        );
+        assert_eq!(
+            effective_permission(&conn, Some(second.id)),
+            PermissionLevel::Ask
+        );
+
+        // 设置里存了认不出的值：按 ask。
+        crate::settings::set_setting(&conn, PERMISSION_SETTING_KEY, "yolo").expect("setting");
+        assert_eq!(default_permission(&conn), PermissionLevel::Ask);
+        // 不存在的会话：报错，不悄悄成功。
+        assert!(set_session_permission(&conn, 9999, Some(PermissionLevel::Ask)).is_err());
+
+        // 四档的名字与存法一一对应。
+        assert_eq!(
+            PERMISSION_LEVELS
+                .iter()
+                .map(|level| (level.as_str(), level.label()))
+                .collect::<Vec<_>>(),
+            [
+                ("ask", "请求批准"),
+                ("accept_edits", "接受编辑"),
+                ("approve_for_me", "替我批准"),
+                ("full_access", "完全访问")
+            ]
+        );
+        assert_eq!(PermissionLevel::parse("nope"), None);
+        // 前端传来的参数：不给 / 空串 = 跟默认档；四档之外报人话。
+        assert_eq!(permission_arg(None), Ok(None));
+        assert_eq!(permission_arg(Some("  ")), Ok(None));
+        assert_eq!(
+            permission_arg(Some("accept_edits")),
+            Ok(Some(PermissionLevel::AcceptEdits))
+        );
+        assert!(
+            permission_arg(Some("yolo"))
+                .unwrap_err()
+                .contains("未知的权限档：yolo")
+        );
+        assert!(!PermissionLevel::AcceptEdits.approves_automatically());
+        assert!(PermissionLevel::ApproveForMe.approves_automatically());
     }
 }

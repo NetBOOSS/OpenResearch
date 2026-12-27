@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // AI 助手面板的内容（三期 R1/T2 起收进右侧工具箱 ToolDock 的「AI 助手」标签：
-// 顶栏（标签条、清空、设置齿轮、收起）归 ToolDock 管，这里只留会话列表、模型状态与
-// 对话面板；「去配置」向上发 open-settings，由 ToolDock 打开设置）。
+// 顶栏（标签条、收起）归 ToolDock 管，这里只留会话列表、模型状态（R5-A/A4 起连同
+// 这个会话的权限菜单）与对话面板；「去配置」向上发 open-settings，由 ToolDock 打开设置）。
 // M4 起提供模型服务设置入口并显示当前使用中的模型；M5 起里面是对话面板。
 // 三期 R2/T1 起只有科研助手（pi sidecar）一条路：回答方式切换删掉，这里只显示它的
 // 状态（就绪 / 启动中 / 重启中 / 已降级 / 未检测到）与当前模型；它没能回答的那一轮
@@ -22,6 +22,7 @@ import {
 } from "../../ai/store";
 import AppIcon from "../common/AppIcon.vue";
 import ChatPanel from "../ai/ChatPanel.vue";
+import PermissionMenu from "../ai/PermissionMenu.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import SessionHistoryList from "../ai/SessionHistoryList.vue";
 
@@ -202,16 +203,23 @@ watch(
             data-testid="agent-backend-state"
             >{{ backendStateText }}</span
           >
-          <button
-            v-if="chat.sidecarLogPath !== ''"
-            type="button"
-            class="log-button"
-            data-testid="agent-log-reveal"
-            title="在 Finder 中显示科研助手的运行日志（有记录后才会生成）"
-            @click="revealSidecarLog"
-          >
-            日志
-          </button>
+          <!-- 右端一组（靠右）：日志入口 + 这个会话的权限档（R5-A/A4，owner 意见 18：请求批准 /
+               接受编辑 / 替我批准 / 完全访问；聊天视图头部有同一个，那里工具箱不挂载，同一时刻
+               只有一处）。两个绑在一起：右栏最窄时整组换到下一行，还是靠右——权限菜单从按钮
+               右缘往左展开，按钮不在右缘，菜单就伸出面板左边被裁掉了。 -->
+          <div class="backend-tools">
+            <button
+              v-if="chat.sidecarLogPath !== ''"
+              type="button"
+              class="log-button"
+              data-testid="agent-log-reveal"
+              title="在 Finder 中显示科研助手的运行日志（有记录后才会生成）"
+              @click="revealSidecarLog"
+            >
+              日志
+            </button>
+            <PermissionMenu />
+          </div>
         </div>
         <template v-if="activeProvider !== null">
           <span class="status-label">当前模型</span>
@@ -285,12 +293,23 @@ watch(
   color: var(--fg-2);
 }
 
-/* 科研助手的标签与状态（二期 B7 的芯片保留，R2/T1 起不再有切换） */
+/* 科研助手的标签与状态（二期 B7 的芯片保留，R2/T1 起不再有切换）。
+   R5-A/A4 起这一行右端还有权限菜单；右栏拉到最窄（260）时一行放不下，换行而不是挤出框。 */
 .backend-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+/* 靠右的一组（日志 + 权限菜单）：换到下一行时也靠右（权限菜单从按钮右缘往左展开）。 */
+.backend-tools {
+  margin-left: auto;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  max-width: 100%;
 }
 
 .backend-label {
@@ -321,7 +340,6 @@ watch(
 }
 
 .log-button {
-  margin-left: auto;
   border: none;
   background: transparent;
   padding: 0;

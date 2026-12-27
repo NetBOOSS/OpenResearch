@@ -140,6 +140,7 @@ pub fn run() {
             commands::list_chat_sessions,
             commands::create_chat_session,
             commands::rename_chat_session,
+            commands::set_chat_session_permission,
             commands::delete_chat_session,
             commands::list_chat_messages,
             commands::clear_chat,
