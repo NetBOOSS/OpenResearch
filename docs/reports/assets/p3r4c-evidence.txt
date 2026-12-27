@@ -1,0 +1,152 @@
+P3R4-C 证据（C1 译文缓存按内容对齐 + C2 叠排上下标切碎修复）
+分支 feature/p3-r4c-pipeline（基点 feature/p3-r4 = 4b8d6fb，主工位 R4/T6 顶）
+提交：C1 = 2a69af6，C2 = 86c5822；取数时间 2026-12-27
+
+================================================================
+一、素材与现场（只读声明）
+================================================================
+- R-GCN 真实 pdf.js TextItems（9 页，188+ 片段/页，含 fontName）：
+  /tmp/p3r3-evidence/rgcn-pages.json —— R3 取证时从论文导出，本轮只读。
+- R-GCN 真实译文缓存（224 段，owner 库 translations 表只读导出，
+  含 segment_index / source_hash（未规范化原文哈希）/ source_text /
+  translated_text / status / model）：/tmp/p3r3-evidence/rgcn-translations.json，
+  只读；灌进的是 cargo 临时目录里的临时库，跑完即删，没碰真实应用库。
+- episodic（10 页 7.1MB）/ smash（30 页）/ survey（47 页 8.45MB）三篇的
+  pages.json 同目录，同样只读，只用来复核 C2 有无误伤。
+- 复现脚本在 /tmp/p3r4c/（node --experimental-strip-types 直跑仓库 TS 模块），
+  产物段落清单 paras-before-*.txt（修前基线 = C1 提交里的 text.ts）与
+  paras-repo-after-*.txt（HEAD）逐字可比。
+
+================================================================
+二、C2 叠排上下标：四篇论文修前 / 修后段落 diff
+================================================================
+命令：node --experimental-strip-types /tmp/p3r4c/paragraph-diff-final.ts
+（before = git show 2a69af6:src/reader/text.ts 的段落输出；after = HEAD 的）
+
+rgcn: before=224 after=218 removed=11 added=5
+  - where N r
+  - i denotes the set of neighbor indices of node i un-
+  - der relation r ∈ R. ci,r is a problem-specific normalization constant that can either be learned or chosen in advance (such as ci,r = |N r
+  - Thereby, W (l)r are block-diagonal matrices: diag(Q(l)
+  - Br) with Q
+  - Results All results in Table 2 are reported on the train/test benchmark splits from Ristoski, de Vries, and Paulheim (2016). We further set aside 20% of the training set as a validation set for hyperparameter tuning. For R-GCN, we report performance of a 2-layer model with 16 hidden units (10 for AM), basis function decomposition (Eq. 3), and trained with Adam (Kingma and Ba 2014) for 50 epochs using a learning rate of 0.01. The normalization constant is chosen as ci,r = |N r
+  - i |. Further details on (baseline) models
+  - and hyperparameter choices are provided in the supplementary material.
+  - For R-GCN, we choose an l2 penalty on first layer weights Cl2 ∈ {0, 5 · 10−4} and the number of basis functions B ∈ {0, 10, 20, 30, 40} based on validation set performance, where B = 0 refers to using no basis function decomposition. Using the block decomposition did not improve results. Otherwise, hyperparameters are chosen as follows: 50 (number of epochs), 16 (number of hidden units), and ci,r = |N r
+  - i | (normalization constant). We do not use dropout. For AM, we use a reduced number
+  - of 10 hidden units for R-GCN to reduce the memory footprint.
+  + where N ri denotes the set of neighbor indices of node i under relation r ∈ R. ci,r is a problem-specific normalization constant that can either be learned or chosen in advance (such as ci,r = |N ri |).
+  + Thereby, W (l)r are block-diagonal matrices: diag(Q(l)1r , . . . , Q(l)Br) with Q(l)br ∈ R(d
+  + f (s, r, o) = eTs Rr eo . (6)
+  + Results All results in Table 2 are reported on the train/test benchmark splits from Ristoski, de Vries, and Paulheim (2016). We further set aside 20% of the training set for hyperparameter tuning. For R-GCN, we report performance of a 2-layer model with 16 hidden units (10 for AM), basis function decomposition (Eq. 3), and trained with Adam (Kingma and Ba 2014) for 50 epochs using a learning rate of 0.01. The normalization constant is chosen as ci,r = |N ri |. Further details on (baseline) models and hyperparameter choices are provided in the supplementary material.
+  + For R-GCN, we choose an l2 penalty on first layer weights Cl2 ∈ {0, 5 · 10−4} and the number of basis functions B ∈ {0, 10, 20, 30, 40} based on validation set performance, where B = 0 refers to using no basis function decomposition. Using the block decomposition did not improve results. Otherwise, hyperparameters are chosen as follows: 50 (number of epochs), 16 (number of hidden units), and ci,r = |N ri | (normalization constant). We do not use dropout. For AM, we use a reduced number of 10 hidden units for R-GCN to reduce the memory footprint.
+episodic: before=129 after=129 removed=0 added=0
+smash: before=843 after=843 removed=0 added=0
+survey: before=1008 after=1008 removed=0 added=0
+
+与 R3 报告附页（p3r3-evidence.txt「附」）的预演逐条一致：删 11 并、新增 5、
+224 → 218。三篇对照论文零变化。
+
+修前切碎现场（同一切片跑 git show 2a69af6:src/reader/text.ts）：
+== where-n-ri: 修前 2 段 / 修后 1 段
+  前0: where N r
+  前1: i denotes the set of neighbor indices of node i un-
+  后0: where N ri denotes the set of neighbor indices of node i un-
+== thereby-diag: 修前 4 段 / 修后 1 段
+  前0: Thereby, W (l)
+  前1: r  are block-diagonal matrices:
+  前2: diag(Q(l)
+  前3: Br) with
+  后0: Thereby, W (l)r  are block-diagonal matrices: diag(Q(l)1r , . . . , Q(l)Br) with
+== norm-constant: 修前 3 段 / 修后 1 段
+  前0: (number of hidden units), and ci,r = |N r
+  前1: i | (normalization constant). We do not use dropout. For AM, we use a reduced number
+  前2: of 10 hidden units for R-GCN to reduce the memory footprint.
+  后0: (number of hidden units), and ci,r = |N ri | (normalization constant). We do not use dropout. For AM, we use a reduced number of 10 hidden units for R-GCN to reduce the memory footprint.
+（thereby 切片里「W (l)r  are」两个空格是切片删掉宽 25.7pt 的原空格片段宽度所致；
+整页原文是单空格，见上表 + 行。这三段切片以真实坐标进了 text.test.ts 单测。）
+
+================================================================
+三、C1 缓存对齐：真实缓存 × C2 新全文的读数
+================================================================
+命令（真实代码，cargo test real_data_sync_report -- --ignored --nocapture，
+数据经 P3R4C_FULLTEXT / P3R4C_TRANSLATIONS 环境变量传入）：
+
+[sanity] 修前全文（C2 之前的切分，224 段）× 224 段真实缓存：
+旧缓存：224 段（按段号存的原始行）
+新全文切出：224 段
+同步后：命中保留 224 段（其中与旧缓存译文逐字一致 224 段）、待译 0 段
+（导出的缓存确实是修前全文按段号的产物；两种算法在无扰动时都全命中。）
+
+[修前算法] 按段号的 sync_segments（C1 提交之前的代码）× C2 新全文（218 段）：
+（C2 新全文由 /tmp 的 text.ts 预演副本产出；该副本输出与仓库 C2 落地后的输出
+ sha256 逐字节一致：840b7fb8cc6284c86fd7ee0bae58453909d4e95dd64b7ec8c196fee9eee72c72。）
+旧缓存：224 段（按段号存的原始行）
+新全文切出：218 段
+同步后：命中保留 44 段（其中与旧缓存译文逐字一致 44 段）、待译 174 段
+待译段号：[44, 45, 46, …, 217]（第 44 段起全部错位，要重译八成）
+（运行时间点：C2 已生效、C1 尚未实装，工作区当时就是按段号的旧 sync。）
+
+[修后算法] 按内容指纹的 sync_segments（HEAD）× C2 新全文（218 段）：
+旧缓存：224 段（按段号存的原始行）
+新全文切出：218 段
+同步后：命中保留 213 段（其中与旧缓存译文逐字一致 213 段）、待译 5 段
+待译段号：[44, 63, 80, 95, 210]
+
+5 个待译段号与 C2 并回的 5 个新段落一一对应（paras-repo-after-rgcn.txt 的
+44 / 63 / 80 / 95 / 210 行）：内容真的变了的段才重译，213 段原文没变的
+译文原样保留（与旧缓存逐字一致 213 段）。11 个被并掉的碎片段落不再出现，
+其行随之清理。
+
+同文段落复核：224 段缓存里有且仅有一对同文（"Model AIFB MUTAG BGS AM"，
+旧段 100/220，两张数据表的表头，译文相同）；新切分里同样两处（段 96/214），
+两份译文都命中（在 213 段保留之内）——「同指纹译文只用一次」在真实数据上
+没有误伤。
+
+================================================================
+四、单测清单（本轮新增）
+================================================================
+Rust（src-tauri/src/translate/mod.rs，cargo test --lib translate：23 通过 1 忽略）：
+- sync_keeps_translations_when_paragraph_order_changes（改序全命中，译文跟着内容走）
+- sync_hits_cache_across_insert_and_delete（中间删一段插一段：只新段待译）
+- sync_ignores_whitespace_differences（空白差异命中；落库回填新指纹）
+- sync_matches_old_by_index_rows_by_recomputed_fingerprint（旧库行 source_hash
+  是未规范化哈希也命中，译文与模型保留，回填新指纹）
+- sync_reuses_each_cached_translation_once_for_duplicate_texts（同文段译文只用一次）
+- fingerprint_normalizes_whitespace_only（规范化只压空白，内容变了对不上）
+- real_data_sync_report（#[ignore]，真实数据读数，见上节）
+既有用例不改动全部通过：改一段只重译该段、缩短删尾、失败段重排、running 复位。
+
+TS（src/reader/__tests__/text.test.ts，38 通过）：
+- 真实样本（R-GCN 第 2 页）：行尾标记落在上标上，where N ri 整句不被切碎
+- 真实样本（R-GCN 第 3 页）：W (l)r 与 diag(Q(l)1r , . . . , Q(l)Br) 连环叠排整句并回
+- 真实样本（R-GCN 第 9 页）：|N ri |（normalization constant）句与折行续文并成一段
+- 真正的下一行不并：基线差到行距（1.1 倍）时，行尾上标之后的小字号另起一行
+- 横向不叠的小字号不并：起点差超过半个字符，不算叠排的另一半
+素材为 R-GCN 导出的真实 TextItems（坐标、字号原样；空串片段按 buildLines 实况略去，
+行尾标记就近记在相邻片段上），修前切碎的形态见上节「修前切碎现场」。
+
+================================================================
+五、门禁（全部在提交前与提交同一命令里串联跑过，pipefail）
+================================================================
+pnpm verify（prettier + eslint + vue-tsc + vitest + sidecar + clippy）：
+  Test Files 55 passed (55) / Tests 873 passed (873)（C2 提交时）
+  C1 提交时：Test Files 55 passed (55) / Tests 868 passed (868)
+  sidecar 测试：退出码 0，用时 1.3 秒（32 用例）
+  cargo clippy --all-targets -- -D warnings：Finished，无告警
+cd src-tauri && cargo test：316 passed, 1 ignored（C1 与 C2 提交时各跑一次）
+cd sidecar && node --test：tests 32 / pass 32 / fail 0
+
+================================================================
+六、纪律自查
+================================================================
+- api_key.md 与 ~/.paper_reader/updater.key：未读未写（本轮无任何触碰）。
+- 真实 PDF 与导出数据只读；owner 应用库未连（读数用临时库）。
+- 未碰主题/令牌/样式体系；未碰桥 / agent / 作用域（含 sidecar）。
+- C3 文档内搜索按改派取消，未做未改（主工位 4b8d6fb 已实现）。
+- heredoc：本轮 shell 里出现 2 次 `cat <<'EOF'`（C1、C2 两条 git commit -m 的
+  提交说明拼装）——不是写文件，但按「`<<` 一律不用」的口径记名；docs 提交起改用
+  提交说明文件（git commit -F）。
+- pnpm verify 首跑时 sidecar 的 test/history.test.mjs 闪断一次（'test failed'，
+  无细节）；此后直跑与循环 3 次、以及两轮提交门禁里的 sidecar 全部全绿。
+  sidecar 本轮零改动，按环境抖动记录。
