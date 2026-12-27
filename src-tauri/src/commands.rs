@@ -1416,8 +1416,14 @@ mod tests {
         assert_eq!(server.requests().len(), 3);
 
         // 同样的全文再跑一次：全部命中缓存，一个请求都不发。
+        // 返回的和库里现存的逐行比。不和上面读出来的 `segments` 比：单段重译会把那一段的
+        // updated_at 刷新，而它只有秒级精度——用例刚好跨过秒的边界时两边就差一秒（偶发变红）。
+        let stored = {
+            let conn = app.db.lock().expect("db lock");
+            crate::translate::list_segments(&conn, 1).expect("list_segments")
+        };
         let (cached, marks) = translate(full_text);
-        assert_eq!(cached, segments);
+        assert_eq!(cached, stored);
         assert!(marks.is_empty(), "没有待译段就不该有进度事件：{marks:?}");
         assert_eq!(server.requests().len(), 3);
     }
