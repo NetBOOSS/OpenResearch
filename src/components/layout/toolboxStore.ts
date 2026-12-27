@@ -34,14 +34,19 @@ function readTab(): ToolboxTab {
   }
 }
 
-/** 记在本地里的宽度：非法值（手改过、旧版本没这个键）一律回默认。导出给用例直查。 */
+/** 记在本地里的宽度：没记过、非法值（手改过）一律回默认。导出给用例直查。 */
 export function readPersistedWidth(): number {
   try {
-    const raw = Number(localStorage.getItem(WIDTH_KEY));
-    if (!Number.isFinite(raw)) {
+    const raw = localStorage.getItem(WIDTH_KEY);
+    // 没记过（null）是默认宽，不是 0：Number(null) 是 0，不查 null 会夹到下限去。
+    if (raw === null) {
       return TOOLBOX_DEFAULT_WIDTH;
     }
-    return clampWidth(Math.round(raw));
+    const value = Number(raw);
+    if (!Number.isFinite(value)) {
+      return TOOLBOX_DEFAULT_WIDTH;
+    }
+    return clampWidth(Math.round(value));
   } catch {
     return TOOLBOX_DEFAULT_WIDTH;
   }

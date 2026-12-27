@@ -313,6 +313,8 @@ describe("ToolDock 拖宽（R5/C2，owner 意见 14）", () => {
 
     // 下次启动读回拖出来的宽度；本地里的值被手改成非法 / 越界时夹回默认或上下限。
     expect(readPersistedWidth()).toBe(505);
+    localStorage.removeItem("paper-reader.toolbox-width");
+    expect(readPersistedWidth(), "没记过（null）是默认宽，不是夹到下限的 0").toBe(340);
     localStorage.setItem("paper-reader.toolbox-width", "not-a-number");
     expect(readPersistedWidth()).toBe(340);
     localStorage.setItem("paper-reader.toolbox-width", "9999");
