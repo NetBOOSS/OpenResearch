@@ -22,12 +22,21 @@ export interface RenderablePage {
   cleanup(): void;
 }
 
-const props = defineProps<{
-  /** 按需取页对象（连续模式下全部页只有进入视口才会真正 getPage+渲染）。 */
-  getPage: (pageNumber: number) => Promise<RenderablePage>;
-  pageNumber: number;
-  scale: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** 按需取页对象（连续模式下全部页只有进入视口才会真正 getPage+渲染）。 */
+    getPage: (pageNumber: number) => Promise<RenderablePage>;
+    pageNumber: number;
+    scale: number;
+    /**
+     * 要不要画 pdf.js 文本层（默认画：划选、底色、搜索都靠它）。并排译文的右栏不画——
+     * 那一栏可选的文字是译文块自己（R5-B/B1），透明的原文层垫在下面只会让一次拖选
+     * 抓到两份文字。
+     */
+    textLayer?: boolean;
+  }>(),
+  { textLayer: true },
+);
 
 const emit = defineEmits<{
   /** 首次渲染完成 */
@@ -153,7 +162,7 @@ const textLayerEl = ref<HTMLElement | null>(null);
 
 async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
   const mount = textLayerEl.value;
-  if (!mount || typeof page.streamTextContent !== "function") {
+  if (!props.textLayer || !mount || typeof page.streamTextContent !== "function") {
     return;
   }
   try {
@@ -191,8 +200,9 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
     >
       <canvas v-show="rendered" ref="canvasEl" class="page-canvas"></canvas>
       <span v-if="!rendered" class="placeholder-label">{{ pageNumber }}</span>
-      <!-- 文本选择层（pdf.js TextLayer，官方 .textLayer 样式见 style.css） -->
-      <div ref="textLayerEl" class="textLayer text-layer-mount"></div>
+      <!-- 文本选择层（pdf.js TextLayer，官方 .textLayer 样式见 style.css）；
+           不要文本层的页（并排译文栏）连挂载点都不留 -->
+      <div v-if="textLayer" ref="textLayerEl" class="textLayer text-layer-mount"></div>
       <!-- 页内原位备注（T7.1）：父组件按页填入备注框，位置用比例、缩放不挪位。
            inView：这一页此刻露在滚动区里（按需渲染的同一个判定）——译文覆盖层（三期 R3/T1）只在露出来时才挂 -->
       <slot name="overlay" :page-number="pageNumber" :in-view="inView"></slot>

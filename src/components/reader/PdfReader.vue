@@ -399,7 +399,7 @@ function onReaderClick(event: MouseEvent) {
 /** 译文开着吗。 */
 const translateOpen = ref(false);
 /**
- * 译文的展示方式：排版保真（默认，译文按原版式覆盖在原页上，图表公式在原位）/
+ * 译文的展示方式：排版保真（默认；R5-B/B1 起是左原文右译文的并排双栏）/
  * 列表对照（逐段译文在左、PDF 在右，滚动联动）。收起译文再开会回到排版保真。
  */
 const translatePresentation = ref<"inplace" | "list">("inplace");
@@ -410,6 +410,110 @@ const activeSegment = ref<number | null>(null);
 const translatePanel = ref<InstanceType<typeof TranslateView> | null>(null);
 /** 下一次展开译文面板时自动开始翻译。只用一次：面板收起就清掉，再展开不会重新发起。 */
 const autostartTranslation = ref(false);
+
+// ---------- 并排译文栏（R5-B/B1）：左=原文页，右=排版保真译文页 ----------
+/** 右栏的滚动区（译文页那一栏；右栏不挂时为 null）。 */
+const translateScrollEl = ref<HTMLElement | null>(null);
+/** 右栏滚动区此刻的宽度：译文页的适宽比例跟着它走（左右两栏宽度可以不同）。 */
+const translatePaneWidth = ref(0);
+/** 左栏占阅读区宽度的比例，默认一半；分割条拖着改，两边都夹在 30%。 */
+const SPLIT_MIN = 0.3;
+const SPLIT_MAX = 0.7;
+const translateSplit = ref(0.5);
+const splitDragging = ref(false);
+
+function clampSplit(ratio: number): number {
+  return Math.min(Math.max(ratio, SPLIT_MIN), SPLIT_MAX);
+}
+
+/** 右栏在开吗：开着译文、是排版保真、PDF 没藏起来（「只看译文」是列表对照的概念）。 */
+const translatePaneOpen = computed(
+  () => translateOpen.value && translatePresentation.value === "inplace" && !translationOnly.value,
+);
+
+/** 左栏的宽度：并排时按分割比例，其余时候占满（列表对照 / 译文收起）。 */
+const leftPaneStyle = computed(() =>
+  translatePaneOpen.value ? { flex: `0 0 ${(translateSplit.value * 100).toFixed(2)}%` } : {},
+);
+
+/** 右栏（排版保真译文页）的缩放：按右栏自己的宽度适宽；还没量到宽度时先跟着左栏。 */
+const translateScale = computed(() => {
+  if (basePageWidth.value && translatePaneWidth.value > 0) {
+    return Math.max((translatePaneWidth.value - 32) / basePageWidth.value, 0.3);
+  }
+  return effectiveScale.value;
+});
+
+/** 右栏宽度变了要重适宽；两栏各自的页面重新排版后，滚动位置按左栏对齐一次。 */
+let translateResizeObserver: ResizeObserver | null = null;
+watch(translateScrollEl, (el) => {
+  translateResizeObserver?.disconnect();
+  translateResizeObserver = null;
+  translatePaneWidth.value = el?.clientWidth ?? 0;
+  if (el && typeof ResizeObserver !== "undefined") {
+    translateResizeObserver = new ResizeObserver(() => {
+      translatePaneWidth.value = translateScrollEl.value?.clientWidth ?? 0;
+      scheduleTranslateSync();
+    });
+    translateResizeObserver.observe(el);
+  }
+});
+
+/**
+ * 左栏滚到哪、右栏跟到哪（同步翻页以左为主，右侧跟随）。两栏的页面堆是同构的
+ * （同样的页序、同样的边距，只是各自适宽的比例不同），按滚动进度（scrollTop 占
+ * 最大可滚动量的比例）对齐；文档不满一屏时都停在顶端。
+ */
+function syncTranslatePane() {
+  const left = scrollEl.value;
+  const right = translateScrollEl.value;
+  if (!left || !right) {
+    return;
+  }
+  const maxLeft = left.scrollHeight - left.clientHeight;
+  const maxRight = right.scrollHeight - right.clientHeight;
+  right.scrollTop = maxLeft <= 0 ? 0 : (left.scrollTop / maxLeft) * maxRight;
+}
+
+/** 两栏的排版都落定之后再对齐（重适宽是异步的：先让 Vue 刷完 DOM 再量）。 */
+function scheduleTranslateSync() {
+  void nextTick(() => {
+    if (translatePaneOpen.value) {
+      syncTranslatePane();
+    }
+  });
+}
+
+// 右栏开合、两栏各自的比例变化：都以左栏为准对齐一次。
+watch([translatePaneOpen, translateScale, effectiveScale], () => scheduleTranslateSync());
+
+/** 拖分割条：比例跟着指针走（夹在 30%–70%）；松手（或取消）结束。 */
+function onSplitterPointerDown(event: PointerEvent) {
+  if (!(event.currentTarget instanceof HTMLElement)) {
+    return;
+  }
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  splitDragging.value = true;
+}
+
+function onSplitterPointerMove(event: PointerEvent) {
+  if (!splitDragging.value) {
+    return;
+  }
+  const body = translateScrollEl.value?.closest<HTMLElement>(".reader-body");
+  const rect = body?.getBoundingClientRect();
+  if (!rect || rect.width <= 0) {
+    return;
+  }
+  translateSplit.value = clampSplit((event.clientX - rect.left) / rect.width);
+}
+
+function onSplitterPointerUp() {
+  if (splitDragging.value) {
+    splitDragging.value = false;
+    scheduleTranslateSync();
+  }
+}
 
 /** 各页的文字、段落锚点和页面范围：全文提取过一次才有。 */
 let pageIndex: PageTextIndex[] | null = null;
@@ -1638,6 +1742,10 @@ function onReaderScroll() {
   if (translateOpen.value && landingPage === null) {
     syncTranslationFromPdf();
   }
+  // 并排译文栏（R5-B/B1）：左栏滚到哪右栏跟到哪——平滑跳转的途中也跟着走，两栏始终对得上。
+  if (translatePaneOpen.value) {
+    syncTranslatePane();
+  }
   if (landingPage !== null) {
     // 跳转的滚动还在走：重新计时，停下来 180ms 后才算到位；途中不改页码。
     armLanding();
@@ -2232,7 +2340,7 @@ async function flushProgress() {
         :title="
           translateOpen
             ? '收起译文'
-            : '整篇翻译：译文按原版式覆盖在原文上（图表公式在原位；也可切到逐段对照列表）'
+            : '整篇翻译：左原文右译文并排（译文按原版式排版，图表公式在原位；也可切到逐段对照列表）'
         "
         @click="toggleTranslateView"
       >
@@ -2314,8 +2422,8 @@ async function flushProgress() {
       >
         列表对照
       </button>
-      <span class="presentation-label" title="排版保真：译文按原版式覆盖，图表公式在原位"
-        >排版保真：译文按原版式覆盖，图表公式在原位</span
+      <span class="presentation-label" title="排版保真：左原文右译文并排，图表公式在原位"
+        >排版保真：左原文右译文并排，图表公式在原位</span
       >
       <span class="progress-text" data-testid="translate-progress-text">
         {{ inplaceProgress.text }}
@@ -2425,12 +2533,14 @@ async function flushProgress() {
         @close="toggleTranslateView"
       />
 
-      <!-- 上下滚动：全部页占位，按需渲染。只看译文时藏起来（保留在原地，切回来不用重新出图） -->
+      <!-- 左栏：原文页（并排译文开着时按分割条的宽度让位，R5-B/B1）。只看译文时藏起来
+           （保留在原地，切回来不用重新出图） -->
       <div
         v-show="!translationOnly"
         ref="scrollEl"
         class="reader-scroll"
         :class="{ single: mode === 'single', 'search-all-off': !search.state.highlightAll }"
+        :style="leftPaneStyle"
         data-testid="reader-scroll"
         @scroll="onReaderScroll"
         @contextmenu="onReaderContextMenu"
@@ -2446,20 +2556,8 @@ async function flushProgress() {
           @rendered="onRendered"
           @textlayer="onTextLayer"
         >
-          <template #overlay="{ pageNumber, inView }">
-            <!-- 排版保真（三期 R3/T1）：遮白与译文按原版式覆盖；备注层在它上面（可点可拖）。
-                 只在页面露出来时挂：几十页的论文每次段状态变化只重算看得见的那几页 -->
-            <TranslatedPageLayer
-              v-if="
-                translateOpen &&
-                translatePresentation === 'inplace' &&
-                inView &&
-                pageLayoutOf(pageNumber) !== undefined
-              "
-              :layout="pageLayoutOf(pageNumber)!"
-              :scale="effectiveScale"
-              :segments="translationJob.segments"
-            />
+          <template #overlay="{ pageNumber }">
+            <!-- 原文栏只放备注层（可点可拖）；译文在右栏（R5-B/B1 起并排） -->
             <div
               class="annotation-layer"
               :class="{ inserting: annotateMode, 'has-editor': editorOnPage(pageNumber) }"
@@ -2531,6 +2629,53 @@ async function flushProgress() {
                 @cancel="closeNoteEditing"
               />
             </div>
+          </template>
+        </PdfPage>
+      </div>
+
+      <!-- 分割条（R5-B/B1）：左右两栏之间的那条，拖着改比例（默认一半，两边最少 30%） -->
+      <div
+        v-if="translatePaneOpen"
+        class="pane-divider"
+        :class="{ dragging: splitDragging }"
+        data-testid="translate-pane-divider"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="拖动调整原文与译文的宽度"
+        title="拖动调整原文与译文的宽度"
+        @pointerdown="onSplitterPointerDown"
+        @pointermove="onSplitterPointerMove"
+        @pointerup="onSplitterPointerUp"
+        @pointercancel="onSplitterPointerUp"
+      ></div>
+
+      <!-- 右栏（R5-B/B1）：排版保真译文页——遮白与译文按原版式盖在自己的那份页面渲染上，
+           公式、图表与没有译文的行露出原版。跟随左栏翻页 / 滚动（以左为主），自己的宽度适宽。
+           不带 pdf.js 文本层：这一栏可选的文字是译文块（B3），原文层垫在底下只会一次拖选抓两份字 -->
+      <div
+        v-if="translatePaneOpen"
+        ref="translateScrollEl"
+        class="reader-scroll translate-pane"
+        :class="{ single: mode === 'single' }"
+        data-testid="translate-pane"
+      >
+        <PdfPage
+          v-for="n in renderedPages"
+          :key="`translate-${mode}-${n}`"
+          :get-page="getPage"
+          :page-number="n"
+          :scale="translateScale"
+          :text-layer="false"
+          @rendered="onRendered"
+        >
+          <template #overlay="{ pageNumber, inView }">
+            <!-- 只在页面露出来时挂：几十页的论文每次段状态变化只重算看得见的那几页 -->
+            <TranslatedPageLayer
+              v-if="inView && pageLayoutOf(pageNumber) !== undefined"
+              :layout="pageLayoutOf(pageNumber)!"
+              :scale="translateScale"
+              :segments="translationJob.segments"
+            />
           </template>
         </PdfPage>
       </div>
@@ -2791,6 +2936,26 @@ async function flushProgress() {
 
 .reader-scroll.single > :deep(.pdf-page) {
   margin: auto;
+}
+
+/* 分割条（R5-B/B1）：两栏之间 7px 的竖条，指针按列宽方向拖。 */
+.pane-divider {
+  flex: 0 0 7px;
+  cursor: col-resize;
+  background-color: var(--bg);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  touch-action: none;
+}
+
+.pane-divider:hover,
+.pane-divider.dragging {
+  background-color: var(--surface-hover);
+}
+
+/* 右栏（译文页）：与左栏同一套滚动容器样式（灰底、按需渲染），宽度吃剩余的全部。 */
+.translate-pane {
+  flex: 1 1 auto;
 }
 
 .perf-timing {

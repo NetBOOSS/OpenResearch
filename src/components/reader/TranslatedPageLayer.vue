@@ -179,6 +179,13 @@ void refit();
 const isTruncated = (row: BlockRow) =>
   overflow.value === null ? row.estimatedTruncated : overflow.value[row.key] === true;
 
+/**
+ * 窄到放不下「展开」按钮本身的块（跨栏切块分出来的窄条、单字符的碎片）不摆按钮：
+ * 按钮比块还宽会探出块的裁剪框外（溢出护栏，R5-B/B1 起译文页自己适宽，右栏更窄后出现）。
+ * 完整译文仍看得到：切块的份额与相邻块首尾相接。
+ */
+const canExpand = (row: BlockRow) => parseFloat(row.rect.width) >= 44;
+
 // ---------- 「展开」浮层 ----------
 const expandedKey = ref<string | null>(null);
 const expandedRow = computed(() => rows.value.find((row) => row.key === expandedKey.value) ?? null);
@@ -258,7 +265,7 @@ const popoverStyle = computed(() => {
           <template v-else>{{ part.value }}</template>
         </template>
         <button
-          v-if="isTruncated(row)"
+          v-if="isTruncated(row) && canExpand(row)"
           type="button"
           class="translate-expand"
           data-testid="translate-expand"

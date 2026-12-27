@@ -2972,11 +2972,12 @@ function fakeIntersectionObserver() {
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   return {
     observed,
-    /** 让第 pageNumber 页进入 / 离开滚动区。 */
+    /** 让第 pageNumber 页进入 / 离开滚动区。并排译文（R5-B/B1）起同一页有左右两份
+        （原文栏 + 译文栏），各自有自己的观察器：两边都通知。 */
     show(pageNumber: number, isIntersecting: boolean) {
       observed
-        .find((item) => item.target.getAttribute("data-page-number") === String(pageNumber))
-        ?.notify(isIntersecting);
+        .filter((item) => item.target.getAttribute("data-page-number") === String(pageNumber))
+        .forEach((item) => item.notify(isIntersecting));
     },
   };
 }
@@ -3872,5 +3873,179 @@ describe("PdfReader 三期 R4/T7：划线翻译卡与对照栏", () => {
       ["optimiza-", "tion to"],
     );
     expect(layerOf(wrapper, 2).textContent).toBe("We apply optimiza-tion to two tasks.");
+  });
+});
+
+// ---------- R5-B/B1：全文翻译并排双栏（左原文右译文，同步翻页，分割条可拖） ----------
+
+describe("PdfReader R5-B/B1：并排译文栏", () => {
+  /**
+   * 三页文档：getTextContent 给带坐标的正文片段（全文提取 / 排版保真要真坐标），
+   * streamTextContent 让左栏照常画 pdf.js 文本层（假的 TextLayer 类，内容由用例给）。
+   */
+  function sideBySideDoc() {
+    const pages = Array.from({ length: 3 }, (_, i) => ({
+      ...fakePage(i + 1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          {
+            str: `Page ${i + 1} first paragraph words here.`,
+            transform: [10, 0, 0, 10, 108, 700],
+            width: 300,
+            height: 10,
+            hasEOL: true,
+          },
+          {
+            str: "Second paragraph words here.",
+            transform: [10, 0, 0, 10, 108, 660],
+            width: 300,
+            height: 10,
+            hasEOL: true,
+          },
+        ],
+      }),
+    }));
+    return {
+      numPages: 3,
+      getPage: (n: number) => Promise.resolve(pages[n - 1]!),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  async function openTranslate(wrapper: VueWrapper) {
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+  }
+
+  it("打开全文翻译：左=原文页、右=排版保真译文页；译文层只在右栏，右栏不带文本层", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+
+    // 没开译文：没有右栏、没有分割条。
+    expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-pane-divider"]').exists()).toBe(false);
+
+    await openTranslate(wrapper);
+    // 左右两栏都出来了：右栏是自己的页堆（同样的页码），分割条夹在中间。
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    expect(pane.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="translate-pane-divider"]').exists()).toBe(true);
+    expect(pane.findAll('[data-testid^="pdf-page-"]')).toHaveLength(3);
+    // 译文覆盖层挂在右栏的页里（左栏只放备注层）。
+    expect(wrapper.findAll('[data-testid^="translate-layer-"]')).toHaveLength(3);
+    expect(
+      wrapper.findAll('[data-testid="reader-scroll"] [data-testid^="translate-layer-"]'),
+    ).toHaveLength(0);
+    // 右栏的页不带 pdf.js 文本层（左栏照常有）。
+    expect(pane.findAll(".textLayer")).toHaveLength(0);
+    expect(wrapper.find('[data-testid="reader-scroll"] .textLayer').exists()).toBe(true);
+  });
+
+  it("同步翻页以左为主：单页模式两栏同页，翻页跟着走", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    // 切到一次一页：两栏都只剩当前页（第 1 页）。
+    await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    await nextTick();
+    expect(
+      wrapper
+        .find('[data-testid="reader-scroll"]')
+        .findAll('[data-testid^="pdf-page-"]')
+        .map((page) => page.attributes("data-page-number")),
+    ).toEqual(["1"]);
+    expect(
+      wrapper
+        .find('[data-testid="translate-pane"]')
+        .findAll('[data-testid^="pdf-page-"]')
+        .map((page) => page.attributes("data-page-number")),
+    ).toEqual(["1"]);
+
+    // 翻到第 2 页：右栏跟着翻。
+    await wrapper.find('[data-testid="next-page"]').trigger("click");
+    await nextTick();
+    expect(
+      wrapper
+        .find('[data-testid="translate-pane"]')
+        .findAll('[data-testid^="pdf-page-"]')
+        .map((page) => page.attributes("data-page-number")),
+    ).toEqual(["2"]);
+  });
+
+  it("同步滚动以左为主：左栏滚到一半，右栏跟着滚到一半", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const left = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const right = wrapper.find('[data-testid="translate-pane"]').element as HTMLElement;
+    // 两栏的页面各自适宽：左栏可滚 1500、右栏可滚 3000（jsdom 里量不到，直接给定）。
+    Object.defineProperty(left, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(left, "clientHeight", { value: 500, configurable: true });
+    Object.defineProperty(right, "scrollHeight", { value: 3500, configurable: true });
+    Object.defineProperty(right, "clientHeight", { value: 500, configurable: true });
+
+    left.scrollTop = 750; // 一半。
+    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
+    expect(right.scrollTop).toBe(1500);
+
+    left.scrollTop = 375; // 四分之一。
+    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
+    expect(right.scrollTop).toBe(750);
+  });
+
+  it("分割条可拖：默认一半，两边都夹在 30%", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const leftStyle = () =>
+      (wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement).style.flex;
+    // 默认 50/50。
+    expect(leftStyle()).toBe("0 0 50%");
+
+    // jsdom 里量不到 reader-body 的宽：直接给定（left=0、宽 1000）。
+    const body = wrapper.find(".reader-body").element as HTMLElement;
+    body.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600 }) as DOMRect;
+
+    const divider = wrapper.find('[data-testid="translate-pane-divider"]');
+    await divider.trigger("pointerdown", { pointerId: 1, clientX: 500 });
+    expect(divider.classes()).toContain("dragging");
+    // 拖到 10%：夹回 30%。
+    await divider.trigger("pointermove", { pointerId: 1, clientX: 100 });
+    expect(leftStyle()).toBe("0 0 30%");
+    // 拖到 90%：夹回 70%。
+    await divider.trigger("pointermove", { pointerId: 1, clientX: 900 });
+    expect(leftStyle()).toBe("0 0 70%");
+    // 松手：回到 55%。
+    await divider.trigger("pointerup", { pointerId: 1 });
+    expect(divider.classes()).not.toContain("dragging");
+    await divider.trigger("pointerdown", { pointerId: 1, clientX: 500 });
+    await divider.trigger("pointermove", { pointerId: 1, clientX: 550 });
+    expect(leftStyle()).toBe("0 0 55%");
   });
 });
