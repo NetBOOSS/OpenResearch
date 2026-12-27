@@ -31,6 +31,41 @@ export function pageTextOf(root: Node): string {
     .join("");
 }
 
+/**
+ * 页文本里 [start, end) 这一段按版面断行的样子：跨过文本层里的 <br>（pdf.js 放在行尾）时补一个换行。
+ * 划选翻译要把行尾的硬换行、断词接回去，得拿这个去规整——Range.toString() 不带换行，
+ * 直接拿去翻译会把行尾和下一行行首的两个词粘成一个。
+ */
+export function lineTextOf(root: Node, start: number, end: number): string {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let cursor = 0;
+  let out = "";
+  let atLineEnd = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.nodeName === "BR") {
+        atLineEnd = true;
+      }
+      continue;
+    }
+    const data = (node as Text).data;
+    const from = Math.max(start, cursor);
+    const to = Math.min(end, cursor + data.length);
+    if (to > from) {
+      if (atLineEnd && out !== "") {
+        out += "\n";
+      }
+      atLineEnd = false;
+      out += data.slice(from - cursor, to - cursor);
+    }
+    cursor += data.length;
+    if (cursor >= end) {
+      break;
+    }
+  }
+  return out;
+}
+
 /** 文本层里的一个点（某个文字节点里的第几个字符）。 */
 export interface TextPoint {
   node: Text;

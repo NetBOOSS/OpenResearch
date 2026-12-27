@@ -17,6 +17,7 @@ import SelectionContextMenu from "./SelectionContextMenu.vue";
 import SearchBar from "./SearchBar.vue";
 import AppIcon from "../common/AppIcon.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
+import TranslationPinRail from "./TranslationPinRail.vue";
 import TranslateView from "./TranslateView.vue";
 import TranslatedPageLayer from "./TranslatedPageLayer.vue";
 import NoteEditor from "./NoteEditor.vue";
@@ -43,6 +44,7 @@ import {
   anchorRect,
   clearMarks,
   endRectOf,
+  lineTextOf,
   pageTextOf as layerTextOf,
   placeAnchor,
   rangeOffsets,
@@ -65,11 +67,14 @@ import { CONCURRENCY_CHOICES } from "../../api/translation";
 import type { PaperRecord } from "../../api/library";
 import {
   closeSelectionTranslation,
+  openPinnedTranslation,
   prefillFromSelection,
   registerReader,
   reportReaderPage,
   selection,
+  selectionPins,
   translateSelection,
+  useSelectionTranslations,
 } from "../../ai/store";
 import {
   NO_NOTE_COLOR,
@@ -323,7 +328,7 @@ watch(effectiveScale, async () => {
 // 加备注（三期 R4/T5）：在选区行尾打开备注输入浮层。
 function onSelectionAction(kind: SelectionAction, text: string, anchor: SelectionAnchor) {
   if (kind === "translate") {
-    void translateSelection(text, anchor);
+    startSelectionTranslation(text, anchor);
   } else if (kind === "note") {
     const target = selectionTarget();
     if (target) {
@@ -332,6 +337,62 @@ function onSelectionAction(kind: SelectionAction, text: string, anchor: Selectio
   } else {
     prefillFromSelection(kind, text, anchor.pageNumber);
   }
+}
+
+/**
+ * 划选翻译（三期 R4/T7）：连同选区在页里的落点一起交给翻译卡——固定之后要在正文上画标记。
+ * 选区还在文本层里就按它量落点；量不到（选区已经没了）只按浮条报上来的位置摆卡片。
+ */
+function startSelectionTranslation(
+  text: string,
+  fallback: { left: number; top: number; bottom: number; pageNumber: number | null },
+): void {
+  const target = selectionTarget();
+  if (target) {
+    void translateSelection(
+      target.text,
+      { left: target.x0, top: target.top, bottom: target.bottom },
+      {
+        paperId: props.paper.id,
+        pageNumber: target.page,
+        start: target.start,
+        end: target.end,
+        quote: target.quote,
+      },
+    );
+    return;
+  }
+  void translateSelection(
+    text,
+    { left: fallback.left, top: fallback.top, bottom: fallback.bottom },
+    {
+      paperId: props.paper.id,
+      pageNumber: fallback.pageNumber,
+      start: null,
+      end: null,
+      quote: null,
+    },
+  );
+}
+
+/** 对照栏开着吗：有固定下来的译文才开；列表对照开着、只看译文时让位。 */
+const pinRailOpen = computed(
+  () =>
+    selectionPins.items.length > 0 &&
+    !(translateOpen.value && translatePresentation.value === "list") &&
+    !translationOnly.value,
+);
+
+/** 点正文上「固定过的划线译文」的标记（三期 R4/T7）：那一条重新打开成翻译卡。 */
+function onReaderClick(event: MouseEvent) {
+  const mark =
+    event.target instanceof Element ? event.target.closest<HTMLElement>(".pin-mark") : null;
+  const pinId = Number(mark?.dataset.pinId);
+  if (!mark || !Number.isInteger(pinId)) {
+    return;
+  }
+  const rect = mark.getBoundingClientRect();
+  openPinnedTranslation(pinId, { left: rect.left, top: rect.top, bottom: rect.bottom });
 }
 
 // ---------- 整篇译文（T6.5；M7 F6 分栏；三期 R3/T1 起默认是排版保真视图）----------
@@ -1257,7 +1318,11 @@ const flagPositions = ref<Map<number, FlagPosition>>(new Map());
 function onTextLayer(pageNumber: number, layer: HTMLElement) {
   textLayers.set(pageNumber, layer);
   // 这一页有底色 / 文字备注，或者有搜索命中（文档内搜索，三期 R4/T6），才要重画。
-  if (markedPages.value.has(pageNumber) || search.hitsOn(pageNumber).length > 0) {
+  if (
+    markedPages.value.has(pageNumber) ||
+    pinPages.value.has(pageNumber) ||
+    search.hitsOn(pageNumber).length > 0
+  ) {
     rebuildMarks([pageNumber]);
   }
 }
@@ -1276,8 +1341,22 @@ const markedPages = computed(() => {
   return pages;
 });
 
+/** 正文上画着「固定过的划线译文」标记的那些页（三期 R4/T7）。 */
+const pinPages = computed(() => {
+  const pages = new Set<number>();
+  for (const pin of selectionPins.items) {
+    if (pin.pageNumber !== null && pin.start !== null && pin.end !== null) {
+      pages.add(pin.pageNumber);
+    }
+  }
+  return pages;
+});
+
 // 标记增删改：受影响的页重打——新集合里的（画上）和旧集合里的（撤掉）都算。
 watch(markedPages, (pages, before) => {
+  rebuildMarks(new Set([...pages, ...(before ?? [])]));
+});
+watch(pinPages, (pages, before) => {
   rebuildMarks(new Set([...pages, ...(before ?? [])]));
 });
 
@@ -1294,6 +1373,17 @@ function rebuildMarks(pages: Iterable<number>) {
     }
     clearMarks(layer);
     const pageText = layerTextOf(layer);
+    // 固定过的划线译文（三期 R4/T7）画在最外层（底色、备注、搜索命中都套在它里面）。
+    for (const pin of selectionPins.items) {
+      if (pin.pageNumber !== page || pin.start === null || pin.end === null) {
+        continue;
+      }
+      // 按原文照抄找落点：规整过的文字（行尾断词已接回）在文本层里不一定对得上。
+      const range = resolveMarkOffsets(pageText, pin.start, pin.end, pin.quote ?? pin.source);
+      if (range) {
+        wrapRange(layer, range.start, range.end, "pin-mark", { pinId: String(pin.id) });
+      }
+    }
     for (const mark of highlights.value) {
       if (mark.page !== page) {
         continue;
@@ -1375,12 +1465,17 @@ interface SelectionTarget {
   page: number;
   start: number;
   end: number;
+  /** 选中的文字，行尾带换行（送去翻译、规整用） */
   text: string;
+  /** 这段选区在页文本里的原文照抄（行尾没有换行符）：底色 / 备注的引文、固定过的译文找落点用 */
+  quote: string;
   /** 选区行尾在页面里的像素位置：备注输入浮层挂在这里 */
   endX: number;
   endY: number;
-  /** 整个选区的框（视口坐标）：翻译浮层贴着它 */
+  /** 整个选区的框（视口坐标）：翻译卡贴着它 */
   left: number;
+  /** 选区左缘：翻译卡的左缘对齐它 */
+  x0: number;
   top: number;
   bottom: number;
 }
@@ -1412,11 +1507,13 @@ function selectionTarget(): SelectionTarget | null {
     page: pageNumber,
     start: offsets.start,
     end: offsets.end,
-    text: offsets.text,
+    text: lineTextOf(layer, offsets.start, offsets.end),
+    quote: layerTextOf(layer).slice(offsets.start, offsets.end),
     // 行尾换算成页面里的像素；没排版时按视口坐标（都是 0）。
     endX: pageRect && end ? end.right - pageRect.left : 0,
     endY: pageRect && end ? end.top - pageRect.top + end.height / 2 - 8 : 0,
     left: (box?.left ?? 0) + (box?.width ?? 0) / 2,
+    x0: box?.left ?? 0,
     top: box?.top ?? 0,
     bottom: box?.bottom ?? 0,
   };
@@ -1470,11 +1567,17 @@ function contextTarget(): SelectionTarget | null {
 function onContextTranslate() {
   const target = contextTarget();
   if (target) {
-    void translateSelection(target.text, {
-      left: target.left,
-      top: target.top,
-      bottom: target.bottom,
-    });
+    void translateSelection(
+      target.text,
+      { left: target.x0, top: target.top, bottom: target.bottom },
+      {
+        paperId: props.paper.id,
+        pageNumber: target.page,
+        start: target.start,
+        end: target.end,
+        quote: target.quote,
+      },
+    );
   }
 }
 
@@ -1496,7 +1599,7 @@ function onContextNote() {
 function onContextColor(color: HighlightColor) {
   const target = contextTarget();
   if (target) {
-    void addHighlight(props.paper.id, target.page, target.start, target.end, color, target.text);
+    void addHighlight(props.paper.id, target.page, target.start, target.end, color, target.quote);
   }
 }
 
@@ -1519,7 +1622,7 @@ function openTextDraft(target: SelectionTarget) {
     page: target.page,
     start: target.start,
     end: target.end,
-    quote: target.text.slice(0, 2000),
+    quote: target.quote.slice(0, 2000),
     x: target.endX,
     y: target.endY,
     saving: false,
@@ -1638,6 +1741,7 @@ async function cachePageTexts(): Promise<void> {
 
 onMounted(() => {
   openTask = open();
+  useSelectionTranslations(props.paper.id);
   void loadNotes(props.paper.id);
   void loadHighlights(props.paper.id);
   registerReader({
@@ -1649,6 +1753,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
+  closeSelectionTranslation();
   resizeObserver?.disconnect();
   registerReader(null);
   clearNoteTimers();
@@ -2070,7 +2175,7 @@ async function flushProgress() {
       <button
         type="button"
         class="icon-btn"
-        :class="{ 'is-on': search.state.open }"
+        :class="{ 'is-active': search.state.open }"
         data-testid="search-toggle"
         aria-label="文档内搜索"
         title="文档内搜索（⌘F / Ctrl+F）"
@@ -2326,6 +2431,7 @@ async function flushProgress() {
         data-testid="reader-scroll"
         @scroll="onReaderScroll"
         @contextmenu="onReaderContextMenu"
+        @click="onReaderClick"
       >
         <!-- 连续滚动：全部页占位，按需渲染；单页模式：只渲染当前页（key 带模式，切页即重挂） -->
         <PdfPage
@@ -2425,6 +2531,9 @@ async function flushProgress() {
           </template>
         </PdfPage>
       </div>
+
+      <!-- 对照栏（三期 R4/T7）：从翻译卡上固定下来的几条划线译文，竖着堆在阅读区右边 -->
+      <TranslationPinRail v-if="pinRailOpen" />
     </div>
 
     <!-- 文本选中浮条：翻译 / 解释 / 问 AI / 加备注 -->
@@ -2543,13 +2652,6 @@ async function flushProgress() {
   color: var(--fg);
   background-color: var(--bg);
   text-align: center;
-}
-
-/* 工具条上开着的那个图标钮（查找栏开着时的搜索钮） */
-.reader-toolbar .icon-btn.is-on {
-  color: var(--fg);
-  background: var(--surface-warm);
-  border-color: var(--border);
 }
 
 @container (max-width: 780px) {

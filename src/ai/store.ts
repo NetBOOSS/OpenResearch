@@ -27,7 +27,6 @@ import {
   listChatMessages,
   listChatSessions,
   renameChatSession,
-  streamTranslation,
 } from "../api/chat";
 import {
   type AgentBackend,
@@ -146,21 +145,24 @@ export interface ChatState {
   permission: PermissionRequest | null;
 }
 
-export type SelectionTranslationStatus = "streaming" | "done" | "error";
-
-/** 划选翻译浮层的状态。同一时间只有一个翻译；开始新的会作废旧的。 */
-export interface SelectionTranslation {
-  open: boolean;
-  source: string;
-  /** 流式译文 */
-  content: string;
-  status: SelectionTranslationStatus;
-  error: string;
-  /** 锚点（视口坐标）：选区所在的位置，浮层贴着它出现 */
-  left: number;
-  top: number;
-  bottom: number;
-}
+// 划选翻译（翻译卡 + 对照栏）的状态与动作在 ./selectionTranslation.ts（三期 R4/T7 搬过去的）；这里原样转出。
+export {
+  closeSelectionTranslation,
+  openPinnedTranslation,
+  pinSelectionTranslation,
+  selection,
+  selectionPins,
+  translateSelection,
+  unpinTranslation,
+  useSelectionTranslations,
+} from "./selectionTranslation";
+export type {
+  PinnedTranslation,
+  SelectionTranslation,
+  SelectionTranslationAnchor,
+  SelectionTranslationStatus,
+  SelectionWhere,
+} from "./selectionTranslation";
 
 /** 右侧 AI 栏是否展开。划选动作会把它拉开。 */
 export const panelOpen = ref(true);
@@ -201,17 +203,6 @@ export async function refreshWorkspaceConversations(): Promise<void> {
   }
 }
 
-export const selection: SelectionTranslation = reactive({
-  open: false,
-  source: "",
-  content: "",
-  status: "streaming",
-  error: "",
-  left: 0,
-  top: 0,
-  bottom: 0,
-});
-
 /** 流式增量先攒在这里，隔一段时间刷一次到界面上：不然每个增量都要整段重渲染。 */
 const FLUSH_INTERVAL_MS = 80;
 
@@ -223,8 +214,7 @@ let reader: ReaderSource | null = null;
 let conversationToken = 0;
 /** 上下文绑定过没有：面板收起再展开不该重新读一遍。 */
 let bound = false;
-let selectionToken = 0;
-let pending = { content: "", reasoning: "", translation: "" };
+let pending = { content: "", reasoning: "" };
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 进行中的那一轮：属于哪个会话、界面上那两条消息、这一轮的阶段性状态。 */
@@ -247,10 +237,7 @@ function applyPending() {
     assistant.content += pending.content;
     assistant.reasoning += pending.reasoning;
   }
-  if (pending.translation !== "") {
-    selection.content += pending.translation;
-  }
-  pending = { content: "", reasoning: "", translation: "" };
+  pending = { content: "", reasoning: "" };
 }
 
 function scheduleFlush() {
@@ -1070,59 +1057,4 @@ export function prefillFromSelection(
   if (pageNumber !== null) {
     reportUiContext({ paperId: chat.paperId, page: pageNumber, selection: normalized });
   }
-}
-
-/** 划选后的「翻译」：流式译文显示在贴着选区的浮层里，不写会话。 */
-export async function translateSelection(
-  text: string,
-  anchor: { left: number; top: number; bottom: number },
-): Promise<void> {
-  const source = normalizeSelection(text);
-  if (source === "") {
-    return;
-  }
-  const token = ++selectionToken;
-  selection.open = true;
-  selection.source = source;
-  selection.content = "";
-  selection.status = "streaming";
-  selection.error = "";
-  selection.left = anchor.left;
-  selection.top = anchor.top;
-  selection.bottom = anchor.bottom;
-  try {
-    const outcome = await streamTranslation(source, {
-      onDelta: (delta) => {
-        if (token === selectionToken) {
-          pending.translation += delta;
-          scheduleFlush();
-        }
-      },
-      // 翻译只需要译文；思考过程不进浮层。
-      onReasoning: () => undefined,
-    });
-    if (token !== selectionToken) {
-      return;
-    }
-    if (flushTimer !== null) {
-      clearTimeout(flushTimer);
-    }
-    applyPending();
-    selection.content = outcome.content;
-    selection.status = "done";
-  } catch (error) {
-    if (token !== selectionToken) {
-      return;
-    }
-    pending.translation = "";
-    selection.status = "error";
-    selection.error = describeLlmError(error);
-  }
-}
-
-/** 关闭翻译浮层。还在路上的译文作废。 */
-export function closeSelectionTranslation(): void {
-  selectionToken += 1;
-  pending.translation = "";
-  selection.open = false;
 }

@@ -1,25 +1,34 @@
 <script setup lang="ts">
 /**
- * 划选翻译浮层（T6.1）：贴着选区出现的流式译文。
- * 状态在 src/ai/store.ts 里；这里只管摆放与关闭。
+ * 划选翻译卡（T6.1；三期 R4/T7 照原型 page-5 的 trans-card）：贴着选区浮出，原文在上、译文在下。
+ * 头上两个钮：「固定」把这条译文放进右侧对照栏（再点一下取消），「关闭」。
+ * 状态在 src/ai/selectionTranslation.ts 里；这里只管摆放与按钮。
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue";
-import { closeSelectionTranslation, selection } from "../../ai/store";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import AppIcon from "../common/AppIcon.vue";
+import TranslationBody from "./TranslationBody.vue";
+import {
+  closeSelectionTranslation,
+  pinSelectionTranslation,
+  selection,
+  unpinTranslation,
+} from "../../ai/selectionTranslation";
 
-// 渲染库不小，等第一次出现译文时再加载。
-const MarkdownContent = defineAsyncComponent(() => import("../../ai/MarkdownContent.vue"));
-
-const WIDTH = 380;
+/** 卡片宽（原型 .trans-card）。 */
+const WIDTH = 300;
 /** 距视口边缘的最小留白。 */
 const GUTTER = 8;
-/** 阅读器工具栏大约的高度：浮层不压在它上面。 */
+/** 阅读器工具条的高度：卡片不压在它上面。 */
 const TOOLBAR = 52;
+/** 选区下面至少要留出这么高，卡片才放下面。 */
+const ROOM_BELOW = 200;
 
 const root = ref<HTMLElement | null>(null);
 
 /**
- * 摆放：选区上方放得下就放上方（贴着底边定位，译文变长时向上长），
- * 否则放选区下方。位置只在这一个译文期间算一次，流式过程中不跳动。
+ * 摆放（原型：卡片在选区下面、左缘对齐选区起点）；左右贴边时往回收。
+ * 选区下面放不下时放选区上面（贴着底边定位，译文变长时向上长）。
+ * 位置只在这一个译文期间算，流式过程中不跳动。
  */
 const style = computed((): Record<string, string> => {
   if (!selection.open) {
@@ -28,35 +37,40 @@ const style = computed((): Record<string, string> => {
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
   const left = Math.min(
-    Math.max(selection.left - WIDTH / 2, GUTTER),
-    viewportWidth - WIDTH - GUTTER,
+    Math.max(selection.left, GUTTER),
+    Math.max(GUTTER, viewportWidth - WIDTH - GUTTER),
   );
-  const above = selection.top - TOOLBAR >= Math.min(260, viewportHeight * 0.4);
-  return above
-    ? {
-        left: `${left}px`,
-        bottom: `${viewportHeight - selection.top + GUTTER}px`,
-        maxHeight: `${Math.max(selection.top - TOOLBAR - GUTTER, 120)}px`,
-      }
-    : {
-        left: `${left}px`,
-        top: `${selection.bottom + GUTTER}px`,
-        maxHeight: `${Math.max(viewportHeight - selection.bottom - GUTTER * 2, 120)}px`,
-      };
+  const below = viewportHeight - selection.bottom - GUTTER;
+  if (below >= Math.min(ROOM_BELOW, viewportHeight * 0.3)) {
+    return {
+      left: `${left}px`,
+      top: `${selection.bottom + GUTTER}px`,
+      maxHeight: `${Math.max(below, 96)}px`,
+    };
+  }
+  return {
+    left: `${left}px`,
+    bottom: `${viewportHeight - selection.top + GUTTER}px`,
+    maxHeight: `${Math.max(selection.top - TOOLBAR - GUTTER, 96)}px`,
+  };
 });
 
-const stateText = computed(() => {
-  if (selection.status === "streaming") {
-    return selection.content === "" ? "正在翻译…" : "翻译中…";
+const pinned = computed(() => selection.pinnedId !== null);
+
+/** 固定 / 取消固定。 */
+function togglePin() {
+  if (selection.pinnedId === null) {
+    pinSelectionTranslation();
+  } else {
+    unpinTranslation(selection.pinnedId);
   }
-  return selection.status === "done" ? "译文" : "翻译失败";
-});
+}
 
 function close() {
   closeSelectionTranslation();
 }
 
-/** 点浮层外面、按 Esc：关闭（还在路上的译文作废）。 */
+/** 点卡片外面、按 Esc：关闭（固定着的译文留在对照栏里接着长）。 */
 function onMousedown(event: MouseEvent) {
   const target = event.target;
   if (target instanceof Node && root.value && !root.value.contains(target)) {
@@ -85,124 +99,46 @@ onBeforeUnmount(() => {
   <div
     v-if="selection.open"
     ref="root"
-    class="translate-overlay"
+    class="trans-card"
     :style="style"
     data-testid="translate-overlay"
     role="dialog"
-    aria-label="划选翻译"
+    aria-label="划线翻译"
   >
-    <header class="overlay-header">
-      <span class="overlay-title">译文</span>
-      <span class="overlay-state" data-testid="translate-overlay-state">{{ stateText }}</span>
-      <button
-        type="button"
-        class="overlay-close"
-        data-testid="translate-overlay-close"
-        title="关闭（Esc）"
-        aria-label="关闭"
-        @click="close"
-      >
-        ×
-      </button>
-    </header>
-    <blockquote
-      class="overlay-source"
-      :title="selection.source"
-      data-testid="translate-overlay-source"
-    >
-      {{ selection.source }}
-    </blockquote>
-    <div class="overlay-body">
-      <MarkdownContent v-if="selection.content !== ''" :source="selection.content" />
-      <span
-        v-else-if="selection.status === 'streaming'"
-        class="overlay-state-text"
-        data-testid="translate-overlay-waiting"
-      >
-        正在翻译…
+    <div class="trans-head">
+      <span class="eyebrow">划线翻译</span>
+      <span class="trans-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          :class="{ 'is-active': pinned }"
+          data-testid="translate-overlay-pin"
+          :title="pinned ? '取消固定' : '固定成侧边对照栏'"
+          :aria-label="pinned ? '取消固定' : '固定成侧边对照栏'"
+          :aria-pressed="pinned"
+          :disabled="selection.status === 'error'"
+          @click="togglePin"
+        >
+          <AppIcon name="chevrons-right" :size="13" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="translate-overlay-close"
+          title="关闭"
+          aria-label="关闭翻译卡片"
+          @click="close"
+        >
+          <AppIcon name="x" :size="13" />
+        </button>
       </span>
-      <span v-else class="overlay-error" data-testid="translate-overlay-error">{{
-        selection.error
-      }}</span>
     </div>
+    <TranslationBody
+      test-id="translate-overlay"
+      :source="selection.source"
+      :content="selection.content"
+      :status="selection.status"
+      :error="selection.error"
+    />
   </div>
 </template>
-
-<style scoped>
-.translate-overlay {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  width: 380px;
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  z-index: 110;
-  overflow: hidden;
-}
-
-.overlay-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--border);
-  flex: 0 0 auto;
-}
-
-.overlay-title {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.overlay-state,
-.overlay-state-text {
-  font-size: 12px;
-  color: var(--fg-2);
-}
-
-.overlay-state {
-  flex: 1 1 auto;
-}
-
-.overlay-close {
-  border: none;
-  background: transparent;
-  color: var(--fg-2);
-  font-size: 16px;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.overlay-close:hover {
-  background-color: var(--surface-hover);
-  color: var(--fg);
-}
-
-.overlay-source {
-  margin: 0;
-  padding: 8px 12px 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fg-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.overlay-body {
-  padding: 8px 12px 12px;
-  overflow: auto;
-  font-size: 13.5px;
-  line-height: 1.7;
-  user-select: text;
-}
-
-.overlay-error {
-  color: var(--danger);
-  font-size: 12px;
-}
-</style>

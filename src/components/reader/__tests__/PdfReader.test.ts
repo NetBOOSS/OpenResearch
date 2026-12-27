@@ -13,7 +13,9 @@ import {
   openConversation,
   panelOpen,
   selection,
+  selectionPins,
   send,
+  useSelectionTranslations,
 } from "../../../ai/store";
 import { noteStore, noteUi, requestNoteJump } from "../../../reader/annotationStore";
 import { highlightStore } from "../../../reader/highlightStore";
@@ -31,6 +33,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // 对照栏里的划线译文是模块级状态：别带到下一个用例。
+  useSelectionTranslations(null);
 });
 
 const mocks = vi.hoisted(() => ({
@@ -176,7 +180,9 @@ function stubSelection(text: string, pageNumber: string | null = "2") {
         },
       },
       toString: () => text,
+      // 翻译要先量选区在页里的落点（selectionTarget）：假的选区没有公共祖先，量不到就按浮条报的位置摆卡片。
       getRangeAt: () => ({
+        commonAncestorContainer: { parentElement: null },
         getBoundingClientRect: () => ({ top: 300, bottom: 320, left: 200, width: 240 }),
       }),
     }) as unknown as ReturnType<typeof document.getSelection>;
@@ -2528,7 +2534,9 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     selectInLayer(wrapper, 2, 0, 24);
     await rightClick(wrapper, 2);
     await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
-    expect(writeText).toHaveBeenCalledWith("We apply R-GCNs to two t");
+    // 和原生复制一样：行尾带换行（之前行尾和下一行行首是粘在一起的）。
+    // 第三个片段自己带着行首的空格（pdf.js 有时这样放），照抄。
+    expect(writeText).toHaveBeenCalledWith("We apply R-GCNs\n to two t");
     expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
 
     // 没有剪贴板 API：菜单照常关掉，不抛错。
@@ -2697,7 +2705,7 @@ describe("PdfReader 三期 R4/T6：工具条与文档内搜索", () => {
 
     await toggle().trigger("click");
     expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(true);
-    expect(toggle().classes()).toContain("is-on");
+    expect(toggle().classes()).toContain("is-active");
     expect(toggle().attributes("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(input(wrapper).element);
     expect(count(wrapper)).toBe("0/0");
@@ -2717,7 +2725,7 @@ describe("PdfReader 三期 R4/T6：工具条与文档内搜索", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
     expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(false);
-    expect(toggle().classes()).not.toContain("is-on");
+    expect(toggle().classes()).not.toContain("is-active");
   });
 
   it("页码：点指示器换成输入框（预填当前页码）；提交跳页并回到指示器；Esc 取消；失焦收起", async () => {
@@ -3570,5 +3578,299 @@ describe("PdfReader R3/T1：排版保真视图的数据", () => {
     expect(mocks.retryTranslationSegment).toHaveBeenCalledTimes(1);
     expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 1);
     expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+});
+
+describe("PdfReader 三期 R4/T7：划线翻译卡与对照栏", () => {
+  const layerOf = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="pdf-page-${page}"] .textLayer`).element;
+  const marks = (wrapper: VueWrapper, page: number) =>
+    wrapper.findAll(`[data-testid="pdf-page-${page}"] .textLayer .pin-mark`);
+  const textOf = (item: { element: Element }) => item.element.textContent;
+  const card = (wrapper: VueWrapper) => wrapper.find('[data-testid="translate-overlay"]');
+  const railDsts = (wrapper: VueWrapper) =>
+    wrapper.findAll('[data-testid="translation-pin-rail"] .pin-seg .trans-dst .md');
+
+  /** 对照栏里的译文也是异步组件渲染的：等够 n 条出现。 */
+  async function settleRail(wrapper: VueWrapper, n: number) {
+    for (let round = 0; round < 200; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await flushPromises();
+      if (railDsts(wrapper).length >= n) {
+        return;
+      }
+    }
+  }
+
+  beforeEach(() => {
+    document.getSelection = realGetSelection;
+    closeSelectionTranslation();
+    useSelectionTranslations(null);
+    mocks.streamTranslation.mockReset();
+    mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: layeredDoc(3),
+      destroy: () => Promise.resolve(),
+    }));
+  });
+
+  /** 在第 2 页的文本层里选中 [start, end)，右键 → 翻译。 */
+  async function translateInLayer(wrapper: VueWrapper, start: number, end: number) {
+    const root = layerOf(wrapper, 2);
+    const from = pointOfOffset(root, start);
+    const to = pointOfOffset(root, end);
+    if (!from || !to) {
+      throw new Error("测试里的选区超出了文本层");
+    }
+    const range = document.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    const box = {
+      left: 200,
+      top: 300,
+      right: 500,
+      bottom: 320,
+      width: 300,
+      height: 20,
+      x: 200,
+      y: 300,
+      toJSON: () => ({}),
+    } as DOMRect;
+    Object.defineProperty(range, "getBoundingClientRect", { value: () => box });
+    Object.defineProperty(range, "getClientRects", { value: () => [box] });
+    realGetSelection()?.removeAllRanges();
+    realGetSelection()?.addRange(range);
+    layerOf(wrapper, 2).dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 640,
+        clientY: 410,
+      }),
+    );
+    await nextTick();
+    await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
+    await flushPromises();
+  }
+
+  it("卡片贴着选区、左缘对齐选区起点，原文在上译文在下", async () => {
+    mocks.streamTranslation.mockImplementation(async (text: string, handlers: StreamHandlers) => {
+      handlers.onDelta(`译 ${text}`);
+      return { content: `译 ${text}`, reasoning: "", finishReason: "stop" };
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+
+    await translateInLayer(wrapper, 9, 15);
+
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("R-GCNs");
+    expect(card(wrapper).find(".eyebrow").text()).toBe("划线翻译");
+    expect(card(wrapper).find('[data-testid="translate-overlay-source"]').text()).toBe("R-GCNs");
+    await settleOverlay(wrapper);
+    expect(card(wrapper).find(".trans-dst .md").text()).toBe("译 R-GCNs");
+    // 选区框的左缘是 200：卡片左缘对齐它，放在选区下面（320 + 8）。
+    const style = card(wrapper).attributes("style") ?? "";
+    expect(style).toContain("left: 200px");
+    expect(style).toContain("top: 328px");
+  });
+
+  it("固定的译文进对照栏（多条堆叠、单条可关），正文上画标记；点标记重新打开卡片", async () => {
+    mocks.streamTranslation.mockImplementation(async (text: string, handlers: StreamHandlers) => {
+      handlers.onDelta(`译 ${text}`);
+      return { content: `译 ${text}`, reasoning: "", finishReason: "stop" };
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translation-pin-rail"]').exists()).toBe(false);
+
+    // 第一段：R-GCNs
+    await translateInLayer(wrapper, 9, 15);
+    await settleOverlay(wrapper);
+    const pinButton = card(wrapper).find('[data-testid="translate-overlay-pin"]');
+    expect(pinButton.attributes("aria-pressed")).toBe("false");
+    await pinButton.trigger("click");
+    expect(pinButton.attributes("aria-pressed")).toBe("true");
+    expect(pinButton.classes()).toContain("is-active");
+    let rail = wrapper.find('[data-testid="translation-pin-rail"]');
+    expect(rail.exists()).toBe(true);
+    expect(rail.find('[data-testid="translation-pin-count"]').text()).toBe("已固定 1 段");
+    expect(rail.find(".pin-seg .trans-src").text()).toBe("R-GCNs");
+    await settleRail(wrapper, 1);
+    expect(railDsts(wrapper).map((item) => item.text())).toEqual(["译 R-GCNs"]);
+    expect(marks(wrapper, 2).map(textOf)).toEqual(["R-GCNs"]);
+
+    // 卡片关掉：对照栏和正文上的标记都还在。
+    await card(wrapper).find('[data-testid="translate-overlay-close"]').trigger("click");
+    expect(card(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translation-pin-count"]').text()).toBe("已固定 1 段");
+    expect(marks(wrapper, 2)).toHaveLength(1);
+
+    // 第二段：two tasks
+    await translateInLayer(wrapper, 19, 28);
+    await settleOverlay(wrapper);
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    rail = wrapper.find('[data-testid="translation-pin-rail"]');
+    expect(rail.find('[data-testid="translation-pin-count"]').text()).toBe("已固定 2 段");
+    expect(rail.findAll(".pin-seg").map((item) => item.find(".trans-src").text())).toEqual([
+      "R-GCNs",
+      "two tasks",
+    ]);
+    await settleRail(wrapper, 2);
+    expect(railDsts(wrapper).map((item) => item.text())).toEqual(["译 R-GCNs", "译 two tasks"]);
+    expect(marks(wrapper, 2).map(textOf)).toEqual(["R-GCNs", "two tasks"]);
+
+    // 对照栏里关掉第一条：计数、正文上的标记跟着少。
+    await rail.findAll('[data-testid="translation-pin-close"]')[0]!.trigger("click");
+    expect(wrapper.find('[data-testid="translation-pin-count"]').text()).toBe("已固定 1 段");
+    expect(marks(wrapper, 2).map(textOf)).toEqual(["two tasks"]);
+    // 文字本身一字没变。
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+
+    // 先把卡片关掉，再点正文上的标记：那一条重新打开成卡片，固定钮是按下状态。
+    await card(wrapper).find('[data-testid="translate-overlay-close"]').trigger("click");
+    expect(card(wrapper).exists()).toBe(false);
+    marks(wrapper, 2)[0]!.element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flushPromises();
+    expect(card(wrapper).exists()).toBe(true);
+    expect(card(wrapper).find('[data-testid="translate-overlay-source"]').text()).toBe("two tasks");
+    expect(
+      card(wrapper).find('[data-testid="translate-overlay-pin"]').attributes("aria-pressed"),
+    ).toBe("true");
+    // 卡片上取消固定：对照栏空了就收起，正文上的标记撤掉。
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    expect(wrapper.find('[data-testid="translation-pin-rail"]').exists()).toBe(false);
+    expect(marks(wrapper, 2)).toHaveLength(0);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+
+    // 同一段再划一次：固定过的那一条直接打开，不重新调模型。
+    await translateInLayer(wrapper, 19, 28);
+    expect(mocks.streamTranslation).toHaveBeenCalledTimes(2);
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    await translateInLayer(wrapper, 19, 28);
+    expect(mocks.streamTranslation).toHaveBeenCalledTimes(2);
+    expect(
+      card(wrapper).find('[data-testid="translate-overlay-pin"]').attributes("aria-pressed"),
+    ).toBe("true");
+  });
+
+  it("换了一篇文献：对照栏和正文上的标记都清空", async () => {
+    mocks.streamTranslation.mockResolvedValue({
+      content: "译文",
+      reasoning: "",
+      finishReason: "stop",
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await translateInLayer(wrapper, 9, 15);
+    await settleOverlay(wrapper);
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    expect(marks(wrapper, 2)).toHaveLength(1);
+
+    // 卸载后卡片关掉（状态是模块级的，不能带到下一篇）。
+    wrapper.unmount();
+    expect(selection.open).toBe(false);
+    mount(PdfReader, { props: { paper: paper({ id: 99 }) }, attachTo: document.body });
+    await flushPromises();
+    expect(selectionPins.items).toHaveLength(0);
+    expect(selectionPins.paperId).toBe(99);
+  });
+
+  /** 在第 2 页的文本层里选中 [start, end)（框由这里给：jsdom 不排版）。 */
+  function selectInPage(wrapper: VueWrapper, start: number, end: number) {
+    const root = layerOf(wrapper, 2);
+    const from = pointOfOffset(root, start);
+    const to = pointOfOffset(root, end);
+    if (!from || !to) {
+      throw new Error("测试里的选区超出了文本层");
+    }
+    const range = document.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    const box = {
+      left: 200,
+      top: 300,
+      right: 500,
+      bottom: 320,
+      width: 300,
+      height: 20,
+      x: 200,
+      y: 300,
+      toJSON: () => ({}),
+    } as DOMRect;
+    Object.defineProperty(range, "getBoundingClientRect", { value: () => box });
+    Object.defineProperty(range, "getClientRects", { value: () => [box] });
+    realGetSelection()?.removeAllRanges();
+    realGetSelection()?.addRange(range);
+  }
+
+  /** 在第 2 页的文本层里选中 [start, end)，右键。 */
+  async function selectAndRightClick(wrapper: VueWrapper, start: number, end: number) {
+    selectInPage(wrapper, start, end);
+    layerOf(wrapper, 2).dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 640,
+        clientY: 410,
+      }),
+    );
+    await nextTick();
+  }
+
+  it("浮条上的「翻译」也带着选区落点：固定后正文上画得出标记", async () => {
+    mocks.textLayerHtml.mockReturnValue(
+      "<span>We apply optimiza-</span><br><span>tion to two tasks.</span>",
+    );
+    mocks.streamTranslation.mockResolvedValue({
+      content: "译文",
+      reasoning: "",
+      finishReason: "stop",
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+
+    selectInPage(wrapper, 9, 25);
+    document.dispatchEvent(new MouseEvent("mouseup"));
+    await flushPromises();
+    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await flushPromises();
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("optimization to");
+    await settleOverlay(wrapper);
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    expect(marks(wrapper, 2).map(textOf)).toEqual(["optimiza-", "tion to"]);
+  });
+
+  it("跨行又断在连字符上的选区：送去翻译的词已接回；固定后的标记、底色都找得到落点", async () => {
+    resetHighlights();
+    mocks.textLayerHtml.mockReturnValue(
+      "<span>We apply optimiza-</span><br><span>tion to two tasks.</span>",
+    );
+    mocks.streamTranslation.mockResolvedValue({
+      content: "译文",
+      reasoning: "",
+      finishReason: "stop",
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+
+    // 翻译：optimiza- / tion 接回成 optimization（选区文字按版面带着行尾的换行，才接得回去）。
+    await translateInLayer(wrapper, 9, 25);
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("optimization to");
+    await settleOverlay(wrapper);
+    await card(wrapper).find('[data-testid="translate-overlay-pin"]').trigger("click");
+    // 标记按页文本里的原文照抄找落点（规整过的 optimization 在文本层里没有）。
+    expect(marks(wrapper, 2).map(textOf)).toEqual(["optimiza-", "tion to"]);
+
+    // 底色：引文同样按原文照抄存，标记照样画得出来。
+    await card(wrapper).find('[data-testid="translate-overlay-close"]').trigger("click");
+    await selectAndRightClick(wrapper, 9, 25);
+    await wrapper.find('[data-testid="ctx-color"]').trigger("click");
+    await wrapper.find('[data-testid="hl-yellow"]').trigger("click");
+    await flushPromises();
+    expect(highlightTable[0]?.textQuote).toBe("optimiza-tion to");
+    expect(wrapper.findAll('[data-testid="pdf-page-2"] .textLayer .hl-yellow').map(textOf)).toEqual(
+      ["optimiza-", "tion to"],
+    );
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply optimiza-tion to two tasks.");
   });
 });

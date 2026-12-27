@@ -321,6 +321,13 @@ svg.od-icon {
   border-color: var(--border);
 }
 
+/* 开着的那个图标钮（查找栏开着时的搜索钮、翻译卡的「固定」）：同 .seg-btn.is-active */
+.icon-btn.is-active {
+  color: var(--fg);
+  background: var(--surface-warm);
+  border-color: var(--border);
+}
+
 .icon-btn[disabled] {
   opacity: 0.35;
   cursor: not-allowed;

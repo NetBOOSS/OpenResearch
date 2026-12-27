@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clearMarks,
+  lineTextOf,
   offsetOfPoint,
   pageTextOf,
   placeAnchor,
@@ -115,6 +116,20 @@ describe("textMarks：页文本层的偏移口径", () => {
       end: 3,
       text: "the",
     });
+  });
+
+  it("页文本里的一段按版面断行的样子（跨过 <br> 补换行）：划选翻译靠它把行尾接回去", () => {
+    // 真 Chromium 里 Range.toString() 不给 <br> 补换行，直接拿去翻译会把两行行尾 / 行首的词粘成一个。
+    const root = layer(
+      "<span>We apply optimiza-</span><br><span>tion to</span><br><span>two tasks.</span>",
+    );
+    expect(lineTextOf(root, 9, 25)).toBe("optimiza-\ntion to");
+    expect(lineTextOf(root, 9, 36)).toBe("optimiza-\ntion to\ntwo tasks.");
+    // 只跨到一半：选区开头 / 结尾落在行中间时不带换行。
+    expect(lineTextOf(root, 0, 9)).toBe("We apply ");
+    expect(lineTextOf(root, 18, 25)).toBe("tion to");
+    // 和去掉换行的页文本能对上。
+    expect(lineTextOf(root, 0, 36).replace(/\n/g, "")).toBe(pageTextOf(root));
   });
 });
 
