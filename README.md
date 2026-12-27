@@ -1,125 +1,52 @@
-# 文献阅读器（paper_reader）
+# OpenResearch（文献阅读器）
 
-本地优先的桌面文献阅读工具：PDF 阅读、划选翻译、AI 对话与整篇中英对照，数据全部存本地。当前处于 **M0 脚手架阶段**（三栏布局壳已就位，功能按里程碑推进）。
+一款 macOS 桌面文献阅读与 AI 科研助手。支持 PDF 精读、划选翻译、全文排版保真翻译、笔记锚定、全文检索，以及内置的科研助手（联网学术检索、研究现状扫描、多级上下文作用域）。
 
-需求与任务清单见 [docs/需求确认与开发任务清单.md](docs/需求确认与开发任务清单.md)（单一事实源）。
+> 桌面应用（Tauri 2 · Rust · Vue 3 / TypeScript），内置 pi（pi-agent-core）驱动的科研助手，支持接入 DeepSeek / 智谱 / Moonshot Kimi / 阿里通义 / SiliconFlow / OpenRouter 等任意 OpenAI 兼容供应商。
 
-## 技术栈
+## 功能
 
-- **桌面壳**：Tauri 2（Rust 核心）
-- **界面**：Vue 3 + TypeScript + Vite（WebView 渲染）
-- **PDF**：pdf.js（M3 接入）
-- **数据**：SQLite，全本地存储（M1 接入）
+- **PDF 阅读**：单页 / 双页 / 连续滚动，书签与进度记忆，文字层选中与右键菜单（翻译 / 解释 / 问 AI / 加备注 / 加底色），文档内关键词搜索。
+- **划选翻译**：右键即译，浮卡显示原文对照，可固定成侧栏逐条堆叠；复用整篇翻译的段落缓存。
+- **全文翻译（排版保真）**：左原文、右译文并排同步翻页；图表、公式、表格留在原位；译文按原版面覆盖，超长折叠展开；表格默认不译、可开关；公式隔断的句子自动拼接。
+- **备注**：文字锚与位置图钉两种；与底色独立；备注列表一键跳页。
+- **文献库**：目录（访达式分栏浏览）、拖放导入、SHA-256 查重、全文检索（FTS5 逐字 bigram，中英文皆可）、页级文本缓存（未读过的文献也能搜、能读）。
+- **科研助手**：
+  - 三级作用域——文档级 / 目录级 / 软件级，桥层强制越权拦截并审计；
+  - 工具：检索文献库、读原文（带页码出处）、读笔记、写笔记（确认制）、学术检索（arXiv / Semantic Scholar / OpenAlex）、文献导入；
+  - 研究现状扫描：五段式报告（背景 / 主流方法 / 最新进展 / 开放问题 / 建议阅读），建议文献一键入库；
+  - 四级权限：请求批准 / 接受编辑 / 替我批准 / 完全访问。
+- **多供应商**：内置预设一键添加，只需填 APIKEY；测试连接；任意一家设为「当前使用」，科研助手与翻译共用。
+- **双主题**：深色 / 浅色 / 跟随系统。
+- **软件内更新**：签名更新包 + GitHub Releases，启动自动检查、手动安装。
 
-## 环境要求
+## 技术栈与结构
 
-- Node.js ≥ 20 与 [pnpm](https://pnpm.io/)
-- Rust stable（推荐 [rustup](https://rustup.rs/) 安装，需含 clippy 组件）
-- macOS（Windows 构建列入二期）
+| 层 | 技术 |
+|---|---|
+| 桌面壳 | Tauri 2（Rust） |
+| 数据 | SQLite（rusqlite，编号幂等迁移 0001–0013） |
+| 前端 | Vue 3 + TypeScript，pdf.js 渲染与文本层 |
+| 科研助手 | pi-agent-core（Node sidecar，SEA 单文件打包）+ 本地工具桥（Unix socket + 审计） |
+| 翻译 | 供应商 API 直连 + 按内容指纹的段落缓存 |
+| 更新 | tauri-plugin-updater + minisign 签名 |
 
-## 快速开始
+关键设计文档见 `docs/design/`（二期 Agent 架构等），各阶段验收报告与真机点检单见 `docs/reports/`。
 
-```bash
-# 安装前端依赖
+## 构建与运行
+
+```sh
 pnpm install
-
-# 开发模式（首次运行会编译 Rust 依赖，耗时数分钟）
-pnpm tauri dev
-
-# 构建发行版（前端构建 + Rust 编译 + 打包）
-pnpm tauri build
+pnpm tauri dev     # 开发
+pnpm tauri build   # 出 .app / DMG（release）
 ```
 
-构建产物位于 `src-tauri/target/release/bundle/`。
+前置：Node（nvm 建议）、Rust（cargo）、macOS。科研助手需要 Node sidecar，构建脚本会自动打包；无 sidecar 时助手自动降级为供应商 API 直连。
 
-## 检查命令
+## 发版与更新
 
-| 命令                | 作用                                            |
-| ------------------- | ----------------------------------------------- |
-| `pnpm lint`         | ESLint 检查前端代码                             |
-| `pnpm format:check` | Prettier 格式检查（`pnpm format` 自动修复）     |
-| `pnpm test`         | vitest 单元测试 + sidecar 测试（`node --test`） |
-| `pnpm typecheck`    | vue-tsc 类型检查                                |
-| `pnpm check:rust`   | cargo clippy 严格检查（警告视为错误）           |
-| `pnpm verify`       | 依次运行以上全部检查                            |
-| `pnpm build`        | 类型检查 + 前端构建（`tauri build` 自动调用）   |
+`scripts/release.sh <version>` 一条龙：升版本号 → 全量门禁 → 打包签名 → 生成 `latest.json` → 建 GitHub Release。签名私钥在本机 `~/.paper_reader/`（不入库）。更新端点指向本仓库 Releases。
 
-## 发版与更新通道
+## License
 
-应用带应用内更新（`tauri-plugin-updater`）：启动后在后台静默问一次有没有新版本，有才在右下角提示；
-读者点了「下载并安装」才会下载，装完重启应用生效。调试构建（`tauri dev`）不做启动检查，
-设置页的「更新」分区里随时可以手动检查，那里也显示当前版本号。
-
-**一次性准备：生成签名的密钥对。** 更新包用私钥签名，应用用配对的公钥验签（公钥在
-`src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`）。
-
-```bash
-pnpm tauri signer generate -w ~/.paper_reader/updater.key   # 私钥写到仓库外，公钥贴进 tauri.conf.json
-chmod 600 ~/.paper_reader/updater.key
-```
-
-私钥**不进仓库**（`.gitignore` 挡了 `*.key`）。它丢了，已经装出去的版本就再也收不到更新
-（它们只认配对的公钥），务必备份。用上面的命令生成的是不带口令的私钥，方便脚本自动签名，
-安全上只靠文件权限兜着；要口令就生成时加 `--password`，发版时设 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
-
-**发版。**
-
-```bash
-scripts/release.sh 0.1.1                    # 只能在 main 上跑，工作区要干净
-RELEASE_DRY_RUN=1 scripts/release.sh 0.1.1  # 试跑：走到生成清单为止，版本号改回原样，不提交、不推送、不发版
-```
-
-需要 `gh` 已登录，并且能读到签名私钥（默认 `~/.paper_reader/updater.key`，也可以用
-`TAURI_SIGNING_PRIVATE_KEY` 指定路径）。脚本按顺序做下面这些事，任何一步不过就停：
-
-1. 核对前提：在 `main` 上、工作区干净且与 `origin/main` 一致、标签还不存在、新版本号比当前的大。
-2. 过门禁：`pnpm verify` 加 `cargo test`（`RELEASE_SKIP_TESTS=1` 可以跳过，风险自负）。
-3. 把三处版本号（`tauri.conf.json`、`package.json`、`Cargo.toml`）改成新版本，`pnpm tauri build` 打包并签名。
-4. 验签：拿 `tauri.conf.json` 里的公钥验更新包，再核对签名里记的版本号和文件名。签包的私钥和编进
-   应用的公钥不是一对、或者包是上一次构建留下的，都在这里拦下。
-5. 生成更新清单 `latest.json`（`tauri build` 只出包和签名，不出清单）：版本号、更新说明（上个标签以来的
-   feat / fix / perf 提交标题）、下载地址和签名。
-6. 提交版本号、打标签、推送，然后建 GitHub Release，上传 `paper_reader.app.tar.gz`（更新器装的就是它）、
-   它的签名 `.sig`、`.dmg` 和 `latest.json`。更新器读的是
-   `https://github.com/NetBOOSS/paper_reader/releases/latest/download/latest.json`。
-
-应用还开着 `requireSignedVersion`：签名里记的版本号必须和清单里的一致。清单本身没有签名，
-不开这一项的话，谁能改清单，谁就能把旧包的签名配上一个虚高的版本号，逼用户「更新」回旧版本。
-
-**已知限制**
-
-- **发布仓库现在是私有的。** 匿名拿不到私有仓库的 Release 附件，所以应用里「检查更新」
-  拿不到清单（404）。404 不算故障：设置页显示中性的一句「更新通道未启用（首次发布后自动开启）」，
-  不报红；别的错误（断网、超时）照旧报红。要让它真正可用，三选一：把仓库设为公开；把 `latest.json`
-  和更新包放到一个公开地址，再改 `tauri.conf.json` 里的 `endpoints`；或者给更新器配 GitHub 凭据
-  （插件支持请求头，但现在没有做——凭据不能打进应用包）。**目前还没有发布过任何版本。**
-- **应用没有用 Apple 开发者证书签名。** 打包配置里没有 `signingIdentity`，产物是 ad-hoc 签名，Gatekeeper
-  不认。从网上下载后第一次打开，要到「系统设置 → 隐私与安全性」里手动放行。要让它直接放行，需要
-  Developer ID 证书并做公证，然后在 `tauri.conf.json` 的 `bundle.macOS` 里配上。
-- **只在 macOS（Apple 芯片）上打过包。** 清单里也只有 `darwin-aarch64` 这一个平台，发版脚本也只在
-  macOS 上验证过。要支持别的平台或架构，脚本和清单都得跟着改。
-
-## 目录结构
-
-```
-├── docs/                      # 需求确认与开发任务清单
-├── scripts/                   # 发版脚本（release.sh、release-helpers.mjs）与阶段探针
-├── src/                       # Vue 3 前端
-│   ├── App.vue                # 三栏布局壳
-│   ├── components/layout/     # 目录树 / 阅读区 / AI 栏
-│   └── style.css              # 主题令牌与全局样式
-├── src-tauri/                 # Rust 核心与 Tauri 配置
-│   ├── src/                   # Rust 入口与命令
-│   └── tauri.conf.json        # 窗口、打包与更新通道配置
-└── vite.config.ts             # Vite 与 vitest 配置
-```
-
-## 开发约定
-
-- 分支命名：`feature/<任务号>-<短名>`，提交信息使用英文 conventional commits（为将来开源做准备）。
-- 代码按开源标准编写：清晰命名、必要注释、禁止硬编码密钥。
-- 里程碑规划与验收标准以 `docs/需求确认与开发任务清单.md` 为准。
-
-## 许可证
-
-暂未定（开源工程化列入二期）。
+[MIT](LICENSE)

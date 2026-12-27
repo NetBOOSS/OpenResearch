@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 
 readonly HELPERS=scripts/release-helpers.mjs
-readonly REPO=NetBOOSS/paper_reader
+readonly REPO=NetBOOSS/OpenResearch
 readonly BUNDLE=src-tauri/target/release/bundle
 readonly VERSION_FILES="package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json"
 
