@@ -279,8 +279,8 @@ describe("App 三栏布局壳", () => {
   });
 });
 
-describe("App：阅读时点目录弹小列表（R1/T5）", () => {
-  it("阅读器开着时点目录树：不切回文献列表，目录旁弹出小列表；点小列表里的文献换过去", async () => {
+describe("App：阅读时点目录在栏内分栏展开（R5/C1，替代 R1/T5 小浮层）", () => {
+  it("阅读器开着时点目录树：不切回文献列表，栏内水平分栏展开；点列里的文献换过去", async () => {
     const first = {
       id: 1,
       collectionId: 1,
@@ -308,18 +308,19 @@ describe("App：阅读时点目录弹小列表（R1/T5）", () => {
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(1);
 
-    // 阅读中点目录：不出列表、不出设置页，阅读器还在；小列表挂在树旁。
+    // 阅读中点目录：不出列表、不出设置页，阅读器还在；栏内分栏展开（不再有小浮层）。
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(true);
-    const popover = wrapper.find('[data-testid="collection-popover"]');
-    expect(popover.exists()).toBe(true);
-    expect(popover.find('[data-testid="popover-paper-2"]').exists()).toBe(true);
-
-    // 点小列表里的另一篇：阅读器整篇换掉（不回列表）。
-    await popover.find('[data-testid="popover-paper-2"]').trigger("click");
-    await flushPromises();
     expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+    const columns = wrapper.find('[data-testid="finder-columns"]');
+    expect(columns.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="finder-paper-2"]').exists()).toBe(true);
+
+    // 点列里的另一篇：阅读器整篇换掉（不回列表），分栏还开着。
+    await columns.find('[data-testid="finder-paper-2"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(2);
   });
 });
@@ -438,13 +439,13 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
 
-    // 回到文献的路：阅读中点目录树只是弹小列表（R1/T5），不揭盖；点小列表里那篇才揭盖。
+    // 回到文献的路：阅读中点目录树只是栏内分栏（R5/C1），不揭盖；点分栏里那篇才揭盖。
     await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
-    const popover = wrapper.find('[data-testid="collection-popover"]');
-    expect(popover.exists()).toBe(true);
-    await popover.find('[data-testid="popover-paper-1"]').trigger("click");
+    const columns = wrapper.find('[data-testid="finder-columns"]');
+    expect(columns.exists()).toBe(true);
+    await columns.find('[data-testid="finder-paper-1"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);

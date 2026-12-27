@@ -14,6 +14,7 @@ export type ViewName =
   | "home"
   | "library"
   | "reader"
+  | "finder"
   | "assistant"
   | "translate"
   | "translate-list"
@@ -28,6 +29,7 @@ export const VIEWS: ViewName[] = [
   "home",
   "library",
   "reader",
+  "finder",
   "assistant",
   "translate",
   "translate-list",
@@ -429,6 +431,25 @@ export async function openView(
     case "reader":
       await goHome(page);
       await openPaper(page, index, options.paperKeyword);
+      return;
+    case "finder":
+      // R5/C1：阅读中点目录在栏内水平分栏展开（访达 Columns）：目录列 → 内容列 → 子目录列。
+      await goHome(page);
+      await openPaper(page, index, options.paperKeyword);
+      await page.locator(tid("collection-node-1")).click();
+      await waitFor(
+        page,
+        "目录分栏第一列",
+        () => !!document.querySelector('[data-testid="finder-column-0"]'),
+      );
+      // 展开子目录（第二列）：样本树里 collection 1 下有子目录 collection 3。
+      await page.locator(tid("finder-dir-3")).click();
+      await waitFor(
+        page,
+        "目录分栏第二列",
+        () => !!document.querySelector('[data-testid="finder-column-1"]'),
+      );
+      await page.waitForTimeout(400);
       return;
     case "assistant":
       await goHome(page);

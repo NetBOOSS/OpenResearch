@@ -10,11 +10,16 @@ import type { CollectionTreeNodeData, PaperScope } from "../../api/collections";
 import AppIcon from "../common/AppIcon.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 
-const props = defineProps<{
-  node: CollectionTreeNodeData;
-  /** 当前选中的范围（高亮） */
-  selected: PaperScope;
-}>();
+const props = withDefaults(
+  defineProps<{
+    node: CollectionTreeNodeData;
+    /** 当前选中的范围（高亮） */
+    selected: PaperScope;
+    /** 目录分栏的链头目录（R5/C1）：阅读时点开的那个目录在树上亮着（高亮链的第一环）。 */
+    highlightId?: number | null;
+  }>(),
+  { highlightId: null },
+);
 
 const emit = defineEmits<{
   select: [scope: PaperScope];
@@ -79,13 +84,18 @@ function cancel() {
 function isSelected(): boolean {
   return props.selected.kind === "collection" && props.selected.id === props.node.id;
 }
+
+/** 阅读时的目录分栏链头（R5/C1）：树上那一项也亮着。 */
+function isHighlighted(): boolean {
+  return props.highlightId !== null && props.highlightId === props.node.id;
+}
 </script>
 
 <template>
   <li class="tree-node" :class="{ 'is-open': expanded }">
     <div
       class="node-row"
-      :class="{ selected: isSelected(), 'drop-hover': dropHover }"
+      :class="{ selected: isSelected(), highlighted: isHighlighted(), 'drop-hover': dropHover }"
       :data-testid="`collection-node-${node.id}`"
       @click="emit('select', { kind: 'collection', id: node.id })"
       @dragover.prevent="dropHover = true"
@@ -162,6 +172,7 @@ function isSelected(): boolean {
         :key="child.id"
         :node="child"
         :selected="selected"
+        :highlight-id="highlightId"
         @select="(scope) => emit('select', scope)"
         @create-child="(parentId, name) => emit('create-child', parentId, name)"
         @rename="(id, name) => emit('rename', id, name)"
@@ -195,6 +206,13 @@ function isSelected(): boolean {
 
 .node-row.selected {
   background-color: var(--surface-warm);
+}
+
+/* 分栏链头（R5/C1）：与选中同一副面孔，但要能和「当前列表范围」并存（selected 优先）。 */
+.node-row.highlighted:not(.selected) {
+  background-color: color-mix(in srgb, var(--surface-warm) 70%, transparent);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
 }
 
 .node-row.drop-hover {

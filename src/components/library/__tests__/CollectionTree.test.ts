@@ -423,7 +423,7 @@ describe("T3.3 拖拽移动", () => {
   });
 });
 
-describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
+describe("R5/C1：正在看 PDF 时点目录在栏内水平分栏展开（替代 R1/T5 的小浮层）", () => {
   const record = (id: number, title: string, overrides = {}) => ({
     id,
     collectionId: 1,
@@ -440,7 +440,7 @@ describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
     ...overrides,
   });
 
-  it("阅读中点目录：不发 select（不切走），弹出该目录的文献小列表", async () => {
+  it("阅读中点目录：不发 select（不切走），栏内展开该目录的内容列（子目录 + 文献），链头在树上亮着", async () => {
     mocks.listPapers.mockResolvedValue([record(9, "Attention Is All You Need")]);
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, reading: true },
@@ -452,28 +452,47 @@ describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
 
     await flushPromises();
     expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 1 });
-    const popover = wrapper.find('[data-testid="collection-popover"]');
-    expect(popover.exists()).toBe(true);
-    expect(popover.find('[data-testid="collection-popover-count"]').text()).toBe("1 篇");
-    expect(popover.find('[data-testid="popover-paper-9"]').text()).toContain(
+    const columns = wrapper.find('[data-testid="finder-columns"]');
+    expect(columns.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="finder-column-0"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="finder-count-0"]').text()).toBe("3 项");
+    // 内容列里有该目录的子目录（Transformer / GAN）与文献。
+    expect(wrapper.find('[data-testid="finder-dir-2"]').text()).toContain("Transformer");
+    expect(wrapper.find('[data-testid="finder-paper-9"]').text()).toContain(
       "Attention Is All You Need",
+    );
+    // 高亮链的第一环：树上点开的那个目录亮着。
+    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).toContain("highlighted");
+    // 左栏整条随之变宽（每列 180px，封顶不超过半个窗口）。
+    expect(wrapper.find('[data-testid="library-sidebar"]').attributes("style")).toContain(
+      "min(440px, 50vw)",
     );
   });
 
-  it("阅读中点固定项（全部文献 / 未分组）同样弹小列表，按对应范围读", async () => {
+  it("点内容列里的子目录：继续往右展开一列，链上的那一项亮着", async () => {
     mocks.listPapers.mockResolvedValue([]);
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, reading: true },
     });
     await flushPromises();
 
-    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
-    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "unassigned" });
-    expect(wrapper.find('[data-testid="collection-popover-empty"]').text()).toContain("还没有文献");
+    await wrapper.find('[data-testid="finder-dir-2"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="finder-column-1"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="finder-column-1"]').text()).toContain("Transformer");
+    // 链上那一项（第一列里的 Transformer）亮着。
+    expect(wrapper.find('[data-testid="finder-dir-2"]').classes()).toContain("finder-active");
+    // 再点同一层的另一个子目录：第二列换内容，不叠第三列。
+    await wrapper.find('[data-testid="finder-dir-3"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll('[data-testid^="finder-column-"]')).toHaveLength(2);
+    expect(wrapper.find('[data-testid="finder-column-1"]').text()).toContain("GAN");
   });
 
-  it("点小列表里的一篇：发 open-paper，浮层收起，仍不发 select", async () => {
+  it("点内容列里的一篇：发 open-paper（换文献），分栏还开着可以继续翻", async () => {
     const target = record(9, "Attention Is All You Need");
     mocks.listPapers.mockResolvedValue([target]);
     const wrapper = mount(LibrarySidebar, {
@@ -483,13 +502,54 @@ describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
 
-    await wrapper.find('[data-testid="popover-paper-9"]').trigger("click");
+    await wrapper.find('[data-testid="finder-paper-9"]').trigger("click");
     expect(wrapper.emitted("open-paper")?.[0]).toEqual([target]);
     expect(wrapper.emitted("select")).toBeUndefined();
-    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
   });
 
-  it("点浮层外面（document pointerdown）收起；不在阅读状态时点目录照旧切范围", async () => {
+  it("Esc / ✕ / 再点一次链头目录收起分栏；空目录给占位提示", async () => {
+    mocks.listPapers.mockResolvedValue([]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="finder-empty-0"]').text()).toContain("还没有内容");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="finder-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
+    // 收起后左栏回到 260px。
+    expect(wrapper.find('[data-testid="library-sidebar"]').attributes("style")).toContain("260px");
+  });
+
+  it("阅读中点固定项（全部文献 / 未分组）同样展开内容列，按对应范围读", async () => {
+    mocks.listPapers.mockResolvedValue([]);
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true },
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
+    await flushPromises();
+    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "unassigned" });
+    // 未分组没有子目录：内容列是空的占位。
+    expect(wrapper.find('[data-testid="finder-empty-0"]').exists()).toBe(true);
+  });
+
+  it("不在阅读状态时点目录照旧切范围；停止阅读时分栏自己收起", async () => {
     mocks.listPapers.mockResolvedValue([record(9, "有的一篇")]);
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, reading: true },
@@ -497,14 +557,11 @@ describe("R1/T5：正在看 PDF 时点目录弹小列表", () => {
     await flushPromises();
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(true);
-
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    await flushPromises();
-    expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
 
     // 不在阅读状态：行为回到原来的切范围。
     await wrapper.setProps({ reading: false });
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
     await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
     expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
   });

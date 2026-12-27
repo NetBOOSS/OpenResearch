@@ -91,6 +91,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   home: "首页",
   library: "文献库列表",
   reader: "主界面 · 阅读态",
+  finder: "阅读态 · 目录分栏（访达式）",
   assistant: "科研助手 · 对话",
   translate: "全文翻译 · 排版保真",
   "translate-list": "全文翻译 · 列表对照",

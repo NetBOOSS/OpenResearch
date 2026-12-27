@@ -42,6 +42,21 @@ const AT = "2026-12-27 04:51:30";
 const DATA = {
   papers: [
     {
+      id: 4,
+      collectionId: 3,
+      title:
+        "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness——一个特别长的标题，用来看分栏列里截断和悬停提示",
+      authors: "Tri Dao, Daniel Y. Fu, Stefano Ermon, Atri Rudra, Christopher Ré",
+      year: 2022,
+      journal: "",
+      remarks: "",
+      filePath: "papers/2205.14135.pdf",
+      currentPage: 1,
+      totalPages: 10,
+      progressPercent: 10,
+      createdAt: AT,
+    },
+    {
       id: 3,
       collectionId: null,
       title: "Generative Adversarial Nets",
@@ -92,6 +107,8 @@ const DATA = {
       parentId: null,
     },
     { id: 1, name: "注意力机制", paperCount: 1, parentId: null },
+    // 注意力机制的子目录（R5/C1 分栏要多层展开的样本）。
+    { id: 3, name: "注意力变体与效率优化", paperCount: 1, parentId: 1 },
   ],
   sessions: [
     {
