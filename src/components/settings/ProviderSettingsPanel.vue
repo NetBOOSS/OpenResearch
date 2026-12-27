@@ -160,10 +160,6 @@ const canSave = computed(
     !saving.value,
 );
 const modelMissing = computed(() => form.model.trim() === "");
-/** 下拉框当前选中的值：模型名不在列表里时为空（显示提示项） */
-const selectedModelOption = computed(() =>
-  modelOptions.value.includes(form.model) ? form.model : "",
-);
 
 const keyPlaceholder = computed(() => {
   if (isEdit.value && savedKeyMasked.value !== "" && !keyWillClear.value) {
@@ -468,9 +464,10 @@ async function loadModels(silent: boolean) {
   }
 }
 
-function pickModel(event: Event) {
+/** 点内联列表里的一项：填进默认模型名输入框（R5/C5，替代原来的第二个下拉框）。 */
+function pickModel(model: string) {
   modelTouched.value = true;
-  form.model = (event.target as HTMLSelectElement).value;
+  form.model = model;
 }
 
 /** 行上的结果格里写什么：成功是延迟，失败是类别（完整原因在行下的 pv-detail 和悬停提示里）。 */
@@ -862,19 +859,26 @@ async function confirmDelete() {
                       {{ modelsLoading ? "获取中…" : "获取" }}
                     </button>
                   </div>
-                  <select
+                  <!-- 「获取」拉到的模型名直接附在输入框下面（R5/C5，owner 意见 21）：
+                       一列可点的名字，点一下填进上面的输入框；不再另起一个下拉框。 -->
+                  <div
                     v-if="modelOptions.length > 0"
-                    class="model-select"
-                    data-testid="provider-model-select"
-                    aria-label="已获取的模型"
-                    :value="selectedModelOption"
-                    @change="pickModel"
+                    class="model-options"
+                    data-testid="provider-model-options"
                   >
-                    <option value="" disabled>
-                      {{ selectedModelOption === "" ? "从已获取的模型中选择…" : "切换模型…" }}
-                    </option>
-                    <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
-                  </select>
+                    <button
+                      v-for="model in modelOptions"
+                      :key="model"
+                      type="button"
+                      class="model-option mono"
+                      :class="{ 'is-current': model === form.model }"
+                      data-testid="provider-model-option"
+                      :title="model"
+                      @click="pickModel(model)"
+                    >
+                      {{ model }}
+                    </button>
+                  </div>
                   <span
                     v-if="modelsError !== ''"
                     class="field-error"

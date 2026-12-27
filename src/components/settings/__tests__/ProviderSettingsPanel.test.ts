@@ -1134,7 +1134,7 @@ describe("ProviderSettingsPanel 删除（在「编辑」里）", () => {
 });
 
 describe("ProviderSettingsPanel 模型列表", () => {
-  it("点「获取」：用表单的 BaseURL 与 Key 拉取，模型名为空时自动选第一个", async () => {
+  it("点「获取」：用表单的 BaseURL 与 Key 拉取，列表附在输入框下面（不再有第二个下拉框）", async () => {
     // 打开 Splash 预设时的自动拉取什么都不返回：模型名留空。
     const wrapper = await openAdd();
     await clickPreset(wrapper, "splash");
@@ -1144,24 +1144,25 @@ describe("ProviderSettingsPanel 模型列表", () => {
     await click(wrapper, "provider-models-fetch");
 
     expect(mocks.listRemoteModels).toHaveBeenLastCalledWith(DEFAULT_URLS.splash, "", null);
-    const select = find(wrapper, "provider-model-select");
-    expect(select.exists()).toBe(true);
-    // 自动选中第一个之后，下拉的提示项变成「切换模型…」。
-    expect(select.findAll("option").map((o) => o.text())).toEqual([
-      "切换模型…",
-      "b-model",
-      MODEL_PLACEHOLDER,
-    ]);
+    // 内联列表直接列出拉到的名字；原来的 select 下拉没有了（R5/C5，owner 意见 21）。
+    expect(find(wrapper, "provider-model-select").exists()).toBe(false);
+    const options = wrapper.findAll('[data-testid="provider-model-option"]');
+    expect(options.map((option) => option.text())).toEqual(["b-model", MODEL_PLACEHOLDER]);
+    // 模型名还空着：自动填第一个，列表里它亮着。
     expect(inputValue(wrapper, "provider-model")).toBe("b-model");
+    expect(options[0]?.classes()).toContain("is-current");
   });
 
-  it("预填的默认模型已有值：拉取不覆盖它，可以从下拉切换", async () => {
+  it("预填的默认模型已有值：拉取不覆盖它，点内联列表里的一项填进去", async () => {
     mocks.listRemoteModels.mockResolvedValue(["deepseek-chat", "deepseek-reasoner"]);
     const wrapper = await openAdd();
     await click(wrapper, "provider-models-fetch");
     expect(inputValue(wrapper, "provider-model")).toBe("deepseek-chat");
+    expect(wrapper.findAll('[data-testid="provider-model-option"]')[0]?.classes()).toContain(
+      "is-current",
+    );
 
-    await find(wrapper, "provider-model-select").setValue("deepseek-reasoner");
+    await wrapper.findAll('[data-testid="provider-model-option"]')[1]!.trigger("click");
     expect(inputValue(wrapper, "provider-model")).toBe("deepseek-reasoner");
   });
 
@@ -1199,7 +1200,7 @@ describe("ProviderSettingsPanel 模型列表", () => {
     expect(error).toContain("获取模型列表失败");
     expect(error).toContain("网络错误");
     expect(error).toContain("Connection refused");
-    expect(find(wrapper, "provider-model-select").exists()).toBe(false);
+    expect(find(wrapper, "provider-model-options").exists()).toBe(false);
   });
 
   it("服务在线但没有模型：提示，而不是留空让人猜", async () => {
@@ -1236,7 +1237,7 @@ describe("ProviderSettingsPanel 模型列表", () => {
     await clickPreset(wrapper, "splash");
 
     expect(find(wrapper, "provider-models-error").exists()).toBe(false);
-    expect(find(wrapper, "provider-model-select").exists()).toBe(false);
+    expect(find(wrapper, "provider-model-options").exists()).toBe(false);
     expect(inputValue(wrapper, "provider-model")).toBe("");
     expect(disabled(wrapper, "provider-models-fetch")).toBe(false);
   });
@@ -1245,10 +1246,10 @@ describe("ProviderSettingsPanel 模型列表", () => {
     mocks.listRemoteModels.mockResolvedValue([MODEL_PLACEHOLDER]);
     const wrapper = await openAdd();
     await clickPreset(wrapper, "splash");
-    expect(find(wrapper, "provider-model-select").exists()).toBe(true);
+    expect(find(wrapper, "provider-model-options").exists()).toBe(true);
 
     await clickPreset(wrapper, "deepseek");
-    expect(find(wrapper, "provider-model-select").exists()).toBe(false);
+    expect(find(wrapper, "provider-model-options").exists()).toBe(false);
     // 默认模型回到这家预设的值，而不是留着本地引擎的模型名。
     expect(inputValue(wrapper, "provider-model")).toBe("deepseek-chat");
   });

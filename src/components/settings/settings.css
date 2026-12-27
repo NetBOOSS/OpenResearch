@@ -518,15 +518,42 @@
   gap: 6px;
 }
 
-.model-select {
-  width: 100%;
-  padding: 5px 8px;
+/* 「获取」拉到的模型名内联列表（R5/C5，owner 意见 21）：附在默认模型名输入框下面，
+   一列可点的名字；多了自己滚，不把弹窗撑高。替代原来的第二个下拉框。 */
+.model-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 132px;
+  overflow-y: auto;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--fg);
   background-color: var(--bg);
+}
+
+.model-option {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.model-option:hover {
+  background-color: var(--surface-hover);
+  color: var(--fg);
+}
+
+/* 已经填在输入框里的那一个亮着（能看出「当前是哪一个」）。 */
+.model-option.is-current {
+  background-color: var(--surface-warm);
+  color: var(--fg);
 }
 
 .modal-dialog > .error-text {
