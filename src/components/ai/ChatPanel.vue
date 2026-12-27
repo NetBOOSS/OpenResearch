@@ -24,10 +24,23 @@ const canSend = computed(
     chat.draft.trim() !== "",
 );
 
-/** 正在看的是不是工作台会话（不绑定文献）；还没有会话时看上下文有没有开文献。 */
-/** 作用域芯片（R4/T4）：开着文献时三选一（目录级绑它所在目录），没开只有软件级。 */
+/**
+ * 作用域芯片（R4/T4）：开着文献时三选一（目录级绑它所在目录），没开只有软件级——
+ * 目录级要绑「当前文献所在的目录」，没开文献就没得选。
+ * 例外是正在看的就是首页带附件发送建的那个目录级会话：芯片如实显示「目录级 · 本目录」
+ * （历史列表里那一条也标着目录级）。三期 R4 收尾轮验收 6 实测发现它以前落到软件级。
+ */
 const scopeOptions = computed<ScopeOption[]>(() => {
   if (chat.paperId === null) {
+    if (chat.session !== null && scopeOfSession(chat.session) === "directory") {
+      return [
+        {
+          scope: "directory",
+          name: "目录级 · 本目录",
+          desc: "只能检索 / 读取当前目录下的文档",
+        },
+      ];
+    }
     return [
       {
         scope: "software",

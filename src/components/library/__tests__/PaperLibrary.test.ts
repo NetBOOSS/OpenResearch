@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import PaperLibrary from "../PaperLibrary.vue";
 import type { PaperRecord } from "../../../api/library";
 import type { SearchHit } from "../../../api/search";
@@ -52,6 +52,11 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
 afterEach(() => {
   document.body.innerHTML = "";
 });
+
+// 每个用例之后把挂过的组件卸掉。「检索框」那几条用真定时器打了检索词就走，组件不卸载的话
+// 250ms 的检索防抖还挂在进程里，会落到后面的用例头上——「FTS 不可用」那一条要数 fts_search 的
+// 调用次数，收尾轮提交门禁时就被这样落下来的一次调用弄红过（三期 R4 收尾轮）。
+enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -123,6 +128,44 @@ describe("PaperLibrary", () => {
     expect(notices).toHaveLength(3);
     expect(notices[0].text()).toBe("导入成功");
     expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
+  });
+
+  it("首页带附件发送切过来时带的导入结果显示一次，之后重新挂载不重放", async () => {
+    const wrapper = mount(PaperLibrary, {
+      props: {
+        flash: {
+          text: "目录「图神经网络」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
+          nonce: 1,
+        },
+      },
+    });
+    await flushPromises();
+    const notice = wrapper.find('[data-testid="import-notice"]');
+    expect(notice.exists()).toBe(true);
+    expect(notice.text()).toBe(
+      "目录「图神经网络」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
+    );
+    expect(notice.classes()).toContain("ok");
+
+    // App 挂上之后把 flash 清回 null：已经显示的那句不跟着消失，也不重放。
+    await wrapper.setProps({ flash: null });
+    await flushPromises();
+    expect(wrapper.findAll('[data-testid="import-notice"]')).toHaveLength(1);
+
+    // 没带话（平时进列表）什么提示都没有。
+    const plain = mount(PaperLibrary);
+    await flushPromises();
+    expect(plain.find('[data-testid="import-notices"]').exists()).toBe(false);
+  });
+
+  it("flash 换成新对象就再显示一次", async () => {
+    const wrapper = mount(PaperLibrary, { props: { flash: null } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-notices"]').exists()).toBe(false);
+
+    await wrapper.setProps({ flash: { text: "第二次带来的话", nonce: 2 } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-notice"]').text()).toBe("第二次带来的话");
   });
 
   it("重复导入同一文件显示「文件已存在」", async () => {

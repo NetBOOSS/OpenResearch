@@ -18,6 +18,10 @@
 //!    （省略端口时是 18002，垫片页里写死的也是它）
 //! 2. `pnpm dev`，在浏览器里打开 `http://localhost:1420/smoke-bridge.html`
 //!
+//! 模型服务可以是同目录的假上游（`fake_upstream.py`，OpenAI 兼容、不联网）。三期 R4 收尾轮起，
+//! `src/__tests__/overflow/` 里的用例设了 `PAPER_READER_BRIDGE` 就改走这座桥：自己起 Vite 和
+//! Chrome、把每个关键视图点一遍、量溢出、截图——不用再手点垫片页。
+//!
 //! 取证用的调试命令（`debug_*`）：`debug_seed_keyed_providers` 按 Key 文件（默认 `../api_key.md`，
 //! 格式同 m4_provider_check）给三家云端各存一份配置——页面上拿真实 Key 测连接，Key 不经页面
 //! （见 [`debug_seed_keyed_providers`]）。
@@ -338,6 +342,11 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
             }
         }
         "warm_model" => settle(run(commands::run_warm_model(app))),
+        // 三期 R4/T2：首页带附件发送时给目录起名（收尾轮验收 6 取证时补上）。
+        "suggest_collection_name" => settle(run(commands::run_suggest_collection_name(
+            app,
+            &text("prompt"),
+        ))),
         "translate_paper" => settle(run(commands::run_translate_paper(
             app,
             num("paperId"),
@@ -744,6 +753,30 @@ fn sync_command(
             json_of(paper_reader_lib::note::update(conn, num("id"), &input))
         }
         "delete_note" => json_of(paper_reader_lib::note::remove(conn, num("id"))),
+
+        // ---------- 三期 R4/T5：独立的文字底色 ----------
+        // 收尾轮（验收 2 / 6 取证时补上）：之前桥里没有这四条，页面上「添加底色」会报
+        // 「不认识的命令」，阅读器也读不到已存的底色。
+        "list_highlights" => {
+            let paper_id = serde_json::from_value::<i64>(arg("paperId")).map_err(reason)?;
+            json_of(paper_reader_lib::highlight::list(conn, paper_id))
+        }
+        "create_highlight" => {
+            let input =
+                serde_json::from_value::<paper_reader_lib::highlight::HighlightInput>(arg("input"))
+                    .map_err(reason)?;
+            json_of(paper_reader_lib::highlight::create(
+                conn,
+                num("paperId"),
+                &input,
+            ))
+        }
+        "set_highlight_color" => json_of(paper_reader_lib::highlight::set_color(
+            conn,
+            num("id"),
+            &text("color"),
+        )),
+        "delete_highlight" => json_of(paper_reader_lib::highlight::remove(conn, num("id"))),
 
         // ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------
         "save_page_texts" => {

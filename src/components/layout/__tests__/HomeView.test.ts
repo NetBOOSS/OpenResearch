@@ -142,7 +142,10 @@ describe("HomeView 首页（三期 R4/T3）", () => {
       scope: "directory",
       collectionId: 3,
     });
-    expect(wrapper.emitted("open-collection")).toEqual([[3]]);
+    // 首页当场被文献列表换掉：导入结果这句话跟着目录号一起交给 App，由列表显示。
+    expect(wrapper.emitted("open-collection")).toEqual([
+      [3, "目录「图神经网络」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手"],
+    ]);
     expect(wrapper.find('[data-testid="home-status"]').text()).toContain("图神经网络");
     expect(wrapper.find('[data-testid="home-status"]').text()).toContain("导入 2 篇");
     expect(wrapper.find('[data-testid="home-status"]').text()).toContain("重复跳过 1 篇");

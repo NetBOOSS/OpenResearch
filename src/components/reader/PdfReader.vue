@@ -400,7 +400,7 @@ function onReaderClick(event: MouseEvent) {
 const translateOpen = ref(false);
 /**
  * 译文的展示方式：排版保真（默认，译文按原版式覆盖在原页上，图表公式在原位）/
- * 列表对照（PDF 左、逐段译文在右，滚动联动）。收起译文再开会回到排版保真。
+ * 列表对照（逐段译文在左、PDF 在右，滚动联动）。收起译文再开会回到排版保真。
  */
 const translatePresentation = ref<"inplace" | "list">("inplace");
 /** 只看译文（列表对照里）：PDF 藏起来，译文占满阅读区。 */
@@ -2309,12 +2309,14 @@ async function flushProgress() {
         type="button"
         class="switch"
         data-testid="translate-view-switch"
-        title="切到逐段对照的列表视图（PDF 在左、译文在右）"
+        title="切到逐段对照的列表视图（译文在左、PDF 在右）"
         @click="setTranslatePresentation('list')"
       >
         列表对照
       </button>
-      <span class="presentation-label">排版保真：译文按原版式覆盖，图表公式在原位</span>
+      <span class="presentation-label" title="排版保真：译文按原版式覆盖，图表公式在原位"
+        >排版保真：译文按原版式覆盖，图表公式在原位</span
+      >
       <span class="progress-text" data-testid="translate-progress-text">
         {{ inplaceProgress.text }}
       </span>
@@ -2407,7 +2409,8 @@ async function flushProgress() {
         </div>
       </div>
 
-      <!-- 列表对照（三期 R3/T1）：停靠在 PDF 右边，两边滚动联动。排版保真模式下不挂 -->
+      <!-- 列表对照（三期 R3/T1）：逐段译文在左、PDF 在右（TranslateView 在 DOM 里排在阅读区前面），
+           两边滚动联动。排版保真模式下不挂 -->
       <TranslateView
         v-if="translateOpen && translatePresentation === 'list'"
         ref="translatePanel"
@@ -2582,13 +2585,16 @@ async function flushProgress() {
 .reader-toolbar {
   container-type: inline-size;
   display: flex;
+  /* 放不下就换行，不被右缘切掉：最窄的窗口（960）里再手动展开 AI 栏，阅读区只剩 360px，
+     窄到那个地步光靠藏文字标签（下面的容器查询）已经收不进一排（三期 R4 收尾轮的
+     溢出护栏抓到）。一行放得下时和以前一样高（44px）。 */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  height: 44px;
+  gap: 2px 8px;
+  min-height: 44px;
   padding: 0 14px;
   border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
-  flex-wrap: nowrap;
 }
 
 .tb-spacer {
@@ -2836,6 +2842,10 @@ async function flushProgress() {
 }
 
 .translate-inplace-bar .progress-bar {
+  /* 轨道必须是定位盒子：全局的 .progress-fill 是绝对定位（style.css），轨道不定位的话
+     填充条会相对整个阅读器铺开，把工具栏和这条译文条自己都盖住（三期 R4 收尾轮的
+     溢出护栏抓到，T1 引入）。 */
+  position: relative;
   flex: 0 1 160px;
   min-width: 40px;
   height: 6px;

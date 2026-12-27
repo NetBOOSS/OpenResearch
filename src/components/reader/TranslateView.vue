@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * 整篇译文面板（T6.4 / T6.5；M7 F6 起停靠在 PDF 右边）：
- * 左边是 PDF 原文、右边是逐段译文，两边滚动联动。联动在 PdfReader 里做（它知道每段在哪一页），
+ * 整篇译文面板（T6.4 / T6.5；M7 F6 起和 PDF 并排）：
+ * 逐段译文在左、PDF 原文在右，两边滚动联动。联动在 PdfReader 里做（它知道每段在哪一页），
  * 这里只负责两头：把某一段滚到面板顶端（scrollToSegment），和报告「现在最上面露出来的是哪一段」（viewing）。
  * 点某一段是请 PdfReader 把 PDF 滚到这一段（seek）。
  *
@@ -402,7 +402,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* 停靠在 PDF 右边：占阅读区不到一半，PDF 那边按剩下的宽度适宽。 */
+/* 和 PDF 并排：本组件在 DOM 里排在阅读区前面，所以译文在左、PDF 在右（二期 d487b12 起就是这样；
+   以前这里的注释写成「停靠在 PDF 右边」，一期 / 二期 / R3 的点检单也跟着写反了）。
+   占阅读区不到一半，PDF 那边按剩下的宽度适宽。 */
 .translate-view {
   display: flex;
   flex-direction: column;
@@ -423,6 +425,9 @@ onBeforeUnmount(() => {
 
 .translate-toolbar {
   display: flex;
+  /* 译文面板只有半幅宽（PDF 在另一边）时，一排放不下「只看译文 / 排版保真 / 原文 / 进度 /
+     并发」：放不下的换到第二排，而不是被面板右缘切掉（三期 R4 收尾轮的溢出护栏抓到）。 */
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
@@ -460,8 +465,11 @@ onBeforeUnmount(() => {
 }
 
 .progress-bar {
-  flex: 1 1 auto;
-  min-width: 40px;
+  /* 轨道必须是定位盒子（理由同 PdfReader 的译文条）：全局 .progress-fill 是绝对定位。 */
+  position: relative;
+  /* 基准宽度给足：半幅宽时它和「并发」一起换到第二排，排满整行；宽的时候独占剩余宽度。 */
+  flex: 1 1 120px;
+  min-width: 80px;
   height: 6px;
   border-radius: 3px;
   background-color: var(--surface-hover);

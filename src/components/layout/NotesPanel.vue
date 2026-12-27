@@ -155,7 +155,7 @@ function noteTime(note: NoteRecord): string {
               P{{ note.page }} · <AppIcon name="crosshair" :size="10" />位置
             </span>
             <span class="note-main">
-              <span class="note-sum">{{ noteSnippet(note) }}</span>
+              <span class="note-sum" :title="noteSnippet(note)">{{ noteSnippet(note) }}</span>
               <span class="note-time mono">{{ noteTime(note) }}</span>
             </span>
           </button>

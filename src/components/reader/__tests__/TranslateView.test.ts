@@ -118,7 +118,7 @@ describe("TranslateView：缓存优先（T6.4 重开不重译）", () => {
   });
 });
 
-describe("TranslateView：显示方式（M7 F6：PDF 在左、译文在右）", () => {
+describe("TranslateView：显示方式（M7 F6：和 PDF 并排，译文在左）", () => {
   it("默认每段只有译文——原文就是左边的 PDF；段序、序号和各段的状态照旧", async () => {
     mocks.getPaperTranslation.mockResolvedValue(cached());
     const { wrapper } = await mountView();

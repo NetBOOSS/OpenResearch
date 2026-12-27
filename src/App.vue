@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
@@ -143,14 +143,43 @@ const activeView = ref<"home" | "library" | "settings">("home");
 /** 设置页里改了配置就加一：工具箱的模型状态据此重读。 */
 const settingsVersion = ref(0);
 
+/** 打开设置之前，中间区是不是「文献库那一页」（开着文献时 = 阅读器露着）。 */
+let libraryWasShowing = false;
+
 function openSettings() {
+  libraryWasShowing = activeView.value === "library";
   activeView.value = "settings";
 }
 
-/** 首页带附件发送建好目录（R4/T3）：左栏与主区都切到这个目录。 */
-function openCollectionScope(collectionId: number) {
+/**
+ * 设置页 ✕：回首页——没开文献时，文献列表没有别的路回首页，这一条留着（三期 R4/T3）。
+ * 例外（三期 R4 收尾轮）：开着文献、从阅读器进来的，✕ 回到阅读器。原来一律回首页，阅读器
+ * 被首页盖住、自己的 ✕ 也够不着，正读着的文献就这么不见了（R3 点检单第 8 条「回到阅读器时
+ * 页码、缩放、滚动位置都没变」也就不成立）。本来就是首页盖着阅读器进来的，照旧回首页。
+ */
+function closeSettings() {
+  activeView.value = libraryWasShowing && readingPaper.value !== null ? "library" : "home";
+}
+
+/**
+ * 首页带附件发送时带过来的一句话（导入了几篇、重复跳过几篇）：交给文献列表显示一次。
+ * 每次换一个新对象，列表只认「变了的那一下」；挂上以后 App 就清掉，下次再进这个目录不重放。
+ */
+const libraryFlash = ref<{ text: string; nonce: number } | null>(null);
+
+/**
+ * 首页带附件发送建好目录（R4/T3）：左栏与主区都切到这个目录。
+ * notice（有就带）是首页那句导入结果——首页当场被列表换掉，这句话得跟着过去。
+ */
+function openCollectionScope(collectionId: number, notice?: string) {
   selectedScope.value = { kind: "collection", id: collectionId };
   activeView.value = "library";
+  if (notice) {
+    libraryFlash.value = { text: notice, nonce: (libraryFlash.value?.nonce ?? 0) + 1 };
+    void nextTick(() => {
+      libraryFlash.value = null;
+    });
+  }
 }
 
 /** 左栏「科研对话」分组点了一条：盖到首页视图上、把 AI 栏拉起来并切到那个会话。 */
@@ -225,10 +254,10 @@ function syncToolboxToWidth() {
     />
     <ReaderPane>
       <!-- 设置页与首页都是中间区的整页视图：铺满中间区、盖住下面的内容（不是弹窗），
-           ✕ 或点目录树 / 打开文献离开。 -->
+           ✕（closeSettings：开着文献回阅读器，否则回首页）或点目录树 / 打开文献离开。 -->
       <SettingsPage
         v-if="activeView === 'settings'"
-        @close="activeView = 'home'"
+        @close="closeSettings"
         @changed="settingsVersion += 1"
       />
       <!-- 首页（三期 R4/T3）：默认落地页。大输入框 + 附件；带附件发送建目录并切过去。 -->
@@ -249,6 +278,7 @@ function syncToolboxToWidth() {
         v-if="readingPaper === null && activeView === 'library'"
         ref="paperLibrary"
         :scope="selectedScope"
+        :flash="libraryFlash"
         @open="openPaper"
       />
     </ReaderPane>

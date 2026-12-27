@@ -29,8 +29,13 @@ const props = withDefaults(
   defineProps<{
     /** 列表范围（全部/某目录/未分组），由左栏目录树驱动 */
     scope?: PaperScope;
+    /**
+     * 别处代办的事带过来的一句话（首页带附件发送建好目录，App 切到这个目录时带过来的
+     * 导入结果）。每次换一个新对象就显示一次；App 随后清回 null，所以重新挂载不会重放。
+     */
+    flash?: { text: string; nonce: number } | null;
   }>(),
-  { scope: () => ({ kind: "all" }) as PaperScope },
+  { scope: () => ({ kind: "all" }) as PaperScope, flash: null },
 );
 
 const papers = ref<PaperRecord[]>([]);
@@ -54,7 +59,7 @@ const ROW_MENU_ITEMS: ActionMenuItem[] = [
   {
     key: "translate",
     label: "全文翻译",
-    title: "在阅读器里打开，左边 PDF、右边逐段译文，并直接开始整篇翻译",
+    title: "在阅读器里打开（排版保真视图），并直接开始整篇翻译",
   },
   { key: "open", label: "打开", title: "在阅读器里打开" },
   { key: "edit", label: "编辑", title: "编辑标题 / 作者 / 年份等元数据" },
@@ -318,6 +323,17 @@ function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error
       return { kind: "error", text: `导入失败：${outcome.message}` };
   }
 }
+
+watch(
+  () => props.flash,
+  (item) => {
+    if (item) {
+      notices.value = [{ kind: "ok", text: item.text }];
+    }
+  },
+  // immediate：列表常常就是带着这句话挂上来的。
+  { immediate: true },
+);
 
 /** 导入落点：当前选中的目录；全部文献 / 未分组（及日后的智能视图）时是 null = 未分组。 */
 const importTargetCollectionId = computed<number | null>(() =>
@@ -593,7 +609,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           >
         </div>
         <div class="cell-tags">
-          <span class="tag">{{ collectionTag(paper) }}</span>
+          <span class="tag" :title="collectionTag(paper)">{{ collectionTag(paper) }}</span>
         </div>
         <div class="cell-year mono">{{ paper.year ?? "—" }}</div>
         <div class="cell-progress mono">{{ progressText(paper) }}</div>
@@ -640,6 +656,8 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  /* 列表区自己有多宽，决定下面表格摆几列（见文末的 @container）。 */
+  container: library / inline-size;
 }
 
 .lib-head {
@@ -790,6 +808,35 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   padding: 11px 4px;
 }
 
+/* 列表区不够宽（窗口窄，或右边 AI 栏开着）时逐级收列，标题列始终留得下。
+   固定列加起来 716px：列表区一窄，标题列就被挤没、表格横向滚动（三期 R4 收尾轮验收 2 / 3
+   实测：1235 宽的窗口里整列标题不见）。先把各列改成能收的并收掉「添加时间」，更窄再收掉「进度」。 */
+@container library (max-width: 1000px) {
+  .lib-headrow,
+  .lib-row {
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 130px) minmax(64px, 96px) 50px 52px 40px;
+    gap: 10px 12px;
+  }
+
+  .col-date,
+  .cell-time {
+    display: none;
+  }
+}
+
+@container library (max-width: 700px) {
+  .lib-headrow,
+  .lib-row {
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) minmax(56px, 84px) 44px 36px;
+    gap: 10px;
+  }
+
+  .col-progress,
+  .cell-progress {
+    display: none;
+  }
+}
+
 .lib-headrow {
   position: sticky;
   top: 0;
@@ -867,6 +914,22 @@ function onRowDragStart(paperId: number, event: DragEvent) {
   gap: 6px;
   flex-wrap: nowrap;
   overflow: hidden;
+}
+
+/* 目录名可以很长（标签列只有 110px）：在标签里截出省略号，全文挂在 title 上悬停看。
+   不能沿用 .tag 的 inline-flex——弹性容器里的文字不走 text-overflow，会被外层硬切。 */
+.cell-tags .tag {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 列宽是弹性的时候，表头文字不折行（「标题」竖着排成两个字就认不出了）。 */
+.sortable,
+.col-tags-label {
+  white-space: nowrap;
 }
 
 .cell-year,

@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
+import HomeView from "../HomeView.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { chat, panelOpen } from "../../../ai/store";
 import { toolbox } from "../toolboxStore";
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   listPapers: vi.fn(),
   isDebugBuild: vi.fn(),
   checkForUpdate: vi.fn(),
+  openWorkspaceSession: vi.fn(),
 }));
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
@@ -46,6 +48,11 @@ vi.mock("../../../api/library", async (importOriginal) => {
 });
 
 // AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
+// 左栏「科研对话」点一条要恢复那个会话（会去读库）：这里只记下点了哪一条。
+vi.mock("../../../ai/store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../ai/store")>()),
+  openWorkspaceSession: mocks.openWorkspaceSession,
+}));
 // 工具箱的收起状态与标签记在模块级 store、持久化在本地：每个用例都从「展开 + AI 标签」
 // 开始，别沾上一个用例留下的值。
 const TOOLBOX_KEY = "paper-reader.toolbox-collapsed";
@@ -218,6 +225,58 @@ describe("App 三栏布局壳", () => {
     expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
   });
+
+  it("没开文献、正在看首页建的目录级会话：芯片如实显示「目录级 · 本目录」（锁定）", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    chat.paperId = null;
+    chat.session = {
+      id: 41,
+      paperId: null,
+      kind: "workspace",
+      title: "帮我梳理知识图谱补全的最新方法",
+      backend: "auto",
+      agentSessionId: "",
+      scope: "directory",
+      collectionId: 5,
+      createdAt: "",
+      updatedAt: "",
+    };
+    await flushPromises();
+    const chip = wrapper.find('[data-testid="scope-chip"]');
+    expect(chip.text()).toContain("目录级 · 本目录");
+    expect(chip.text()).not.toContain("软件级");
+    expect(chip.attributes("title")).toBe("作用域由当前流程决定");
+  });
+
+  it("首页带附件发送建好目录：App 切到这个目录，导入结果那句话显示在文献列表上", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    const home = wrapper.findComponent(HomeView);
+    expect(home.exists()).toBe(true);
+
+    home.vm.$emit(
+      "open-collection",
+      5,
+      "目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
+    );
+    await flushPromises();
+
+    // 首页被换掉；列表按新目录读了一遍；那句话在列表的提示区。
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
+    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 5 });
+    expect(wrapper.find('[data-testid="import-notice"]').text()).toBe(
+      "目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
+    );
+  });
+
+  it("首页没带话（比如以后只切目录）：文献列表上不出现提示", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    wrapper.findComponent(HomeView).vm.$emit("open-collection", 6);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-notices"]').exists()).toBe(false);
+  });
 });
 
 describe("App：阅读时点目录弹小列表（R1/T5）", () => {
@@ -332,16 +391,70 @@ describe("App 设置页（R1/T4）", () => {
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
-    // R4/T3 起 ✕ 关掉设置页回到首页：阅读器还被首页盖着（仍不卸载）。
+    // 收尾轮：从阅读器进的设置页，✕ 回到阅读器——揭掉盖在上面的那一页，实例还是同一个。
+    // （R4/T3 时这里一律回首页：阅读器被首页盖住、自己的 ✕ 也够不着，正读着的文献就不见了。）
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+    expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
+  });
+
+  it("阅读中：首页本来就盖着阅读器，这时进设置页再 ✕，照旧回首页（阅读器还盖着、不卸载）", async () => {
+    const only = {
+      id: 1,
+      collectionId: 1,
+      title: "第一篇",
+      authors: "",
+      year: 2017,
+      journal: "",
+      remarks: "",
+      filePath: "papers/a.pdf",
+      currentPage: 1,
+      totalPages: 15,
+      progressPercent: null,
+      createdAt: "2026-12-24 12:00:00",
+    };
+    mocks.listPapers.mockResolvedValue([only]);
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
+    const readerElement = wrapper.findComponent(PdfReader).element;
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+
+    // 左栏「科研对话」里点一条（R4/T3）：首页盖到阅读器上，阅读器还开着。
+    wrapper.findComponent(LibrarySidebar).vm.$emit("open-session", 7);
+    await flushPromises();
+    expect(mocks.openWorkspaceSession).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
-    expect(wrapper.find(".pdf-reader").classes()).toContain("covered");
-    // 阅读中点目录树只是弹小列表（R1/T5），不揭盖；关掉文献才回首页并卸载阅读器。
+
+    // 首页盖着的时候进设置页再 ✕：回的是首页（来的时候就是它），阅读器照旧被盖着。
+    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+
+    // 回到文献的路：阅读中点目录树只是弹小列表（R1/T5），不揭盖；点小列表里那篇才揭盖。
     await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    const popover = wrapper.find('[data-testid="collection-popover"]');
+    expect(popover.exists()).toBe(true);
+    await popover.find('[data-testid="popover-paper-1"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+
+    // 关掉文献才回首页并卸载阅读器。
     wrapper.findComponent(PdfReader).vm.$emit("close");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
   });
 });
 

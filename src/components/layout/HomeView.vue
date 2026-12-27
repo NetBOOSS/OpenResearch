@@ -14,8 +14,13 @@ import { chat, sendFromHome } from "../../ai/store";
 import AppIcon from "../common/AppIcon.vue";
 
 const emit = defineEmits<{
-  /** 带附件发送建好目录后：让 App 把左栏与主区切到这个目录 */
-  "open-collection": [collectionId: number];
+  /**
+   * 带附件发送建好目录后：让 App 把左栏与主区切到这个目录。
+   * notice 是给用户的一句话（导入了几篇、重复跳过几篇）：首页当场就被文献列表换掉，
+   * 这句话要跟着落到列表上去显示一次——不然「重复跳过」这类结果没人看得到
+   * （三期 R4 收尾轮验收 6 实测发现）。
+   */
+  "open-collection": [collectionId: number, notice: string];
 }>();
 
 /** 输入框里的研究意图。 */
@@ -164,8 +169,11 @@ async function confirmNameConfirm() {
     nameConfirm.value = null;
     prompt.value = "";
     attachments.value = [];
-    status.value = `已发送 · 目录「${name}」已建，${describeImports(outcomes)}`;
-    emit("open-collection", collection.id);
+    const message = `目录「${name}」已建，${describeImports(outcomes)}；${
+      text !== "" ? "提问已发给科研助手" : "已为这个目录新建会话"
+    }`;
+    status.value = message;
+    emit("open-collection", collection.id, message);
   } catch (error) {
     status.value = `发送失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {

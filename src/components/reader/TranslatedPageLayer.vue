@@ -318,6 +318,8 @@ const popoverStyle = computed(() => {
 .translate-block {
   position: absolute;
   overflow: hidden;
+  /* 译文里的长网址、长标识符没有断行点：不在任意处断开就会被块的右缘切掉一截。 */
+  overflow-wrap: anywhere;
   line-height: 1.5;
   color: #111;
   font-family:

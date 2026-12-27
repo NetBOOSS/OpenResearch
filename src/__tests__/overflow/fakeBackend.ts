@@ -1,0 +1,465 @@
+/**
+ * 假后端（三期 R4 收尾轮 / 验收 3）：给溢出护栏用的假的 __TAURI_INTERNALS__。
+ *
+ * 整段送进页面（addInitScript），在应用代码之前装好；应用照常 import @tauri-apps/api，
+ * invoke 落到这里。样本数据照着联调桥那一套铺（seed）：三篇真实论文、两个目录（其中一个名字
+ * 很长）、几个会话、三条备注、两处底色、两份模型配置——哪里都塞了长标题、长网址、不换行的
+ * 英文串，专门给排版施压。
+ *
+ * PDF 是仓库里的真实样本（src-tauri/tests/fixtures/1706.03762.pdf，由 Vite 开发服务器直接给），
+ * 整篇翻译的分段是 Rust 分段器在这一篇上的真实产物（fixtures/translation-attention.json）。
+ *
+ * 页面上没实现的命令会被记到 window.__FAKE__.unknown 里——用例断言它是空的：应用新调了
+ * 哪条命令，假后端必须跟上，不能悄悄吞掉。
+ */
+
+import type { ThemeName, ViewOptions } from "./views";
+import segments from "./fixtures/translation-attention.json";
+
+interface FakeSegment {
+  segmentIndex: number;
+  sourceText: string;
+  status: string;
+  translatedText: string;
+}
+
+const TRANSLATED =
+  "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，" +
+  "长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/" +
+  "that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串" +
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。";
+
+const ANSWER =
+  "核心贡献是把「算注意力」从循环里拿出来：每层每个位置都看全序列。\n\n" +
+  "1. **缩放点积注意力**：q·k/√d，softmax 后加权 v。\n" +
+  "2. **多头**：8 组各自的线性投影拼起来。\n\n" +
+  "细读第 3.2 节，另见 https://example.org/arxiv/1706.03762/section/3-2/scaled-dot-product-attention " +
+  "和 ATTENTIONISALLYOUNEEDTRANSFORMER 这种不换行的英文串。";
+
+const AT = "2026-12-27 04:51:30";
+
+/** 样本数据（结构与 Rust 端各 Record 对应，字段 camelCase）。 */
+const DATA = {
+  papers: [
+    {
+      id: 3,
+      collectionId: null,
+      title: "Generative Adversarial Nets",
+      authors: "Ian J. Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley",
+      year: 2014,
+      journal: "",
+      remarks: "",
+      filePath: "papers/1406.2661.pdf",
+      currentPage: 1,
+      totalPages: 9,
+      progressPercent: 12,
+      createdAt: AT,
+    },
+    {
+      id: 2,
+      collectionId: 2,
+      title: "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      authors: "Jacob Devlin Ming-Wei Chang Kenton Lee Kristina Toutanova",
+      year: 2018,
+      journal: "",
+      remarks: "",
+      filePath: "papers/1810.04805.pdf",
+      currentPage: 1,
+      totalPages: 16,
+      progressPercent: 7,
+      createdAt: AT,
+    },
+    {
+      id: 1,
+      collectionId: 1,
+      title: "Attention Is All You Need",
+      authors: "Ashish Vaswani∗",
+      year: 2017,
+      journal: "",
+      remarks: "",
+      filePath: "papers/1706.03762.pdf",
+      currentPage: 1,
+      totalPages: 15,
+      progressPercent: 7,
+      createdAt: AT,
+    },
+  ],
+  collections: [
+    {
+      id: 2,
+      name: "图神经网络与 Transformer 在长序列建模中的效率对比研究",
+      paperCount: 1,
+      parentId: null,
+    },
+    { id: 1, name: "注意力机制", paperCount: 1, parentId: null },
+  ],
+  sessions: [
+    {
+      id: 3,
+      paperId: null,
+      kind: "workspace",
+      title: "目录级会话：图神经网络",
+      backend: "auto",
+      agentSessionId: "",
+      scope: "directory",
+      collectionId: 2,
+      createdAt: AT,
+      updatedAt: AT,
+    },
+    {
+      id: 1,
+      paperId: 1,
+      kind: "paper",
+      title:
+        "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看左栏里截断和悬停提示是不是都在",
+      backend: "auto",
+      agentSessionId: "",
+      scope: "document",
+      collectionId: null,
+      createdAt: AT,
+      updatedAt: AT,
+    },
+    {
+      id: 2,
+      paperId: null,
+      kind: "workspace",
+      title: "头脑风暴：长序列建模怎么往下做",
+      backend: "auto",
+      agentSessionId: "",
+      scope: "software",
+      collectionId: null,
+      createdAt: AT,
+      updatedAt: AT,
+    },
+  ],
+  messages: {
+    "1": [
+      {
+        id: 1,
+        sessionId: 1,
+        paperId: 1,
+        role: "user",
+        content: "这篇论文的核心贡献是什么？",
+        reasoning: "",
+        toolCalls: "",
+        createdAt: AT,
+      },
+      {
+        id: 2,
+        sessionId: 1,
+        paperId: 1,
+        role: "assistant",
+        content: ANSWER,
+        reasoning: "",
+        toolCalls: JSON.stringify([
+          {
+            name: "read_paper",
+            summary: "读了第 3 页",
+            ok: true,
+            brief: "3.2 Attention",
+            detail: "3.2 Attention …",
+          },
+        ]),
+        backend: "pi",
+        model: "fake-model",
+        createdAt: AT,
+      },
+    ],
+  },
+  notes: [
+    {
+      id: 1,
+      paperId: 1,
+      page: 1,
+      anchorType: "position",
+      posX: 0.62,
+      posY: 0.3,
+      color: "#ffd54a",
+      content: "摘要在这一页，先看最后一句。",
+      textStart: null,
+      textEnd: null,
+      textQuote: "",
+      createdAt: AT,
+    },
+    {
+      id: 2,
+      paperId: 1,
+      page: 3,
+      anchorType: "position",
+      posX: 0.18,
+      posY: 0.52,
+      color: "",
+      content:
+        "缩放点积的 1/√d 是为了防止点积变大把 softmax 推到梯度很小的区域，参考 https://example.org/a/very/long/unbroken/url/in/a/note/0123456789",
+      textStart: null,
+      textEnd: null,
+      textQuote: "",
+      createdAt: AT,
+    },
+    {
+      id: 3,
+      paperId: 1,
+      page: 2,
+      anchorType: "text",
+      posX: 0,
+      posY: 0,
+      color: "",
+      content: "这一段讲编码器解码器各 N=6 层。",
+      textStart: 0,
+      textEnd: 12,
+      textQuote: "3 Model Architecture",
+      createdAt: AT,
+    },
+  ],
+  highlights: [
+    {
+      id: 1,
+      paperId: 1,
+      page: 1,
+      color: "yellow",
+      textStart: 0,
+      textEnd: 40,
+      textQuote: "Attention Is All You Need",
+      createdAt: AT,
+      updatedAt: AT,
+    },
+    {
+      id: 2,
+      paperId: 1,
+      page: 2,
+      color: "green",
+      textStart: 0,
+      textEnd: 40,
+      textQuote: "2 Background",
+      createdAt: AT,
+      updatedAt: AT,
+    },
+  ],
+  providers: [
+    {
+      id: 1,
+      name: "bridge",
+      providerType: "splash",
+      baseUrl: "http://127.0.0.1:24621/v1",
+      apiKeyMasked: "",
+      model: "fake-model",
+      contextWindow: null,
+      maxOutputTokens: null,
+      isActive: true,
+    },
+    {
+      id: 2,
+      name: "Moonshot / Kimi（一个很长的配置名，用来看行里怎么截）",
+      providerType: "moonshot",
+      baseUrl: "http://127.0.0.1:24621/v1",
+      apiKeyMasked: "sk-f****fake",
+      model: "fake-model-long-name-v3",
+      contextWindow: null,
+      maxOutputTokens: null,
+      isActive: false,
+    },
+  ],
+  backendStatus: {
+    backend: "pi",
+    failures: 0,
+    logPath: "/tmp/fake-sidecar.log",
+    pid: 4242,
+    state: "ready",
+  },
+  /** 各预设类型的默认地址（设置页「添加供应商」用）。 */
+  baseUrls: {
+    deepseek: "https://api.deepseek.com",
+    zhipu: "https://open.bigmodel.cn/api/paas/v4",
+    moonshot: "https://api.moonshot.cn/v1",
+  } as Record<string, string>,
+  pdfUrl: "/src-tauri/tests/fixtures/1706.03762.pdf",
+  translated: TRANSLATED,
+  segments: segments as FakeSegment[],
+};
+
+/** 首页要带的附件：只拿来显示文件名（芯片），不读盘。 */
+export const FAKE_VIEW_OPTIONS: ViewOptions = {
+  attachments: [
+    "/Users/demo/Papers/知识图谱综述2025-final-revised-v3.pdf",
+    "/Users/demo/Papers/R-GCN.pdf",
+  ],
+  sessionKeyword: "核心贡献",
+  paperKeyword: "Attention Is All You Need",
+};
+
+/**
+ * 页面里跑的那个函数（整段送进页面，不要引用模块里的其他东西）。
+ * data 是上面样本数据的深拷贝——页面里改它（set_setting）不影响下一个用例。
+ */
+function installFakeBackend(data: {
+  settings: Record<string, string>;
+  papers: Array<Record<string, unknown>>;
+  collections: unknown[];
+  sessions: Array<Record<string, unknown>>;
+  messages: Record<string, unknown[]>;
+  notes: Array<Record<string, unknown>>;
+  highlights: Array<Record<string, unknown>>;
+  providers: unknown[];
+  backendStatus: unknown;
+  baseUrls: Record<string, string>;
+  pdfUrl: string;
+  translated: string;
+  segments: FakeSegment[];
+}): void {
+  const callbacks = new Map<number, (raw: unknown) => void>();
+  let nextId = 1;
+  const unknown: string[] = [];
+  const translations = new Map<number, unknown[]>();
+
+  /** 照 Tauri Channel 的约定往回调里送一条：{index, message}。 */
+  const send = (channel: { id: number }, index: number, message: unknown) => {
+    const callback = callbacks.get(channel.id);
+    callback?.({ index, message });
+  };
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  const handlers: Record<string, (args: Record<string, never>) => unknown> = {
+    get_setting: (args) => data.settings[String(args.key)] ?? null,
+    set_setting: (args) => {
+      data.settings[String(args.key)] = String(args.value);
+      return null;
+    },
+    list_papers: (args) => {
+      const scope = args.scope as { kind: string; id?: number } | undefined;
+      if (scope?.kind === "collection") {
+        return data.papers.filter((paper) => paper.collectionId === scope.id);
+      }
+      if (scope?.kind === "unassigned") {
+        return data.papers.filter((paper) => paper.collectionId === null);
+      }
+      return data.papers;
+    },
+    list_collections: () => data.collections,
+    list_chat_sessions: (args) => {
+      const paperId = args.paperId as number | null;
+      return paperId === null || paperId === undefined
+        ? data.sessions.filter((session) => session.kind === "workspace")
+        : data.sessions.filter(
+            (session) => session.kind === "workspace" || session.paperId === paperId,
+          );
+    },
+    list_chat_messages: (args) => data.messages[String(args.sessionId)] ?? [],
+    list_model_providers: () => data.providers,
+    agent_backend_status: () => data.backendStatus,
+    warm_model: () => null,
+    is_debug_build: () => false,
+    papers_missing_page_texts: () => [],
+    read_paper: () =>
+      fetch(data.pdfUrl).then((response) => {
+        if (!response.ok) throw new Error(`样本 PDF 取不到：HTTP ${response.status}`);
+        return response.arrayBuffer();
+      }),
+    save_page_texts: (args) => ({
+      written: Array.isArray(args.pages as unknown) ? (args.pages as unknown[]).length : 0,
+      skipped: 0,
+    }),
+    get_page_texts: () => [],
+    update_reading_progress: () => null,
+    list_notes: (args) => data.notes.filter((note) => note.paperId === args.paperId),
+    list_highlights: (args) => data.highlights.filter((item) => item.paperId === args.paperId),
+    get_paper_translation: (args) => translations.get(Number(args.paperId)) ?? [],
+    translate_paper: (args) => {
+      const paperId = Number(args.paperId);
+      const done = data.segments.map((segment) => ({
+        paperId,
+        segmentIndex: segment.segmentIndex,
+        sourceText: segment.sourceText,
+        translatedText: data.translated,
+        status: "done",
+        model: "fake-model",
+        updatedAt: "2026-12-27 04:58:51",
+      }));
+      translations.set(paperId, done);
+      const channel = args.onProgress as { id: number } | undefined;
+      if (channel) {
+        // 开场事件（segmentIndex = -1）+ 每段的完成事件，和 Rust 端推的一样。
+        send(channel, 0, {
+          done: 0,
+          total: done.length,
+          segmentIndex: -1,
+          started: false,
+          ok: true,
+          error: null,
+          translated: null,
+        });
+        done.forEach((segment, index) =>
+          send(channel, index + 1, {
+            done: index + 1,
+            total: done.length,
+            segmentIndex: segment.segmentIndex,
+            started: false,
+            ok: true,
+            error: null,
+            translated: segment.translatedText,
+          }),
+        );
+      }
+      return done;
+    },
+    translate_selection: async (args) => {
+      // 和真的一样是流式：每 6 个字符推一条 delta，最后以返回值为准。
+      const channel = args.onEvent as { id: number } | undefined;
+      for (let start = 0; start < data.translated.length; start += 6) {
+        await sleep(12);
+        send(channel ?? { id: -1 }, start / 6, {
+          type: "delta",
+          content: data.translated.slice(start, start + 6),
+        });
+      }
+      return { content: data.translated, reasoning: "", finishReason: "stop" };
+    },
+    default_provider_base_url: (args) =>
+      data.baseUrls[String(args.providerType)] ?? "https://example.invalid/v1",
+  };
+
+  (
+    window as unknown as { __TAURI_EVENT_PLUGIN_INTERNALS__: unknown }
+  ).__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  (window as unknown as { __FAKE__: unknown }).__FAKE__ = { unknown };
+  (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+    metadata: {
+      currentWindow: { label: "main" },
+      currentWebview: { label: "main", windowLabel: "main" },
+    },
+    transformCallback(callback: (raw: unknown) => void, once = false) {
+      const id = nextId++;
+      callbacks.set(
+        id,
+        once
+          ? (raw) => {
+              callbacks.delete(id);
+              callback(raw);
+            }
+          : callback,
+      );
+      return id;
+    },
+    unregisterCallback(id: number) {
+      callbacks.delete(id);
+    },
+    convertFileSrc: (path: string) => "http://asset.localhost/" + encodeURIComponent(path),
+    invoke: async (cmd: string, args: Record<string, never> = {}) => {
+      // 插件调用在假后端里不存在：更新检查答「没有新版本」，其余装作成功（和垫片页一致）。
+      if (cmd.startsWith("plugin:")) {
+        return cmd === "plugin:updater|check" ? null : nextId++;
+      }
+      const handler = handlers[cmd];
+      if (!handler) {
+        unknown.push(cmd);
+        return null;
+      }
+      return handler(args);
+    },
+  };
+}
+
+/** 生成装进页面的那段脚本。主题跟用例走（设置表的权威值）。 */
+export function fakeInitScript(theme: ThemeName): { content: string } {
+  const data = { ...DATA, settings: { theme, translation_concurrency: "2" } };
+  return { content: `(${installFakeBackend.toString()})(${JSON.stringify(data)});` };
+}
