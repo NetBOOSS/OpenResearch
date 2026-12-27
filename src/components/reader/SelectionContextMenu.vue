@@ -4,6 +4,8 @@
  *
  * 翻译 / 复制 / 添加备注 / 添加底色（点开是菜单旁边的小弹层，四色选一）；
  * 选区压到了已有的底色时多一项「清除底色」（任务书要求的清除入口，原型里没有）。
+ * 译文栏里的选区（R5-B/B3，translated 模式）只给「复制 / 问 AI」——划线翻译、
+ * 加底色、加备注都只作用于原文栏。
  *
  * 按视口坐标摆在右键的位置，贴边时往回收（内容不伸出显示范围）。
  * 点外面 / Esc / 正文滚动都关掉（发 close，显隐由父组件管）。
@@ -18,12 +20,15 @@ const props = defineProps<{
   y: number;
   /** 选区压到了已有的底色：多一项「清除底色」 */
   overHighlight: boolean;
+  /** 译文栏里的选区（R5-B/B3）：菜单只给「复制 / 问 AI」。 */
+  translated?: boolean;
 }>();
 
 const emit = defineEmits<{
   translate: [];
   copy: [];
   note: [];
+  ask: [];
   color: [color: HighlightColor];
   clearHighlight: [];
   close: [];
@@ -138,6 +143,7 @@ const paletteStyle = computed(() => ({
       @contextmenu.prevent
     >
       <button
+        v-if="!translated"
         type="button"
         class="ctx-item"
         role="menuitem"
@@ -159,34 +165,45 @@ const paletteStyle = computed(() => ({
         type="button"
         class="ctx-item"
         role="menuitem"
-        data-testid="ctx-note"
-        @click="emit('note')"
+        data-testid="ctx-ask"
+        @click="emit('ask')"
       >
-        <AppIcon name="note" :size="14" />添加备注
+        <AppIcon name="spark" :size="14" />问 AI
       </button>
-      <button
-        type="button"
-        class="ctx-item"
-        :class="{ 'is-open': paletteOpen }"
-        role="menuitem"
-        data-testid="ctx-color"
-        @click="paletteOpen = !paletteOpen"
-      >
-        <AppIcon name="drop" :size="14" />添加底色
-      </button>
-      <button
-        v-if="overHighlight"
-        type="button"
-        class="ctx-item"
-        role="menuitem"
-        data-testid="ctx-clear-highlight"
-        @click="emit('clearHighlight')"
-      >
-        <AppIcon name="x" :size="14" />清除底色
-      </button>
+      <template v-if="!translated">
+        <button
+          type="button"
+          class="ctx-item"
+          role="menuitem"
+          data-testid="ctx-note"
+          @click="emit('note')"
+        >
+          <AppIcon name="note" :size="14" />添加备注
+        </button>
+        <button
+          type="button"
+          class="ctx-item"
+          :class="{ 'is-open': paletteOpen }"
+          role="menuitem"
+          data-testid="ctx-color"
+          @click="paletteOpen = !paletteOpen"
+        >
+          <AppIcon name="drop" :size="14" />添加底色
+        </button>
+        <button
+          v-if="overHighlight"
+          type="button"
+          class="ctx-item"
+          role="menuitem"
+          data-testid="ctx-clear-highlight"
+          @click="emit('clearHighlight')"
+        >
+          <AppIcon name="x" :size="14" />清除底色
+        </button>
+      </template>
     </div>
     <div
-      v-if="paletteOpen"
+      v-if="!translated && paletteOpen"
       ref="paletteEl"
       class="hl-pop"
       role="menu"

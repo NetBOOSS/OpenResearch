@@ -1636,7 +1636,16 @@ function selectionTarget(): SelectionTarget | null {
 }
 
 /** 右键菜单开着时的选区（菜单里的动作都对着它）。 */
-const contextMenu = ref<{ x: number; y: number; target: SelectionTarget } | null>(null);
+interface ContextMenuState {
+  x: number;
+  y: number;
+  /** 原文栏的选区（完整落点：页码、偏移、引文、选区框）。 */
+  target: SelectionTarget;
+  /** 译文栏里选中的文字（R5-B/B3）：菜单只给「复制 / 问 AI」，其余动作只作用于原文栏。 */
+  translated: { text: string; page: number | null } | null;
+}
+
+const contextMenu = ref<ContextMenuState | null>(null);
 
 /** 正文里右键：选着文字就出自己的菜单（翻译 / 复制 / 添加备注 / 添加底色）；没选就交给系统。 */
 function onReaderContextMenu(event: MouseEvent) {
@@ -1646,13 +1655,56 @@ function onReaderContextMenu(event: MouseEvent) {
   }
   event.preventDefault();
   selectionToolbar.value?.hide();
-  contextMenu.value = { x: event.clientX, y: event.clientY, target };
+  contextMenu.value = { x: event.clientX, y: event.clientY, target, translated: null };
 }
 
-/** 选区压到了已有的底色：菜单里多一项「清除底色」。 */
+/** 译文栏里右键（R5-B/B3）：选中的是译文块里的文字，菜单只给「复制 / 问 AI」。 */
+function onTranslatedContextMenu(event: MouseEvent) {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  const root =
+    (range.commonAncestorContainer instanceof Element
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement
+    )?.closest(".translate-page-layer") ?? null;
+  const text = selection.toString();
+  if (!root || text.trim() === "") {
+    return;
+  }
+  event.preventDefault();
+  const page = Number(root.closest("[data-page-number]")?.getAttribute("data-page-number"));
+  contextMenu.value = {
+    x: event.clientX,
+    y: event.clientY,
+    // 译文栏的选区没有文本层偏移，落点用不上：给一份只够「复制 / 问 AI」用的空落点。
+    target: {
+      page: Number.isInteger(page) && page > 0 ? page : 0,
+      start: 0,
+      end: 0,
+      text,
+      quote: "",
+      endX: 0,
+      endY: 0,
+      left: 0,
+      x0: 0,
+      top: 0,
+      bottom: 0,
+    },
+    translated: {
+      text,
+      page: Number.isInteger(page) && page > 0 ? page : null,
+    },
+  };
+}
+
+/** 选区压到了已有的底色：菜单里多一项「清除底色」（译文栏的选区没有底色一说）。 */
 const contextOverHighlight = computed(
   () =>
     contextMenu.value !== null &&
+    contextMenu.value.translated === null &&
     highlightsOverlapping(
       props.paper.id,
       contextMenu.value.target.page,
@@ -1698,9 +1750,27 @@ function onContextTranslate() {
 }
 
 function onContextCopy() {
+  const translated = contextMenu.value?.translated ?? null;
   const target = contextTarget();
+  if (translated) {
+    copySelectionText(translated.text);
+    return;
+  }
   if (target) {
     copySelectionText(target.text);
+  }
+}
+
+/** 问 AI（R5-B/B3）：选中的文字（译文栏选的是译文）预填进 AI 栏的输入框。 */
+function onContextAsk() {
+  const translated = contextMenu.value?.translated ?? null;
+  const target = contextTarget();
+  if (translated) {
+    prefillFromSelection("ask", translated.text, translated.page);
+    return;
+  }
+  if (target) {
+    prefillFromSelection("ask", target.text, target.page);
   }
 }
 
@@ -2690,6 +2760,7 @@ async function flushProgress() {
         class="reader-scroll translate-pane"
         :class="{ single: mode === 'single' }"
         data-testid="translate-pane"
+        @contextmenu="onTranslatedContextMenu"
       >
         <PdfPage
           v-for="n in renderedPages"
@@ -2719,14 +2790,17 @@ async function flushProgress() {
     <!-- 文本选中浮条：翻译 / 解释 / 问 AI / 加备注 -->
     <SelectionToolbar ref="selectionToolbar" @action="onSelectionAction" />
 
-    <!-- 选区右键菜单（三期 R4/T5）：翻译 / 复制 / 添加备注 / 添加底色 -->
+    <!-- 选区右键菜单（三期 R4/T5）：翻译 / 复制 / 问 AI / 添加备注 / 添加底色；
+         译文栏的选区（R5-B/B3）只给「复制 / 问 AI」 -->
     <SelectionContextMenu
       v-if="contextMenu !== null"
       :x="contextMenu.x"
       :y="contextMenu.y"
       :over-highlight="contextOverHighlight"
+      :translated="contextMenu.translated !== null"
       @translate="onContextTranslate"
       @copy="onContextCopy"
+      @ask="onContextAsk"
       @note="onContextNote"
       @color="onContextColor"
       @clear-highlight="onContextClearHighlight"

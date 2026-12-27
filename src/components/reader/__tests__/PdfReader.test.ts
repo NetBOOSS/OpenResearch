@@ -2443,7 +2443,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       menu()
         .findAll(".ctx-item")
         .map((item) => item.text()),
-    ).toEqual(["翻译", "复制", "添加备注", "添加底色"]);
+    ).toEqual(["翻译", "复制", "问 AI", "添加备注", "添加底色"]);
     // 右键之后选区浮条收起。
     expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
 
@@ -4162,5 +4162,108 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     await flushPromises();
     expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
     expect(mocks.setTranslationIncludeTables).toHaveBeenLastCalledWith(false);
+  });
+});
+
+// ---------- R5-B/B3：译文可选文字（选中、复制、右键菜单） ----------
+
+describe("PdfReader R5-B/B3：译文栏里选字", () => {
+  const row = (overrides: Partial<Record<string, unknown>> & { segmentIndex: number }) => ({
+    paperId: 7,
+    sourceText: "",
+    translatedText: "这一块的译文。",
+    status: "done" as const,
+    model: "",
+    updatedAt: "",
+    ...overrides,
+  });
+
+  async function openTranslated(wrapper: VueWrapper) {
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+  }
+
+  it("译文块里选中文字右键：只给「复制 / 问 AI」；复制走剪贴板，问 AI 预填输入框", async () => {
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          {
+            str: "We apply R-GCNs to two tasks.",
+            transform: [10, 0, 0, 10, 108, 700],
+            width: 300,
+            height: 10,
+            hasEOL: true,
+          },
+        ],
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({ segmentIndex: 0, sourceText: "We apply R-GCNs to two tasks." }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    // 译文块里的文字可选（user-select），在它上面选一段。
+    const block = wrapper.find('[data-testid="translate-pane"] .translate-block');
+    expect(block.exists()).toBe(true);
+    const selection = realGetSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(block.element);
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    const contextEvent = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 320,
+      clientY: 300,
+    });
+    wrapper.find('[data-testid="translate-pane"]').element.dispatchEvent(contextEvent);
+    await nextTick();
+    expect(contextEvent.defaultPrevented).toBe(true);
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+    expect(menu().exists()).toBe(true);
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toEqual(["复制", "问 AI"]);
+
+    // 复制：选中的译文写进剪贴板。
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    await menu().find('[data-testid="ctx-copy"]').trigger("click");
+    expect(writeText).toHaveBeenCalledWith("这一块的译文。");
+
+    // 问 AI：译文带着页码预填进 AI 栏的输入框。
+    selection.removeAllRanges();
+    range.selectNodeContents(block.element);
+    selection.addRange(range);
+    wrapper.find('[data-testid="translate-pane"]').element.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 320,
+        clientY: 300,
+      }),
+    );
+    await nextTick();
+    await menu().find('[data-testid="ctx-ask"]').trigger("click");
+    expect(chat.draft).toContain("这一块的译文。");
+    expect(panelOpen.value).toBe(true);
   });
 });

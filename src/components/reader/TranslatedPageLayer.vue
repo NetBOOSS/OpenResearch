@@ -309,7 +309,8 @@ const popoverStyle = computed(() => {
 .translate-page-layer {
   position: absolute;
   inset: 0;
-  /* 不挡划选与备注点击；可交互的只有「展开」按钮和浮层（它们自己开 pointer-events）。 */
+  /* 层根不挡指针：遮白矩形、公式区照旧不接事件；可交互的是译文块（B3 起自己开了
+     pointer-events，文字可选可复制）、「展开」按钮和浮层。 */
   pointer-events: none;
   z-index: 2;
 }
@@ -321,7 +322,9 @@ const popoverStyle = computed(() => {
 }
 
 /* 译文块：绝对定位在段落矩形上，字数少了留白，多了缩字号，还放不下截断 +「展开」。
-   不用两端对齐：译文里夹着公式时，一行里断不开的地方多，两端对齐会把字距拉得很开。 */
+   不用两端对齐：译文里夹着公式时，一行里断不开的地方多，两端对齐会把字距拉得很开。
+   译文文字可选可复制（R5-B/B3，owner 意见 6：要和真的 PDF 一样能选中）——块自己接住
+   指针事件（层根上是 none，遮白矩形与公式区不挡）；右键菜单由上层（PdfReader）出。 */
 .translate-block {
   position: absolute;
   overflow: hidden;
@@ -329,6 +332,10 @@ const popoverStyle = computed(() => {
   overflow-wrap: anywhere;
   line-height: 1.5;
   color: #111;
+  pointer-events: auto;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
   font-family:
     -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

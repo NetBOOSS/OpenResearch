@@ -47,6 +47,16 @@ describe("译文排版的防溢出规则", () => {
     expect(stylesOf(LAYER).get(".translate-block")?.get("overflow-wrap")).toBe("anywhere");
   });
 
+  it("译文文字可选可复制（R5-B/B3）：块自己接住指针事件、放开文本选择", () => {
+    // 层根是 pointer-events: none（遮白、公式区不挡）；块不开 pointer-events 的话，
+    // 指针穿到下面没有文本层的画布上，译文一个字都选不中。
+    const block = stylesOf(LAYER).get(".translate-block");
+    expect(block?.get("pointer-events")).toBe("auto");
+    expect(block?.get("user-select")).toBe("text");
+    expect(block?.get("-webkit-user-select")).toBe("text");
+    expect(block?.get("cursor")).toBe("text");
+  });
+
   it("列表对照的工具条放不下时换行（面板只有半幅宽）", () => {
     expect(stylesOf(LIST).get(".translate-toolbar")?.get("flex-wrap")).toBe("wrap");
   });
