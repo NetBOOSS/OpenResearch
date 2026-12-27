@@ -98,6 +98,21 @@ const DATA = {
       progressPercent: 7,
       createdAt: AT,
     },
+    {
+      // R5-B 取证用：RotatE（arXiv 1902.10197，双栏、公式多、第 4 页有两张数据表）。
+      id: 4,
+      collectionId: null,
+      title: "RotatE: Knowledge Graph Embedding by Relational Rotation in Complex Space",
+      authors: "Zhiqing Sun, Zhi-Hong Deng, Yun-Tao Liu et al.",
+      year: 2019,
+      journal: "ICLR 2019",
+      remarks: "",
+      filePath: "papers/1902.10197.pdf",
+      currentPage: 1,
+      totalPages: 18,
+      progressPercent: 0,
+      createdAt: AT,
+    },
   ],
   collections: [
     {
@@ -335,6 +350,10 @@ function installFakeBackend(data: {
   };
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  /** 各篇的 PDF（Vite 直接给仓库里的真实样本）。 */
+  const pdfOf = (paperId: number): string =>
+    paperId === 4 ? "/src-tauri/tests/fixtures/1902.10197.pdf" : data.pdfUrl;
+
   const handlers: Record<string, (args: Record<string, never>) => unknown> = {
     get_setting: (args) => data.settings[String(args.key)] ?? null,
     set_setting: (args) => {
@@ -366,8 +385,8 @@ function installFakeBackend(data: {
     warm_model: () => null,
     is_debug_build: () => false,
     papers_missing_page_texts: () => [],
-    read_paper: () =>
-      fetch(data.pdfUrl).then((response) => {
+    read_paper: (args) =>
+      fetch(pdfOf(Number(args.paperId))).then((response) => {
         if (!response.ok) throw new Error(`样本 PDF 取不到：HTTP ${response.status}`);
         return response.arrayBuffer();
       }),
@@ -403,7 +422,16 @@ function installFakeBackend(data: {
     get_paper_translation: (args) => translations.get(Number(args.paperId)) ?? [],
     translate_paper: (args) => {
       const paperId = Number(args.paperId);
-      const done = data.segments.map((segment) => ({
+      // Attention 那篇用 Rust 分段器的真实产物；别的篇（R5-B 取证的 R-GCN）按全文空行现切，
+      // 段落与版面真的对得上，译文页才画得出块。
+      const source =
+        paperId === 1
+          ? data.segments
+          : String(args.fullText ?? "")
+              .split("\n\n")
+              .filter((text) => text.trim() !== "")
+              .map((text, index) => ({ segmentIndex: index, sourceText: text }));
+      const done = source.map((segment) => ({
         paperId,
         segmentIndex: segment.segmentIndex,
         sourceText: segment.sourceText,

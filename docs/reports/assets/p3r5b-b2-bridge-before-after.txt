@@ -1,0 +1,111 @@
+# P3R5B 证据：跨公式拼句修前修后（owner 意见 4 的真实实例）
+
+素材（只读）：
+- 论文：活动库（com.netboss.paper-reader）paper_id=8《Grounding LLM Reasoning under
+  Graph Evidence》，文件 papers/paper-reader-import-55192-1798373240530009000-0.pdf 第 8 页。
+- 触发实例（翻译缓存里检索「仅包含」找到）：segment 119 的译文开头是模型自己写的说明——
+  「当前段内容不完整，仅包含一句未写完的英文："Best-path selection is itself brittle
+  when several explanations are plausible. Let" 请提供本段完整文本，以便进行准确翻译。」
+- 修前的段落切分（病因）：这句被显示公式隔成了三段——
+  119="…plausible. Let" / 120="Epath(Xρ, γ, a; R)" / 121="and let ω ∈ ∆(Pq (R))…define"
+  / 122="EpathR (ρ) = −τ log"，半句话单独送译，模型才回「内容不完整」。
+
+以下两份全文段落输出都出自同一条前端管线（src/reader/text.ts 的 pageTextIndex），
+坐标素材相同（夹具 src/reader/__tests__/fixtures/grounding-page8-items.json，491 个
+pdf.js 文本片段照抄）。
+
+================================================================================
+修前（main 51ed06c 的行为）
+================================================================================
+
+5.3 Entropic aggregation over alternative paths
+
+Best-path selection is itself brittle when several explanations are plausible. Let
+
+Epath(Xρ, γ, a; R)
+
+and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior. For τ > 0, define
+
+EpathR (ρ) = −τ log
+
+Proposition 2 (Variational path aggregation). If Pq (R) is finite and nonempty, τ > 0, and eγ (X) is finite on the support of ω, then
+
+EpathR (ρ) = min
+
+The unique optimizer satisfies
+
+Proof. For any ν ≪ ω, expand τ KL(ν∥ν⋆ρ ). Substitution of the normalizer gives
+
+Nonnegativity of KL divergence yields Eq. (14) and uniqueness.
+
+The temperature τ measures path uncertainty. As τ ↓ 0, the energy approaches the minimum over paths with positive prior; larger τ retains alternative explanations. This avoids treating failure of one path as falsity when alternatives remain. If all admissible paths are absent, Eq. (13) is still infinite and finite slack is needed.
+
+5.4 Running example
+
+For the Lou Seal question, an observed path can be written
+
+LOU SEAL MASCOTOF−−−−−−→ SAN FRANCISCO GIANTS MOSTRECENTWORLDSERIESWIN−−−−−−−−−−−−−−−−−−→ 2014 WORLD SERIES.
+
+Entity costs penalize drift to another mascot or team; typed residuals penalize relation reversal; path aggregation allows alternative reliable provenance; and the support region contains trajectories whose aligned energy is below a declared tolerance. None of these statements turns the retrieved path into an oracle of truth. They specify what the current evidence supports.
+
+6 The Limits of Hard Grounding under Incomplete Evidence
+
+Hard grounding conditions the trajectory prior on the evidence-relative set FR. When coverage is complete for the target relation, this can remove inadmissible candidates without harming a correct one. Under open-world incompleteness, however, feasible-set membership cannot identify the truth of an unsupported claim.
+
+6.1 An open-world impossibility
+
+Theorem 1 (Non-identifiability of unsupported trajectories). Fix a query q, a candidate trajectory ρ, and an observation map Oq from latent knowledge worlds to evidence states. Let T(W, ρ) ∈ {0, 1} denote an external truth predicate for ρ in the latent world W , which is not observed by the grounding rule. Suppose there exist two worlds W1, W2 such that
+
+================================================================================
+修后（feature/p3r5b-reader，R5-B/B2）
+================================================================================
+
+=== 修后（R5-B/B2 跨公式拼句）：第 8 页的段落 ===
+
+[段 1] 5.3 Entropic aggregation over alternative paths
+
+[段 2] Best-path selection is itself brittle when several explanations are plausible. Let eγ (Xρ) = min a∈A(ρ,γ) Epath(Xρ, γ, a; R) and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior. For τ > 0, define EpathR (ρ) = −τ log
+
+[段 3] Proposition 2 (Variational path aggregation). If Pq (R) is finite and nonempty, τ > 0, and eγ (X) is finite on the support of ω, then EpathR (ρ) = min ν∈∆(Pq (R)): ν≪ω {Eγ∼ν [eγ (Xρ)] + τ KL(ν∥ω)} . (14)
+
+[段 4] The unique optimizer satisfies ν⋆ρ (γ) = ωγ e−eγ (Xρ)/τ P γ′ ωγ′ e −eγ′ (Xρ)/τ .
+
+[段 5] Proof. For any ν ≪ ω, expand τ KL(ν∥ν⋆ρ ). Substitution of the normalizer gives Eν [eγ (Xρ)] + τ KL(ν∥ω) = τ KL(ν∥ν⋆ρ ) − τ log
+
+[段 6] Nonnegativity of KL divergence yields Eq. (14) and uniqueness.
+
+[段 7] The temperature τ measures path uncertainty. As τ ↓ 0, the energy approaches the minimum over paths with positive prior; larger τ retains alternative explanations. This avoids treating failure of one path as falsity when alternatives remain. If all admissible paths are absent, Eq. (13) is still infinite and finite slack is needed.
+
+[段 8] 5.4 Running example
+
+[段 9] For the Lou Seal question, an observed path can be written LOU SEAL MASCOTOF−−−−−−→ SAN FRANCISCO GIANTS MOSTRECENTWORLDSERIESWIN−−−−−−−−−−−−−−−−−−→ 2014 WORLD SERIES.
+
+[段 10] Entity costs penalize drift to another mascot or team; typed residuals penalize relation reversal; path aggregation allows alternative reliable provenance; and the support region contains trajectories whose aligned energy is below a declared tolerance. None of these statements turns the retrieved path into an oracle of truth. They specify what the current evidence supports.
+
+[段 11] 6 The Limits of Hard Grounding under Incomplete Evidence
+
+[段 12] Hard grounding conditions the trajectory prior on the evidence-relative set FR. When coverage is complete for the target relation, this can remove inadmissible candidates without harming a correct one. Under open-world incompleteness, however, feasible-set membership cannot identify the truth of an unsupported claim.
+
+[段 13] 6.1 An open-world impossibility
+
+[段 14] Theorem 1 (Non-identifiability of unsupported trajectories). Fix a query q, a candidate trajectory ρ, and an observation map Oq from latent knowledge worlds to evidence states. Let T(W, ρ) ∈ {0, 1} denote an external truth predicate for ρ in the latent world W , which is not observed by the grounding rule. Suppose there exist two worlds W1, W2 such that Oq (W1) = Oq (W2) = R,
+
+=== displayMath 标记（译文页不遮白不覆盖的公式行）===
+
+[段] Best-path selection is itself brittle when several explanati…
+  公式行: eγ (Xρ) = min | a∈A(ρ,γ) | Epath(Xρ, γ, a; R) | EpathR (ρ) = −τ log
+
+[段] Proposition 2 (Variational path aggregation). If Pq (R) is f…
+  公式行: EpathR (ρ) = min | ν∈∆(Pq (R)): ν≪ω | {Eγ∼ν [eγ (Xρ)] + τ KL(ν∥ω)} . (14)
+
+[段] The unique optimizer satisfies ν⋆ρ (γ) = ωγ e−eγ (Xρ)/τ P γ′…
+  公式行: ν⋆ρ (γ) = | ωγ e−eγ (Xρ)/τ | P | γ′ ωγ′ e | −eγ′ (Xρ)/τ .
+
+[段] Proof. For any ν ≪ ω, expand τ KL(ν∥ν⋆ρ ). Substitution of t…
+  公式行: Eν [eγ (Xρ)] + τ KL(ν∥ω) = τ KL(ν∥ν⋆ρ ) − τ 
+
+[段] For the Lou Seal question, an observed path can be written L…
+  公式行: LOU SEAL MASCOTOF−−−−−−→ SAN FRANCISCO GIANT
+
+[段] Theorem 1 (Non-identifiability of unsupported trajectories).…
+  公式行: Oq (W1) = Oq (W2) = R,

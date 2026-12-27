@@ -1,0 +1,157 @@
+{
+  "rows": [
+    {
+      "text": "Attention Is All You Need",
+      "highlight": {
+        "left": 555.234375,
+        "right": 818.2582397460938,
+        "top": 139.609375,
+        "bottom": 171.609375
+      },
+      "line": {
+        "left": 555.234375,
+        "right": 818.2582397460938,
+        "top": 144.609375,
+        "bottom": 167.34375
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 5,
+      "overflowBottom": 4.265625
+    },
+    {
+      "text": "Google Research",
+      "highlight": {
+        "left": 713.609375,
+        "right": 805.7715454101562,
+        "top": 270.046875,
+        "bottom": 288.046875
+      },
+      "line": {
+        "left": 713.609375,
+        "right": 805.7715454101562,
+        "top": 273.046875,
+        "bottom": 286.203125
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 3,
+      "overflowBottom": 1.84375
+    },
+    {
+      "text": "nikip@google.com",
+      "highlight": {
+        "left": 703.5,
+        "right": 813.932373046875,
+        "top": 286.46875,
+        "bottom": 301.46875
+      },
+      "line": {
+        "left": 703.5,
+        "right": 813.932373046875,
+        "top": 287.46875,
+        "bottom": 300.625
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 1,
+      "overflowBottom": 0.84375
+    },
+    {
+      "text": "Jakob Uszkoreit",
+      "highlight": {
+        "left": 836.171875,
+        "right": 931.4729614257812,
+        "top": 255.734375,
+        "bottom": 273.734375
+      },
+      "line": {
+        "left": 836.171875,
+        "right": 931.4729614257812,
+        "top": 258.734375,
+        "bottom": 271.890625
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 3,
+      "overflowBottom": 1.84375
+    },
+    {
+      "text": "∗",
+      "highlight": {
+        "left": 927.078125,
+        "right": 931.90625,
+        "top": 255.0625,
+        "bottom": 268.0625
+      },
+      "line": {
+        "left": 927.078125,
+        "right": 931.90625,
+        "top": 257.0625,
+        "bottom": 266.265625
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 2,
+      "overflowBottom": 1.796875
+    },
+    {
+      "text": "Google Research",
+      "highlight": {
+        "left": 836.5,
+        "right": 928.6621704101562,
+        "top": 270.046875,
+        "bottom": 288.046875
+      },
+      "line": {
+        "left": 836.5,
+        "right": 928.6621704101562,
+        "top": 273.046875,
+        "bottom": 286.203125
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 3,
+      "overflowBottom": 1.84375
+    },
+    {
+      "text": "usz@google.com",
+      "highlight": {
+        "left": 833.265625,
+        "right": 929.8990478515625,
+        "top": 286.46875,
+        "bottom": 301.46875
+      },
+      "line": {
+        "left": 833.265625,
+        "right": 929.8990478515625,
+        "top": 287.46875,
+        "bottom": 300.625
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 1,
+      "overflowBottom": 0.84375
+    },
+    {
+      "text": "Llion Jones",
+      "highlight": {
+        "left": 466.515625,
+        "right": 533.7935791015625,
+        "top": 321.671875,
+        "bottom": 339.671875
+      },
+      "line": {
+        "left": 466.515625,
+        "right": 533.7935791015625,
+        "top": 324.671875,
+        "bottom": 337.828125
+      },
+      "overflowRight": 0,
+      "overflowLeft": 0,
+      "overflowTop": 3,
+      "overflowBottom": 1.84375
+    }
+  ],
+  "pageErrors": []
+}

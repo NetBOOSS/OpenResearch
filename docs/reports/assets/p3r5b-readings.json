@@ -1,0 +1,106 @@
+{
+  "b1": {
+    "left": true,
+    "right": true,
+    "divider": true,
+    "leftLayer": 0,
+    "rightBlocks": 27
+  },
+  "b6": {
+    "menuItems": [
+      "翻译",
+      "解释",
+      "问 AI",
+      "复制",
+      "添加备注",
+      "添加底色"
+    ],
+    "floatbar": false
+  },
+  "b3": {
+    "translatedSelected": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依",
+    "menuItems": [
+      "问 AI",
+      "复制"
+    ]
+  },
+  "b2": {
+    "tablePage": 5,
+    "blocksWithTablesOff": 13,
+    "blocksWithTablesOn": 14
+  },
+  "b5": [
+    {
+      "text": "Attention Is All You Nee",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "Google Research",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "nikip@google.com",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "Jakob Uszkoreit",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "∗",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "Google Research",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "usz@google.com",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    },
+    {
+      "text": "Llion Jones",
+      "overflow": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+      }
+    }
+  ]
+}
