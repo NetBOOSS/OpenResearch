@@ -20,6 +20,10 @@
  * 收尾，用例照样算过——要证明的是「没有弹框、走到了检索」，不是检索一定成功。别的三档都是
  * 弹框后取消，不出网。
  *
+ * 每档三个工具走完之后，「替我批准」「完全访问」两档再点一下提示条上的「收回」：提示条没了、
+ * 按钮换回「请求批准」、库里记的是 ask；「替我批准」那一档接着再存一次笔记，这次执行前会先问
+ * ——收回是真的收回了（「完全访问」那一档不再多跑一轮工具，免得又出一次网）。
+ *
  * 用例之间有先后（按顺序跑、别并发）。临时库里要先有一篇 1 号文献（本文件开头导入样本 PDF），
  * append_note 写的才是它。
  * 环境变量：PAPER_READER_BRIDGE、OVERFLOW_OUT_DIR（存证目录）。
@@ -101,6 +105,16 @@ interface TurnReading {
   answered: "allow" | "deny" | "auto";
   /** 工具拿到的结果（库里记的卡片）。 */
   result: { ok: boolean | null; brief: string; detail: string };
+}
+
+/** 提示条上点了「收回」之后：界面与库里都退回「请求批准」。 */
+interface RevokeReading {
+  bannerShown: boolean;
+  buttonLabel: string;
+  /** 库里这个会话记的档：收回记的是 ask（不再是「跟默认档」的空）。 */
+  storedPermission: string | null;
+  /** 「替我批准」那一档收回之后再存一次笔记：这次要先问。 */
+  noteAfterRevoke?: TurnReading;
 }
 
 const FIXTURE_PDF = path.resolve(process.cwd(), "src-tauri/tests/fixtures/1706.03762.pdf");
@@ -458,6 +472,57 @@ if (!BRIDGE) {
             bannerText,
             turns,
           };
+
+          // 自动通过的两档有常驻提示条：上面的「收回」把本会话退回「请求批准」（任务书：界面
+          // 常驻提示条可一键收回）。界面上提示条没了、按钮换回去，库里记的是 ask。
+          let afterRevoke: RevokeReading | null = null;
+          if (bannerShown) {
+            await page.locator(tid("permission-revoke")).click();
+            await waitFor(
+              page,
+              "提示条收起",
+              () => !document.querySelector('[data-testid="permission-banner"]'),
+            );
+            await waitFor(
+              page,
+              "按钮上换回请求批准",
+              () =>
+                document.querySelector('[data-testid="permission-current"]')?.textContent ===
+                "请求批准",
+            );
+            await page.waitForTimeout(600);
+            const revoked = (
+              await callBridge<SessionRow[]>("list_chat_sessions", { paperId: null })
+            ).find((item) => item.id === sessionId);
+            afterRevoke = {
+              bannerShown: (await page.locator(tid("permission-banner")).count()) > 0,
+              buttonLabel:
+                (await page.locator(tid("permission-current")).textContent())?.trim() ?? "",
+              storedPermission:
+                (revoked as { permission?: string | null } | undefined)?.permission ?? null,
+            };
+            if (OUT_DIR) {
+              await shot(page, `permissionflow-${level}-revoked.png`);
+            }
+            // 收回之后桥按新档办：「替我批准」那一档再存一次笔记，这次执行前要先问，
+            // 卡片上也不再写「这次没有弹确认框」。
+            if (level === "approve_for_me") {
+              afterRevoke.noteAfterRevoke = await runToolTurn(
+                page,
+                sessionId,
+                level,
+                "note",
+                "allow",
+              );
+              expect(afterRevoke.noteAfterRevoke.prompted).toBe(true);
+              expect(afterRevoke.noteAfterRevoke.result.ok).toBe(true);
+              expect(afterRevoke.noteAfterRevoke.result.detail).not.toContain("这次没有弹确认框");
+            }
+            expect(afterRevoke.bannerShown).toBe(false);
+            expect(afterRevoke.buttonLabel).toBe("请求批准");
+            expect(afterRevoke.storedPermission).toBe("ask");
+          }
+          (readings[level] as { afterRevoke: RevokeReading | null }).afterRevoke = afterRevoke;
 
           // 自动通过的档有常驻提示条，别的档没有。
           expect(bannerShown).toBe(level === "approve_for_me" || level === "full_access");
