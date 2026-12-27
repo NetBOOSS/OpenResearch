@@ -503,10 +503,21 @@ textarea:focus {
 }
 
 /*
- * pdf.js 文本层（TextLayer）必需样式——官方 pdf_viewer.css 中 .textLayer
- * 规则的平铺版本。文本透明叠在 canvas 上，负责选中与选择高亮。
+ * pdf.js 文本层（TextLayer）必需样式——官方 web/pdf_viewer.css 里 .textLayer 基础规则的
+ * 平铺版本（pdfjs-dist 6.5；有没有抄全由 textLayerCss.test.ts 对着官方文件核）。
+ * 文本透明叠在 canvas 上，负责选中与选择高亮。
+ *
+ * 字号和横向缩放由这里的公式算：pdf.js 只往每个片段里写 left/top、--font-height（PDF 里的
+ * 字高，单位 pt）和 --scale-x（量出来的横向缩放），官方样式再乘上总缩放。总缩放官方查看器
+ * 是写在 #viewer 上的，这里由 PdfPage 按当前缩放写进挂载元素（--total-scale-factor）。
+ * 这一条漏掉的话，片段一律按继承来的字号、不缩放排版，文字层和纸面上的字对不上——选中
+ * 的高亮、画在文字层里的底色和搜索命中都会偏（三期 R4/T6 实验室实测：scale 1.5 的一行
+ * 正文，文字层比纸面宽 7%，行尾差 30px）。
  */
 .textLayer {
+  /* 纸面在两套主题里都是白的：层里的系统色（光标）不跟深色主题走 */
+  color-scheme: only light;
+
   position: absolute;
   text-align: initial;
   inset: 0;
@@ -515,11 +526,18 @@ textarea:focus {
   line-height: 1;
   letter-spacing: normal;
   word-spacing: normal;
+  -webkit-text-size-adjust: none;
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
   caret-color: CanvasText;
   z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  /* pdf.js 给容器写的宽高是 round(down, 总缩放 × 页宽, 对齐单位)；对齐单位官方由查看器给，这里取 1px */
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
 }
 
 .textLayer :is(span, br) {
@@ -528,12 +546,20 @@ textarea:focus {
   white-space: pre;
   cursor: text;
   transform-origin: 0% 0%;
+  -webkit-user-select: text;
   user-select: text;
 }
 
 .textLayer > :not(.markedContent),
 .textLayer .markedContent span:not(.markedContent) {
   z-index: 1;
+
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
 
 .textLayer .markedContent {
@@ -541,6 +567,7 @@ textarea:focus {
 }
 
 .textLayer span[role="img"] {
+  -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }

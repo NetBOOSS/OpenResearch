@@ -8,10 +8,15 @@
    文本层的官方规则把里面所有 span 都设成绝对定位；我们的包裹元素要留在行内，
    否则被包住的文字会脱离行、后面的文字左移，和纸面上的字对不上。
    包裹也不带内边距：原型里 .hl-* 的左右各 1px 会让文本层里的文字挪位 1–2px
-   （真 pdf.js v6.5 文本层上实测），选择区和纸面就对不准了。 */
-.textLayer [data-text-mark] {
+   （真 pdf.js v6.5 文本层上实测），选择区和纸面就对不准了。
+   字号跟着所在片段走、自己不再缩放：官方规则会给「标记内容块里的 span」重设字号
+   （--font-height 归 0）和变换，第二个选择器是专门压过它的（官方那条是 0,3,1）。 */
+.textLayer [data-text-mark],
+.textLayer .markedContent [data-text-mark]:not(.markedContent) {
   position: static;
   padding: 0;
+  font-size: inherit;
+  transform: none;
 }
 
 /* 独立底色（与备注无关）：黄绿蓝粉 */

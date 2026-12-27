@@ -158,6 +158,9 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
   }
   try {
     mount.replaceChildren();
+    // pdf.js 只往片段里写字高和横向缩放，字号 = 总缩放 × 字高由官方样式算；总缩放官方查看器
+    // 写在 #viewer 上，这里得我们自己给（漏了的话文字层不按纸面排版，选中高亮和标记都会偏）。
+    mount.style.setProperty("--total-scale-factor", String(viewport.scale));
     const layer = new pdfjsLib.TextLayer({
       textContentSource: page.streamTextContent(),
       container: mount,

@@ -190,15 +190,55 @@ describe("textMarks：包裹与还原", () => {
 });
 
 describe("textMarks：文本层里包裹元素的样式护栏", () => {
+  /** 选择器的分量：(类 / 属性 / 伪类的个数, 元素名的个数)。:not(...) 按它括号里的算。 */
+  function weight(selector: string): [number, number] {
+    const inner = selector.replace(/:not\(([^)]*)\)/g, "$1");
+    const classes = (inner.match(/\.[\w-]+|\[[^\]]+\]|:[\w-]+/g) ?? []).length;
+    const types = (inner.match(/(^|[\s>+~])([a-z][\w-]*)/gi) ?? []).length;
+    return [classes, types];
+  }
+
   it("包裹元素留在行内、不带内边距（pdf.js 的规则把文本层里的 span 全设成绝对定位）", () => {
     // 真 pdf.js（v6.5）文本层上实测过：绝对定位会让被包住的文字脱离行、后面的字左移；
     // 左右各 1px 内边距会让文字挪 2px，选择区和纸面对不准。
     // vitest 里 `?raw` 引 CSS 拿到的是空串、import.meta.url 也不是 file:（按仓库根目录读文件）。
     const annotationsCss = readFileSync(resolve(process.cwd(), "src/annotations.css"), "utf8");
-    const rule = /\.textLayer\s+\[data-text-mark\]\s*\{([^}]*)\}/.exec(annotationsCss);
+    const rule = /\.textLayer\s+\[data-text-mark\][^{}]*\{([^}]*)\}/.exec(annotationsCss);
     expect(rule, "annotations.css 里要有 .textLayer [data-text-mark] 规则").not.toBeNull();
     const body = rule?.[1] ?? "";
     expect(body).toMatch(/position:\s*static;/);
     expect(body).toMatch(/padding:\s*0;/);
+  });
+
+  it("包裹元素的字号跟着片段走、自己不缩放；在标记内容块里也压得过 pdf.js 的规则", () => {
+    // pdf.js 的官方规则会给「标记内容块里的 span」重设字号（--font-height 归 0）和变换；
+    // 我们的包裹元素也是 span，落在这种块里时第二条选择器要盖过它，否则被包住的字会缩没。
+    const annotationsCss = readFileSync(resolve(process.cwd(), "src/annotations.css"), "utf8");
+    const styleCss = readFileSync(resolve(process.cwd(), "src/style.css"), "utf8");
+    const ours =
+      /\.textLayer\s+\[data-text-mark\],\s*(\.textLayer\s+\.markedContent\s+\[data-text-mark\]:not\(\.markedContent\))\s*\{([^}]*)\}/.exec(
+        annotationsCss,
+      );
+    expect(
+      ours,
+      "annotations.css 里要有带标记内容块选择器的 .textLayer [data-text-mark] 规则",
+    ).not.toBeNull();
+    const body = ours?.[2] ?? "";
+    expect(body).toMatch(/font-size:\s*inherit;/);
+    expect(body).toMatch(/transform:\s*none;/);
+
+    const official =
+      /\.textLayer\s*>\s*:not\(\.markedContent\),\s*(\.textLayer\s+\.markedContent\s+span:not\(\.markedContent\))\s*\{/.exec(
+        styleCss,
+      );
+    expect(official, "style.css 里要有 pdf.js 的片段规则").not.toBeNull();
+    const [oursClasses, oursTypes] = weight(ours?.[1] ?? "");
+    const [officialClasses, officialTypes] = weight(official?.[1] ?? "");
+    const beats =
+      oursClasses !== officialClasses ? oursClasses > officialClasses : oursTypes > officialTypes;
+    expect(
+      beats,
+      `我们的 (${oursClasses},${oursTypes}) 要压过官方的 (${officialClasses},${officialTypes})`,
+    ).toBe(true);
   });
 });
