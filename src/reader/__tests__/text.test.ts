@@ -66,6 +66,159 @@ describe("itemsToText：拼行", () => {
     expect(text).toBe("x2 + y is the solution of the linear system.");
   });
 
+  // —— 叠排上下标切碎修复（R3 已知问题 1，R4C/C2）——
+  // pdf.js 把 N_i^r 这类叠排记号拆成独立片段，还把行尾标记标在上标上：行在这里被误判
+  // 收尾，下标和后面的正文另起一行，一句话被切成几段（R-GCN 修前 224 段里有 11 段这么碎的）。
+  // 素材取自 R-GCN 论文真实导出的 pdf.js TextItems（R3 证据同源），坐标原样；空串片段
+  // （buildLines 本来就跳过）已去掉，行尾标记就近记在相邻片段上。
+
+  /** 真实样本的片段：pdf.js 的片段绝大多数不带行尾标记，hasEOL 默认 false。 */
+  const real = (
+    x: number,
+    y: number,
+    text: string,
+    options: { endX?: number; size?: number; eol?: boolean } = {},
+  ) => item(x, y, text, { eol: false, ...options });
+
+  it("真实样本（R-GCN 第 2 页）：行尾标记落在上标上，where N ri 整句不被切碎", () => {
+    // 修前这里断成两段："where N r" / "i denotes the set of neighbor indices of node i un-"。
+    const paragraphs = paragraphsOf([
+      real(319.5, 567.15, "where", { size: 9.96, endX: 343.8 }),
+      real(343.84, 567.15, " ", { size: 9.96, endX: 346.6 }),
+      real(346.58, 567.15, "N", { size: 9.96, endX: 354.8 }),
+      real(354.75, 567.15, " ", { size: 9.96, endX: 356.2 }),
+      real(356.22, 570.77, "r", { size: 6.97, endX: 359.9, eol: true }),
+      real(354.75, 564.56, "i", { size: 6.97, endX: 357.6 }),
+      real(357.57, 564.56, " ", { size: 6.97, endX: 363.4 }),
+      real(363.37, 567.15, "denotes the set of neighbor indices of node", {
+        size: 9.96,
+        endX: 535.8,
+      }),
+      real(535.81, 567.15, " ", { size: 9.96, endX: 538.6 }),
+      real(538.55, 567.15, "i", { size: 9.96, endX: 542 }),
+      real(541.98, 567.15, " ", { size: 9.96, endX: 544.7 }),
+      real(544.72, 567.15, "un-", { size: 9.96, endX: 558, eol: true }),
+    ]);
+    expect(paragraphs).toEqual(["where N ri denotes the set of neighbor indices of node i un-"]);
+  });
+
+  it("真实样本（R-GCN 第 3 页）：W (l)r 与 diag(Q(l)1r , . . . , Q(l)Br) 连环叠排整句并回", () => {
+    // 修前这里断成四段："Thereby, W (l)" / "r  are block-diagonal matrices:" / "diag(Q(l)" / "Br) with"。
+    const paragraphs = paragraphsOf([
+      real(54, 322.7, "Thereby,", { size: 9.96, endX: 89 }),
+      real(89, 322.7, " ", { size: 9.96, endX: 107.8 }),
+      real(107.8, 322.7, "W", { size: 9.96, endX: 117.2 }),
+      real(117.2, 322.7, " ", { size: 9.96, endX: 118.6 }),
+      real(118.6, 327.9, "(", { size: 6.97, endX: 121.7 }),
+      real(121.7, 327.9, "l", { size: 6.97, endX: 124.2 }),
+      real(124.2, 327.9, ")", { size: 6.97, endX: 126.7 }),
+      real(117.2, 321.6, "r", { size: 6.97, endX: 120.9 }),
+      real(120.9, 321.6, " ", { size: 6.97, endX: 146.6 }),
+      real(146.6, 322.7, "are", { size: 9.96, endX: 158.7 }),
+      real(158.7, 322.7, " ", { size: 9.96, endX: 177.5 }),
+      real(177.5, 322.7, "block-diagonal", { size: 9.96, endX: 237.2 }),
+      real(237.2, 322.7, " ", { size: 9.96, endX: 256 }),
+      real(256, 322.7, "matrices:", { size: 9.96, endX: 305.3 }),
+      real(54, 309.2, "diag(", { size: 9.96, endX: 76.3 }),
+      real(76.3, 309.2, "Q", { size: 9.96, endX: 84.2 }),
+      real(84.2, 314.4, "(", { size: 6.97, endX: 87.3 }),
+      real(87.3, 314.4, "l", { size: 6.97, endX: 89.8 }),
+      real(89.8, 314.4, ")", { size: 6.97, endX: 92.3, eol: true }),
+      real(84.2, 306.5, "1", { size: 6.97, endX: 88.1 }),
+      real(88.1, 306.5, "r", { size: 6.97, endX: 91.8 }),
+      real(91.8, 306.5, " ", { size: 6.97, endX: 93.4 }),
+      real(93.4, 309.2, ", . . . , Q", { size: 9.96, endX: 123.5 }),
+      real(123.5, 314.4, "(", { size: 6.97, endX: 126.6 }),
+      real(126.6, 314.4, "l", { size: 6.97, endX: 129.1 }),
+      real(129.1, 314.4, ")", { size: 6.97, endX: 131.6, eol: true }),
+      real(123.5, 306.3, "Br", { size: 6.97, endX: 134.2 }),
+      real(134.2, 309.2, ")", { size: 9.96, endX: 138.1 }),
+      real(138.1, 309.2, " ", { size: 9.96, endX: 140.6 }),
+      real(140.6, 309.2, "with", { size: 9.96, endX: 158.3 }),
+    ]);
+    expect(paragraphs).toEqual([
+      "Thereby, W (l)r are block-diagonal matrices: diag(Q(l)1r , . . . , Q(l)Br) with",
+    ]);
+  });
+
+  it("真实样本（R-GCN 第 9 页）：|N ri |（normalization constant）句与折行续文并成一段", () => {
+    // 修前这里断成三段："…ci,r = |N r" / "i | (normalization constant)…" / "of 10 hidden units…"。
+    const paragraphs = paragraphsOf([
+      real(54, 461.04, "(number of hidden units), and", { size: 9.96, endX: 172.2 }),
+      real(172.18, 461.04, " ", { size: 9.96, endX: 174.5 }),
+      real(174.53, 461.04, "c", { size: 9.96, endX: 178.8 }),
+      real(178.84, 459.54, "i,r", { size: 6.97, endX: 187.7 }),
+      real(187.73, 459.54, " ", { size: 6.97, endX: 191.2 }),
+      real(191.21, 461.04, "=", { size: 9.96, endX: 199 }),
+      real(198.95, 461.04, " ", { size: 9.96, endX: 201.7 }),
+      real(201.72, 461.04, "|N", { size: 9.96, endX: 212.7 }),
+      real(212.66, 461.04, " ", { size: 9.96, endX: 214.1 }),
+      real(214.13, 464.65, "r", { size: 6.97, endX: 217.8, eol: true }),
+      real(212.66, 458.45, "i", { size: 6.97, endX: 215.5 }),
+      real(215.48, 458.45, " ", { size: 6.97, endX: 218.5 }),
+      real(218.54, 461.04, "|", { size: 9.96, endX: 221.3 }),
+      real(221.31, 461.04, " ", { size: 9.96, endX: 223.7 }),
+      real(
+        223.67,
+        461.04,
+        "(normalization constant). We do not use dropout. For AM, we use a reduced number",
+        {
+          size: 9.96,
+          endX: 558,
+          eol: true,
+        },
+      ),
+      real(54, 450.08, "of", { size: 9.96, endX: 62.3 }),
+      real(62.3, 450.08, " ", { size: 9.96, endX: 64.8 }),
+      real(64.79, 450.08, "10", { size: 9.96, endX: 74.8 }),
+      real(74.75, 450.08, " ", { size: 9.96, endX: 77.2 }),
+      real(77.24, 450.08, "hidden units for R-GCN to reduce the memory footprint.", {
+        size: 9.96,
+        endX: 303.3,
+        eol: true,
+      }),
+    ]);
+    expect(paragraphs).toEqual([
+      "(number of hidden units), and ci,r = |N ri | (normalization constant). We do not use dropout. For AM, we use a reduced number of 10 hidden units for R-GCN to reduce the memory footprint.",
+    ]);
+  });
+
+  it("真正的下一行不并：基线差到行距（1.1 倍）时，行尾上标之后的小字号另起一行", () => {
+    const lines = pageLines([
+      {
+        items: [
+          item(54, 600, "full body line that runs to the right edge of the column", {
+            endX: 504,
+            eol: false,
+          }),
+          item(504, 603.6, "r", { size: 7, endX: 507.6, eol: true }),
+          // 基线差 11（1.1 倍字号）：这是下一行，不是叠排的另一半。
+          item(54, 589, "i", { size: 7, endX: 56.8, eol: false }),
+          item(56.8, 589, " is the next line of prose after the equation.", {
+            endX: 300,
+            eol: true,
+          }),
+        ],
+        bounds: LETTER,
+      },
+    ])[0]!;
+    expect(lines.map((line) => line.text)).toEqual([
+      "full body line that runs to the right edge of the columnr",
+      "i is the next line of prose after the equation.",
+    ]);
+  });
+
+  it("横向不叠的小字号不并：起点差超过半个字符，不算叠排的另一半", () => {
+    const paragraphs = paragraphsOf([
+      item(54, 600, "a line ending with a marker", { endX: 300, eol: false }),
+      item(300, 603.6, "r", { size: 7, endX: 303.6, eol: true }),
+      // 基线只差 2.6（0.26 倍），但起点比上标右移了一个字符：叠排记号不会这么排。
+      item(310, 602.6, "i", { size: 7, endX: 312.8 }),
+      item(312.8, 602.6, " and the line continues here", { endX: 500, eol: true }),
+    ]);
+    expect(paragraphs).toHaveLength(2);
+  });
+
   it("旋转过的文字（arXiv 侧边水印、竖排表头）不要", () => {
     const watermark: TextItem = {
       str: "arXiv:1706.03762v7 [cs.CL] 2 Aug 2023",

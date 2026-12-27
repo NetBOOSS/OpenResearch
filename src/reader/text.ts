@@ -127,6 +127,13 @@ function paragraphOffsets(paragraphs: PlacedParagraph[]): Array<{ offset: number
 // 阈值都是「字号的倍数」。版式五花八门，取的是常见论文排版的中间值。
 /** 基线偏移超过它算另一行：要容得下上下标（约 0.3 倍），又要小于行距（约 1.2 倍）。 */
 const LINE_TOLERANCE = 0.6;
+/**
+ * 叠排的上下标之间的基线起伏：上标上浮约 0.36 倍、下标下沉约 0.26 倍，加起来不到这个数。
+ * 下一行的上标离上一行的基线至少有半倍（行距最紧 0.85 倍减去上浮的 0.36 倍）。
+ */
+const STACKED_TOLERANCE = 0.45;
+/** 叠排的上下标横向占的是同一个位置：起点相差不超过这么多（半个字符以内）。 */
+const STACKED_OFFSET = 0.3;
 /** 片段之间空隙超过它补一个空格（词间距约 0.25 倍，字距调整在 0.1 倍以内）。 */
 const WORD_GAP = 0.14;
 /**
@@ -176,6 +183,8 @@ function buildLines(items: TextItem[]): Line[] {
   /** 每行里出现过的字体代号（与 lines 一一对应）。 */
   const lineFonts: Array<Set<string>> = [];
   let line: Line | null = null;
+  /** 当前这一行末尾那一串片段的起点，和它是不是上下标（用来看行尾标记是不是落在了上下标上）。 */
+  let trail: { start: number; script: boolean } = { start: 0, script: false };
   for (const item of items) {
     // 旋转过的文字（arXiv 侧边水印、竖排表头）不是正文。
     if (item.str === "" || isRotated(item.transform)) {
@@ -186,7 +195,20 @@ function buildLines(items: TextItem[]): Line[] {
     const size =
       Math.abs(item.transform[0] ?? 0) || Math.abs(item.transform[3] ?? 0) || item.height;
     // 容差按两者里较大的字号算：行首是上下标（小字号）时也能把正文接上。
-    if (line && line.open && Math.abs(f - line.y) <= Math.max(line.size, size) * LINE_TOLERANCE) {
+    const baselineGap = line === null ? Infinity : Math.abs(f - line.y);
+    const tolerance = line === null ? size : Math.max(line.size, size);
+    // 这一行已经收尾，行尾又是一串上下标，紧接着来的还是上下标（几乎同一条基线、横向叠在一起）：
+    // pdf.js 把叠排的记号（N_i^r）的行尾标记标在了上标上，这一行其实没排完，接着排。不接着排的话
+    // 下标和后面的正文会另起一行，一句话被切成三段。只认这一种：别的行尾之后照样另起一行。
+    const script = size < tolerance * 0.85;
+    const stacked =
+      line !== null &&
+      !line.open &&
+      trail.script &&
+      script &&
+      baselineGap <= tolerance * STACKED_TOLERANCE &&
+      Math.abs(e - trail.start) <= tolerance * STACKED_OFFSET;
+    if (line && (line.open || stacked) && baselineGap <= tolerance * LINE_TOLERANCE) {
       const labeled = /^\d{1,2}$/.test(line.text) && line.size < size;
       const gap = e - line.endX;
       line.text +=
@@ -197,6 +219,7 @@ function buildLines(items: TextItem[]): Line[] {
       line.left = Math.min(line.left!, e);
       line.right = Math.max(line.right!, e + item.width);
       minSizes[minSizes.length - 1] = Math.min(minSizes[minSizes.length - 1]!, size);
+      trail = trail.script && script ? trail : { start: e, script };
       if (item.fontName !== undefined) {
         lineFonts[lineFonts.length - 1]!.add(item.fontName);
       }
@@ -215,6 +238,7 @@ function buildLines(items: TextItem[]): Line[] {
     };
     lines.push(line);
     minSizes.push(size);
+    trail = { start: e, script };
     lineFonts.push(new Set(item.fontName === undefined ? [] : [item.fontName]));
   }
   lines.forEach((built, index) => {
