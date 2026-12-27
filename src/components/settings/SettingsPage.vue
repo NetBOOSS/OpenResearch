@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * 独立设置页（三期 R1/T4，owner 意见 10）：主区域整页切换，不再是弹窗。
- * 分区：模型服务（供应商列表，R2/T2 按 CC-switch 的路子重做：点预设、填 Key、「当前使用」单选）、
- * 更新（R2/T3：版本号与「检查更新」）、页面缓存。
+ * 独立设置页（三期 R1/T4；三期 R4/T8 按原型 06 页重排）：主区域整页视图，不再是弹窗。
+ * 三个分区：模型服务（供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新。
  * 二期 C5 的 Claude CLI 与 E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
  * 右栏工具箱的齿轮与左下角的设置按钮都打开这一页。
  *
@@ -12,53 +11,66 @@
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
+import AppIcon from "../common/AppIcon.vue";
+// 三个分区组件共用的一段样式（类名照原型 shared.css「设置页」一段）。
+import "./settings.css";
 
 const emit = defineEmits<{
   /** 配置增删改或切换了「当前使用」的配置（App 据此让工具箱的模型状态重读） */
   changed: [];
-  /** 返回文献库 */
+  /** 离开设置页 */
   close: [];
 }>();
 </script>
 
 <template>
   <div class="settings-page" data-testid="settings-page">
-    <header class="pane-header settings-header">
-      <h2>设置</h2>
-      <button
-        type="button"
-        class="pane-toggle"
-        data-testid="settings-page-close"
-        title="返回文献库"
-        aria-label="返回文献库"
-        @click="emit('close')"
-      >
-        ✕
-      </button>
-    </header>
+    <div class="set-scroll">
+      <header class="set-head">
+        <div class="set-head-text">
+          <p class="eyebrow">Settings</p>
+          <h2>设置</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="settings-page-close"
+          title="返回"
+          aria-label="返回"
+          @click="emit('close')"
+        >
+          <AppIcon name="x" />
+        </button>
+      </header>
 
-    <div class="settings-body">
-      <section class="settings-section" data-testid="settings-section-providers">
-        <h3 class="section-title">模型服务</h3>
-        <p class="section-hint">
-          可以添加多个供应商，各存一份 Key；科研助手、翻译和备用通道都用「当前使用」的那一份。Key
-          只保存在本机。
-        </p>
+      <section
+        class="set-section"
+        data-testid="settings-section-providers"
+        aria-labelledby="settings-sec-providers"
+      >
         <ProviderSettingsPanel @changed="emit('changed')" />
       </section>
 
-      <section class="settings-section" data-testid="settings-section-update">
-        <h3 class="section-title">更新</h3>
-        <p class="section-hint">
-          启动后在后台静默检查；发现新版本时右下角会提示，点了「下载并安装」才会下载。
-        </p>
-        <UpdateSettings />
+      <section
+        class="set-section"
+        data-testid="settings-section-cache"
+        aria-labelledby="settings-sec-cache"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-cache">页面缓存</h3>
+        </div>
+        <PageCacheSettings />
       </section>
 
-      <section class="settings-section" data-testid="settings-section-cache">
-        <h3 class="section-title">页面缓存</h3>
-        <p class="section-hint">检索要用页文本：闲时在后台把没打开过的文献补齐。</p>
-        <PageCacheSettings />
+      <section
+        class="set-section"
+        data-testid="settings-section-update"
+        aria-labelledby="settings-sec-update"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-update">软件更新</h3>
+        </div>
+        <UpdateSettings />
       </section>
     </div>
   </div>
@@ -74,43 +86,5 @@ const emit = defineEmits<{
   flex-direction: column;
   overflow: hidden;
   background-color: var(--bg);
-}
-
-.settings-header {
-  background-color: transparent;
-  border-bottom: 1px solid var(--border);
-}
-
-.settings-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 16px 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  max-width: 860px;
-}
-
-.settings-section {
-  background-color: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.section-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.section-hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--fg-2);
 }
 </style>

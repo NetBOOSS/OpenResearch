@@ -1,29 +1,31 @@
 <script setup lang="ts">
 /**
- * 模型服务设置面板（三期 R2/T2 重做，owner 意见 7：参考 CC-switch / magpie 的供应商配置）。
+ * 模型服务设置（三期 R4/T8 按原型 06 页重排；列表和表单的规则沿用 R2/T2）。
  *
- * - 左：供应商列表。每条前面一个「当前使用」单选——科研助手、翻译、备用通道都用选中的这一份；
- *   另有测试 / 编辑 / 删除（当前使用的那份不可删）。Key 只显示打码串。
- *   列表下面是预设：点一下就进入添加表单，名称、地址、默认模型都已按预设填好，通常只需要粘贴 API Key。
- * - 右：新建或编辑表单。API Key 单独一行在最上面；名称 / 地址 / 模型 / 限额收在「其他设置」里
- *   （云端预设默认收起，本地引擎、自定义、编辑时默认展开），任何字段都能手改。
- *   「获取」从服务的 /models 拉模型名，本地引擎（Splash）连得上时自动拉一次；
- *   「测试连接」发一个最小请求，成功显示模型与延迟，失败显示类别与原因。
- * - 安全：完整 Key 只在「提交」那一刻经过这里；关闭表单即清空输入框，
+ * - 页面：一行一家——名称加「当前使用」标签 / 地址与模型 / 打码的 Key / 「编辑」「测试连接」和结果。
+ *   分区标题右边是「添加供应商」。想换一份在用的，点那一行名称旁的「设为当前」。
+ * - 添加和编辑都走居中的模态弹窗：上半是内置预设（单选；点一下，名称、地址、默认模型跟着填好），
+ *   下半是表单（名称 / BaseURL / APIKEY / 默认模型名），上下文窗口和最大输出收在「其他设置」里。
+ *   「添加并测试」= 先保存、关窗，再用存好的配置测一次连接，结果落在它那一行上；测试失败配置也留着，
+ *   可以在行上重试，或点「编辑」改。删除在「编辑」里（当前使用的那份不可删）。
+ * - 安全：完整 Key 只在「提交」那一刻经过这里；关窗即清空输入框，
  *   编辑时输入框留空表示保持原 Key，前端从头到尾拿不到已保存的完整 Key。
  */
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import {
+  LLM_ERROR_LABELS,
   PROVIDER_PRESETS,
   type ConnectionTestResult,
   type ModelProvider,
   type ProviderInput,
+  type ProviderPreset,
   type ProviderPresetType,
   type ProviderType,
   connectionTestText,
   defaultProviderBaseUrl,
   deleteModelProvider,
   describeLlmError,
+  latencyText,
   listModelProviders,
   listRemoteModels,
   maskKeyForDisplay,
@@ -32,6 +34,7 @@ import {
   setActiveModelProvider,
   testProviderConnection,
 } from "../../api/providers";
+import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
 const emit = defineEmits<{
@@ -41,24 +44,27 @@ const emit = defineEmits<{
 
 onMounted(() => {
   void load();
+  void loadPresetUrls();
 });
 
 const providers = ref<ModelProvider[]>([]);
 const listError = ref("");
 
-/** idle = 表单空态；create = 新建；edit = 编辑某份配置 */
+/** idle = 没开弹窗；create = 添加；edit = 编辑某份配置 */
 type Mode = "idle" | "create" | "edit";
 const mode = ref<Mode>("idle");
+const modalOpen = computed(() => mode.value !== "idle");
 const editingId = ref<number | null>(null);
 /** 编辑对象已保存的打码 Key（输入框留空 = 保持不变） */
 const savedKeyMasked = ref("");
 /** 编辑时点了「清除已保存的 Key」 */
 const keyWillClear = ref(false);
-/** 「其他设置」（名称 / 地址 / 模型 / 限额）展不展开 */
+/** 「其他设置」（上下文窗口 / 最大输出）展不展开 */
 const showAdvanced = ref(false);
 /** 用户亲手改过模型名：之后换预设不再拿预设的默认值覆盖它 */
 const modelTouched = ref(false);
 const keyInput = ref<HTMLInputElement | null>(null);
+const nameInput = ref<HTMLInputElement | null>(null);
 
 const form = reactive({
   name: "",
@@ -73,24 +79,38 @@ const form = reactive({
 const formError = ref("");
 const saving = ref(false);
 
+/** 预设卡第二行的地址：各类型的默认 BaseURL（单一事实源在 Rust 端，挂载时一次问齐）。 */
+const presetUrls = reactive<Partial<Record<ProviderPresetType, string>>>({});
+
 /** 「获取」到的模型名（属于拉取那一刻的 BaseURL）；空数组 = 没有可选列表 */
 const modelOptions = ref<string[]>([]);
 const modelsLoading = ref(false);
 const modelsError = ref("");
 
-/** 表单里「测试连接」的结果 */
-const testing = ref(false);
-const testResult = ref<ConnectionTestResult | null>(null);
-
-/** 列表项「测试」的结果，按配置 id 存 */
-const itemTestingId = ref<number | null>(null);
+/** 行上「测试连接」的结果，按配置 id 存 */
 const itemTestResults = ref<Record<number, ConnectionTestResult>>({});
+/** 正在测试的那些行。各行各测各的：「添加并测试」跟着保存就发，不用等别的行测完。 */
+const testingIds = reactive(new Set<number>());
+const isTesting = (id: number): boolean => testingIds.has(id);
+
+/** 正在设为「当前使用」的那条 */
+const activatingId = ref<number | null>(null);
 
 /** 删除确认的目标 */
 const deleteTarget = ref<ModelProvider | null>(null);
 
+/** 打开弹窗时点的是哪个按钮（「添加供应商」或某一行的「编辑」）：关窗后把焦点还给它 */
+let opener: HTMLElement | null = null;
+
 const currentPreset = computed(() => presetOf(form.providerType));
 const isEdit = computed(() => mode.value === "edit");
+const editingProvider = computed(
+  () => providers.value.find((p) => p.id === editingId.value) ?? null,
+);
+
+const formTitle = computed(() => (isEdit.value ? "编辑供应商" : "添加供应商"));
+/** 标题右边的标签：添加时照原型写 MODEL；编辑时没有预设区，用这里说明它是哪一家。 */
+const headTag = computed(() => (isEdit.value ? currentPreset.value.label : "MODEL"));
 
 const nameError = computed(() => (form.name.trim() === "" ? "配置名称不能为空" : ""));
 const baseUrlError = computed(() => {
@@ -127,10 +147,7 @@ const maxOutputError = computed(() => {
 });
 /** 「其他设置」里出错的项数。 */
 const advancedErrorCount = computed(
-  () =>
-    [nameError.value, baseUrlError.value, contextWindowError.value, maxOutputError.value].filter(
-      (error) => error !== "",
-    ).length,
+  () => [contextWindowError.value, maxOutputError.value].filter((error) => error !== "").length,
 );
 /** 有错时不让收起：否则保存按钮点不动，原因却看不见。 */
 const advancedVisible = computed(() => showAdvanced.value || advancedErrorCount.value > 0);
@@ -147,16 +164,6 @@ const modelMissing = computed(() => form.model.trim() === "");
 const selectedModelOption = computed(() =>
   modelOptions.value.includes(form.model) ? form.model : "",
 );
-
-const formTitle = computed(() => (isEdit.value ? "编辑供应商" : "添加供应商"));
-/** 表单标题下的一句说明。 */
-const formHint = computed(() => {
-  const preset = currentPreset.value;
-  if (!isEdit.value && preset.keyRequired) {
-    return `${preset.hint}。名称、地址和默认模型已按预设填好，通常只差 API Key；要改就展开「其他设置」。`;
-  }
-  return preset.hint;
-});
 
 const keyPlaceholder = computed(() => {
   if (isEdit.value && savedKeyMasked.value !== "" && !keyWillClear.value) {
@@ -180,42 +187,30 @@ const keyStateText = computed(() => {
   return currentPreset.value.keyRequired ? "必填：从服务商控制台获取" : "可留空";
 });
 
-/** 单选框放不下的说明，挪到悬停提示里。 */
-function activeTitle(provider: ModelProvider): string {
-  if (provider.model === "") {
-    return "还没有模型名，请先编辑补上";
+/**
+ * Key 输入框前面的「sk-」前缀格（原型 key-prefix）。只是展示：输入框里始终是完整的 Key，
+ * 当前输入的（或已保存的）那把以 sk- 开头才出现；智谱这类不带 sk- 的 Key 没有这一格。
+ */
+const keyPrefix = computed(() => {
+  if (form.apiKey.startsWith("sk-")) {
+    return "sk-";
   }
-  return provider.isActive ? "当前使用：科研助手、翻译、备用通道都用这一份" : "设为当前使用";
-}
+  if (form.apiKey === "" && !keyWillClear.value && savedKeyMasked.value.startsWith("sk-")) {
+    return "sk-";
+  }
+  return "";
+});
 
 /** 预设切换的序号：连点两个预设时，只让最后一次点击的结果生效。 */
 // 必须声明在下面的 watch 之前：watch 是 immediate 的，首次回调会同步跑到 clearForm。
 let presetRequest = 0;
 
-/**
- * 程序自己回填字段时置真：这不是用户在改，不该把刚得到的结果清掉。
- */
-let autofilling = false;
-
-/** 表单值一变，上一次的测试结果就不再可信，清掉。 */
-watch(
-  () => [form.baseUrl, form.apiKey, form.model, keyWillClear.value],
-  () => {
-    if (!autofilling) {
-      testResult.value = null;
-    }
-  },
-  { flush: "sync" },
-);
-
 /** 地址一变，按旧地址拉到的模型列表和它的错误提示都不再成立。 */
 watch(
   () => form.baseUrl,
   () => {
-    if (!autofilling) {
-      modelOptions.value = [];
-      modelsError.value = "";
-    }
+    modelOptions.value = [];
+    modelsError.value = "";
   },
   { flush: "sync" },
 );
@@ -227,6 +222,26 @@ async function load() {
   } catch (e) {
     listError.value = `加载配置失败：${String(e)}`;
   }
+}
+
+async function loadPresetUrls() {
+  await Promise.all(
+    PROVIDER_PRESETS.map(async (preset) => {
+      try {
+        presetUrls[preset.type] = await defaultProviderBaseUrl(preset.type);
+      } catch {
+        // 问不到默认地址（不在应用里跑）：预设卡只显示名称。
+      }
+    }),
+  );
+}
+
+/** 预设卡第二行：默认地址去掉协议头；自定义还没有地址，照原型写「填入 BaseURL」。 */
+function presetLine(preset: ProviderPreset<ProviderPresetType>): string {
+  if (preset.type === "custom") {
+    return "填入 BaseURL";
+  }
+  return (presetUrls[preset.type] ?? "").replace(/^https?:\/\//u, "").replace(/\/+$/u, "");
 }
 
 /** 表单此刻对应的保存/测试输入。 */
@@ -248,7 +263,7 @@ function currentApiKey(): string | null {
   return keyWillClear.value ? "" : typed === "" && isEdit.value ? null : typed;
 }
 
-/** 正在测试/编辑的那份配置 id（新建时为 null）：用来沿用已保存的 Key。 */
+/** 正在测试 / 编辑的那份配置 id（新建时为 null）：用来沿用已保存的 Key。 */
 function currentProviderId(): number | null {
   return isEdit.value ? editingId.value : null;
 }
@@ -256,23 +271,32 @@ function currentProviderId(): number | null {
 function resetTransientState() {
   modelOptions.value = [];
   modelsError.value = "";
-  testResult.value = null;
 }
 
-/** 点预设。添加表单里点 = 换一家（用户改过的字段保留）；其它时候点 = 新添一份。 */
+function rememberOpener(event: Event) {
+  opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+}
+
+/** 添加时默认选中的是第一张预设卡：云端预设只差 Key，光标直接落在 Key 输入框上，粘贴即可；其余落在名称上。 */
+function focusFirstField() {
+  void nextTick(() => {
+    (currentPreset.value.keyRequired ? keyInput.value : nameInput.value)?.focus();
+  });
+}
+
+/** 分区标题右边的「添加供应商」：打开弹窗，默认选中第一个预设，表单已经按它填好（照原型）。 */
+async function openAdd(event: Event) {
+  rememberOpener(event);
+  await startCreate(PROVIDER_PRESETS[0]!.type);
+  focusFirstField();
+}
+
+/** 弹窗里点预设卡：换一家（用户改过的字段保留）。 */
 async function onPresetClick(type: ProviderPresetType) {
   if (saving.value) {
     return;
   }
-  if (mode.value === "create") {
-    await applyPreset(type);
-    return;
-  }
-  await startCreate(type);
-  // 云端预设只差 Key：光标直接落在 Key 输入框上，粘贴即可。
-  if (currentPreset.value.keyRequired) {
-    void nextTick(() => keyInput.value?.focus());
-  }
+  await applyPreset(type);
 }
 
 /** 新添一份指定预设的配置：表单清空后按预设预填。 */
@@ -289,8 +313,7 @@ async function startCreate(type: ProviderPresetType) {
   form.model = "";
   form.contextWindow = "";
   form.maxOutputTokens = "";
-  // 云端预设要填的只有 Key，其他收起；本地引擎与自定义要填的都在「其他设置」里，摊开。
-  showAdvanced.value = !presetOf(type).keyRequired;
+  showAdvanced.value = false;
   await applyPreset(type);
 }
 
@@ -300,13 +323,11 @@ async function applyPreset(type: ProviderPresetType) {
   const preset = presetOf(type);
   const previous = currentPreset.value;
   form.providerType = type;
-  if (mode.value === "create") {
-    if (form.name.trim() === "" || form.name.trim() === previous.label) {
-      form.name = preset.label;
-    }
-    if (!modelTouched.value) {
-      form.model = preset.defaultModel;
-    }
+  if (form.name.trim() === "" || form.name.trim() === previous.label) {
+    form.name = preset.label;
+  }
+  if (!modelTouched.value) {
+    form.model = preset.defaultModel;
   }
   try {
     const url = await defaultProviderBaseUrl(type);
@@ -325,7 +346,8 @@ async function applyPreset(type: ProviderPresetType) {
   }
 }
 
-function startEdit(provider: ModelProvider, expandAdvanced = true) {
+function startEdit(provider: ModelProvider, event: Event) {
+  rememberOpener(event);
   presetRequest++;
   mode.value = "edit";
   editingId.value = provider.id;
@@ -341,9 +363,12 @@ function startEdit(provider: ModelProvider, expandAdvanced = true) {
   form.model = provider.model;
   form.contextWindow = provider.contextWindow === null ? "" : String(provider.contextWindow);
   form.maxOutputTokens = provider.maxOutputTokens === null ? "" : String(provider.maxOutputTokens);
-  showAdvanced.value = expandAdvanced;
+  showAdvanced.value = false;
+  // 编辑没有「只差 Key」这一说：光标落在名称上。
+  void nextTick(() => nameInput.value?.focus());
 }
 
+/** 关窗：没保存的输入（尤其是 Key）全部清掉。 */
 function clearForm() {
   presetRequest++;
   mode.value = "idle";
@@ -360,6 +385,27 @@ function clearForm() {
   form.maxOutputTokens = "";
 }
 
+function closeModal() {
+  clearForm();
+  // 焦点还给打开弹窗的按钮（列表重排后它可能已经没了）。
+  if (opener?.isConnected) {
+    opener.focus();
+  }
+  opener = null;
+}
+
+/** Esc 先关删除确认（它压在弹窗上面）；保存进行中不让 Esc 把窗口关掉——关了以后保存失败的原因就没地方显示了。 */
+function onEscape() {
+  if (deleteTarget.value !== null) {
+    deleteTarget.value = null;
+    return;
+  }
+  if (!saving.value) {
+    closeModal();
+  }
+}
+
+/** 「添加并测试」/「保存并测试」的前半段：保存。后半段见 testItem。 */
 async function submit() {
   if (!canSave.value) {
     return;
@@ -376,8 +422,9 @@ async function submit() {
       await load();
     }
     emit("changed");
-    // 回到该配置的编辑态：输入框清空，Key 显示为后端返回的打码串。
-    startEdit(saved, false);
+    closeModal();
+    // 后半段：弹窗关了，用刚存好的配置测一次连接，结果落在它那一行上。
+    void testItem(saved);
   } catch (e) {
     formError.value = `保存失败：${String(e)}`;
   } finally {
@@ -409,9 +456,7 @@ async function loadModels(silent: boolean) {
     }
     // 模型名还空着就直接用第一个（本地引擎通常只加载一个模型）。
     if (form.model.trim() === "") {
-      autofill(() => {
-        form.model = models[0] ?? "";
-      });
+      form.model = models[0] ?? "";
     }
   } catch (e) {
     modelOptions.value = [];
@@ -428,95 +473,108 @@ function pickModel(event: Event) {
   form.model = (event.target as HTMLSelectElement).value;
 }
 
-/** 测试连接用的是表单此刻的值，不会保存任何东西。 */
-async function runTest() {
-  if (testing.value || baseUrlError.value !== "") {
-    return;
+/** 行上的结果格里写什么：成功是延迟，失败是类别（完整原因在行下的 pv-detail 和悬停提示里）。 */
+function resultText(result: ConnectionTestResult): string {
+  if (result.ok) {
+    return `✓ ${latencyText(result.latencyMs)}`;
   }
-  testing.value = true;
-  testResult.value = null;
-  const input = formInput();
-  const providerId = currentProviderId();
-  try {
-    testResult.value = await testProviderConnection(input, providerId);
-  } catch (e) {
-    // 命令本身约定不失败；万一失败了也照常展示原因，不吞掉。
-    testResult.value = {
-      ok: false,
-      model: null,
-      latencyMs: 0,
-      error: { kind: "api", message: describeLlmError(e), status: null },
-    };
-  } finally {
-    testing.value = false;
-  }
-  // 模型名留空时服务端替我们选了一个：填回表单，保存后即可直接设为「当前使用」。
-  const result = testResult.value;
-  if (result?.ok && input.model === "" && result.model !== null) {
-    autofill(() => {
-      form.model = result.model ?? "";
-    });
-  }
+  const kind = result.error?.kind;
+  return `✗ ${kind ? LLM_ERROR_LABELS[kind] : "连接失败"}`;
 }
 
-/** 程序回填表单字段（不算用户修改）。 */
-function autofill(assign: () => void) {
-  autofilling = true;
-  try {
-    assign();
-  } finally {
-    autofilling = false;
+/** 这一行的 Key 打码串；没设 Key 时说明是「没填」还是「本来就可以不填」。 */
+function keyText(provider: ModelProvider): string {
+  if (provider.apiKeyMasked !== "") {
+    return provider.apiKeyMasked;
   }
+  return presetOf(provider.providerType).keyRequired ? "未设置" : "未设置（可选）";
 }
 
-/** 用已保存的配置测试连接（结果只显示，不改配置）。 */
+/**
+ * 用已保存的配置测连接（结果只显示，不改 Key）。
+ * 「添加并测试」和行上的「测试连接」都走这里：已保存的 Key 由后端自己取。
+ */
 async function testItem(provider: ModelProvider) {
-  if (itemTestingId.value !== null) {
-    return;
-  }
-  itemTestingId.value = provider.id;
+  testingIds.add(provider.id);
   try {
-    const result = await testProviderConnection(
-      {
-        name: provider.name,
-        providerType: provider.providerType,
-        baseUrl: provider.baseUrl,
-        // 已保存的 Key 由后端自己取，前端只说「保持原样」。
-        apiKey: null,
-        model: provider.model,
-        contextWindow: provider.contextWindow,
-        maxOutputTokens: provider.maxOutputTokens,
-      },
-      provider.id,
-    );
-    itemTestResults.value = { ...itemTestResults.value, [provider.id]: result };
-  } catch (e) {
-    itemTestResults.value = {
-      ...itemTestResults.value,
-      [provider.id]: {
+    let result: ConnectionTestResult;
+    try {
+      result = await testProviderConnection(
+        {
+          name: provider.name,
+          providerType: provider.providerType,
+          baseUrl: provider.baseUrl,
+          apiKey: null,
+          model: provider.model,
+          contextWindow: provider.contextWindow,
+          maxOutputTokens: provider.maxOutputTokens,
+        },
+        provider.id,
+      );
+    } catch (e) {
+      // 命令本身约定不失败；万一失败了也照常展示原因，不吞掉。
+      result = {
         ok: false,
         model: null,
         latencyMs: 0,
         error: { kind: "api", message: describeLlmError(e), status: null },
-      },
-    };
+      };
+    }
+    itemTestResults.value = { ...itemTestResults.value, [provider.id]: result };
+    // 模型名留空时服务端替我们选了一个：记到这份配置上，它才能被设为「当前使用」。
+    if (result.ok && result.model !== null && provider.model === "") {
+      await adoptTestedModel(provider, result.model);
+    }
   } finally {
-    itemTestingId.value = null;
+    // 记模型名的那一步也做完，这一行的「编辑」才重新可点（免得两边同时改同一份配置）。
+    testingIds.delete(provider.id);
+  }
+}
+
+/** 把测试时服务端选用的模型名记进配置；还没有在用的配置时顺手设为「当前使用」。 */
+async function adoptTestedModel(provider: ModelProvider, model: string) {
+  try {
+    const updated = await saveModelProvider(provider.id, {
+      name: provider.name,
+      providerType: provider.providerType,
+      baseUrl: provider.baseUrl,
+      // 只改模型名：Key 保持原样。
+      apiKey: null,
+      model,
+      contextWindow: provider.contextWindow,
+      maxOutputTokens: provider.maxOutputTokens,
+    });
+    await load();
+    if (!providers.value.some((p) => p.isActive)) {
+      await setActiveModelProvider(updated.id);
+      await load();
+    }
+    emit("changed");
+  } catch (e) {
+    listError.value = `连接成功，但模型名没能记进配置：${String(e)}`;
+  }
+}
+
+/** 操作失败的原因：弹窗开着就写在弹窗里（列表被遮罩盖着，写在那儿看不见）。 */
+function reportFailure(text: string) {
+  if (modalOpen.value) {
+    formError.value = text;
+  } else {
+    listError.value = text;
   }
 }
 
 /** 设为「当前使用」（同一时间仅一份）。 */
 async function activate(provider: ModelProvider) {
-  if (provider.isActive || provider.model === "") {
-    return;
-  }
-  listError.value = "";
+  activatingId.value = provider.id;
   try {
     await setActiveModelProvider(provider.id);
     await load();
     emit("changed");
   } catch (e) {
-    listError.value = `切换失败：${String(e)}`;
+    reportFailure(`切换失败：${String(e)}`);
+  } finally {
+    activatingId.value = null;
   }
 }
 
@@ -529,746 +587,423 @@ async function confirmDelete() {
   try {
     await deleteModelProvider(target.id);
     if (editingId.value === target.id) {
-      clearForm();
+      closeModal();
     }
     await load();
     emit("changed");
   } catch (e) {
-    listError.value = `删除失败：${String(e)}`;
+    reportFailure(`删除失败：${String(e)}`);
   }
 }
 </script>
 
 <template>
   <section class="provider-settings" data-testid="provider-settings-section">
-    <p v-if="listError !== ''" class="error-text" data-testid="provider-list-error">
+    <div class="set-sec-head">
+      <h3 id="settings-sec-providers">模型服务</h3>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        data-testid="provider-add"
+        @click="openAdd"
+      >
+        <AppIcon name="plus" />添加供应商
+      </button>
+    </div>
+
+    <p v-if="!modalOpen && listError !== ''" class="error-text" data-testid="provider-list-error">
       {{ listError }}
     </p>
 
-    <div class="content">
-      <section class="list-pane">
-        <div class="list-header">供应商</div>
-        <ul
-          v-if="providers.length > 0"
-          class="provider-list"
-          role="radiogroup"
-          aria-label="当前使用"
-        >
-          <li
-            v-for="p in providers"
-            :key="p.id"
-            class="provider-item"
-            :class="{ selected: p.id === editingId }"
-            :data-testid="`provider-item-${p.id}`"
+    <div v-if="providers.length > 0" class="provider-list" data-testid="provider-list">
+      <div
+        v-for="p in providers"
+        :key="p.id"
+        class="provider-row"
+        :data-testid="`provider-item-${p.id}`"
+      >
+        <div class="pv-name">
+          <span class="pv-title" :title="p.name">{{ p.name }}</span>
+          <span v-if="p.isActive" class="tag tag-current" data-testid="active-badge">
+            当前使用
+          </span>
+          <!-- 没在用的那几行：标签位置是一个「设为当前」按钮。 -->
+          <button
+            v-else-if="p.model !== ''"
+            type="button"
+            class="tag tag-button"
+            :data-testid="`provider-active-${p.id}`"
+            :disabled="activatingId !== null"
+            title="设为当前使用：科研助手、翻译、备用通道都用这一份"
+            @click="activate(p)"
           >
-            <div class="provider-row">
-              <!-- 单选框只反映后端的状态：拦掉浏览器自己的切换，免得切换失败时界面骗人。 -->
-              <input
-                type="radio"
-                class="active-radio"
-                name="provider-active"
-                :checked="p.isActive"
-                :disabled="p.model === ''"
-                :title="activeTitle(p)"
-                :aria-label="`当前使用：${p.name}`"
-                :data-testid="`provider-active-${p.id}`"
-                @click.prevent="activate(p)"
-              />
-              <div class="provider-main">
-                <div class="provider-title">
-                  <span class="provider-name">{{ p.name }}</span>
-                  <span class="type-tag">{{ presetOf(p.providerType).label }}</span>
-                  <span v-if="p.isActive" class="badge" data-testid="active-badge">当前使用</span>
+            设为当前
+          </button>
+          <span
+            v-else
+            class="tag tag-muted"
+            :data-testid="`provider-active-${p.id}`"
+            title="还没有模型名，请先点「编辑」补上"
+          >
+            未设模型
+          </span>
+        </div>
+        <div class="pv-url">
+          <div class="pv-line mono" :title="p.baseUrl" :data-testid="`provider-url-${p.id}`">
+            {{ p.baseUrl }}
+          </div>
+          <div class="pv-line mono" :title="p.model" :data-testid="`provider-model-${p.id}`">
+            {{ p.model === "" ? "未设置模型" : p.model }}
+          </div>
+        </div>
+        <div class="pv-key mono" :title="keyText(p)" :data-testid="`provider-key-${p.id}`">
+          {{ keyText(p) }}
+        </div>
+        <div class="pv-test">
+          <div class="pv-buttons">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              :data-testid="`provider-edit-${p.id}`"
+              :disabled="isTesting(p.id)"
+              @click="startEdit(p, $event)"
+            >
+              编辑
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              :data-testid="`provider-test-${p.id}`"
+              :disabled="isTesting(p.id)"
+              @click="testItem(p)"
+            >
+              {{ isTesting(p.id) ? "测试中…" : "测试连接" }}
+            </button>
+          </div>
+          <span
+            v-if="itemTestResults[p.id]"
+            class="pv-result mono"
+            :class="itemTestResults[p.id]?.ok ? 'is-ok' : 'is-failed'"
+            :data-kind="itemTestResults[p.id]?.ok ? undefined : itemTestResults[p.id]?.error?.kind"
+            :title="connectionTestText(itemTestResults[p.id]!)"
+            :data-testid="`provider-test-result-${p.id}`"
+          >
+            {{ resultText(itemTestResults[p.id]!) }}
+          </span>
+          <!-- 还没测过的行留一个空的结果格：各行的按钮才排得齐。 -->
+          <span v-else class="pv-result" aria-hidden="true"></span>
+        </div>
+        <p
+          v-if="itemTestResults[p.id] && !itemTestResults[p.id]?.ok"
+          class="pv-detail"
+          :data-testid="`provider-test-detail-${p.id}`"
+        >
+          {{ connectionTestText(itemTestResults[p.id]!) }}
+        </p>
+      </div>
+    </div>
+    <p v-else class="meta-note provider-empty">还没有供应商，点右上角的「添加供应商」添加。</p>
+
+    <p class="meta-note">
+      供应商密钥仅存储在本机，请求时直连所选服务，不经过任何中转服务器。「添加供应商」会弹窗选择预设或自定义填入；科研助手、翻译和备用通道都用「当前使用」的那一份。
+    </p>
+
+    <!-- 弹窗挂到 body 上：盖住整个窗口（含左栏和工具箱），删除确认（z-index 60）压在它上面。 -->
+    <Teleport to="body">
+      <!-- Esc 先关最上面那层（删除确认），没有确认框时才关弹窗；焦点在两层里都接得到。 -->
+      <div class="provider-overlays" @keydown.esc.prevent.stop="onEscape">
+        <div v-if="modalOpen" class="modal-backdrop" data-testid="provider-modal">
+          <form
+            class="modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="formTitle"
+            data-testid="provider-form"
+            @submit.prevent="submit"
+          >
+            <div class="modal-head" data-testid="provider-form-title">
+              <span class="modal-title">{{ formTitle }}</span>
+              <span class="tag" data-testid="provider-form-tag">{{ headTag }}</span>
+            </div>
+
+            <!-- 编辑没有「换一家」这回事：预设区只在添加时出现。 -->
+            <template v-if="!isEdit">
+              <p class="modal-sec">内置预设 · 单选</p>
+              <div class="preset-scroll">
+                <div class="preset-grid2" role="radiogroup" aria-label="内置预设">
+                  <button
+                    v-for="preset in PROVIDER_PRESETS"
+                    :key="preset.type"
+                    type="button"
+                    class="preset2"
+                    role="radio"
+                    :class="{ 'is-current': form.providerType === preset.type }"
+                    :aria-checked="form.providerType === preset.type"
+                    :title="preset.hint"
+                    :data-testid="`preset-${preset.type}`"
+                    @click="onPresetClick(preset.type)"
+                  >
+                    <span class="pv-name">{{ preset.label }}</span>
+                    <span class="pv-url">{{ presetLine(preset) }}</span>
+                  </button>
                 </div>
-                <div class="provider-meta" data-testid="provider-model-text">
-                  {{ p.model === "" ? "未设置模型" : p.model }}
+              </div>
+            </template>
+
+            <p class="modal-sec">供应商信息</p>
+            <div class="modal-form">
+              <div class="mfield">
+                <label for="provider-name-input">名称</label>
+                <div class="mfield-body">
+                  <input
+                    id="provider-name-input"
+                    ref="nameInput"
+                    v-model="form.name"
+                    type="text"
+                    autocomplete="off"
+                    data-testid="provider-name"
+                  />
+                  <span
+                    v-if="nameError !== ''"
+                    class="field-error"
+                    data-testid="provider-name-error"
+                  >
+                    {{ nameError }}
+                  </span>
                 </div>
-                <div class="provider-meta" data-testid="provider-key-text">
-                  Key：{{ p.apiKeyMasked === "" ? "未设置" : p.apiKeyMasked }}
+              </div>
+
+              <div class="mfield">
+                <label for="provider-base-url-input">BaseURL</label>
+                <div class="mfield-body">
+                  <input
+                    id="provider-base-url-input"
+                    v-model="form.baseUrl"
+                    type="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    data-testid="provider-base-url"
+                  />
+                  <span
+                    v-if="baseUrlError !== ''"
+                    class="field-error"
+                    data-testid="provider-base-url-error"
+                  >
+                    {{ baseUrlError }}
+                  </span>
                 </div>
-                <p
-                  v-if="itemTestResults[p.id]"
-                  class="test-result"
-                  :class="itemTestResults[p.id]?.ok ? 'ok' : 'failed'"
-                  :data-testid="`provider-test-result-${p.id}`"
-                >
-                  {{ connectionTestText(itemTestResults[p.id]!) }}
-                </p>
+              </div>
+
+              <div class="mfield">
+                <label for="provider-api-key-input">
+                  APIKEY{{ currentPreset.keyRequired && !isEdit ? " *" : "" }}
+                </label>
+                <div class="mfield-body">
+                  <div class="key-wrap">
+                    <span
+                      v-if="keyPrefix !== ''"
+                      class="key-prefix"
+                      data-testid="provider-key-prefix"
+                    >
+                      {{ keyPrefix }}
+                    </span>
+                    <input
+                      id="provider-api-key-input"
+                      ref="keyInput"
+                      v-model="form.apiKey"
+                      type="password"
+                      autocomplete="off"
+                      spellcheck="false"
+                      :placeholder="keyPlaceholder"
+                      data-testid="provider-api-key"
+                    />
+                  </div>
+                  <div class="key-row">
+                    <span class="field-hint" data-testid="provider-key-state">
+                      {{ keyStateText }}
+                    </span>
+                    <button
+                      v-if="isEdit && savedKeyMasked !== ''"
+                      type="button"
+                      class="link-button"
+                      data-testid="provider-key-clear"
+                      @click="keyWillClear = !keyWillClear"
+                    >
+                      {{ keyWillClear ? "取消清除" : "清除已保存的 Key" }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mfield">
+                <label for="provider-model-input">
+                  默认模型名<span class="nowrap">（可留空）</span>
+                </label>
+                <div class="mfield-body">
+                  <div class="inline-row">
+                    <input
+                      id="provider-model-input"
+                      v-model="form.model"
+                      type="text"
+                      spellcheck="false"
+                      autocomplete="off"
+                      :placeholder="currentPreset.modelPlaceholder"
+                      data-testid="provider-model"
+                      @input="modelTouched = true"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      data-testid="provider-models-fetch"
+                      title="从服务的 /models 接口获取模型名列表"
+                      :disabled="modelsLoading || baseUrlError !== ''"
+                      @click="loadModels(false)"
+                    >
+                      {{ modelsLoading ? "获取中…" : "获取" }}
+                    </button>
+                  </div>
+                  <select
+                    v-if="modelOptions.length > 0"
+                    class="model-select"
+                    data-testid="provider-model-select"
+                    aria-label="已获取的模型"
+                    :value="selectedModelOption"
+                    @change="pickModel"
+                  >
+                    <option value="" disabled>
+                      {{ selectedModelOption === "" ? "从已获取的模型中选择…" : "切换模型…" }}
+                    </option>
+                    <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
+                  </select>
+                  <span
+                    v-if="modelsError !== ''"
+                    class="field-error"
+                    data-testid="provider-models-error"
+                  >
+                    {{ modelsError }}
+                  </span>
+                  <span v-if="modelMissing" class="field-hint" data-testid="provider-model-hint">
+                    可先留空；设为「当前使用」前需要填写模型名
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="link-button advanced-toggle"
+                data-testid="provider-advanced-toggle"
+                :aria-expanded="advancedVisible"
+                @click="showAdvanced = !showAdvanced"
+              >
+                {{ advancedVisible ? "▾ 收起其他设置" : "▸ 其他设置"
+                }}<span v-if="advancedErrorCount > 0">（{{ advancedErrorCount }} 项要改）</span>
+              </button>
+
+              <div v-show="advancedVisible" class="advanced" data-testid="provider-advanced">
+                <div class="limits-row">
+                  <label class="field">
+                    <span class="field-label" for="provider-context-window-input">
+                      上下文窗口（token）
+                    </span>
+                    <input
+                      id="provider-context-window-input"
+                      v-model="form.contextWindow"
+                      type="text"
+                      inputmode="numeric"
+                      spellcheck="false"
+                      placeholder="留空 131072"
+                      data-testid="provider-context-window"
+                    />
+                    <span
+                      v-if="contextWindowError !== ''"
+                      class="field-error"
+                      data-testid="provider-context-window-error"
+                    >
+                      {{ contextWindowError }}
+                    </span>
+                    <span v-else class="field-hint" data-testid="provider-context-window-hint">
+                      模型能装下的 token 数。填准了，科研助手压缩对话的时机才对
+                    </span>
+                  </label>
+                  <label class="field">
+                    <span class="field-label" for="provider-max-output-input"
+                      >最大输出（token）</span
+                    >
+                    <input
+                      id="provider-max-output-input"
+                      v-model="form.maxOutputTokens"
+                      type="text"
+                      inputmode="numeric"
+                      spellcheck="false"
+                      placeholder="留空按默认"
+                      data-testid="provider-max-output"
+                    />
+                    <span
+                      v-if="maxOutputError !== ''"
+                      class="field-error"
+                      data-testid="provider-max-output-error"
+                    >
+                      {{ maxOutputError }}
+                    </span>
+                    <span v-else class="field-hint" data-testid="provider-max-output-hint">
+                      一次回答最多生成多少 token。留空时直连请求不带这个上限，科研助手按 8192
+                    </span>
+                  </label>
+                </div>
               </div>
             </div>
-            <div class="provider-actions">
+
+            <p v-if="formError !== ''" class="error-text" data-testid="provider-form-error">
+              {{ formError }}
+            </p>
+
+            <div class="modal-actions">
               <button
+                v-if="editingProvider"
                 type="button"
-                class="small-button"
-                :data-testid="`provider-test-${p.id}`"
-                :disabled="itemTestingId !== null"
-                @click="testItem(p)"
-              >
-                {{ itemTestingId === p.id ? "测试中…" : "测试" }}
-              </button>
-              <button
-                type="button"
-                class="small-button"
-                :data-testid="`provider-edit-${p.id}`"
-                @click="startEdit(p)"
-              >
-                编辑
-              </button>
-              <button
-                type="button"
-                class="small-button"
-                :data-testid="`provider-delete-${p.id}`"
-                :disabled="p.isActive"
+                class="btn btn-ghost modal-delete"
+                data-testid="provider-delete"
+                :disabled="editingProvider.isActive || saving"
                 :title="
-                  p.isActive ? '当前使用的配置不可删除，请先把「当前使用」切到别的配置' : '删除'
+                  editingProvider.isActive
+                    ? '当前使用的配置不可删除，请先把「当前使用」切到别的配置'
+                    : '删除这份配置'
                 "
-                @click="deleteTarget = p"
+                @click="deleteTarget = editingProvider"
               >
                 删除
               </button>
-            </div>
-          </li>
-        </ul>
-        <p v-else class="placeholder-hint">还没有供应商，点下面的预设添加。</p>
-        <p v-if="providers.length > 0" class="field-hint current-hint">
-          单选框选中的那份就是「当前使用」：科研助手、翻译、备用通道都用它。
-        </p>
-
-        <div class="add-section">
-          <div class="list-header">添加供应商</div>
-          <div class="preset-grid">
-            <button
-              v-for="preset in PROVIDER_PRESETS"
-              :key="preset.type"
-              type="button"
-              class="preset-option"
-              :class="{ selected: mode === 'create' && form.providerType === preset.type }"
-              :title="preset.hint"
-              :data-testid="`preset-${preset.type}`"
-              @click="onPresetClick(preset.type)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="form-pane">
-        <div v-if="mode === 'idle'" class="form-empty">
-          <p class="placeholder-hint">点左侧的预设添加供应商；点列表里的「编辑」可以修改。</p>
-        </div>
-
-        <form v-else class="provider-form" data-testid="provider-form" @submit.prevent="submit">
-          <div class="form-head" data-testid="provider-form-title">
-            <span class="form-title">{{ formTitle }}</span>
-            <span class="type-tag">{{ currentPreset.label }}</span>
-          </div>
-          <p class="field-hint form-hint" data-testid="preset-hint">{{ formHint }}</p>
-
-          <div class="field">
-            <label class="field-label" for="provider-api-key-input">
-              API Key{{ currentPreset.keyRequired ? " *" : "" }}
-            </label>
-            <input
-              id="provider-api-key-input"
-              ref="keyInput"
-              v-model="form.apiKey"
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
-              :placeholder="keyPlaceholder"
-              data-testid="provider-api-key"
-            />
-            <div class="key-row">
-              <span class="field-hint" data-testid="provider-key-state">
-                {{ keyStateText }}
-              </span>
               <button
-                v-if="isEdit && savedKeyMasked !== ''"
                 type="button"
-                class="link-button"
-                data-testid="provider-key-clear"
-                @click="keyWillClear = !keyWillClear"
+                class="btn btn-ghost"
+                data-testid="provider-cancel"
+                :disabled="saving"
+                @click="closeModal"
               >
-                {{ keyWillClear ? "取消清除" : "清除已保存的 Key" }}
+                取消
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                data-testid="provider-save"
+                :disabled="!canSave"
+              >
+                {{ saving ? "保存中…" : isEdit ? "保存并测试" : "添加并测试" }}
               </button>
             </div>
-          </div>
+          </form>
+        </div>
 
-          <button
-            type="button"
-            class="link-button advanced-toggle"
-            data-testid="provider-advanced-toggle"
-            :aria-expanded="advancedVisible"
-            @click="showAdvanced = !showAdvanced"
-          >
-            {{ advancedVisible ? "▾ 收起其他设置" : "▸ 其他设置"
-            }}<span v-if="advancedErrorCount > 0">（{{ advancedErrorCount }} 项要改）</span>
-          </button>
-
-          <div v-show="advancedVisible" class="advanced" data-testid="provider-advanced">
-            <label class="field">
-              <span class="field-label">名称 *</span>
-              <input v-model="form.name" type="text" data-testid="provider-name" />
-              <span v-if="nameError !== ''" class="field-error" data-testid="provider-name-error">
-                {{ nameError }}
-              </span>
-            </label>
-
-            <label class="field">
-              <span class="field-label">BaseURL *</span>
-              <input
-                v-model="form.baseUrl"
-                type="text"
-                spellcheck="false"
-                data-testid="provider-base-url"
-              />
-              <span
-                v-if="baseUrlError !== ''"
-                class="field-error"
-                data-testid="provider-base-url-error"
-              >
-                {{ baseUrlError }}
-              </span>
-            </label>
-
-            <div class="field">
-              <label class="field-label" for="provider-model-input">默认模型</label>
-              <div class="inline-row">
-                <input
-                  id="provider-model-input"
-                  v-model="form.model"
-                  type="text"
-                  spellcheck="false"
-                  :placeholder="currentPreset.modelPlaceholder"
-                  data-testid="provider-model"
-                  @input="modelTouched = true"
-                />
-                <button
-                  type="button"
-                  class="small-button"
-                  data-testid="provider-models-fetch"
-                  title="从服务的 /models 接口获取模型名列表"
-                  :disabled="modelsLoading || baseUrlError !== ''"
-                  @click="loadModels(false)"
-                >
-                  {{ modelsLoading ? "获取中…" : "获取" }}
-                </button>
-              </div>
-              <select
-                v-if="modelOptions.length > 0"
-                class="model-select"
-                data-testid="provider-model-select"
-                aria-label="已获取的模型"
-                :value="selectedModelOption"
-                @change="pickModel"
-              >
-                <option value="" disabled>
-                  {{ selectedModelOption === "" ? "从已获取的模型中选择…" : "切换模型…" }}
-                </option>
-                <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
-              </select>
-              <span
-                v-if="modelsError !== ''"
-                class="field-error"
-                data-testid="provider-models-error"
-              >
-                {{ modelsError }}
-              </span>
-              <span v-if="modelMissing" class="field-hint" data-testid="provider-model-hint">
-                可先留空；设为「当前使用」前需要填写模型名
-              </span>
-            </div>
-
-            <div class="limits-row">
-              <label class="field">
-                <span class="field-label" for="provider-context-window-input">
-                  上下文窗口（token）
-                </span>
-                <input
-                  id="provider-context-window-input"
-                  v-model="form.contextWindow"
-                  type="text"
-                  inputmode="numeric"
-                  spellcheck="false"
-                  placeholder="留空 131072"
-                  data-testid="provider-context-window"
-                />
-                <span
-                  v-if="contextWindowError !== ''"
-                  class="field-error"
-                  data-testid="provider-context-window-error"
-                >
-                  {{ contextWindowError }}
-                </span>
-                <span v-else class="field-hint" data-testid="provider-context-window-hint">
-                  模型能装下的 token 数。填准了，科研助手压缩对话的时机才对
-                </span>
-              </label>
-              <label class="field">
-                <span class="field-label" for="provider-max-output-input">最大输出（token）</span>
-                <input
-                  id="provider-max-output-input"
-                  v-model="form.maxOutputTokens"
-                  type="text"
-                  inputmode="numeric"
-                  spellcheck="false"
-                  placeholder="留空按默认"
-                  data-testid="provider-max-output"
-                />
-                <span
-                  v-if="maxOutputError !== ''"
-                  class="field-error"
-                  data-testid="provider-max-output-error"
-                >
-                  {{ maxOutputError }}
-                </span>
-                <span v-else class="field-hint" data-testid="provider-max-output-hint">
-                  一次回答最多生成多少 token。留空时直连请求不带这个上限，科研助手按 8192
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <p v-if="formError !== ''" class="error-text" data-testid="provider-form-error">
-            {{ formError }}
-          </p>
-
-          <div class="actions">
-            <button
-              type="button"
-              data-testid="provider-test"
-              title="用上面填写的值发一个最小请求，不会保存"
-              :disabled="testing || baseUrlError !== ''"
-              @click="runTest"
-            >
-              {{ testing ? "测试中…" : "测试连接" }}
-            </button>
-            <span class="spacer"></span>
-            <button type="button" data-testid="provider-cancel" @click="clearForm">取消</button>
-            <button type="submit" class="primary" data-testid="provider-save" :disabled="!canSave">
-              {{ saving ? "保存中…" : "保存" }}
-            </button>
-          </div>
-
-          <p
-            v-if="testResult !== null"
-            class="test-result"
-            :class="testResult.ok ? 'ok' : 'failed'"
-            :data-kind="testResult.ok ? undefined : testResult.error?.kind"
-            data-testid="provider-test-result"
-          >
-            {{ connectionTestText(testResult) }}
-          </p>
-
-          <p class="privacy-note">
-            Key 只保存在本机数据库，界面仅显示头尾各 4
-            位；除调用你所选服务商的接口外，不会发送到任何地方。
-          </p>
-        </form>
-      </section>
-    </div>
+        <ConfirmDialog
+          :open="deleteTarget !== null"
+          title="删除配置"
+          :message="`确定删除配置「${deleteTarget?.name ?? ''}」吗？保存在其中的 Key 会一并删除。`"
+          confirm-text="删除"
+          danger
+          @confirm="confirmDelete"
+          @cancel="deleteTarget = null"
+        />
+      </div>
+    </Teleport>
   </section>
-
-  <ConfirmDialog
-    :open="deleteTarget !== null"
-    title="删除配置"
-    :message="`确定删除配置「${deleteTarget?.name ?? ''}」吗？保存在其中的 Key 会一并删除。`"
-    confirm-text="删除"
-    danger
-    @confirm="confirmDelete"
-    @cancel="deleteTarget = null"
-  />
 </template>
-
-<style scoped>
-.provider-settings {
-  min-width: 0;
-}
-
-.content {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  min-height: 0;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-@media (max-width: 640px) {
-  .content {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .list-pane {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-.list-pane {
-  border-right: 1px solid var(--border);
-  padding: 12px;
-  min-width: 0;
-  overflow: auto;
-}
-
-.list-header {
-  display: flex;
-  align-items: center;
-  font-size: 12px;
-  color: var(--fg-2);
-  margin-bottom: 8px;
-}
-
-.provider-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.provider-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-}
-
-.provider-item:hover {
-  background-color: var(--surface-hover);
-}
-
-.provider-item.selected {
-  border-color: var(--fg);
-}
-
-.provider-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.active-radio {
-  flex: 0 0 auto;
-  margin: 2px 0 0;
-  accent-color: var(--fg);
-  cursor: pointer;
-}
-
-.active-radio:disabled {
-  cursor: not-allowed;
-}
-
-.provider-main {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.provider-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.provider-name {
-  font-size: 13px;
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.type-tag,
-.badge {
-  font-size: 11px;
-  line-height: 1.5;
-  padding: 0 6px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.type-tag {
-  color: var(--fg-2);
-  border: 1px solid var(--border);
-}
-
-.badge {
-  color: #fff;
-  background-color: var(--fg);
-}
-
-.provider-meta {
-  font-size: 12px;
-  color: var(--fg-2);
-  word-break: break-all;
-}
-
-.provider-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.current-hint {
-  margin: 8px 0 0;
-}
-
-.add-section {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
-}
-
-.form-pane {
-  padding: 12px 16px;
-  min-width: 0;
-}
-
-.form-empty {
-  padding: 24px 8px;
-}
-
-.provider-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.form-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.form-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.form-hint {
-  margin: -6px 0 0;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.field-label {
-  font-size: 12px;
-  color: var(--fg-2);
-}
-
-.field input {
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 8px;
-  font-size: 13px;
-  font-family: inherit;
-  color: var(--fg);
-  background-color: var(--bg);
-}
-
-.field input:focus {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.preset-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.preset-option {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--fg);
-  background-color: transparent;
-  cursor: pointer;
-}
-
-.preset-option:hover {
-  background-color: var(--surface-hover);
-}
-
-.preset-option.selected {
-  border-color: var(--fg);
-  color: var(--fg);
-  background-color: var(--surface-warm);
-}
-
-.advanced-toggle {
-  align-self: flex-start;
-  font-size: 12px;
-}
-
-.advanced {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 2px 0 4px 10px;
-  border-left: 2px solid var(--border);
-}
-
-.limits-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@media (max-width: 520px) {
-  .limits-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.field-hint {
-  font-size: 12px;
-  color: var(--fg-2);
-  word-break: break-all;
-}
-
-.field-error,
-.error-text {
-  font-size: 12px;
-  color: var(--danger);
-  /* 错误原因里常带很长的 URL：优先在词边界断行，实在放不下才从中间断开。 */
-  overflow-wrap: anywhere;
-}
-
-.error-text {
-  margin: 0 0 8px;
-  padding: 6px 10px;
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
-  border-radius: var(--radius-sm);
-  word-break: break-all;
-}
-
-.key-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.link-button {
-  border: none;
-  background: transparent;
-  padding: 0;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--fg);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.small-button {
-  border: 1px solid var(--border);
-  background-color: transparent;
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-  padding: 3px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.small-button:hover:not(:disabled) {
-  background-color: var(--surface-hover);
-}
-
-.small-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.actions button {
-  border: 1px solid var(--border);
-  background-color: transparent;
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-  padding: 6px 14px;
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.actions button.primary {
-  background-color: var(--fg);
-  border-color: var(--fg);
-  color: #fff;
-}
-
-.actions button.primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.privacy-note {
-  margin: 0;
-  font-size: 12px;
-  color: var(--fg-2);
-}
-
-.inline-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.inline-row input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.inline-row .small-button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.model-select {
-  width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 5px 8px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--fg);
-  background-color: var(--bg);
-}
-
-.spacer {
-  flex: 1 1 auto;
-}
-
-.test-result {
-  margin: 0;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.test-result.ok {
-  color: #2f9e5f;
-}
-
-.test-result.failed {
-  color: var(--danger);
-}
-</style>

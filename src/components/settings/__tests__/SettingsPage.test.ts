@@ -20,22 +20,32 @@ vi.mock("../../../api/providers", async (importOriginal) => {
   };
 });
 
+async function open() {
+  const wrapper = mount(SettingsPage, { attachTo: document.body });
+  await flushPromises();
+  return wrapper;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listModelProviders.mockResolvedValue([]);
 });
 
-describe("SettingsPage：独立设置页（R1/T4）", () => {
-  it("分区：模型服务、更新（R2/T3）、页面缓存（Claude CLI 与外部 Agent 已退役）", async () => {
-    const wrapper = mount(SettingsPage);
-    await flushPromises();
+describe("SettingsPage：独立设置页（R1/T4；R4/T8 按原型 06 页重排）", () => {
+  it("页头是「Settings / 设置」，三个分区照原型的顺序：模型服务、页面缓存、软件更新", async () => {
+    const wrapper = await open();
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
+    expect(wrapper.find(".set-head .eyebrow").text()).toBe("Settings");
+    expect(wrapper.find(".set-head h2").text()).toBe("设置");
+
+    const titles = wrapper.findAll(".set-section h3").map((heading) => heading.text());
+    expect(titles).toEqual(["模型服务", "页面缓存", "软件更新"]);
     for (const id of [
       "settings-section-providers",
-      "settings-section-update",
       "settings-section-cache",
+      "settings-section-update",
     ]) {
-      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(true);
+      expect(wrapper.find(`[data-testid="${id}"]`).exists(), id).toBe(true);
     }
     // 退役的两块不再出现。
     expect(wrapper.find('[data-testid="settings-section-claude"]').exists()).toBe(false);
@@ -44,16 +54,21 @@ describe("SettingsPage：独立设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="provider-settings-section"]').exists()).toBe(true);
   });
 
-  it("页面顶部 ✕ 发出 close（回到文献库由 App 处理）", async () => {
-    const wrapper = mount(SettingsPage);
-    await flushPromises();
+  it("分区不再是一张张卡片：整页滚动，样式类照原型（set-scroll / set-section）", async () => {
+    const wrapper = await open();
+    expect(wrapper.find(".settings-page > .set-scroll > .set-head").exists()).toBe(true);
+    expect(wrapper.findAll(".set-scroll > .set-section")).toHaveLength(3);
+    expect(wrapper.find(".settings-section").exists()).toBe(false);
+  });
+
+  it("页面顶部 ✕ 发出 close（回到哪里由 App 处理）", async () => {
+    const wrapper = await open();
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
   it("模型服务配置变化向上发 changed（App 据此让工具箱的模型状态重读）", async () => {
-    const wrapper = mount(SettingsPage);
-    await flushPromises();
+    const wrapper = await open();
     wrapper.findComponent(ProviderSettingsPanel).vm.$emit("changed");
     await flushPromises();
     expect(wrapper.emitted("changed")).toHaveLength(1);

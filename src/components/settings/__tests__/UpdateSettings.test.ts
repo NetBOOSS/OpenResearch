@@ -33,29 +33,33 @@ function fakeUpdate(version = "0.2.0", script?: (report: Report) => void | Promi
   };
 }
 
-async function open() {
+type Wrapper = ReturnType<typeof mount>;
+
+async function open(): Promise<Wrapper> {
   const wrapper = mount(UpdateSettings);
   await flushPromises();
   return wrapper;
 }
 
-const statusText = (wrapper: Awaited<ReturnType<typeof open>>) =>
-  wrapper.find('[data-testid="update-status"]').text();
+/** 版本行下面的说明（详细情形）。 */
+const statusText = (wrapper: Wrapper) => wrapper.find('[data-testid="update-status"]').text();
+
+/** 按钮右边的读数（一句话的结论）。 */
+const resultText = (wrapper: Wrapper) => wrapper.find('[data-testid="update-result"]').text();
 
 beforeEach(() => {
   vi.clearAllMocks();
   resetUpdater();
 });
 
-describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
-  it("显示当前版本号和「检查更新」；还没检查时说明启动后会自动检查", async () => {
+describe("UpdateSettings：设置页的「软件更新」分区（R2/T3；R4/T8 排成当前版本 + 说明 + 检查更新 + 读数）", () => {
+  it("显示当前版本号（带 v）和「检查更新」；还没检查时说明启动后会自动检查", async () => {
     const wrapper = await open();
-    expect(wrapper.find('[data-testid="update-current-version"]').text()).toBe(
-      `当前版本 ${BUILD_VERSION}`,
-    );
-    expect(wrapper.find('[data-testid="update-check"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="update-current-version"]').text()).toBe(`v${BUILD_VERSION}`);
+    expect(wrapper.find('[data-testid="update-check"]').text()).toBe("检查更新");
     expect(statusText(wrapper)).toContain("自动检查");
-    // 没有新版本时没有安装按钮，也不显示版本号之外的东西。
+    // 还没有结论；没有新版本时没有安装按钮，也不报错。
+    expect(resultText(wrapper)).toBe("");
     expect(wrapper.find('[data-testid="update-install"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="update-error"]').exists()).toBe(false);
   });
@@ -66,16 +70,40 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
     await wrapper.find('[data-testid="update-check"]').trigger("click");
     await flushPromises();
     expect(mocks.checkForUpdate).toHaveBeenCalledTimes(1);
-    expect(statusText(wrapper)).toBe(`已是最新版本（${BUILD_VERSION}）`);
+    expect(resultText(wrapper)).toBe("✓ 已是最新版本");
+    expect(wrapper.find('[data-testid="update-result"]').classes()).toContain("is-ok");
+    expect(statusText(wrapper)).toBe(`没有比 v${BUILD_VERSION} 更新的版本`);
   });
 
-  it("点「检查更新」：有新版本 → 显示新旧版本号、更新说明和「下载并安装」；点了才开始下载", async () => {
+  it("检查进行中：按钮字样不变、暂时点不动，读数写「检查中…」", async () => {
+    let release: (value: null) => void = () => {};
+    mocks.checkForUpdate.mockImplementationOnce(
+      () => new Promise<null>((resolve) => (release = resolve)),
+    );
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="update-check"]').text()).toBe("检查更新");
+    expect(
+      (wrapper.find('[data-testid="update-check"]').element as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(resultText(wrapper)).toBe("检查中…");
+    expect(statusText(wrapper)).toBe("正在检查…");
+
+    release(null);
+    await flushPromises();
+    expect(resultText(wrapper)).toBe("✓ 已是最新版本");
+  });
+
+  it("点「检查更新」：有新版本 → 读数提示、说明里写新旧版本号和更新说明，出「下载并安装」；点了才开始下载", async () => {
     const update = fakeUpdate("0.2.0");
     mocks.checkForUpdate.mockResolvedValue(update);
     const wrapper = await open();
     await wrapper.find('[data-testid="update-check"]').trigger("click");
     await flushPromises();
 
+    expect(resultText(wrapper)).toBe("✓ 有新版本");
     expect(statusText(wrapper)).toBe(`发现新版本 0.2.0（当前 ${BUILD_VERSION}）`);
     expect(wrapper.find('[data-testid="update-notes"]').text()).toContain("新增供应商预设");
     expect(update.install).not.toHaveBeenCalled();
@@ -84,6 +112,7 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
     await flushPromises();
     expect(update.install).toHaveBeenCalledTimes(1);
     expect(statusText(wrapper)).toBe("已安装 0.2.0，重启应用后生效");
+    expect(resultText(wrapper)).toBe("✓ 已安装");
   });
 
   it("下载与安装过程中显示进度，按钮暂时点不动", async () => {
@@ -106,6 +135,7 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
 
     expect(statusText(wrapper)).toContain("正在下载 0.2.0");
     expect(statusText(wrapper)).toContain("977 KB / 3.8 MB（25%）");
+    expect(resultText(wrapper)).toBe("下载中…");
     expect(
       (wrapper.find('[data-testid="update-check"]').element as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -125,15 +155,20 @@ describe("UpdateSettings：设置页的「更新」分区（R2/T3）", () => {
 
     expect(wrapper.find('[data-testid="update-error"]').exists()).toBe(false);
     expect(statusText(wrapper)).toContain("更新通道未启用（首次发布后自动开启）");
+    // 不算失败：读数里没有红叉。
+    expect(resultText(wrapper)).toBe("");
   });
 
-  it("检查失败（与通道启用无关的真故障）：只显示原因", async () => {
+  it("检查失败（与通道启用无关的真故障）：读数报红，说明里只写原因", async () => {
     mocks.checkForUpdate.mockRejectedValue("网络不可达");
     const wrapper = await open();
     await wrapper.find('[data-testid="update-check"]').trigger("click");
     await flushPromises();
     const error = wrapper.find('[data-testid="update-error"]').text();
     expect(error).toBe("检查更新失败：网络不可达");
+    expect(statusText(wrapper)).toBe("没能完成检查。");
+    expect(resultText(wrapper)).toBe("✗ 检查失败");
+    expect(wrapper.find('[data-testid="update-result"]').classes()).toContain("is-failed");
   });
 
   it("启动时的静默检查失败过（真故障）：还没手动检查时也把原因摆出来", async () => {
