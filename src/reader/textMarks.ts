@@ -197,8 +197,9 @@ export function clearMarks(root: ParentNode): void {
 export type MarkData = Record<string, string>;
 
 /**
- * 给 [start, end) 的文字包上 span。跨几个文字节点就各包一段（返回值按文档顺序）。
- * 范围是空的、或落到文本层外面时返回空数组。
+ * 给 [start, end) 的文字包上一层。跨几个文字节点就各包一段（返回值按文档顺序）。
+ * 范围是空的、或落到文本层外面时返回空数组。`tag` 默认是 span（底色 / 备注）；
+ * 文档内搜索的命中用 mark。
  */
 export function wrapRange(
   root: Node,
@@ -206,6 +207,7 @@ export function wrapRange(
   end: number,
   className: string,
   data: MarkData = {},
+  tag: string = "span",
 ): HTMLElement[] {
   const wraps: HTMLElement[] = [];
   if (!(end > start)) {
@@ -228,7 +230,7 @@ export function wrapRange(
     if (to < nodeEnd) {
       middle.splitText(to - from);
     }
-    const wrap = document.createElement("span");
+    const wrap = document.createElement(tag);
     wrap.className = className;
     wrap.setAttribute(MARK_ATTR, "wrap");
     for (const [key, value] of Object.entries(data)) {

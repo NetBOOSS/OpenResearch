@@ -241,4 +241,27 @@ describe("textMarks：文本层里包裹元素的样式护栏", () => {
       `我们的 (${oursClasses},${oursTypes}) 要压过官方的 (${officialClasses},${officialTypes})`,
     ).toBe(true);
   });
+
+  it("搜索命中画在白纸上：固定用浅色主题的那一对颜色，不跟深色主题走", () => {
+    // 纸面（PDF 页）在两套主题里都是白的；深色主题的 mark-bg / accent 是白色系，在白纸上看不见
+    // （真 pdf.js 文本层上实测过）。所以文本层里的命中固定用浅色主题的值，要和 style.css 保持一致。
+    const annotationsCss = readFileSync(resolve(process.cwd(), "src/annotations.css"), "utf8");
+    const styleCss = readFileSync(resolve(process.cwd(), "src/style.css"), "utf8");
+    const tokenIn = (css: string, name: string) => {
+      const match = new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(css);
+      return match?.[1]?.trim();
+    };
+    const lightBlock = /\[data-theme="light"\]\s*\{([^}]*)\}/.exec(styleCss)?.[1] ?? "";
+    const paperBlock = /\.textLayer\s*\{([^}]*)\}/.exec(annotationsCss)?.[1] ?? "";
+    expect(tokenIn(paperBlock, "--paper-mark")).toBe(tokenIn(lightBlock, "--mark-bg"));
+    expect(tokenIn(paperBlock, "--paper-accent")).toBe(tokenIn(lightBlock, "--accent"));
+    expect(tokenIn(paperBlock, "--paper-accent-on")).toBe(tokenIn(lightBlock, "--accent-on"));
+    // 命中规则引用的是纸面变量，不是跟着主题走的 mark-bg / accent
+    expect(annotationsCss).toMatch(
+      /\.textLayer mark\.search-hit\s*\{[^}]*background:\s*var\(--paper-mark\);/,
+    );
+    expect(annotationsCss).toMatch(
+      /\.textLayer mark\.search-hit\.is-current\s*\{[^}]*background:\s*var\(--paper-accent\);[^}]*color:\s*var\(--paper-accent-on\);/,
+    );
+  });
 });

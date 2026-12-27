@@ -14,6 +14,8 @@ import SelectionToolbar, {
   type SelectionAnchor,
 } from "./SelectionToolbar.vue";
 import SelectionContextMenu from "./SelectionContextMenu.vue";
+import SearchBar from "./SearchBar.vue";
+import AppIcon from "../common/AppIcon.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslateView from "./TranslateView.vue";
 import TranslatedPageLayer from "./TranslatedPageLayer.vue";
@@ -34,6 +36,8 @@ import {
   type TextItem,
 } from "../../reader/text";
 import { createLocator, type Locator, type PagePosition } from "../../reader/locate";
+import type { SearchItem } from "../../reader/textSearch";
+import { createTextSearch } from "../../reader/useTextSearch";
 import { buildPageLayouts, type PageLayout } from "../../reader/translateLayout";
 import {
   anchorRect,
@@ -180,6 +184,29 @@ const basePageWidth = ref<number | null>(null);
 const currentPageNumber = ref(1);
 /** 页码跳转输入框。 */
 const pageNumberInput = ref("");
+/** 页码指示器被点了一下：换成输入框（原型工具条上只有 mono 的「3 / 9」，输入是点出来的）。 */
+const editingPage = ref(false);
+const pageInputEl = ref<HTMLInputElement | null>(null);
+
+function startPageEdit() {
+  editingPage.value = true;
+  pageNumberInput.value = String(currentPageNumber.value);
+  void nextTick(() => {
+    pageInputEl.value?.focus({ preventScroll: true });
+    pageInputEl.value?.select();
+  });
+}
+
+function endPageEdit() {
+  editingPage.value = false;
+  pageNumberInput.value = "";
+}
+
+/** 输入框里按 Esc：不动页码，回到指示器（不让它冒到阅读器的快捷键上去）。 */
+function cancelPageEdit(event: Event) {
+  event.stopPropagation();
+  endPageEdit();
+}
 
 const scrollEl = ref<HTMLElement | null>(null);
 
@@ -1123,6 +1150,86 @@ function editorOnPage(pageNumber: number): boolean {
   );
 }
 
+// ---------- 文档内搜索（三期 R4/T6）----------
+/**
+ * 检索与翻命中在 useTextSearch 里；这里给它四样东西：页数、每页的文字片段、
+ * 「命中变了重画这些页」、把某一条命中滚到视口中间。
+ */
+const search = createTextSearch({
+  pageCount: () => pageCount.value,
+  getPageItems: async (pageNumber) => {
+    const page = await getPage(pageNumber);
+    return ((await page.getTextContent?.())?.items ?? []) as SearchItem[];
+  },
+  onHitsChange: (pages) => rebuildMarks(pages),
+  revealHit: (index) => revealSearchHit(index),
+});
+
+let searchRevealTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * 把第 index 条命中滚到视口中间。它那一页还没出文本层（按需渲染）时：先把那一页滚进来，
+ * 等命中标记画出来再对准——和从备注面板跳过去是同一套做法。
+ */
+function revealSearchHit(index: number) {
+  const hit = search.state.hits[index];
+  if (!hit) {
+    return;
+  }
+  if (searchRevealTimer !== null) {
+    clearTimeout(searchRevealTimer);
+    searchRevealTimer = null;
+  }
+  if (mode.value === "single") {
+    currentPageNumber.value = clampPage(hit.page);
+  }
+  const markerOf = () =>
+    (scrollEl.value?.querySelector(".search-hit.is-current") as HTMLElement | null) ?? null;
+  const scroll = (el: HTMLElement) => el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  const found = markerOf();
+  if (found) {
+    landOn(hit.page);
+    scroll(found);
+    return;
+  }
+  pageElementOf(hit.page)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  landOn(hit.page);
+  const reveal = (triesLeft: number) => {
+    const el = markerOf();
+    if (!el) {
+      if (triesLeft > 0) {
+        searchRevealTimer = setTimeout(() => reveal(triesLeft - 1), 100);
+      }
+      return;
+    }
+    scroll(el);
+  };
+  searchRevealTimer = setTimeout(() => reveal(25), 150);
+}
+
+/** 窗口标题跟着文献走（原型的标题栏写着文件名）；浏览器 / 测试里没有 Tauri，跳过。 */
+async function syncWindowTitle(title: string | null) {
+  if (!("__TAURI_INTERNALS__" in window)) {
+    return;
+  }
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().setTitle(title === null ? "文献阅读器" : `文献阅读器 — ${title}`);
+  } catch {
+    // 改不了标题不影响阅读。
+  }
+}
+
+onMounted(() => {
+  void syncWindowTitle(props.paper.title.trim() !== "" ? props.paper.title : null);
+});
+onBeforeUnmount(() => {
+  if (searchRevealTimer !== null) {
+    clearTimeout(searchRevealTimer);
+  }
+  void syncWindowTitle(null);
+});
+
 // ---------- 正文上的标记（三期 R4/T5）：底色 + 文字备注的行尾角标 ----------
 /**
  * 各页的文本层：PdfPage 画好时报上来（缩放后是新的一层，会再报），标记打在它里面。
@@ -1149,7 +1256,8 @@ const flagPositions = ref<Map<number, FlagPosition>>(new Map());
 
 function onTextLayer(pageNumber: number, layer: HTMLElement) {
   textLayers.set(pageNumber, layer);
-  if (markedPages.value.has(pageNumber)) {
+  // 这一页有底色 / 文字备注，或者有搜索命中（文档内搜索，三期 R4/T6），才要重画。
+  if (markedPages.value.has(pageNumber) || search.hitsOn(pageNumber).length > 0) {
     rebuildMarks([pageNumber]);
   }
 }
@@ -1214,6 +1322,17 @@ function rebuildMarks(pages: Iterable<number>) {
       if (wraps.length > 0) {
         placeAnchor(wraps[wraps.length - 1], { noteId: String(note.id) });
       }
+    }
+    // 文档内搜索的命中（三期 R4/T6）画在最里层（底色与备注的外面套着它）。
+    for (const hit of search.hitsOn(page)) {
+      wrapRange(
+        layer,
+        hit.start,
+        hit.end,
+        hit.current ? "search-hit is-current" : "search-hit",
+        {},
+        "mark",
+      );
     }
   }
   void nextTick(measureFlags);
@@ -1704,6 +1823,7 @@ function submitPageNumber() {
   if (raw !== "" && Number.isInteger(n) && n >= 1) {
     goToPage(n);
   }
+  editingPage.value = false;
   pageNumberInput.value = "";
 }
 
@@ -1772,6 +1892,17 @@ function onKeydown(event: KeyboardEvent) {
   if (props.covered) {
     return;
   }
+  // ⌘F / Ctrl+F：打开文档内搜索（焦点在别的输入框里也照开，开了就把焦点交给搜索框）。
+  if (
+    !event.shiftKey &&
+    !event.altKey &&
+    (event.metaKey || event.ctrlKey) &&
+    event.key.toLowerCase() === "f"
+  ) {
+    event.preventDefault();
+    search.open();
+    return;
+  }
   const target = event.target as HTMLElement | null;
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
     return;
@@ -1791,7 +1922,10 @@ function onKeydown(event: KeyboardEvent) {
       zoomOut();
       break;
     case "Escape":
-      if (annotateMode.value) {
+      // 查找栏开着（焦点不在它的输入框里）：先关查找栏。
+      if (search.state.open) {
+        search.close();
+      } else if (annotateMode.value) {
         annotateMode.value = false;
       }
       break;
@@ -1868,18 +2002,127 @@ async function flushProgress() {
 
 <template>
   <section class="pdf-reader" :class="{ covered: props.covered }">
+    <!-- 工具条（三期 R4/T6 照原型 page-1 的 .toolbar 重排）：
+         返回 ‖ ‹ 页码 › ‖ 搜索 ‖ − 缩放 ＋ 适宽 ……  全文翻译 / 备注 / 书签 / 阅读模式 -->
     <header class="reader-toolbar">
-      <button type="button" class="back-btn" data-testid="reader-close" @click="emit('close')">
-        ← 返回列表
+      <button
+        type="button"
+        class="icon-btn back-btn"
+        data-testid="reader-close"
+        aria-label="返回首页"
+        title="返回首页"
+        @click="emit('close')"
+      >
+        <AppIcon name="chevrons-left" :size="14" />
       </button>
-      <span class="reader-title">
-        {{ paper.title.trim() !== "" ? paper.title : "（未命名）" }}
-      </span>
+      <span class="tb-divider"></span>
+
+      <div class="page-group">
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="prev-page"
+          aria-label="上一页"
+          title="上一页（←）"
+          @click="prevPage"
+        >
+          <AppIcon name="chevron-left" :size="14" />
+        </button>
+        <!-- 页码：mono 的「3 / 9」，点一下换成输入框 -->
+        <form class="page-jump" @submit.prevent="submitPageNumber">
+          <input
+            v-show="editingPage"
+            ref="pageInputEl"
+            v-model="pageNumberInput"
+            type="number"
+            min="1"
+            :max="pageCount"
+            class="page-input mono"
+            data-testid="page-input"
+            aria-label="跳到第几页"
+            @blur="endPageEdit"
+            @keydown.esc.stop="cancelPageEdit"
+          />
+          <button
+            v-show="!editingPage"
+            type="button"
+            class="page-ind mono"
+            data-testid="page-indicator"
+            title="点一下输入页码"
+            @click="startPageEdit"
+          >
+            {{ currentPageNumber }} / {{ pageCount || "…" }}
+          </button>
+        </form>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="next-page"
+          aria-label="下一页"
+          title="下一页（→）"
+          @click="nextPage"
+        >
+          <AppIcon name="chevron-right" :size="14" />
+        </button>
+      </div>
+      <span class="tb-divider"></span>
 
       <button
         type="button"
-        class="tool-btn"
-        :class="{ active: translateOpen }"
+        class="icon-btn"
+        :class="{ 'is-on': search.state.open }"
+        data-testid="search-toggle"
+        aria-label="文档内搜索"
+        title="文档内搜索（⌘F / Ctrl+F）"
+        :aria-pressed="search.state.open"
+        @click="search.toggle()"
+      >
+        <AppIcon name="search" :size="14" />
+      </button>
+      <span class="tb-divider"></span>
+
+      <div class="zoom-group">
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="zoom-out"
+          aria-label="缩小"
+          title="缩小（−）"
+          @click="zoomOut"
+        >
+          <AppIcon name="minus" :size="14" />
+        </button>
+        <span class="mono zoom-level zoom-indicator" data-testid="zoom-indicator">{{
+          zoomPercent
+        }}</span>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="zoom-in"
+          aria-label="放大"
+          title="放大（+）"
+          @click="zoomIn"
+        >
+          <AppIcon name="plus" :size="14" />
+        </button>
+        <button
+          type="button"
+          class="seg-btn"
+          :class="{ 'is-active': fitWidth }"
+          data-testid="fit-width"
+          :aria-pressed="fitWidth"
+          title="页面宽度铺满阅读区"
+          @click="toggleFitWidth"
+        >
+          适宽
+        </button>
+      </div>
+      <div class="tb-spacer"></div>
+
+      <button
+        type="button"
+        class="seg-btn"
+        :class="{ 'is-active': translateOpen }"
         data-testid="translate-toggle"
         :title="
           translateOpen
@@ -1888,13 +2131,13 @@ async function flushProgress() {
         "
         @click="toggleTranslateView"
       >
-        {{ translateOpen ? "收起译文" : "全文翻译" }}
+        <AppIcon name="globe" :size="13" />
+        <span class="tb-optional">{{ translateOpen ? "收起译文" : "全文翻译" }}</span>
       </button>
-
       <button
         type="button"
-        class="tool-btn"
-        :class="{ active: annotateMode }"
+        class="seg-btn"
+        :class="{ 'is-active': annotateMode }"
         data-testid="annotations-toggle"
         :title="
           annotateMode
@@ -1903,98 +2146,48 @@ async function flushProgress() {
         "
         @click="toggleAnnotateMode"
       >
-        {{ annotateMode ? "点页面放备注…" : notes.length > 0 ? `备注 ${notes.length}` : "备注" }}
+        <AppIcon name="note" :size="13" />
+        <span class="tb-optional">{{
+          annotateMode ? "点页面放备注…" : notes.length > 0 ? `备注 ${notes.length}` : "备注"
+        }}</span>
       </button>
-
       <button
         v-if="outlineItems.length > 0"
         type="button"
-        class="tool-btn"
-        :class="{ active: outlineOpen }"
+        class="seg-btn"
+        :class="{ 'is-active': outlineOpen }"
         data-testid="outline-toggle"
         title="书签导航"
         @click="toggleOutline"
       >
         书签
       </button>
-
+      <!-- 阅读模式：按钮上写的是当前模式（二期 M7 F7 拍板的直白说法），点一下换 -->
       <button
         type="button"
-        class="tool-btn"
+        class="seg-btn is-active"
         data-testid="mode-toggle"
         :title="modeHint"
         @click="switchMode"
       >
         {{ mode === "continuous" ? "上下滚动" : "一次一页" }}
       </button>
-
-      <div class="zoom-group">
-        <button
-          type="button"
-          class="tool-btn"
-          data-testid="zoom-out"
-          title="缩小（−）"
-          @click="zoomOut"
-        >
-          −
-        </button>
-        <span class="zoom-indicator" data-testid="zoom-indicator">{{ zoomPercent }}</span>
-        <button
-          type="button"
-          class="tool-btn"
-          data-testid="zoom-in"
-          title="放大（+）"
-          @click="zoomIn"
-        >
-          ＋
-        </button>
-        <button
-          type="button"
-          class="tool-btn"
-          :class="{ active: fitWidth }"
-          data-testid="fit-width"
-          title="适宽"
-          @click="toggleFitWidth"
-        >
-          适宽
-        </button>
-      </div>
-
-      <div class="page-group">
-        <button
-          type="button"
-          class="tool-btn"
-          data-testid="prev-page"
-          title="上一页（←）"
-          @click="prevPage"
-        >
-          ‹
-        </button>
-        <form class="page-jump" @submit.prevent="submitPageNumber">
-          <input
-            v-model="pageNumberInput"
-            type="number"
-            min="1"
-            :max="pageCount"
-            class="page-input"
-            data-testid="page-input"
-            :placeholder="String(currentPageNumber)"
-          />
-          <span class="page-indicator" data-testid="page-indicator">
-            {{ currentPageNumber }} / {{ pageCount || "…" }}
-          </span>
-        </form>
-        <button
-          type="button"
-          class="tool-btn"
-          data-testid="next-page"
-          title="下一页（→）"
-          @click="nextPage"
-        >
-          ›
-        </button>
-      </div>
     </header>
+
+    <!-- 文档内搜索的查找栏（三期 R4/T6）：浮在工具条下面居中 -->
+    <SearchBar
+      v-if="search.state.open"
+      :query="search.state.query"
+      :count-text="search.countText.value"
+      :indexing="search.state.indexing"
+      :highlight-all="search.state.highlightAll"
+      :focus-nonce="search.state.focusNonce"
+      @update:query="search.setQuery"
+      @next="search.step(1)"
+      @prev="search.step(-1)"
+      @toggle-all="search.setHighlightAll(!search.state.highlightAll)"
+      @close="search.close"
+    />
 
     <div v-if="loading" class="reader-state" data-testid="reader-loading">加载中…</div>
     <div v-else-if="errorMessage !== ''" class="reader-state error" data-testid="reader-error">
@@ -2129,7 +2322,7 @@ async function flushProgress() {
         v-show="!translationOnly"
         ref="scrollEl"
         class="reader-scroll"
-        :class="{ single: mode === 'single' }"
+        :class="{ single: mode === 'single', 'search-all-off': !search.state.highlightAll }"
         data-testid="reader-scroll"
         @scroll="onReaderScroll"
         @contextmenu="onReaderContextMenu"
@@ -2275,83 +2468,76 @@ async function flushProgress() {
   visibility: hidden;
 }
 
+/* 工具条（三期 R4/T6 照原型 .toolbar）：44px 高；图标钮 + mono 读数，右侧一排 seg-btn。
+   全文翻译 / 备注 的文字在窄窗口里收起（只留图标，说明在 title 里），内容不伸出显示范围。 */
 .reader-toolbar {
+  container-type: inline-size;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--border);
-  background-color: var(--surface);
   flex: 0 0 auto;
   flex-wrap: nowrap;
 }
 
-.back-btn {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.reader-title {
-  flex: 1 1 auto;
+.tb-spacer {
+  flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
 }
 
-.tool-btn {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  border-radius: var(--radius-sm);
-  padding: 3px 8px;
-  font-size: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.tool-btn:hover {
-  background-color: var(--surface-hover);
-}
-
-.tool-btn.active {
-  border-color: var(--fg);
-  color: var(--fg);
+.tb-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 4px;
 }
 
 .zoom-group,
 .page-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  flex: none;
 }
 
 .zoom-indicator {
   min-width: 42px;
   text-align: center;
   font-size: 12px;
-  color: var(--fg-2);
+  color: var(--muted);
 }
 
 .page-jump {
   display: flex;
   align-items: center;
-  gap: 6px;
+}
+
+.page-ind {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 3px 4px;
+  cursor: text;
+}
+
+.page-ind:hover {
+  color: var(--fg);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .page-input {
-  width: 52px;
+  width: 64px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 3px 6px;
+  padding: 2px 6px;
   font-size: 12px;
   font-family: inherit;
   color: var(--fg);
@@ -2359,10 +2545,17 @@ async function flushProgress() {
   text-align: center;
 }
 
-.page-indicator {
-  color: var(--fg-2);
-  font-size: 12px;
-  white-space: nowrap;
+/* 工具条上开着的那个图标钮（查找栏开着时的搜索钮） */
+.reader-toolbar .icon-btn.is-on {
+  color: var(--fg);
+  background: var(--surface-warm);
+  border-color: var(--border);
+}
+
+@container (max-width: 780px) {
+  .tb-optional {
+    display: none;
+  }
 }
 
 .reader-state {

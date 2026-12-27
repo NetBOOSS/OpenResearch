@@ -434,3 +434,70 @@
   gap: 6px;
   flex: none;
 }
+
+/* ── 文档内搜索（三期 R4/T6；原型 page-1）────────────────────────
+   查找栏浮在工具条下面居中；命中画在 pdf.js 文本层里面（<mark>）。 */
+.search-bar {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: 540px;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  padding: 8px 10px;
+}
+.search-bar .od-icon {
+  color: var(--muted);
+}
+.search-bar input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.search-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.search-bar .seg-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+mark.search-hit {
+  background: var(--mark-bg);
+  color: inherit;
+  padding: 0 1px;
+}
+mark.search-hit.is-current {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+.search-all-off mark.search-hit:not(.is-current) {
+  background: transparent;
+}
+
+/* 文本层里的命中画在纸面（PDF 页）上。纸面在两套主题里都是白的——原型深色主题里把纸面
+   画成深色是示意，真软件不给 PDF 反色——所以颜色不跟着主题的 mark-bg / accent 走
+   （深色主题下那是白的，在白纸上看不见；真 pdf.js 文本层上实测过），固定用浅色主题的
+   那一对：其余命中 = 墨色 16%、当前 = 墨底白字。文字保持透明（纸面上的字是 canvas
+   画的），不带内边距；当前这一条是实底，文字用反色画出来（底下的字被盖住了）。 */
+.textLayer {
+  --paper-mark: rgba(31, 34, 40, 0.16);
+  --paper-accent: #1f2228;
+  --paper-accent-on: #ffffff;
+}
+.textLayer mark.search-hit {
+  background: var(--paper-mark);
+  color: transparent;
+}
+.textLayer mark.search-hit.is-current {
+  background: var(--paper-accent);
+  color: var(--paper-accent-on);
+}

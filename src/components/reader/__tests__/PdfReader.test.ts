@@ -17,6 +17,7 @@ import {
 } from "../../../ai/store";
 import { noteStore, noteUi, requestNoteJump } from "../../../reader/annotationStore";
 import { highlightStore } from "../../../reader/highlightStore";
+import { SEARCH_DEBOUNCE_MS } from "../../../reader/useTextSearch";
 import { pointOfOffset } from "../../../reader/textMarks";
 import type { HighlightRecord } from "../../../api/highlights";
 
@@ -201,11 +202,20 @@ function fakeDoc(numPages: number) {
   };
 }
 
-/** 带文本层的假文档：页对象有 streamTextContent（PdfPage 才会去画文本层）。 */
+/** 文档内搜索用的假文字片段：和 LAYER_HTML 同一页文字（两个行尾）。 */
+const LAYER_ITEMS = [
+  { str: "We apply ", hasEOL: false },
+  { str: "R-GCNs", hasEOL: true },
+  { str: " to two tasks.", hasEOL: true },
+];
+const getTextContent = vi.fn(async () => ({ items: LAYER_ITEMS }));
+
+/** 带文本层的假文档：页对象有 streamTextContent（PdfPage 才会去画文本层）和 getTextContent（搜索用）。 */
 function layeredDoc(numPages: number) {
   const pages = Array.from({ length: numPages }, (_, i) => ({
     ...fakePage(i + 1),
     streamTextContent: () => null,
+    getTextContent,
   }));
   return {
     numPages,
@@ -530,10 +540,10 @@ describe("PdfReader T4.2：翻页/缩放/适宽/模式", () => {
     expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("120%");
 
     // 手动缩放后适宽自动关闭。
-    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("active");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("is-active");
 
     await wrapper.find('[data-testid="fit-width"]').trigger("click");
-    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("active");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("is-active");
   });
 
   it("手动缩放的范围是 0.8–3 倍（三期 R3/T1 与排版保真对齐）：到头就停", async () => {
@@ -1036,7 +1046,7 @@ describe("PdfReader M5→R3：全文翻译的入口与两种展示（T6.5；三�
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("收起译文");
-    expect(wrapper.find('[data-testid="translate-toggle"]').classes()).toContain("active");
+    expect(wrapper.find('[data-testid="translate-toggle"]').classes()).toContain("is-active");
     // 默认排版保真：覆盖层挂在页面上，列表面板不在，进度条在工具条里。
     expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-view"]').exists()).toBe(false);
@@ -2591,8 +2601,8 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     expect(bare.defaultPrevented).toBe(false);
     expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
 
-    // 选中的是普通界面文字（工具栏标题）。
-    const title = wrapper.find(".reader-title").element;
+    // 选中的是普通界面文字（工具栏按钮上的字）。
+    const title = wrapper.find('[data-testid="mode-toggle"]').element;
     const range = document.createRange();
     range.selectNodeContents(title);
     realGetSelection()?.removeAllRanges();
@@ -2642,6 +2652,291 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     await nextTick();
     expect(editor(wrapper, 2).exists()).toBe(true);
     expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
+  });
+});
+
+describe("PdfReader 三期 R4/T6：工具条与文档内搜索", () => {
+  beforeEach(() => {
+    document.getSelection = realGetSelection;
+  });
+
+  async function openReader() {
+    mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: layeredDoc(3),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    return wrapper;
+  }
+
+  const layerOf = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="pdf-page-${page}"] .textLayer`).element;
+  const count = (wrapper: VueWrapper) => wrapper.find('[data-testid="search-count"]').text();
+  const input = (wrapper: VueWrapper) => wrapper.find('[data-testid="search-input"]');
+  const indicator = (wrapper: VueWrapper) => wrapper.find('[data-testid="page-indicator"]').text();
+  const marksOn = (wrapper: VueWrapper, page: number) =>
+    wrapper.findAll(`[data-testid="pdf-page-${page}"] .textLayer mark.search-hit`);
+  /** 打开查找栏。 */
+  async function openSearch(wrapper: VueWrapper) {
+    await wrapper.find('[data-testid="search-toggle"]').trigger("click");
+  }
+  /** 在查找栏里输入，等防抖（200ms）过去、检索跑完。 */
+  async function typeQuery(wrapper: VueWrapper, text: string) {
+    await input(wrapper).setValue(text);
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 150));
+    await flushPromises();
+  }
+
+  it("工具条：搜索钮打开查找栏（钮高亮、焦点在输入框里），再点关掉；⌘F 也开；焦点不在输入框时按 Esc 关掉", async () => {
+    const wrapper = await openReader();
+    const toggle = () => wrapper.find('[data-testid="search-toggle"]');
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(false);
+    expect(toggle().attributes("aria-pressed")).toBe("false");
+
+    await toggle().trigger("click");
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(true);
+    expect(toggle().classes()).toContain("is-on");
+    expect(toggle().attributes("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(input(wrapper).element);
+    expect(count(wrapper)).toBe("0/0");
+
+    await toggle().trigger("click");
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(false);
+
+    // ⌘F（Ctrl+F 同理）：焦点在别的输入框里也照开。
+    await wrapper.find('[data-testid="page-indicator"]').trigger("click");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(input(wrapper).element);
+
+    // 焦点回到页面上再按 Esc：关掉查找栏。
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await nextTick();
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(false);
+    expect(toggle().classes()).not.toContain("is-on");
+  });
+
+  it("页码：点指示器换成输入框（预填当前页码）；提交跳页并回到指示器；Esc 取消；失焦收起", async () => {
+    const wrapper = await openReader();
+    const pageIndicator = () => wrapper.find('[data-testid="page-indicator"]');
+    const pageInput = () => wrapper.find('[data-testid="page-input"]');
+    expect(pageIndicator().text()).toBe("1 / 3");
+    expect(pageIndicator().isVisible()).toBe(true);
+    expect(pageInput().isVisible()).toBe(false);
+
+    await pageIndicator().trigger("click");
+    await nextTick();
+    expect(pageIndicator().isVisible()).toBe(false);
+    expect(pageInput().isVisible()).toBe(true);
+    expect((pageInput().element as HTMLInputElement).value).toBe("1");
+    expect(document.activeElement).toBe(pageInput().element);
+
+    await pageInput().setValue("3");
+    await wrapper.find(".page-jump").trigger("submit");
+    await flushPromises();
+    expect(pageIndicator().text()).toBe("3 / 3");
+    expect(pageIndicator().isVisible()).toBe(true);
+
+    // Esc：不动页码，回到指示器。
+    await pageIndicator().trigger("click");
+    await pageInput().setValue("2");
+    await pageInput().trigger("keydown", { key: "Escape" });
+    await nextTick();
+    expect(pageIndicator().text()).toBe("3 / 3");
+    expect(pageIndicator().isVisible()).toBe(true);
+
+    // 失焦：收起。
+    await pageIndicator().trigger("click");
+    await pageInput().trigger("blur");
+    expect(pageIndicator().isVisible()).toBe(true);
+  });
+
+  it("工具条按原型排：返回 ‖ ‹ 页码 › ‖ 搜索 ‖ 缩放，右边一排 seg-btn（全文翻译 / 备注 / 阅读模式），按钮上写当前模式", async () => {
+    const wrapper = await openReader();
+    const ids = wrapper
+      .findAll(".reader-toolbar > *")
+      .map((el) => el.attributes("data-testid") ?? el.classes().join(","));
+    expect(ids).toEqual([
+      "reader-close",
+      "tb-divider",
+      "page-group",
+      "tb-divider",
+      "search-toggle",
+      "tb-divider",
+      "zoom-group",
+      "tb-spacer",
+      "translate-toggle",
+      "annotations-toggle",
+      "mode-toggle",
+    ]);
+    // 文献标题不在工具条里（挪到窗口标题上）；「连续滚动」四个字不出现（二期 M7 F7）。
+    expect(wrapper.find(".reader-title").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("连续滚动");
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
+    expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("全文翻译");
+  });
+
+  it("输入后自动检索：整篇计数，命中画成 mark（第一条是当前）；大小写不敏感；全篇文字只读一遍", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    const readsBefore = getTextContent.mock.calls.length;
+
+    await typeQuery(wrapper, "two");
+    expect(count(wrapper)).toBe("1/3");
+    for (const page of [1, 2, 3]) {
+      const marks = marksOn(wrapper, page);
+      expect(marks.map((mark) => mark.element.textContent)).toEqual(["two"]);
+      expect(marks[0].element.tagName).toBe("MARK");
+      expect(marks[0].classes()).toEqual(
+        page === 1 ? ["search-hit", "is-current"] : ["search-hit"],
+      );
+    }
+    // 页文本一字没变。
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+    expect(getTextContent.mock.calls.length - readsBefore).toBe(3);
+
+    // 再查一次：索引复用。
+    await typeQuery(wrapper, "WE APPLY");
+    expect(count(wrapper)).toBe("1/3");
+    expect(marksOn(wrapper, 1).map((mark) => mark.element.textContent)).toEqual(["We apply"]); // 命中到「apply」为止（查询里没有尾随空格）
+    expect(getTextContent.mock.calls.length - readsBefore).toBe(3);
+  });
+
+  it("跨片段、跨行的命中：每个文字节点里各包一段（行尾换行不占文字）", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "gcns to two");
+    expect(count(wrapper)).toBe("1/3");
+    expect(marksOn(wrapper, 2).map((mark) => mark.element.textContent)).toEqual([
+      "GCNs",
+      " to two",
+    ]);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+  });
+
+  it("Enter / 下一个：循环往后走，页码跟到命中所在页；Shift+Enter / 上一个；首尾循环", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "two");
+    expect(count(wrapper)).toBe("1/3");
+
+    await input(wrapper).trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(count(wrapper)).toBe("2/3");
+    expect(marksOn(wrapper, 2)[0].classes()).toContain("is-current");
+    expect(marksOn(wrapper, 1)[0].classes()).not.toContain("is-current");
+    // 连续模式：把命中滚到视口中间，滚动停下后页码是命中所在页。
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    expect(indicator(wrapper)).toBe("2 / 3");
+
+    await wrapper.find('[data-testid="search-next"]').trigger("click");
+    expect(count(wrapper)).toBe("3/3");
+    await wrapper.find('[data-testid="search-next"]').trigger("click");
+    expect(count(wrapper)).toBe("1/3");
+    await wrapper.find('[data-testid="search-prev"]').trigger("click");
+    expect(count(wrapper)).toBe("3/3");
+    await input(wrapper).trigger("keydown", { key: "Enter", shiftKey: true });
+    expect(count(wrapper)).toBe("2/3");
+  });
+
+  it("「高亮全部」关掉：滚动区带 search-all-off（正文里只留当前这一条的底色），标记还在；再点恢复", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "two");
+    const all = wrapper.find('[data-testid="search-all"]');
+    expect(all.classes()).toContain("is-active");
+    expect(all.attributes("aria-pressed")).toBe("true");
+
+    await all.trigger("click");
+    expect(all.classes()).not.toContain("is-active");
+    expect(all.attributes("aria-pressed")).toBe("false");
+    expect(wrapper.find('[data-testid="reader-scroll"]').classes()).toContain("search-all-off");
+    expect(marksOn(wrapper, 3)).toHaveLength(1);
+
+    await all.trigger("click");
+    expect(wrapper.find('[data-testid="reader-scroll"]').classes()).not.toContain("search-all-off");
+  });
+
+  it("Esc 关掉查找栏：命中清空、正文里的高亮撤掉、文字还原；再打开是空的", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "two");
+    expect(marksOn(wrapper, 2)).toHaveLength(1);
+
+    await input(wrapper).trigger("keydown", { key: "Escape" });
+    await nextTick();
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(false);
+    expect(marksOn(wrapper, 1)).toHaveLength(0);
+    expect(layerOf(wrapper, 1).querySelector("span")?.childNodes).toHaveLength(1);
+    expect(layerOf(wrapper, 1).textContent).toBe("We apply R-GCNs to two tasks.");
+
+    await openSearch(wrapper);
+    expect((input(wrapper).element as HTMLInputElement).value).toBe("");
+    expect(count(wrapper)).toBe("0/0");
+  });
+
+  it("查询清空：计数 0/0、高亮撤掉", async () => {
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "two");
+    await typeQuery(wrapper, "");
+    expect(count(wrapper)).toBe("0/0");
+    expect(marksOn(wrapper, 2)).toHaveLength(0);
+    expect(wrapper.find('[data-testid="search-bar"]').exists()).toBe(true);
+  });
+
+  it("搜索命中与底色叠在一起：重画谁都不丢谁；关掉搜索底色还在", async () => {
+    seedHighlight({
+      id: 61,
+      page: 2,
+      color: "yellow",
+      textStart: 0,
+      textEnd: 9,
+      textQuote: "We apply ",
+    });
+    const wrapper = await openReader();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "apply");
+    expect(layerOf(wrapper, 2).querySelector(".hl-yellow mark.search-hit")?.textContent).toBe(
+      "apply",
+    );
+
+    // 底色换色 → 重画：搜索命中还在（画在底色的里层）。
+    const mark = highlightStore.byPaper[7][0];
+    highlightStore.byPaper[7] = [{ ...mark, color: "green" }];
+    await nextTick();
+    expect(layerOf(wrapper, 2).querySelector(".hl-green mark.search-hit")?.textContent).toBe(
+      "apply",
+    );
+    expect(layerOf(wrapper, 2).querySelectorAll("mark.search-hit")).toHaveLength(1);
+
+    // 关掉搜索：底色还在，命中撤掉。
+    await input(wrapper).trigger("keydown", { key: "Escape" });
+    await nextTick();
+    expect(layerOf(wrapper, 2).querySelectorAll(".hl-green")).toHaveLength(1);
+    expect(marksOn(wrapper, 2)).toHaveLength(0);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+  });
+
+  it("一次一页：翻到别的页上的命中时先翻页，命中出现在新页上", async () => {
+    const wrapper = await openReader();
+    await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
+    await flushPromises();
+    await openSearch(wrapper);
+    await typeQuery(wrapper, "two");
+    expect(marksOn(wrapper, 1)).toHaveLength(1);
+    expect(marksOn(wrapper, 2)).toHaveLength(0);
+
+    await input(wrapper).trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    expect(indicator(wrapper)).toBe("2 / 3");
+    expect(count(wrapper)).toBe("2/3");
+    expect(marksOn(wrapper, 2)[0].classes()).toContain("is-current");
+    expect(marksOn(wrapper, 1)).toHaveLength(0);
   });
 });
 
@@ -2719,7 +3014,7 @@ describe("PdfReader：适宽、当前页与阅读位置", () => {
     observers[0]?.();
     await nextTick();
     expect(zoom(wrapper)).toBe("103%");
-    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("active");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).toContain("is-active");
 
     // 侧栏打开、滚动区变窄。
     width = 432;
@@ -2740,7 +3035,7 @@ describe("PdfReader：适宽、当前页与阅读位置", () => {
     observers[0]?.();
     await nextTick();
     expect(zoom(wrapper)).toBe("87%");
-    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("active");
+    expect(wrapper.find('[data-testid="fit-width"]').classes()).not.toContain("is-active");
   });
 
   it("当前页是滚动区中线所在的那一页：只露一个页头的邻页不抢页码，和滚动方向无关", async () => {
