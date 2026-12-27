@@ -4,8 +4,9 @@
  * 主区显示这里。大输入框 + 「+ 附件」+ 发送。
  *
  * 带附件发送：模型起目录名（≤10 字）→ 可编辑确认框（取消则整单取消）→ 建目录 →
- * 文件导入该目录（复用现有导入管线与查重）→ 建目录级会话并发送 → 通知 App 切到该目录。
- * 不带附件发送：直接开软件级头脑风暴会话。会话都挂进左栏「科研对话」分组。
+ * 文件导入该目录（复用现有导入管线与查重）→ 建目录级会话并发送 → 进聊天视图
+ * （R5-A/A1：对话在聊天视图里继续，导入结果那句话在视图顶部显示一次）。
+ * 不带附件发送：直接开软件级头脑风暴会话，同样进聊天视图。
  */
 import { computed, ref } from "vue";
 import { createCollection, suggestCollectionName } from "../../api/collections";
@@ -15,12 +16,11 @@ import AppIcon from "../common/AppIcon.vue";
 
 const emit = defineEmits<{
   /**
-   * 带附件发送建好目录后：让 App 把左栏与主区切到这个目录。
-   * notice 是给用户的一句话（导入了几篇、重复跳过几篇）：首页当场就被文献列表换掉，
-   * 这句话要跟着落到列表上去显示一次——不然「重复跳过」这类结果没人看得到
-   * （三期 R4 收尾轮验收 6 实测发现）。
+   * 发送成功（R5-A/A1）：App 把中间区切到聊天视图，对话在那里继续。notice 是带附件
+   * 流程的一句话（目录建好了、导入了几篇、重复跳过几篇），不带附件时是空串——聊天
+   * 视图顶部显示一次。
    */
-  "open-collection": [collectionId: number, notice: string];
+  sent: [notice: string];
 }>();
 
 /** 输入框里的研究意图。 */
@@ -105,7 +105,7 @@ async function submit() {
   await brainstorm(text);
 }
 
-/** 不带附件：软件级头脑风暴会话，留在首页（对话在右栏）。 */
+/** 不带附件：软件级头脑风暴会话；发送后进聊天视图（对话在那里继续）。 */
 async function brainstorm(text: string) {
   busy.value = true;
   try {
@@ -115,7 +115,8 @@ async function brainstorm(text: string) {
       return;
     }
     prompt.value = "";
-    status.value = "已发送 · 已挂入左侧「科研对话」分组";
+    status.value = "";
+    emit("sent", "");
   } finally {
     busy.value = false;
   }
@@ -172,8 +173,8 @@ async function confirmNameConfirm() {
     const message = `目录「${name}」已建，${describeImports(outcomes)}；${
       text !== "" ? "提问已发给科研助手" : "已为这个目录新建会话"
     }`;
-    status.value = message;
-    emit("open-collection", collection.id, message);
+    status.value = "";
+    emit("sent", message);
   } catch (error) {
     status.value = `发送失败：${error instanceof Error ? error.message : String(error)}`;
   } finally {

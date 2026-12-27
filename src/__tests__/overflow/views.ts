@@ -16,6 +16,7 @@ export type ViewName =
   | "reader"
   | "finder"
   | "assistant"
+  | "chat"
   | "translate"
   | "selection"
   | "settings"
@@ -30,6 +31,7 @@ export const VIEWS: ViewName[] = [
   "reader",
   "finder",
   "assistant",
+  "chat",
   "translate",
   "selection",
   "settings",
@@ -382,7 +384,8 @@ export interface ViewOptions {
   paperKeyword?: string;
 }
 
-/** 等工具箱里的会话列表出来，点一个会话，等消息显示出来。 */
+/** 等工具箱里的会话出来（面板绑上下文时会自动打开最近用过的那个），等消息显示出来。
+ *  R5-A/A1 起点会话行会进聊天视图，右栏面板只看自动打开的那一个，不再点击。 */
 export async function openConversation(page: Page, keyword?: string): Promise<void> {
   await selectToolboxTab(page, "ai");
   await waitFor(
@@ -390,9 +393,14 @@ export async function openConversation(page: Page, keyword?: string): Promise<vo
     "会话列表",
     () => !!document.querySelector('[data-testid="session-list"] [data-testid="session-select"]'),
   );
-  const rows = page.locator('[data-testid="session-list"] [data-testid="session-select"]');
-  const target = keyword ? rows.filter({ hasText: keyword }).first() : rows.first();
-  await target.click();
+  if (keyword) {
+    // 指名要看哪一个会话：点它进聊天视图再退出——回到右栏时它就是正在看的会话。
+    const rows = page.locator('[data-testid="session-list"] [data-testid="session-select"]');
+    await rows.filter({ hasText: keyword }).first().click();
+    await waitFor(page, "聊天视图", () => !!document.querySelector('[data-testid="chat-view"]'));
+    await page.locator(tid("chat-back")).click();
+    await waitFor(page, "回到右栏", () => !document.querySelector('[data-testid="chat-view"]'));
+  }
   await waitFor(page, "对话消息", () => !!document.querySelector('[data-testid^="chat-message-"]'));
   await page.waitForTimeout(400);
 }
@@ -450,6 +458,17 @@ export async function openView(
       await openPaper(page, index, options.paperKeyword);
       await openConversation(page, options.sessionKeyword);
       return;
+    case "chat": {
+      // 聊天视图（R5-A/A1，owner 意见 1b）：首页发一句话，落进整页的聊天视图
+      // （右栏工具箱整体隐藏），等回答流完。
+      await goHome(page);
+      await page.locator(tid("home-input")).fill("帮我梳理这个方向的做法");
+      await page.locator(tid("home-send")).click();
+      await waitFor(page, "聊天视图", () => !!document.querySelector('[data-testid="chat-view"]'));
+      await waitForStableText(page, '[data-testid="chat-scroll"]', "回答");
+      await page.waitForTimeout(300);
+      return;
+    }
     case "assistant-permission":
       // 原型 page-3：科研助手要调写工具，面板上弹「等待你确认」。要真的 sidecar + 假上游按
       // 用户文本里的 TOOLNOTE 记号回一次 append_note 的工具调用，所以只在联调桥上跑。

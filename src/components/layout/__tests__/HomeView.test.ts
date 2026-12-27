@@ -61,7 +61,7 @@ describe("HomeView 首页（三期 R4/T3）", () => {
     expect(mocks.suggestCollectionName).not.toHaveBeenCalled();
   });
 
-  it("不带附件发送：软件级头脑风暴会话，提示已挂入科研对话分组", async () => {
+  it("不带附件发送：软件级头脑风暴会话，交给 App 进聊天视图（R5-A/A1）", async () => {
     const wrapper = await mounted();
     await wrapper.find('[data-testid="home-input"]').setValue("帮我梳理知识图谱补全的方法");
     await wrapper.find('[data-testid="home-composer"]').trigger("submit");
@@ -74,7 +74,9 @@ describe("HomeView 首页（三期 R4/T3）", () => {
     expect((wrapper.find('[data-testid="home-input"]').element as HTMLTextAreaElement).value).toBe(
       "",
     );
-    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("科研对话");
+    // 发送成功就通知 App（进聊天视图），首页自己不再留一句状态。
+    expect(wrapper.emitted("sent")).toEqual([[""]]);
+    expect(wrapper.find('[data-testid="home-status"]').exists()).toBe(false);
   });
 
   it("附件显示为可移除的 chips；作用域自动变目录级", async () => {
@@ -121,7 +123,7 @@ describe("HomeView 首页（三期 R4/T3）", () => {
     expect(wrapper.find('[data-testid="attach-chips"]').text()).toContain("综述.pdf");
   });
 
-  it("确认目录名：建目录 → 文件导入该目录 → 目录级会话 → 通知 App 切到该目录", async () => {
+  it("确认目录名：建目录 → 文件导入该目录 → 目录级会话 → 交给 App 进聊天视图（R5-A/A1）", async () => {
     mocks.pickPdfFiles.mockResolvedValue(["/a/综述.pdf", "/a/R-GCN.pdf"]);
     const wrapper = await mounted();
     await wrapper.find('[data-testid="home-attach"]').trigger("click");
@@ -142,13 +144,11 @@ describe("HomeView 首页（三期 R4/T3）", () => {
       scope: "directory",
       collectionId: 3,
     });
-    // 首页当场被文献列表换掉：导入结果这句话跟着目录号一起交给 App，由列表显示。
-    expect(wrapper.emitted("open-collection")).toEqual([
-      [3, "目录「图神经网络」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手"],
+    // 发送成功：那句话交给 App（进聊天视图，在视图顶部显示一次），首页自己不再显示。
+    expect(wrapper.emitted("sent")).toEqual([
+      ["目录「图神经网络」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手"],
     ]);
-    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("图神经网络");
-    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("导入 2 篇");
-    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("重复跳过 1 篇");
+    expect(wrapper.find('[data-testid="home-status"]').exists()).toBe(false);
     // 发送完成：输入与附件清空。
     expect((wrapper.find('[data-testid="home-input"]').element as HTMLTextAreaElement).value).toBe(
       "",

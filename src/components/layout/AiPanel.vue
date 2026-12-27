@@ -20,10 +20,10 @@ import {
   renameSession,
   selectSession,
 } from "../../ai/store";
-import { daysAgoOf, relativeSessionTime } from "../../ai/sessionTime";
 import AppIcon from "../common/AppIcon.vue";
 import ChatPanel from "../ai/ChatPanel.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import SessionHistoryList from "../ai/SessionHistoryList.vue";
 
 const props = defineProps<{
   /** 正在阅读的文献；null = 显示文献列表，AI 栏是工作台会话 */
@@ -35,6 +35,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 请求打开设置（App 打开独立设置页） */
   "open-settings": [];
+  /** 点了历史会话里的一条（R5-A/A1）：进主区的聊天视图（owner 意见 8）。 */
+  "open-chat": [];
 }>();
 
 const currentPaper = computed(() => props.paper ?? null);
@@ -119,38 +121,14 @@ watch(
 /** 历史会话分组的折叠（R4/T4）。 */
 const historyOpen = ref(true);
 
-/** 正在改名的会话与输入框里的新名字（一次只改一个）。 */
-const renaming = ref<number | null>(null);
-const renameDraft = ref("");
-
-/** 改名输入框一出现就拿到焦点、全选原名（已经拿着焦点时不动，别打断输入）。 */
-function focusRename(element: unknown) {
-  const input = element as HTMLInputElement | null;
-  if (input !== null && document.activeElement !== input) {
-    input.focus();
-    input.select();
-  }
+/** 点了历史会话里的一条：切过去，并进主区的聊天视图（R5-A/A1）。 */
+async function onSessionSelect(sessionId: number) {
+  await selectSession(sessionId);
+  emit("open-chat");
 }
 
-function startRename(item: ChatSession) {
-  renaming.value = item.id;
-  renameDraft.value = item.title;
-}
-
-function cancelRename() {
-  renaming.value = null;
-}
-
-/** Enter 或失焦时提交；名字没改就什么都不发。 */
-async function commitRename(item: ChatSession) {
-  if (renaming.value !== item.id) {
-    return;
-  }
-  renaming.value = null;
-  if (renameDraft.value.trim() === item.title) {
-    return;
-  }
-  await renameSession(item.id, renameDraft.value);
+async function onSessionRename(sessionId: number, title: string) {
+  await renameSession(sessionId, title);
 }
 
 /** 删除会话的二次确认。 */
@@ -162,29 +140,6 @@ async function onDeleteConfirmed() {
   if (target !== null) {
     await deleteSession(target.id);
   }
-}
-
-/** 会话列表按 今天 / 昨天 / 更早 分组（三期 R4/T4，原型 01 页的历史会话形态）。 */
-const groupedSessions = computed(() => {
-  const groups: Array<{ label: string; items: ChatSession[] }> = [
-    { label: "今天", items: [] },
-    { label: "昨天", items: [] },
-    { label: "更早", items: [] },
-  ];
-  for (const item of chat.sessions) {
-    const days = daysAgoOf(item.updatedAt);
-    const index = days <= 0 ? 0 : days === 1 ? 1 : 2;
-    groups[index].items.push(item);
-  }
-  return groups.filter((group) => group.items.length > 0);
-});
-
-/** 作用域徽标的短名（消息气泡与历史行共用）。 */
-function scopeBadgeOf(item: ChatSession): string {
-  if (item.scope === "directory") {
-    return "目录级";
-  }
-  return item.scope === "document" ? "文档级" : "软件级";
 }
 
 // 设置页里改动了配置（App 把 settingsVersion 加一）：重读使用中的配置。
@@ -213,88 +168,19 @@ watch(
           <AppIcon name="chevron-down" :size="12" class="chev" />
         </button>
         <div v-if="historyOpen" class="hist-body">
-          <template v-for="group in groupedSessions" :key="group.label">
-            <div class="hist-glabel">{{ group.label }}</div>
-            <ul class="session-list" data-testid="session-list">
-              <li
-                v-for="item in group.items"
-                :key="item.id"
-                class="hist-row"
-                :data-session-id="item.id"
-                :data-kind="item.kind"
-              >
-                <input
-                  v-if="renaming === item.id"
-                  :ref="focusRename"
-                  v-model="renameDraft"
-                  class="hist-edit session-rename"
-                  data-testid="session-rename-input"
-                  aria-label="会话名称"
-                  @keydown.enter.prevent="commitRename(item)"
-                  @keydown.esc.prevent="cancelRename"
-                  @blur="commitRename(item)"
-                />
-                <template v-else>
-                  <button
-                    type="button"
-                    class="session-select"
-                    data-testid="session-select"
-                    :aria-current="item.id === chat.session?.id ? 'true' : undefined"
-                    :title="item.title"
-                    @click="selectSession(item.id)"
-                  >
-                    <span class="session-name">{{ item.title }}</span>
-                    <span class="session-tag">{{ scopeBadgeOf(item) }}</span>
-                    <span
-                      v-if="item.id === chat.turnSessionId"
-                      class="session-running"
-                      data-testid="session-running"
-                    >
-                      回答中…
-                    </span>
-                  </button>
-                  <span class="hist-time mono">{{ relativeSessionTime(item.updatedAt) }}</span>
-                  <span class="hist-actions">
-                    <button
-                      type="button"
-                      class="icon-btn"
-                      data-testid="session-rename"
-                      title="重命名会话"
-                      aria-label="重命名会话"
-                      @click="startRename(item)"
-                    >
-                      <AppIcon name="pencil" :size="12" />
-                    </button>
-                    <button
-                      type="button"
-                      class="icon-btn"
-                      data-testid="session-delete"
-                      title="删除会话"
-                      aria-label="删除会话"
-                      @click="deleteTarget = item"
-                    >
-                      <AppIcon name="trash" :size="12" />
-                    </button>
-                  </span>
-                </template>
-              </li>
-            </ul>
-          </template>
-          <p v-if="chat.sessions.length === 0" class="session-empty" data-testid="session-empty">
-            {{
+          <SessionHistoryList
+            :sessions="chat.sessions"
+            :current-id="chat.session?.id ?? null"
+            :empty-text="
               currentPaper === null
-                ? "还没有工作台会话。回到首页发起一个，或点「新会话」。"
-                : "这篇文献还没有会话。直接提问就会新建一个。"
-            }}
-          </p>
-          <button
-            type="button"
-            class="btn btn-ghost btn-sm hist-new"
-            data-testid="session-new"
-            @click="createSession()"
-          >
-            + 新会话
-          </button>
+                ? '还没有工作台会话。回到首页发起一个，或点「新会话」。'
+                : '这篇文献还没有会话。直接提问就会新建一个。'
+            "
+            @select="onSessionSelect"
+            @rename="onSessionRename"
+            @delete="deleteTarget = $event"
+            @new="createSession()"
+          />
         </div>
       </section>
 

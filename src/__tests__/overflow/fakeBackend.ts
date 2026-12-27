@@ -338,6 +338,8 @@ function installFakeBackend(data: {
   translated: string;
   segments: FakeSegment[];
 }): void {
+  // 模块顶的常量进不了页面（函数体被 toString 后单独求值）：要用的字面量自己带。
+  const NOW = "2026-12-27 04:51:30";
   const callbacks = new Map<number, (raw: unknown) => void>();
   let nextId = 1;
   const unknown: string[] = [];
@@ -380,7 +382,99 @@ function installFakeBackend(data: {
           );
     },
     list_chat_messages: (args) => data.messages[String(args.sessionId)] ?? [],
+    // 会话的增删改 + 发送（R5-A/A1 起首页发送要真的建会话、出回答，聊天视图才进得去）。
+    create_chat_session: (args) => {
+      const id = data.sessions.reduce((max, item) => Math.max(max, Number(item.id)), 0) + 1;
+      const record = {
+        id,
+        paperId: args.paperId ?? null,
+        kind: args.kind ?? "workspace",
+        title: args.title || "新会话",
+        backend: "auto",
+        agentSessionId: "",
+        scope: args.scope ?? (args.kind === "paper" ? "document" : "software"),
+        collectionId: args.collectionId ?? null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      };
+      data.sessions = [record, ...data.sessions];
+      data.messages[String(id)] = [];
+      return record;
+    },
+    rename_chat_session: (args) => {
+      const target = data.sessions.find((item) => item.id === args.sessionId);
+      if (target) target.title = args.title;
+      return null;
+    },
+    delete_chat_session: (args) => {
+      data.sessions = data.sessions.filter((item) => item.id !== args.sessionId);
+      delete data.messages[String(args.sessionId)];
+      return null;
+    },
+    agent_send: async (args) => {
+      const channel = args.onEvent as { id: number } | undefined;
+      const reply =
+        "这是一段演示回答：分三点说明这个方向的做法，每一点都有两三行，足够把气泡撑起来看排版。";
+      send(channel ?? { id: -1 }, 0, {
+        type: "started",
+        backend: "pi",
+        sessionRef: `session-${args.sessionId}`,
+        model: "fake-model",
+      });
+      for (let start = 0; start < reply.length; start += 8) {
+        await sleep(8);
+        send(channel ?? { id: -1 }, start / 8 + 1, {
+          type: "textDelta",
+          content: reply.slice(start, start + 8),
+        });
+      }
+      send(channel ?? { id: -1 }, 99, { type: "model", name: "fake-model" });
+      const sessionId = Number(args.sessionId);
+      const list = data.messages[String(sessionId)] ?? [];
+      list.push(
+        {
+          id: list.length + 1,
+          sessionId,
+          paperId: args.paperId ?? null,
+          role: "user",
+          content: String(args.userContent ?? ""),
+          reasoning: "",
+          toolCalls: "",
+          createdAt: NOW,
+        },
+        {
+          id: list.length + 2,
+          sessionId,
+          paperId: args.paperId ?? null,
+          role: "assistant",
+          content: reply,
+          reasoning: "",
+          toolCalls: "",
+          backend: "pi",
+          model: "fake-model",
+          createdAt: NOW,
+        },
+      );
+      data.messages[String(sessionId)] = list;
+      return {
+        stop: "stop",
+        content: reply,
+        reasoning: "",
+        model: "fake-model",
+        backend: "pi",
+        degraded: false,
+        usage: null,
+        error: null,
+      };
+    },
     list_model_providers: () => data.providers,
+    update_ui_context: (args) => ({
+      paperId: args.paperId ?? null,
+      page: args.page ?? 1,
+      selection: args.selection ?? "",
+      updatedUnix: 0,
+    }),
+    pending_permissions: () => [],
     agent_backend_status: () => data.backendStatus,
     warm_model: () => null,
     is_debug_build: () => false,

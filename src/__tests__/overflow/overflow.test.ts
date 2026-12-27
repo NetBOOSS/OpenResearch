@@ -93,6 +93,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   reader: "主界面 · 阅读态",
   finder: "阅读态 · 目录分栏（访达式）",
   assistant: "科研助手 · 对话",
+  chat: "聊天视图（整页会话）",
   translate: "全文翻译 · 左原文右译文并排",
   selection: "划线翻译",
   settings: "设置",

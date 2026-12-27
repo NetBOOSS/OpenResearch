@@ -22,7 +22,6 @@ import {
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
 import AppIcon from "../common/AppIcon.vue";
-import PermissionDialog from "../ai/PermissionDialog.vue";
 
 const props = defineProps<{
   /** 正在阅读的文献；null = 文献列表（AI 是工作台会话，备注没有对象） */
@@ -34,6 +33,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** AI 面板「去配置」发来的：App 打开独立设置页（R1/T4） */
   "open-settings": [];
+  /** 点了历史会话里的一条（R5-A/A1）：App 进主区的聊天视图。 */
+  "open-chat": [];
 }>();
 
 function toggle() {
@@ -143,16 +144,14 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- 两个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）。 -->
-    <!-- 工具的确认框挂在工具箱顶层，不属于任何一个标签：工具挂起时切到备注，它还在、还能答
-         （三期 R2/T4）。另一个选项「切标签自动暂停」没选：挂起的工具在主应用那头限时等着，
-         暂停要改工具桥的协议。收起整个工具箱时它跟原来一样不显示。 -->
-    <PermissionDialog class="tool-permission" />
-
+    <!-- 工具的确认框（R5-A/A1 起）挂在 App 顶层：聊天视图模式下整个工具箱都藏着，它得
+         独立于工具箱存在——工具在主应用那头阻塞等着，读者不答它就按超时拒绝。 -->
     <AiPanel
       v-if="toolbox.tab === 'ai'"
       :paper="props.paper"
       :settings-version="props.settingsVersion"
       @open-settings="emit('open-settings')"
+      @open-chat="emit('open-chat')"
     />
     <NotesPanel v-else :paper="props.paper" />
   </aside>
@@ -205,12 +204,6 @@ onBeforeUnmount(() => {
 
 .tool-header {
   gap: 8px;
-}
-
-/* 确认框挪到了工具箱顶层：留白原来由 AI 面板的内容区给，现在自己给；它不跟着标签内容滚动。 */
-.tool-dock > .tool-permission {
-  flex: none;
-  margin: 6px 10px;
 }
 
 .tab-bar {

@@ -251,33 +251,45 @@ describe("App 三栏布局壳", () => {
     expect(chip.attributes("title")).toBe("作用域由当前流程决定");
   });
 
-  it("首页带附件发送建好目录：App 切到这个目录，导入结果那句话显示在文献列表上", async () => {
+  it("首页发送后进聊天视图（R5-A/A1）：导入结果那句话在聊天视图顶部显示一次，可关掉", async () => {
     const wrapper = mount(App);
     await flushPromises();
     const home = wrapper.findComponent(HomeView);
     expect(home.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
 
     home.vm.$emit(
-      "open-collection",
-      5,
+      "sent",
       "目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
     );
     await flushPromises();
 
-    // 首页被换掉；列表按新目录读了一遍；那句话在列表的提示区。
+    // 首页被聊天视图换掉；那句话跟着过去，显示一次（owner 意见 1b：发送完像聊天框）。
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
-    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 5 });
-    expect(wrapper.find('[data-testid="import-notice"]').text()).toBe(
-      "目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
-    );
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-banner"]').text()).toContain("导入 2 篇");
+    // 聊天视图模式下右侧工具箱整体隐藏（owner 意见 10a）。
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock-rail"]').exists()).toBe(false);
+    // 提示条能关掉；关掉再进（重发）会带新的来。
+    await wrapper.find('[data-testid="chat-banner-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-banner"]').exists()).toBe(false);
   });
 
-  it("首页没带话（比如以后只切目录）：文献列表上不出现提示", async () => {
+  it("首页不带话（头脑风暴）发送：同样进聊天视图，没有提示条；退出回首页", async () => {
     const wrapper = mount(App);
     await flushPromises();
-    wrapper.findComponent(HomeView).vm.$emit("open-collection", 6);
+    wrapper.findComponent(HomeView).vm.$emit("sent", "");
     await flushPromises();
-    expect(wrapper.find('[data-testid="import-notices"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-banner"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
+
+    // 没开文献时退出聊天视图回首页（进来之前的视图）。
+    await wrapper.find('[data-testid="chat-back"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
   });
 });
 
@@ -401,7 +413,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
   });
 
-  it("阅读中：首页本来就盖着阅读器，这时进设置页再 ✕，照旧回首页（阅读器还盖着、不卸载）", async () => {
+  it("阅读中点左栏会话：进聊天视图盖住阅读器（工具箱隐藏），退出回阅读器（R5-A/A1）", async () => {
     const only = {
       id: 1,
       collectionId: 1,
@@ -425,23 +437,35 @@ describe("App 设置页（R1/T4）", () => {
     const readerElement = wrapper.findComponent(PdfReader).element;
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
 
-    // 左栏「科研对话」里点一条（R4/T3）：首页盖到阅读器上，阅读器还开着。
+    // 左栏「科研对话」里点一条（owner 意见 8）：聊天视图盖到阅读器上，阅读器只是被盖住。
     wrapper.findComponent(LibrarySidebar).vm.$emit("open-session", 7);
     await flushPromises();
     expect(mocks.openWorkspaceSession).toHaveBeenCalledWith(7);
-    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    // 聊天视图模式下工具箱整体隐藏（owner 意见 10a）。
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
 
-    // 首页盖着的时候进设置页再 ✕：回的是首页（来的时候就是它），阅读器照旧被盖着。
+    // 退出聊天视图：回到进来之前的视图——阅读器露出来，实例还是同一个。
+    await wrapper.find('[data-testid="chat-back"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+
+    // 聊天视图里从左栏进设置页再 ✕：回的是聊天视图（对话不丢），阅读器照旧只是被盖着。
+    wrapper.findComponent(LibrarySidebar).vm.$emit("open-session", 7);
+    await flushPromises();
     await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
-    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
 
-    // 回到文献的路：阅读中点目录树只是栏内分栏（R5/C1），不揭盖；点分栏里那篇才揭盖。
+    // 回到文献的路：阅读中（哪怕被聊天视图盖着）点目录树只是栏内分栏（R5/C1），不揭盖；
+    // 点分栏里那篇才揭盖——聊天视图退掉，阅读器露出来。
     await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
@@ -449,7 +473,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(columns.exists()).toBe(true);
     await columns.find('[data-testid="finder-paper-1"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
 
@@ -555,7 +579,7 @@ describe("ToolDock 组件", () => {
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
 
-  it("工具确认框挂在工具箱顶层：挂起时切到备注标签它还在，照样能答（R2/T4）", async () => {
+  it("工具确认框挂在应用顶层（R5-A/A1）：切到备注标签它还在；聊天视图模式下工具箱藏着，它也还在、照样能答", async () => {
     chat.permission = {
       id: 4,
       kind: "append_note",
@@ -568,32 +592,34 @@ describe("ToolDock 组件", () => {
     const store = await import("../../../ai/store");
     const spy = vi.spyOn(store, "answerPermissionRequest").mockImplementation(answer);
 
-    const wrapper = mount(ToolDock);
-    // AI 标签里只有一个确认框：从 AI 面板里挪出来之后不留第二份。
+    // 全应用只有一份确认框（挂在 App 顶层，不再属于工具箱的任何一个标签）。
+    const wrapper = mount(App);
+    await flushPromises();
     expect(wrapper.findAll('[data-testid="permission-dialog"]')).toHaveLength(1);
 
-    // 工具还在主应用那头等着：切到备注标签时 AI 面板卸载了，确认框不能跟着没。
+    // 工具还在主应用那头等着：切到备注标签时 AI 面板卸载了，确认框不能跟着没（R2/T4）。
     await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="notes-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="permission-dialog"]').exists()).toBe(true);
+
+    // 聊天视图模式下整个工具箱都藏着（owner 意见 10a），确认框照样在（R5-A/A1）。
+    wrapper.findComponent(HomeView).vm.$emit("sent", "");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
     const dialog = wrapper.find('[data-testid="permission-dialog"]');
     expect(dialog.exists()).toBe(true);
-    // 位置在顶栏之下、标签内容之上，不属于任何一个标签（左缘拖宽把手是壳的一部分，在最前面）。
-    const top = wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"));
-    expect(top.slice(0, 4)).toEqual([
-      "tool-dock-resizer",
-      "tool-dock-header",
-      "permission-dialog",
-      "notes-panel",
-    ]);
+    // 不在工具箱里：它是应用顶层的孩子（左缘拖宽把手、顶栏、标签内容是工具箱自己的孩子）。
+    expect(wrapper.find('.tool-dock [data-testid="permission-dialog"]').exists()).toBe(false);
 
     await dialog.find('[data-testid="permission-allow"]').trigger("click");
     expect(answer).toHaveBeenCalledWith(true, "");
     spy.mockRestore();
   });
 
-  it("没有挂起的工具请求时，确认框不占位", () => {
-    const wrapper = mount(ToolDock);
+  it("没有挂起的工具请求时，确认框不占位", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
     expect(wrapper.find('[data-testid="permission-dialog"]').exists()).toBe(false);
     expect(wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"))).toEqual(
       ["tool-dock-resizer", "tool-dock-header", "ai-panel"],

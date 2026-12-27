@@ -29,13 +29,8 @@ const props = withDefaults(
   defineProps<{
     /** 列表范围（全部/某目录/未分组），由左栏目录树驱动 */
     scope?: PaperScope;
-    /**
-     * 别处代办的事带过来的一句话（首页带附件发送建好目录，App 切到这个目录时带过来的
-     * 导入结果）。每次换一个新对象就显示一次；App 随后清回 null，所以重新挂载不会重放。
-     */
-    flash?: { text: string; nonce: number } | null;
   }>(),
-  { scope: () => ({ kind: "all" }) as PaperScope, flash: null },
+  { scope: () => ({ kind: "all" }) as PaperScope },
 );
 
 const papers = ref<PaperRecord[]>([]);
@@ -323,17 +318,6 @@ function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error
       return { kind: "error", text: `导入失败：${outcome.message}` };
   }
 }
-
-watch(
-  () => props.flash,
-  (item) => {
-    if (item) {
-      notices.value = [{ kind: "ok", text: item.text }];
-    }
-  },
-  // immediate：列表常常就是带着这句话挂上来的。
-  { immediate: true },
-);
 
 /** 导入落点：当前选中的目录；全部文献 / 未分组（及日后的智能视图）时是 null = 未分组。 */
 const importTargetCollectionId = computed<number | null>(() =>

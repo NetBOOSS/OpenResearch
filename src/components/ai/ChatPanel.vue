@@ -6,76 +6,16 @@
  * 回答过程中发送按钮变成「停止」（已输出的文本保留）；这一轮如果从科研助手降级到了
  * 备用通道（R2/T1 起界面上没有「直连」这个概念），面板里给出原因。
  * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
+ * 输入框本体（按键行为、发送 / 停止）R5-A/A1 起抽成 ChatComposer，与主区聊天视图共用。
  */
 import { computed, nextTick, ref, watch } from "vue";
-import { applyScopeChoice, chat, scopeOfSession, send, stop } from "../../ai/store";
-import type { SessionScope } from "../../api/chat";
+import { applyScopeChoice, chat, stop } from "../../ai/store";
+import { useScopeOptions } from "../../ai/scopeOptions";
 import MessageBubble from "./MessageBubble.vue";
-import ScopeChip, { type ScopeOption } from "./ScopeChip.vue";
-import AppIcon from "../common/AppIcon.vue";
+import ScopeChip from "./ScopeChip.vue";
+import ChatComposer from "./ChatComposer.vue";
 
-// ---------- 发送 ----------
-const inputEl = ref<HTMLTextAreaElement | null>(null);
-const canSend = computed(
-  () =>
-    !chat.sending &&
-    chat.turnSessionId === null &&
-    !chat.loadingHistory &&
-    chat.draft.trim() !== "",
-);
-
-/**
- * 作用域芯片（R4/T4）：开着文献时三选一（目录级绑它所在目录），没开只有软件级——
- * 目录级要绑「当前文献所在的目录」，没开文献就没得选。
- * 例外是正在看的就是首页带附件发送建的那个目录级会话：芯片如实显示「目录级 · 本目录」
- * （历史列表里那一条也标着目录级）。三期 R4 收尾轮验收 6 实测发现它以前落到软件级。
- */
-const scopeOptions = computed<ScopeOption[]>(() => {
-  if (chat.paperId === null) {
-    if (chat.session !== null && scopeOfSession(chat.session) === "directory") {
-      return [
-        {
-          scope: "directory",
-          name: "目录级 · 本目录",
-          desc: "只能检索 / 读取当前目录下的文档",
-        },
-      ];
-    }
-    return [
-      {
-        scope: "software",
-        name: "软件级 · 全部文献",
-        desc: "可检索整个文献库与全部笔记",
-      },
-    ];
-  }
-  return [
-    {
-      scope: "document",
-      name: "文档级 · 本文件",
-      desc: "上下文 = 当前文档 + 当前页，可引用全文与你的批注",
-    },
-    {
-      scope: "directory",
-      name: "目录级 · 本目录",
-      desc: "只能检索 / 读取当前目录下的文档",
-    },
-    {
-      scope: "software",
-      name: "软件级 · 全部文献",
-      desc: "可检索整个文献库与全部笔记",
-    },
-  ];
-});
-
-/** 芯片当前显示的作用域：正在看哪个会话就显示它的，没看按选择来；选项里没有的
- *  （比如没开文献却停在 document 的默认选择）就落到第一项。 */
-const currentScope = computed<SessionScope>(() => {
-  const wanted = chat.session !== null ? scopeOfSession(chat.session) : chat.scopeChoice;
-  return scopeOptions.value.some((option) => option.scope === wanted)
-    ? wanted
-    : (scopeOptions.value[0]?.scope ?? "software");
-});
+const { options: scopeOptions, current: currentScope } = useScopeOptions();
 
 const workspace = computed(() =>
   chat.session === null ? chat.paperId === null : chat.session.kind === "workspace",
@@ -83,46 +23,6 @@ const workspace = computed(() =>
 
 /** 另一个会话正有一轮在回答：这里要等它结束（全应用单轮）。 */
 const turnElsewhere = computed(() => chat.turnSessionId !== null && !chat.sending);
-
-function submit() {
-  if (!canSend.value) {
-    return;
-  }
-  stick = true;
-  void send();
-}
-
-/** Enter 发送、Shift+Enter 换行；输入法正在组字时的 Enter 是「上屏」，不能当发送。 */
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
-    event.preventDefault();
-    submit();
-  }
-}
-
-/** 输入框跟着内容长高（最多约 6 行）。 */
-function autoGrow() {
-  const el = inputEl.value;
-  if (!el) {
-    return;
-  }
-  el.style.height = "auto";
-  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
-}
-
-// 划选「解释 / 提问」预填之后，把焦点和光标交给输入框。
-watch(
-  () => chat.focusRequest,
-  async () => {
-    await nextTick();
-    autoGrow();
-    const el = inputEl.value;
-    if (el) {
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    }
-  },
-);
 
 // ---------- 自动滚动 ----------
 const scrollEl = ref<HTMLElement | null>(null);
@@ -212,44 +112,11 @@ watch(
       />
     </div>
 
-    <form class="chat-composer" data-testid="chat-form" @submit.prevent="submit">
-      <textarea
-        ref="inputEl"
-        v-model="chat.draft"
-        class="chat-input"
-        rows="2"
-        data-testid="chat-input"
-        :placeholder="
-          workspace
-            ? '在工作台提问…（Enter 发送，Shift+Enter 换行）'
-            : '就这篇文献提问…（Enter 发送，Shift+Enter 换行）'
-        "
-        @keydown="onKeydown"
-        @input="autoGrow"
-      ></textarea>
-      <div class="composer-actions">
-        <button
-          v-if="chat.sending"
-          type="button"
-          class="btn btn-ghost btn-sm stop-button"
-          data-testid="chat-stop"
-          @click="stop"
-        >
-          停止
-        </button>
-        <button
-          v-else
-          type="submit"
-          class="icon-btn send-button"
-          :disabled="!canSend"
-          data-testid="chat-send"
-          title="发送（Enter）"
-          aria-label="发送"
-        >
-          <AppIcon name="send" />
-        </button>
-      </div>
-    </form>
+    <ChatComposer
+      class="panel-composer"
+      :placeholder="workspace ? '在工作台提问…' : '就这篇文献提问…'"
+      @submitted="stick = true"
+    />
   </section>
 </template>
 
@@ -341,47 +208,10 @@ watch(
   padding: 8px 10px 0;
 }
 
-.chat-composer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* 输入区（ChatComposer）：与消息流之间留一道分隔。 */
+.panel-composer {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
-}
-
-.chat-input {
-  resize: none;
-  min-height: 52px;
-  max-height: 140px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg);
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.chat-input:focus {
-  outline: none;
-  border-color: var(--fg);
-}
-
-.composer-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.send-button {
-  /* 原型 chat-input 的发送钮：icon-btn（发亮 = 可发送）。 */
-}
-
-.send-button:not(:disabled) {
-  color: var(--fg);
 }
 </style>

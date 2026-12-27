@@ -4,10 +4,10 @@
  * 本地假上游（OpenAI 兼容，不联网）。只在设了 PAPER_READER_BRIDGE 时才真跑，平时是一条跳过。
  *
  * - 带附件：输入意图 → 加附件（芯片变「目录级 · 本目录」）→ 发送 → 模型起目录名 → 可改的
- *   确认框 → 确定 → 建目录 + 导入（含重复跳过）→ 目录级会话 + 回答 → 左栏切到新目录，
- *   导入结果那一句话显示在新目录的文献列表上（首页已被换掉）。
+ *   确认框 → 确定 → 建目录 + 导入（含重复跳过）→ 目录级会话 + 回答 → 落进聊天视图
+ *   （R5-A/A1：右栏工具箱隐藏），导入结果那一句话显示在聊天视图顶部（可关掉）。
  * - 目录名的几种情形：超长（Rust 收口）、带引号（清洗）、空串、调用失败；确认框取消 = 整单取消。
- * - 不带附件：头脑风暴 → 软件级会话挂进左栏「科研对话」分组。
+ * - 不带附件：头脑风暴 → 软件级会话，同样落进聊天视图。
  * - 关掉页面再开（模拟退出再打开）：目录、会话都还在。
  *
  * 依赖假上游按用户文本里的记号分支（fake-upstream.py）：带 LONG 回超长名、QUOTE 回带引号的
@@ -183,30 +183,27 @@ if (!BRIDGE) {
         const edited = "知识图谱补全综述";
         await page.locator(tid("home-dir-name")).fill(edited);
         await page.locator(tid("home-dir-ok")).click();
-        // 确定之后：建目录 → 导入（真实解析管线）→ 建会话发送 → App 切到新目录。
-        // 首页当场被文献列表换掉，导入结果那一句话落在列表的提示区；成没成都先记下来再断言。
+        // 确定之后：建目录 → 导入（真实解析管线）→ 建会话发送 → 落进聊天视图（R5-A/A1）。
+        // 导入结果那一句话显示在聊天视图顶部；成没成都先记下来再断言。
         const confirmedAt = Date.now();
         await waitFor(
           page,
-          "新目录的文献列表",
-          // 目录里一篇都没有（附件全是重复）时列表是空态，没有表格。
-          () =>
-            !!(
-              document.querySelector('[data-testid="paper-table"]') ||
-              document.querySelector('[data-testid="library-empty"]')
-            ),
+          "聊天视图",
+          () => !!document.querySelector('[data-testid="chat-view"]'),
           { timeout: 180_000 },
         );
         await waitFor(
           page,
-          "列表上的导入结果提示",
+          "聊天视图顶部的导入结果",
           () =>
-            (document.querySelector('[data-testid="import-notice"]')?.textContent ?? "").length > 0,
+            (document.querySelector('[data-testid="chat-banner"]')?.textContent ?? "").length > 0,
           { timeout: 60_000 },
         );
         const secondsToNotice = (Date.now() - confirmedAt) / 1000;
-        const status = await textOf(page, "import-notice");
+        const status = await textOf(page, "chat-banner");
         expect(await page.locator(tid("home-view")).count()).toBe(0);
+        // 聊天视图开着：右侧工具箱整体隐藏（owner 意见 10a）。
+        expect(await page.locator(tid("tool-dock")).count()).toBe(0);
         const collection = (await callBridge<CollectionRecord[]>("list_collections")).find(
           (item) => item.name === edited && !before.some((c) => c.id === item.id),
         );
@@ -227,18 +224,13 @@ if (!BRIDGE) {
         });
         await shot(page, "homeflow-2-after.png");
         const sidebar = await sidebarSessions(page);
-        const rowTitles = await page.evaluate(() =>
-          [...document.querySelectorAll('[data-testid^="paper-row-"] .lib-title')].map(
-            (el) => el.getAttribute("title") ?? el.textContent ?? "",
-          ),
-        );
         readings.withAttachments = {
           intent,
           scopeChipOnHome: scope,
           suggestedName: suggested,
           suggestedLength: chars(suggested),
           editedName: edited,
-          noticeInLibrary: status,
+          noticeInChatView: status,
           secondsFromConfirmToNotice: secondsToNotice,
           aiPanelScopeChip: chip,
           newCollection: collection,
@@ -252,12 +244,12 @@ if (!BRIDGE) {
           answerHead: answer.slice(0, 200),
           sidebarSessions: sidebar,
           sidebarCollections: await sidebarCollections(page),
-          libraryRows: rowTitles,
+          papersInCollectionCount: papers.length,
         };
 
         expect(scope).toBe("目录级 · 本目录");
         expect(chars(suggested)).toBeLessThanOrEqual(10);
-        expect(status).toBe(`目录「${edited}」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手`);
+        expect(status).toContain(`目录「${edited}」已建，导入 2 篇，重复跳过 1 篇`);
         expect(papers).toHaveLength(2);
         expect(session.scope).toBe("directory");
         expect(session.collectionId).toBe(collection.id);
@@ -265,7 +257,6 @@ if (!BRIDGE) {
         expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
         expect(messages[0].content).toBe(intent);
         expect(messages[1].content).not.toBe("");
-        expect(rowTitles).toHaveLength(2);
       } finally {
         await page.context().close();
       }
@@ -350,24 +341,19 @@ if (!BRIDGE) {
         await page.locator(tid("home-dir-ok")).click();
         await waitFor(
           page,
-          "新目录的文献列表",
-          // 目录里一篇都没有（附件全是重复）时列表是空态，没有表格。
-          () =>
-            !!(
-              document.querySelector('[data-testid="paper-table"]') ||
-              document.querySelector('[data-testid="library-empty"]')
-            ),
+          "聊天视图",
+          () => !!document.querySelector('[data-testid="chat-view"]'),
           { timeout: 180_000 },
         );
         await waitFor(
           page,
-          "列表上的导入结果提示",
+          "聊天视图顶部的导入结果",
           () =>
-            (document.querySelector('[data-testid="import-notice"]')?.textContent ?? "").length > 0,
+            (document.querySelector('[data-testid="chat-banner"]')?.textContent ?? "").length > 0,
           { timeout: 60_000 },
         );
         await page.waitForTimeout(800);
-        const status = await textOf(page, "import-notice");
+        const status = await textOf(page, "chat-banner");
         const created = (await callBridge<CollectionRecord[]>("list_collections")).filter(
           (item) => item.name === typed,
         );
@@ -385,7 +371,7 @@ if (!BRIDGE) {
       }
     }, 120_000);
 
-    it("不带附件：头脑风暴挂进「科研对话」", async () => {
+    it("不带附件：头脑风暴，发送后落进聊天视图（R5-A/A1）", async () => {
       const page = await open();
       try {
         const before = await callBridge<ChatSessionRecord[]>("list_chat_sessions", {
@@ -395,12 +381,15 @@ if (!BRIDGE) {
         const intent = "头脑风暴：长序列建模接下来可以怎么做";
         await page.locator(tid("home-input")).fill(intent);
         await page.locator(tid("home-send")).click();
-        await waitFor(page, "已发送", () =>
-          (document.querySelector('[data-testid="home-status"]')?.textContent ?? "").includes(
-            "已发送",
-          ),
+        await waitFor(
+          page,
+          "聊天视图",
+          () => !!document.querySelector('[data-testid="chat-view"]'),
         );
-        const status = await textOf(page, "home-status");
+        // 不带附件：没有那句导入结果，顶部不出提示条；右栏工具箱整体隐藏。
+        await page.waitForTimeout(400);
+        expect(await page.locator(tid("chat-banner")).count()).toBe(0);
+        expect(await page.locator(tid("tool-dock")).count()).toBe(0);
         const created = (
           await callBridge<ChatSessionRecord[]>("list_chat_sessions", { paperId: null })
         ).find((item) => !before.some((b) => b.id === item.id));
@@ -415,7 +404,6 @@ if (!BRIDGE) {
         readings.noAttachments = {
           intent,
           scopeChipOnHome: scope,
-          status,
           session: created,
           aiPanelScopeChip: chip,
           messages: messages.map((m) => ({
@@ -428,7 +416,6 @@ if (!BRIDGE) {
         };
 
         expect(scope).toBe("软件级 · 全部文献");
-        expect(status).toBe("已发送 · 已挂入左侧「科研对话」分组");
         expect(created.scope).toBe("software");
         expect(created.collectionId).toBeNull();
         expect(chip).toBe("软件级 · 全部文献");

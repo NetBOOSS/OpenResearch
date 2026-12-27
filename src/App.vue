@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
 import ReaderPane from "./components/layout/ReaderPane.vue";
 import ToolDock from "./components/layout/ToolDock.vue";
 import HomeView from "./components/layout/HomeView.vue";
+import ChatView from "./components/layout/ChatView.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
+import PermissionDialog from "./components/ai/PermissionDialog.vue";
 import { panelOpen } from "./ai/store";
 import { refreshWorkspaceConversations } from "./ai/store";
+import { refreshEnterToSend } from "./ai/composerSettings";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
 import { runPageTextBackfill } from "./reader/backfill";
@@ -34,6 +37,8 @@ onMounted(() => {
   void ensurePaperTitles();
   // 左栏「科研对话」分组（三期 R4/T3）：工作台会话在这里读一次。
   void refreshWorkspaceConversations();
+  // 输入框的按键行为（R5-A/A1）：enterToSend 读一次，之后设置页改了再读。
+  void refreshEnterToSend();
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
   syncToolboxToWidth();
   window.addEventListener("resize", syncToolboxToWidth);
@@ -135,57 +140,70 @@ function closePaper() {
   activeView.value = "home";
 }
 
-// ---------- 主区域视图（三期 R4/T3 起三个）：首页 / 文献库 / 设置页 ----------
+// ---------- 主区域视图（三期 R4/T3 起三个；R5-A/A1 加聊天视图）：首页 / 文献库 / 设置页 / 聊天 ----------
 
 /** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
-const activeView = ref<"home" | "library" | "settings">("home");
+const activeView = ref<"home" | "library" | "settings" | "chat">("home");
 
-/** 设置页里改了配置就加一：工具箱的模型状态据此重读。 */
+/** 设置页里改了配置就加一：工具箱的模型状态据此重读；输入框的按键行为也重读一遍。 */
 const settingsVersion = ref(0);
 
-/** 打开设置之前，中间区是不是「文献库那一页」（开着文献时 = 阅读器露着）。 */
-let libraryWasShowing = false;
+watch(settingsVersion, () => {
+  void refreshEnterToSend();
+});
+
+/** 打开设置之前中间区在哪个视图：✕ 按它回去（library = 阅读器露着那一页）。 */
+let settingsReturnView: "home" | "library" | "chat" = "home";
 
 function openSettings() {
-  libraryWasShowing = activeView.value === "library";
+  settingsReturnView = activeView.value === "settings" ? "home" : activeView.value;
   activeView.value = "settings";
 }
 
 /**
- * 设置页 ✕：回首页——没开文献时，文献列表没有别的路回首页，这一条留着（三期 R4/T3）。
- * 例外（三期 R4 收尾轮）：开着文献、从阅读器进来的，✕ 回到阅读器。原来一律回首页，阅读器
- * 被首页盖住、自己的 ✕ 也够不着，正读着的文献就这么不见了（R3 点检单第 8 条「回到阅读器时
- * 页码、缩放、滚动位置都没变」也就不成立）。本来就是首页盖着阅读器进来的，照旧回首页。
+ * 设置页 ✕：回到进来之前的视图。例外（三期 R4 收尾轮）：开着文献、从阅读器进来的，
+ * ✕ 回到阅读器——原来一律回首页，阅读器被首页盖住、自己的 ✕ 也够不着，正读着的文献
+ * 就这么不见了。R5-A/A1 起从聊天视图进来的也回聊天视图（对话别丢）。
  */
 function closeSettings() {
-  activeView.value = libraryWasShowing && readingPaper.value !== null ? "library" : "home";
+  activeView.value =
+    settingsReturnView === "library" && readingPaper.value !== null
+      ? "library"
+      : settingsReturnView === "chat"
+        ? "chat"
+        : "home";
 }
 
 /**
- * 首页带附件发送时带过来的一句话（导入了几篇、重复跳过几篇）：交给文献列表显示一次。
- * 每次换一个新对象，列表只认「变了的那一下」；挂上以后 App 就清掉，下次再进这个目录不重放。
+ * 首页带附件发送时带过来的一句话（导入了几篇、重复跳过几篇）：R5-A/A1 起首页发送后
+ * 落到聊天视图，这句话跟着过去，在聊天视图顶部显示一次（可关掉）。
  */
-const libraryFlash = ref<{ text: string; nonce: number } | null>(null);
+const chatNotice = ref<{ text: string; nonce: number } | null>(null);
 
-/**
- * 首页带附件发送建好目录（R4/T3）：左栏与主区都切到这个目录。
- * notice（有就带）是首页那句导入结果——首页当场被列表换掉，这句话得跟着过去。
- */
-function openCollectionScope(collectionId: number, notice?: string) {
-  selectedScope.value = { kind: "collection", id: collectionId };
-  activeView.value = "library";
-  if (notice) {
-    libraryFlash.value = { text: notice, nonce: (libraryFlash.value?.nonce ?? 0) + 1 };
-    void nextTick(() => {
-      libraryFlash.value = null;
-    });
+/** 聊天视图退出去哪：进来之前是文献库那一页就回它（阅读器露出来），否则回首页。 */
+const chatReturnView = ref<"home" | "library">("home");
+
+/** 进聊天视图（R5-A/A1，owner 意见 1b/8/10a）。notice（有就带）是首页那句导入结果。 */
+function enterChat(notice?: string) {
+  if (activeView.value !== "chat") {
+    chatReturnView.value = activeView.value === "library" ? "library" : "home";
+  }
+  activeView.value = "chat";
+  if (notice !== undefined && notice !== "") {
+    chatNotice.value = { text: notice, nonce: (chatNotice.value?.nonce ?? 0) + 1 };
   }
 }
 
-/** 左栏「科研对话」分组点了一条：盖到首页视图上、把 AI 栏拉起来并切到那个会话。 */
+/** 退出聊天视图：回到进来之前的视图。要回文献库那页而文献已经不在了（正常不会），回首页。 */
+function exitChat() {
+  activeView.value =
+    chatReturnView.value === "library" && readingPaper.value !== null ? "library" : "home";
+  chatNotice.value = null;
+}
+
+/** 左栏「科研对话」分组点了一条（A2 之前还在左栏；A2 起只剩右栏入口）：进聊天视图并切到那个会话。 */
 async function openConversationFromSidebar(sessionId: number) {
-  activeView.value = "home";
-  expandToolbox("ai");
+  enterChat();
   const { openWorkspaceSession } = await import("./ai/store");
   await openWorkspaceSession(sessionId);
 }
@@ -260,10 +278,14 @@ function syncToolboxToWidth() {
         @close="closeSettings"
         @changed="settingsVersion += 1"
       />
-      <!-- 首页（三期 R4/T3）：默认落地页。大输入框 + 附件；带附件发送建目录并切过去。 -->
-      <HomeView v-if="activeView === 'home'" @open-collection="openCollectionScope" />
-      <!-- 阅读中切到首页 / 设置页：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、把译文面板和缩放
-           清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页回来变成 3/9）。 -->
+      <!-- 首页（三期 R4/T3）：默认落地页。大输入框 + 附件；发送后进聊天视图（R5-A/A1）。 -->
+      <HomeView v-if="activeView === 'home'" @sent="enterChat($event)" />
+      <!-- 聊天视图（三期 R5-A/A1，owner 意见 1b/8/10a）：整页会话视图。开着的时候右侧
+           工具箱整体隐藏；退出（返回文献库 / 阅读）恢复原来的布局。 -->
+      <ChatView v-if="activeView === 'chat'" :notice="chatNotice" @exit="exitChat" />
+      <!-- 阅读中切到首页 / 设置页 / 聊天视图：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、
+           把译文面板和缩放清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页
+           回来变成 3/9）。 -->
       <PdfReader
         v-if="readingPaper !== null"
         :key="readingPaper.id"
@@ -278,17 +300,22 @@ function syncToolboxToWidth() {
         v-if="readingPaper === null && activeView === 'library'"
         ref="paperLibrary"
         :scope="selectedScope"
-        :flash="libraryFlash"
         @open="openPaper"
       />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
-         工具箱的收起状态与标签记在 toolboxStore（三期 R1）。 -->
+         工具箱的收起状态与标签记在 toolboxStore（三期 R1）。聊天视图开着时整个工具箱
+         隐藏（R5-A/A1，owner 意见 10a：右栏的用武之地是浏览文献时调工具）。 -->
     <ToolDock
+      v-if="activeView !== 'chat'"
       :paper="readingPaper"
       :settings-version="settingsVersion"
       @open-settings="openSettings"
+      @open-chat="enterChat()"
     />
+    <!-- 工具的确认框挂在应用顶层（R5-A/A1 从工具箱挪出来）：聊天视图模式下工具箱藏着，
+         它也得在——工具在主应用那头阻塞等着，读者不答就按超时拒绝。固定在右上角。 -->
+    <PermissionDialog class="app-permission" />
     <!-- 更新提示条（三期 R2/T3）：固定在右下角，只在静默检查发现新版本时出现。 -->
     <UpdateToast />
   </div>
@@ -299,5 +326,17 @@ function syncToolboxToWidth() {
   display: flex;
   height: 100%;
   overflow: hidden;
+}
+
+/* 工具确认框：浮在右上角（工具箱的头部下方），不管工具箱在不在都看得见、点得到。 */
+.app-permission {
+  position: fixed;
+  top: 54px;
+  right: 12px;
+  z-index: 40;
+  width: 340px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  border: 1px solid var(--border-strong);
 }
 </style>
