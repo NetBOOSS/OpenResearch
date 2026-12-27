@@ -379,6 +379,27 @@ function installFakeBackend(data: {
     update_reading_progress: () => null,
     list_notes: (args) => data.notes.filter((note) => note.paperId === args.paperId),
     list_highlights: (args) => data.highlights.filter((item) => item.paperId === args.paperId),
+    // 加底色（R5-B/B5 起浏览器里的交互用例也走这条路）：照前端送来的落点落库，回一条记录。
+    create_highlight: (args) => {
+      const input = args.input as Record<string, unknown>;
+      const record = {
+        id: Math.max(0, ...data.highlights.map((item) => Number(item.id))) + 1,
+        paperId: Number(args.paperId),
+        page: Number(input.page),
+        color: String(input.color),
+        textStart: Number(input.textStart),
+        textEnd: Number(input.textEnd),
+        textQuote: String(input.textQuote ?? ""),
+        // 这段函数体会被送进页面执行，引用不了模块里的常量：时间戳现写。
+        createdAt: "2026-12-27 05:00:00",
+        updatedAt: "2026-12-27 05:00:00",
+      };
+      data.highlights.push(record);
+      ((window as unknown as { __FAKE__: { created?: unknown[] } }).__FAKE__.created ??= []).push(
+        record,
+      );
+      return record;
+    },
     get_paper_translation: (args) => translations.get(Number(args.paperId)) ?? [],
     translate_paper: (args) => {
       const paperId = Number(args.paperId);

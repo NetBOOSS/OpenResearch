@@ -9,11 +9,17 @@
    否则被包住的文字会脱离行、后面的文字左移，和纸面上的字对不上。
    包裹也不带内边距：原型里 .hl-* 的左右各 1px 会让文本层里的文字挪位 1–2px
    （真 pdf.js v6.5 文本层上实测），选择区和纸面就对不准了。
+   行内块（R5-B/B5）：行内元素的底色按字体的上下伸部画，比所在片段的行盒高出一截
+   （13px 的行、18px 的底色），密排的段落里会盖到上下邻行的字上——owner 意见 19 的
+   「加底色会加出去」。行内块的高度就是行盒高，底色严丝合缝地等于选区那一行。
    字号跟着所在片段走、自己不再缩放：官方规则会给「标记内容块里的 span」重设字号
    （--font-height 归 0）和变换，第二个选择器是专门压过它的（官方那条是 0,3,1）。 */
 .textLayer [data-text-mark],
 .textLayer .markedContent [data-text-mark]:not(.markedContent) {
   position: static;
+  display: inline-block;
+  /* 基线对齐：行内块里那一行文字的基线和片段的基线一致，字不挪位。 */
+  vertical-align: baseline;
   padding: 0;
   font-size: inherit;
   transform: none;

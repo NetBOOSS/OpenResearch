@@ -104,3 +104,16 @@ describe("pdf.js 文本层的官方样式：style.css 里的平铺抄本", () =>
     ).toEqual([]);
   });
 });
+
+// ---------- R5-B/B5：正文标记（底色 / 备注高亮 / 搜索命中）的盒子 ----------
+
+describe("文本层里的标记盒子：行内块、不带内边距（R5-B/B5）", () => {
+  const marks = parseCssFile(resolve(process.cwd(), "src/annotations.css")).rules;
+
+  it("标记是行内块：底色按行盒画，不按字体的上下伸部（那会盖到邻行）", () => {
+    const wrap = marks.get(".textLayer [data-text-mark]");
+    expect(wrap?.get("display")).toBe("inline-block");
+    expect(wrap?.get("padding")).toBe("0");
+    expect(wrap?.get("position")).toBe("static");
+  });
+});
