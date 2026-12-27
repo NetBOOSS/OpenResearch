@@ -205,50 +205,17 @@ describe("ToolDock 标签条（R1/T2）", () => {
   });
 });
 
-describe("ToolDock 清空（按当前标签生效，R1/T2）", () => {
-  it("AI 标签：先弹确认，确认后清空当前会话，取消则什么都不动", async () => {
-    mocks.clearChat.mockResolvedValue(undefined);
+describe("ToolDock 标签条清理（R5/C4，owner 意见 13：清空 / 设置从标签条上删掉）", () => {
+  it("顶栏只剩两个标签 + 收起钮：没有「清空」和设置齿轮", async () => {
     const wrapper = await mountWithPaper();
-
-    expect(wrapper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeUndefined();
-    await wrapper.find('[data-testid="toolbox-clear"]').trigger("click");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="confirm-dialog"]').text()).toContain("会话1");
-
-    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false);
-    expect(mocks.clearChat).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(true);
-
-    await wrapper.find('[data-testid="toolbox-clear"]').trigger("click");
-    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
-    await flushPromises();
-    expect(mocks.clearChat).toHaveBeenCalledWith(1);
-    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="chat-empty"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="toolbox-clear"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="toolbox-settings"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="toolbox-tab-ai"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="toolbox-tab-notes"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock-collapse"]').exists()).toBe(true);
   });
 
-  it("AI 标签清空失败时在对话区显示原因", async () => {
-    mocks.clearChat.mockRejectedValue("数据库正忙");
-    const wrapper = await mountWithPaper();
-    await wrapper.find('[data-testid="toolbox-clear"]').trigger("click");
-    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="chat-error"]').text()).toContain("清空失败：数据库正忙");
-  });
-
-  it("AI 标签没有会话、或这一轮在回答中时，「清空」点不了", async () => {
-    const wrapper = await mountWithPaper(7, []);
-    expect(wrapper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeDefined();
-
-    await mountWithPaper();
-    chat.sending = true;
-    await flushPromises();
-    expect(wrapper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeDefined();
-  });
-
-  it("备注标签：确认后清空当前文献的全部备注（逐条删除）", async () => {
+  it("备注的清空收进备注面板自己的顶行（notes-clear）；AI 侧的清空交接给 Lane-A", async () => {
     mocks.listNotes.mockResolvedValue([
       {
         id: 11,
@@ -260,57 +227,15 @@ describe("ToolDock 清空（按当前标签生效，R1/T2）", () => {
         content: "第一条",
         createdAt: "2026-12-25 10:00:01",
       },
-      {
-        id: 12,
-        paperId: 7,
-        page: 2,
-        posX: 0.3,
-        posY: 0.4,
-        color: "#a5d6a7",
-        content: "第二条",
-        createdAt: "2026-12-25 10:00:02",
-      },
     ]);
-    const wrapper = mount(ToolDock, { props: { paper: paper(7) } });
-    await flushPromises();
+    const wrapper = await mountWithPaper();
     await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
-
-    expect(wrapper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeUndefined();
-    await wrapper.find('[data-testid="toolbox-clear"]').trigger("click");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').text()).toContain("2 条备注");
-    expect(wrapper.find('[data-testid="confirm-dialog"]').text()).toContain("文献7");
-
-    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
-    await flushPromises();
-    expect(mocks.deleteNote).toHaveBeenCalledTimes(2);
-    expect(mocks.deleteNote).toHaveBeenCalledWith(11);
-    expect(mocks.deleteNote).toHaveBeenCalledWith(12);
-    expect(noteStore.byPaper[7]).toEqual([]);
-  });
-
-  it("备注标签：没开文献或一条备注都没有时，「清空」点不了", async () => {
-    const wrapper = mount(ToolDock, { props: { paper: null } });
-    await flushPromises();
-    await wrapper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
-    expect(wrapper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeDefined();
-
-    const withPaper = mount(ToolDock, { props: { paper: paper(7) } });
-    await flushPromises();
-    await withPaper.find('[data-testid="toolbox-tab-notes"]').trigger("click");
-    expect(withPaper.find('[data-testid="toolbox-clear"]').attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[data-testid="notes-clear"]').exists()).toBe(true);
   });
 });
 
-describe("ToolDock 设置入口（R1/T4：齿轮向上发 open-settings，App 打开设置页）", () => {
-  it("齿轮发 open-settings", async () => {
-    mocks.listModelProviders.mockResolvedValue([]);
-    const wrapper = await mountWithPaper();
-
-    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
-    expect(wrapper.emitted("open-settings")?.length).toBe(1);
-  });
-
-  it("AI 面板「去配置」发来的 open-settings 也向上转", async () => {
+describe("ToolDock 设置入口（R1/T4；R5/C4 起齿轮删掉，只剩 AI 面板「去配置」的转发）", () => {
+  it("AI 面板「去配置」发来的 open-settings 向上转", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountWithPaper();
 

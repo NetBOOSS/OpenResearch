@@ -196,6 +196,51 @@ describe("NotesPanel：备注列表（R1/T3）", () => {
   });
 });
 
+describe("NotesPanel 清空备注（R5/C4：从工具箱标签条收进面板顶行，owner 意见 13）", () => {
+  it("顶行有一枚垃圾桶钮：没有备注时点不了；点它先弹确认，写明几条、哪篇", async () => {
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="notes-clear"]').attributes("disabled")).toBeDefined();
+
+    mocks.listNotes.mockResolvedValue([note({ id: 11 }), note({ id: 12, page: 2 })]);
+    const withNotes = mountPanel();
+    await flushPromises();
+    expect(withNotes.find('[data-testid="notes-clear"]').attributes("disabled")).toBeUndefined();
+
+    await withNotes.find('[data-testid="notes-clear"]').trigger("click");
+    expect(withNotes.find('[data-testid="confirm-dialog"]').text()).toContain("2 条备注");
+    expect(withNotes.find('[data-testid="confirm-dialog"]').text()).toContain(
+      "Attention Is All You Need",
+    );
+  });
+
+  it("确认后逐条删除；取消则一条都不动", async () => {
+    mocks.listNotes.mockResolvedValue([note({ id: 11 }), note({ id: 12, page: 2 })]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="notes-clear"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-cancel"]').trigger("click");
+    expect(mocks.deleteNote).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="annotation-item-11"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="notes-clear"]').trigger("click");
+    await wrapper.find('[data-testid="confirm-ok"]').trigger("click");
+    await flushPromises();
+    expect(mocks.deleteNote).toHaveBeenCalledTimes(2);
+    expect(mocks.deleteNote).toHaveBeenCalledWith(11);
+    expect(mocks.deleteNote).toHaveBeenCalledWith(12);
+    expect(noteStore.byPaper[7]).toEqual([]);
+    expect(wrapper.find('[data-testid="notes-empty"]').exists()).toBe(true);
+  });
+
+  it("没打开文献时没有清空钮可点（只有占位提示）", async () => {
+    const wrapper = mountPanel({ paper: null });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="notes-clear"]').exists()).toBe(false);
+  });
+});
+
 // noteUi 的信号语义是面板与阅读器的契约，这里补两条 store 级断言钉住增量行为。
 describe("noteUi 信号（R1/T3 契约）", () => {
   it("requestPlaceNote 让 placeNonce 递增", () => {

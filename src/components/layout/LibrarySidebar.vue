@@ -23,7 +23,7 @@ import {
 } from "../../api/collections";
 import { type PaperRecord, listPapers, movePaper } from "../../api/library";
 import { workspaceConversations, refreshWorkspaceConversations, chat } from "../../ai/store";
-import { setTheme, theme, type ThemeName } from "../../theme";
+import { setTheme, theme, type ThemeName, type ThemePreference } from "../../theme";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
@@ -217,8 +217,11 @@ function toggleCollapsed() {
   emit("update:collapsed", !props.collapsed);
 }
 
-/** 主题切换（三期 R4/T1）：太阳 / 月亮两枚钮，当前主题那枚高亮（样式在全局 theme-set）。 */
-function switchTheme(name: ThemeName) {
+/**
+ * 主题切换（三期 R4/T1）：太阳 / 月亮两枚钮，当前主题那枚高亮（样式在全局 theme-set）。
+ * 左下角保持二态切（R5/C4 拍板：实现简单）——「跟随系统」那一档只在设置页里管。
+ */
+function switchTheme(name: ThemePreference) {
   void setTheme(name);
 }
 

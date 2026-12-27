@@ -10,9 +10,11 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../common/AppIcon.vue";
+import ConfirmDialog from "../common/ConfirmDialog.vue";
 import type { PaperRecord } from "../../api/library";
 import type { NoteRecord } from "../../api/annotations";
 import {
+  clearNotesOf,
   isTextNote,
   loadNotes,
   noteSnippet,
@@ -89,6 +91,21 @@ const listEl = ref<HTMLElement | null>(null);
 function noteTime(note: NoteRecord): string {
   return formatStoredTimeAsLocal(note.createdAt).slice(0, 16);
 }
+
+// ---------- 清空（R5/C4，owner 意见 13：从工具箱标签条收进面板内部；语义不变） ----------
+/** 删除当前文献全部备注的二次确认。 */
+const clearConfirmOpen = ref(false);
+
+const clearConfirmMessage = computed(
+  () => `将删除「${props.paper?.title ?? ""}」的全部 ${notes.value.length} 条备注，不可恢复。`,
+);
+
+async function onClearConfirmed() {
+  clearConfirmOpen.value = false;
+  if (paperId.value !== null) {
+    await clearNotesOf(paperId.value);
+  }
+}
 </script>
 
 <template>
@@ -99,16 +116,29 @@ function noteTime(note: NoteRecord): string {
     <template v-else>
       <div class="notes-top">
         <span class="eyebrow">当前文献 · {{ notes.length }} 条</span>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm notes-add"
-          data-testid="notes-add"
-          title="在页面上放一条备注：点一下，再点页面上的位置"
-          @click="requestPlaceNote"
-        >
-          <AppIcon name="plus" />
-          新增备注
-        </button>
+        <div class="notes-top-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            data-testid="notes-clear"
+            title="删除这篇文献的全部备注"
+            aria-label="清空备注"
+            :disabled="notes.length === 0"
+            @click="clearConfirmOpen = true"
+          >
+            <AppIcon name="trash" :size="13" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm notes-add"
+            data-testid="notes-add"
+            title="在页面上放一条备注：点一下，再点页面上的位置"
+            @click="requestPlaceNote"
+          >
+            <AppIcon name="plus" />
+            新增备注
+          </button>
+        </div>
       </div>
       <div class="sort-row" role="group" aria-label="备注排序">
         <button
@@ -162,6 +192,17 @@ function noteTime(note: NoteRecord): string {
         </li>
       </ul>
     </template>
+
+    <!-- 清空备注的二次确认（R5/C4 从工具箱标签条收进面板内部）。 -->
+    <ConfirmDialog
+      :open="clearConfirmOpen"
+      title="清空备注"
+      :message="clearConfirmMessage"
+      confirm-text="删除"
+      danger
+      @confirm="onClearConfirmed"
+      @cancel="clearConfirmOpen = false"
+    />
   </div>
 </template>
 
@@ -179,6 +220,18 @@ function noteTime(note: NoteRecord): string {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* 顶行右侧的动作（R5/C4：清空收进来后和「新增备注」排在一起）。 */
+.notes-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-top-actions .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .sort-row {

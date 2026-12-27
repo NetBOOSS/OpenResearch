@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /**
- * 独立设置页（三期 R1/T4；三期 R4/T8 按原型 06 页重排）：主区域整页视图，不再是弹窗。
- * 三个分区：模型服务（供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新。
- * 二期 C5 的 Claude CLI 与 E7 的外部 Agent 两块在 R2/T1 随后端一起退役。
- * 右栏工具箱的齿轮与左下角的设置按钮都打开这一页。
+ * 独立设置页（三期 R1/T4；三期 R4/T8 按原型 06 页重排；R5/C4 加外观与对话两节）：
+ * 主区域整页视图，不再是弹窗。分区：外观（主题三选）、对话（发送键）、模型服务
+ * （供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新。二期 C5 的 Claude CLI 与
+ * E7 的外部 Agent 两块在 R2/T1 随后端一起退役。左下角的设置按钮打开这一页
+ * （工具箱标签条上的齿轮按 owner 意见 13 删掉了）。
  *
  * 这一页铺满中间区（绝对定位盖在上面）。阅读中打开时底下的阅读器不卸载、只是被盖住：
  * 从设置页回来还在读到的那一处，PDF 不重载、译文面板不收。
  */
+import ThemeSettings from "./ThemeSettings.vue";
+import SendKeySettings from "./SendKeySettings.vue";
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
@@ -42,6 +45,28 @@ const emit = defineEmits<{
           <AppIcon name="x" />
         </button>
       </header>
+
+      <section
+        class="set-section"
+        data-testid="settings-section-appearance"
+        aria-labelledby="settings-sec-appearance"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-appearance">外观</h3>
+        </div>
+        <ThemeSettings />
+      </section>
+
+      <section
+        class="set-section"
+        data-testid="settings-section-sendkey"
+        aria-labelledby="settings-sec-sendkey"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-sendkey">对话</h3>
+        </div>
+        <SendKeySettings />
+      </section>
 
       <section
         class="set-section"

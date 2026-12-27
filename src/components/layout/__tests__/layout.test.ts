@@ -343,11 +343,11 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="reader-pane"]').exists()).toBe(true);
   });
 
-  it("工具箱齿轮打开同一个设置页；点目录树也会回到文献库", async () => {
+  it("左下角设置按钮打开同一个设置页；点目录树也会回到文献库", async () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
 
     await wrapper.find('[data-testid="scope-all"]').trigger("click");
@@ -383,9 +383,9 @@ describe("App 设置页（R1/T4）", () => {
     // 根元素是同一个 DOM 节点 = 没有卸载重建。
     const readerElement = reader.element;
 
-    // 齿轮打开设置页：页盖在中间区上，阅读器实例还是那一个（卸载重建会丢阅读位置、
+    // 左下角设置钮打开设置页：页盖在中间区上，阅读器实例还是那一个（卸载重建会丢阅读位置、
     // 重载 PDF、把译文面板收起来），只是标成被盖住。
-    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
@@ -433,7 +433,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
 
     // 首页盖着的时候进设置页再 ✕：回的是首页（来的时候就是它），阅读器照旧被盖着。
-    await wrapper.find('[data-testid="toolbox-settings"]').trigger("click");
+    await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);

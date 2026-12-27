@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * 右侧工具箱（三期 R1/T1/T2）：右栏的外壳，整体可以收起成一条窄竖栏。
- * 顶栏是「AI 助手 | 备注」两个标签 + 按当前标签生效的「清空」+ 设置齿轮 + 收起「»」
- * （owner 的参考图）。收起状态与当前标签都记在本地（toolboxStore），重启后保持。
+ * 右侧工具箱（三期 R1/T1/T2；R5/C4 按 owner 意见 13 清理标签条）：右栏的外壳，整体可以
+ * 收起成一条窄竖栏。顶栏只留「AI 助手 | 备注」两个标签 + 收起「»」——原来的「清空」和
+ * 设置齿轮删掉了（owner 第二次提）：备注的清空收进备注面板自己的顶行，AI 会话的清空
+ * 由 Lane-A 收进对话面板的内部菜单（交接见 P3R5C 报告）；设置从左下角的设置钮进。
+ *
+ * 收起状态、当前标签与展开宽度（R5/C2 可拖）都记在本地（toolboxStore），重启后保持。
  *
  * 「AI 助手」标签里是原来的 AI 面板（会话、回答方式、对话），功能不变；
  * 「备注」标签是当前文献的备注列表（T3）。
  */
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import type { PaperRecord } from "../../api/library";
-import { chat, clearConversation } from "../../ai/store";
-import { clearNotesOf, notesOf } from "../../reader/annotationStore";
 import {
   TOOLBOX_DEFAULT_WIDTH,
   clampWidth,
@@ -21,7 +22,6 @@ import {
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
 import AppIcon from "../common/AppIcon.vue";
-import ConfirmDialog from "../common/ConfirmDialog.vue";
 import PermissionDialog from "../ai/PermissionDialog.vue";
 
 const props = defineProps<{
@@ -32,7 +32,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** 齿轮 / 「去配置」：App 打开独立设置页（R1/T4） */
+  /** AI 面板「去配置」发来的：App 打开独立设置页（R1/T4） */
   "open-settings": [];
 }>();
 
@@ -42,44 +42,6 @@ function toggle() {
 
 function selectTab(tab: ToolboxTab) {
   switchToolboxTab(tab);
-}
-
-// ---------- 清空（按当前标签生效；都要二次确认） ----------
-
-const clearConfirmOpen = ref(false);
-
-/** AI 标签：清空当前会话（会话存在且没有在回答时才可点）。 */
-const aiClearable = computed(() => chat.session !== null && !chat.sending);
-
-/** 备注标签：清空当前文献的备注（开着文献且至少有一条时才可点）。 */
-const notesClearable = computed(
-  () => props.paper !== null && props.paper !== undefined && notesOf(props.paper.id).length > 0,
-);
-
-const canClear = computed(() => (toolbox.tab === "ai" ? aiClearable.value : notesClearable.value));
-
-const clearTitle = computed(() =>
-  toolbox.tab === "ai" ? "清空这个会话的对话历史" : "删除这篇文献的全部备注",
-);
-
-const clearConfirmMessage = computed(() => {
-  if (toolbox.tab === "ai") {
-    return `将删除「${chat.session?.title ?? ""}」的全部对话历史，不可恢复。`;
-  }
-  const count =
-    props.paper === null || props.paper === undefined ? 0 : notesOf(props.paper.id).length;
-  return `将删除「${props.paper?.title ?? ""}」的全部 ${count} 条备注，不可恢复。`;
-});
-
-async function onClearConfirmed() {
-  clearConfirmOpen.value = false;
-  if (toolbox.tab === "ai") {
-    await clearConversation();
-    return;
-  }
-  if (props.paper != null) {
-    await clearNotesOf(props.paper.id);
-  }
 }
 
 // ---------- 拖宽（R5/C2，owner 意见 14） ----------
@@ -169,27 +131,6 @@ onBeforeUnmount(() => {
       <div class="header-actions">
         <button
           type="button"
-          class="btn btn-ghost btn-sm clear-button"
-          data-testid="toolbox-clear"
-          :title="clearTitle"
-          aria-label="清空"
-          :disabled="!canClear"
-          @click="clearConfirmOpen = true"
-        >
-          清空
-        </button>
-        <button
-          type="button"
-          class="icon-btn"
-          data-testid="toolbox-settings"
-          title="设置"
-          aria-label="设置"
-          @click="emit('open-settings')"
-        >
-          <AppIcon name="gear" />
-        </button>
-        <button
-          type="button"
           class="icon-btn"
           data-testid="tool-dock-collapse"
           title="收起工具箱"
@@ -233,16 +174,6 @@ onBeforeUnmount(() => {
       <AppIcon name="chevrons-left" />
     </button>
   </div>
-
-  <ConfirmDialog
-    :open="clearConfirmOpen"
-    :title="toolbox.tab === 'ai' ? '清空会话' : '清空备注'"
-    :message="clearConfirmMessage"
-    :confirm-text="toolbox.tab === 'ai' ? '清空' : '删除'"
-    danger
-    @confirm="onClearConfirmed"
-    @cancel="clearConfirmOpen = false"
-  />
 </template>
 
 <style scoped>
@@ -295,16 +226,6 @@ onBeforeUnmount(() => {
 .header-actions {
   display: flex;
   align-items: center;
-}
-
-.clear-button {
-  font-size: 12px;
-  padding: 3px 8px;
-}
-
-.clear-button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .tool-rail {

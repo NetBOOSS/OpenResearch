@@ -556,6 +556,12 @@
 }
 
 /* ── 页面缓存 / 软件更新 ───────────────────────────────────────── */
+/* 大白话说明句（R5/C4，owner 意见 12）：固定在分区最上面，与下面的状态行只隔一点。 */
+.cache-desc {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
 .cache-row {
   display: flex;
   align-items: center;

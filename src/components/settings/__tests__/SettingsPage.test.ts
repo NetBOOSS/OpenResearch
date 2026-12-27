@@ -31,16 +31,18 @@ beforeEach(() => {
   mocks.listModelProviders.mockResolvedValue([]);
 });
 
-describe("SettingsPage：独立设置页（R1/T4；R4/T8 按原型 06 页重排）", () => {
-  it("页头是「Settings / 设置」，三个分区照原型的顺序：模型服务、页面缓存、软件更新", async () => {
+describe("SettingsPage：独立设置页（R1/T4；R4/T8 按原型 06 页重排；R5/C4 加外观与对话）", () => {
+  it("页头是「Settings / 设置」，分区顺序：外观、对话、模型服务、页面缓存、软件更新", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
     expect(wrapper.find(".set-head .eyebrow").text()).toBe("Settings");
     expect(wrapper.find(".set-head h2").text()).toBe("设置");
 
     const titles = wrapper.findAll(".set-section h3").map((heading) => heading.text());
-    expect(titles).toEqual(["模型服务", "页面缓存", "软件更新"]);
+    expect(titles).toEqual(["外观", "对话", "模型服务", "页面缓存", "软件更新"]);
     for (const id of [
+      "settings-section-appearance",
+      "settings-section-sendkey",
       "settings-section-providers",
       "settings-section-cache",
       "settings-section-update",
@@ -57,7 +59,7 @@ describe("SettingsPage：独立设置页（R1/T4；R4/T8 按原型 06 页重排�
   it("分区不再是一张张卡片：整页滚动，样式类照原型（set-scroll / set-section）", async () => {
     const wrapper = await open();
     expect(wrapper.find(".settings-page > .set-scroll > .set-head").exists()).toBe(true);
-    expect(wrapper.findAll(".set-scroll > .set-section")).toHaveLength(3);
+    expect(wrapper.findAll(".set-scroll > .set-section")).toHaveLength(5);
     expect(wrapper.find(".settings-section").exists()).toBe(false);
   });
 

@@ -97,3 +97,79 @@ describe("主题（三期 R4/T1）", () => {
     expect(localStorage.getItem("paper-reader.theme")).toBe("light");
   });
 });
+
+describe("主题三选（R5/C4，owner 意见 12/13：深色 / 浅色 / 跟随系统）", () => {
+  /** 可控的 matchMedia 替身：matches 可改，change 监听器收进来手动触发。 */
+  function stubMatchMedia() {
+    const listeners: Array<() => void> = [];
+    const media = {
+      matches: false,
+      addEventListener: (_type: string, listener: () => void) => {
+        listeners.push(listener);
+      },
+    };
+    vi.stubGlobal("matchMedia", () => media);
+    return {
+      setPreference(light: boolean) {
+        media.matches = light;
+      },
+      fireChange() {
+        for (const listener of listeners) {
+          listener();
+        }
+      },
+    };
+  }
+
+  beforeEach(() => {
+    theme.preference = "dark";
+  });
+
+  it("库里的权威值是 system：按系统的 prefers-color-scheme 解析（默认深色），偏好记成 system", async () => {
+    const media = stubMatchMedia();
+    settingsValue("system");
+    await initTheme();
+    expect(theme.preference).toBe("system");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(theme.current).toBe("dark");
+
+    // 系统切成浅色：应用实时跟上（改界面 + 刷缓存）。
+    media.setPreference(true);
+    media.fireChange();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(theme.current).toBe("light");
+    expect(localStorage.getItem("paper-reader.theme")).toBe("light");
+
+    // 系统又切回深色：同样跟上。
+    media.setPreference(false);
+    media.fireChange();
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  });
+
+  it("setTheme('system') 写库 system；系统此刻是浅色就落浅色", async () => {
+    const media = stubMatchMedia();
+    media.setPreference(true);
+    settingsValue("dark");
+    await setTheme("system");
+    expect(mocks.store.get("theme")).toBe("system");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(localStorage.getItem("paper-reader.theme")).toBe("light");
+  });
+
+  it("从跟随系统切回深浅某一档后，系统的切换不再影响界面", async () => {
+    const media = stubMatchMedia();
+    settingsValue("system");
+    await setTheme("dark");
+    media.setPreference(true);
+    media.fireChange();
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(theme.current).toBe("dark");
+  });
+
+  it("库里记了认不出的值（手改过）：回深色默认", async () => {
+    settingsValue("black");
+    await initTheme();
+    expect(theme.preference).toBe("dark");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+  });
+});
