@@ -6,24 +6,22 @@
  *
  * 性能打点：字节加载 / 文档解析 / 首页渲染 耗时写入隐藏 DOM（perf-timing）。
  */
-import {
-  type ComponentPublicInstance,
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  watch,
-} from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
-import SelectionToolbar, { type SelectionAnchor } from "./SelectionToolbar.vue";
+import SelectionToolbar, {
+  type SelectionAction,
+  type SelectionAnchor,
+} from "./SelectionToolbar.vue";
+import SelectionContextMenu from "./SelectionContextMenu.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslateView from "./TranslateView.vue";
 import TranslatedPageLayer from "./TranslatedPageLayer.vue";
-import AnnotationBox from "./AnnotationBox.vue";
+import NoteEditor from "./NoteEditor.vue";
+import NoteFlag from "./NoteFlag.vue";
+import NotePin from "./NotePin.vue";
 import type { NoteRecord } from "../../api/annotations";
+import type { HighlightColor } from "../../api/highlights";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import {
@@ -37,6 +35,17 @@ import {
 } from "../../reader/text";
 import { createLocator, type Locator, type PagePosition } from "../../reader/locate";
 import { buildPageLayouts, type PageLayout } from "../../reader/translateLayout";
+import {
+  anchorRect,
+  clearMarks,
+  endRectOf,
+  pageTextOf as layerTextOf,
+  placeAnchor,
+  rangeOffsets,
+  rectOf,
+  resolveMarkOffsets,
+  wrapRange,
+} from "../../reader/textMarks";
 import {
   concurrency,
   concurrencyError,
@@ -59,17 +68,27 @@ import {
   translateSelection,
 } from "../../ai/store";
 import {
-  DEFAULT_NOTE_COLOR,
+  NO_NOTE_COLOR,
   createNoteAt,
+  createTextNote,
+  isTextNote,
   loadNotes,
   moveNote,
   noteStore,
   noteUi,
   notesOf,
   removeNote,
+  requestNoteFocus,
   saveNoteContent,
-  setNoteColor,
 } from "../../reader/annotationStore";
+import {
+  addHighlight,
+  highlightsOf,
+  highlightsOverlapping,
+  highlightStore,
+  loadHighlights,
+  removeHighlight,
+} from "../../reader/highlightStore";
 
 const props = defineProps<{
   paper: PaperRecord;
@@ -273,14 +292,16 @@ watch(effectiveScale, async () => {
 });
 
 // ---------- 划选动作（T6.1 / T6.2）----------
-// 翻译：译文流式出现在贴着选区的浮层里；解释 / 提问：预填进右栏对话的输入框。
-function onSelectionAction(
-  kind: "translate" | "explain" | "ask",
-  text: string,
-  anchor: SelectionAnchor,
-) {
+// 翻译：译文流式出现在贴着选区的浮层里；解释 / 问 AI：预填进右栏对话的输入框；
+// 加备注（三期 R4/T5）：在选区行尾打开备注输入浮层。
+function onSelectionAction(kind: SelectionAction, text: string, anchor: SelectionAnchor) {
   if (kind === "translate") {
     void translateSelection(text, anchor);
+  } else if (kind === "note") {
+    const target = selectionTarget();
+    if (target) {
+      openTextDraft(target);
+    }
   } else {
     prefillFromSelection(kind, text, anchor.pageNumber);
   }
@@ -591,35 +612,31 @@ watch(translationOnly, async (only) => {
   }
 });
 
-// ---------- 页内原位备注（T7.1 / T7.2；M7 F4 改成「放置模式」；R1/T3 起列表在工具箱备注标签）----------
+// ---------- 备注（T7.1 / T7.2；M7 F4 放置模式；R1/T3 列表在工具箱备注标签；三期 R4/T5 图钉 / 行尾角标 / 底色）----------
 /**
  * 放置模式：工具栏点「备注」或工具箱备注面板点「新增备注」进入，页面上的光标变成十字；
- * 在页面上点一下，那个位置出现一条新备注的输入框并聚焦。放一条就退出（不再连续点着插入）；
+ * 在页面上点一下，那个位置钉上一枚图钉并打开输入浮层。放一条就退出（不再连续点着插入）；
  * Esc 或再点工具栏也可以退出。
+ *
+ * 三期 R4/T5 起备注分两种形态（原型 page-7）：位置备注 = 图钉（26px，可拖），文字备注 =
+ * 选区末尾的行尾角标（偏移是页文本层的字符偏移，见 reader/textMarks.ts）。两种都不带色板，
+ * 悬停出预览卡，编辑走同一款输入浮层。底色（highlights）是独立的东西：只给文字上色，
+ * 走选区右键菜单，增删改都不碰备注。
  */
 const annotateMode = ref(false);
-/** 正在编辑的备注（同一时间只有一条）。 */
-const editingNoteId = ref<number | null>(null);
 
-/** 还没存库的新备注：点页面后出现在那个位置、正在输入的那一条。 */
+/** 还没存库的新位置备注：点页面后钉在那个位置的图钉。 */
 interface NoteDraft {
   page: number;
   x: number;
   y: number;
-  color: string;
   /** 正在存库：这时先不收起，等结果 */
   saving: boolean;
 }
 
 const noteDraft = ref<NoteDraft | null>(null);
-/** 页面上那个草稿框（保存失败时要让它可以再存一次）。 */
-const draftBox = ref<InstanceType<typeof AnnotationBox> | null>(null);
 
-function setDraftBox(el: Element | ComponentPublicInstance | null) {
-  draftBox.value = el as InstanceType<typeof AnnotationBox> | null;
-}
-
-/** 草稿框用的假 id：真正的 id 要等存库之后才有。 */
+/** 草稿图钉用的假 id：真正的 id 要等存库之后才有。 */
 const DRAFT_NOTE_ID = -1;
 
 const draftNote = computed<NoteRecord | null>(() => {
@@ -634,7 +651,7 @@ const draftNote = computed<NoteRecord | null>(() => {
     anchorType: "position",
     posX: draft.x,
     posY: draft.y,
-    color: draft.color,
+    color: NO_NOTE_COLOR,
     content: "",
     textStart: null,
     textEnd: null,
@@ -642,12 +659,40 @@ const draftNote = computed<NoteRecord | null>(() => {
     createdAt: "",
   };
 });
+
+/**
+ * 还没存库的新文字备注：右键菜单 / 选区浮条的「添加备注」。
+ * `start` / `end` 是选区在该页文本层里的字符偏移；`x` / `y` 是选区行尾在页面里的像素位置
+ * （输入浮层挂在那里）。
+ */
+interface TextNoteDraft {
+  page: number;
+  start: number;
+  end: number;
+  quote: string;
+  x: number;
+  y: number;
+  /** 正在存库：这时先不收起，等结果 */
+  saving: boolean;
+}
+
+const textDraft = ref<TextNoteDraft | null>(null);
+
+/** 正在编辑的已有备注（同一时间只有一条）：它的输入浮层开着。 */
+const editingNoteId = ref<number | null>(null);
+const noteSaving = ref(false);
+const editingNote = computed(
+  () => notes.value.find((note) => note.id === editingNoteId.value) ?? null,
+);
+
 /** 从侧栏跳过来时闪一下的那条。 */
 const highlightNoteId = ref<number | null>(null);
 let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 let jumpTimer: ReturnType<typeof setTimeout> | null = null;
 
 const notes = computed(() => notesOf(props.paper.id));
+/** 这篇文献的底色（三期 R4/T5）：画在文本层里，与备注无关。 */
+const highlights = computed(() => highlightsOf(props.paper.id));
 
 // ---------- 工具箱备注面板发来的动作（R1/T3，信号见 annotationStore.noteUi） ----------
 // 面板点「新增备注」：进入放置模式（与工具栏按钮同一条路径）。
@@ -697,31 +742,44 @@ function toggleAnnotateMode() {
   }
 }
 
+/** 提示条上的原因：备注与底色两边的错误，谁有报谁（都有就并排）。 */
+const noteErrorText = computed(() =>
+  [noteStore.error, highlightStore.error].filter((message) => message !== "").join("；"),
+);
+
 function clearNoteError() {
   noteStore.error = "";
+  highlightStore.error = "";
 }
 
 function clamp01(value: number) {
   return Math.min(Math.max(value, 0), 1);
 }
 
-/** 从侧栏跳到备注所在页：连续模式把框滚到视口中间，停下后闪一下；单页模式切到那一页再闪。 */
+/**
+ * 从侧栏跳到备注所在页：连续模式把图钉 / 角标滚到视口中间，停下后闪一下；
+ * 单页模式切到那一页再闪。文字备注的角标要等那一页的文本层画出来才有（按需渲染）：
+ * 先把那一页滚进视口，等角标出现再对准。
+ */
 function jumpToNote(note: NoteRecord) {
   clearNoteTimers();
   highlightNoteId.value = null;
   currentPageNumber.value = clampPage(note.page);
   if (mode.value === "continuous") {
-    const el = noteBoxOf(note.id);
-    if (el) {
-      // 连续模式下所有页都在文档里，框一定找得到：一次滚动直接到位。
+    const marker = noteMarkerOf(note.id);
+    if (marker) {
+      // 连续模式下所有页都在文档里：一次滚动直接到位。
       landOn(note.page, note.id);
-      el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      marker.scrollIntoView?.({ block: "center", behavior: "smooth" });
       return;
     }
+    // 连续模式但这一页还没出文本层（滚到才渲染）：先把这一页滚进来。
+    pageElementOf(note.page)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    landOn(note.page, note.id);
   }
-  // 单页模式：页码已经切过去，等新页面挂出来、框出现，再滚过去高亮。
+  // 等图钉 / 角标出现（翻过去的页刚挂出来，或者那一页的文本层刚画好），再滚过去高亮。
   const reveal = (triesLeft: number) => {
-    const el = noteBoxOf(note.id);
+    const el = noteMarkerOf(note.id);
     if (!el) {
       if (triesLeft > 0) {
         jumpTimer = setTimeout(() => reveal(triesLeft - 1), 100);
@@ -734,8 +792,13 @@ function jumpToNote(note: NoteRecord) {
   jumpTimer = setTimeout(() => reveal(15), 150);
 }
 
-function noteBoxOf(id: number): HTMLElement | null {
-  return scrollEl.value?.querySelector(`[data-testid="note-box-${id}"]`) ?? null;
+/** 备注在页面上那枚东西（位置备注的图钉 / 文字备注的行尾角标）。 */
+function noteMarkerOf(id: number): HTMLElement | null {
+  return (
+    scrollEl.value?.querySelector(
+      `[data-testid="note-pin-${id}"], [data-testid="note-flag-${id}"]`,
+    ) ?? null
+  );
 }
 
 function flashNote(id: number) {
@@ -878,60 +941,93 @@ function onLayerClick(event: MouseEvent, pageNumber: number) {
     page: pageNumber,
     x: clamp01((event.clientX - rect.left) / rect.width),
     y: clamp01((event.clientY - rect.top) / rect.height),
-    color: DEFAULT_NOTE_COLOR,
     saving: false,
   };
 }
 
-/** 草稿里写了东西（Enter / 点别处 / Esc）：连同位置、颜色一起存库。 */
+/** 草稿图钉被拖了：新位置记在草稿上，存库时一起写进去。 */
+function onDraftMoved(posX: number, posY: number) {
+  if (noteDraft.value) {
+    noteDraft.value.x = posX;
+    noteDraft.value.y = posY;
+  }
+}
+
+/** 位置备注存库（保存按钮 / Enter / 写了字点别处）。没写内容就只是收起，不建空备注。 */
 function onDraftSave(content: string) {
   const draft = noteDraft.value;
   if (!draft) {
     return;
   }
+  if (content.trim() === "") {
+    noteDraft.value = null;
+    return;
+  }
   draft.saving = true;
-  void createNoteAt(props.paper.id, draft.page, draft.x, draft.y, content, draft.color)
+  void createNoteAt(props.paper.id, draft.page, draft.x, draft.y, content)
     .then(() => {
       if (noteDraft.value === draft) {
         noteDraft.value = null;
       }
     })
     .catch(() => {
-      // 存不进去：草稿留在页面上，写好的字不丢（原因显示在侧栏）；框可以接着改、再存。
+      // 存不进去：草稿留在页面上，写好的字不丢（原因显示在提示条）；可以接着改、再存。
       if (noteDraft.value === draft) {
         draft.saving = false;
-        draftBox.value?.rearm();
       }
     });
-}
-
-/** 草稿框收起（没写内容，或输入法外的 Esc / × / 点别处触发的空保存）：没在存库就丢弃。 */
-function onDraftDone() {
-  const draft = noteDraft.value;
-  if (!draft || draft.saving) {
-    return;
-  }
-  noteDraft.value = null;
 }
 
 function discardDraft() {
   noteDraft.value = null;
 }
 
-/** 草稿换颜色：先记在草稿上，存库时一起写进去。 */
-function onDraftRecolor(color: string) {
-  if (noteDraft.value) {
-    noteDraft.value.color = color;
+/** 文字备注存库：偏移与引文一起写进去（角标按它们落在选区行尾）。 */
+function onTextDraftSave(content: string) {
+  const draft = textDraft.value;
+  if (!draft) {
+    return;
+  }
+  if (content.trim() === "") {
+    textDraft.value = null;
+    return;
+  }
+  draft.saving = true;
+  void createTextNote(props.paper.id, {
+    page: draft.page,
+    textStart: draft.start,
+    textEnd: draft.end,
+    textQuote: draft.quote,
+    content,
+  })
+    .then(() => {
+      if (textDraft.value === draft) {
+        textDraft.value = null;
+      }
+    })
+    .catch(() => {
+      if (textDraft.value === draft) {
+        draft.saving = false;
+      }
+    });
+}
+
+function discardTextDraft() {
+  textDraft.value = null;
+}
+
+/** 已有备注改完内容：存进去了才收浮层；没存进去浮层留着，字不丢。 */
+async function onNoteEditSave(id: number, content: string) {
+  noteSaving.value = true;
+  const saved = await saveNoteContent(id, content);
+  noteSaving.value = false;
+  if (saved && editingNoteId.value === id) {
+    editingNoteId.value = null;
   }
 }
 
-function endEditing() {
+function closeNoteEditing() {
   editingNoteId.value = null;
-}
-
-function onNoteSave(id: number, content: string) {
-  void saveNoteContent(id, content);
-  endEditing();
 }
 
 function onNoteMoved(id: number, posX: number, posY: number) {
@@ -940,12 +1036,375 @@ function onNoteMoved(id: number, posX: number, posY: number) {
 
 function onNoteRemove(id: number) {
   if (editingNoteId.value === id) {
-    endEditing();
+    editingNoteId.value = null;
   }
   if (highlightNoteId.value === id) {
     highlightNoteId.value = null;
   }
   void removeNote(id);
+}
+
+/** 点了行尾角标：备注面板里那一条亮着并滚过来（原型：flag 点击 → 列表条目 is-active）。 */
+function onNoteLocate(id: number) {
+  requestNoteFocus(id);
+}
+
+// ---------- 输入浮层的落点 ----------
+/** 这一页的占位尺寸（CSS 像素）：算边缘规则用；没排版的环境里是 0。 */
+function pageSizeOf(page: number): { width: number; height: number } {
+  const el = pageElementOf(page)?.querySelector<HTMLElement>(".page-placeholder");
+  return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
+}
+
+const draftAnchorStyle = computed(() => {
+  const draft = noteDraft.value;
+  if (!draft) {
+    return {};
+  }
+  return {
+    left: `${(draft.x * 100).toFixed(3)}%`,
+    top: `${(draft.y * 100).toFixed(3)}%`,
+  };
+});
+
+/** 草稿图钉旁输入浮层的朝向。 */
+const draftEditorSide = computed(() => {
+  const draft = noteDraft.value;
+  if (!draft) {
+    return { placement: "above" as const, align: "right" as const };
+  }
+  const size = pageSizeOf(draft.page);
+  return editorPlacement(draft.page, draft.x * size.width, draft.y * size.height, true);
+});
+
+/**
+ * 输入浮层摆在锚点的哪一侧：贴着页顶的放下面，贴着左右边缘的换一侧对齐
+ * （内容不伸出显示范围）。`pin`：锚点是图钉（默认右缘对齐，原型的 is-above is-right）。
+ */
+function editorPlacement(page: number, x: number, y: number, pin: boolean) {
+  const POP_WIDTH = 320;
+  const POP_HEIGHT = 190;
+  const width = pageSizeOf(page).width;
+  // 图钉：默认右缘对齐，太靠左才换左缘；文字备注：默认左缘对齐，伸出去才换右缘。
+  const toLeft = pin ? x < POP_WIDTH + 20 : width > 0 && x + POP_WIDTH > width;
+  return {
+    placement: y < POP_HEIGHT ? ("below" as const) : ("above" as const),
+    align: toLeft ? ("left" as const) : ("right" as const),
+  };
+}
+
+/** 编辑已有备注时浮层的锚点：图钉的中心 / 行尾角标的中心。 */
+function editorAnchorStyle(note: NoteRecord) {
+  if (isTextNote(note)) {
+    const position = flagPositions.value.get(note.id) ?? { x: 0, y: 0 };
+    return { left: `${position.x + 8}px`, top: `${position.y + 8}px` };
+  }
+  return {
+    left: `${(note.posX * 100).toFixed(3)}%`,
+    top: `${(note.posY * 100).toFixed(3)}%`,
+  };
+}
+
+function editorSide(note: NoteRecord) {
+  const size = pageSizeOf(note.page);
+  if (isTextNote(note)) {
+    const position = flagPositions.value.get(note.id) ?? { x: 0, y: 0 };
+    return editorPlacement(note.page, position.x + 8, position.y + 8, false);
+  }
+  return editorPlacement(note.page, note.posX * size.width, note.posY * size.height, true);
+}
+
+/** 这一页上开着输入浮层：图层提到最上面（浮层伸到相邻页上也不会被盖住）。 */
+function editorOnPage(pageNumber: number): boolean {
+  return (
+    (noteDraft.value !== null && noteDraft.value.page === pageNumber) ||
+    (textDraft.value !== null && textDraft.value.page === pageNumber) ||
+    (editingNote.value !== null && editingNote.value.page === pageNumber)
+  );
+}
+
+// ---------- 正文上的标记（三期 R4/T5）：底色 + 文字备注的行尾角标 ----------
+/**
+ * 各页的文本层：PdfPage 画好时报上来（缩放后是新的一层，会再报），标记打在它里面。
+ * 视口外的页按需渲染，所以没画过文本层的页先没有标记；画好那一层时补上。
+ */
+const textLayers = new Map<number, HTMLElement>();
+/**
+ * 文字备注的角标在各自页面里的像素位置（noteId → 位置 + 预览卡朝向）；文本层画好 / 重画后重量。
+ */
+interface FlagPosition {
+  x: number;
+  y: number;
+  /** 贴着页顶：预览卡放角标下面（上面放不下） */
+  below: boolean;
+  /** 预览卡怎么对齐：靠页面右缘时右缘对齐、靠左缘时左缘对齐，否则居中 */
+  align: "left" | "center" | "right";
+}
+
+/** 预览卡的大小（见 annotations.css 的 .note-pop）。 */
+const NOTE_CARD_WIDTH = 230;
+const NOTE_CARD_HEIGHT = 150;
+
+const flagPositions = ref<Map<number, FlagPosition>>(new Map());
+
+function onTextLayer(pageNumber: number, layer: HTMLElement) {
+  textLayers.set(pageNumber, layer);
+  if (markedPages.value.has(pageNumber)) {
+    rebuildMarks([pageNumber]);
+  }
+}
+
+/** 有底色或文字备注的那些页。 */
+const markedPages = computed(() => {
+  const pages = new Set<number>();
+  for (const mark of highlights.value) {
+    pages.add(mark.page);
+  }
+  for (const note of notes.value) {
+    if (isTextNote(note)) {
+      pages.add(note.page);
+    }
+  }
+  return pages;
+});
+
+// 标记增删改：受影响的页重打——新集合里的（画上）和旧集合里的（撤掉）都算。
+watch(markedPages, (pages, before) => {
+  rebuildMarks(new Set([...pages, ...(before ?? [])]));
+});
+
+function rebuildMarks(pages: Iterable<number>) {
+  for (const page of pages) {
+    const layer = textLayers.get(page);
+    if (!layer) {
+      continue;
+    }
+    if (!layer.isConnected) {
+      // 那一页卸载了（单页模式翻走）：记着的这层作废。
+      textLayers.delete(page);
+      continue;
+    }
+    clearMarks(layer);
+    const pageText = layerTextOf(layer);
+    for (const mark of highlights.value) {
+      if (mark.page !== page) {
+        continue;
+      }
+      const range = resolveMarkOffsets(pageText, mark.textStart, mark.textEnd, mark.textQuote);
+      if (range) {
+        wrapRange(layer, range.start, range.end, `hl-${mark.color}`, {
+          highlightId: String(mark.id),
+        });
+      }
+    }
+    for (const note of notes.value) {
+      if (note.page !== page || !isTextNote(note)) {
+        continue;
+      }
+      if (note.textStart === null || note.textEnd === null) {
+        continue;
+      }
+      const range = resolveMarkOffsets(pageText, note.textStart, note.textEnd, note.textQuote);
+      if (!range) {
+        continue;
+      }
+      const wraps = wrapRange(layer, range.start, range.end, "note-hl", {
+        noteId: String(note.id),
+      });
+      if (wraps.length > 0) {
+        placeAnchor(wraps[wraps.length - 1], { noteId: String(note.id) });
+      }
+    }
+  }
+  void nextTick(measureFlags);
+}
+
+/** 按文本层里的零宽锚点量出每枚角标的位置（选区最后一行的行尾：上提半个角标、右挪 3px）。 */
+function measureFlags() {
+  const positions = new Map<number, FlagPosition>();
+  for (const layer of textLayers.values()) {
+    const base = layer.closest<HTMLElement>(".page-placeholder")?.getBoundingClientRect();
+    if (!base) {
+      continue;
+    }
+    for (const anchor of layer.querySelectorAll<HTMLElement>('[data-text-mark="anchor"]')) {
+      const noteId = Number(anchor.dataset.noteId);
+      const rect = anchorRect(anchor);
+      if (!Number.isFinite(noteId) || !rect) {
+        continue;
+      }
+      const x = Math.max(0, rect.right - base.left + 3);
+      const y = Math.max(0, rect.top - base.top + rect.height / 2 - 8);
+      // 页面还没量出宽度（没排版的环境）：按居中。
+      const align =
+        base.width <= 0
+          ? "center"
+          : x + NOTE_CARD_WIDTH / 2 > base.width
+            ? "right"
+            : x - NOTE_CARD_WIDTH / 2 < 0
+              ? "left"
+              : "center";
+      positions.set(noteId, { x, y, below: y < NOTE_CARD_HEIGHT, align });
+    }
+  }
+  flagPositions.value = positions;
+}
+
+// ---------- 选区右键菜单（三期 R4/T5）----------
+/** 阅读器文本层里的当前选区及其落点：右键菜单与选区浮条的「加备注」共用。 */
+interface SelectionTarget {
+  page: number;
+  start: number;
+  end: number;
+  text: string;
+  /** 选区行尾在页面里的像素位置：备注输入浮层挂在这里 */
+  endX: number;
+  endY: number;
+  /** 整个选区的框（视口坐标）：翻译浮层贴着它 */
+  left: number;
+  top: number;
+  bottom: number;
+}
+
+const selectionToolbar = ref<InstanceType<typeof SelectionToolbar> | null>(null);
+
+function selectionTarget(): SelectionTarget | null {
+  const selection = document.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    return null;
+  }
+  const range = selection.getRangeAt(0);
+  const root = range.commonAncestorContainer;
+  const layer = (root instanceof Element ? root : root.parentElement)?.closest<HTMLElement>(
+    ".textLayer",
+  );
+  if (!layer || !scrollEl.value?.contains(layer)) {
+    return null;
+  }
+  const offsets = rangeOffsets(layer, range);
+  if (!offsets || offsets.text.trim() === "") {
+    return null;
+  }
+  const pageNumber = Number(layer.closest("[data-page-number]")?.getAttribute("data-page-number"));
+  const pageRect = layer.closest<HTMLElement>(".page-placeholder")?.getBoundingClientRect();
+  const box = rectOf(range);
+  const end = endRectOf(range) ?? box;
+  return {
+    page: pageNumber,
+    start: offsets.start,
+    end: offsets.end,
+    text: offsets.text,
+    // 行尾换算成页面里的像素；没排版时按视口坐标（都是 0）。
+    endX: pageRect && end ? end.right - pageRect.left : 0,
+    endY: pageRect && end ? end.top - pageRect.top + end.height / 2 - 8 : 0,
+    left: (box?.left ?? 0) + (box?.width ?? 0) / 2,
+    top: box?.top ?? 0,
+    bottom: box?.bottom ?? 0,
+  };
+}
+
+/** 右键菜单开着时的选区（菜单里的动作都对着它）。 */
+const contextMenu = ref<{ x: number; y: number; target: SelectionTarget } | null>(null);
+
+/** 正文里右键：选着文字就出自己的菜单（翻译 / 复制 / 添加备注 / 添加底色）；没选就交给系统。 */
+function onReaderContextMenu(event: MouseEvent) {
+  const target = selectionTarget();
+  if (!target) {
+    return;
+  }
+  event.preventDefault();
+  selectionToolbar.value?.hide();
+  contextMenu.value = { x: event.clientX, y: event.clientY, target };
+}
+
+/** 选区压到了已有的底色：菜单里多一项「清除底色」。 */
+const contextOverHighlight = computed(
+  () =>
+    contextMenu.value !== null &&
+    highlightsOverlapping(
+      props.paper.id,
+      contextMenu.value.target.page,
+      contextMenu.value.target.start,
+      contextMenu.value.target.end,
+    ).length > 0,
+);
+
+function closeContextMenu() {
+  contextMenu.value = null;
+}
+
+/** 复制选中文字。剪贴板不可用（老 WebKit、没权限）时静默：菜单照常关掉。 */
+function copySelectionText(text: string) {
+  try {
+    void navigator.clipboard?.writeText(text)?.catch(() => {});
+  } catch {
+    // 同上：复制失败不打扰阅读。
+  }
+}
+
+function contextTarget(): SelectionTarget | null {
+  const target = contextMenu.value?.target ?? null;
+  closeContextMenu();
+  return target;
+}
+
+function onContextTranslate() {
+  const target = contextTarget();
+  if (target) {
+    void translateSelection(target.text, {
+      left: target.left,
+      top: target.top,
+      bottom: target.bottom,
+    });
+  }
+}
+
+function onContextCopy() {
+  const target = contextTarget();
+  if (target) {
+    copySelectionText(target.text);
+  }
+}
+
+function onContextNote() {
+  const target = contextTarget();
+  if (target) {
+    openTextDraft(target);
+  }
+}
+
+/** 添加底色：这段选区已经被一条底色完全盖住时，那条换色（不叠新的）。 */
+function onContextColor(color: HighlightColor) {
+  const target = contextTarget();
+  if (target) {
+    void addHighlight(props.paper.id, target.page, target.start, target.end, color, target.text);
+  }
+}
+
+/** 清除底色：与选区有交集的底色都清掉。 */
+async function onContextClearHighlight() {
+  const target = contextTarget();
+  if (!target) {
+    return;
+  }
+  const marks = highlightsOverlapping(props.paper.id, target.page, target.start, target.end);
+  for (const mark of marks) {
+    await removeHighlight(mark.id);
+  }
+}
+
+/** 在一段选区上新建文字备注：输入浮层落在选区行尾。 */
+function openTextDraft(target: SelectionTarget) {
+  closeNoteEditing();
+  textDraft.value = {
+    page: target.page,
+    start: target.start,
+    end: target.end,
+    quote: target.text.slice(0, 2000),
+    x: target.endX,
+    y: target.endY,
+    saving: false,
+  };
 }
 
 /** 滚动：选区离开原位就关掉翻译浮层；并按位置更新当前页；译文面板开着时带着它滚。 */
@@ -1061,6 +1520,7 @@ async function cachePageTexts(): Promise<void> {
 onMounted(() => {
   openTask = open();
   void loadNotes(props.paper.id);
+  void loadHighlights(props.paper.id);
   registerReader({
     currentPage: () => currentPageNumber.value,
     pageText: pageTextOf,
@@ -1622,7 +2082,7 @@ async function flushProgress() {
 
       <!-- 备注的放置提示与出错提示（R1/T3 起备注列表在工具箱的备注标签里，这里只剩提示条） -->
       <div
-        v-if="annotateMode || noteDraft !== null || noteStore.error !== ''"
+        v-if="annotateMode || noteDraft !== null || noteErrorText !== ''"
         class="annotation-status"
         data-testid="annotation-status"
       >
@@ -1636,12 +2096,8 @@ async function flushProgress() {
         >
           写完点别处或按 Enter 保存；没写内容就收起，不会留下空备注。
         </div>
-        <div
-          v-if="noteStore.error !== ''"
-          class="annotations-error"
-          data-testid="annotations-error"
-        >
-          {{ noteStore.error }}
+        <div v-if="noteErrorText !== ''" class="annotations-error" data-testid="annotations-error">
+          {{ noteErrorText }}
           <button
             type="button"
             class="annotation-error-close"
@@ -1676,6 +2132,7 @@ async function flushProgress() {
         :class="{ single: mode === 'single' }"
         data-testid="reader-scroll"
         @scroll="onReaderScroll"
+        @contextmenu="onReaderContextMenu"
       >
         <!-- 连续滚动：全部页占位，按需渲染；单页模式：只渲染当前页（key 带模式，切页即重挂） -->
         <PdfPage
@@ -1685,6 +2142,7 @@ async function flushProgress() {
           :page-number="n"
           :scale="effectiveScale"
           @rendered="onRendered"
+          @textlayer="onTextLayer"
         >
           <template #overlay="{ pageNumber, inView }">
             <!-- 排版保真（三期 R3/T1）：遮白与译文按原版式覆盖；备注层在它上面（可点可拖）。
@@ -1702,37 +2160,73 @@ async function flushProgress() {
             />
             <div
               class="annotation-layer"
-              :class="{ inserting: annotateMode }"
+              :class="{ inserting: annotateMode, 'has-editor': editorOnPage(pageNumber) }"
               :data-testid="`annotation-layer-${pageNumber}`"
               :title="annotateMode ? '点击这个位置放一条备注' : undefined"
               @click="onLayerClick($event, pageNumber)"
             >
-              <!-- 还没存库的新备注：刚点出来的那个位置上的输入框 -->
-              <AnnotationBox
-                v-if="noteDraft !== null && noteDraft.page === pageNumber"
-                :ref="setDraftBox"
-                :note="draftNote!"
-                editing
-                :highlight="false"
-                escape-saves
-                placeholder="写点备注…（Enter 或点别处保存）"
-                @done="onDraftDone"
-                @save="onDraftSave"
-                @recolor="onDraftRecolor"
-                @remove="discardDraft"
+              <!-- 位置备注 = 图钉；文字备注 = 选区行尾的角标（选中的文字与底色本身画在文本层里） -->
+              <template v-for="note in notesForPage(pageNumber)" :key="note.id">
+                <NoteFlag
+                  v-if="isTextNote(note) && flagPositions.get(note.id) !== undefined"
+                  :note="note"
+                  :x="flagPositions.get(note.id)!.x"
+                  :y="flagPositions.get(note.id)!.y"
+                  :below="flagPositions.get(note.id)!.below"
+                  :align="flagPositions.get(note.id)!.align"
+                  :highlight="highlightNoteId === note.id"
+                  :editing="editingNoteId === note.id"
+                  @locate="onNoteLocate(note.id)"
+                  @edit="editingNoteId = note.id"
+                  @remove="onNoteRemove(note.id)"
+                />
+                <NotePin
+                  v-else-if="!isTextNote(note)"
+                  :note="note"
+                  :highlight="highlightNoteId === note.id"
+                  :editing="editingNoteId === note.id"
+                  @edit="editingNoteId = note.id"
+                  @remove="onNoteRemove(note.id)"
+                  @moved="(posX, posY) => onNoteMoved(note.id, posX, posY)"
+                />
+              </template>
+              <!-- 还没存库的位置备注：刚点出来的那个位置上的图钉 + 输入浮层（这时还没建备注） -->
+              <template v-if="noteDraft !== null && noteDraft.page === pageNumber">
+                <NotePin :note="draftNote!" editing :highlight="false" @moved="onDraftMoved" />
+                <NoteEditor
+                  :style="draftAnchorStyle"
+                  :page="pageNumber"
+                  position
+                  :anchor-half="13"
+                  :saving="noteDraft.saving"
+                  v-bind="draftEditorSide"
+                  @save="onDraftSave"
+                  @cancel="discardDraft"
+                />
+              </template>
+              <!-- 还没存库的文字备注：选区行尾的输入浮层 -->
+              <NoteEditor
+                v-if="textDraft !== null && textDraft.page === pageNumber"
+                :style="{ left: `${textDraft.x}px`, top: `${textDraft.y}px` }"
+                :page="pageNumber"
+                :saving="textDraft.saving"
+                v-bind="editorPlacement(pageNumber, textDraft.x, textDraft.y, false)"
+                @save="onTextDraftSave"
+                @cancel="discardTextDraft"
               />
-              <AnnotationBox
-                v-for="note in notesForPage(pageNumber)"
-                :key="note.id"
-                :note="note"
-                :editing="editingNoteId === note.id"
-                :highlight="highlightNoteId === note.id"
-                @edit="editingNoteId = note.id"
-                @done="endEditing"
-                @save="onNoteSave(note.id, $event)"
-                @recolor="setNoteColor(note.id, $event)"
-                @remove="onNoteRemove(note.id)"
-                @moved="(posX, posY) => onNoteMoved(note.id, posX, posY)"
+              <!-- 编辑已有备注（图钉 / 角标都走这一款浮层） -->
+              <NoteEditor
+                v-if="editingNote !== null && editingNote.page === pageNumber"
+                :key="editingNote.id"
+                :style="editorAnchorStyle(editingNote)"
+                :page="editingNote.page"
+                :position="!isTextNote(editingNote)"
+                :initial="editingNote.content"
+                :anchor-half="isTextNote(editingNote) ? 0 : 13"
+                :saving="noteSaving"
+                v-bind="editorSide(editingNote)"
+                @save="onNoteEditSave(editingNote.id, $event)"
+                @cancel="closeNoteEditing"
               />
             </div>
           </template>
@@ -1740,8 +2234,22 @@ async function flushProgress() {
       </div>
     </div>
 
-    <!-- 文本选中浮条：翻译 / 解释 / 提问 -->
-    <SelectionToolbar @action="onSelectionAction" />
+    <!-- 文本选中浮条：翻译 / 解释 / 问 AI / 加备注 -->
+    <SelectionToolbar ref="selectionToolbar" @action="onSelectionAction" />
+
+    <!-- 选区右键菜单（三期 R4/T5）：翻译 / 复制 / 添加备注 / 添加底色 -->
+    <SelectionContextMenu
+      v-if="contextMenu !== null"
+      :x="contextMenu.x"
+      :y="contextMenu.y"
+      :over-highlight="contextOverHighlight"
+      @translate="onContextTranslate"
+      @copy="onContextCopy"
+      @note="onContextNote"
+      @color="onContextColor"
+      @clear-highlight="onContextClearHighlight"
+      @close="closeContextMenu"
+    />
 
     <!-- 划选翻译的流式译文浮层 -->
     <TranslateOverlay />
@@ -1954,6 +2462,11 @@ async function flushProgress() {
 .annotation-layer.inserting {
   pointer-events: auto;
   cursor: crosshair;
+}
+
+/* 这一层上开着备注输入浮层（三期 R4/T5）：浮层会伸到相邻的页上，要盖在它们上面。 */
+.annotation-layer.has-editor {
+  z-index: 6;
 }
 
 .reader-scroll {

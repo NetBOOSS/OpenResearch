@@ -1,0 +1,431 @@
+/**
+ * 阅读器里的标注件（三期 R4/T5；原型 page-1 / page-7 的对应规则）：
+ * 选区浮条、右键菜单与底色弹层、正文上的底色与行尾角标、位置备注图钉、备注的
+ * 悬停预览卡与输入浮层。规则照抄原型 shared.css，颜色全部走令牌，两套主题自适应。
+ */
+
+/* ── 正文上的标记（画在 pdf.js 文本层里面）────────────────────────
+   文本层的官方规则把里面所有 span 都设成绝对定位；我们的包裹元素要留在行内，
+   否则被包住的文字会脱离行、后面的文字左移，和纸面上的字对不上。
+   包裹也不带内边距：原型里 .hl-* 的左右各 1px 会让文本层里的文字挪位 1–2px
+   （真 pdf.js v6.5 文本层上实测），选择区和纸面就对不准了。 */
+.textLayer [data-text-mark] {
+  position: static;
+  padding: 0;
+}
+
+/* 独立底色（与备注无关）：黄绿蓝粉 */
+.hl-yellow {
+  background: var(--hl-yellow);
+  padding: 0 1px;
+}
+.hl-green {
+  background: var(--hl-green);
+  padding: 0 1px;
+}
+.hl-blue {
+  background: var(--hl-blue);
+  padding: 0 1px;
+}
+.hl-pink {
+  background: var(--hl-pink);
+  padding: 0 1px;
+}
+
+/* 文字备注：不自带底色，只留包裹结构；锚点零宽，不挤动文字 */
+.note-hl {
+  padding: 0;
+}
+.note-flag-anchor {
+  display: inline;
+  width: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* ── 选区浮条（选中后浮出：翻译 / 解释 / 问 AI / 加备注）── */
+.floatbar {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.floatbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.floatbar button + button {
+  border-left: 1px solid var(--border-soft);
+}
+.floatbar button:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+/* ── 右键上下文菜单 ── */
+.ctx-menu {
+  position: fixed;
+  z-index: 104;
+  width: 200px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--fg-2);
+}
+.ctx-item:hover,
+.ctx-item.is-open {
+  background: var(--surface);
+  color: var(--fg);
+}
+.ctx-item .chev {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* ── 底色选择小弹层（右键菜单「添加底色」唤起，独立于备注）── */
+.hl-pop {
+  position: fixed;
+  z-index: 105;
+  display: flex;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  padding: 10px 12px;
+}
+.swatch {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch:hover {
+  border-color: var(--fg);
+}
+.swatch[data-hl="yellow"] {
+  background: var(--hl-yellow);
+}
+.swatch[data-hl="green"] {
+  background: var(--hl-green);
+}
+.swatch[data-hl="blue"] {
+  background: var(--hl-blue);
+}
+.swatch[data-hl="pink"] {
+  background: var(--hl-pink);
+}
+
+/* ── 文字备注的行尾角标 + 悬停预览卡 ──
+   这几样都画在备注图层里（图层自己 pointer-events: none，不挡文本选择），各自要能点。 */
+.note-flag-wrap,
+.note-pin-wrap,
+.note-pop-anchor {
+  pointer-events: auto;
+}
+.note-flag-wrap {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+}
+.note-flag-wrap.is-highlight .note-flag {
+  animation: note-flash 1.5s ease-out 1;
+}
+.note-flag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--fg);
+}
+.note-flag:hover {
+  color: var(--muted);
+}
+/* 预览卡居中在角标上方；靠页面左右边缘时改成边缘对齐，贴着页顶时放下面。 */
+.note-flag-wrap.align-right .note-pop {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.note-flag-wrap.align-left .note-pop {
+  left: 0;
+  transform: none;
+}
+.note-flag-wrap.at-bottom .note-pop,
+.note-pin-wrap.at-bottom .note-pop {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+
+/* ── 备注预览浮卡（角标与图钉共用；元信息：时间 + 编辑 / 删除）── */
+.note-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 230px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--fg-2);
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 12;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    visibility var(--motion-fast);
+}
+.note-flag-wrap:hover .note-pop,
+.note-flag-wrap:focus-within .note-pop,
+.note-pin-wrap:hover .note-pop,
+.note-pin-wrap:focus-within .note-pop {
+  opacity: 1;
+  visibility: visible;
+}
+.note-pop-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 9.9em; /* 6 行；再长的在卡里滚 */
+  overflow-y: auto;
+}
+.note-pop-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
+}
+.note-pop-time {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--meta);
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-pop-links {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.note-pop-links button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-size: 10.5px;
+  color: var(--fg);
+}
+.note-pop-links button:hover {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.note-pop-links button.is-confirming {
+  color: var(--danger);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── 位置备注图钉 ── */
+.note-pin-wrap {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  /* 图钉的中心钉在锚点上 */
+  transform: translate(-50%, -50%);
+}
+.note-pin-wrap.is-highlight .note-pin {
+  animation: note-flash 1.5s ease-out 1;
+}
+.note-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: var(--surface-warm);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  color: var(--fg);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.note-pin:hover {
+  background: var(--surface-hover);
+}
+.note-pin.dragging {
+  cursor: grabbing;
+}
+.note-pin.is-empty {
+  color: var(--muted);
+}
+.note-pin.hl-yellow {
+  background: var(--hl-yellow);
+}
+.note-pin.hl-green {
+  background: var(--hl-green);
+}
+.note-pin.hl-blue {
+  background: var(--hl-blue);
+}
+.note-pin.hl-pink {
+  background: var(--hl-pink);
+}
+.note-pop-pin {
+  display: flex;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+/* 图钉的预览卡：右缘对齐图钉、向上弹（贴着页面左缘也不会伸出去） */
+.note-pin-wrap .note-pop {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+/* 图钉靠页面左缘：预览卡改成左缘对齐，免得伸出页面 */
+.note-pin-wrap.at-left-edge .note-pop {
+  right: auto;
+  left: 0;
+}
+
+@keyframes note-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+/* ── 备注输入浮层（添加 / 编辑；没有色板）──
+   浮层挂在一个零尺寸的锚点上（页内坐标：角标的位置 / 图钉的中心），按上面的/下面的、
+   左对齐/右对齐四种类名摆。--anchor-half：触发它的东西（角标 0、图钉 13px）的半宽。 */
+.note-pop-anchor {
+  --anchor-half: 0px;
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 13;
+}
+.note-input-pop {
+  position: absolute;
+  width: 320px;
+  max-width: calc(100vw - 48px);
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.note-input-pop.is-below {
+  top: calc(var(--anchor-half) + 10px);
+}
+.note-input-pop.is-above {
+  bottom: calc(var(--anchor-half) + 10px);
+}
+/* 默认左缘对齐锚点；is-right = 右缘对齐（贴着页面右缘时用） */
+.note-input-pop.is-left {
+  left: calc(var(--anchor-half) * -1);
+}
+.note-input-pop.is-right {
+  right: calc(var(--anchor-half) * -1);
+}
+.pop-arrow {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: var(--bg);
+  transform: rotate(45deg);
+}
+.pop-arrow.at-top {
+  top: -5px;
+  left: 36px;
+  border-left: 1px solid var(--border-strong);
+  border-top: 1px solid var(--border-strong);
+}
+.pop-arrow.at-bottom {
+  bottom: -5px;
+  left: 36px;
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+.pop-arrow.arrow-pin {
+  left: 8px;
+}
+.np-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.np-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  flex: 1 1 0;
+  min-width: 0;
+}
+.np-textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.65;
+  min-height: 64px;
+  resize: none;
+  padding: 8px 10px;
+}
+.np-textarea:focus {
+  border-color: var(--border-soft);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+.np-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.np-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}

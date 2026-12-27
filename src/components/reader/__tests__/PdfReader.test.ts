@@ -15,7 +15,14 @@ import {
   selection,
   send,
 } from "../../../ai/store";
-import { noteStore, requestNoteJump } from "../../../reader/annotationStore";
+import { noteStore, noteUi, requestNoteJump } from "../../../reader/annotationStore";
+import { highlightStore } from "../../../reader/highlightStore";
+import { pointOfOffset } from "../../../reader/textMarks";
+import type { HighlightRecord } from "../../../api/highlights";
+
+// 上面 M5 的用例会把 document.getSelection 换成假的（不还原）；R4/T5 的用例要在真的
+// 文本层里选字，先把真的留住。
+const realGetSelection = document.getSelection.bind(document);
 
 // 每个用例结束后自动卸载组件（清理全局 keydown 监听，避免用例间串扰）。
 enableAutoUnmount(afterEach);
@@ -31,6 +38,8 @@ const mocks = vi.hoisted(() => ({
   updateReadingProgress: vi.fn(),
   savePageTexts: vi.fn(),
   textLayerClass: vi.fn(),
+  /** 用例给了文本层内容时，假的 pdf.js TextLayer 把它摆进容器（照 pdf.js 的样子：span 片段 + br） */
+  textLayerHtml: vi.fn(),
   listChatSessions: vi.fn(),
   createChatSession: vi.fn(),
   listChatMessages: vi.fn(),
@@ -76,6 +85,18 @@ vi.mock("../../../api/annotations", async (importOriginal) => {
   return { ...actual, ...annotationMocks };
 });
 
+const highlightMocks = vi.hoisted(() => ({
+  listHighlights: vi.fn(),
+  createHighlight: vi.fn(),
+  setHighlightColor: vi.fn(),
+  deleteHighlight: vi.fn(),
+}));
+
+vi.mock("../../../api/highlights", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/highlights")>();
+  return { ...actual, ...highlightMocks };
+});
+
 vi.mock("../../../api/chat", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/chat")>();
   return { ...actual, ...mocks };
@@ -90,10 +111,17 @@ vi.mock("../../../reader/pdfjs", () => ({
   loadPdf: mocks.loadPdf,
   pdfjsLib: {
     TextLayer: class {
+      private readonly params: unknown;
       constructor(params: unknown) {
+        this.params = params;
         mocks.textLayerClass(params);
       }
       render() {
+        const html = mocks.textLayerHtml();
+        const container = (this.params as { container?: HTMLElement }).container;
+        if (typeof html === "string" && container) {
+          container.innerHTML = html;
+        }
         return Promise.resolve();
       }
     },
@@ -173,6 +201,19 @@ function fakeDoc(numPages: number) {
   };
 }
 
+/** 带文本层的假文档：页对象有 streamTextContent（PdfPage 才会去画文本层）。 */
+function layeredDoc(numPages: number) {
+  const pages = Array.from({ length: numPages }, (_, i) => ({
+    ...fakePage(i + 1),
+    streamTextContent: () => null,
+  }));
+  return {
+    numPages,
+    getPage: (n: number) => Promise.resolve(pages[n - 1]),
+    destroy: () => Promise.resolve(),
+  };
+}
+
 function paper(overrides: Partial<PaperRecord>): PaperRecord {
   return {
     id: 7,
@@ -241,6 +282,8 @@ beforeEach(async () => {
     destroy: () => Promise.resolve(),
   }));
   resetNotes();
+  resetHighlights();
+  mocks.textLayerHtml.mockReturnValue(null);
 });
 
 describe("PdfReader T4.1", () => {
@@ -1498,8 +1541,21 @@ function resetNotes() {
       .filter((note) => note.paperId === paperId)
       .sort((a, b) => a.page - b.page || a.id - b.id),
   );
+  // 照 Rust 端 note.rs：给了文字偏移就是文字锚（不占位置），否则是位置锚；没给颜色 = 无色。
   annotationMocks.createNote.mockImplementation(async (paperId: number, input) => {
-    const created: NoteRecord = { id: nextNoteId++, paperId, ...input, createdAt: "" };
+    const created: NoteRecord = {
+      id: nextNoteId++,
+      paperId,
+      anchorType: input.textStart !== undefined ? "text" : "position",
+      posX: 0,
+      posY: 0,
+      color: "",
+      textStart: null,
+      textEnd: null,
+      textQuote: "",
+      createdAt: "2026-12-25 08:00:00",
+      ...input,
+    };
     noteTable.push(created);
     return { ...created };
   });
@@ -1577,9 +1633,75 @@ function stackedPages(firstTop: number): Record<string, RectSpec> {
 const pointerEvent = (type: string, x: number, y: number) =>
   new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
 
-describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
+/** 假后端里的底色表：接口与 api/highlights 一致，行为照 Rust 端 highlight.rs（按页、选区顺序）。 */
+let highlightTable: HighlightRecord[] = [];
+let nextHighlightId = 500;
+
+function resetHighlights() {
+  highlightTable = [];
+  nextHighlightId = 500;
+  highlightStore.byPaper = {};
+  highlightStore.loading = {};
+  highlightStore.error = "";
+  highlightMocks.listHighlights.mockImplementation(async (paperId: number) =>
+    highlightTable
+      .filter((mark) => mark.paperId === paperId)
+      .sort((a, b) => a.page - b.page || a.textStart - b.textStart)
+      .map((mark) => ({ ...mark })),
+  );
+  highlightMocks.createHighlight.mockImplementation(async (paperId: number, input) => {
+    const created: HighlightRecord = {
+      id: nextHighlightId++,
+      paperId,
+      textQuote: "",
+      createdAt: "",
+      updatedAt: "",
+      ...input,
+    };
+    highlightTable.push(created);
+    return { ...created };
+  });
+  highlightMocks.setHighlightColor.mockImplementation(async (id: number, color) => {
+    const mark = highlightTable.find((item) => item.id === id);
+    if (!mark) {
+      throw new Error("底色不存在，可能已被清除。");
+    }
+    mark.color = color;
+    return { ...mark };
+  });
+  highlightMocks.deleteHighlight.mockImplementation(async (id: number) => {
+    highlightTable = highlightTable.filter((mark) => mark.id !== id);
+  });
+}
+
+function seedHighlight(note: Pick<HighlightRecord, "page"> & Partial<HighlightRecord>): void {
+  highlightTable.push({
+    id: nextHighlightId++,
+    paperId: 7,
+    color: "yellow",
+    textStart: 0,
+    textEnd: 0,
+    textQuote: "",
+    createdAt: "",
+    updatedAt: "",
+    ...note,
+  } as HighlightRecord);
+}
+
+/** 测试用的 pdf.js 风格文本层：三个片段，中间一个换行（页文本 "We apply R-GCNs to two tasks."）。 */
+const LAYER_HTML = "<span>We apply </span><span>R-GCNs</span><br><span> to two tasks.</span>";
+
+describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是图钉 + 输入浮层）", () => {
   const indicator = (wrapper: VueWrapper) => wrapper.find('[data-testid="page-indicator"]').text();
-  const boxOf = (wrapper: VueWrapper, id: number) => wrapper.find(`[data-testid="note-box-${id}"]`);
+  const pinOf = (wrapper: VueWrapper, id: number) => wrapper.find(`[data-testid="note-pin-${id}"]`);
+  const pinButton = (wrapper: VueWrapper, id: number) =>
+    wrapper.find(`[data-testid="note-pin-${id}"] [data-testid="note-pin-button"]`);
+  const layer = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="annotation-layer-${page}"]`);
+  const editor = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="annotation-layer-${page}"] [data-testid="note-input-pop"]`);
+  const editorText = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="annotation-layer-${page}"] [data-testid="note-text"]`);
 
   async function openReader(attach = false) {
     const wrapper = mount(PdfReader, {
@@ -1590,33 +1712,47 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     return wrapper;
   }
 
-  it("打开时读入这篇文献的备注：工具栏显示条数，框按比例落在各自的页上", async () => {
+  /** 放置模式：进入，再在第 page 页的 (clientX, clientY) 处点一下（那里钉上一枚图钉）。 */
+  async function placeAt(wrapper: VueWrapper, page: number, x: number, y: number) {
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    await layer(wrapper, page).trigger("click", { clientX: x, clientY: y });
+    await nextTick();
+  }
+
+  it("打开时读入这篇文献的备注与底色：工具栏显示条数，位置备注是钉在各自页上的图钉（锚点是比例）", async () => {
     seedNotes(
       { id: 31, page: 3, posX: 0.6, posY: 0.8, color: "#90caf9", content: "第三页的备注" },
-      { id: 11, page: 1, content: "第一页的备注" },
-      { id: 32, page: 3, content: "" },
+      { id: 11, page: 1, color: "", content: "第一页的备注" },
+      { id: 32, page: 3, color: "", content: "" },
     );
     const wrapper = await openReader();
 
     expect(annotationMocks.listNotes).toHaveBeenCalledWith(7);
+    expect(highlightMocks.listHighlights).toHaveBeenCalledWith(7);
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 3");
 
-    // 框渲染在它所在那一页的备注图层里，锚点是相对页面的比例。
-    const box = boxOf(wrapper, 31);
-    expect(box.element.parentElement?.getAttribute("data-testid")).toBe("annotation-layer-3");
-    expect(box.attributes("data-anchor")).toBe("0.6,0.8");
-    expect(box.text()).toContain("第三页的备注");
-    expect(boxOf(wrapper, 11).element.parentElement?.getAttribute("data-testid")).toBe(
+    // 图钉渲染在它所在那一页的备注图层里，锚点是相对页面的比例。
+    const pin = pinOf(wrapper, 31);
+    expect(pin.element.parentElement?.getAttribute("data-testid")).toBe("annotation-layer-3");
+    expect(pin.attributes("data-anchor")).toBe("0.6,0.8");
+    // R4 之前建的备注带着颜色：图钉用对应的底色；新备注无色（中性的图钉）。
+    expect(pinButton(wrapper, 31).classes()).toContain("hl-blue");
+    expect(pinButton(wrapper, 11).classes()).not.toContain("hl-yellow");
+    // 页面上只有图钉；内容在悬停预览卡里。
+    expect(pin.find('[data-testid="note-pop-pin"]').exists()).toBe(true);
+    expect(pin.find('[data-testid="note-pop-text"]').text()).toBe("第三页的备注");
+    expect(pinOf(wrapper, 11).element.parentElement?.getAttribute("data-testid")).toBe(
       "annotation-layer-1",
     );
-    expect(boxOf(wrapper, 32).text()).toContain("（空备注）");
-    // 第 2 页没有备注，也就没有框。
+    expect(pinOf(wrapper, 32).find('[data-testid="note-pop-text"]').text()).toBe("（空备注）");
+    expect(pinButton(wrapper, 32).classes()).toContain("is-empty");
+    // 第 2 页没有备注，也就没有图钉。
     expect(
-      wrapper.find('[data-testid="annotation-layer-2"] [data-testid^="note-box-"]').exists(),
+      wrapper.find('[data-testid="annotation-layer-2"] [data-testid^="note-pin-"]').exists(),
     ).toBe(false);
   });
 
-  it("工具箱备注面板点了某条（noteUi 信号）：切到备注所在页，把框滚到视口中间，滚动停下后闪一下", async () => {
+  it("工具箱备注面板点了某条（noteUi 信号）：切到备注所在页，把图钉滚到视口中间，滚动停下后闪一下", async () => {
     const note = {
       id: 21,
       paperId: 7,
@@ -1627,7 +1763,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       textQuote: "",
       posX: 0.5,
       posY: 0.5,
-      color: "#ffd54a",
+      color: "",
       content: "第二页",
       createdAt: "2026-12-25 10:00:00",
     };
@@ -1648,22 +1784,22 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       requestNoteJump(note);
       await nextTick();
       expect(indicator(wrapper)).toBe("2 / 3");
-      expect(scrolled).toEqual([boxOf(wrapper, 21).element]);
+      expect(scrolled).toEqual([pinOf(wrapper, 21).element]);
       expect(scrollOptions).toEqual([{ block: "center", behavior: "smooth" }]);
       // 平滑滚动要一两秒：现在还没停，不闪（否则半路上就闪完了）。
-      expect(boxOf(wrapper, 21).classes()).not.toContain("highlight");
+      expect(pinOf(wrapper, 21).classes()).not.toContain("is-highlight");
 
       wrapper.find('[data-testid="reader-scroll"]').element.dispatchEvent(new Event("scroll"));
       vi.advanceTimersByTime(150);
-      expect(boxOf(wrapper, 21).classes()).not.toContain("highlight");
+      expect(pinOf(wrapper, 21).classes()).not.toContain("is-highlight");
       // 最后一次滚动之后 180ms 算停下：这时闪。
       vi.advanceTimersByTime(100);
       await nextTick();
-      expect(boxOf(wrapper, 21).classes()).toContain("highlight");
+      expect(pinOf(wrapper, 21).classes()).toContain("is-highlight");
       expect(indicator(wrapper)).toBe("2 / 3");
       vi.advanceTimersByTime(1700);
       await nextTick();
-      expect(boxOf(wrapper, 21).classes()).not.toContain("highlight");
+      expect(pinOf(wrapper, 21).classes()).not.toContain("is-highlight");
     } finally {
       delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
     }
@@ -1680,7 +1816,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       textQuote: "",
       posX: 0.5,
       posY: 0.5,
-      color: "#ffd54a",
+      color: "",
       content: "第二页",
       createdAt: "2026-12-25 10:00:00",
     };
@@ -1727,7 +1863,7 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       textQuote: "",
       posX: 0.5,
       posY: 0.5,
-      color: "#ffd54a",
+      color: "",
       content: "第二页",
       createdAt: "2026-12-25 10:00:00",
     };
@@ -1752,146 +1888,173 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     expect(indicator(wrapper)).toBe("3 / 3");
   });
 
-  it("点工具栏「备注」进入放置模式；点页面后那个位置出现输入框并聚焦（这时还没建备注）", async () => {
-    stubRects({ "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 } });
+  it("点工具栏「备注」进入放置模式；点页面后那个位置钉上一枚图钉、旁边打开输入浮层并聚焦（这时还没建备注）", async () => {
+    stubRects({
+      "annotation-layer-1": { left: 0, top: 0, width: 800, height: 1000 },
+      "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 },
+    });
     const wrapper = await openReader(true);
+    // 页面 800×1000：算浮层朝向要用（jsdom 的 clientWidth / clientHeight 是 0）。
+    for (const page of [1, 2]) {
+      const placeholder = wrapper.find(`[data-testid="pdf-page-${page}"] .page-placeholder`)
+        .element as HTMLElement;
+      Object.defineProperty(placeholder, "clientWidth", { value: 800, configurable: true });
+      Object.defineProperty(placeholder, "clientHeight", { value: 1000, configurable: true });
+    }
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
 
     // 放置模式：页面接住点击（光标是十字），顶部提示条说明怎么用。
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    expect(layer(wrapper, 1).classes()).toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("点页面放备注…");
     expect(wrapper.find('[data-testid="annotations-hint"]').text()).toContain("Esc");
 
     // 点在页面的 (200, 250)px 处 → 比例 (0.25, 0.25)。
-    await wrapper
-      .find('[data-testid="annotation-layer-2"]')
-      .trigger("click", { clientX: 300, clientY: 450 });
+    await layer(wrapper, 2).trigger("click", { clientX: 300, clientY: 450 });
     await nextTick();
-    // 这时还没有存库：先出现的是草稿输入框，焦点就在里面。
+    // 这时还没有存库：页面上是草稿图钉 + 输入浮层，焦点就在浮层里。
     expect(annotationMocks.createNote).not.toHaveBeenCalled();
-    const draft = wrapper.find('[data-testid="annotation-layer-2"] [data-testid="note-box--1"]');
+    const draft = wrapper.find('[data-testid="annotation-layer-2"] [data-testid="note-pin--1"]');
     expect(draft.exists()).toBe(true);
     expect(draft.attributes("data-anchor")).toBe("0.25,0.25");
-    const textarea = draft.find('[data-testid="note-text"]');
-    expect(document.activeElement).toBe(textarea.element);
+    expect(draft.attributes("style")).toContain("left: 25%");
+    expect(draft.attributes("style")).toContain("top: 25%");
+    // 浮层挂在同一个位置（图钉中心），标着是位置备注。
+    const anchor = wrapper.find(
+      '[data-testid="annotation-layer-2"] [data-testid="note-editor-anchor"]',
+    );
+    expect(anchor.attributes("style")).toContain("left: 25%");
+    expect(editor(wrapper, 2).find(".np-title").text()).toBe("添加备注 · 第 2 页 · 位置");
+    // 浮层离页顶够远：放图钉上面；图钉离左缘只有 200px，320 宽的浮层放不下：左缘对齐。
+    expect(editor(wrapper, 2).classes()).toContain("is-above");
+    expect(editor(wrapper, 2).classes()).toContain("is-left");
+    // 浮层里没有色板（底色是独立功能）。
+    expect(editor(wrapper, 2).find(".note-swatch, .swatch").exists()).toBe(false);
+    expect(document.activeElement).toBe(editorText(wrapper, 2).element);
     expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(true);
 
     // 放完就退出放置模式：页面上接着点的位置不会再冒出输入框。
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
+    expect(layer(wrapper, 1).classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
-    await wrapper.find('[data-testid="annotation-layer-1"]').trigger("click", {
-      clientX: 100,
-      clientY: 100,
-    });
-    expect(wrapper.findAll('[data-testid="note-box--1"]')).toHaveLength(1);
+    await layer(wrapper, 1).trigger("click", { clientX: 100, clientY: 100 });
+    expect(wrapper.findAll('[data-testid="note-pin--1"]')).toHaveLength(1);
+    // 开着浮层的那一页图层浮到最上面（浮层伸到相邻页上也不被盖住）。
+    expect(layer(wrapper, 2).classes()).toContain("has-editor");
+    expect(layer(wrapper, 1).classes()).not.toContain("has-editor");
+
+    // 钉在页顶附近（y = 50px）：上面放不下，浮层放图钉下面；离左缘够远：右缘对齐（原型的图钉摆法）。
+    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
+    await layer(wrapper, 1).trigger("click", { clientX: 400, clientY: 50 });
+    await nextTick();
+    const topEditor = wrapper.find(
+      '[data-testid="annotation-layer-1"] [data-testid="note-input-pop"]',
+    );
+    expect(topEditor.classes()).toContain("is-below");
+    expect(topEditor.classes()).toContain("is-right");
   });
 
-  it("写完点别处（失焦）：位置、颜色、正文一起存库，草稿收起成一条显示态的备注", async () => {
-    stubRects({ "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 } });
+  it("保存（按钮 / Enter / 写了字点别处）：位置与正文一起存库（无色），草稿收起成一枚图钉", async () => {
+    stubRects({
+      "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 },
+      "annotation-layer-2": { left: 100, top: 200, width: 800, height: 1000 },
+    });
     const wrapper = await openReader(true);
-    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-    await wrapper
-      .find('[data-testid="annotation-layer-2"]')
-      .trigger("click", { clientX: 300, clientY: 450 });
-    await nextTick();
-    const draft = () => wrapper.find('[data-testid="note-box--1"]');
+    await placeAt(wrapper, 2, 300, 450);
 
-    await draft().find('[data-testid="note-color-#90caf9"]').trigger("click");
-    await draft().find('[data-testid="note-text"]').setValue("这里要回头再看");
-    // 点别处 = 输入框失焦
-    await draft().find('[data-testid="note-text"]').trigger("blur");
+    await editorText(wrapper, 2).setValue("这里要回头再看");
+    await editor(wrapper, 2).find('[data-testid="note-save"]').trigger("click");
     await flushPromises();
 
     expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
       page: 2,
       posX: 0.25,
       posY: 0.25,
-      color: "#90caf9",
+      color: "",
       content: "这里要回头再看",
     });
-    expect(draft().exists()).toBe(false);
-    // 存好的备注落在同一个位置，是显示态。
-    const box = boxOf(wrapper, 100);
-    expect(box.attributes("data-anchor")).toBe("0.25,0.25");
-    expect(box.attributes("style")).toContain("--note-color: #90caf9");
-    expect(box.text()).toContain("这里要回头再看");
-    expect(box.find('[data-testid="note-text"]').exists()).toBe(false);
+    expect(editor(wrapper, 2).exists()).toBe(false);
+    // 存好的备注落在同一个位置：一枚显示态的图钉，悬停卡里有内容。
+    const pin = pinOf(wrapper, 100);
+    expect(pin.attributes("data-anchor")).toBe("0.25,0.25");
+    expect(pin.find('[data-testid="note-pop-text"]').text()).toBe("这里要回头再看");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
     expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(false);
+
+    // 写了字点别处：同样存。
+    await placeAt(wrapper, 1, 300, 400);
+    await editorText(wrapper, 1).setValue("点别处保存");
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await flushPromises();
+    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, {
+      page: 1,
+      posX: 0.3,
+      posY: 0.4,
+      color: "",
+      content: "点别处保存",
+    });
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
   });
 
-  it("Enter 和 Esc 同样保存；没写内容就收起，不建空备注；输入法组字时的回车是上屏", async () => {
+  it("Enter 保存、Esc 取消；没写内容时保存 / Enter / 点别处都只是收起，不建空备注；输入法组字时的回车是上屏", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
     const wrapper = await openReader(true);
-    const layer = () => wrapper.find('[data-testid="annotation-layer-1"]');
-    const draftText = () => wrapper.find('[data-testid="note-box--1"] [data-testid="note-text"]');
-    const placeAt = async (x: number, y: number) => {
-      await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-      await layer().trigger("click", { clientX: x, clientY: y });
-      await nextTick();
-    };
-    const input = (page: number, x: number, y: number, content: string) => ({
-      page,
+    const input = (x: number, y: number, content: string) => ({
+      page: 1,
       posX: x,
       posY: y,
-      color: "#ffd54a",
+      color: "",
       content,
     });
 
-    await placeAt(200, 300);
-    await draftText().setValue("回车保存");
-    await draftText().trigger("keydown", { key: "Enter" });
+    await placeAt(wrapper, 1, 200, 300);
+    await editorText(wrapper, 1).setValue("回车保存");
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter" });
     await flushPromises();
-    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, input(1, 0.2, 0.3, "回车保存"));
+    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, input(0.2, 0.3, "回车保存"));
 
-    await placeAt(300, 400);
-    await draftText().setValue("Esc 保存");
-    await draftText().trigger("keydown", { key: "Escape" });
-    await flushPromises();
-    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, input(1, 0.3, 0.4, "Esc 保存"));
+    // Shift+Enter 是换行，不保存。
+    await placeAt(wrapper, 1, 400, 500);
+    await editorText(wrapper, 1).setValue("第一行");
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter", shiftKey: true });
+    expect(editor(wrapper, 1).exists()).toBe(true);
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(1);
 
-    // 什么都没写：Enter / Esc / 点别处都只是收起，不建备注。
-    for (const leave of ["Enter", "Escape", "blur"]) {
-      await placeAt(500, 500);
-      await draftText().trigger(leave === "blur" ? "blur" : "keydown", { key: leave });
-      await nextTick();
-      expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
-    }
-    expect(annotationMocks.createNote).toHaveBeenCalledTimes(2);
-    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
-
-    // 输入法组字中的回车是「上屏」（WebKit 只留 keyCode 229）：框还在，接着写。
-    await placeAt(100, 100);
-    await draftText().setValue("zhong wen");
-    await draftText().trigger("keydown", { key: "Enter", isComposing: true });
-    await draftText().trigger("keydown", { key: "Enter", keyCode: 229 });
+    // Esc 是取消：写了字也不存，浮层收起。
+    await editorText(wrapper, 1).trigger("keydown", { key: "Escape" });
     await nextTick();
-    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(true);
-    await draftText().trigger("keydown", { key: "Escape" });
-    await flushPromises();
-    expect(annotationMocks.createNote).toHaveBeenCalledTimes(3);
-  });
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(1);
 
-  it("草稿框上的 × 是丢弃：页面上不留框，也不调后端", async () => {
-    stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
-    const wrapper = await openReader();
-    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-    await wrapper
-      .find('[data-testid="annotation-layer-1"]')
-      .trigger("click", { clientX: 200, clientY: 300 });
+    // 什么都没写：保存按钮 / Enter / 点别处都只是收起，不建备注。
+    await placeAt(wrapper, 1, 500, 500);
+    await editor(wrapper, 1).find('[data-testid="note-save"]').trigger("click");
     await nextTick();
-    await wrapper
-      .find('[data-testid="note-box--1"] [data-testid="note-text"]')
-      .setValue("不想要了");
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    await placeAt(wrapper, 1, 500, 500);
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter" });
+    await nextTick();
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    await placeAt(wrapper, 1, 500, 500);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await nextTick();
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
 
-    // 和已有备注一样要点两下：第一下只是变红提示。
-    const remove = wrapper.find('[data-testid="note-box--1"] [data-testid="note-delete"]');
-    await remove.trigger("click");
-    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(true);
-    await remove.trigger("click");
+    // 输入法组字中的回车是「上屏」（WebKit 只留 keyCode 229）：浮层还在，接着写。
+    await placeAt(wrapper, 1, 100, 100);
+    await editorText(wrapper, 1).setValue("zhong wen");
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter", isComposing: true });
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter", keyCode: 229 });
     await nextTick();
-    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
-    expect(annotationMocks.createNote).not.toHaveBeenCalled();
+    expect(editor(wrapper, 1).exists()).toBe(true);
+    // 「取消」按钮：丢弃草稿，页面上不留图钉，也不调后端。
+    await editor(wrapper, 1).find('[data-testid="note-cancel"]').trigger("click");
+    await nextTick();
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    expect(annotationMocks.createNote).toHaveBeenCalledTimes(1);
     expect(annotationMocks.deleteNote).not.toHaveBeenCalled();
   });
 
@@ -1899,129 +2062,129 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     const wrapper = await openReader();
     // 点击落在标注层上，位置也算得出来（平时靠样式把点击挡在标注层外面；这里是里面那道保险）。
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1400 } });
-    await wrapper
-      .find('[data-testid="annotation-layer-1"]')
-      .trigger("click", { clientX: 200, clientY: 300 });
+    await layer(wrapper, 1).trigger("click", { clientX: 200, clientY: 300 });
     await nextTick();
     expect(annotationMocks.createNote).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="note-box--1"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid^="note-box-"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="note-pin--1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid^="note-pin-"]').exists()).toBe(false);
 
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    expect(layer(wrapper, 1).classes()).toContain("inserting");
     // Esc 退出放置。
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await nextTick();
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
+    expect(layer(wrapper, 1).classes()).not.toContain("inserting");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
 
     // 再点工具栏重新进入；放置中点工具栏是「退出放置」。
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).toContain("inserting");
+    expect(layer(wrapper, 1).classes()).toContain("inserting");
     await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
     await nextTick();
-    expect(wrapper.find('[data-testid="annotation-layer-1"]').classes()).not.toContain("inserting");
+    expect(layer(wrapper, 1).classes()).not.toContain("inserting");
   });
 
-  it("备注框上的编辑、换色、拖动、删除都写回后端", async () => {
+  it("图钉的编辑、拖动、删除都写回后端", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 500 } });
-    seedNotes({ id: 11, page: 1, posX: 0.25, posY: 0.2, content: "旧内容" });
+    seedNotes({ id: 11, page: 1, posX: 0.25, posY: 0.2, color: "", content: "旧内容" });
     const wrapper = await openReader();
-    const inBox = (selector: string) => wrapper.find(`[data-testid="note-box-11"] ${selector}`);
+    const inPin = (selector: string) => wrapper.find(`[data-testid="note-pin-11"] ${selector}`);
 
-    // 编辑：点正文 → 改 → Enter。
-    await inBox('[data-testid="note-body"]').trigger("click");
-    const textarea = inBox('[data-testid="note-text"]');
+    // 编辑：点图钉 → 浮层里是原内容 → 改 → Enter。
+    await inPin('[data-testid="note-pin-button"]').trigger("click");
+    const textarea = editorText(wrapper, 1);
     expect((textarea.element as HTMLTextAreaElement).value).toBe("旧内容");
+    expect(editor(wrapper, 1).find(".np-title").text()).toBe("添加备注 · 第 1 页 · 位置");
+    // 浮层开着时不叠预览卡。
+    expect(inPin('[data-testid="note-pop"]').exists()).toBe(false);
     await textarea.setValue("新内容");
     await textarea.trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, { content: "新内容" });
-    expect(inBox('[data-testid="note-body"]').text()).toContain("新内容");
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(inPin('[data-testid="note-pop-text"]').text()).toBe("新内容");
 
-    // 换色。
-    await inBox('[data-testid="note-body"]').trigger("click");
-    await inBox('[data-testid="note-color-#90caf9"]').trigger("click");
-    await flushPromises();
-    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, { color: "#90caf9" });
-    expect(boxOf(wrapper, 11).attributes("style")).toContain("--note-color: #90caf9");
-    // 换色不会结束编辑：内容没改时按 Enter 只结束编辑、不发保存。
-    await inBox('[data-testid="note-text"]').trigger("keydown", { key: "Enter" });
-    await flushPromises();
-    expect(inBox('[data-testid="note-text"]').exists()).toBe(false);
-    expect(annotationMocks.updateNote).toHaveBeenCalledTimes(2);
+    // Esc 取消：改了一半也不存。
+    await inPin('[data-testid="note-pin-button"]').trigger("click");
+    await editorText(wrapper, 1).setValue("不想改了");
+    await editorText(wrapper, 1).trigger("keydown", { key: "Escape" });
+    await nextTick();
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(annotationMocks.updateNote).toHaveBeenCalledTimes(1);
+    expect(inPin('[data-testid="note-pop-text"]').text()).toBe("新内容");
 
-    // Esc 取消同样要结束编辑（哪怕正文改了一半）。
-    await inBox('[data-testid="note-body"]').trigger("click");
-    await inBox('[data-testid="note-text"]').setValue("不想改了");
-    await inBox('[data-testid="note-text"]').trigger("keydown", { key: "Escape" });
-    await flushPromises();
-    expect(inBox('[data-testid="note-text"]').exists()).toBe(false);
-    expect(annotationMocks.updateNote).toHaveBeenCalledTimes(2);
-    expect(inBox('[data-testid="note-body"]').text()).toContain("新内容");
-
-    // 拖动：按住头部从 (100,100) 到 (200,150)。拖动中只是预览，松手才保存。
-    inBox('[data-testid="note-head"]').element.dispatchEvent(pointerEvent("pointerdown", 100, 100));
+    // 拖动：按住图钉从 (100,100) 到 (200,150)。拖动中只是预览，松手才保存。
+    inPin('[data-testid="note-pin-button"]').element.dispatchEvent(
+      pointerEvent("pointerdown", 100, 100),
+    );
     window.dispatchEvent(pointerEvent("pointermove", 200, 150));
     await nextTick();
-    expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.35,0.3");
-    expect(annotationMocks.updateNote).toHaveBeenCalledTimes(2);
+    expect(pinOf(wrapper, 11).attributes("data-anchor")).toBe("0.35,0.3");
+    expect(annotationMocks.updateNote).toHaveBeenCalledTimes(1);
     window.dispatchEvent(pointerEvent("pointerup", 200, 150));
     await flushPromises();
-    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, { posX: 0.35, posY: 0.3 });
-    expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.35,0.3");
+    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, {
+      posX: 0.35,
+      posY: 0.3,
+    });
+    expect(pinOf(wrapper, 11).attributes("data-anchor")).toBe("0.35,0.3");
+    // 拖完那一下 click 不当成「点一下编辑」。
+    await inPin('[data-testid="note-pin-button"]').trigger("click");
+    expect(editor(wrapper, 1).exists()).toBe(false);
 
-    // 删除要点两下：第一下只是提示。
-    await inBox('[data-testid="note-delete"]').trigger("click");
+    // 删除要点两下：第一下只是变成「确认删除」。
+    await inPin('[data-testid="note-pop-delete"]').trigger("click");
     await flushPromises();
     expect(annotationMocks.deleteNote).not.toHaveBeenCalled();
-    expect(boxOf(wrapper, 11).exists()).toBe(true);
-    await inBox('[data-testid="note-delete"]').trigger("click");
+    expect(inPin('[data-testid="note-pop-delete"]').text()).toBe("确认删除");
+    expect(pinOf(wrapper, 11).exists()).toBe(true);
+    await inPin('[data-testid="note-pop-delete"]').trigger("click");
     await flushPromises();
     expect(annotationMocks.deleteNote).toHaveBeenCalledWith(11);
-    expect(boxOf(wrapper, 11).exists()).toBe(false);
+    expect(pinOf(wrapper, 11).exists()).toBe(false);
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
   });
 
   it("后端出错时顶部提示条给出原因（可以关掉）；草稿带着写好的字留在页面上，再存一次就成了", async () => {
     stubRects({ "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 } });
     const wrapper = await openReader(true);
-    const layer = () => wrapper.find('[data-testid="annotation-layer-1"]');
     const error = () => wrapper.find('[data-testid="annotations-error"]');
-    const draftText = () => wrapper.find('[data-testid="note-box--1"] [data-testid="note-text"]');
 
-    await wrapper.find('[data-testid="annotations-toggle"]').trigger("click");
-    await layer().trigger("click", { clientX: 200, clientY: 300 });
-    await nextTick();
+    await placeAt(wrapper, 1, 200, 300);
     annotationMocks.createNote.mockRejectedValueOnce(new Error("database is locked"));
-    await draftText().setValue("写好的字不能丢");
-    await draftText().trigger("keydown", { key: "Enter" });
+    await editorText(wrapper, 1).setValue("写好的字不能丢");
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter" });
     await flushPromises();
     expect(error().text()).toContain("添加备注失败");
     expect(error().text()).toContain("database is locked");
-    // 存不进去：草稿还在，字也还在。
-    expect(draftText().exists()).toBe(true);
-    expect((draftText().element as HTMLTextAreaElement).value).toBe("写好的字不能丢");
+    // 存不进去：浮层还在，字也还在。
+    expect(editorText(wrapper, 1).exists()).toBe(true);
+    expect((editorText(wrapper, 1).element as HTMLTextAreaElement).value).toBe("写好的字不能丢");
+    // 存的那一下按钮是「保存中」，存完失败恢复成「保存」。
+    expect(editor(wrapper, 1).find('[data-testid="note-save"]').text()).toBe("保存");
 
     await wrapper.find(".annotation-error-close").trigger("click");
     expect(error().exists()).toBe(false);
 
-    // 再存一次（这次成功）：草稿收起，错误提示没有再冒出来。
-    await draftText().trigger("keydown", { key: "Enter" });
+    // 再存一次（这次成功）：浮层收起，错误提示没有再冒出来。
+    await editorText(wrapper, 1).trigger("keydown", { key: "Enter" });
     await flushPromises();
-    expect(draftText().exists()).toBe(false);
-    expect(boxOf(wrapper, 100).text()).toContain("写好的字不能丢");
+    expect(editor(wrapper, 1).exists()).toBe(false);
+    expect(pinOf(wrapper, 100).find('[data-testid="note-pop-text"]').text()).toBe("写好的字不能丢");
     expect(error().exists()).toBe(false);
   });
 
-  it("读不出备注时顶部提示条给出原因", async () => {
+  it("读不出备注 / 底色时顶部提示条给出原因", async () => {
     annotationMocks.listNotes.mockRejectedValue(new Error("no ipc"));
+    highlightMocks.listHighlights.mockRejectedValue(new Error("no ipc either"));
     const wrapper = await openReader();
     await flushPromises();
-    expect(wrapper.find('[data-testid="annotations-error"]').text()).toContain("读取备注失败");
+    const message = wrapper.find('[data-testid="annotations-error"]').text();
+    expect(message).toContain("读取备注失败：no ipc");
+    expect(message).toContain("读取底色失败：no ipc either");
   });
 
-  it("单页模式只渲染当前页的备注；从工具箱备注面板跳到别的页，备注出现在新页上并闪一下", async () => {
+  it("单页模式只渲染当前页的备注；从工具箱备注面板跳到别的页，图钉出现在新页上并闪一下", async () => {
     const note31 = {
       id: 31,
       paperId: 7,
@@ -2032,42 +2195,42 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
       textQuote: "",
       posX: 0.5,
       posY: 0.5,
-      color: "#ffd54a",
+      color: "",
       content: "第三页",
       createdAt: "2026-12-25 10:00:00",
     };
     seedNotes({ id: 11, page: 1, content: "第一页" }, note31);
     const wrapper = await openReader();
     await wrapper.find('[data-testid="mode-toggle"]').trigger("click");
-    expect(boxOf(wrapper, 11).exists()).toBe(true);
-    expect(boxOf(wrapper, 31).exists()).toBe(false);
+    expect(pinOf(wrapper, 11).exists()).toBe(true);
+    expect(pinOf(wrapper, 31).exists()).toBe(false);
 
     vi.useFakeTimers();
     requestNoteJump(note31);
     await nextTick();
     expect(indicator(wrapper)).toBe("3 / 3");
-    expect(boxOf(wrapper, 11).exists()).toBe(false);
-    expect(boxOf(wrapper, 31).exists()).toBe(true);
-    expect(boxOf(wrapper, 31).classes()).not.toContain("highlight");
+    expect(pinOf(wrapper, 11).exists()).toBe(false);
+    expect(pinOf(wrapper, 31).exists()).toBe(true);
+    expect(pinOf(wrapper, 31).classes()).not.toContain("is-highlight");
     vi.advanceTimersByTime(200);
     await nextTick();
-    expect(boxOf(wrapper, 31).classes()).toContain("highlight");
+    expect(pinOf(wrapper, 31).classes()).toContain("is-highlight");
   });
 
-  it("缩放改变的是页面像素，备注的锚点比例和内联定位都不变", async () => {
-    seedNotes({ id: 11, page: 1, posX: 0.6, posY: 0.8, content: "靠右下" });
+  it("缩放改变的是页面像素，图钉的锚点比例和内联定位都不变", async () => {
+    seedNotes({ id: 11, page: 1, posX: 0.6, posY: 0.8, color: "", content: "靠右下" });
     const wrapper = await openReader();
-    const styleBefore = boxOf(wrapper, 11).attributes("style");
+    const styleBefore = pinOf(wrapper, 11).attributes("style");
 
     await wrapper.find('[data-testid="zoom-in"]').trigger("click");
     await wrapper.find('[data-testid="zoom-in"]').trigger("click");
     expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("160%");
-    expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
-    expect(boxOf(wrapper, 11).attributes("style")).toBe(styleBefore);
+    expect(pinOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
+    expect(pinOf(wrapper, 11).attributes("style")).toBe(styleBefore);
 
     await wrapper.find('[data-testid="zoom-out"]').trigger("click");
     expect(wrapper.find('[data-testid="zoom-indicator"]').text()).toBe("140%");
-    expect(boxOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
+    expect(pinOf(wrapper, 11).attributes("data-anchor")).toBe("0.6,0.8");
   });
 
   it("打开译文面板时退出放置模式", async () => {
@@ -2081,6 +2244,404 @@ describe("PdfReader M6：页内备注（T7.1 / T7.2）", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("收起译文");
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注");
+  });
+});
+
+describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区右键菜单", () => {
+  const layerOf = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="pdf-page-${page}"] .textLayer`).element;
+  const flagOf = (wrapper: VueWrapper, id: number) =>
+    wrapper.find(`[data-testid="note-flag-${id}"]`);
+  const editor = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="annotation-layer-${page}"] [data-testid="note-input-pop"]`);
+  const editorText = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="annotation-layer-${page}"] [data-testid="note-text"]`);
+
+  beforeEach(() => {
+    document.getSelection = realGetSelection;
+  });
+
+  async function openReader() {
+    mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: layeredDoc(3),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    return wrapper;
+  }
+
+  /** 在第 page 页的文本层里选中 [start, end)（真实的 Range；jsdom 不排版，框由这里给）。 */
+  function selectInLayer(wrapper: VueWrapper, page: number, start: number, end: number) {
+    const root = layerOf(wrapper, page);
+    const from = pointOfOffset(root, start);
+    const to = pointOfOffset(root, end);
+    if (!from || !to) {
+      throw new Error("测试里的选区超出了文本层");
+    }
+    const range = document.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    const box = {
+      left: 200,
+      top: 300,
+      right: 500,
+      bottom: 320,
+      width: 300,
+      height: 20,
+      x: 200,
+      y: 300,
+      toJSON: () => ({}),
+    } as DOMRect;
+    Object.defineProperty(range, "getBoundingClientRect", { value: () => box });
+    Object.defineProperty(range, "getClientRects", { value: () => [box] });
+    realGetSelection()?.removeAllRanges();
+    realGetSelection()?.addRange(range);
+    return range;
+  }
+
+  /** 在第 page 页的文本层里右键（选区已经选好）。 */
+  async function rightClick(wrapper: VueWrapper, page: number) {
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 640,
+      clientY: 410,
+    });
+    layerOf(wrapper, page).dispatchEvent(event);
+    await nextTick();
+    return event;
+  }
+
+  const wrapped = (wrapper: VueWrapper, page: number, selector: string) =>
+    wrapper.findAll(`[data-testid="pdf-page-${page}"] .textLayer ${selector}`);
+  /** 包裹里的原文（不能用 .text()：它会把首尾空格 trim 掉）。 */
+  const textOf = (item: { element: Element }) => item.element.textContent;
+
+  it("文字备注：选中的文字包着、行尾出角标；缩放后文本层重画，标记重打一遍（不叠加）", async () => {
+    seedNotes({
+      id: 41,
+      page: 2,
+      anchorType: "text",
+      textStart: 3,
+      textEnd: 15,
+      textQuote: "apply R-GCNs",
+      content: "这两个任务的定义",
+    });
+    const wrapper = await openReader();
+
+    // 画在文本层里：两段包裹（跨了两个片段）+ 选区末尾的零宽锚点；文字本身一字没变。
+    const wraps = wrapped(wrapper, 2, '.note-hl[data-note-id="41"]');
+    expect(wraps.map(textOf)).toEqual(["apply ", "R-GCNs"]);
+    expect(wrapped(wrapper, 2, '[data-text-mark="anchor"][data-note-id="41"]')).toHaveLength(1);
+    expect(wraps[1].element.nextElementSibling?.getAttribute("data-note-id")).toBe("41");
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+    // 别的页没有这条备注的痕迹。
+    expect(wrapped(wrapper, 1, ".note-hl")).toHaveLength(0);
+    // 角标画在那一页的备注图层里，悬停卡里有内容。
+    const flag = flagOf(wrapper, 41);
+    expect(flag.element.parentElement?.getAttribute("data-testid")).toBe("annotation-layer-2");
+    expect(flag.find('[data-testid="note-pop-text"]').text()).toBe("这两个任务的定义");
+    expect(flag.find('[data-testid="note-pop-pin"]').exists()).toBe(false);
+
+    // 点角标：备注面板里那一条要亮着（noteUi.focus 信号）。
+    expect(noteUi.focus).toBeNull();
+    await flag.find('[data-testid="note-flag-button"]').trigger("click");
+    expect(noteUi.focus).toEqual({ noteId: 41, nonce: 1 });
+
+    // 点角标旁的「编辑」：浮层打开，标题不带「位置」。
+    await flag.find('[data-testid="note-pop-edit"]').trigger("click");
+    expect(editor(wrapper, 2).find(".np-title").text()).toBe("添加备注 · 第 2 页");
+    expect((editorText(wrapper, 2).element as HTMLTextAreaElement).value).toBe("这两个任务的定义");
+    await editor(wrapper, 2).find('[data-testid="note-cancel"]').trigger("click");
+    expect(editor(wrapper, 2).exists()).toBe(false);
+
+    // 缩放：文本层重新生成，标记重打——还是两段包裹、一个锚点、一枚角标。
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    await flushPromises();
+    expect(wrapped(wrapper, 2, ".note-hl")).toHaveLength(2);
+    expect(wrapped(wrapper, 2, '[data-text-mark="anchor"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-testid="note-flag-41"]')).toHaveLength(1);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+  });
+
+  it("存下来的偏移对不上当前的文本层时，拿引文兜底找回落点", async () => {
+    seedNotes({
+      id: 42,
+      page: 2,
+      anchorType: "text",
+      textStart: 1,
+      textEnd: 5,
+      textQuote: "tasks",
+      content: "按引文找到",
+    });
+    const wrapper = await openReader();
+    expect(wrapped(wrapper, 2, '.note-hl[data-note-id="42"]').map(textOf)).toEqual(["tasks"]);
+    expect(flagOf(wrapper, 42).exists()).toBe(true);
+  });
+
+  it("底色：highlights 画成带色的包裹；换色、清除后跟着变（与备注无关）", async () => {
+    seedHighlight({
+      id: 61,
+      page: 2,
+      color: "yellow",
+      textStart: 0,
+      textEnd: 9,
+      textQuote: "We apply ",
+    });
+    const wrapper = await openReader();
+    expect(wrapped(wrapper, 2, '.hl-yellow[data-highlight-id="61"]').map(textOf)).toEqual([
+      "We apply ",
+    ]);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+
+    // 换色：旧的包裹撤掉，换成新的颜色（不叠加）。
+    const mark = highlightStore.byPaper[7][0];
+    highlightStore.byPaper[7] = [{ ...mark, color: "green" }];
+    await nextTick();
+    expect(wrapped(wrapper, 2, ".hl-yellow")).toHaveLength(0);
+    expect(wrapped(wrapper, 2, '.hl-green[data-highlight-id="61"]')).toHaveLength(1);
+
+    // 清除：包裹撤掉，文字还原成一个文字节点。
+    highlightStore.byPaper[7] = [];
+    await nextTick();
+    expect(wrapped(wrapper, 2, "[data-text-mark]")).toHaveLength(0);
+    expect(layerOf(wrapper, 2).querySelector("span")?.childNodes).toHaveLength(1);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+  });
+
+  it("右键选区出自己的菜单（翻译 / 复制 / 添加备注 / 添加底色）；选色后建底色并画上", async () => {
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 0, 24);
+
+    const event = await rightClick(wrapper, 2);
+    expect(event.defaultPrevented).toBe(true);
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+    expect(menu().exists()).toBe(true);
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toEqual(["翻译", "复制", "添加备注", "添加底色"]);
+    // 右键之后选区浮条收起。
+    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
+
+    // 「添加底色」：旁边弹出四色色板（一次只开这一个弹层）。
+    expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="ctx-color"]').trigger("click");
+    const palette = wrapper.findAll('[data-testid="highlight-palette"] .swatch');
+    expect(palette.map((swatch) => swatch.attributes("data-hl"))).toEqual([
+      "yellow",
+      "green",
+      "blue",
+      "pink",
+    ]);
+
+    await wrapper.find('[data-testid="hl-green"]').trigger("click");
+    await flushPromises();
+    expect(highlightMocks.createHighlight).toHaveBeenCalledWith(7, {
+      page: 2,
+      color: "green",
+      textStart: 0,
+      textEnd: 24,
+      textQuote: "We apply R-GCNs to two t",
+    });
+    // 菜单与色板都关了；底色画上了（跨三个片段，各包一段）。
+    expect(menu().exists()).toBe(false);
+    expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(false);
+    expect(wrapped(wrapper, 2, '.hl-green[data-highlight-id="500"]').map(textOf)).toEqual([
+      "We apply ",
+      "R-GCNs",
+      " to two t",
+    ]);
+    expect(layerOf(wrapper, 2).textContent).toBe("We apply R-GCNs to two tasks.");
+  });
+
+  it("选区已经被一条底色盖住：再选一色是给那条换色，不叠新的", async () => {
+    seedHighlight({
+      id: 61,
+      page: 2,
+      color: "yellow",
+      textStart: 0,
+      textEnd: 24,
+      textQuote: "We apply R-GCNs to two t",
+    });
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 3, 9);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-color"]').trigger("click");
+    await wrapper.find('[data-testid="hl-pink"]').trigger("click");
+    await flushPromises();
+
+    expect(highlightMocks.createHighlight).not.toHaveBeenCalled();
+    expect(highlightMocks.setHighlightColor).toHaveBeenCalledWith(61, "pink");
+    expect(wrapped(wrapper, 2, '.hl-pink[data-highlight-id="61"]')).toHaveLength(3);
+    expect(wrapped(wrapper, 2, ".hl-yellow")).toHaveLength(0);
+  });
+
+  it("选区压到了已有的底色：菜单多一项「清除底色」，点了就把有交集的底色清掉", async () => {
+    seedHighlight({
+      id: 61,
+      page: 2,
+      color: "blue",
+      textStart: 10,
+      textEnd: 16,
+      textQuote: "R-GCNs",
+    });
+    const wrapper = await openReader();
+    expect(wrapped(wrapper, 2, ".hl-blue")).toHaveLength(1);
+
+    // 没压到底色的选区：没有这一项。
+    selectInLayer(wrapper, 2, 16, 29);
+    await rightClick(wrapper, 2);
+    expect(wrapper.find('[data-testid="ctx-clear-highlight"]').exists()).toBe(false);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await nextTick();
+
+    selectInLayer(wrapper, 2, 12, 20);
+    await rightClick(wrapper, 2);
+    const clear = wrapper.find('[data-testid="ctx-clear-highlight"]');
+    expect(clear.exists()).toBe(true);
+    expect(clear.text()).toBe("清除底色");
+    await clear.trigger("click");
+    await flushPromises();
+    expect(highlightMocks.deleteHighlight).toHaveBeenCalledWith(61);
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+    expect(wrapped(wrapper, 2, "[data-text-mark]")).toHaveLength(0);
+  });
+
+  it("复制：把选中的文字写进剪贴板（拿不到剪贴板也不报错）", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 0, 24);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
+    expect(writeText).toHaveBeenCalledWith("We apply R-GCNs to two t");
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+
+    // 没有剪贴板 API：菜单照常关掉，不抛错。
+    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+    selectInLayer(wrapper, 2, 0, 4);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+  });
+
+  it("翻译：走划选翻译（流式译文贴着选区），不进对话", async () => {
+    mocks.streamTranslation.mockImplementation(async (_text: string, handlers: StreamHandlers) => {
+      handlers.onDelta("译文");
+      return { content: "译文", reasoning: "", finishReason: "stop" };
+    });
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 0, 9);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
+    await flushPromises();
+    // 划选翻译会先把选区文字规整（首尾空白去掉）。
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("We apply");
+    expect(selection.open).toBe(true);
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+  });
+
+  it("添加备注：选区行尾打开输入浮层；保存后建文字锚备注，出行尾角标", async () => {
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 3, 15);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-note"]').trigger("click");
+    await nextTick();
+
+    // 浮层落在选区行尾（选区框的右端 500、竖向居中上提 8）。
+    const anchor = wrapper.find(
+      '[data-testid="annotation-layer-2"] [data-testid="note-editor-anchor"]',
+    );
+    expect(anchor.attributes("style")).toContain("left: 500px");
+    expect(anchor.attributes("style")).toContain("top: 302px");
+    expect(editor(wrapper, 2).find(".np-title").text()).toBe("添加备注 · 第 2 页");
+    expect(document.activeElement).toBe(editorText(wrapper, 2).element);
+
+    await editorText(wrapper, 2).setValue("这两个任务的定义");
+    await editor(wrapper, 2).find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+
+    // 存的是文字锚：偏移 + 引文，不带位置。
+    expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
+      page: 2,
+      textStart: 3,
+      textEnd: 15,
+      textQuote: "apply R-GCNs",
+      content: "这两个任务的定义",
+    });
+    expect(editor(wrapper, 2).exists()).toBe(false);
+    expect(wrapped(wrapper, 2, '.note-hl[data-note-id="100"]').map(textOf)).toEqual([
+      "apply ",
+      "R-GCNs",
+    ]);
+    expect(flagOf(wrapper, 100).find('[data-testid="note-pop-text"]').text()).toBe(
+      "这两个任务的定义",
+    );
+    expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
+  });
+
+  it("没选文字、或选的不是阅读器文本层里的文字：不出菜单，交给系统", async () => {
+    const wrapper = await openReader();
+    realGetSelection()?.removeAllRanges();
+    const bare = await rightClick(wrapper, 2);
+    expect(bare.defaultPrevented).toBe(false);
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+
+    // 选中的是普通界面文字（工具栏标题）。
+    const title = wrapper.find(".reader-title").element;
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    realGetSelection()?.removeAllRanges();
+    realGetSelection()?.addRange(range);
+    const outside = await rightClick(wrapper, 2);
+    expect(outside.defaultPrevented).toBe(false);
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+  });
+
+  it("点菜单外面 / Esc / 正文滚动：菜单关掉", async () => {
+    const wrapper = await openReader();
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+
+    selectInLayer(wrapper, 2, 0, 9);
+    await rightClick(wrapper, 2);
+    expect(menu().exists()).toBe(true);
+    // 点在菜单里（「添加底色」）不算点外面。
+    await wrapper.find('[data-testid="ctx-color"]').trigger("click");
+    expect(menu().exists()).toBe(true);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await nextTick();
+    expect(menu().exists()).toBe(false);
+
+    selectInLayer(wrapper, 2, 0, 9);
+    await rightClick(wrapper, 2);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await nextTick();
+    expect(menu().exists()).toBe(false);
+
+    selectInLayer(wrapper, 2, 0, 9);
+    await rightClick(wrapper, 2);
+    wrapper.find('[data-testid="reader-scroll"]').element.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(menu().exists()).toBe(false);
+  });
+
+  it("选区浮条的「加备注」：同样在选区行尾打开输入浮层", async () => {
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 3, 15);
+    document.dispatchEvent(new MouseEvent("mouseup"));
+    await nextTick();
+    const bar = wrapper.find('[data-testid="selection-toolbar"]');
+    expect(bar.exists()).toBe(true);
+    expect(bar.text()).toContain("加备注");
+    expect(bar.text()).toContain("问 AI");
+    await wrapper.find('[data-testid="selection-note"]').trigger("click");
+    await nextTick();
+    expect(editor(wrapper, 2).exists()).toBe(true);
+    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
   });
 });
 

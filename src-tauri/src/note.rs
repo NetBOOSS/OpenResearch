@@ -9,8 +9,16 @@
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
-/// 界面调色板：与前端备注框上的四个色点一一对应。
+/// 界面调色板：R4 之前建的备注带着的四种颜色（新备注默认无色，见 [`NO_COLOR`]）。
 pub const PALETTE: [&str; 4] = ["#ffd54a", "#a5d6a7", "#90caf9", "#f8bbd0"];
+
+/// 无色：三期 R4/T5 起备注输入浮层没有色板，新备注都是无色（图钉用中性底色）；
+/// 调色板四色只给之前建的旧备注沿用（接口仍然接受）。
+pub const NO_COLOR: &str = "";
+
+fn color_is_allowed(color: &str) -> bool {
+    color == NO_COLOR || PALETTE.contains(&color)
+}
 
 /// 备注正文的长度上限（字符数）。
 pub const MAX_CONTENT_CHARS: usize = 2000;
@@ -29,7 +37,7 @@ pub struct NoteRecord {
     pub pos_x: f64,
     /// 相对页面高度的纵向位置（框的左上角），0..1；文字锚为 0。
     pub pos_y: f64,
-    /// 调色板里的十六进制颜色（位置锚的图钉色；文字锚不着色，存默认色）。
+    /// 备注的颜色：位置锚的图钉色（空串 = 无色）；文字锚不着色，恒为空串。
     pub color: String,
     /// 正文；允许为空串（先钉个位置，回头再写）。
     pub content: String,
@@ -163,13 +171,10 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
         if start < 0 || end < start {
             return Err("文字锚的选区偏移不合法。".to_string());
         }
-        ("text", 0.0, 0.0, PALETTE[0].to_string())
+        ("text", 0.0, 0.0, NO_COLOR.to_string())
     } else {
-        let color = input
-            .color
-            .clone()
-            .unwrap_or_else(|| PALETTE[0].to_string());
-        if !PALETTE.contains(&color.as_str()) {
+        let color = input.color.clone().unwrap_or_else(|| NO_COLOR.to_string());
+        if !color_is_allowed(&color) {
             return Err(format!("不支持的颜色：{color}"));
         }
         (
@@ -215,7 +220,7 @@ pub fn update(
     let color = if current.anchor_type == "position" {
         match input.color.as_deref() {
             Some(color) => {
-                if !PALETTE.contains(&color) {
+                if !color_is_allowed(color) {
                     return Err(format!("不支持的颜色：{color}"));
                 }
                 color.to_string()
@@ -338,6 +343,30 @@ mod tests {
     }
 
     #[test]
+    fn new_notes_default_to_no_color_and_still_accept_the_old_palette() {
+        let (conn, _dir) = setup();
+        // R4/T5 起输入浮层没有色板：不给颜色就是无色（空串），显式给空串也一样。
+        let plain = NoteInput {
+            color: None,
+            ..input(1, 0.1, 0.1)
+        };
+        assert_eq!(create(&conn, 1, &plain).expect("create").color, NO_COLOR);
+        let explicit = NoteInput {
+            color: Some(NO_COLOR.to_string()),
+            ..input(2, 0.1, 0.1)
+        };
+        assert_eq!(create(&conn, 1, &explicit).expect("create").color, NO_COLOR);
+        // 旧备注的四种颜色接口照旧接受（也给 update 留着）。
+        for color in PALETTE {
+            let legacy = NoteInput {
+                color: Some(color.to_string()),
+                ..input(3, 0.1, 0.1)
+            };
+            assert_eq!(create(&conn, 1, &legacy).expect("create").color, color);
+        }
+    }
+
+    #[test]
     fn text_anchors_store_range_and_quote_and_ignore_position_fields() {
         let (conn, _dir) = setup();
         let note = create(&conn, 1, &text_input(2, 12, 40)).expect("create text note");
@@ -345,9 +374,9 @@ mod tests {
         assert_eq!(note.text_start, Some(12));
         assert_eq!(note.text_end, Some(40));
         assert_eq!(note.text_quote, "basis decomposition");
-        // 文字锚不占位置：坐标归零、颜色是默认值（界面上文字备注不着色）。
+        // 文字锚不占位置：坐标归零、不着色（空串 = 无色）。
         assert_eq!((note.pos_x, note.pos_y), (0.0, 0.0));
-        assert_eq!(note.color, PALETTE[0]);
+        assert_eq!(note.color, NO_COLOR);
 
         // 换颜色 / 拖坐标对文字锚无效：角标跟选区走，不跟位置走。
         let touched = update(
@@ -360,7 +389,7 @@ mod tests {
             },
         )
         .expect("update text note");
-        assert_eq!(touched.color, PALETTE[0]);
+        assert_eq!(touched.color, NO_COLOR);
         assert_eq!((touched.pos_x, touched.pos_y), (0.0, 0.0));
         let rewritten = update(
             &conn,

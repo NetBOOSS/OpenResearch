@@ -4,14 +4,19 @@
  * 页码+摘要+时间，按页码或时间排序可切；点一条 → 阅读器翻到那一页并高亮
  * （经 annotationStore 的 noteUi 信号）；「新增备注」让阅读器进入放置模式
  * （M7 的交互：点一次放置、写完点别处结束）。没打开文献时给占位提示。
+ *
+ * 三期 R4/T5（原型 page-7）：徽标分两种——文字备注「P4」，位置备注「P4 · ⌖位置」；
+ * 阅读器里点了行尾角标时，列表里对应那一条亮着并滚到看得见的地方。
  */
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../common/AppIcon.vue";
 import type { PaperRecord } from "../../api/library";
 import type { NoteRecord } from "../../api/annotations";
 import {
+  isTextNote,
   loadNotes,
   noteSnippet,
+  noteUi,
   notesOf,
   requestNoteJump,
   requestPlaceNote,
@@ -54,7 +59,35 @@ function selectSort(order: "page" | "time") {
 }
 
 function onSelectNote(note: NoteRecord) {
+  activeNoteId.value = note.id;
   requestNoteJump(note);
+}
+
+// ---------- 选中态（三期 R4/T5）----------
+/** 列表里亮着的那一条：点列表里的条目、或阅读器里点了它的角标 / 图钉。 */
+const activeNoteId = ref<number | null>(null);
+
+// 阅读器点了角标 / 图钉：这一条亮着，并滚到看得见的地方（原型：is-active + scrollIntoView）。
+watch(
+  () => noteUi.focus,
+  (request) => {
+    if (request === null || notes.value.every((note) => note.id !== request.noteId)) {
+      return;
+    }
+    activeNoteId.value = request.noteId;
+    void nextTick(() => {
+      listEl.value
+        ?.querySelector(`[data-testid="annotation-item-${request.noteId}"]`)
+        ?.scrollIntoView?.({ block: "nearest" });
+    });
+  },
+);
+
+const listEl = ref<HTMLElement | null>(null);
+
+/** 时间到分钟（原型的 note-time 是 "2025-12-24 15:02"）。 */
+function noteTime(note: NoteRecord): string {
+  return formatStoredTimeAsLocal(note.createdAt).slice(0, 16);
 }
 </script>
 
@@ -105,19 +138,25 @@ function onSelectNote(note: NoteRecord) {
       <p v-if="notes.length === 0" class="placeholder-hint" data-testid="notes-empty">
         还没有备注。点「新增备注」，再点页面上的任意位置。
       </p>
-      <ul v-else class="notes-list" data-testid="notes-list">
+      <ul v-else ref="listEl" class="notes-list" data-testid="notes-list">
         <li v-for="note in sortedNotes" :key="note.id">
           <button
             type="button"
             class="note-item"
+            :class="{ 'is-active': activeNoteId === note.id }"
             :data-testid="`annotation-item-${note.id}`"
+            :data-anchor-type="note.anchorType"
             :title="`跳到第 ${note.page} 页的这条备注`"
             @click="onSelectNote(note)"
           >
-            <span class="note-badge mono">P{{ note.page }}</span>
+            <!-- 文字备注「P4」；位置备注「P4 · ⌖位置」（原型的 note-badge-pos） -->
+            <span v-if="isTextNote(note)" class="note-badge mono">P{{ note.page }}</span>
+            <span v-else class="note-badge mono note-badge-pos" data-testid="note-badge-position">
+              P{{ note.page }} · <AppIcon name="crosshair" :size="10" />位置
+            </span>
             <span class="note-main">
               <span class="note-sum">{{ noteSnippet(note) }}</span>
-              <span class="note-time mono">{{ formatStoredTimeAsLocal(note.createdAt) }}</span>
+              <span class="note-time mono">{{ noteTime(note) }}</span>
             </span>
           </button>
         </li>
@@ -180,6 +219,12 @@ function onSelectNote(note: NoteRecord) {
   border-color: var(--border-strong);
 }
 
+/* 选中态（三期 R4/T5）：阅读器里点了它的角标 / 图钉，或刚点了这一条。 */
+.note-item.is-active {
+  background: var(--surface-warm);
+  border-color: var(--border-strong);
+}
+
 .note-badge {
   flex: none;
   font-size: 11px;
@@ -188,6 +233,14 @@ function onSelectNote(note: NoteRecord) {
   border-radius: var(--radius-sm);
   padding: 1px 6px;
   margin-top: 1px;
+}
+
+/* 位置备注的徽标「P4 · ⌖位置」：图标和文字挨着排。 */
+.note-badge-pos {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
 }
 
 .note-main {

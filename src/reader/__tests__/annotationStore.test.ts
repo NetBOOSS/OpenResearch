@@ -200,3 +200,94 @@ describe("编辑 / 拖动 / 删除", () => {
     expect(long.endsWith("…")).toBe(true);
   });
 });
+
+describe("三期 R4/T5：文字锚备注、无色默认、定位信号", () => {
+  it("createTextNote：偏移与引文一起写进去、不带位置；按（页, 创建顺序）插进缓存", async () => {
+    const store = await freshStore();
+    mocks.createNote.mockImplementation(async (paperId: number, input: Partial<NoteRecord>) =>
+      record({ id: 300, paperId, ...input, anchorType: "text", posX: 0, posY: 0, color: "" }),
+    );
+    mocks.listNotes.mockResolvedValue([created(1, { id: 10 }), created(3, { id: 30 })]);
+    await store.loadNotes(7);
+
+    const saved = await store.createTextNote(7, {
+      page: 2,
+      textStart: 3,
+      textEnd: 15,
+      textQuote: "apply R-GCNs",
+      content: "两个任务的定义",
+    });
+    expect(mocks.createNote).toHaveBeenCalledWith(7, {
+      page: 2,
+      textStart: 3,
+      textEnd: 15,
+      textQuote: "apply R-GCNs",
+      content: "两个任务的定义",
+    });
+    expect(saved.anchorType).toBe("text");
+    expect(store.notesOf(7).map((note) => note.id)).toEqual([10, 300, 30]);
+    expect(store.isTextNote(saved)).toBe(true);
+    expect(store.isTextNote(created(1))).toBe(false);
+    expect(store.noteStore.error).toBe("");
+  });
+
+  it("createTextNote 存不进去：给出原因、不动缓存，并把错抛给调用方（浮层留着）", async () => {
+    const store = await freshStore();
+    mocks.createNote.mockRejectedValue(new Error("database is locked"));
+    await expect(
+      store.createTextNote(7, {
+        page: 2,
+        textStart: 0,
+        textEnd: 5,
+        textQuote: "We ap",
+        content: "x",
+      }),
+    ).rejects.toThrow("database is locked");
+    expect(store.noteStore.error).toContain("添加备注失败");
+    expect(store.notesOf(7)).toEqual([]);
+  });
+
+  it("新备注默认无色（R4/T5 起输入浮层没有色板）", async () => {
+    const store = await freshStore();
+    await store.createNoteAt(7, 2, 0.5, 0.5, "内容");
+    expect(mocks.createNote).toHaveBeenCalledWith(7, {
+      page: 2,
+      posX: 0.5,
+      posY: 0.5,
+      color: "",
+      content: "内容",
+    });
+    expect(store.NO_NOTE_COLOR).toBe("");
+  });
+
+  it("saveNoteContent 返回存没存进去（没存进去时输入浮层留着写好的字）", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 5 })]);
+    await store.loadNotes(7);
+    mocks.updateNote.mockRejectedValueOnce(new Error("no ipc"));
+    expect(await store.saveNoteContent(5, "改")).toBe(false);
+    expect(await store.saveNoteContent(5, "改")).toBe(true);
+    expect(store.notesOf(7)[0]?.content).toBe("改");
+    // 备注已经不在了（被删）：什么都不发。
+    expect(await store.saveNoteContent(99, "改")).toBe(false);
+    expect(mocks.updateNote).toHaveBeenCalledTimes(2);
+  });
+
+  it("noteColorClass：旧备注的四种颜色 → 图钉的底色类；无色 / 不认识的颜色 → 空串", async () => {
+    const store = await freshStore();
+    expect(store.noteColorClass("#ffd54a")).toBe("hl-yellow");
+    expect(store.noteColorClass("#a5d6a7")).toBe("hl-green");
+    expect(store.noteColorClass("#90caf9")).toBe("hl-blue");
+    expect(store.noteColorClass("#f8bbd0")).toBe("hl-pink");
+    expect(store.noteColorClass("")).toBe("");
+    expect(store.noteColorClass("#ff00ff")).toBe("");
+  });
+
+  it("requestNoteFocus：认增量（阅读器点了角标 → 备注面板里那一条亮着）", async () => {
+    const store = await freshStore();
+    expect(store.noteUi.focus).toBeNull();
+    store.requestNoteFocus(41);
+    store.requestNoteFocus(41);
+    expect(store.noteUi.focus).toEqual({ noteId: 41, nonce: 2 });
+  });
+});

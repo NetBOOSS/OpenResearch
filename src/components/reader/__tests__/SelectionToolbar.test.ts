@@ -114,12 +114,16 @@ describe("SelectionToolbar：浮条与动作", () => {
     expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
   });
 
-  it("浮条放在选区上方；选区贴近视口顶部时放下方", async () => {
+  it("浮条放在选区上方（离选区 40px）；选区贴近视口顶部时放下方", async () => {
     selectText("Attention mechanism", { pageNumber: "7" });
     const wrapper = mount(SelectionToolbar);
     await mouseup();
     expect(wrapper.find('[data-testid="selection-toolbar"]').attributes("style")).toContain(
-      "top: 56px",
+      "top: 60px",
+    );
+    // 原型：浮条左缘对齐选区起点。
+    expect(wrapper.find('[data-testid="selection-toolbar"]').attributes("style")).toContain(
+      "left: 50px",
     );
 
     selectText("Attention mechanism", {
@@ -132,7 +136,7 @@ describe("SelectionToolbar：浮条与动作", () => {
     );
   });
 
-  it("浮条居中对齐选区，但不超出左边缘", async () => {
+  it("选区贴着左边缘：浮条至少离视口边 8px（内容不伸出显示范围）", async () => {
     selectText("Attention mechanism", {
       pageNumber: "7",
       rect: { top: 100, bottom: 120, left: 4, width: 40 },
@@ -140,7 +144,21 @@ describe("SelectionToolbar：浮条与动作", () => {
     const wrapper = mount(SelectionToolbar);
     await mouseup();
     expect(wrapper.find('[data-testid="selection-toolbar"]').attributes("style")).toContain(
-      "left: 120px",
+      "left: 8px",
     );
+  });
+
+  it("「加备注」也带上选区位置与页码（备注输入浮层落在选区行尾）", async () => {
+    selectText("Attention mechanism", { pageNumber: "7" });
+    const wrapper = mount(SelectionToolbar);
+    await mouseup();
+    expect(wrapper.text()).toContain("加备注");
+    expect(wrapper.text()).toContain("问 AI");
+    await wrapper.find('[data-testid="selection-note"]').trigger("click");
+    expect(wrapper.emitted("action")?.[0]).toEqual([
+      "note",
+      "Attention mechanism",
+      { left: 150, top: 100, bottom: 120, pageNumber: 7 },
+    ]);
   });
 });

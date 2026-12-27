@@ -1,0 +1,204 @@
+import { describe, expect, it } from "vitest";
+import {
+  clearMarks,
+  offsetOfPoint,
+  pageTextOf,
+  placeAnchor,
+  pointOfOffset,
+  rangeOffsets,
+  resolveMarkOffsets,
+  textNodesOf,
+  wrapRange,
+} from "../textMarks";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+/** 一个 pdf.js 风格的文本层：三个片段，中间一个换行。 */
+const HTML = "<span>We apply </span><span>R-GCNs</span><br><span> to two tasks.</span>";
+const PAGE_TEXT = "We apply R-GCNs to two tasks.";
+
+function layer(html: string = HTML): HTMLElement {
+  const root = document.createElement("div");
+  root.className = "textLayer";
+  root.innerHTML = html;
+  return root;
+}
+
+/** 文本层里第 index 个片段里的文字节点。 */
+function textNode(root: HTMLElement, index: number): Text {
+  return root.querySelectorAll("span")[index].firstChild as Text;
+}
+
+function rangeBetween(rootA: Node, a: number, rootB: Node, b: number): Range {
+  const range = document.createRange();
+  range.setStart(rootA, a);
+  range.setEnd(rootB, b);
+  return range;
+}
+
+describe("textMarks：页文本层的偏移口径", () => {
+  it("页文本 = 文本层里全部文字节点拼接（换行符不算）", () => {
+    const root = layer();
+    expect(textNodesOf(root).map((node) => node.data)).toEqual([
+      "We apply ",
+      "R-GCNs",
+      " to two tasks.",
+    ]);
+    expect(pageTextOf(root)).toBe(PAGE_TEXT);
+  });
+
+  it("文字节点里的点 → 页内偏移；元素容器上的点也数得出来；文本层外面返回 null", () => {
+    const root = layer();
+    expect(offsetOfPoint(root, textNode(root, 0), 0)).toBe(0);
+    expect(offsetOfPoint(root, textNode(root, 1), 3)).toBe(12);
+    expect(offsetOfPoint(root, textNode(root, 2), 4)).toBe(19);
+    // 点落在 <br> 之前（根的第 2 个子节点前）：前面是「We apply R-GCNs」。
+    expect(offsetOfPoint(root, root, 2)).toBe(15);
+    expect(offsetOfPoint(root, textNode(root, 1).parentNode!, 1)).toBe(15);
+    expect(offsetOfPoint(root, document.body, 0)).toBeNull();
+  });
+
+  it("页内偏移 → 点：接缝上算前一个文字节点的末尾；超出末尾返回 null", () => {
+    const root = layer();
+    const point = pointOfOffset(root, 13);
+    expect(point?.node).toBe(textNode(root, 1));
+    expect(point?.offset).toBe(4);
+    const seam = pointOfOffset(root, 9);
+    expect(seam?.node).toBe(textNode(root, 0));
+    expect(seam?.offset).toBe(9);
+    expect(pointOfOffset(root, PAGE_TEXT.length)?.offset).toBe(14);
+    expect(pointOfOffset(root, PAGE_TEXT.length + 1)).toBeNull();
+  });
+
+  it("选区 → 页内偏移：空的、伸到文本层外面的都不算", () => {
+    const root = layer();
+    const forward = rangeOffsets(root, rangeBetween(textNode(root, 0), 3, textNode(root, 2), 7));
+    expect(forward).toEqual({ start: 3, end: 22, text: "apply R-GCNs to two" });
+    const collapsed = rangeOffsets(root, rangeBetween(textNode(root, 0), 3, textNode(root, 0), 3));
+    expect(collapsed).toBeNull();
+    expect(rangeOffsets(root, rangeBetween(document.body, 0, textNode(root, 2), 7))).toBeNull();
+  });
+
+  it("存下来的偏移对不上时拿引文兜底（原样 → 索引 → 忽略空白差异）", () => {
+    expect(resolveMarkOffsets(PAGE_TEXT, 9, 15, "R-GCNs")).toEqual({
+      start: 9,
+      end: 15,
+      text: "R-GCNs",
+    });
+    // 偏移漂了 2：按引文重新定位。
+    expect(resolveMarkOffsets(PAGE_TEXT, 12, 18, "R-GCNs")?.start).toBe(9);
+    // 引文里的空白与文本层里的不一样。
+    const loose = resolveMarkOffsets("We apply\n  R-GCNs to two tasks.", 0, 0, "apply R-GCNs");
+    expect(loose).toEqual({ start: 3, end: 17, text: "apply\n  R-GCNs" });
+    // 找不到就不画。
+    expect(resolveMarkOffsets(PAGE_TEXT, 0, 0, "DistMult")).toBeNull();
+    // 没有引文：偏移合法就用偏移，越界不画。
+    expect(resolveMarkOffsets(PAGE_TEXT, 4, 8, "")).toEqual({ start: 4, end: 8, text: "pply" });
+    expect(resolveMarkOffsets(PAGE_TEXT, 4, 4, "")).toBeNull();
+    expect(resolveMarkOffsets(PAGE_TEXT, 30, 40, "")).toBeNull();
+    // 引文里的正则特殊字符按字面找。
+    expect(resolveMarkOffsets("score (s, r, o) = 0.5", 0, 0, "(s, r, o)")?.start).toBe(6);
+    // 引文首尾的空白也是选区的一部分：按原样对，不 trim（trim 了范围会缩短）。
+    expect(resolveMarkOffsets(PAGE_TEXT, 0, 9, "We apply ")).toEqual({
+      start: 0,
+      end: 9,
+      text: "We apply ",
+    });
+    // 同一句话在页里出现好几次：取离存下来的偏移最近的那一处。
+    expect(resolveMarkOffsets("the cat saw the hat", 8, 11, "the")).toEqual({
+      start: 12,
+      end: 15,
+      text: "the",
+    });
+    expect(resolveMarkOffsets("the cat saw the hat", 2, 5, "the")).toEqual({
+      start: 0,
+      end: 3,
+      text: "the",
+    });
+  });
+});
+
+describe("textMarks：包裹与还原", () => {
+  it("单节点里的一段：只包中间那段，包完偏移口径不变", () => {
+    const root = layer();
+    const wraps = wrapRange(root, 3, 8, "hl-yellow", { highlightId: "5" });
+    expect(wraps).toHaveLength(1);
+    expect(wraps[0].outerHTML).toBe(
+      '<span class="hl-yellow" data-text-mark="wrap" data-highlight-id="5">apply</span>',
+    );
+    expect(root.querySelectorAll("span")[0].innerHTML).toBe(
+      'We <span class="hl-yellow" data-text-mark="wrap" data-highlight-id="5">apply</span> ',
+    );
+    expect(pageTextOf(root)).toBe(PAGE_TEXT);
+    // 包裹里的文字节点再取点：还是同一个偏移。
+    expect(offsetOfPoint(root, wraps[0].firstChild as Text, 2)).toBe(5);
+  });
+
+  it("跨片段：每个文字节点里各包一段，按文档顺序返回；空范围什么都不包", () => {
+    const root = layer();
+    const wraps = wrapRange(root, 3, 19, "hl-green");
+    expect(wraps.map((wrap) => wrap.textContent)).toEqual(["apply ", "R-GCNs", " to "]);
+    expect(wraps.every((wrap) => wrap.getAttribute("data-text-mark") === "wrap")).toBe(true);
+    expect(wrapRange(root, 5, 5, "hl-green")).toEqual([]);
+    expect(wrapRange(root, 40, 60, "hl-green")).toEqual([]);
+  });
+
+  it("零宽锚点跟在选区末尾，不带文字", () => {
+    const root = layer();
+    const wraps = wrapRange(root, 3, 16, "note-hl", { noteId: "9" });
+    const anchor = placeAnchor(wraps[wraps.length - 1], { noteId: "9" });
+    expect(anchor.outerHTML).toBe(
+      '<span class="note-flag-anchor" data-text-mark="anchor" data-note-id="9"></span>',
+    );
+    expect(anchor.previousSibling).toBe(wraps[wraps.length - 1]);
+    expect(pageTextOf(root)).toBe(PAGE_TEXT);
+  });
+
+  it("clearMarks 还原成原来的文字节点（相邻的合并回去），重打多少次都不散", () => {
+    const root = layer();
+    const shape = () =>
+      Array.from(root.querySelectorAll("span")).map(
+        (span) => `${span.textContent}|${span.childNodes.length}`,
+      );
+    const before = shape();
+    for (let round = 0; round < 5; round += 1) {
+      const wraps = wrapRange(root, 3, 16, "note-hl", { noteId: "9" });
+      placeAnchor(wraps[wraps.length - 1], { noteId: "9" });
+      wrapRange(root, 0, 24, "hl-yellow");
+      expect(pageTextOf(root)).toBe(PAGE_TEXT);
+      clearMarks(root);
+      expect(root.innerHTML).toBe(HTML);
+      expect(shape()).toEqual(before);
+    }
+  });
+
+  it("底色与备注叠在同一段文字上：两层包裹都能还原", () => {
+    const root = layer();
+    wrapRange(root, 0, 12, "hl-yellow", { highlightId: "1" });
+    const noteWraps = wrapRange(root, 8, 19, "note-hl", { noteId: "2" });
+    // 后打的标记包在先打的里面：两段备注都落在底色里。
+    // 三个片段里各包一段（第二个片段里底色把它分成两段）。
+    expect(noteWraps).toHaveLength(4);
+    expect(
+      Array.from(root.querySelectorAll(".hl-yellow .note-hl")).map((wrap) => wrap.textContent),
+    ).toEqual([" ", "R-G"]);
+    expect(root.querySelector(".note-hl .hl-yellow")).toBeNull();
+    expect(pageTextOf(root)).toBe(PAGE_TEXT);
+    clearMarks(root);
+    expect(root.innerHTML).toBe(HTML);
+  });
+});
+
+describe("textMarks：文本层里包裹元素的样式护栏", () => {
+  it("包裹元素留在行内、不带内边距（pdf.js 的规则把文本层里的 span 全设成绝对定位）", () => {
+    // 真 pdf.js（v6.5）文本层上实测过：绝对定位会让被包住的文字脱离行、后面的字左移；
+    // 左右各 1px 内边距会让文字挪 2px，选择区和纸面对不准。
+    // vitest 里 `?raw` 引 CSS 拿到的是空串、import.meta.url 也不是 file:（按仓库根目录读文件）。
+    const annotationsCss = readFileSync(resolve(process.cwd(), "src/annotations.css"), "utf8");
+    const rule = /\.textLayer\s+\[data-text-mark\]\s*\{([^}]*)\}/.exec(annotationsCss);
+    expect(rule, "annotations.css 里要有 .textLayer [data-text-mark] 规则").not.toBeNull();
+    const body = rule?.[1] ?? "";
+    expect(body).toMatch(/position:\s*static;/);
+    expect(body).toMatch(/padding:\s*0;/);
+  });
+});

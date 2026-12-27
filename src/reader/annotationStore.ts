@@ -13,12 +13,22 @@ import {
   listNotes,
   updateNote,
 } from "../api/annotations";
+import { HIGHLIGHT_COLORS } from "../api/highlights";
 
-/** 与 Rust 端 note::PALETTE 一致：界面调色板的四个颜色。 */
+/**
+ * R4 之前建的备注带的四种颜色（与 Rust 端 note::PALETTE 一致）。三期 R4/T5 起备注输入
+ * 浮层没有色板，新备注都是无色；这四色只用来把旧备注画成对应颜色的图钉。
+ */
 export const NOTE_PALETTE = ["#ffd54a", "#a5d6a7", "#90caf9", "#f8bbd0"] as const;
 
-/** 新备注的默认颜色。 */
-export const DEFAULT_NOTE_COLOR = NOTE_PALETTE[0];
+/** 无色（与 Rust 端 note::NO_COLOR 一致）：新备注的默认值。 */
+export const NO_NOTE_COLOR = "";
+
+/** 旧备注的颜色 → 图钉的底色类（原型的 .note-pin.hl-*）；无色 / 不认识的返回空串。 */
+export function noteColorClass(color: string): string {
+  const index = (NOTE_PALETTE as readonly string[]).indexOf(color);
+  return index === -1 ? "" : `hl-${HIGHLIGHT_COLORS[index]}`;
+}
 
 export const noteStore = reactive({
   /** 按文献缓存的备注列表（后端已按页、创建顺序排好） */
@@ -37,6 +47,8 @@ export const noteUi = reactive({
   placeNonce: 0,
   /** 面板请求跳到某条备注：PdfReader 认增量后翻页并高亮 */
   jump: null as null | { note: NoteRecord; nonce: number },
+  /** 阅读器点了某个角标 / 图钉（或正在编辑某条）：面板认增量后让列表里那一条亮着并滚过来 */
+  focus: null as null | { noteId: number; nonce: number },
 });
 
 /** 备注面板的「新增备注」：让阅读器进入放置模式（M7 的点一次放置交互）。 */
@@ -47,6 +59,16 @@ export function requestPlaceNote(): void {
 /** 备注面板点某条备注：让阅读器翻到那一页并高亮这条。 */
 export function requestNoteJump(note: NoteRecord): void {
   noteUi.jump = { note, nonce: (noteUi.jump?.nonce ?? 0) + 1 };
+}
+
+/** 阅读器点了角标 / 图钉：让备注面板里那一条亮着（滚到看得见的地方）。 */
+export function requestNoteFocus(noteId: number): void {
+  noteUi.focus = { noteId, nonce: (noteUi.focus?.nonce ?? 0) + 1 };
+}
+
+/** 这条备注是不是文字锚（选区上的行尾角标）；位置锚（图钉）反之。 */
+export function isTextNote(note: NoteRecord): boolean {
+  return note.anchorType === "text";
 }
 
 /** 某篇文献的备注（没有加载过时是空数组）。 */
@@ -103,7 +125,7 @@ export async function createNoteAt(
   posX: number,
   posY: number,
   content: string = "",
-  color: string = DEFAULT_NOTE_COLOR,
+  color: string = NO_NOTE_COLOR,
 ): Promise<NoteRecord> {
   try {
     const created = await createNote(paperId, {
@@ -113,15 +135,7 @@ export async function createNoteAt(
       color,
       content,
     });
-    const notes = noteStore.byPaper[paperId] ?? [];
-    // 后端按（页, 创建顺序）排序：插到第一条更靠后的备注前面。
-    const index = notes.findIndex((note) => note.page > page);
-    if (index < 0) {
-      notes.push(created);
-    } else {
-      notes.splice(index, 0, created);
-    }
-    noteStore.byPaper[paperId] = notes;
+    insertNote(paperId, created);
     noteStore.error = "";
     return created;
   } catch (error) {
@@ -130,17 +144,21 @@ export async function createNoteAt(
   }
 }
 
-/** 保存备注正文。 */
-export async function saveNoteContent(id: number, content: string): Promise<void> {
+/**
+ * 保存备注正文；返回存没存进去（没存进去时输入浮层留着写好的字，可以再存）。
+ */
+export async function saveNoteContent(id: number, content: string): Promise<boolean> {
   const found = takeNote(id);
   if (!found) {
-    return;
+    return false;
   }
   try {
     replaceNote(found.paperId, await updateNote(id, { content }));
     noteStore.error = "";
+    return true;
   } catch (error) {
     noteStore.error = `保存备注失败：${error instanceof Error ? error.message : String(error)}`;
+    return false;
   }
 }
 
@@ -156,6 +174,44 @@ export async function setNoteColor(id: number, color: string): Promise<void> {
   } catch (error) {
     noteStore.error = `保存备注失败：${error instanceof Error ? error.message : String(error)}`;
   }
+}
+
+/**
+ * 在一段选区上放一条文字锚备注（三期 R4/T5）：偏移是该页文本层的字符偏移
+ * （见 reader/textMarks.ts），`quote` 是选区原文、偏移对不上时的兜底线索。
+ */
+export async function createTextNote(
+  paperId: number,
+  input: {
+    page: number;
+    textStart: number;
+    textEnd: number;
+    textQuote: string;
+    content: string;
+  },
+): Promise<NoteRecord> {
+  try {
+    const created = await createNote(paperId, input);
+    insertNote(paperId, created);
+    noteStore.error = "";
+    return created;
+  } catch (error) {
+    noteStore.error = `添加备注失败：${error instanceof Error ? error.message : String(error)}`;
+    throw error;
+  }
+}
+
+/** 按后端的顺序（页、创建顺序）把新记录插进缓存。 */
+function insertNote(paperId: number, created: NoteRecord) {
+  const notes = noteStore.byPaper[paperId] ?? [];
+  // 后端按（页, 创建顺序）排序：新的是同页里最晚建的，插到第一条更靠后的备注前面。
+  const index = notes.findIndex((note) => note.page > created.page);
+  if (index < 0) {
+    notes.push(created);
+  } else {
+    notes.splice(index, 0, created);
+  }
+  noteStore.byPaper[paperId] = notes;
 }
 
 /** 拖动结束后的落点（比例坐标）。 */

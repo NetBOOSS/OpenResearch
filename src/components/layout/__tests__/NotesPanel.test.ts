@@ -5,6 +5,7 @@ import {
   noteStore,
   noteUi,
   notesOf,
+  requestNoteFocus,
   requestNoteJump,
   requestPlaceNote,
 } from "../../../reader/annotationStore";
@@ -70,6 +71,7 @@ beforeEach(() => {
   noteStore.error = "";
   noteUi.placeNonce = 0;
   noteUi.jump = null;
+  noteUi.focus = null;
 });
 
 describe("NotesPanel：备注列表（R1/T3）", () => {
@@ -209,5 +211,65 @@ describe("noteUi 信号（R1/T3 契约）", () => {
     requestNoteJump(note({ id: 31 }));
     expect(noteUi.jump?.note.id).toBe(31);
     expect(noteUi.jump?.nonce).toBe(before + 1);
+  });
+});
+
+describe("NotesPanel 三期 R4/T5：徽标与选中态", () => {
+  it("文字备注的徽标是「P4」；位置备注是「P4 · ⌖位置」（带准星图标）；时间到分钟", async () => {
+    // 面板挂出来会读一遍后端（覆盖缓存）：备注要从假后端给。
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 1, page: 4, anchorType: "text", textStart: 3, textEnd: 15 }),
+      note({ id: 2, page: 5, anchorType: "position" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const text = wrapper.find('[data-testid="annotation-item-1"]');
+    const pin = wrapper.find('[data-testid="annotation-item-2"]');
+    expect(text.find(".note-badge").text()).toBe("P4");
+    expect(text.find('[data-testid="note-badge-position"]').exists()).toBe(false);
+    expect(text.attributes("data-anchor-type")).toBe("text");
+    expect(pin.find('[data-testid="note-badge-position"]').exists()).toBe(true);
+    expect(pin.find(".note-badge").text()).toContain("P5 · ");
+    expect(pin.find(".note-badge").text()).toContain("位置");
+    expect(pin.find(".note-badge svg").exists()).toBe(true);
+    // 时间 "YYYY-MM-DD HH:MM"（库里是 UTC，显示成本地时间）。
+    expect(text.find(".note-time").text()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  });
+
+  it("点一条：它亮着；阅读器里点了角标 / 图钉（noteUi.focus）：那一条亮着并滚到看得见的地方", async () => {
+    mocks.listNotes.mockResolvedValue([note({ id: 1, page: 4 }), note({ id: 2, page: 5 })]);
+    const scrolled: Element[] = [];
+    (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView = function (
+      this: Element,
+      options?: unknown,
+    ) {
+      scrolled.push(this);
+      void options;
+    };
+    try {
+      const wrapper = mountPanel();
+      await flushPromises();
+      const item = (id: number) => wrapper.find(`[data-testid="annotation-item-${id}"]`);
+      expect(item(1).classes()).not.toContain("is-active");
+
+      await item(1).trigger("click");
+      expect(item(1).classes()).toContain("is-active");
+      expect(noteUi.jump?.note.id).toBe(1);
+
+      requestNoteFocus(2);
+      await flushPromises();
+      expect(item(1).classes()).not.toContain("is-active");
+      expect(item(2).classes()).toContain("is-active");
+      expect(scrolled).toEqual([item(2).element]);
+
+      // 不是这篇文献的备注：不动。
+      requestNoteFocus(99);
+      await flushPromises();
+      expect(item(2).classes()).toContain("is-active");
+      expect(scrolled).toHaveLength(1);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 });

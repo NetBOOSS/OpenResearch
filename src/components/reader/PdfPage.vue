@@ -32,6 +32,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 首次渲染完成 */
   rendered: [pageNumber: number];
+  /**
+   * 文本层画好了（三期 R4/T5）：上层据此把这一页的底色与文字备注重打一遍。
+   * 缩放后文本层是重新生成的，所以每次渲染都会发。
+   */
+  textlayer: [pageNumber: number, layer: HTMLElement];
 }>();
 
 const rootEl = ref<HTMLDivElement | null>(null);
@@ -159,6 +164,7 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
       viewport,
     });
     await layer.render();
+    emit("textlayer", props.pageNumber, mount);
   } catch {
     // 文本层是增强功能，静默降级。
   }
