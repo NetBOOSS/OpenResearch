@@ -55,12 +55,15 @@ import {
 import {
   concurrency,
   concurrencyError,
+  includeTables,
+  includeTablesError,
   jobCanStart,
   jobOf,
   jobProgress,
   jobStartLabel,
   openTranslation,
   saveConcurrency,
+  saveIncludeTables,
   startTranslation,
 } from "../../ai/translationStore";
 import { CONCURRENCY_CHOICES } from "../../api/translation";
@@ -539,6 +542,7 @@ function rebuildTranslateLayouts() {
     buildPageLayouts(
       pageSources,
       translationJob.segments.map((segment) => segment.sourceText),
+      { includeTables: includeTables.value },
     ).map((page) => [page.pageNumber, page]),
   );
 }
@@ -546,6 +550,9 @@ function rebuildTranslateLayouts() {
 function pageLayoutOf(pageNumber: number): PageLayout | undefined {
   return translateLayouts.value.get(pageNumber);
 }
+
+// 「包含表格翻译」开关（R5-B/B2）：开了之后表格段落也出译文块——版面要按它重建。
+watch(includeTables, () => rebuildTranslateLayouts());
 
 /**
  * 正在被带着滚的那一侧。联动是双向的：PDF 滚动带着译文滚，译文滚动也带着 PDF 滚；
@@ -639,6 +646,11 @@ const inplaceStartLabel = computed(() => jobStartLabel(translationJob));
 
 function onInplaceConcurrencyChange(event: Event) {
   void saveConcurrency(Number((event.target as HTMLSelectElement).value));
+}
+
+/** 「包含表格翻译」开关（R5-B/B2）：翻了之后版面按新开关重建（见上方 watch）。 */
+function toggleIncludeTables() {
+  void saveIncludeTables(!includeTables.value);
 }
 
 function startInplaceTranslation() {
@@ -2425,6 +2437,20 @@ async function flushProgress() {
       <span class="presentation-label" title="排版保真：左原文右译文并排，图表公式在原位"
         >排版保真：左原文右译文并排，图表公式在原位</span
       >
+      <button
+        type="button"
+        class="switch"
+        :class="{ active: includeTables }"
+        data-testid="translate-tables-toggle"
+        :title="
+          includeTables
+            ? '正在翻译表格：表格区域也会覆盖译文。点一下回到默认——表格原样保留原文'
+            : '默认表格不翻译（原样保留原文）。点一下把表格也译了（逐格摊回原位可能对不齐列）'
+        "
+        @click="toggleIncludeTables"
+      >
+        包含表格
+      </button>
       <span class="progress-text" data-testid="translate-progress-text">
         {{ inplaceProgress.text }}
       </span>
@@ -2460,12 +2486,18 @@ async function flushProgress() {
         {{ inplaceStartLabel }}
       </button>
       <span
-        v-if="translationJob.error !== '' || concurrencyError !== ''"
+        v-if="translationJob.error !== '' || concurrencyError !== '' || includeTablesError !== ''"
         class="translate-error-text"
         data-testid="translate-error"
         role="alert"
       >
-        {{ translationJob.error !== "" ? translationJob.error : concurrencyError }}
+        {{
+          translationJob.error !== ""
+            ? translationJob.error
+            : concurrencyError !== ""
+              ? concurrencyError
+              : includeTablesError
+        }}
       </span>
     </div>
 

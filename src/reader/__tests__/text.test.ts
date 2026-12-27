@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   isEquationLine,
   itemsToText,
   joinPages,
+  looksLikeMathLine,
   normalizeSelection,
   type PageBounds,
   type PageTextSource,
@@ -706,5 +709,169 @@ describe("isEquationLine：公式行（排版保真视图不遮白、不覆盖�
     expect(isEquationLine(at("Table 1"))).toBe(false);
     expect(isEquationLine(at("with and or for"))).toBe(false);
     expect(isEquationLine(at("   "))).toBe(false);
+  });
+});
+
+// ---------- R5-B/B2：跨公式拼句（被独立公式隔开的句子拼回一段再送译） ----------
+
+describe("跨公式拼句（R5-B/B2）：bridgeFormulas", () => {
+  /** 《Grounding LLM Reasoning under Incomplete Graph Evidence》第 8 页的真片段（坐标照抄）。 */
+  const GROUNDING_PAGE8: PageTextSource = {
+    bounds: { top: 792, bottom: 0, left: 0, right: 612 },
+    items: [
+      item(108, 700.2, "5.3 Entropic aggregation over alternative paths", { endX: 315.5 }),
+      item(
+        108,
+        679.4,
+        "Best-path selection is itself brittle when several explanations are plausible. Let",
+        {
+          endX: 421,
+        },
+      ),
+      item(307, 662, "Epath(Xρ, γ, a; R)", { endX: 383.2 }),
+      item(
+        108,
+        637.4,
+        "and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior. For τ > 0, define",
+        {
+          endX: 425.6,
+        },
+      ),
+    ],
+  };
+
+  it("句子被独立公式隔开：公式前后的正文接续并成一段，公式行打上 displayMath", () => {
+    const [page] = pageTextIndex([GROUNDING_PAGE8]);
+    expect(page.text.split("\n\n")).toEqual([
+      "5.3 Entropic aggregation over alternative paths",
+      "Best-path selection is itself brittle when several explanations are plausible. Let Epath(Xρ, γ, a; R) and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior. For τ > 0, define",
+    ]);
+    // 公式行标记了不遮白不覆盖；正文行没有。
+    const merged = pageParagraphs([GROUNDING_PAGE8])[0]![1]!;
+    expect(merged.paragraph.lines.map((line) => line.displayMath === true)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("小节标题后面直接跟公式不并（标题句末没有标点，但那是新句子）", () => {
+    const source: PageTextSource = {
+      ...GROUNDING_PAGE8,
+      items: [
+        item(108, 700.2, "3.2 The scoring function", { endX: 315.5 }),
+        item(307, 662, "Epath(Xρ, γ, a; R)", { endX: 383.2 }),
+      ],
+    };
+    const [page] = pageTextIndex([source]);
+    // 标题自己一段；公式并不到它头上——后面没有接着的正文时整个不留在全文里。
+    expect(page.text).toBe("3.2 The scoring function");
+  });
+
+  it("句子收尾了的正文后面的公式不并；后面小写起头的正文倒着把公式接上", () => {
+    const source: PageTextSource = {
+      bounds: { top: 792, bottom: 0, left: 0, right: 612 },
+      items: [
+        item(108, 679.4, "The aggregation is defined as follows.", { endX: 421 }),
+        item(307, 662, "Epath(Xρ, γ, a; R)", { endX: 383.2 }),
+        item(108, 637.4, "where ω is a path reliability prior over the candidate set.", {
+          endX: 425.6,
+        }),
+      ],
+    };
+    const [page] = pageTextIndex([source]);
+    expect(page.text.split("\n\n")).toEqual([
+      "The aggregation is defined as follows.",
+      "Epath(Xρ, γ, a; R) where ω is a path reliability prior over the candidate set.",
+    ]);
+  });
+
+  it("表格数据行不是公式：句子没收尾也不把表格并进正文", () => {
+    const source: PageTextSource = {
+      bounds: { top: 792, bottom: 0, left: 0, right: 612 },
+      items: [
+        item(108, 679.4, "Table 1 shows the dataset statistics of", { endX: 421 }),
+        item(108, 660, "40,943 14,951 14,541", { endX: 383.2 }),
+      ],
+    };
+    const [page] = pageTextIndex([source]);
+    expect(page.text.split("\n\n")).toEqual([
+      "Table 1 shows the dataset statistics of",
+      "40,943 14,951 14,541",
+    ]);
+  });
+
+  it("拼不回任何正文的公式段不留在全文里（单独送译只会得到「这段不完整」的说明）", () => {
+    const source: PageTextSource = {
+      bounds: { top: 792, bottom: 0, left: 0, right: 612 },
+      items: [
+        item(108, 679.4, "The first paragraph ends here.", { endX: 421 }),
+        item(307, 662, "Epath(Xρ, γ, a; R)", { endX: 383.2 }),
+        item(108, 637.4, "The next paragraph starts a new sentence.", { endX: 425.6 }),
+      ],
+    };
+    const [page] = pageTextIndex([source]);
+    expect(page.text.split("\n\n")).toEqual([
+      "The first paragraph ends here.",
+      "The next paragraph starts a new sentence.",
+    ]);
+  });
+
+  it("真实论文第 8 页（owner 意见 4 的实例）：被公式切开的整句拼回，式号与叠排碎片跟着段走", () => {
+    const source = JSON.parse(
+      readFileSync(resolve(__dirname, "fixtures/grounding-page8-items.json"), "utf8"),
+    ) as PageTextSource;
+    const [page] = pageTextIndex([source]);
+    const paragraphs = page.text.split("\n\n");
+    // 修前这三处是「…plausible. Let」/「Epath(Xρ, γ, a; R)」/「and let ω ∈ …」三段，
+    // 模型对第一段回过「当前段内容不完整，仅包含一句未写完的英文…」。
+    const merged = paragraphs.find((text) => text.includes("plausible. Let")) ?? "";
+    expect(merged).toContain("plausible. Let");
+    expect(merged).toContain("Epath(Xρ, γ, a; R)");
+    expect(merged).toContain("and let ω ∈ ∆(Pq (R)) be a path reliability");
+    expect(merged).toContain("For τ > 0, define");
+    // 没有任何一段是孤零零的公式碎片。
+    for (const text of paragraphs) {
+      expect(
+        text === "Epath(Xρ, γ, a; R)" || text === "EpathR (ρ) = −τ log",
+        `孤立的公式段不该再出现：${text}`,
+      ).toBe(false);
+    }
+    // Proposition 2 的话被公式接上的两处也在同一段里。
+    const proposition = paragraphs.find((text) => text.startsWith("Proposition 2")) ?? "";
+    expect(proposition).toContain("then EpathR (ρ) = min");
+    // 小节标题还是自己一段。
+    expect(paragraphs).toContain("5.3 Entropic aggregation over alternative paths");
+    expect(paragraphs).toContain("5.4 Running example");
+  });
+});
+
+describe("looksLikeMathLine：独立公式行（拼句用的宽认定）", () => {
+  const at = (text: string, options: Partial<Line> = {}): Line => ({
+    text,
+    x: 108,
+    endX: 504,
+    y: 600,
+    size: 10,
+    leadSize: 10,
+    open: false,
+    ...options,
+  });
+
+  it("带词的公式行（Epath…）、全大写标签的图路径、叠排碎片都是公式行", () => {
+    expect(looksLikeMathLine(at("Epath(Xρ, γ, a; R)"))).toBe(true);
+    expect(looksLikeMathLine(at("EpathR (ρ) = −τ log"))).toBe(true);
+    expect(looksLikeMathLine(at("X"))).toBe(true);
+    expect(looksLikeMathLine(at("γ∈Pq (R)"))).toBe(true);
+    expect(looksLikeMathLine(at("LOU SEAL MASCOTOF−−−−−−→ SAN FRANCISCO GIANTS"))).toBe(true);
+    expect(looksLikeMathLine(at("a∈A(ρ,γ)"))).toBe(true);
+  });
+
+  it("正文行、表格数据行、图表题不是公式行", () => {
+    expect(looksLikeMathLine(at("and let ω ∈ ∆(Pq (R)) be a path reliability prior"))).toBe(false);
+    expect(looksLikeMathLine(at("where x is the input vector of the layer"))).toBe(false);
+    expect(looksLikeMathLine(at("40,943 14,951 14,541"))).toBe(false);
+    expect(looksLikeMathLine(at("Table 1: Dataset statistics"))).toBe(false);
+    expect(looksLikeMathLine(at("其中 softmax(x)_i 的值由下式给出"))).toBe(false);
   });
 });

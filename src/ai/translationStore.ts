@@ -12,8 +12,10 @@ import {
   type TranslationSegment,
   getPaperTranslation,
   getTranslationConcurrency,
+  getTranslationIncludeTables,
   retryTranslationSegment,
   setTranslationConcurrency,
+  setTranslationIncludeTables,
   translatePaper,
 } from "../api/translation";
 
@@ -43,6 +45,10 @@ export interface TranslationJob {
 export const concurrency = ref<number>(DEFAULT_CONCURRENCY);
 /** 并发度读写失败的原因；空串表示没问题。 */
 export const concurrencyError = ref("");
+/** 表格也翻译吗（R5-B/B2 的「包含表格翻译」开关，全局设置；默认关）。 */
+export const includeTables = ref(false);
+/** 表格开关保存失败的原因；空串表示没问题。 */
+export const includeTablesError = ref("");
 
 const jobs = reactive<Record<number, TranslationJob>>({});
 /** 每篇文献这一轮里已经到达的进度事件：段落列表（重新）读出来后要补着落上去。 */
@@ -197,6 +203,7 @@ export async function openTranslation(paperId: number): Promise<void> {
     await loadSegments(paperId);
     if (!concurrencyLoaded) {
       concurrency.value = await getTranslationConcurrency().catch(() => DEFAULT_CONCURRENCY);
+      includeTables.value = await getTranslationIncludeTables().catch(() => false);
       concurrencyLoaded = true;
     }
   } catch (error) {
@@ -274,5 +281,16 @@ export async function saveConcurrency(value: number): Promise<void> {
     concurrencyError.value = "";
   } catch (error) {
     concurrencyError.value = `保存并发度失败：${describeLlmError(error)}`;
+  }
+}
+
+/** 保存「包含表格翻译」；失败原因放在 includeTablesError 里。 */
+export async function saveIncludeTables(value: boolean): Promise<void> {
+  includeTables.value = value;
+  try {
+    await setTranslationIncludeTables(value);
+    includeTablesError.value = "";
+  } catch (error) {
+    includeTablesError.value = `保存表格翻译开关失败：${describeLlmError(error)}`;
   }
 }

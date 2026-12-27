@@ -84,6 +84,12 @@ export interface Line {
    */
   scripted?: boolean;
   /**
+   * 跨公式拼句（R5-B/B2）时认定的「独立公式行」：句子里被它隔开的前后正文并成了一段。
+   * 比 isEquationLine 宽（它认不出 "Epath(Xρ, γ, a; R)" 这种带词的公式行）。排版保真
+   * 视图据此把这类行也排除在遮白与覆盖之外（公式从原页渲染）；拼行本身不受它影响。
+   */
+  displayMath?: boolean;
+  /**
    * 行里出现过的字体代号（去重）；素材没给字体时没有这个字段。只给排版保真认「图里的文字」用，
    * 拼行本身不受它影响。
    */
@@ -487,6 +493,156 @@ export function isEquationLine(line: Line): boolean {
   return line.scripted === true || MATH_SYMBOL.test(text);
 }
 
+/** 希腊字母（含上下标记号）与数学排版里常见的非 ASCII 记号：独立公式行几乎都带着。 */
+const MATH_GLYPH = /[\u0370-\u03ff\u2100-\u214f\u2190-\u21ff\u2200-\u22ff\u25b0-\u25ff]/;
+/** 一个「不带小数点的纯数」片段（表格数据行的轮廓；公式行里也会有几个数，但配着记号）。 */
+const NUMERIC_TOKEN = /^\W*\d+(?:[.,]\d+)*\W*$/;
+
+/**
+ * 这一行像不像「独立公式行」（跨公式拼句用，R5-B/B2）：比 isEquationLine 宽——
+ * 版面里提出来的公式行常带着认不出的词（"Epath(Xρ, γ, a; R)"、图路径里的全大写标签），
+ * 光看「没有可译文字」认不全。这里的认定只服务于拼句与覆盖排除：
+ * - 汉字两个以上、或有小写起头的四字母以上实词（数学名之外）→ 正文行；
+ * - 表格数据行（两个以上纯数片段）→ 不是公式（不然表格会并进正文）；
+ * - 其余：带着希腊字母 / 数学记号，或短得只剩一两个词 → 公式行。
+ * 「短」只认一两个词：三个词起的无记号行（"Received June 2026."、"2 DAMO Academy"）
+ * 常是页眉、单位行，不是公式。
+ */
+export function looksLikeMathLine(line: Line): boolean {
+  const text = line.text.trim();
+  if ((text.match(/[\u4e00-\u9fff]/g) ?? []).length >= 2) {
+    return false;
+  }
+  for (const word of text.match(PROSE_WORD) ?? []) {
+    const lower = word.toLowerCase();
+    if (!MATH_NAMES.has(lower) && !MATH_CONNECTORS.has(lower) && /^[a-z]/.test(word)) {
+      return false;
+    }
+  }
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const numeric = tokens.filter((token) => NUMERIC_TOKEN.test(token)).length;
+  if (numeric >= 2) {
+    return false;
+  }
+  return MATH_GLYPH.test(text) || MATH_SYMBOL.test(text) || tokens.length <= 2;
+}
+
+/** 小节标题的起头（"5.3 Entropic …"、"B.2 Details"）：标题后面常直接跟公式，但那是新句子。 */
+const SECTION_HEADING = /^\d+(?:\.\d+)*\.?\s+[A-Z]/;
+/** 图表题的起头（"Figure 1:"、"Fig. 2"、"Table 3"、"图 1"、"表 2"）。 */
+export const CAPTION_START = /^(?:figure|fig\.|table|tab\.|tbl\.|图|表)\s*\d/iu;
+/** 句子收尾的标点（句末 / 分号 / 冒号，后面可以再跟引号括号收口）。 */
+const SENTENCE_CLOSED = /[.。!！?？;；:：]["”’」』）)]*\s*$/;
+
+/** 段落的最后一行 / 第一行（拼句规则看首尾）。 */
+function lastLine(paragraph: PlacedParagraph): Line {
+  return paragraph.lines[paragraph.lines.length - 1]!;
+}
+
+function startsLowercaseWord(paragraph: PlacedParagraph): boolean {
+  // 小写字母（拉丁或希腊）起头：句子接在前一段上（"and let ω ∈ …"、"其中 …"按汉字规则走别的路）。
+  return /^[a-z\u03b0-\u03c9]/.test(paragraph.text.trimStart());
+}
+
+/** 两段的横向范围搭不搭得上（栏位接续：公式排在自己的栏里，和正文左右要挨着）。 */
+function spansOverlap(one: PlacedParagraph, other: PlacedParagraph): boolean {
+  const oneLeft = one.lines[0]!.x;
+  const oneRight = Math.max(...one.lines.map((line) => line.right ?? line.endX));
+  const otherLeft = other.lines[0]!.x;
+  const otherRight = Math.max(...other.lines.map((line) => line.right ?? line.endX));
+  const slack = Math.max(one.lines[0]!.size, other.lines[0]!.size) * 2;
+  return oneLeft <= otherRight + slack && otherLeft <= oneRight + slack;
+}
+
+/**
+ * 一段整个是不是独立公式（拼句时的「桥」、也是「单独送译没意义」的判定）。比
+ * looksLikeMathLine 再收紧一层：光「每行都像」还不够（"i"、"Model"、"Received June 2026."
+ * 这类短行也像），还得真的带着数学内容——希腊字母 / 数学记号，或者整段就是严格认定
+ * （isEquationLine）的公式行。不然作者单位、页眉、表头会被当公式并进句子或整段丢掉。
+ */
+function isFormulaParagraph(paragraph: PlacedParagraph): boolean {
+  if (paragraph.lines.length === 0) {
+    return false;
+  }
+  if (!paragraph.lines.every((line) => looksLikeMathLine(line) || isEquationLine(line))) {
+    return false;
+  }
+  return (
+    MATH_GLYPH.test(paragraph.text) ||
+    MATH_SYMBOL.test(paragraph.text) ||
+    paragraph.lines.every((line) => isEquationLine(line))
+  );
+}
+
+/** 这一段不该往后面的公式上接（小节标题、图表题：句末没有标点，但不是句子被切断）。 */
+function isLabelParagraph(paragraph: PlacedParagraph): boolean {
+  const text = paragraph.text.trim();
+  return SECTION_HEADING.test(text) || CAPTION_START.test(text);
+}
+
+/**
+ * 跨公式拼句（R5-B/B2）：论文里句子常被独立公式（显示公式）从中间隔开——分段启发式按
+ * 版面（行没排满、行距跳变）把它切成了三段：正文 A / 公式 / 正文 B。逐段送译会把半句话
+ * 单独送出去，模型回「当前段内容不完整，仅包含一句未写完的英文…」（owner 意见 4）。
+ * 这里按几何（栏位横向接续）+ 字面（句子没收尾 / 下一段小写起头）把被公式隔开的句子拼回：
+ * - A 句没收尾（末尾没有句末标点）且不是标题 / 图表题，后面的公式段并进 A；
+ * - 连续的公式段（一个公式拆出的几行、公式 + 式号）一并并进；
+ * - 并完之后紧跟着的正文段若小写起头（"and let ω ∈ …"），也并进——句子在公式后面续着。
+ * 公式行打上 displayMath：排版保真视图不遮白不覆盖（公式从原页渲染），全文里公式照旧
+ * 在段落文本中（模型看得见整句，内容一个不丢）。
+ */
+function bridgeFormulas(paragraphs: PlacedParagraph[]): PlacedParagraph[] {
+  const merged: PlacedParagraph[] = [];
+  /** 独立公式段的成员行打上标记：排版保真不遮白不覆盖（公式从原页渲染）。 */
+  const markAsFormula = (paragraph: PlacedParagraph) => {
+    if (isFormulaParagraph(paragraph)) {
+      for (const line of paragraph.lines) {
+        line.displayMath = true;
+      }
+    }
+  };
+  /** 把一段并进上一段（正文 + 公式 + 续文共用同一条路径）。 */
+  const appendToPrevious = (paragraph: PlacedParagraph) => {
+    const head = merged[merged.length - 1]!;
+    markAsFormula(paragraph);
+    head.text = joinLines(head.text, paragraph.text);
+    head.lines = [...head.lines, ...paragraph.lines];
+    head.bottom = Math.min(head.bottom, paragraph.bottom);
+    head.top = Math.max(head.top, paragraph.top);
+  };
+
+  for (const paragraph of paragraphs) {
+    const previous = merged[merged.length - 1];
+    if (previous) {
+      const previousClosed = SENTENCE_CLOSED.test(previous.text);
+      const formula = isFormulaParagraph(paragraph);
+      // 正文 A 句没收尾（也不是标题）：后面的公式并进来。
+      if (
+        formula &&
+        !previousClosed &&
+        !isLabelParagraph(previous) &&
+        spansOverlap(previous, paragraph)
+      ) {
+        appendToPrevious(paragraph);
+        continue;
+      }
+      // 前面并进过公式（上一段的尾巴是公式行）、这一段小写起头：句子在公式后接着写。
+      const previousEndsInFormula = lastLine(previous).displayMath === true;
+      if (
+        previousEndsInFormula &&
+        startsLowercaseWord(paragraph) &&
+        spansOverlap(previous, paragraph)
+      ) {
+        appendToPrevious(paragraph);
+        continue;
+      }
+    }
+    markAsFormula(paragraph);
+    merged.push(paragraph);
+  }
+  return merged;
+}
+
 /**
  * 表格的数据行：一行里大多是独立的数（"TransE(2013) 0.168 0.345 …"）。
  * 行与行不并成段，逐行保留。正文里夹着几个引用号、基金号的行不算——要看数占多大比例。
@@ -584,7 +740,12 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
       lines: paragraphLines,
     });
   }
-  return paragraphs.filter((item) => !isJunk(item.text));
+  // 跨公式拼句（R5-B/B2）在去噪之前做：被公式隔开的句子拼回来之后就是正文段，不再算噪音；
+  // 拼不回任何正文的公式段（前后都没有接着的句子）整个去掉——单独送译只会得到模型的
+  // 「这段不完整」说明，排版保真里它本来就原样留着。
+  return bridgeFormulas(paragraphs).filter(
+    (item) => !isJunk(item.text) && !isFormulaParagraph(item),
+  );
 }
 
 /** 行 → 段落（段落之间空一行）。 */

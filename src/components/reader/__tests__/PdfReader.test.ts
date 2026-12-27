@@ -55,6 +55,8 @@ const mocks = vi.hoisted(() => ({
   translatePaper: vi.fn(),
   retryTranslationSegment: vi.fn(),
   setTranslationConcurrency: vi.fn(),
+  getTranslationIncludeTables: vi.fn(),
+  setTranslationIncludeTables: vi.fn(),
 }));
 
 // 对话现在走 agent_send（二期 B7）：界面上只认它的事件流和权威结果。
@@ -292,6 +294,8 @@ beforeEach(async () => {
   panelOpen.value = true;
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
+  mocks.getTranslationIncludeTables.mockResolvedValue(false);
+  mocks.setTranslationIncludeTables.mockResolvedValue(undefined);
   mocks.savePageTexts.mockResolvedValue({ written: 3, skipped: 0 });
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
@@ -4047,5 +4051,116 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     await divider.trigger("pointerdown", { pointerId: 1, clientX: 500 });
     await divider.trigger("pointermove", { pointerId: 1, clientX: 550 });
     expect(leftStyle()).toBe("0 0 55%");
+  });
+});
+
+// ---------- R5-B/B2：表格默认不译，「包含表格翻译」开关 ----------
+
+describe("PdfReader R5-B/B2：表格翻译开关", () => {
+  /** 一页：表题 + 两行数据 + 一行正文。 */
+  function tableDoc() {
+    return {
+      numPages: 1,
+      getPage: () =>
+        Promise.resolve({
+          ...fakePage(1),
+          getTextContent: async () => ({
+            items: [
+              {
+                str: "Table 1: Dataset Statistics",
+                transform: [10, 0, 0, 10, 54, 740],
+                width: 120,
+                height: 10,
+                hasEOL: true,
+              },
+              {
+                str: "Entities 8,285 52,269 45,055 12,905",
+                transform: [10, 0, 0, 10, 100, 716],
+                width: 190,
+                height: 10,
+                hasEOL: true,
+              },
+              {
+                str: "Relations 45 23 103 133",
+                transform: [10, 0, 0, 10, 100, 704],
+                width: 160,
+                height: 10,
+                hasEOL: true,
+              },
+              {
+                str: "We use the datasets listed above for all of the following experiments.",
+                transform: [10, 0, 0, 10, 54, 690],
+                width: 504,
+                height: 10,
+                hasEOL: true,
+              },
+            ],
+          }),
+        }),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  const row = (overrides: Partial<Record<string, unknown>> & { segmentIndex: number }) => ({
+    paperId: 7,
+    sourceText: "",
+    translatedText: "这一块的译文。",
+    status: "done" as const,
+    model: "",
+    updatedAt: "",
+    ...overrides,
+  });
+
+  it("默认表格不译：译文块只在表题与正文上；开了「包含表格」表格行也出块，设置落库", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: tableDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({ segmentIndex: 0, sourceText: "Table 1: Dataset Statistics" }),
+      row({
+        segmentIndex: 1,
+        sourceText: "Entities 8,285 52,269 45,055 12,905",
+        translatedText: "实体数 8,285 52,269 45,055 12,905",
+      }),
+      row({
+        segmentIndex: 2,
+        sourceText: "Relations 45 23 103 133",
+        translatedText: "关系数 45 23 103 133",
+      }),
+      row({
+        segmentIndex: 3,
+        sourceText: "We use the datasets listed above for all of the following experiments.",
+      }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+
+    const blocks = () =>
+      wrapper
+        .find('[data-testid="translate-pane"]')
+        .findAll(".translate-block")
+        .map((block) => block.text());
+    // 默认：只有表题与正文有译文块，表格区域原样保留。
+    expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
+
+    // 开「包含表格翻译」：表格行也出块，设置写进设置表。
+    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
+    await flushPromises();
+    expect(blocks()).toEqual([
+      "这一块的译文。",
+      "实体数 8,285 52,269 45,055 12,905",
+      "关系数 45 23 103 133",
+      "这一块的译文。",
+    ]);
+    expect(mocks.setTranslationIncludeTables).toHaveBeenCalledWith(true);
+
+    // 再点一下关回去。
+    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
+    await flushPromises();
+    expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
+    expect(mocks.setTranslationIncludeTables).toHaveBeenLastCalledWith(false);
   });
 });

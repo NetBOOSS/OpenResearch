@@ -25,6 +25,7 @@ import {
   type ParagraphBox,
 } from "./layout";
 import {
+  CAPTION_START,
   isEquationLine,
   joinLines,
   joinPages,
@@ -162,13 +163,16 @@ function lineStarts(lines: Line[]): number[] {
 
 /**
  * 把段落按公式行切开：公式行不覆盖（原版渲染留在原位），它两侧的正文各自成块。
+ * 公式行认两种：isEquationLine（没有可译文字的）和 displayMath（跨公式拼句时认定的，
+ * 带词的公式行 "Epath(Xρ, γ, a; R)" 这类，R5-B/B2）。
  * 块的偏移按段文本的拼法逐行累加，不在段文本里找行文字——同样的行文字在段里出现过几次
  * 都不会认错。翻译段照常按「起点不晚于它」归位：全文与翻译段都不含这里的变化，缓存照常复用。
  * 整段都是公式行时一块也不出。
  */
 function piecesOf(box: PlacedParagraphBox): Piece[] {
   const lines = box.paragraph.lines;
-  if (!lines.some((line) => isEquationLine(line))) {
+  const isFormulaLine = (line: Line) => isEquationLine(line) || line.displayMath === true;
+  if (!lines.some(isFormulaLine)) {
     return [{ paragraph: box.paragraph, offset: box.offset }];
   }
   const starts = lineStarts(lines);
@@ -186,7 +190,7 @@ function piecesOf(box: PlacedParagraphBox): Piece[] {
     run = [];
   };
   lines.forEach((line, index) => {
-    if (isEquationLine(line)) {
+    if (isFormulaLine(line)) {
       flush();
     } else {
       run.push(index);
@@ -283,7 +287,7 @@ function documentFonts(pages: Line[][], bodySize: number): Set<string> {
 }
 
 /** 图表题的起头（"Figure 1:"、"Fig. 2"、"Table 3"、"图 1"、"表 2"）。 */
-const CAPTION = /^(?:figure|fig\.|table|tab\.|tbl\.|图|表)\s*\d/iu;
+const CAPTION = CAPTION_START;
 
 /**
  * 这一段原样留着、不覆盖。图常常是矢量文字画出来的：标注、图例、框里的说明逐段盖上去，图就毁了
@@ -404,12 +408,26 @@ function tableParagraphs(paragraphs: PlacedParagraphBox[]): Set<PlacedParagraphB
   return table;
 }
 
+/** buildPageLayouts 的选项。 */
+export interface LayoutOptions {
+  /**
+   * 表格段落也出译文块（R5-B/B2 的「包含表格翻译」开关，默认关）：表格逐格摊回原位对不齐
+   * 列，默认原样保留原文；开了才按正文同样的规则覆盖。图表里的文字（keepsOriginal）不受
+   * 这个开关影响，一律留在原位。
+   */
+  includeTables?: boolean;
+}
+
 /**
  * 整篇建一遍：每页的段落盒、栏切分、遮白矩形，段落 → 翻译段的归位与译文分摊。
  * 翻译段的「原文文本」是分段依据，段落状态与译文变了不用重跑——渲染层按 segmentIndex
  * 现取现用（见 [`blockViewOf`]）。
  */
-export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string[]): PageLayout[] {
+export function buildPageLayouts(
+  sources: PageTextSource[],
+  segmentTexts: string[],
+  options: LayoutOptions = {},
+): PageLayout[] {
   const started = nowMs();
   const boxed = pageParagraphs(sources);
   /** 每页的正文行（含成不了段落的公式碎片）：遮白时用来找正文行旁边散落的上下标。 */
@@ -449,7 +467,10 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
   boxed.forEach((paragraphs, pageIndex) => {
     const table = tableParagraphs(paragraphs);
     paragraphs.forEach((item) => {
-      if (table.has(item) || keepsOriginal(item.paragraph, bodySize, fonts)) {
+      if (
+        (!options.includeTables && table.has(item)) ||
+        keepsOriginal(item.paragraph, bodySize, fonts)
+      ) {
         return;
       }
       piecesOf(item).forEach((piece) => {

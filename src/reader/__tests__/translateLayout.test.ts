@@ -846,3 +846,57 @@ describe("估字号用的文本（linearize / fitText）", () => {
     );
   });
 });
+
+// ---------- R5-B/B2：拼回的句子在译文页上怎么摆（公式行不遮白） + 表格开关 ----------
+
+describe("跨公式拼句的排版保真（R5-B/B2）", () => {
+  it("拼回的段落按公式行切开：公式行不遮白不覆盖（原页渲染），两侧正文各成一块、共享同一段译文", () => {
+    // 《Grounding…》第 8 页的形状：正文句没收尾，中间是带词的显示公式（isEquationLine 认不出，
+    // 靠 displayMath 标记），后面小写起头的正文接上——拼句（text.ts 的 bridgeFormulas）并成一段。
+    const before =
+      "Best-path selection is itself brittle when several explanations are plausible. Let";
+    const formula = "Epath(Xρ, γ, a; R)";
+    const after = "and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior.";
+    const page = srcItems([
+      item(before, 108, 679.4, { width: 313 }),
+      item(formula, 307, 662, { width: 76 }),
+      item(after, 108, 637.4, { width: 317 }),
+    ]);
+    const merged = `${before} ${formula} ${after}`;
+    const blocks = buildPageLayouts([page], [merged])[0]!.blocks;
+    // 两侧正文各一块，公式行不属于任何块（不遮白、不覆盖）。
+    expect(blocks).toHaveLength(2);
+    expect(blocks.map((block) => block.segmentIndex)).toEqual([0, 0]);
+    for (const block of blocks) {
+      expect(block.rect.bottom > 662 || block.rect.top < 662).toBe(true);
+      expect(block.masks).toHaveLength(1);
+    }
+    // 份额按两侧正文各自的长度分摊（拼回的段落是一段，两块共享它的译文）。
+    expect(blocks[0]!.from).toBe(0);
+    expect(blocks[0]!.to).toBeCloseTo(before.length / (before.length + after.length), 10);
+    expect(blocks[1]!.from).toBeCloseTo(blocks[0]!.to, 10);
+    expect(blocks[1]!.to).toBe(1);
+  });
+});
+
+describe("表格翻译开关（R5-B/B2）", () => {
+  const tablePage = () =>
+    srcPage([
+      wideLine("Table 1: Dataset Statistics", 740),
+      { text: "Model AIFB MUTAG BGS AM", y: 728, x: 100, width: 150 },
+      { text: "Entities 8,285 52,269 45,055 12,905", y: 716, x: 100, width: 190 },
+      { text: "Relations 45 23 103 133", y: 704, x: 100, width: 160 },
+      wideLine("We use the datasets listed above for all of the following experiments.", 690),
+    ]);
+
+  it("默认表格不译：表格区域不出块（原样保留原文），表题与表下的正文照常译", () => {
+    const blocks = buildPageLayouts([tablePage()], [])[0]!.blocks;
+    expect(blocks.map((block) => block.rect.top)).toEqual([750, 700]);
+  });
+
+  it("开了「包含表格翻译」：表格行也出块，按正文同样的规则对到翻译段", () => {
+    const blocks = buildPageLayouts([tablePage()], [], { includeTables: true })[0]!.blocks;
+    // 表题 + 三行表格 + 正文：都出了块，纵向顺序与版面一致。
+    expect(blocks.map((block) => block.rect.top)).toEqual([750, 738, 726, 714, 700]);
+  });
+});
