@@ -1,0 +1,23 @@
+P3R5C 验收证据合订本（生成于提交前，数字未手改）
+
+== 门禁（pnpm verify，每枚提交一轮）==
+C1 1f3b71f: Tests  1012 passed | 1 skipped (1013)；sidecar 测试：退出码 0；clippy Finished
+C2 b67606a: Tests  1016 passed | 1 skipped (1017)；sidecar 测试：退出码 0；clippy Finished
+C3 f2bd5d7: Tests  1017 passed | 1 skipped (1018)；sidecar 测试：退出码 0；clippy Finished
+C4 e4d0bea: Tests  1028 passed | 1 skipped (1029)；sidecar 测试：退出码 0；clippy Finished
+C5 003a97a: Tests  1028 passed | 1 skipped (1029)；sidecar 测试：退出码 0；clippy Finished
+C6 1eff339: Tests  1035 passed | 1 skipped (1036)；sidecar 测试：退出码 0；clippy Finished
+C2 修复 e73cb51: Tests  1035 passed | 8 skipped (1043)；sidecar 测试：退出码 0；clippy Finished
+文档（最终）: Tests  1035 passed | 1 skipped (1036)；sidecar 测试：退出码 0；clippy Finished
+
+== 溢出护栏（真 Chrome + 假后端，11 视图 × 深/浅 × 1440/960）==
+读数 44 份，findings 合计 0
+视图（11）：assistant, finder, home, library, notes, reader, selection, settings, settings-modal, translate, translate-list
+主题：dark, light；尺寸：1440x900, 960x600
+
+== 取证脚本的控制台读数（p3r5c-evidence.test.ts，跑完即删）==
+[R5C/C1] 左栏分栏展开两层时的宽度：620px
+[R5C/C2] 拖宽前 340px → 拖宽后 480px
+[R5C/C3] rail-foot 底边 890 / 窄栏底边 900
+[R5C/C6] 中性分支：update-error 节点存在 = false（应为 false）
+(读数来自 vitest 控制台输出，四条都出自断言通过的用例。)

@@ -432,6 +432,13 @@ function installFakeBackend(data: {
     },
     default_provider_base_url: (args) =>
       data.baseUrls[String(args.providerType)] ?? "https://example.invalid/v1",
+    // 「获取」拉模型名（设置页弹窗；R5/C5 内联列表的取证样本）。
+    list_models: () => [
+      "fake-model",
+      "fake-model-long-name-v3",
+      "qwen3:8b",
+      "deepseek-reasoner-with-a-very-long-name-0001",
+    ],
   };
 
   (
