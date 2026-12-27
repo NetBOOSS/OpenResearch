@@ -6,7 +6,8 @@
  * - 下载与安装只由用户触发：点提示条或设置页里的「下载并安装」才开始。
  * - 检查、下载都可能失败（断网、清单地址配错……）。用户没要求的检查（静默那次）失败了
  *   不出声，原因记在 `error` 里由设置页摆出来；用户点了按钮的那次失败了就明说。
- *   例外：清单地址给 404（还没发过版 / 通道没启用）不是故障，给中性文案不报红（R3/T2）。
+ *   例外：更新通道还没启用（清单 404 / 拿不到 / 不是合法清单）不是故障，给中性文案
+ *   不报红（R3/T2；R5/C6 扩到无效 JSON / 无法解析，owner 意见 11）。
  * - 装完不会自动重启应用（macOS）：提示「重启后生效」，读者自己挑时间。
  *
  * 状态是模块级的（同一套界面里提示条和设置页读的是同一份）。
@@ -39,8 +40,9 @@ interface UpdaterState {
   /** 最近一次失败的原因；成功一次就清掉。空串 = 没有要显示的错误。 */
   error: string;
   /**
-   * 更新通道还没启用（三期 R3/T2）：清单地址给 404——仓库还没发过版（或清单地址还没配好）。
-   * 这不是故障，设置页显示中性文案，不报红。真实的网络错误仍然走 error 报红。
+   * 更新通道还没启用（三期 R3/T2；R5/C6 扩类）：清单拿不到（404、非成功状态码）或不是
+   * 一份认得出的更新清单（无效 JSON / 解析不开）。这不是故障，设置页显示中性文案，
+   * 不报红。真实的网络错误仍然走 error 报红。
    */
   channelPending: boolean;
   /** 右下角的提示条这次运行里被收起了 */
@@ -82,6 +84,27 @@ function busy(): boolean {
 }
 
 /**
+ * 这条失败原因是不是「更新通道未启用」类（R5/C6，owner 意见 11）：更新清单拿不到或不是
+ * 一份认得出的清单。三种情形都算通道没就绪，不是故障，给中性文案不报红：
+ * - 404（清单地址给 404：仓库还没发过版 / 地址还没配好）；
+ * - tauri-plugin-updater 把「非成功状态码（404 页、5xx、空响应）」收拢成的那一句
+ *   ReleaseNotFound（"Could not fetch a valid release JSON from the remote"）；
+ * - 清单内容解析不开（serde_json 的解析 / 结构错误：不是合法 JSON，或合法 JSON 但不是
+ *   更新清单的形状——比如缺 version 字段）。
+ * 真异常（网络不可达、超时、签名校验失败……）不在其中，照旧走 error 报红。
+ */
+function isChannelUnavailableMessage(message: string): boolean {
+  return (
+    /\b404\b/u.test(message) ||
+    /could not fetch a valid release json/iu.test(message) ||
+    // serde_json 解析错误的惯用句式（文本不是合法 JSON / 结构对不上）。
+    /\b(expected value|EOF while parsing|trailing characters|invalid type|missing field|unknown field|key must be a string)\b/iu.test(
+      message,
+    )
+  );
+}
+
+/**
  * 问一次有没有新版本。`silent`：不是用户点的（启动时的那次）——
  * 失败不出声，发现新版本时把右下角的提示条留给用户看。
  */
@@ -112,9 +135,10 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
     updater.status = "available";
   } catch (error) {
     const message = describeLlmError(error);
-    if (/\b404\b/u.test(message)) {
-      // 清单拿不到（404）：发布仓库还没发过版，或清单地址还没配好——「更新通道还没启用」，
-      // 不是故障（三期 R3/T2）：给中性文案，不报红；等第一次发布后这条自然消失。
+    if (isChannelUnavailableMessage(message)) {
+      // 清单拿不到 / 认不出（404、非成功状态码、不是合法的更新清单）——「更新通道还没
+      // 启用」，不是故障（三期 R3/T2；R5/C6 扩到无效 JSON / 无法解析）：给中性文案，
+      // 不报红；等第一次发布后这条自然消失。
       updater.channelPending = true;
       updater.error = "";
       updater.status = silent ? previous : "idle";

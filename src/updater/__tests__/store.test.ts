@@ -91,6 +91,46 @@ describe("updater 静默检查（应用启动时）", () => {
     expect(updater.error).toBe("");
     expect(updater.status).toBe("idle");
   });
+
+  it.each([
+    // owner 意见 11 截图里的原句：插件把非成功状态码（没发版的 GitHub Pages 给 404 页）收拢成它。
+    ["插件收拢的 ReleaseNotFound", "Could not fetch a valid release JSON from the remote"],
+    // 清单地址上是一份 HTML（配错地址）：文本不是合法 JSON，serde 的解析错误。
+    ["清单不是合法 JSON", "expected value at line 1 column 1"],
+    ["合法 JSON 但不是更新清单的形状", "missing field `version` at line 3 column 2"],
+  ])("通道未启用的第三种情形（%s）：同样中性，不报红（R5/C6）", async (_name, message) => {
+    mocks.checkForUpdate.mockRejectedValue(message);
+    await checkSilentlyOnStartup();
+    expect(updater.channelPending).toBe(true);
+    expect(updater.error).toBe("");
+    expect(updater.status).toBe("idle");
+  });
+
+  it.each([
+    ["真断网", "网络不可达"],
+    ["超时", "request timed out"],
+    ["签名校验失败", "signature mismatch after verifying minisign signature"],
+  ])("真异常（%s）不走中性：报红、原因写明（R5/C6）", async (_name, message) => {
+    mocks.checkForUpdate.mockRejectedValue(message);
+    await checkForUpdates();
+    expect(updater.channelPending).toBe(false);
+    expect(updater.status).toBe("error");
+    expect(updater.error).toBe(`检查更新失败：${message}`);
+  });
+
+  it("中性情形之后手动再查一次遇到真异常：「未启用」清掉，换成报红的原因（R5/C6）", async () => {
+    mocks.checkForUpdate.mockRejectedValueOnce(
+      "Could not fetch a valid release JSON from the remote",
+    );
+    await checkForUpdates();
+    expect(updater.channelPending).toBe(true);
+    expect(updater.error).toBe("");
+    mocks.checkForUpdate.mockRejectedValueOnce("网络不可达");
+    await checkForUpdates();
+    expect(updater.channelPending).toBe(false);
+    expect(updater.status).toBe("error");
+    expect(updater.error).toBe("检查更新失败：网络不可达");
+  });
 });
 
 describe("updater 手动检查（设置页的按钮）", () => {
