@@ -1,0 +1,272 @@
+{
+  "base": "http://127.0.0.1:24631/",
+  "library": {
+    "papers": [
+      [
+        3,
+        ""
+      ],
+      [
+        2,
+        "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
+      ],
+      [
+        1,
+        "Attention Is All You Need"
+      ]
+    ],
+    "imported": [
+      {
+        "existingId": 1,
+        "status": "duplicate"
+      }
+    ]
+  },
+  "ask": {
+    "sessionId": 8,
+    "sessionTitle": "A4 请求批准档实测",
+    "storedPermission": null,
+    "finalPermission": null,
+    "menuOpen": "/tmp/p3r5a-evidence/a4-bridge-5/permissionflow-ask-menu.png",
+    "bannerShown": false,
+    "bannerText": "",
+    "turns": {
+      "note": {
+        "tool": "append_note",
+        "prompted": true,
+        "dialog": {
+          "kind": "要把结论存为笔记",
+          "title": "把结论存为笔记",
+          "body": "写进《Attention Is All You Need》（id=1）第 4 页：\n\n这个图的实验设置回头和 5.2 节对照。"
+        },
+        "answered": "allow",
+        "result": {
+          "ok": true,
+          "brief": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=5）读者在阅读器的备注列表里能看到它。",
+          "detail": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=5）读者在阅读器的备注列表里能看到它。"
+        }
+      },
+      "import": {
+        "tool": "import_papers",
+        "prompted": true,
+        "dialog": {
+          "kind": "要把检索到的论文入库",
+          "title": "把检索到的论文入库",
+          "body": "以下 1 篇会下载 PDF 并导入文献库（已有的会跳过）：\n\n• 《A Very New Paper》（arxiv，2026）"
+        },
+        "answered": "allow",
+        "result": {
+          "ok": true,
+          "brief": "入库结果：",
+          "detail": "入库结果：\n• 《A Very New Paper》（arxiv，2026）：库里已有同一份文件（id=1），跳过。\n（共 0 篇入库、1 篇跳过、0 篇没成。）"
+        }
+      },
+      "search": {
+        "tool": "search_academic",
+        "prompted": true,
+        "dialog": {
+          "kind": "科研助手想联网检索",
+          "title": "要联网检索学术源",
+          "body": "OpenAlex，关键词：attention is all you need\n\n会把这个词发给公开的学术检索服务（本机出网）。"
+        },
+        "answered": "deny",
+        "result": {
+          "ok": true,
+          "brief": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。",
+          "detail": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。"
+        }
+      }
+    },
+    "afterRevoke": null
+  },
+  "accept_edits": {
+    "sessionId": 9,
+    "sessionTitle": "A4 接受编辑档实测",
+    "storedPermission": "accept_edits",
+    "finalPermission": "accept_edits",
+    "menuOpen": "/tmp/p3r5a-evidence/a4-bridge-5/permissionflow-accept_edits-menu.png",
+    "bannerShown": false,
+    "bannerText": "",
+    "turns": {
+      "note": {
+        "tool": "append_note",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=6）（本会话是「接受编辑」档：这次没有弹确认框，读者没有逐…",
+          "detail": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=6）（本会话是「接受编辑」档：这次没有弹确认框，读者没有逐条确认。）读者在阅读器的备注列表里能看到它。"
+        }
+      },
+      "import": {
+        "tool": "import_papers",
+        "prompted": true,
+        "dialog": {
+          "kind": "要把检索到的论文入库",
+          "title": "把检索到的论文入库",
+          "body": "以下 1 篇会下载 PDF 并导入文献库（已有的会跳过）：\n\n• 《A Very New Paper》（arxiv，2026）"
+        },
+        "answered": "deny",
+        "result": {
+          "ok": true,
+          "brief": "读者没有同意入库（读者取消了这次请求）。除非读者明确要求，不要再尝试。",
+          "detail": "读者没有同意入库（读者取消了这次请求）。除非读者明确要求，不要再尝试。"
+        }
+      },
+      "search": {
+        "tool": "search_academic",
+        "prompted": true,
+        "dialog": {
+          "kind": "科研助手想联网检索",
+          "title": "要联网检索学术源",
+          "body": "OpenAlex，关键词：attention is all you need\n\n会把这个词发给公开的学术检索服务（本机出网）。"
+        },
+        "answered": "deny",
+        "result": {
+          "ok": true,
+          "brief": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。",
+          "detail": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。"
+        }
+      }
+    },
+    "afterRevoke": null
+  },
+  "approve_for_me": {
+    "sessionId": 10,
+    "sessionTitle": "A4 替我批准档实测",
+    "storedPermission": "approve_for_me",
+    "finalPermission": "approve_for_me",
+    "menuOpen": "/tmp/p3r5a-evidence/a4-bridge-5/permissionflow-approve_for_me-menu.png",
+    "bannerShown": true,
+    "bannerText": "本会话是「替我批准」档：存笔记、入库不再逐次确认；联网检索仍会问你。",
+    "turns": {
+      "note": {
+        "tool": "append_note",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=7）（本会话是「替我批准」档：这次没有弹确认框，读者没有逐…",
+          "detail": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=7）（本会话是「替我批准」档：这次没有弹确认框，读者没有逐条确认。）读者在阅读器的备注列表里能看到它。"
+        }
+      },
+      "import": {
+        "tool": "import_papers",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "入库结果：",
+          "detail": "入库结果：\n• 《A Very New Paper》（arxiv，2026）：库里已有同一份文件（id=1），跳过。\n（共 0 篇入库、1 篇跳过、0 篇没成。）（本会话是「替我批准」档：这次没有弹确认框，读者没有逐条确认。）"
+        }
+      },
+      "search": {
+        "tool": "search_academic",
+        "prompted": true,
+        "dialog": {
+          "kind": "科研助手想联网检索",
+          "title": "要联网检索学术源",
+          "body": "OpenAlex，关键词：attention is all you need\n\n会把这个词发给公开的学术检索服务（本机出网）。"
+        },
+        "answered": "deny",
+        "result": {
+          "ok": true,
+          "brief": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。",
+          "detail": "读者没有同意这次联网检索（读者取消了这次请求）。不要再试联网检索：用文献库里已有的内容回答，或告诉读者想联网的话可以在权限菜单里换一档。"
+        }
+      }
+    },
+    "afterRevoke": {
+      "bannerShown": false,
+      "buttonLabel": "请求批准",
+      "storedPermission": "ask",
+      "noteAfterRevoke": {
+        "tool": "append_note",
+        "prompted": true,
+        "dialog": {
+          "kind": "要把结论存为笔记",
+          "title": "把结论存为笔记",
+          "body": "写进《Attention Is All You Need》（id=1）第 4 页：\n\n这个图的实验设置回头和 5.2 节对照。"
+        },
+        "answered": "allow",
+        "result": {
+          "ok": true,
+          "brief": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=8）读者在阅读器的备注列表里能看到它。",
+          "detail": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=8）读者在阅读器的备注列表里能看到它。"
+        }
+      }
+    }
+  },
+  "full_access": {
+    "sessionId": 11,
+    "sessionTitle": "A4 完全访问档实测",
+    "storedPermission": "full_access",
+    "finalPermission": "full_access",
+    "menuOpen": "/tmp/p3r5a-evidence/a4-bridge-5/permissionflow-full_access-menu.png",
+    "bannerShown": true,
+    "bannerText": "本会话是「完全访问」档：存笔记、入库、联网检索都不再逐次确认。",
+    "turns": {
+      "note": {
+        "tool": "append_note",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=9）（本会话是「完全访问」档：这次没有弹确认框，读者没有逐…",
+          "detail": "已把笔记写进《Attention Is All You Need》（id=1）第 4 页（笔记 id=9）（本会话是「完全访问」档：这次没有弹确认框，读者没有逐条确认。）读者在阅读器的备注列表里能看到它。"
+        }
+      },
+      "import": {
+        "tool": "import_papers",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "入库结果：",
+          "detail": "入库结果：\n• 《A Very New Paper》（arxiv，2026）：库里已有同一份文件（id=1），跳过。\n（共 0 篇入库、1 篇跳过、0 篇没成。）（本会话是「完全访问」档：这次没有弹确认框，读者没有逐条确认。）"
+        }
+      },
+      "search": {
+        "tool": "search_academic",
+        "prompted": false,
+        "answered": "auto",
+        "result": {
+          "ok": true,
+          "brief": "OpenAlex 检索「attention is all you need」命中 3 条（数据来源 OpenAlex，抓取时间 2026-12-27T19:13…",
+          "detail": "OpenAlex 检索「attention is all you need」命中 3 条（数据来源 OpenAlex，抓取时间 2026-12-27T19:13:45.245Z）：\n1. 《Attention Is All You Need》\n   作者：Ashish Vaswani, Noam Shazeer, Niki Jitendra Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin；2017；被引 137789 次（OpenAlex）\n   摘要：The dominant sequence transduction models are based on complex recurrent or convolutional neural networks in an encoder-decoder configuration. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer…\n   链接：h…"
+        }
+      }
+    },
+    "afterRevoke": {
+      "bannerShown": false,
+      "buttonLabel": "请求批准",
+      "storedPermission": "ask"
+    }
+  },
+  "matrix": [
+    {
+      "level": "ask",
+      "note": "问→成",
+      "import": "问→成",
+      "search": "问→deny"
+    },
+    {
+      "level": "accept_edits",
+      "note": "自动→成",
+      "import": "问→成",
+      "search": "问→deny"
+    },
+    {
+      "level": "approve_for_me",
+      "note": "自动→成",
+      "import": "自动→成",
+      "search": "问→deny"
+    },
+    {
+      "level": "full_access",
+      "note": "自动→成",
+      "import": "自动→成",
+      "search": "自动→检索到了"
+    }
+  ]
+}

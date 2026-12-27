@@ -1,0 +1,140 @@
+{
+  "withAttachments": {
+    "intent": "帮我梳理知识图谱补全的最新方法，重点看 2024 年之后的综述",
+    "scopeChipOnHome": "目录级 · 本目录",
+    "suggestedName": "注意力机制",
+    "suggestedLength": 5,
+    "editedName": "知识图谱补全综述",
+    "noticeInChatView": "目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手",
+    "secondsFromConfirmToNotice": 2.294,
+    "aiPanelScopeChip": "目录级 · 本目录",
+    "newCollection": {
+      "id": 1,
+      "name": "知识图谱补全综述",
+      "paperCount": 2,
+      "parentId": null
+    },
+    "papersInCollection": [
+      {
+        "id": 3,
+        "title": ""
+      },
+      {
+        "id": 2,
+        "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding"
+      }
+    ],
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": 1,
+      "createdAt": "2026-12-27 18:45:49",
+      "id": 1,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "directory",
+      "title": "帮我梳理知识图谱补全的最新方法，重点看 2024…",
+      "updatedAt": "2026-12-27 18:45:51"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "backend": null,
+        "head": "帮我梳理知识图谱补全的最新方法，重点看 2024 年之后的综述"
+      },
+      {
+        "role": "assistant",
+        "backend": "pi",
+        "head": "先说结论：这几篇文献可以按「注意力怎么算」分成两条线。\n\n1. **一条线做全局注意力**：每层每个位置都看全序列，效果"
+      }
+    ],
+    "answerHead": "你目录级\n帮我梳理知识图谱补全的最新方法，重点看 2024 年之后的综述\n助手目录级\n▸ 思考过程\n\n先说结论：这几篇文献可以按「注意力怎么算」分成两条线。\n\n一条线做全局注意力：每层每个位置都看全序列，效果最好、代价是平方级的显存。\n另一条线做稀疏或线性注意力：把每步的计算压到线性，换来一点精度。\n\n建议先读 Vaswani 等人的 Attention Is All You Need，再读 Li",
+    "chatViewMenuSessions": [
+      "帮我梳理知识图谱补全的最新方法，重点看 2024…目录级"
+    ],
+    "sidebarCollections": [],
+    "papersInCollectionCount": 2
+  },
+  "name_LONG": {
+    "suggested": "这是一个明显超过十个",
+    "chipsAfterCancel": 1,
+    "typedAfterCancel": "带 LONG 记号的意图"
+  },
+  "name_QUOTE": {
+    "suggested": "注意力机制供参考",
+    "chipsAfterCancel": 1,
+    "typedAfterCancel": "带 QUOTE 记号的意图"
+  },
+  "name_EMPTY": {
+    "suggested": "新建目录",
+    "chipsAfterCancel": 1,
+    "typedAfterCancel": "带 EMPTY 记号的意图"
+  },
+  "name_FAIL": {
+    "suggested": "新建目录",
+    "chipsAfterCancel": 1,
+    "typedAfterCancel": "带 FAIL 记号的意图"
+  },
+  "manualLongName": {
+    "typed": "这是一个手动输入的明显超过十个汉字的目录名字",
+    "length": 22,
+    "status": "目录「这是一个手动输入的明显超过十个汉字的目录名字」已建，重复跳过 1 篇；提问已发给科研助手",
+    "created": 1
+  },
+  "noAttachments": {
+    "intent": "头脑风暴：长序列建模接下来可以怎么做",
+    "scopeChipOnHome": "软件级 · 全部文献",
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": null,
+      "createdAt": "2026-12-27 18:45:58",
+      "id": 3,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "software",
+      "title": "头脑风暴：长序列建模接下来可以怎么做",
+      "updatedAt": "2026-12-27 18:45:59"
+    },
+    "aiPanelScopeChip": "软件级 · 全部文献",
+    "messages": [
+      {
+        "role": "user",
+        "backend": null,
+        "head": "头脑风暴：长序列建模接下来可以怎么做"
+      },
+      {
+        "role": "assistant",
+        "backend": "pi",
+        "head": "先说结论：这几篇文献可以按「注意力怎么算」分成两条线。\n\n1. **一条线做全局注意力**：每层每个位置都看全序列，效果"
+      }
+    ],
+    "answerHead": "你软件级\n头脑风暴：长序列建模接下来可以怎么做\n助手软件级\n▸ 思考过程\n\n先说结论：这几篇文献可以按「注意力怎么算」分成两条线。\n\n一条线做全局注意力：每层每个位置都看全序列，效果最好、代价是平方级的显存。\n另一条线做稀疏或线性注意力：把每步的计算压到线性，换来一点精度。\n\n建议先读 Vaswani 等人的 Attention Is All You Need，再读 Linformer 那篇做对照",
+    "chatViewMenuSessions": [
+      "头脑风暴：长序列建模接下来可以怎么做软件级",
+      "手改超长名目录级",
+      "帮我梳理知识图谱补全的最新方法，重点看 2024…目录级"
+    ]
+  },
+  "reopen": {
+    "panelSessions": [
+      "头脑风暴：长序列建模接下来可以怎么做软件级",
+      "手改超长名目录级",
+      "帮我梳理知识图谱补全的最新方法，重点看 2024…目录级"
+    ],
+    "sidebarCollections": [
+      "知识图谱补全综述2",
+      "这是一个手动输入的明显超过十个汉字的目录名字0"
+    ],
+    "leftSidebarGroupCount": 0,
+    "leftSidebarMentionsGroup": false,
+    "clickedRowCount": 1,
+    "chatViewTitle": "头脑风暴：长序列建模接下来可以怎么做",
+    "chatViewShowsIntent": true,
+    "toolDockCountInChatView": 0,
+    "homeViewCountAfterBack": 1,
+    "toolDockCountAfterBack": 1
+  }
+}

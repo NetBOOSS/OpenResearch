@@ -1,0 +1,272 @@
+{
+  "withImages": {
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": null,
+      "createdAt": "2026-12-27 18:41:53",
+      "id": 9,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "software",
+      "title": "IMAGEOK 帮我看看这两张实验截图",
+      "updatedAt": "2026-12-27 18:41:58"
+    },
+    "placeholderWithImages": "配一句话，或直接发送",
+    "chips": [
+      "data:image/png;base64,iVBORw0K",
+      "data:image/png;base64,iVBORw0K"
+    ],
+    "upstream": [
+      {
+        "kind": "chat",
+        "status": 200,
+        "user": "这两张图有什么区别",
+        "images": {
+          "inLastUser": [
+            {
+              "mime": "image/png",
+              "chars": 17340,
+              "sha256": "237703da428b"
+            },
+            {
+              "mime": "image/png",
+              "chars": 27072,
+              "sha256": "52f2922010da"
+            }
+          ],
+          "total": 2
+        }
+      }
+    ],
+    "stored": {
+      "count": 2,
+      "sizes": [
+        {
+          "width": 900,
+          "height": 600
+        },
+        {
+          "width": 1568,
+          "height": 588
+        }
+      ],
+      "base64Chars": [
+        17340,
+        27072
+      ],
+      "sha256": [
+        "237703da428b",
+        "52f2922010da"
+      ]
+    },
+    "messageContent": "这两张图有什么区别",
+    "followUp": {
+      "upstream": [
+        {
+          "kind": "chat",
+          "status": 200,
+          "user": "再总结一句",
+          "images": {
+            "inLastUser": [],
+            "total": 2
+          }
+        }
+      ]
+    }
+  },
+  "reopen": {
+    "panelSessionCount": 9,
+    "panelSessions": [
+      "IMAGEOK 帮我看看这两张实验截图软件级",
+      "帮我梳理这个方向的做法软件级",
+      "帮我梳理这个方向的做法软件级",
+      "帮我梳理这个方向的做法软件级",
+      "帮我梳理这个方向的做法软件级",
+      "A4 完全访问档实测软件级",
+      "A4 替我批准档实测软件级",
+      "A4 接受编辑档实测软件级"
+    ],
+    "thumbnailsLoaded": [
+      "900×600",
+      "1568×588"
+    ],
+    "unseenNotes": 0,
+    "chatViewShowsQuestion": true,
+    "lightboxSize": "900×600"
+  },
+  "imageOnly": {
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": null,
+      "createdAt": "2026-12-27 18:42:05",
+      "id": 10,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "software",
+      "title": "图片提问",
+      "updatedAt": "2026-12-27 18:42:07"
+    },
+    "upstream": [
+      {
+        "kind": "chat",
+        "status": 200,
+        "user": "（我只发了图片，没有写文字。请先说说你看到了什么。）",
+        "images": {
+          "inLastUser": [
+            {
+              "mime": "image/png",
+              "chars": 17340,
+              "sha256": "237703da428b"
+            }
+          ],
+          "total": 1
+        }
+      }
+    ],
+    "userMessageContent": "",
+    "userMessageImages": 1,
+    "userMessageImagesSeen": true,
+    "userTextBlocks": 0,
+    "thumbnailLoaded": 900,
+    "answerHead": "先说结论：这几篇文献可以按「注意力怎么算」分成两条线。\n\n1. **一条线做全局"
+  },
+  "threeWays": {
+    "deviceScaleFactor": 2,
+    "pasteWithImagePrevented": true,
+    "pasteTextPrevented": false,
+    "outlineWhenOutside": false,
+    "outlineWhenOver": true,
+    "outlineAfterDrop": false,
+    "chipsAfterOutsideDrop": 2,
+    "upstream": [
+      {
+        "kind": "chat",
+        "status": 200,
+        "user": "THREEWAYS 这两张对比一下",
+        "images": {
+          "inLastUser": [
+            {
+              "mime": "image/png",
+              "chars": 139472,
+              "sha256": "dcfa9bc4ad0e"
+            },
+            {
+              "mime": "image/png",
+              "chars": 49988,
+              "sha256": "8efef6103d01"
+            }
+          ],
+          "total": 2
+        }
+      }
+    ],
+    "stored": {
+      "count": 2,
+      "sizes": [
+        {
+          "width": 800,
+          "height": 500
+        },
+        {
+          "width": 1568,
+          "height": 941
+        }
+      ],
+      "base64Chars": [
+        139472,
+        49988
+      ]
+    }
+  },
+  "badFiles": {
+    "corrupt": "坏图.png：暂不支持这种图片格式（支持 PNG / JPEG / WebP / GIF）。\n×",
+    "paper": "对话里只能加图片；文献请拖到文献列表里导入。\n×",
+    "missing": "已经不在了.png：读不到这个文件（可能已经被移走或删除）。\n×",
+    "pickedPaper": "对话里只能加图片（PNG / JPEG / WebP / GIF）；文献请从首页或文献列表导入。\n×",
+    "chips": 0,
+    "sendDisabled": true
+  },
+  "readImageFile": {
+    "png": {
+      "mimeType": "image/png",
+      "chars": 137316
+    },
+    "wrongExtension": "Error: read_image_file 失败：暂不支持这种图片格式（支持 PNG / JPEG / WebP / GIF）。",
+    "directory": "Error: read_image_file 失败：这是一份目录或别的特殊文件，不是图片。",
+    "missing": "Error: read_image_file 失败：读不到这个文件（可能已经被移走或删除）。"
+  },
+  "unsupported": {
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": null,
+      "createdAt": "2026-12-27 18:42:23",
+      "id": 13,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "software",
+      "title": "IMGFAIL 这张图说明了什么",
+      "updatedAt": "2026-12-27 18:42:28"
+    },
+    "upstream": [
+      {
+        "kind": "imgfail",
+        "status": 400,
+        "user": "IMGFAIL 第二张图：曲线为什么是平的",
+        "images": {
+          "inLastUser": [
+            {
+              "mime": "image/png",
+              "chars": 17340,
+              "sha256": "237703da428b"
+            }
+          ],
+          "total": 1
+        }
+      },
+      {
+        "kind": "chat",
+        "status": 200,
+        "user": "IMGFAIL 第二张图：曲线为什么是平的"
+      }
+    ],
+    "notice": "当前模型不支持图片，已去掉图片、只按文字重新提问。（image content is not supported by this model）",
+    "dimmed": true,
+    "note": "模型没有看到这些图片（当前模型或通道不支持图片）",
+    "answerBackend": "科研助手",
+    "storedImages": 1,
+    "imagesSeen": false,
+    "content": "IMGFAIL 第二张图：曲线为什么是平的"
+  },
+  "remembered": {
+    "session": {
+      "agentSessionId": "",
+      "backend": "auto",
+      "collectionId": null,
+      "createdAt": "2026-12-27 18:42:30",
+      "id": 14,
+      "kind": "workspace",
+      "paperId": null,
+      "permission": null,
+      "scope": "software",
+      "title": "REMEMBER 上一轮已经知道这个模型不看图",
+      "updatedAt": "2026-12-27 18:42:35"
+    },
+    "upstream": [
+      {
+        "kind": "chat",
+        "status": 200,
+        "user": "那这张呢"
+      }
+    ],
+    "notice": "当前模型不支持图片，这次没有发送图片，只按文字提问。",
+    "unseenNotes": 1,
+    "storedImages": 1,
+    "imagesSeen": false
+  }
+}

@@ -1,0 +1,74 @@
+P3R5A 验收证据合订本（生成于提交前，数字未手改）
+
+== 门禁（pnpm verify + cargo test，每枚提交一轮）==
+A1 3d94a13（rebase 前，基点 51ed06c）: Test Files  62 passed | 1 skipped (63)；Tests  1020 passed | 1 skipped (1021)；sidecar 测试：退出码 0；clippy Finished；cargo test 316 passed / 0 failed / 1 ignored
+A2 5919879（rebase 前）: Test Files  62 passed | 1 skipped (63)；Tests  1025 passed | 1 skipped (1026)；sidecar 测试：退出码 0；clippy Finished；cargo test 316 passed / 0 failed / 1 ignored
+A3 e9d7d63（rebase 前）: Test Files  63 passed | 2 skipped (65)；Tests  1064 passed | 2 skipped (1066)；sidecar 测试：退出码 0；clippy Finished；cargo test 332 passed / 0 failed / 1 ignored
+A1 3d94a13（rebase 后，基点 d414dcf，临时 worktree）: Test Files  62 passed | 2 skipped (64)；Tests  998 passed | 4 skipped (1002)；sidecar 测试：退出码 0；clippy Finished；cargo test 316 passed / 0 failed / 1 ignored
+A2 5919879（rebase 后）: Test Files  62 passed | 2 skipped (64)；Tests  1003 passed | 4 skipped (1007)；sidecar 测试：退出码 0；clippy Finished；cargo test 316 passed / 0 failed / 1 ignored
+A3 e9d7d63（rebase 后）: Test Files  63 passed | 3 skipped (66)；Tests  1042 passed | 5 skipped (1047)；sidecar 测试：退出码 0；clippy Finished；cargo test 332 passed / 0 failed / 1 ignored
+发送键 3f7f5cd（rebase 后）: Test Files  63 passed | 3 skipped (66)；Tests  1042 passed | 5 skipped (1047)；sidecar 测试：退出码 0；clippy Finished；cargo test 332 passed / 0 failed / 1 ignored
+A4 074d597: Test Files  68 passed | 4 skipped (72)；Tests  1102 passed | 6 skipped (1108)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+确认框修复 9f95955: Test Files  68 passed | 4 skipped (72)；Tests  1110 passed | 6 skipped (1116)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+收回实测 63e3805: Test Files  68 passed | 4 skipped (72)；Tests  1110 passed | 6 skipped (1116)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+文档（提交前同一棵树）: Test Files  68 passed | 4 skipped (72)；Tests  1110 passed | 6 skipped (1116)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+main 基线 d414dcf（只跑了 vitest）: Test Files  60 passed | 2 skipped (62)；Tests  984 passed | 4 skipped (988)
+
+== 溢出护栏（真 Chrome + 假后端，提交 9f95955 的树上全量跑）==
+读数 76 份，findings 合计 0
+视图（14）：assistant, chat, chat-images, chat-permission, finder, home, library, notes, panel-permission, reader, selection, settings, settings-modal, translate
+主题：dark, light；尺寸：1440x900, 960x600
+  56 份的结构：pageErrors+report+theme+view
+  16 份的结构：layout+pageErrors+report
+  4 份的结构：after+before+pageErrors+report
+（结构带 view 的是 14 个视图 × 深浅 × 两尺寸；带 layout 的是右栏权限菜单 340/260 宽专项 8 份 + 浮着的工具确认框 8 份；带 before/after 的是右栏历史会话很多时的布局 4 份。）
+
+== A2：右栏历史会话很多时（深色 1440×900，样本 16 个会话；修前 / 修后）==
+修前（列表不限高）: 列表可见高 597 / 内容高 597（列表整体撑开、没滚），列表区高 597，消息区高 0，发送钮下缘 953.5 / 窗口高 900
+修后（列表自己滚，max-height: min(240px, 26vh)）: 列表可见高 234 / 内容高 597（列表自己滚），列表区高 234，消息区高 297.5，发送钮下缘 888 / 窗口高 900
+
+== 收尾修复：浮在内容上面的工具确认框（960×600，深 / 浅；修前 / 修后）==
+修前 深色: 底色 rgba(255, 255, 255, 0.03)（不透明度 0.03），框上缘 60 / 头部下缘 44，框下缘 190.5625 / 窗口高 600
+修前 浅色: 底色 rgba(31, 34, 40, 0.03)（不透明度 0.03），框上缘 60 / 头部下缘 44，框下缘 190.5625 / 窗口高 600
+修后 深色: 底色 rgb(31, 34, 40)（不透明度 1），框上缘 60 / 头部下缘 44，框下缘 190.5625 / 窗口高 600
+修后 浅色: 底色 rgb(255, 255, 255)（不透明度 1），框上缘 60 / 头部下缘 44，框下缘 190.5625 / 窗口高 600
+
+== 桥实测（真实命令本体 + 真 sidecar + 临时库 + 本地假上游）==
+首页全流程 homeFlow: Tests  8 passed (8)
+[A1] 带附件发送：首页作用域片「目录级 · 本目录」，模型给的建议名「注意力机制」（5 字），读者改成「知识图谱补全综述」后确定
+[A1] 确定后 2.294 秒进聊天视图，通知「目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手」；新目录 2 篇；右栏作用域片「目录级 · 本目录」
+[A1] 建议名：超长记号 → 「这是一个明显超过十个」；空记号 → 「新建目录」；上游失败 → 「新建目录」；手改 22 字的名字照建
+[A1] 不带附件：作用域片「软件级 · 全部文献」，会话标题「头脑风暴：长序列建模接下来可以怎么做」
+[A1/A2] 退出回首页：左栏会话分组 0 个；右栏列表点一行（点了 1 行）进聊天视图，标题「头脑风暴：长序列建模接下来可以怎么做」；聊天视图里工具箱 0 个，回首页后 1 个
+对话带图 imageFlow: Tests  7 passed (7)
+[A3] 粘贴两张后 chips 2 个，占位「配一句话，或直接发送」；上游收到的最后一条用户消息里有 2 张：image/png 17340 字符 sha256:237703da428b；image/png 27072 字符 sha256:52f2922010da
+[A3] 图随消息存库 2 张（900×600、1568×588）；追问那一条里带图 0 张
+[A3] 重新打开：缩略图 900×600、1568×588，点开大图 900×600；只发图不写字：发给模型的文字「（我只发了图片，没有写文字。请先说说你看到了什么。）」，消息里文字块 0 个
+[A3] 粘贴 / 拖放 / 选文件三条路各来一张后 chips 2 个（拖到输入框外不加）；拖文献 PDF → 「对话里只能加图片；文献请拖到文献列表里导入。」
+[A3] 模型不支持图片：通知「当前模型不支持图片，已去掉图片、只按文字重新提问。（image content is not supported by this model）」；下一轮记住：通知「当前模型不支持图片，这次没有发送图片，只按文字提问。」
+会话权限四档 permissionFlow: Tests  5 passed (5)
+[A4] 记法：问 = 执行前弹了确认框；自动 = 没弹框直接执行；成 = 工具执行成功；deny = 读者点了取消（没执行）；检索到了 = sidecar 真的出网检索并拿回结果
+[A4] ask: 存笔记 问→成；入库 问→成；联网检索 问→deny
+[A4] accept_edits: 存笔记 自动→成；入库 问→成；联网检索 问→deny
+[A4] approve_for_me: 存笔记 自动→成；入库 自动→成；联网检索 问→deny
+[A4] full_access: 存笔记 自动→成；入库 自动→成；联网检索 自动→检索到了
+[A4] ask: 会话 8，库里记的档 空（跟默认档），提示条 不在
+[A4] accept_edits: 会话 9，库里记的档 accept_edits，提示条 不在
+[A4] approve_for_me: 会话 10，库里记的档 approve_for_me，提示条 在；点「收回」后提示条不在、按钮「请求批准」、库里记的档 ask、再存一次笔记执行前先问了
+[A4] full_access: 会话 11，库里记的档 full_access，提示条 在；点「收回」后提示条不在、按钮「请求批准」、库里记的档 ask
+桥的审计表（这一轮，duration_ms = 从调用到执行，等读者点确认的时间算在里面）：
+  13|2026-12-27 19:13:00|pi:8|append_note|1|581|70
+  14|2026-12-27 19:13:03|pi:8|import_papers|1|596|81
+  15|2026-12-27 19:13:06|pi:8|external_search|1|560|68
+  16|2026-12-27 19:13:12|pi:9|append_note|1|1|102
+  17|2026-12-27 19:13:15|pi:9|import_papers|1|568|35
+  18|2026-12-27 19:13:18|pi:9|external_search|1|575|68
+  19|2026-12-27 19:13:24|pi:10|append_note|1|0|102
+  20|2026-12-27 19:13:26|pi:10|import_papers|1|20|113
+  21|2026-12-27 19:13:29|pi:10|external_search|1|560|68
+  22|2026-12-27 19:13:32|pi:10|append_note|1|570|70
+  23|2026-12-27 19:13:39|pi:11|append_note|1|0|102
+  24|2026-12-27 19:13:41|pi:11|import_papers|1|21|113
+  25|2026-12-27 19:13:43|pi:11|external_search|1|0|67
+桥上的权限视图溢出护栏: Tests  8 passed | 12 skipped (20)
+(以上读数都出自断言通过的用例；出网只有「完全访问」那一档的联网检索，OpenAlex 公开 API，固定检索词。)

@@ -1,0 +1,86 @@
+{
+  "before": {
+    "rows": 2,
+    "listClientHeight": 135,
+    "listScrollHeight": 135,
+    "panel": {
+      "top": 44,
+      "bottom": 900,
+      "height": 856
+    },
+    "list": {
+      "top": 90,
+      "bottom": 225,
+      "height": 135
+    },
+    "messages": {
+      "top": 353.5,
+      "bottom": 750,
+      "height": 396.5
+    },
+    "input": {
+      "top": 801,
+      "bottom": 854,
+      "height": 53
+    },
+    "send": {
+      "top": 860,
+      "bottom": 888,
+      "height": 28
+    },
+    "window": {
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "after": {
+    "rows": 16,
+    "listClientHeight": 597,
+    "listScrollHeight": 597,
+    "panel": {
+      "top": 44,
+      "bottom": 900,
+      "height": 856
+    },
+    "list": {
+      "top": 90,
+      "bottom": 687,
+      "height": 597
+    },
+    "messages": {
+      "top": 815.5,
+      "bottom": 815.5,
+      "height": 0
+    },
+    "input": {
+      "top": 866.5,
+      "bottom": 919.5,
+      "height": 53
+    },
+    "send": {
+      "top": 925.5,
+      "bottom": 953.5,
+      "height": 28
+    },
+    "window": {
+      "width": 1440,
+      "height": 900
+    }
+  },
+  "report": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "theme": "dark",
+    "pageScrollWidth": 1440,
+    "clientWidth": 1440,
+    "counts": {
+      "横向溢出": 0,
+      "截断且无悬停提示": 0,
+      "越界元素": 0
+    },
+    "findings": []
+  },
+  "pageErrors": []
+}
