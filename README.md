@@ -1,5 +1,7 @@
 # OpenResearch（文献阅读器）
 
+> 构建产物为 `OpenResearch.app` / `OpenResearch_<版本>_aarch64.dmg`；应用内部数据目录沿用 `com.netboss.paper-reader`（历史原因，避免数据迁移）。
+
 一款 macOS 桌面文献阅读与 AI 科研助手。支持 PDF 精读、划选翻译、全文排版保真翻译、笔记锚定、全文检索，以及内置的科研助手（联网学术检索、研究现状扫描、多级上下文作用域）。
 
 > 桌面应用（Tauri 2 · Rust · Vue 3 / TypeScript），内置 pi（pi-agent-core）驱动的科研助手，支持接入 DeepSeek / 智谱 / Moonshot Kimi / 阿里通义 / SiliconFlow / OpenRouter 等任意 OpenAI 兼容供应商。

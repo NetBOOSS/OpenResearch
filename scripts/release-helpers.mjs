@@ -17,7 +17,7 @@ import { createHash, createPublicKey, verify as verifyWithKey } from "node:crypt
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-const REPO_SLUG = "NetBOOSS/paper_reader";
+const REPO_SLUG = "NetBOOSS/OpenResearch";
 const FILES = {
   tauri: "src-tauri/tauri.conf.json",
   package: "package.json",
@@ -116,7 +116,7 @@ function readPublicKey(pubkeyText) {
 
 /**
  * 读 Tauri 签名文件（base64 包着的 minisign 签名，固定四行）。
- * CLI 在可信注释里记了包名和版本号：`timestamp:… \t file:paper_reader.app.tar.gz \t version:0.1.0`。
+ * CLI 在可信注释里记了包名和版本号：`timestamp:… \t file:OpenResearch.app.tar.gz \t version:0.1.0`。
  * 应用的更新器开着 requireSignedVersion，装包时会拿这里的版本号和清单对，对不上就拒收。
  */
 function readSignature(sigPath) {
