@@ -27,6 +27,7 @@ pub mod pi;
 pub mod prompts;
 pub mod store;
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -42,7 +43,7 @@ use crate::agent::backend::{
 };
 use crate::agent::direct::DirectBackend;
 use crate::agent::pi::{PiBackend, Watchdog};
-use crate::chat::ChatMessageRecord;
+use crate::chat::{self, ChatMessageRecord};
 use crate::db::Db;
 use crate::llm::Endpoint;
 use crate::llm::context::{PaperContext, build_system_prompt, build_workspace_system_prompt};
@@ -58,6 +59,181 @@ const DEGRADED_STREAK_HINT: u32 = 3;
 /// 降级直连轮的读超时（D 的顺手项）：Agent 那边已经等过一次失败，直连兜底不再等满
 /// 默认的 120 秒——黑洞端点的整轮等待从 180 秒收到 90 秒左右。
 const DEGRADE_DIRECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+// ---------- 图片（三期 R5-A/A3） ----------
+
+/// 模型拒图片时给界面的提示。后面括号里跟服务商的英文原话。
+const IMAGES_UNSUPPORTED: &str = "当前模型不支持图片，已去掉图片、只按文字重新提问。";
+/// 使用中的模型已经拒过图片：这次连试都不试，图片直接不发。
+const IMAGES_UNSUPPORTED_KNOWN: &str = "当前模型不支持图片，这次没有发送图片，只按文字提问。";
+/// 只发了图片、没有写字：给模型的用户文本用这一句（OpenAI 兼容接口的 user 消息要有一段文字才稳）。
+const IMAGE_ONLY_PROMPT: &str = "（我只发了图片，没有写文字。请先说说你看到了什么。）";
+/// 只发了图片，而图片没能发出去（模型不支持）：照实告诉模型它没收到图。
+const IMAGE_ONLY_UNSEEN_PROMPT: &str =
+    "（我只发了一张图片，没有写文字；但你没有收到这张图——当前模型不支持图片。）";
+/// 历史里图片没带的那些消息，给模型留一句话（不写库，只在 wire 上）。
+const IMAGE_NOTE_UNSEEN: &str = "〔这条消息里的图片没有发给模型：当前模型或通道不支持图片。〕";
+const IMAGE_NOTE_OLD: &str = "〔这条消息里的图片离现在比较早，这次没有随上下文发送。〕";
+/// 历史里最多带几张图、最多带在哪几条提问上：每轮都发全量历史，不设限的话一个爱贴图的
+/// 会话很快就是每轮几 MB。最近 4 条带图的提问、合计不超过 8 张——够「接着上一张图问」。
+const HISTORY_IMAGE_MESSAGES_CAP: usize = 4;
+const HISTORY_IMAGES_CAP: usize = 8;
+/// 服务商说「不支持图片」时的几种说法（没有统一错误码，只能看词面）。只在请求里带了图片、
+/// 且模型一个字都没出时才拿来判，误判的代价只是多一次不带图的请求。
+const IMAGE_REJECTION_MARKERS: [&str; 9] = [
+    "image",
+    "vision",
+    "multimodal",
+    "multi-modal",
+    "modality",
+    "视觉",
+    "图片",
+    "图像",
+    "content type",
+];
+
+/// 这条报错像不像「这个模型不支持图片」。
+fn image_rejection(message: &str) -> bool {
+    let lower = message.to_lowercase();
+    IMAGE_REJECTION_MARKERS
+        .iter()
+        .any(|marker| lower.contains(marker))
+}
+
+/// 这一轮的请求里有没有图片（本轮的，或历史里带上的）。
+fn turn_has_images(turn: &BackendTurn) -> bool {
+    !turn.images.is_empty()
+        || turn
+            .history
+            .iter()
+            .any(|message| !message.images.is_empty())
+}
+
+/// 去掉这一轮请求里的全部图片（本轮的 + 历史里的）。历史里原本带图的消息留一句话，
+/// 模型知道那里有过图、只是没看到——不至于把它当成一条空消息。
+fn drop_images(turn: &mut BackendTurn) {
+    turn.images.clear();
+    for message in &mut turn.history {
+        if !message.images.is_empty() {
+            message.images.clear();
+            let mut content = message.content.trim_end().to_string();
+            if !content.is_empty() {
+                content.push_str("\n\n");
+            }
+            content.push_str(IMAGE_NOTE_UNSEEN);
+            message.content = content;
+        }
+    }
+}
+
+/// 给模型的用户文本：写了字就照发；只发了图片用一句替身（图片这次没发出去时换一句）。
+fn model_text(content: &str, image_sent: bool) -> &str {
+    if !content.trim().is_empty() {
+        content
+    } else if image_sent {
+        IMAGE_ONLY_PROMPT
+    } else {
+        IMAGE_ONLY_UNSEEN_PROMPT
+    }
+}
+
+/// 拒过图片的模型按「端点 + 模型名」记（同一个名字可以配在别的服务商那里，能力不一定一样）。
+fn model_key(turn: &BackendTurn) -> String {
+    format!("{}|{}", turn.provider.base_url, turn.provider.model)
+}
+
+/// 这一轮降级到备用通道、而提问附了图片时，接在降级提示后面的一句。
+const IMAGES_NOT_SENT_BY_FALLBACK: &str = " 附的图片没有发出（备用通道不支持图片）。";
+
+/// 失败原因（模型层的在结果里，进程 / 看门狗层的是 Err）；成功是 None。
+fn failure_text(run: &Result<TurnOutcome, AgentError>) -> Option<String> {
+    match run {
+        Ok(outcome) => outcome.error.clone(),
+        Err(error) => Some(error.message.clone()),
+    }
+}
+
+fn rejects_images(run: &Result<TurnOutcome, AgentError>) -> bool {
+    failure_text(run).is_some_and(|message| image_rejection(&message))
+}
+
+/// 「不支持图片」提示括号里跟的那句服务商原话：sidecar 转来的报错形如「400: {"message":..}」，
+/// 状态码和 JSON 外壳对读者没有用，只留里面那句；Key 打码、长度截断。
+fn rejection_reason(message: &str, secret: &str) -> String {
+    let trimmed = message.trim();
+    let body = match trimmed.split_once(": ") {
+        Some((status, rest))
+            if status.len() == 3 && status.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            rest
+        }
+        _ => trimmed,
+    };
+    let said = crate::llm::error::server_message(body).unwrap_or_default();
+    // 响应体里没有可读的说明（取出来的还是一段 JSON：{}、{"error":{}}、null）：当作没说。
+    if serde_json::from_str::<serde_json::Value>(&said).is_ok() {
+        return String::new();
+    }
+    crate::llm::error::truncate(&crate::llm::error::redact(&said, secret), 120)
+}
+
+/// 「不支持图片」的整句提示：服务商说了原因就跟在括号里，没说就只有前面那一句。
+fn unsupported_notice(reason: &str) -> String {
+    if reason.is_empty() {
+        IMAGES_UNSUPPORTED.to_string()
+    } else {
+        format!("{IMAGES_UNSUPPORTED}（{reason}）")
+    }
+}
+
+/// 历史消息 → wire。图片只带模型看到过的、最近的那几张（上限见 [`HISTORY_IMAGE_MESSAGES_CAP`]）；
+/// 没带上的与当初模型就没看到的，在正文后面留一句话。
+fn history_wires(records: &[ChatMessageRecord]) -> Vec<HistoryWire> {
+    let mut keep: HashSet<usize> = HashSet::new();
+    let mut messages_left = HISTORY_IMAGE_MESSAGES_CAP;
+    let mut images_left = HISTORY_IMAGES_CAP;
+    for (index, record) in records.iter().enumerate().rev() {
+        if record.role != "user" || !record.images_seen {
+            continue;
+        }
+        let count = chat::images_of(&record.images).len();
+        if count == 0 {
+            continue;
+        }
+        if messages_left == 0 || count > images_left {
+            break;
+        }
+        keep.insert(index);
+        messages_left -= 1;
+        images_left -= count;
+    }
+    records
+        .iter()
+        .enumerate()
+        .map(|(index, record)| {
+            let images = chat::images_of(&record.images);
+            let mut content = record.content.clone();
+            let images = if images.is_empty() || keep.contains(&index) {
+                images
+            } else {
+                let note = if record.images_seen {
+                    IMAGE_NOTE_OLD
+                } else {
+                    IMAGE_NOTE_UNSEEN
+                };
+                content = format!("{}\n\n{note}", content.trim_end())
+                    .trim_start()
+                    .to_string();
+                Vec::new()
+            };
+            HistoryWire {
+                role: record.role.clone(),
+                content,
+                images,
+            }
+        })
+        .collect()
+}
 
 /// 会话标识（压缩状态的键）：chat_sessions 的 id 本身。
 pub fn session_ref(session_id: i64) -> String {
@@ -112,6 +288,9 @@ pub struct AgentService {
     /// 工具桥运行时文件的路径（二期 D）：sidecar 的 turn 消息要引用它。没起桥是 None
     ///（Agent 没有工具）。
     bridge_runtime: Mutex<Option<PathBuf>>,
+    /// 拒过图片的模型（三期 R5-A/A3，键见 [`model_key`]）：记下之后这次运行里不再给这个模型
+    /// 发图片——不然同一个会话每轮都要先失败一次再去掉图重问。只在内存里，重启应用就忘。
+    image_blind_models: Mutex<HashSet<String>>,
 }
 
 impl AgentService {
@@ -144,6 +323,7 @@ impl AgentService {
             turn_gate: tokio::sync::Mutex::new(()),
             degraded_streak: AtomicU32::new(0),
             bridge_runtime: Mutex::new(None),
+            image_blind_models: Mutex::new(HashSet::new()),
         })
     }
 
@@ -232,7 +412,7 @@ impl AgentService {
         token: &CancellationToken,
         on_event: &EventSink<'_>,
     ) -> Result<TurnOutcome, AgentError> {
-        let turn = prepare(db, input, self.bridge_runtime())?;
+        let mut turn = prepare(db, input, self.bridge_runtime())?;
         // Agent 轮（默认，走内置的 pi）。跟踪是否已输出过正文 / 思考（降级判据）、累计文本
         //（中断时保留）、事件里读到的模型名；压缩一发生就落库（B4 约束 2），这个事件不往前端发。
         let _ = choice; // Auto 与 Pi 行为一致（R2/T1 起没有第二条路线）
@@ -244,6 +424,8 @@ impl AgentService {
         let seen_model = Mutex::new(String::new());
         // 这一轮的工具调用记录（二期 D5）：调用与结果配成对再落库，规则见 [`ToolLedger`]。
         let tool_calls = Mutex::new(ToolLedger::default());
+        // 闭包只拿会话标识的副本：下面的图片逻辑还要改 `turn`（去掉图片）。
+        let compaction_session_ref = turn.session_ref.clone();
         let forward = |event: AgentEvent| {
             match &event {
                 AgentEvent::TextDelta { content } => {
@@ -290,7 +472,12 @@ impl AgentService {
                     covered_count,
                 } => {
                     if let Ok(conn) = db.lock() {
-                        store::save_compaction(&conn, &turn.session_ref, summary, *covered_count);
+                        store::save_compaction(
+                            &conn,
+                            &compaction_session_ref,
+                            summary,
+                            *covered_count,
+                        );
                     }
                     return;
                 }
@@ -298,9 +485,65 @@ impl AgentService {
             }
             on_event(event);
         };
-        let run = primary
-            .run_turn(&turn, &input.user_content, token, &forward)
+
+        // 图片（三期 R5-A/A3）。这一轮的请求里带图时：
+        //  - 使用中的模型已经拒过图片 → 这次不带，记「模型没看到」，不再白失败一次；
+        //  - 带了图、模型报「不支持图片」一类的错、且一个字都没出 → 记下这个模型，去掉图再问一次。
+        // 备用通道本来就不发图（见 `degrade`）。只有本次提问自己带了图才算「模型没看到」、
+        // 才发 imagesDropped；光是历史里的图被去掉，界面不用再说什么（那几条早就标过了）。
+        let key = model_key(&turn);
+        let mut images_seen = true;
+        if turn_has_images(&turn)
+            && self
+                .image_blind_models
+                .lock()
+                .expect("image blind models lock")
+                .contains(&key)
+        {
+            drop_images(&mut turn);
+            if !input.images.is_empty() {
+                images_seen = false;
+                on_event(AgentEvent::status(
+                    "imagesDropped",
+                    Some(IMAGES_UNSUPPORTED_KNOWN.to_string()),
+                ));
+            }
+        }
+        let mut run = primary
+            .run_turn(
+                &turn,
+                model_text(&input.user_content, images_seen && !turn.images.is_empty()),
+                token,
+                &forward,
+            )
             .await;
+        if !saw_output.load(Ordering::Relaxed) && turn_has_images(&turn) && rejects_images(&run) {
+            self.image_blind_models
+                .lock()
+                .expect("image blind models lock")
+                .insert(key);
+            let reason = failure_text(&run)
+                .map(|message| rejection_reason(&message, &turn.endpoint.api_key))
+                .unwrap_or_default();
+            drop_images(&mut turn);
+            // 第一次尝试没出字，但工具账本里可能已经有东西：重问的这一遍从空账本开始。
+            tool_calls.lock().expect("agent tools lock").0.clear();
+            if !input.images.is_empty() {
+                images_seen = false;
+                on_event(AgentEvent::status(
+                    "imagesDropped",
+                    Some(unsupported_notice(&reason)),
+                ));
+            }
+            run = primary
+                .run_turn(
+                    &turn,
+                    model_text(&input.user_content, images_seen && !turn.images.is_empty()),
+                    token,
+                    &forward,
+                )
+                .await;
+        }
 
         match run {
             // 正常结束或用户停止。
@@ -315,7 +558,7 @@ impl AgentService {
                 if accumulated.chars().count() > outcome.content.chars().count() {
                     outcome.content = accumulated;
                 }
-                self.persist(db, input, &turn, &outcome, &tool_calls_json);
+                self.persist(db, input, &turn, &outcome, &tool_calls_json, images_seen);
                 Ok(outcome)
             }
             failed => {
@@ -357,7 +600,11 @@ impl AgentService {
                     })
                 } else {
                     let streak = self.degraded_streak.fetch_add(1, Ordering::Relaxed) + 1;
-                    let notice = degrade_notice(kind, &reason, streak, lead);
+                    let mut notice = degrade_notice(kind, &reason, streak, lead);
+                    // 备用通道只发文字：这条提问附的图片没发出去，提示里说一声。
+                    if !input.images.is_empty() {
+                        notice.push_str(IMAGES_NOT_SENT_BY_FALLBACK);
+                    }
                     self.degrade(db, input, &turn, &notice, token, on_event)
                         .await
                 }
@@ -379,20 +626,28 @@ impl AgentService {
         on_event(AgentEvent::status("degraded", Some(notice.to_string())));
         let mut direct_turn = turn.clone();
         direct_turn.direct_read_timeout = Some(DEGRADE_DIRECT_TIMEOUT);
+        // 备用通道只发文字（图片留在 turn 里给它也用不上）。只发了图片没写字时用替身那一句。
         let outcome = self
             .fallback
-            .run_turn(&direct_turn, &input.user_content, token, on_event)
+            .run_turn(
+                &direct_turn,
+                model_text(&input.user_content, false),
+                token,
+                on_event,
+            )
             .await?;
         let outcome = TurnOutcome {
             degraded: true,
             ..outcome
         };
-        self.persist(db, input, turn, &outcome, "");
+        // 模型没看到这条提问里的图片（备用通道不发图）。
+        self.persist(db, input, turn, &outcome, "", input.images.is_empty());
         Ok(outcome)
     }
 
     /// 轮次收尾的持久化：正常结束写两条消息 + pi 的 baseline；助手消息带上这一轮的
-    /// 工具调用记录（`tool_calls_json`）。停止 / 中断 / 出错的轮次不入库
+    /// 工具调用记录（`tool_calls_json`）。提问附的图片随提问入库，`images_seen` 记模型有没有
+    /// 看到它们（三期 R5-A/A3）。停止 / 中断 / 出错的轮次不入库
     /// （一期同样只在回答完成后写库；部分回答没有「是否完整」的标记，入库会被当成完整回答）。
     fn persist(
         &self,
@@ -401,17 +656,18 @@ impl AgentService {
         turn: &BackendTurn,
         outcome: &TurnOutcome,
         tool_calls_json: &str,
+        images_seen: bool,
     ) {
         let Ok(conn) = db.lock() else {
             return;
         };
         if outcome.stop == StopKind::Stop {
-            let _ = crate::chat::append_message(
+            let _ = crate::chat::append_user_message(
                 &conn,
                 input.session_id,
-                "user",
                 input.user_content.trim(),
-                "",
+                &chat::images_json(&input.images),
+                images_seen,
             );
             let _ = crate::chat::append_message_with_turn(
                 &conn,
@@ -595,13 +851,7 @@ fn prepare(
             Some(context) => build_system_prompt(context, input.page_number, &input.page_text),
             None => build_workspace_system_prompt(),
         },
-        history: history
-            .into_iter()
-            .map(|record| HistoryWire {
-                role: record.role,
-                content: record.content,
-            })
-            .collect(),
+        history: history_wires(&history),
         compaction: store::load_compaction(&conn, &session_ref),
         provider: provider_wire(&provider),
         endpoint: Endpoint::from(&provider),
@@ -609,6 +859,7 @@ fn prepare(
         session_ref,
         bridge_runtime,
         direct_read_timeout: None,
+        images: input.images.clone(),
     })
 }
 
@@ -725,6 +976,7 @@ mod tests {
             user_content: text.into(),
             page_number: 3,
             page_text: "第 3 页的原文".into(),
+            images: Vec::new(),
         }
     }
 
@@ -735,6 +987,7 @@ mod tests {
             user_content: text.into(),
             page_number: 1,
             page_text: String::new(),
+            images: Vec::new(),
         }
     }
 
@@ -829,6 +1082,471 @@ mod tests {
     fn state(db: &Db) -> CompactionWire {
         let conn = db.lock().expect("db");
         store::load_compaction(&conn, "1")
+    }
+
+    /// 模型拒图片时界面收到的提示（status = imagesDropped 的 reason）。
+    fn dropped_notices(events: &[AgentEvent]) -> Vec<String> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                AgentEvent::Status { status, reason } if status == "imagesDropped" => {
+                    Some(reason.clone().unwrap_or_default())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn image(data: &str) -> chat::ChatImage {
+        chat::ChatImage {
+            mime_type: "image/png".into(),
+            data: data.into(),
+        }
+    }
+
+    fn input_with_images(text: &str, count: usize) -> TurnInput {
+        let mut input = input(text);
+        input.images = vec![image("QUJD"); count];
+        input
+    }
+
+    /// 三期 R5-A/A3：模型不支持图片（带图的请求报「image … not supported」、一个字没出）——
+    /// 去掉图再问一次，轮次照常完成；界面收到 imagesDropped；提问带着图入库、记「模型没看到」。
+    #[tokio::test]
+    async fn images_rejected_by_the_model_are_dropped_and_the_turn_is_retried() {
+        let f = fixture(Some(Stub::ImageBlind), Watchdog::fast()).await;
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(
+                &f.db,
+                &input_with_images("这张图说明了什么", 2),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("去掉图重问后应成功");
+        assert_eq!(outcome.backend, "pi");
+        assert_eq!(outcome.stop, StopKind::Stop);
+        assert_eq!(outcome.content, "半句");
+
+        let events = log.lock().expect("events lock").clone();
+        let dropped = dropped_notices(&events);
+        assert_eq!(dropped.len(), 1, "提示只发一次：{dropped:?}");
+        // 第一次是试过才知道：提示后面跟着服务商的原话（桩报的就是这一句，没有 JSON 外壳）。
+        assert_eq!(
+            dropped[0],
+            format!("{IMAGES_UNSUPPORTED}（image content is not supported by this model）")
+        );
+        // 恰好一条终止事件，这一轮没有降级。
+        assert_eq!(terminal(&events), ["done:Stop"]);
+        assert!(!statuses(&events).contains(&"degraded".to_string()));
+
+        // 落库：提问带着两张图，images_seen = false（模型没看到）。
+        let saved = messages(&f.db);
+        assert_eq!(saved.len(), 2);
+        assert_eq!(saved[0].content, "这张图说明了什么");
+        assert_eq!(chat::images_of(&saved[0].images).len(), 2);
+        assert!(!saved[0].images_seen);
+        assert_eq!(saved[1].content, "半句");
+    }
+
+    /// 拒过一次就记住：之后给这个模型的请求不再带图（不用每轮先白失败一次），历史里
+    /// 那条「模型没看到」的提问也不再带图；不带图的轮次照常、没有多余提示。
+    #[tokio::test]
+    async fn a_model_that_rejected_images_once_is_not_sent_images_again() {
+        let f = fixture(Some(Stub::ImageBlind), Watchdog::fast()).await;
+        let (log, forward) = sink();
+        f.agent
+            .run_turn(
+                &f.db,
+                &input_with_images("第一问", 1),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("第一轮");
+        assert_eq!(dropped_notices(&log.lock().expect("events lock")).len(), 1);
+
+        // 第二轮又带图：桩遇到图会报错，能答出来说明这次没带；提示用的是「记住了」那一句。
+        let (log, forward) = sink();
+        f.agent
+            .run_turn(
+                &f.db,
+                &input_with_images("第二问", 1),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("第二轮");
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(
+            dropped_notices(&events),
+            [IMAGES_UNSUPPORTED_KNOWN.to_string()]
+        );
+        assert_eq!(terminal(&events), ["done:Stop"]);
+
+        // 第三轮不带图：历史里那两条带图的提问（模型没看到）也不随请求发出——没有提示，照常回答。
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("第三问"), BackendChoice::Auto, &forward)
+            .await
+            .expect("第三轮");
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(outcome.backend, "pi");
+        assert!(dropped_notices(&events).is_empty());
+        assert_eq!(terminal(&events), ["done:Stop"]);
+        assert_eq!(messages(&f.db).len(), 6);
+        // 三条提问的图都还在库里（界面照常显示），都记「模型没看到」。
+        let users: Vec<bool> = messages(&f.db)
+            .iter()
+            .filter(|message| message.role == "user")
+            .map(|message| message.images_seen)
+            .collect();
+        assert_eq!(users, [false, false, true]);
+    }
+
+    /// 模型已经拒过图片，而历史里还留着它当初看过的图（比如中途把使用中的配置换成了不支持
+    /// 图片的模型）：历史里的图悄悄去掉（桩遇到图会报错，能答出来说明没带），这一轮不带图的
+    /// 提问不提示、照常记「模型看得到」。
+    #[tokio::test]
+    async fn history_images_are_dropped_silently_for_a_model_known_to_reject_them() {
+        let f = fixture(Some(Stub::ImageBlind), Watchdog::fast()).await;
+        let (log, forward) = sink();
+        f.agent
+            .run_turn(
+                &f.db,
+                &input_with_images("先让它拒一次", 1),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("第一轮");
+        assert_eq!(dropped_notices(&log.lock().expect("events lock")).len(), 1);
+        // 历史里放一条「模型看到过」的带图提问（直接写库，模拟换配置之前的旧消息）。
+        {
+            let conn = f.db.lock().expect("db");
+            crate::chat::append_user_message(
+                &conn,
+                1,
+                "换配置之前的带图提问",
+                &chat::images_json(&[image("QQ==")]),
+                true,
+            )
+            .expect("seed");
+        }
+
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(&f.db, &input("这次不带图"), BackendChoice::Auto, &forward)
+            .await
+            .expect("历史里的图去掉后应能答");
+        let events = log.lock().expect("events lock").clone();
+        assert_eq!(outcome.backend, "pi");
+        assert_eq!(outcome.content, "半句");
+        assert!(dropped_notices(&events).is_empty(), "不带图的提问不提示");
+        assert!(!statuses(&events).contains(&"degraded".to_string()));
+        let saved = messages(&f.db);
+        // 第一轮两条 + 写进去的那一条 + 这一轮两条。
+        assert_eq!(saved.len(), 5);
+        assert_eq!(saved[3].content, "这次不带图");
+        assert!(saved[3].images_seen, "这条提问自己没有图");
+        // 历史里那条带图的提问原样还在（图还在库里，界面照常显示）。
+        assert_eq!(saved[2].content, "换配置之前的带图提问");
+        assert_eq!(chat::images_of(&saved[2].images).len(), 1);
+        assert!(saved[2].images_seen);
+    }
+
+    /// 跟图片无关的失败（这里是 pi 起不来）照旧降级：备用通道只发文字，降级提示里说明
+    /// 图片没发出；提问带着图入库、记「模型没看到」。只发图片不写字时，给模型的那句是替身。
+    #[tokio::test]
+    async fn images_are_not_sent_down_the_fallback_and_the_notice_says_so() {
+        let f = fixture(None, Watchdog::fast()).await;
+        let (log, forward) = sink();
+        let outcome = f
+            .agent
+            .run_turn(
+                &f.db,
+                &input_with_images("看图", 1),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("备用通道轮应成功");
+        assert!(outcome.degraded);
+        assert_eq!(outcome.backend, "direct");
+        let events = log.lock().expect("events lock").clone();
+        let degraded: Vec<String> = events
+            .iter()
+            .filter_map(|event| match event {
+                AgentEvent::Status { status, reason } if status == "degraded" => {
+                    Some(reason.clone().unwrap_or_default())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(degraded.len(), 1);
+        assert!(
+            degraded[0].ends_with(IMAGES_NOT_SENT_BY_FALLBACK),
+            "{}",
+            degraded[0]
+        );
+        // 不带图的轮次，降级提示里没有这一句（下面第二问之后对照）。
+        assert!(
+            dropped_notices(&events).is_empty(),
+            "降级不算 imagesDropped"
+        );
+
+        // 备用通道的请求里只有文字：图片的 base64 不在请求体里。
+        let body = serde_json::to_string(&f.server.requests()[0].json()).expect("序列化");
+        assert!(!body.contains("QUJD"), "备用通道不该发图片：{body}");
+        let saved = messages(&f.db);
+        assert_eq!(chat::images_of(&saved[0].images).len(), 1);
+        assert!(!saved[0].images_seen);
+
+        // 只发图片不写字：给模型的是「你没收到这张图」那一句，入库的提问正文是空的。
+        f.agent
+            .run_turn(
+                &f.db,
+                &input_with_images("   ", 1),
+                BackendChoice::Auto,
+                &forward,
+            )
+            .await
+            .expect("只发图片也应成功");
+        let sent = f.server.requests()[1].json()["messages"]
+            .as_array()
+            .expect("messages")
+            .clone();
+        assert_eq!(
+            sent.last().expect("最后一条")["content"],
+            IMAGE_ONLY_UNSEEN_PROMPT
+        );
+        let saved = messages(&f.db);
+        assert_eq!(saved[2].content, "");
+        assert_eq!(chat::images_of(&saved[2].images).len(), 1);
+        assert!(!saved[2].images_seen);
+    }
+
+    /// 只发图片、模型收得到：给模型的用户文本是替身那一句（入库的正文仍是空的）。
+    #[test]
+    fn image_only_turns_use_a_stand_in_text_for_the_model() {
+        assert_eq!(model_text("看这张图", true), "看这张图");
+        assert_eq!(model_text("看这张图", false), "看这张图");
+        assert_eq!(model_text("  \n", true), IMAGE_ONLY_PROMPT);
+        assert_eq!(model_text("", false), IMAGE_ONLY_UNSEEN_PROMPT);
+    }
+
+    /// 报错像不像「不支持图片」：只在带了图的请求上用，看词面。
+    #[test]
+    fn image_rejection_is_judged_by_wording() {
+        for message in [
+            "400 Bad Request: image content is not supported by this model",
+            "Invalid value: 'image_url'. Supported values are: 'text'",
+            "this model does not support vision input",
+            "当前模型不支持该输入内容类型（图片）",
+            "multimodal input is not enabled",
+        ] {
+            assert!(image_rejection(message), "该认成不支持图片：{message}");
+        }
+        for message in [
+            "401 Unauthorized",
+            "connect ECONNREFUSED 127.0.0.1:9",
+            "上下文长度超限",
+            "request timed out",
+        ] {
+            assert!(!image_rejection(message), "不该认成不支持图片：{message}");
+        }
+    }
+
+    /// 提示括号里只留服务商那句原话：去掉「400:」和 JSON 外壳，兼容几种错误体；Key 打码、过长截断；
+    /// 不是 JSON 的报错原样给。
+    #[test]
+    fn image_rejection_reason_keeps_only_what_the_provider_said() {
+        assert_eq!(
+            rejection_reason(
+                r#"400: {"message":"image content is not supported by this model"}"#,
+                ""
+            ),
+            "image content is not supported by this model"
+        );
+        assert_eq!(
+            rejection_reason(
+                r#"400: {"error":{"message":"Invalid content type","code":9}}"#,
+                ""
+            ),
+            "Invalid content type"
+        );
+        assert_eq!(
+            rejection_reason(
+                "400 Bad Request: this model does not support vision input",
+                ""
+            ),
+            "400 Bad Request: this model does not support vision input"
+        );
+        assert_eq!(
+            rejection_reason(
+                r#"401: {"error":"bad key sk-abcdef123456"}"#,
+                "sk-abcdef123456"
+            ),
+            "bad key sk-a****3456"
+        );
+        assert_eq!(rejection_reason("", ""), "");
+        assert_eq!(rejection_reason("400: {}", ""), "");
+        assert_eq!(rejection_reason(r#"400: {"error":{}}"#, ""), "");
+        // 服务商没说原因：提示只有前面那一句，不留一对空括号。
+        assert_eq!(unsupported_notice(""), IMAGES_UNSUPPORTED);
+        assert_eq!(
+            unsupported_notice("Invalid content type"),
+            format!("{IMAGES_UNSUPPORTED}（Invalid content type）")
+        );
+        let long = format!("400: {{\"message\":\"{}\"}}", "图".repeat(200));
+        let cut = rejection_reason(&long, "");
+        assert_eq!(cut.chars().count(), 121);
+        assert!(cut.ends_with('…'));
+    }
+
+    /// 历史里的图片：只带模型看到过的、最近 4 条带图提问里的、合计不超过 8 张；没带上的与
+    /// 当初模型就没看到的，正文后面各留一句话（不写库）。助手消息原样。
+    #[test]
+    fn history_keeps_only_recent_images_the_model_saw() {
+        let record = |role: &str, content: &str, images: Vec<chat::ChatImage>, seen: bool| {
+            ChatMessageRecord {
+                id: 0,
+                session_id: 1,
+                paper_id: None,
+                role: role.into(),
+                content: content.into(),
+                reasoning: String::new(),
+                tool_calls: String::new(),
+                backend: None,
+                model: None,
+                images: chat::images_json(&images),
+                images_seen: seen,
+                created_at: String::new(),
+            }
+        };
+        let two = || vec![image("QQ=="), image("Qg==")];
+        let records = vec![
+            record("user", "太早的一问", vec![image("QQ==")], true),
+            record("assistant", "答", vec![], true),
+            record("user", "模型没看到的一问", vec![image("QQ==")], false),
+            record("assistant", "答", vec![], true),
+            record("user", "第四近", two(), true),
+            record("user", "第三近", two(), true),
+            record("user", "第二近", two(), true),
+            record("user", "最近", two(), true),
+            record("user", "没有图的追问", vec![], true),
+        ];
+        let wires = history_wires(&records);
+        assert_eq!(wires.len(), records.len());
+        // 太早的那条与模型没看到的那条：不带图，各留一句话。
+        assert_eq!(count_of(&wires, 0), 0);
+        assert_eq!(wires[0].content, format!("太早的一问\n\n{IMAGE_NOTE_OLD}"));
+        assert_eq!(count_of(&wires, 2), 0);
+        assert_eq!(
+            wires[2].content,
+            format!("模型没看到的一问\n\n{IMAGE_NOTE_UNSEEN}")
+        );
+        // 最近 4 条带图的提问、正好 8 张，全带上；助手消息与不带图的提问原样。
+        assert_eq!(
+            (4..=8)
+                .map(|index| count_of(&wires, index))
+                .collect::<Vec<_>>(),
+            [2, 2, 2, 2, 0]
+        );
+        assert_eq!(wires[4].content, "第四近");
+        assert_eq!(wires[8].content, "没有图的追问");
+
+        // 再多一条带图的提问：最远的那条（第四近）让出来，留一句话。
+        let mut more = records.clone();
+        more.push(record("user", "又一条带图", two(), true));
+        let wires = history_wires(&more);
+        assert_eq!(count_of(&wires, 4), 0, "第四近让出图");
+        assert!(wires[4].content.ends_with(IMAGE_NOTE_OLD));
+        assert_eq!(count_of(&wires, 5), 2);
+        assert_eq!(count_of(&wires, 9), 2);
+
+        // 一条里的图太多、剩下额度装不下：从那条起更早的都不带（下标小的在前）。
+        let wide = vec![
+            record("user", "最早的三图", vec![image("QQ=="); 3], true),
+            record("user", "六图", vec![image("QQ=="); 6], true),
+            record("user", "两图", two(), true),
+            record("user", "最近的三图", vec![image("QQ=="); 3], true),
+        ];
+        let wires = history_wires(&wide);
+        // 从最新往回：3 张、2 张（用了 5）；六图那条超额度（6 > 3）就停，最早的三图也不再考虑。
+        assert_eq!(
+            (0..4)
+                .map(|index| count_of(&wires, index))
+                .collect::<Vec<_>>(),
+            [0, 0, 2, 3]
+        );
+        assert!(wires[1].content.ends_with(IMAGE_NOTE_OLD));
+        assert_eq!(wires[2].content, "两图");
+    }
+
+    fn count_of(wires: &[HistoryWire], index: usize) -> usize {
+        wires[index].images.len()
+    }
+
+    /// `drop_images`：本轮的图清掉；历史里带图的消息留一句话（原本没字的就只剩这一句）；
+    /// 本来没图的消息不动。
+    #[test]
+    fn dropping_images_leaves_a_note_on_history_messages() {
+        let mut turn = BackendTurn {
+            session_id: 1,
+            session_ref: "1".into(),
+            agent_system_prompt: String::new(),
+            direct_system_prompt: String::new(),
+            history: vec![
+                HistoryWire {
+                    role: "user".into(),
+                    content: "".into(),
+                    images: vec![image("QQ==")],
+                },
+                HistoryWire {
+                    role: "assistant".into(),
+                    content: "答".into(),
+                    images: vec![],
+                },
+                HistoryWire {
+                    role: "user".into(),
+                    content: "只发了图片\n".into(),
+                    images: vec![image("QQ=="), image("Qg==")],
+                },
+            ],
+            compaction: CompactionWire::default(),
+            provider: ProviderWire::default(),
+            endpoint: crate::llm::Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
+            max_output_tokens: None,
+            bridge_runtime: None,
+            direct_read_timeout: None,
+            images: vec![image("QQ==")],
+        };
+        assert!(turn_has_images(&turn));
+        drop_images(&mut turn);
+        assert!(!turn_has_images(&turn));
+        assert!(turn.images.is_empty());
+        assert_eq!(turn.history[0].content, IMAGE_NOTE_UNSEEN);
+        assert_eq!(turn.history[1].content, "答");
+        assert_eq!(
+            turn.history[2].content,
+            format!("只发了图片\n\n{IMAGE_NOTE_UNSEEN}")
+        );
+        // 再去掉一次也不变（幂等）。
+        drop_images(&mut turn);
+        assert_eq!(
+            turn.history[2].content,
+            format!("只发了图片\n\n{IMAGE_NOTE_UNSEEN}")
+        );
+
+        // 只有历史带图时也算「这一轮请求里有图」。
+        let mut history_only = turn.clone();
+        history_only.history[0].images = vec![image("QQ==")];
+        assert!(turn_has_images(&history_only));
     }
 
     /// C6：上下文窗口随每轮传给 sidecar——配置里没填按缺省 131072，填了用填的；

@@ -59,14 +59,21 @@ export function tokensOf(messages) {
   return messages.reduce((sum, message) => sum + estimateTokens(message), 0);
 }
 
+/** pi-ai 估一张图用的字符量（它的 estimate.js 里的常量）：图片块的 base64 不按字符数算。 */
+const ESTIMATED_IMAGE_CHARS = 4800;
+
 /** 消息里文字的字符量（正文 / 思考 / 工具调用与结果都算，和 pi-ai 的估算口径一致）。 */
-function textCharsOf(message) {
+export function textCharsOf(message) {
   const { content } = message;
   if (typeof content === "string") return content.length;
   if (!Array.isArray(content)) return 0;
   return content.reduce((sum, block) => {
     if (typeof block?.text === "string") return sum + block.text.length;
     if (typeof block?.thinking === "string") return sum + block.thinking.length;
+    // 图片块（三期 R5-A/A3）：按 pi-ai 的口径估，不把整段 base64 当文字数——不然一条带图的
+    // 消息就被当成几十万 token，分段摘要的预算全乱。摘要请求本身只序列化文字（官方
+    // serializeConversation 不带图片），所以这里只是算大小的口径。
+    if (block?.type === "image") return sum + ESTIMATED_IMAGE_CHARS;
     return sum + JSON.stringify(block ?? "").length;
   }, 0);
 }

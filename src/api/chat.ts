@@ -80,6 +80,16 @@ export interface ChatMessageRecord {
   backend?: AgentBackend | null;
   /** 这条回答用的模型名（二期 E8 起写入）；老消息是 null。 */
   model?: string | null;
+  /**
+   * 这条提问附的图片（三期 R5-A/A3 起写入）：JSON 数组文本 {mimeType, data}
+   * （data 是不带前缀的 base64）；没有图片、老消息与假后端的样本是空串或没有这个字段。
+   */
+  images?: string;
+  /**
+   * 模型有没有看到这条消息里的图片。false = 当前模型或通道不支持图片，图片没有随请求发出
+   * （界面照常显示图片并标出来）。没有图片的消息与老数据按 true 处理。
+   */
+  imagesSeen?: boolean;
   createdAt: string;
 }
 

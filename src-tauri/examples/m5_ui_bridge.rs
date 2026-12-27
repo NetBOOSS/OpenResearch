@@ -326,6 +326,8 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
         "agent_backend_status" => Ok(Delivered::Value(
             serde_json::to_value(app.agent.status()).unwrap_or(Value::Null),
         )),
+        // 三期 R5-A/A3：拖进输入框的图片文件由后端读成 base64（Tauri 的拖放只给路径）。
+        "read_image_file" => settle(chat::read_image_file(&text("path")).map_err(reason)),
         "translate_selection" => settle(run(commands::run_translate_selection(
             app,
             text("text"),
@@ -423,6 +425,11 @@ fn stream_turn(
         text("pageText"),
         arg("backend").as_str().map(str::to_string),
     );
+    // 三期 R5-A/A3：提问附的图片（前端缩好图的 base64）。形状不对就报错，不悄悄当成没带图。
+    let images = match arg("images") {
+        Value::Null => None,
+        value => Some(serde_json::from_value::<Vec<chat::ChatImage>>(value).map_err(reason)?),
+    };
     let queued: EventQueue = Arc::default();
     let sink = Arc::clone(&queued);
     let app = Arc::clone(app);
@@ -434,6 +441,7 @@ fn stream_turn(
             page_number,
             page_text,
             backend,
+            images,
             move |event| sink.lock().expect("event queue").push_back(event),
         )
         .await

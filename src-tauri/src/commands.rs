@@ -503,9 +503,12 @@ pub fn clear_chat(state: State<'_, AppState>, session_id: i64) -> Result<(), Str
 /// 走 Agent 后端发一条消息并流式接收 `AgentEvent`（B7 的前端只认这一种事件流）。
 ///
 /// 上下文由前端照旧传（工作台会话没有页文本）；`backend`（"pi" | "claude" | "direct"，
-/// 缺省自动：pi 失败该轮降级直连）。返回值是这一轮的权威结果；一轮恰好一条终止事件
+/// 缺省自动：pi 失败该轮降级直连）。`images`（三期 R5-A/A3）是这条提问附的图片，前端已经
+/// 缩好图；只发图片不写字也算一条消息。返回值是这一轮的权威结果；一轮恰好一条终止事件
 /// （`done` 或 `failed`），出错时命令本身一并 reject。
+// 命令的参数就是前端 invoke 传来的具名参数，不另包一层结构（所以超过了参数个数上限）。
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn agent_send(
     state: State<'_, AppState>,
     session_id: i64,
@@ -513,6 +516,7 @@ pub async fn agent_send(
     page_number: i64,
     page_text: String,
     backend: Option<String>,
+    images: Option<Vec<crate::chat::ChatImage>>,
     on_event: Channel<crate::agent::backend::AgentEvent>,
 ) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
     run_agent_send(
@@ -522,6 +526,7 @@ pub async fn agent_send(
         page_number,
         page_text,
         backend,
+        images,
         move |event| {
             let _ = on_event.send(event);
         },
@@ -530,6 +535,7 @@ pub async fn agent_send(
 }
 
 /// [`agent_send`] 的本体（公开：本地联调桥直接调它）。
+#[allow(clippy::too_many_arguments)] // 与命令的参数一一对应
 pub async fn run_agent_send(
     app: &AppState,
     session_id: i64,
@@ -537,17 +543,21 @@ pub async fn run_agent_send(
     page_number: i64,
     page_text: String,
     backend: Option<String>,
+    images: Option<Vec<crate::chat::ChatImage>>,
     on_event: impl Fn(crate::agent::backend::AgentEvent) + Send + Sync,
 ) -> Result<crate::agent::backend::TurnOutcome, crate::agent::backend::AgentError> {
     let content = user_content.trim().to_string();
-    if content.is_empty() {
+    let images = images.unwrap_or_default();
+    if content.is_empty() && images.is_empty() {
         return Err(crate::agent::backend::AgentError::api("消息内容为空。"));
     }
+    crate::chat::validate_images(&images).map_err(crate::agent::backend::AgentError::api)?;
     let input = crate::agent::backend::TurnInput {
         session_id,
         user_content: content,
         page_number,
         page_text,
+        images,
     };
     app.agent
         .run_turn(
@@ -557,6 +567,13 @@ pub async fn run_agent_send(
             &on_event,
         )
         .await
+}
+
+/// 读一张拖进输入框的图片文件（三期 R5-A/A3）：Tauri 的拖放只给路径，文件内容由这里读成
+/// base64 交给前端缩图。只认 PNG / JPEG / WebP / GIF（按文件头），失败时错误文案直接给读者看。
+#[tauri::command]
+pub fn read_image_file(path: String) -> Result<crate::chat::ChatImage, String> {
+    crate::chat::read_image_file(&path)
 }
 
 /// 停止当前轮（不杀常驻进程，保留已输出文本）。有轮在跑返回 true。
@@ -1135,10 +1152,48 @@ mod tests {
                 1,
                 "当前页文本".into(),
                 Some("direct".into()),
+                None,
                 |_| {},
             ))
         })
         .expect("send ok")
+    }
+
+    /// 三期 R5-A/A3：只发图片不写字也算一条消息；图片不合法时命令直接报错（文案给读者看）。
+    #[test]
+    fn sending_rejects_empty_and_invalid_images_before_any_turn() {
+        let (app, server, _dir) = app_with_mock();
+        let session = paper_session(&app);
+        let send = |content: &str, images: Option<Vec<crate::chat::ChatImage>>| {
+            let app = Arc::clone(&app);
+            let content = content.to_string();
+            run("agent_send(images)", move || {
+                tauri::async_runtime::block_on(run_agent_send(
+                    &app,
+                    session,
+                    content,
+                    1,
+                    String::new(),
+                    None,
+                    images,
+                    |_| {},
+                ))
+            })
+        };
+        // 什么都没有：与从前一样报「消息内容为空」。
+        let error = send("   ", None).expect_err("空消息");
+        assert_eq!(error.message, "消息内容为空。");
+        // 图片不合法：校验在任何一轮开始之前就报出来（这时 mock 服务一个请求都不该收到）。
+        let bad = vec![crate::chat::ChatImage {
+            mime_type: "image/heic".into(),
+            data: "AAAA".into(),
+        }];
+        let error = send("看这张图", Some(bad)).expect_err("格式不支持");
+        assert!(error.message.contains("格式不支持"), "{}", error.message);
+        assert!(
+            server.requests().is_empty(),
+            "校验在任何一轮开始之前：不该有请求发出去"
+        );
     }
 
     /// 给库里的 1 号文献建一个会话，返回会话 id（全新库里恒为 1）。

@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use crate::chat::ChatImage;
 use crate::llm::Endpoint;
 use crate::sidecar::{CompactionWire, HistoryWire, ProviderWire};
 
@@ -206,7 +207,9 @@ pub enum AgentEvent {
     },
     /// 轮次状态：`starting`（拉起进程）/ `ready`（进程就绪，等首字）/ `answering`（首段正文，
     /// 以 text_start 为准）/ `compacting`（上下文压缩中）/ `stopping`（已请求停止）/
-    /// `degraded`（pi 没能回答，这一轮改走直连；`reason` 说明原因）。
+    /// `degraded`（pi 没能回答，这一轮改走直连；`reason` 说明原因）/
+    /// `imagesDropped`（三期 R5-A/A3：图片没有发给模型，当前模型不支持；`reason` 说明。
+    /// 轮次照常进行，界面把提问里的图标成「模型没有看到」）。
     Status {
         status: String,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -283,6 +286,8 @@ pub struct TurnInput {
     pub user_content: String,
     pub page_number: i64,
     pub page_text: String,
+    /// 这条提问附的图片（三期 R5-A/A3）：前端已经缩好图的 base64；只发图片不写字也可以。
+    pub images: Vec<ChatImage>,
 }
 
 /// 一轮开始前应用备齐的材料（设计 7.3：拼装按后端走），各后端各取所需。
@@ -316,6 +321,9 @@ pub struct BackendTurn {
     /// （只收紧「等下一块」的间隔，正常流式回答不受总时长限制）。
     /// None = 非备用通道轮，用默认读超时。
     pub direct_read_timeout: Option<std::time::Duration>,
+    /// 本轮提问附的图片（三期 R5-A/A3）：只有 pi 那条路会发（随 turn 消息给 sidecar）；
+    /// 备用通道不支持图片，降级那一轮只发文字。模型不支持图片时这里会被清空再问一次。
+    pub images: Vec<ChatImage>,
 }
 
 /// 一轮的权威结果（事件流之外，命令返回值里再给一份完整的）。

@@ -18,6 +18,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (11, include_str!("migrations/0011_message_backend.sql")),
     (12, include_str!("migrations/0012_provider_presets.sql")),
     (13, include_str!("migrations/0013_r4_scope_anchors.sql")),
+    (14, include_str!("migrations/0014_r5_message_images.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -798,5 +799,68 @@ mod tests {
             )
             .expect("bound");
         assert_eq!(bound, Some(9));
+    }
+
+    /// R5-A/A3 的验收口径：带着数据的 0013 库升级到 0014。旧消息原样还在，新加的两列
+    /// （images / images_seen）取默认值；新消息可以带图片存取；run_migrations 再跑一遍
+    /// 不多不少。
+    #[test]
+    fn upgrading_a_v13_database_adds_image_columns() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v13 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 13)
+            .expect("0013 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v13) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO chat_sessions(id, paper_id, kind, title) VALUES
+                 (1, NULL, 'workspace', '升级前的工作台会话');
+             INSERT INTO chat_messages(session_id, role, content) VALUES
+                 (1, 'user', '升级前的提问'),
+                 (1, 'assistant', '升级前的回答');",
+        )
+        .expect("seed v13 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 旧消息：正文原样，两列取默认值（没有图片；images_seen = 1）。
+        let old: Vec<(String, String, i64)> = conn
+            .prepare("SELECT content, images, images_seen FROM chat_messages ORDER BY id")
+            .expect("prepare")
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(
+            old,
+            vec![
+                ("升级前的提问".to_string(), String::new(), 1),
+                ("升级前的回答".to_string(), String::new(), 1)
+            ]
+        );
+
+        // 幂等：版本表只记一次 14，再跑一遍什么都不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
     }
 }

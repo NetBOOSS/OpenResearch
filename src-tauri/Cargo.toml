@@ -22,6 +22,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# 对话图片（三期 R5-A/A3）的 base64 编解码：读拖进来的图片文件时编码、发之前校验。
+# 依赖图里本来就有它（reqwest / 更新器用的同一个版本），这里只是直接引用。
+base64 = "0.23"
 rusqlite = { version = "0.44.0", features = ["bundled", "functions", "backup"] }
 tauri-plugin-dialog = "2.9.0"
 sha2 = "0.11.3"

@@ -128,6 +128,7 @@ mod tests {
             history: vec![HistoryWire {
                 role: "user".into(),
                 content: "上一问".into(),
+                images: Vec::new(),
             }],
             compaction: Default::default(),
             provider: ProviderWire::default(),
@@ -135,6 +136,7 @@ mod tests {
             max_output_tokens: None,
             bridge_runtime: None,
             direct_read_timeout: None,
+            images: Vec::new(),
         }
     }
 

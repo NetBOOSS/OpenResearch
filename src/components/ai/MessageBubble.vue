@@ -6,9 +6,14 @@
  * 读者的提问按纯文本显示。
  * 回答下方标出它是哪个后端、哪个模型答的（从后端事件里读，不写死）；
  * 读者停止、中途断流的回答保留已输出文本，并标「已停止」「已中断」。
+ * 提问附的图片（三期 R5-A/A3）排成缩略图，点开看大图；模型没看到的那些（当前模型或通道
+ * 不支持图片）标出来——图片是读者发的，照常显示，只是说明模型没看到。
  */
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
+import type { ChatImage } from "../../api/agent";
 import { chat, type ChatMessage, type ToolCallRecord } from "../../ai/store";
+import { dataUrlOf } from "../../ai/imageInput";
+import AppIcon from "../common/AppIcon.vue";
 
 // 渲染库（marked / KaTeX / highlight.js）不小，等出现第一条回答时再加载。
 const MarkdownContent = defineAsyncComponent(() => import("../../ai/MarkdownContent.vue"));
@@ -110,6 +115,29 @@ function toggleTool(index: number): void {
     ? openTools.value.filter((open) => open !== index)
     : [...openTools.value, index];
 }
+
+// ---------- 图片预览（三期 R5-A/A3）：点缩略图看大图，点暗处或按 Esc 关掉 ----------
+
+const preview = ref<ChatImage | null>(null);
+
+function onPreviewKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    preview.value = null;
+  }
+}
+
+// 只在预览开着的时候听 Esc（消息一多，每条都常驻一个监听不划算）。
+watch(preview, (open, before) => {
+  if (open !== null && before === null) {
+    document.addEventListener("keydown", onPreviewKeydown);
+  } else if (open === null) {
+    document.removeEventListener("keydown", onPreviewKeydown);
+  }
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onPreviewKeydown);
+});
 </script>
 
 <template>
@@ -185,7 +213,36 @@ function toggleTool(index: number): void {
 
     <div class="message-body">
       <MarkdownContent v-if="isAssistant" :source="message.content" />
-      <div v-else class="user-text">{{ message.content }}</div>
+      <template v-else>
+        <!-- 提问附的图片（三期 R5-A/A3）：缩略图，点开看大图。 -->
+        <div
+          v-if="message.images.length > 0"
+          class="message-images"
+          :class="{ unseen: !message.imagesSeen }"
+          data-testid="message-images"
+        >
+          <button
+            v-for="(image, index) in message.images"
+            :key="index"
+            type="button"
+            class="message-image"
+            data-testid="message-image"
+            :aria-label="`看第 ${index + 1} 张图`"
+            :title="message.imagesSeen ? undefined : '模型没有看到这张图'"
+            @click="preview = image"
+          >
+            <img :src="dataUrlOf(image)" alt="" />
+          </button>
+        </div>
+        <div v-if="message.content !== ''" class="user-text">{{ message.content }}</div>
+        <p
+          v-if="message.images.length > 0 && !message.imagesSeen"
+          class="images-unseen"
+          data-testid="message-images-unseen"
+        >
+          模型没有看到这些图片（当前模型或通道不支持图片）
+        </p>
+      </template>
       <span
         v-if="waiting && message.reasoning === ''"
         class="message-state"
@@ -230,6 +287,30 @@ function toggleTool(index: number): void {
       正在生成…
     </div>
   </article>
+
+  <!-- 大图预览：铺满窗口的暗层，点暗处或右上角的 ✕ 关掉。 -->
+  <Teleport to="body">
+    <div
+      v-if="preview !== null"
+      class="image-lightbox"
+      data-testid="image-lightbox"
+      role="dialog"
+      aria-label="图片预览"
+      @click="preview = null"
+    >
+      <img :src="dataUrlOf(preview)" alt="" @click.stop />
+      <button
+        type="button"
+        class="icon-btn lightbox-x"
+        data-testid="image-lightbox-close"
+        aria-label="关闭预览"
+        title="关闭（Esc）"
+        @click="preview = null"
+      >
+        <AppIcon name="x" :size="16" />
+      </button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -280,6 +361,82 @@ function toggleTool(index: number): void {
 .user-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* 提问附的图片（三期 R5-A/A3）：缩略图排一行，放不下就换行；右栏窄，一行两张。 */
+.message-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+  max-width: 100%;
+}
+
+/* 模型没看到这些图：缩略图压暗一点，下面有一行说明。 */
+.message-images.unseen .message-image img {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
+.message-image {
+  width: 132px;
+  height: 96px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  overflow: hidden;
+  cursor: zoom-in;
+  flex: none;
+}
+
+.message-image:hover {
+  border-color: var(--border-strong);
+}
+
+.message-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.images-unseen {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+/* 大图预览：铺满窗口的暗层（跟着这条消息走主题令牌，Teleport 出去样式还在）。 */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--scrim);
+  cursor: zoom-out;
+}
+
+.image-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background-color: var(--bg);
+}
+
+.lightbox-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: var(--fg);
+  background-color: var(--surface);
+  border-color: var(--border);
+  cursor: pointer;
 }
 
 .message-state {

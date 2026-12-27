@@ -1495,3 +1495,180 @@ describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片�
     expect(store.chat.session?.id).toBe(61);
   });
 });
+
+describe("图片（三期 R5-A/A3）：随提问发出去、读回历史、模型没看到时标出来", () => {
+  const image = (data: string) => ({ mimeType: "image/png", data });
+
+  async function sendWith(
+    draft: string,
+    images: ReturnType<typeof image>[],
+    run: (onEvent: (event: AgentEvent) => void) => Promise<TurnOutcome>,
+  ) {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    await store.openConversation(7);
+    store.chat.draft = draft;
+    store.chat.images = images;
+    mocks.agentSend.mockImplementation(
+      async (_input: Record<string, unknown>, onEvent: (event: AgentEvent) => void) => run(onEvent),
+    );
+    await store.send();
+    await flushPromises();
+  }
+
+  it("带图发送：请求里带 images，输入框里的图清掉，提问消息上带着图；不带图的请求里没有 images 这个键", async () => {
+    await sendWith("这张图说明了什么", [image("QUJD"), image("RA==")], async () => outcome());
+    expect(agentCall(0).input).toMatchObject({
+      sessionId: 1,
+      userContent: "这张图说明了什么",
+      images: [image("QUJD"), image("RA==")],
+    });
+    expect(store.chat.images).toEqual([]);
+    expect(store.chat.messages[0]).toMatchObject({
+      role: "user",
+      content: "这张图说明了什么",
+      images: [image("QUJD"), image("RA==")],
+      imagesSeen: true,
+    });
+    // 回答消息上不带图。
+    expect(store.chat.messages[1]?.images).toEqual([]);
+
+    store.chat.draft = "再问";
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.send();
+    await flushPromises();
+    expect(agentCall(1).input).not.toHaveProperty("images");
+  });
+
+  it("只发图片不写字也算一条消息（请求的 userContent 是空的）；新会话的标题是「图片提问」", async () => {
+    await store.openConversation(null);
+    store.chat.images = [image("QUJD")];
+    mocks.agentSend.mockResolvedValue(outcome());
+    await store.send();
+    await flushPromises();
+    expect(mocks.agentSend).toHaveBeenCalledTimes(1);
+    expect(agentCall(0).input).toMatchObject({ userContent: "", images: [image("QUJD")] });
+    expect(mocks.renameChatSession).toHaveBeenCalledWith(expect.any(Number), "图片提问");
+    // 既没有字也没有图：照旧不发。
+    mocks.agentSend.mockClear();
+    await store.send();
+    expect(mocks.agentSend).not.toHaveBeenCalled();
+  });
+
+  it("当前模型不支持图片（imagesDropped）：提问里的图标成「模型没看到」，提示挂在这一轮的回答上", async () => {
+    await sendWith("看图", [image("QUJD")], async (onEvent) => {
+      onEvent({
+        type: "status",
+        status: "imagesDropped",
+        reason: "当前模型不支持图片，已去掉图片、只按文字重新提问。（image not supported）",
+      });
+      onEvent({ type: "textDelta", content: "只按文字答" });
+      return outcome({ content: "只按文字答" });
+    });
+    expect(store.chat.messages[0]?.imagesSeen).toBe(false);
+    expect(store.chat.messages[0]?.images).toEqual([image("QUJD")]);
+    expect(store.chat.degradedNotice).toBe(
+      "当前模型不支持图片，已去掉图片、只按文字重新提问。（image not supported）",
+    );
+    // 这一轮不是降级：回答照常是科研助手答的。
+    expect(store.chat.messages[1]).toMatchObject({ backend: "pi", content: "只按文字答" });
+  });
+
+  it("降级到备用通道的那一轮：带图的提问同样标成「模型没看到」", async () => {
+    await sendWith("看图", [image("QUJD")], async (onEvent) => {
+      onEvent({ type: "status", status: "degraded", reason: "科研助手没能回答，改走备用通道。" });
+      return outcome({ backend: "direct", degraded: true });
+    });
+    expect(store.chat.messages[0]?.imagesSeen).toBe(false);
+    // 不带图的提问：降级不碰它（没有图可标）。
+    store.chat.draft = "只写字";
+    mocks.agentSend.mockResolvedValue(outcome({ backend: "direct", degraded: true }));
+    await store.send();
+    await flushPromises();
+    expect(store.chat.messages[2]?.imagesSeen).toBe(true);
+  });
+
+  it("历史里的 images JSON 还原成图片；imagesSeen=false 的照常显示并标出；坏数据、老消息当没有", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.listChatMessages.mockResolvedValue([
+      { ...record(1, "user", "看图"), images: JSON.stringify([image("QUJD")]) },
+      record(2, "assistant", "答"),
+      {
+        ...record(3, "user", "模型没看到的"),
+        images: JSON.stringify([{ mimeType: "image/jpeg", data: "/9j/" }]),
+        imagesSeen: false,
+      },
+      { ...record(4, "assistant", "答") },
+      { ...record(5, "user", "坏数据"), images: "{not json" },
+      { ...record(6, "assistant", "答") },
+      { ...record(7, "user", "形状不对"), images: '[{"mimeType":"image/png"},{"x":1}]' },
+      // 老消息：没有 images / imagesSeen 字段。
+      { ...record(9, "user", "老消息"), images: undefined, imagesSeen: undefined },
+    ]);
+    await store.openConversation(7);
+    await flushPromises();
+    const users = store.chat.messages.filter((message) => message.role === "user");
+    expect(
+      users.map((message) => [message.content, message.images.length, message.imagesSeen]),
+    ).toEqual([
+      ["看图", 1, true],
+      ["模型没看到的", 1, false],
+      ["坏数据", 0, true],
+      ["形状不对", 0, true],
+      ["老消息", 0, true],
+    ]);
+    expect(users[1]?.images[0]?.mimeType).toBe("image/jpeg");
+    // 回答消息上永远没有图（哪怕记录里带了）。
+    expect(store.chat.messages.every((m) => m.role === "user" || m.images.length === 0)).toBe(true);
+  });
+
+  it("发送失败：图片连同文字一起放回输入框", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1)]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    await store.openConversation(7);
+    store.chat.draft = "看图";
+    store.chat.images = [image("QUJD")];
+    mocks.agentSend.mockRejectedValue({ kind: "api", message: "数据库正忙。" });
+    await store.send();
+    await flushPromises();
+    expect(store.chat.draft).toBe("看图");
+    expect(store.chat.images).toEqual([image("QUJD")]);
+    expect(store.chat.error).toBe("发送失败：接口错误：数据库正忙。");
+    expect(store.chat.messages).toEqual([]);
+  });
+
+  it("切走之后才失败的那一轮：图片和文字一起留到切回那个会话时再还给他", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    let reject!: (error: unknown) => void;
+    mocks.agentSend.mockImplementation(
+      () => new Promise<TurnOutcome>((_, fail) => (reject = fail)),
+    );
+    store.chat.draft = "会话一的图";
+    store.chat.images = [image("QUJD")];
+    const sending = store.send();
+    await flushPromises();
+    await store.selectSession(2);
+
+    reject({ kind: "network", message: "连接被拒绝。" });
+    await sending;
+    await flushPromises();
+    // 第二个会话的输入框里什么都没有。
+    expect(store.chat.images).toEqual([]);
+
+    await store.selectSession(1);
+    expect(store.chat.draft).toBe("会话一的图");
+    expect(store.chat.images).toEqual([image("QUJD")]);
+  });
+
+  it("切会话、换上下文时，输入框里的图跟着草稿一起清掉", async () => {
+    mocks.listChatSessions.mockResolvedValue([session(1), session(2)]);
+    await store.openConversation(7);
+    store.chat.images = [image("QUJD")];
+    await store.selectSession(2);
+    expect(store.chat.images).toEqual([]);
+    store.chat.images = [image("RA==")];
+    await store.openConversation(null);
+    expect(store.chat.images).toEqual([]);
+  });
+});

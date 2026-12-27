@@ -13,9 +13,19 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 /** 回答用的是哪个后端。`claude` 只会出现在历史消息里（二期 C5 的外接后端，R2/T1 退役）。 */
 export type AgentBackend = "pi" | "claude" | "direct";
 
-/** 轮次状态：拉起进程 / 进程就绪 / 开始出正文 / 压缩中 / 已请求停止 / 这一轮降级直连。 */
+/** 轮次状态：拉起进程 / 进程就绪 / 开始出正文 / 压缩中 / 已请求停止 / 这一轮降级直连 /
+ *  这一轮的图片没发给模型（三期 R5-A/A3：当前模型不支持图片）。 */
 export type AgentStatusName =
-  "starting" | "ready" | "answering" | "compacting" | "stopping" | "degraded";
+  "starting" | "ready" | "answering" | "compacting" | "stopping" | "degraded" | "imagesDropped";
+
+/**
+ * 一张随提问发的图片（三期 R5-A/A3，与 Rust 端 ChatImage 对应）：`data` 是不带前缀的 base64，
+ * `mimeType` 是 PNG / JPEG / WebP / GIF 之一。前端已经缩好图（见 `../ai/imageInput.ts`）。
+ */
+export interface ChatImage {
+  mimeType: string;
+  data: string;
+}
 
 export type AgentEvent =
   | { type: "started"; backend: AgentBackend; sessionRef: string; model: string }
@@ -86,6 +96,8 @@ export interface AgentSendInput {
   pageNumber: number;
   /** 当前页的文本（上下文） */
   pageText: string;
+  /** 这条提问附的图片（三期 R5-A/A3）；没有就不带。只发图片不写字也可以。 */
+  images?: ChatImage[];
 }
 
 /** 发一轮并流式接收事件；完成后 resolve 这一轮的权威结果 */
@@ -96,6 +108,14 @@ export function agentSend(
   const channel = new Channel<AgentEvent>();
   channel.onmessage = onEvent;
   return invoke<TurnOutcome>("agent_send", { ...input, onEvent: channel });
+}
+
+/**
+ * 读一张拖进输入框的图片文件（三期 R5-A/A3）：Tauri 的拖放只给路径，文件内容由后端读成
+ * base64（只认 PNG / JPEG / WebP / GIF），失败时错误文案直接给读者看。
+ */
+export function readImageFile(path: string): Promise<ChatImage> {
+  return invoke<ChatImage>("read_image_file", { path });
 }
 
 /** 停止当前轮（不杀 pi 的常驻进程，已输出文本保留）。有轮在跑返回 true。 */

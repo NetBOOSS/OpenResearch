@@ -229,6 +229,7 @@ async fn run(
             messages: turn.history.clone(),
             compaction: turn.compaction.clone(),
             text: text.to_string(),
+            images: turn.images.clone(),
             session_ref: turn.session_ref.clone(),
             bridge_runtime: turn.bridge_runtime.clone(),
         })))
@@ -534,6 +535,7 @@ mod tests {
             history: vec![HistoryWire {
                 role: "user".into(),
                 content: "旧问题".into(),
+                images: Vec::new(),
             }],
             compaction: CompactionWire::default(),
             provider: ProviderWire {
@@ -546,6 +548,7 @@ mod tests {
             max_output_tokens: None,
             bridge_runtime: None,
             direct_read_timeout: None,
+            images: Vec::new(),
         }
     }
 

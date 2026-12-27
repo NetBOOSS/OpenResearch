@@ -17,6 +17,7 @@ export type ViewName =
   | "finder"
   | "assistant"
   | "chat"
+  | "chat-images"
   | "translate"
   | "selection"
   | "settings"
@@ -32,6 +33,7 @@ export const VIEWS: ViewName[] = [
   "finder",
   "assistant",
   "chat",
+  "chat-images",
   "translate",
   "selection",
   "settings",
@@ -405,6 +407,64 @@ export async function openConversation(page: Page, keyword?: string): Promise<vo
   await page.waitForTimeout(400);
 }
 
+/** 首页发一句话，落进聊天视图（R5-A/A1），等回答流完。 */
+async function openChatFromHome(page: Page): Promise<void> {
+  await goHome(page);
+  await page.locator(tid("home-input")).fill("帮我梳理这个方向的做法");
+  await page.locator(tid("home-send")).click();
+  await waitFor(page, "聊天视图", () => !!document.querySelector('[data-testid="chat-view"]'));
+  await waitForStableText(page, '[data-testid="chat-scroll"]', "回答");
+  await page.waitForTimeout(300);
+}
+
+/**
+ * 往对话输入框里拖几张图（三期 R5-A/A3）：图是页内现画的（canvas → PNG → File，尺寸逐张不同，
+ * 最大的那张超过缩图上限），走的是真的 HTML5 drop 与真的缩图流程。拖完等缩略 chips 出来。
+ */
+export async function dropImages(page: Page, count: number): Promise<void> {
+  await page.locator(tid("chat-form")).evaluate(
+    (form, count) =>
+      new Promise<void>((resolve, reject) => {
+        const transfer = new DataTransfer();
+        let left = count;
+        for (let index = 0; index < count; index += 1) {
+          const canvas = document.createElement("canvas");
+          canvas.width = 900 + index * 700;
+          canvas.height = 600;
+          const context = canvas.getContext("2d");
+          if (!context) {
+            reject(new Error("没有 2D 画布"));
+            return;
+          }
+          context.fillStyle = ["#ffd54a", "#4a90d9", "#4caf50", "#ef5350"][index % 4];
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.fillStyle = "#222222";
+          context.fillRect(40, 40, canvas.width - 80, 140);
+          canvas.toBlob((blob) => {
+            transfer.items.add(
+              new File([blob ?? new Blob()], `拖进来的图${index + 1}.png`, { type: "image/png" }),
+            );
+            left -= 1;
+            if (left === 0) {
+              form.dispatchEvent(
+                new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }),
+              );
+              resolve();
+            }
+          }, "image/png");
+        }
+      }),
+    count,
+  );
+  await waitFor(
+    page,
+    "图片 chips",
+    (count: number) =>
+      document.querySelectorAll('[data-testid="chat-image-chip"]').length === count,
+    { arg: count },
+  );
+}
+
 /**
  * 把应用点到某个关键视图。每一步都走界面上的真实入口；view 之间按「最少步数」接续
  * （调用方每个用例新开一个页面，所以都从首页出发）。
@@ -461,11 +521,33 @@ export async function openView(
     case "chat": {
       // 聊天视图（R5-A/A1，owner 意见 1b）：首页发一句话，落进整页的聊天视图
       // （右栏工具箱整体隐藏），等回答流完。
-      await goHome(page);
-      await page.locator(tid("home-input")).fill("帮我梳理这个方向的做法");
-      await page.locator(tid("home-send")).click();
-      await waitFor(page, "聊天视图", () => !!document.querySelector('[data-testid="chat-view"]'));
+      await openChatFromHome(page);
+      return;
+    }
+    case "chat-images": {
+      // 聊天视图里带图（三期 R5-A/A3）：进聊天视图后拖一张图、文本里带 IMGFAIL 记号发出去
+      // （假后端 / 假上游演「当前模型不支持图片」：缩略图压暗 + 一行说明）；再拖两张图连图
+      // 带字发出去（消息里两张缩略图）；最后再拖一张留在输入框里（缩略 chips）。
+      await openChatFromHome(page);
+      await dropImages(page, 1);
+      await page.locator(tid("chat-input")).fill("IMGFAIL 第一张图：这是我刚才截的实验界面");
+      await page.locator(tid("chat-send")).click();
+      await waitFor(
+        page,
+        "模型没看到图片的说明",
+        () => !!document.querySelector('[data-testid="message-images-unseen"]'),
+      );
       await waitForStableText(page, '[data-testid="chat-scroll"]', "回答");
+      await dropImages(page, 2);
+      await page.locator(tid("chat-input")).fill("这两张图有什么区别？哪一张的曲线是对齐的");
+      await page.locator(tid("chat-send")).click();
+      await waitFor(
+        page,
+        "带两条缩略图的提问",
+        () => document.querySelectorAll('[data-testid="message-images"]')[1]?.children.length === 2,
+      );
+      await waitForStableText(page, '[data-testid="chat-scroll"]', "回答");
+      await dropImages(page, 1);
       await page.waitForTimeout(300);
       return;
     }

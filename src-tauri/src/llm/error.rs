@@ -155,7 +155,7 @@ pub fn from_status(status: u16, body: &str, secret: &str) -> LlmError {
 
 /// 从错误响应体里取服务商给的说明。兼容 `{"error":{"message":..}}`、
 /// `{"error":".."}`、`{"message":..}`、`{"detail":..}`；都不是 JSON 时返回截断后的原文。
-fn server_message(body: &str) -> Option<String> {
+pub(crate) fn server_message(body: &str) -> Option<String> {
     let trimmed = body.trim();
     if trimmed.is_empty() {
         return None;

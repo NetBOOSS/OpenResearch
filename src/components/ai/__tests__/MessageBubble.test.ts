@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import MessageBubble from "../MessageBubble.vue";
 import { type ChatMessage, type ToolCallRecord } from "../../../ai/store";
 
@@ -16,8 +17,38 @@ function assistantWithTools(toolCalls: ToolCallRecord[]): ChatMessage {
     cut: null,
     cutReason: "",
     toolCalls,
+    images: [],
+    imagesSeen: true,
   };
 }
+
+/** 一条带图的提问（三期 R5-A/A3）：`seen` = 模型有没有看到这些图。 */
+function userWithImages(text: string, count: number, seen = true): ChatMessage {
+  return {
+    id: 1,
+    role: "user",
+    content: text,
+    reasoning: "",
+    streaming: false,
+    backend: null,
+    model: "",
+    cut: null,
+    cutReason: "",
+    toolCalls: [],
+    images: Array.from({ length: count }, (_, index) => ({
+      mimeType: "image/png",
+      data: `IMG${index}`,
+    })),
+    imagesSeen: seen,
+  };
+}
+
+/** Teleport 关掉（大图预览留在组件里，好找）；没有预览时返回的包装器照常可查。 */
+const mountBubble = (message: ChatMessage) =>
+  mount(MessageBubble, {
+    props: { message },
+    global: { stubs: { Teleport: true, MarkdownContent: true } },
+  });
 
 const card = (overrides: Partial<ToolCallRecord> = {}): ToolCallRecord => ({
   name: "search_library",
@@ -159,5 +190,68 @@ describe("MessageBubble：回答来源的标注（R2/T1）", () => {
   it("旧会话里 Claude 答的照旧标「Claude」（只读兼容）；没有后端记录的老消息不标", () => {
     expect(bubble("claude").find('[data-testid="chat-message-backend"]').text()).toBe("Claude");
     expect(bubble(null).find('[data-testid="chat-message-backend"]').exists()).toBe(false);
+  });
+});
+
+describe("MessageBubble：提问附的图片（三期 R5-A/A3）", () => {
+  it("带图的提问：缩略图按张数排出来（data URL），文字照常显示", () => {
+    const wrapper = mountBubble(userWithImages("这张图说明了什么", 3));
+    const images = wrapper.findAll('[data-testid="message-image"] img');
+    expect(images).toHaveLength(3);
+    expect(images[0]?.attributes("src")).toBe("data:image/png;base64,IMG0");
+    expect(images[2]?.attributes("src")).toBe("data:image/png;base64,IMG2");
+    expect(wrapper.find(".user-text").text()).toBe("这张图说明了什么");
+    // 模型看得到：没有「没看到」的说明。
+    expect(wrapper.find('[data-testid="message-images-unseen"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="message-images"]').classes()).not.toContain("unseen");
+    // 还没点开：没有大图预览。
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
+  });
+
+  it("点缩略图开大图；点暗处、点 ✕、按 Esc 都关得掉", async () => {
+    const wrapper = mountBubble(userWithImages("看图", 2));
+    await wrapper.findAll('[data-testid="message-image"]')[1]?.trigger("click");
+    const lightbox = wrapper.find('[data-testid="image-lightbox"]');
+    expect(lightbox.exists()).toBe(true);
+    expect(lightbox.find("img").attributes("src")).toBe("data:image/png;base64,IMG1");
+
+    await lightbox.trigger("click");
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
+
+    await wrapper.findAll('[data-testid="message-image"]')[0]?.trigger("click");
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="image-lightbox-close"]').trigger("click");
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
+
+    await wrapper.findAll('[data-testid="message-image"]')[0]?.trigger("click");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await nextTick();
+    expect(wrapper.find('[data-testid="image-lightbox"]').exists()).toBe(false);
+    // 预览关掉之后不再听 Esc（监听随预览开关增删）。
+    const remove = vi.spyOn(document, "removeEventListener");
+    wrapper.unmount();
+    expect(remove.mock.calls.some(([type]) => type === "keydown")).toBe(true);
+    remove.mockRestore();
+  });
+
+  it("模型没看到的图片：照常显示但压暗，下面标一行说明；只发图片没写字时不留空的文字块", () => {
+    const wrapper = mountBubble(userWithImages("", 1, false));
+    expect(wrapper.findAll('[data-testid="message-image"]')).toHaveLength(1);
+    expect(wrapper.find(".user-text").exists()).toBe(false);
+    expect(wrapper.find('[data-testid="message-images"]').classes()).toContain("unseen");
+    expect(wrapper.find('[data-testid="message-images-unseen"]').text()).toBe(
+      "模型没有看到这些图片（当前模型或通道不支持图片）",
+    );
+  });
+
+  it("不带图的提问与回答：没有图片区", () => {
+    expect(
+      mountBubble(userWithImages("问", 0)).find('[data-testid="message-images"]').exists(),
+    ).toBe(false);
+    const assistant = mountBubble({
+      ...assistantWithTools([]),
+      images: [{ mimeType: "image/png", data: "IMG" }],
+    });
+    expect(assistant.find('[data-testid="message-images"]').exists()).toBe(false);
   });
 });

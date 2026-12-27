@@ -24,6 +24,7 @@ use tokio::sync::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard, Notify, br
 use tokio::time::timeout;
 
 use crate::agent::backend::AgentError;
+use crate::chat::ChatImage;
 
 /// sidecar → 主应用 的协议消息（见 sidecar/README.md）。
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
@@ -96,6 +97,9 @@ pub struct TurnWire {
     pub messages: Vec<HistoryWire>,
     pub compaction: CompactionWire,
     pub text: String,
+    /// 这一轮提问附的图片（三期 R5-A/A3）：pi 把它们和 text 一起放进本轮的 user 消息。
+    #[serde(default)]
+    pub images: Vec<ChatImage>,
     /// 会话标识（`session-<id>`）：工具调用落审计时的调用方。
     #[serde(default)]
     pub session_ref: String,
@@ -144,12 +148,15 @@ pub struct SidecarEvent {
     pub message: WireMessage,
 }
 
-/// 全量历史里的一条（role = user | assistant）。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// 全量历史里的一条（role = user | assistant）。`images` 只在带图的提问上有（三期 R5-A/A3；
+/// 应用只带模型看到过的、最近的那几张，见 `agent::prepare`），没有就不出现在 wire 上。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryWire {
     pub role: String,
     pub content: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ChatImage>,
 }
 
 /// 应用持久化的压缩状态（agent_session_state 表），每轮随 turn 传回。
@@ -714,6 +721,9 @@ pub(crate) mod test_support {
         SlowTool,
         /// pi 报错：message_end(stopReason=error) → turn_done(stop=error)。
         Failing,
+        /// 像一个不支持图片的模型（三期 R5-A/A3）：turn 消息里带了图片（本轮的或历史里的）
+        /// 就报「image … not supported」，不带图照常回答——验证「去掉图再问一次」。
+        ImageBlind,
     }
 
     /// 脚本里的一行：把一条协议消息原样打到 stdout。
@@ -744,6 +754,32 @@ pub(crate) mod test_support {
         "\n",
     );
 
+    /// 正常一轮的事件（记账事件之后到 turn_done）。
+    fn answer_events() -> String {
+        [
+            emit(r#"{"type":"pi","event":{"type":"message_update","inner":"thinking_delta","delta":"想一想"}}"#),
+            emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
+            emit(DELTA),
+            emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
+            emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
+            done("stop"),
+        ]
+        .concat()
+    }
+
+    /// 模型层报错的一轮：message_end(stopReason=error) → turn_done(stop=error)。
+    fn failure_events(error_json: &str) -> String {
+        [
+            emit(&format!(
+                r#"{{"type":"pi","event":{{"type":"message_end","stopReason":"error","errorMessage":{error_json}}}}}"#
+            )),
+            format!(
+                "printf '%s\\n' '{{\"type\":\"turn_done\",\"id\":\"'$id'\",\"stop\":\"error\",\"error\":{error_json}}}'\n"
+            ),
+        ]
+        .concat()
+    }
+
     /// 把桩写成可执行文件，返回路径。
     pub fn stub(dir: &Path, kind: Stub) -> PathBuf {
         write_stub(dir, kind, "401 Unauthorized")
@@ -757,16 +793,7 @@ pub(crate) mod test_support {
     fn write_stub(dir: &Path, kind: Stub, error: &str) -> PathBuf {
         let error_json = serde_json::to_string(error).expect("报错文案序列化");
         let body = match kind {
-            Stub::Answer => [
-                format!("{TAKE_ID}\n{BOOKKEEPING}"),
-                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"thinking_delta","delta":"想一想"}}"#),
-                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
-                emit(DELTA),
-                emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
-                emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
-                done("stop"),
-            ]
-            .concat(),
+            Stub::Answer => format!("{TAKE_ID}\n{BOOKKEEPING}{}", answer_events()),
             Stub::Silent => format!("{TAKE_ID}\n{BOOKKEEPING}sleep 60\n"),
             Stub::Cancellable => format!("{TAKE_ID}\n{}\nIFS= read -r cancel\n{}", emit(DELTA), done("aborted")),
             Stub::Dying => format!("{TAKE_ID}\n{}\nexit 0\n", emit(DELTA)),
@@ -804,16 +831,13 @@ pub(crate) mod test_support {
                 done("stop"),
             ]
             .concat(),
-            Stub::Failing => [
-                format!("{TAKE_ID}\n"),
-                emit(&format!(
-                    r#"{{"type":"pi","event":{{"type":"message_end","stopReason":"error","errorMessage":{error_json}}}}}"#
-                )),
-                format!(
-                    "printf '%s\\n' '{{\"type\":\"turn_done\",\"id\":\"'$id'\",\"stop\":\"error\",\"error\":{error_json}}}'\n"
-                ),
-            ]
-            .concat(),
+            Stub::Failing => format!("{TAKE_ID}\n{}", failure_events(&error_json)),
+            // turn 消息里出现非空的 images（本轮的或历史里的）就报不支持图片；没有照常回答。
+            Stub::ImageBlind => format!(
+                "{TAKE_ID}\ncase \"$line\" in\n  *'\"images\":[{{\"'*) {}\n  ;;\n  *) {BOOKKEEPING}{}\n  ;;\nesac\n",
+                failure_events(r#""image content is not supported by this model""#),
+                answer_events(),
+            ),
         };
         let script = format!(
             "#!/bin/sh\n{}\nwhile IFS= read -r line; do\n  case \"$line\" in *'\"shutdown\"'*) exit 0;; esac\n{}done\n",
@@ -1112,6 +1136,7 @@ mod tests {
             messages: vec![HistoryWire {
                 role: "user".into(),
                 content: "hi".into(),
+                images: Vec::new(),
             }],
             compaction: CompactionWire {
                 summary: Some("s".into()),
@@ -1120,6 +1145,7 @@ mod tests {
                 baseline_message_count: 5,
             },
             text: "问".into(),
+            images: Vec::new(),
             session_ref: String::new(),
             bridge_runtime: None,
         }
@@ -1145,6 +1171,49 @@ mod tests {
         let debug = format!("{:?}", turn_wire("t9").provider);
         assert!(debug.contains("api_key: Some(\"set\")"), "{debug}");
         assert!(!debug.contains("\"k\""), "Debug 泄露了 Key：{debug}");
+    }
+
+    /// 三期 R5-A/A3：图片随 turn（本轮）与历史消息走 wire，字段 camelCase（mimeType / data，
+    /// 与 sidecar 的 pi-agent.mjs 对上）；没有图片的历史消息不带 images 字段；Debug 不带 base64。
+    #[test]
+    fn images_travel_on_the_wire_in_camel_case() {
+        let image = ChatImage {
+            mime_type: "image/png".into(),
+            data: "QUJD".into(),
+        };
+        let mut wire = turn_wire("t10");
+        wire.images = vec![image.clone()];
+        wire.messages.push(HistoryWire {
+            role: "user".into(),
+            content: "看图".into(),
+            images: vec![image.clone()],
+        });
+        let json = serde_json::to_value(OutgoingMessage::Turn(Box::new(wire))).expect("序列化");
+        assert_eq!(
+            json["images"],
+            serde_json::json!([{ "mimeType": "image/png", "data": "QUJD" }])
+        );
+        assert_eq!(
+            json["messages"][1],
+            serde_json::json!({
+                "role": "user",
+                "content": "看图",
+                "images": [{ "mimeType": "image/png", "data": "QUJD" }]
+            })
+        );
+        // 没有图片的消息：wire 上没有 images 这个键（sidecar 那边按缺省值读）。
+        assert!(json["messages"][0].get("images").is_none());
+        // 不带图片的 turn：images 是空数组（sidecar 的 turn.images ?? []）。
+        let plain = serde_json::to_value(OutgoingMessage::Turn(Box::new(turn_wire("t11"))))
+            .expect("序列化");
+        assert_eq!(plain["images"], serde_json::json!([]));
+
+        let debug = format!("{image:?}");
+        assert!(
+            debug.contains("image/png") && debug.contains("data_chars: 4"),
+            "{debug}"
+        );
+        assert!(!debug.contains("QUJD"), "Debug 带出了 base64：{debug}");
     }
 
     /// 入站消息解析（sidecar 发来的形态）。

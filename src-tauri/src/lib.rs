@@ -146,6 +146,7 @@ pub fn run() {
             commands::agent_send,
             commands::agent_cancel,
             commands::agent_backend_status,
+            commands::read_image_file,
             commands::translate_selection,
             commands::warm_model,
             commands::translate_paper,

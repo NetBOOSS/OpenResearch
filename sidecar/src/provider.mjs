@@ -24,7 +24,11 @@ export function openAICompatible(provider) {
     api: "openai-completions",
     provider: "app",
     baseUrl: provider.baseUrl,
-    input: ["text"],
+    // 三期 R5-A/A3：声明这个模型收图片。pi-ai 发请求前按 `model.input` 过滤——不声明的话
+    // user 消息里的图片块会被换成「(image omitted: model does not support images)」，
+    // 请求根本到不了服务商那头（test/vision.test.mjs 是这条的现场）。配置里的模型是不是
+    // 真的支持图片由服务商说了算：不支持时它会报错，主应用去掉图重问（agent/mod.rs）。
+    input: ["text", "image"],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     reasoning: reasoningByType(provider.providerType),
     contextWindow: provider.contextWindow ?? 131072,

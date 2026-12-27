@@ -146,11 +146,36 @@ const ZERO_USAGE = {
 };
 
 /**
- * 应用发来的历史是 `{role, content}`（content 是字符串）；换成 pi 自己的消息形态。
+ * 应用发来的图片（{mimeType, data}，data 是不带前缀的 base64）→ pi 的图片块。形状不对的丢掉：
+ * 一条坏数据不该让整轮请求失败。三期 R5-A/A3。
+ */
+export function imageBlocksOf(images) {
+  if (!Array.isArray(images)) {
+    return [];
+  }
+  return images
+    .filter(
+      (image) =>
+        image &&
+        typeof image.data === "string" &&
+        image.data !== "" &&
+        typeof image.mimeType === "string" &&
+        image.mimeType.startsWith("image/"),
+    )
+    .map((image) => ({ type: "image", data: image.data, mimeType: image.mimeType }));
+}
+
+/**
+ * 应用发来的历史是 `{role, content}`（content 是字符串；带图的提问另有 images）；换成 pi 自己的
+ * 消息形态。
  *
  * 助手消息必须带 `usage` 和分块后的 `content`：pi-ai 发请求前会扫历史，直接读最近一条助手
  * 消息的 `usage.totalTokens`（没有这个字段就抛 TypeError，第二轮起整轮报错——B 阶段实测踩到）。
  * 全零的用量被它当成「没有有效数据」跳过，不会冒充服务商口径。
+ *
+ * 带图片的提问（三期 R5-A/A3）：content 是分块数组——文字在前、图片在后。pi-ai 的
+ * openai-completions 把它编成 OpenAI 兼容的 content 数组（text 块 + image_url 的 data URL），
+ * 模型在后面的轮次里还看得到这几张图。
  */
 export function toPiMessage(message, model) {
   const text = typeof message.content === "string" ? message.content : "";
@@ -166,7 +191,11 @@ export function toPiMessage(message, model) {
       timestamp: 0,
     };
   }
-  return { role: "user", content: text, timestamp: 0 };
+  const images = imageBlocksOf(message.images);
+  if (images.length === 0) {
+    return { role: "user", content: text, timestamp: 0 };
+  }
+  return { role: "user", content: [{ type: "text", text }, ...images], timestamp: 0 };
 }
 
 /**
@@ -216,7 +245,13 @@ export async function runTurn(turn, emit, controller) {
   });
   controller?.attach(agent);
   emitPi(agent, emit);
-  await agent.prompt(turn.text);
+  // 本轮附的图片（三期 R5-A/A3）：pi 把它和文字一起放进本轮的 user 消息（文字在前、图在后）。
+  const images = imageBlocksOf(turn.images);
+  if (images.length > 0) {
+    await agent.prompt(turn.text, images);
+  } else {
+    await agent.prompt(turn.text);
+  }
 
   const final = agent.state.messages.filter((message) => message.role === "assistant").at(-1);
   return {

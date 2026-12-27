@@ -33,15 +33,18 @@ import {
   type AgentBackendState,
   type AgentEvent,
   type AgentStatusName,
+  type ChatImage,
   agentBackendStatus,
   agentCancel,
   agentSend,
+  readImageFile,
   type TurnOutcome,
   updateUiContext,
 } from "../api/agent";
 import { describeLlmError } from "../api/providers";
 import { answerPermission, pendingPermissions, type PermissionRequest } from "../api/permissions";
 import { normalizeSelection } from "../reader/text";
+import { blobOf, type ImageEnv, browserEnv, MAX_IMAGES, prepareImage } from "./imageInput";
 import { requestOpenPaper } from "./refs";
 
 /** 一条回答里的一次工具调用（卡片）：进行中 ok 还是 null。 */
@@ -99,6 +102,13 @@ export interface ChatMessage {
   cutReason: string;
   /** 这一轮调过哪些工具（二期 D5 的卡片）；读者提问恒为空。 */
   toolCalls: ToolCallRecord[];
+  /** 这条提问附的图片（三期 R5-A/A3）；回答恒为空。 */
+  images: ChatImage[];
+  /**
+   * 模型有没有看到这条提问里的图片。false = 当前模型或通道不支持图片，图片没有随请求发出
+   * （界面照常显示图片，标「模型没有看到」）。
+   */
+  imagesSeen: boolean;
 }
 
 /** 阅读器提供给 AI 的上下文来源。 */
@@ -131,6 +141,8 @@ export interface ChatState {
   error: string;
   /** 输入框内容；划选「解释 / 提问」会预填进来 */
   draft: string;
+  /** 输入框里等着随下一条提问发出去的图片（三期 R5-A/A3）；发送或切会话时清掉。 */
+  images: ChatImage[];
   /** 每次预填加一：输入框据此把焦点和光标移过去 */
   focusRequest: number;
   /** 进行中这一轮的阶段性状态（启动中 / 压缩中 / 正在停止）；等首字和出字时是 null。 */
@@ -179,6 +191,7 @@ export const chat: ChatState = reactive({
   turnSessionId: null,
   error: "",
   draft: "",
+  images: [],
   focusRequest: 0,
   turnStatus: null,
   degradedNotice: "",
@@ -211,8 +224,8 @@ interface ActiveTurn {
 }
 let activeTurn: ActiveTurn | null = null;
 
-/** 读者切走之后才失败的那一轮：问题与原因留在这里，切回那个会话时还给他。 */
-const undelivered = new Map<number, { draft: string; error: string }>();
+/** 读者切走之后才失败的那一轮：问题（文字与图片）和原因留在这里，切回那个会话时还给他。 */
+const undelivered = new Map<number, { draft: string; images: ChatImage[]; error: string }>();
 
 function applyPending() {
   flushTimer = null;
@@ -311,7 +324,34 @@ function toMessage(record: ChatMessageRecord): ChatMessage {
     model: typeof record.model === "string" ? record.model : "",
     // 工具卡片记录（二期 D 起落库；老消息是空串）。
     toolCalls: parseToolCalls(record.toolCalls),
+    // 这条提问附的图片（三期 R5-A/A3 起落库；老消息、回答是空）。
+    images: record.role === "user" ? parseImages(record.images) : [],
+    // 模型没看到的图片（当前模型或通道不支持）：只有存库时明确记了 false 才算。
+    imagesSeen: record.imagesSeen !== false,
   };
+}
+
+/** 落库的 images JSON → 图片；解析不了、形状不对就当没有（老数据 / 空串 / 坏记录）。 */
+export function parseImages(raw: string | undefined): ChatImage[] {
+  if (raw === undefined || raw.trim() === "") {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .filter(
+        (item): item is ChatImage =>
+          typeof (item as ChatImage | null)?.mimeType === "string" &&
+          typeof (item as ChatImage).data === "string" &&
+          (item as ChatImage).data !== "",
+      )
+      .map((item) => ({ mimeType: item.mimeType, data: item.data }));
+  } catch {
+    return [];
+  }
 }
 
 /** 落库的 tool_calls JSON → 卡片记录；解析不了就当没有（老数据 / 空串）。 */
@@ -354,7 +394,66 @@ function freshMessage(role: "user" | "assistant", content = ""): ChatMessage {
     cut: null,
     cutReason: "",
     toolCalls: [],
+    images: [],
+    imagesSeen: true,
   };
+}
+
+/** 要加进输入框的一张图（三期 R5-A/A3）：`load` 拿到文件内容——粘贴 / 选择是现成的 File，
+ *  拖进来的是本地路径（经后端读成 base64）。 */
+export interface ImageSource {
+  /** 显示在报错里的名字。 */
+  name: string;
+  load: () => Promise<Blob>;
+}
+
+/** 粘贴、拖进来或选中的图变成 `ImageSource`。 */
+export function fileSources(files: File[]): ImageSource[] {
+  return files.map((file) => ({ name: file.name || "剪贴板里的图片", load: async () => file }));
+}
+
+/** 拖进来的本地路径（Tauri 的拖放只给路径）变成 `ImageSource`。 */
+export function pathSources(paths: string[]): ImageSource[] {
+  return paths.map((path) => ({
+    name: path.split("/").pop() ?? path,
+    load: async () => blobOf(await readImageFile(path)),
+  }));
+}
+
+/**
+ * 把图片加进输入框（逐张缩图）。一次加不下那么多：满了的不要再试，说明一声；哪一张出错了
+ * 也说明一声（第一处错误为准），其余照加。正在读历史时不动。
+ */
+export async function addImages(sources: ImageSource[], env: ImageEnv = browserEnv): Promise<void> {
+  if (sources.length === 0 || chat.loadingHistory) {
+    return;
+  }
+  // 读图是异步的：加的过程中读者切了会话就停手，别把图塞到别的会话的输入框里。
+  const token = conversationToken;
+  const room = MAX_IMAGES - chat.images.length;
+  const accepted = sources.slice(0, Math.max(0, room));
+  for (const source of accepted) {
+    try {
+      const image = await prepareImage(await source.load(), env);
+      if (token !== conversationToken) {
+        return;
+      }
+      chat.images = [...chat.images, image];
+    } catch (error) {
+      if (token !== conversationToken) {
+        return;
+      }
+      chat.error = `${source.name}：${describeLlmError(error)}`;
+    }
+  }
+  if (sources.length > accepted.length) {
+    chat.error = `一次最多发 ${MAX_IMAGES} 张图片，后面的 ${sources.length - accepted.length} 张没有加。`;
+  }
+}
+
+/** 从输入框拿掉一张图（按下标）。 */
+export function removeImage(index: number): void {
+  chat.images = chat.images.filter((_, position) => position !== index);
 }
 
 /** 上报界面状态（get_session_context 的数据源）。失败不挡对话：吞掉一切错误。 */
@@ -427,6 +526,7 @@ export async function openConversation(
   chat.messages = [];
   chat.error = "";
   chat.draft = "";
+  chat.images = [];
   chat.degradedNotice = "";
   chat.loadingHistory = true;
   syncTurnState();
@@ -449,10 +549,11 @@ async function showSession(target: ChatSession): Promise<void> {
   const token = ++conversationToken;
   chat.session = target;
   chat.messages = [];
-  // 切走之后才失败的那一轮：问题放回输入框、原因重新显示。
+  // 切走之后才失败的那一轮：问题（文字与图片）、原因重新显示。
   const leftover = undelivered.get(target.id);
   undelivered.delete(target.id);
   chat.draft = leftover?.draft ?? "";
+  chat.images = leftover?.images ?? [];
   chat.error = leftover?.error ?? "";
   chat.degradedNotice = "";
   chat.loadingHistory = true;
@@ -614,6 +715,7 @@ export async function deleteSession(sessionId: number): Promise<void> {
     chat.session = null;
     chat.messages = [];
     chat.draft = "";
+    chat.images = [];
     chat.error = "";
     chat.loadingHistory = false;
     syncTurnState();
@@ -621,6 +723,9 @@ export async function deleteSession(sessionId: number): Promise<void> {
   }
   await showSession(rest[0]);
 }
+
+/** 只发图片没写字时，新会话的标题。 */
+const IMAGE_ONLY_TITLE = "图片提问";
 
 /** 新会话的默认名是「新会话」：拿第一句话当标题（只取第一行，超长截断）。 */
 const TITLE_MAX = 24;
@@ -738,8 +843,11 @@ async function ensureSessionForChoice(): Promise<void> {
  */
 export async function send(): Promise<void> {
   const text = chat.draft.trim();
+  // 输入框里的图片要在切会话之前取好（切会话会清输入框，见下面 ensureSessionForChoice）。
+  const images = chat.images.slice();
   // 全应用同一时刻只跑一轮：别的会话在回答时这里发不出去。
-  if (text === "" || chat.loadingHistory || activeTurn !== null) {
+  // 只发图片不写字也算一条消息（三期 R5-A/A3）。
+  if ((text === "" && images.length === 0) || chat.loadingHistory || activeTurn !== null) {
     return;
   }
   // 芯片选的作用域与当前会话不一致：先切到（或新建）对应作用域的会话。
@@ -747,6 +855,9 @@ export async function send(): Promise<void> {
   if (chat.loadingHistory || activeTurn !== null) {
     if (chat.draft === "") {
       chat.draft = text;
+    }
+    if (chat.images.length === 0) {
+      chat.images = images;
     }
     return;
   }
@@ -758,8 +869,12 @@ export async function send(): Promise<void> {
   let sessionTitle = current?.title ?? DEFAULT_TITLE;
   chat.error = "";
   chat.draft = "";
+  chat.images = [];
   chat.degradedNotice = "";
-  const user = freshMessage("user", text);
+  // 两条都包成响应式：轮次进行中还要改它们（回答跟着增量长、提问里的图要标「模型没看到」）。
+  // 直接改原对象的话界面不会重画——单测读的是对象本身，看不出来；真浏览器里才露馅。
+  const user = reactive<ChatMessage>(freshMessage("user", text));
+  user.images = images;
   const assistant = reactive<ChatMessage>(freshMessage("assistant"));
   chat.messages.push(user, assistant);
   const turn: ActiveTurn = {
@@ -780,9 +895,13 @@ export async function send(): Promise<void> {
     syncTurnState();
     void refreshBackendStatus();
     if (token !== conversationToken) {
-      // 读者已经切走：问题与原因留到切回那个会话时再还给他。
+      // 读者已经切走：问题（文字与图片）和原因留到切回那个会话时再还给他。
       if (sessionId !== null) {
-        undelivered.set(sessionId, { draft: text, error: `发送失败：${describeLlmError(error)}` });
+        undelivered.set(sessionId, {
+          draft: text,
+          images,
+          error: `发送失败：${describeLlmError(error)}`,
+        });
       }
       return;
     }
@@ -794,6 +913,9 @@ export async function send(): Promise<void> {
     }
     if (chat.draft === "") {
       chat.draft = text;
+    }
+    if (chat.images.length === 0) {
+      chat.images = images;
     }
     chat.error = `发送失败：${describeLlmError(error)}`;
   };
@@ -849,6 +971,13 @@ export async function send(): Promise<void> {
         if (event.status === "degraded") {
           turn.notice = event.reason ?? "科研助手没能回答，这一轮改走备用通道。";
           turn.status = null;
+          // 备用通道只发文字：这一条提问里的图片模型没看到。
+          markImagesUnseen(turn);
+        } else if (event.status === "imagesDropped") {
+          // 三期 R5-A/A3：当前模型不支持图片，后端去掉图（只按文字）问的。
+          turn.notice = event.reason ?? "当前模型不支持图片，已去掉图片、只按文字重新提问。";
+          turn.status = null;
+          markImagesUnseen(turn);
         } else {
           turn.status = turnStatusOf(event.status);
         }
@@ -884,10 +1013,20 @@ export async function send(): Promise<void> {
       syncTurnState();
     }
     // 还是默认名的新会话（不管是点「新建」建的，还是这一条消息建出来的）：第一句话当标题。
+    // 只发图片没写字：标题用「图片提问」。
     if (firstMessage && sessionTitle === DEFAULT_TITLE) {
-      void tryRename(sessionId, titleFrom(text));
+      void tryRename(sessionId, text === "" ? IMAGE_ONLY_TITLE : titleFrom(text));
     }
-    const outcome = await agentSend({ sessionId, userContent: text, ...context }, onEvent);
+    const outcome = await agentSend(
+      {
+        sessionId,
+        userContent: text,
+        ...context,
+        // 没有图片时不带这个字段（与三期 R5-A/A3 之前的请求一字不差）。
+        ...(images.length > 0 ? { images } : {}),
+      },
+      onEvent,
+    );
     if (flushTimer !== null) {
       clearTimeout(flushTimer);
     }
@@ -916,11 +1055,22 @@ function finishTurn(turn: ActiveTurn, outcome: TurnOutcome): void {
     assistant.cut = "interrupted";
     assistant.cutReason = outcome.error ?? "";
   }
+  // 降级到备用通道的那一轮：图片没有发出去（备用通道只发文字）。
+  if (outcome.degraded) {
+    markImagesUnseen(turn);
+  }
   activeTurn = null;
   syncTurnState();
   void refreshBackendStatus();
   // 刚用过的会话排到最前面。
   void showSessionList(conversationToken, false);
+}
+
+/** 模型没有看到这一条提问里的图片：界面上照常显示图片，标出「模型没有看到」。 */
+function markImagesUnseen(turn: ActiveTurn): void {
+  if (turn.user.images.length > 0) {
+    turn.user.imagesSeen = false;
+  }
 }
 
 /** 停止进行中的那一轮（不管读者这会儿在看哪个会话）；已输出的文本留在对话里（不入库）。 */

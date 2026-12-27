@@ -38,6 +38,13 @@ const ANSWER =
 
 const AT = "2026-12-27 04:51:30";
 
+/** 三张 64×40 的小样本图（三期 R5-A/A3）：左半一色、右半一色，缩略图里看得出是图不是空框。 */
+const SAMPLE_IMAGES = [
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAATUlEQVR42u3PMQ0AMAwDwWIpnKAruQ5F46LIEOmsny3d2s1L0vq/AAAAAAAARgNyq7ekzusLAAAAAAAAAAAAAAAAAAAAAAAAAABgIOADEX2QNNQOEFIAAAAASUVORK5CYII=",
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAT0lEQVR42u3PwQkAIAwEQWuxHh8BC7U0S4g2kUdgjn0fzJjFy8zS/wEAAAAAANAasE6U9gF3R10AAAAAAAAAAAAAAAAAAAAAAAAAAAANAQ9ybADlSSbkQgAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAATUlEQVR42u3PsQ0AIAwDwcxCw8oUDMGGgSVcIJ31taWrEV53R/8LAAAAAADga8CeJ9oD9KpcAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwIuU/upD2s1MloAAAAASUVORK5CYII=",
+];
+
 /** 样本数据（结构与 Rust 端各 Record 对应，字段 camelCase）。 */
 const DATA = {
   papers: [
@@ -192,6 +199,32 @@ const DATA = {
             detail: "3.2 Attention …",
           },
         ]),
+        backend: "pi",
+        model: "fake-model",
+        createdAt: AT,
+      },
+      // 带图的提问（三期 R5-A/A3）：三张图，模型没看到（imagesSeen=false，缩略图压暗 + 一行说明）。
+      {
+        id: 3,
+        sessionId: 1,
+        paperId: 1,
+        role: "user",
+        content:
+          "这三张图是同一个实验的三次重复，帮我看看哪一次的曲线是对齐的——顺带一提这是一条很长很长的提问，用来看缩略图上面的文字怎么折行 https://example.org/a/very/long/unbroken/url/inside/a/question/0123456789",
+        reasoning: "",
+        toolCalls: "",
+        images: JSON.stringify(SAMPLE_IMAGES.map((data) => ({ mimeType: "image/png", data }))),
+        imagesSeen: false,
+        createdAt: AT,
+      },
+      {
+        id: 4,
+        sessionId: 1,
+        paperId: 1,
+        role: "assistant",
+        content: "这三张图我这边没有收到（当前模型不支持图片）。把曲线的数值贴成文字，我再帮你对。",
+        reasoning: "",
+        toolCalls: "",
         backend: "pi",
         model: "fake-model",
         createdAt: AT,
@@ -415,7 +448,11 @@ function installFakeBackend(data: {
       const channel = args.onEvent as { id: number } | undefined;
       const reply =
         "这是一段演示回答：分三点说明这个方向的做法，每一点都有两三行，足够把气泡撑起来看排版。";
-      send(channel ?? { id: -1 }, 0, {
+      // Tauri 的 Channel 按序号依次送（乱序的先攒着）：这里的序号必须一条接一条，不然后面
+      // 的事件永远排在「待送」里（三期 R5-A/A3 加 imagesDropped 时踩到）。
+      let index = 0;
+      const emit = (message: unknown) => send(channel ?? { id: -1 }, index++, message);
+      emit({
         type: "started",
         backend: "pi",
         sessionRef: `session-${args.sessionId}`,
@@ -423,12 +460,26 @@ function installFakeBackend(data: {
       });
       for (let start = 0; start < reply.length; start += 8) {
         await sleep(8);
-        send(channel ?? { id: -1 }, start / 8 + 1, {
+        emit({
           type: "textDelta",
           content: reply.slice(start, start + 8),
         });
       }
-      send(channel ?? { id: -1 }, 99, { type: "model", name: "fake-model" });
+      // 带图的提问（三期 R5-A/A3）：用户文本里带 IMGFAIL 记号时假装当前模型不支持图片——
+      // 发一条 imagesDropped（主应用那边去掉图重问），消息里的图记「模型没看到」。
+      const images: Array<{ mimeType: string; data: string }> = Array.isArray(args.images)
+        ? args.images
+        : [];
+      const dropped = images.length > 0 && String(args.userContent ?? "").includes("IMGFAIL");
+      if (dropped) {
+        emit({
+          type: "status",
+          status: "imagesDropped",
+          reason:
+            "当前模型不支持图片，已去掉图片、只按文字重新提问。（image content is not supported by this model）",
+        });
+      }
+      emit({ type: "model", name: "fake-model" });
       const sessionId = Number(args.sessionId);
       const list = data.messages[String(sessionId)] ?? [];
       list.push(
@@ -440,6 +491,8 @@ function installFakeBackend(data: {
           content: String(args.userContent ?? ""),
           reasoning: "",
           toolCalls: "",
+          images: images.length > 0 ? JSON.stringify(images) : "",
+          imagesSeen: !dropped,
           createdAt: NOW,
         },
         {

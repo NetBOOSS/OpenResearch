@@ -13,6 +13,10 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
 - 其余（头脑风暴、科研助手）：回一段分片的演示回复。
   带工具的请求（走 pi sidecar）里用户文本带 TOOLNOTE 时，回一次 append_note 的工具调用，
   让科研助手真的去调写工具——界面上会弹「等待你确认」；被拒绝后的那一轮回正文收尾。
+- 带图片的请求（三期 R5-A/A3）：照常回正文。最后一条 user 消息里既有图片、文本里又带
+  IMGFAIL 记号时，回 HTTP 400「image content is not supported by this model」——像一个不支持
+  图片的服务端，验主应用「去掉图、只按文字重问」。请求日志里的图片只记格式、base64 长度
+  和摘要（sha256 前 12 位），不记正文。
 
 译文里那段长网址会触发 Rust 端的「顺着往下写」判定，每段会重问一次：是假上游的副作用，
 不是应用的毛病（看日志时别把请求数当段数的两倍来读）。
@@ -22,6 +26,7 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
     cd src-tauri && cargo run --example m5_ui_bridge -- 18002 http://127.0.0.1:24621/v1 fake-model
 """
 
+import hashlib
 import json
 import sys
 import time
@@ -60,6 +65,36 @@ def frames_of(text, reasoning=None):
     return out
 
 
+def describe_image(url):
+    """一张 data URL 形态的图片 → 日志里的样子：格式、base64 长度、摘要。不记正文。"""
+    payload = url.split(",", 1)[1] if "," in url else ""
+    mime = url[5:].split(";", 1)[0] if url.startswith("data:") else ""
+    return {
+        "mime": mime,
+        "chars": len(payload),
+        "sha256": hashlib.sha256(payload.encode()).hexdigest()[:12],
+    }
+
+
+def text_and_images(content):
+    """一条 user 消息的 content → (文字, 图片描述)。
+
+    字符串照用；数组是 OpenAI 兼容的 content 形态（三期 R5-A/A3 带图的提问）：文字块拼起来，
+    image_url 块（data URL）只留格式、长度与摘要。
+    """
+    if isinstance(content, str):
+        return content, []
+    texts, images = [], []
+    for part in content or []:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text":
+            texts.append(str(part.get("text") or ""))
+        elif part.get("type") == "image_url":
+            images.append(describe_image(str((part.get("image_url") or {}).get("url") or "")))
+    return "\n".join(texts), images
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -96,8 +131,10 @@ class Handler(BaseHTTPRequestHandler):
         system = " ".join(
             str(m.get("content") or "") for m in messages if m.get("role") == "system"
         )
-        users = [str(m.get("content") or "") for m in messages if m.get("role") == "user"]
-        last_user = users[-1] if users else ""
+        users = [text_and_images(m.get("content")) for m in messages if m.get("role") == "user"]
+        last_user = users[-1][0] if users else ""
+        last_images = users[-1][1] if users else []
+        image_count = sum(len(images) for _, images in users)
         stream = bool(request.get("stream"))
         entry = {
             "t": time.strftime("%H:%M:%S"),
@@ -108,9 +145,12 @@ class Handler(BaseHTTPRequestHandler):
             "system": system[:60],
             "user": last_user[:120],
         }
+        if image_count > 0:
+            entry["images"] = {"inLastUser": last_images, "total": image_count}
         status = 200
         content = None
         reasoning = None
+        error_text = "fake upstream: 命名调用故意失败（FAIL）"
         if "目录命名助手" in system:
             kind = "name"
             if "FAIL" in last_user:
@@ -131,6 +171,14 @@ class Handler(BaseHTTPRequestHandler):
             content = CHAT
             if not request.get("chat_template_kwargs", {}).get("enable_thinking") is False:
                 reasoning = "先想一想"
+        # 最后一条 user 消息带了图、文本里又有 IMGFAIL 记号（三期 R5-A/A3）：像不支持图片的服务端
+        # 一样回 400。主应用据此去掉图重问——重问的那一个请求里没有图，走下面的正常分支。
+        if kind == "chat" and last_images and "IMGFAIL" in last_user:
+            kind = "imgfail"
+            status = 400
+            content = None
+            reasoning = None
+            error_text = "image content is not supported by this model"
         # 用户文本里带 TOOLNOTE、而且这一请求带着工具（走 pi sidecar）：回一次 append_note 的
         # 工具调用，让科研助手真的去调写工具——界面上会弹「等待你确认」（验收 2 的原型 page-3）。
         # 这一轮里已经有工具结果（被拒绝过）就不再要工具：回一段正文收尾，免得助手原地打转。
@@ -150,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(LOG, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
         if status != 200:
-            self.fail(status, "fake upstream: 命名调用故意失败（FAIL）")
+            self.fail(status, error_text)
             return
         if stream:
             self.send_response(200)

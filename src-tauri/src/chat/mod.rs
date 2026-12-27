@@ -4,8 +4,9 @@
 //! （user 先、assistant 后），思考内容（reasoning）与工具调用（tool_calls）单独存，
 //! 与正文永不混存。上下文组装见 [`crate::llm::context`]。
 
+use base64::Engine as _;
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// 一个会话。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -30,8 +31,130 @@ pub struct ChatSessionRecord {
     pub updated_at: String,
 }
 
+/// 一条消息最多带几张图（三期 R5-A/A3）：多图是给「几张图对照着问」用的，不是相册。
+pub const MAX_IMAGES_PER_MESSAGE: usize = 4;
+/// 一张图编码后（base64 之前）最多多大。前端发之前已经缩到最长边 1568px、压成 JPEG / PNG，
+/// 正常一张几十到几百 KB；留到 3 MB 是给高分辨率的 PNG 截图（小字要看得清）。
+pub const MAX_IMAGE_BYTES: usize = 3 * 1024 * 1024;
+/// 认这几种图片格式（与前端 imageInput.ts 的 ACCEPTED_TYPES 一致；与 pi-ai 编成 image_url 的口径一致）。
+pub const IMAGE_MIME_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+/// 一张随提问发的图片（三期 R5-A/A3）。存库（chat_messages.images 的 JSON 元素）、发给
+/// sidecar（turn 消息与历史消息里的 images）、前端传来（agent_send 的 images）是同一个形状：
+/// `data` 是不带前缀的 base64，`mimeType` 是 PNG / JPEG / WebP / GIF 之一。
+///
+/// 不派生 `Debug`：那会把整段 base64 打进日志。手写的实现只说格式和长度。
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatImage {
+    pub mime_type: String,
+    pub data: String,
+}
+
+impl std::fmt::Debug for ChatImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatImage")
+            .field("mime_type", &self.mime_type)
+            .field("data_chars", &self.data.len())
+            .finish()
+    }
+}
+
+/// 一批图片能不能发：张数、格式、是不是合法的 base64、单张大小。错误文案直接给读者看。
+pub fn validate_images(images: &[ChatImage]) -> Result<(), String> {
+    if images.len() > MAX_IMAGES_PER_MESSAGE {
+        return Err(format!(
+            "一次最多发 {MAX_IMAGES_PER_MESSAGE} 张图片（这次 {} 张）。",
+            images.len()
+        ));
+    }
+    for (index, image) in images.iter().enumerate() {
+        if !IMAGE_MIME_TYPES.contains(&image.mime_type.as_str()) {
+            return Err(format!(
+                "第 {} 张图片的格式不支持（{}）。支持 PNG / JPEG / WebP / GIF。",
+                index + 1,
+                image.mime_type
+            ));
+        }
+        let Ok(bytes) = base64::prelude::BASE64_STANDARD.decode(&image.data) else {
+            return Err(format!("第 {} 张图片的数据不是合法的 base64。", index + 1));
+        };
+        if bytes.is_empty() {
+            return Err(format!("第 {} 张图片是空的。", index + 1));
+        }
+        if bytes.len() > MAX_IMAGE_BYTES {
+            return Err(format!(
+                "第 {} 张图片太大（{} MB），最多 {} MB。",
+                index + 1,
+                bytes.len() / (1024 * 1024),
+                MAX_IMAGE_BYTES / (1024 * 1024)
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// 存库用的图片 JSON（空数组落空串，历史里读出来好判）。
+pub fn images_json(images: &[ChatImage]) -> String {
+    if images.is_empty() {
+        return String::new();
+    }
+    serde_json::to_string(images).unwrap_or_default()
+}
+
+/// 从存库的 JSON 读回图片。空串、老数据、坏 JSON 一律当成没有图片（不让一条坏记录挡住整个会话）。
+pub fn images_of(json: &str) -> Vec<ChatImage> {
+    if json.is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str(json).unwrap_or_default()
+}
+
+/// 拖进来的图片原文件最多多大（缩图在浏览器里做，原文件只是读进来那一刻占内存）。
+pub const MAX_IMAGE_FILE_BYTES: u64 = 25 * 1024 * 1024;
+
+/// 按文件头认图片格式（不看扩展名：扩展名可以乱写）。四种之外返回 None。
+pub fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+/// 读一张本地的图片文件，给前端去缩图（三期 R5-A/A3：Tauri 的拖放只给路径，文件内容要后端读）。
+/// 文件不存在、太大、不是四种图片之一，都报一句读者看得懂的话。
+pub fn read_image_file(path: &str) -> Result<ChatImage, String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|_| "读不到这个文件（可能已经被移走或删除）。".to_string())?;
+    if !metadata.is_file() {
+        return Err("这是一份目录或别的特殊文件，不是图片。".to_string());
+    }
+    if metadata.len() > MAX_IMAGE_FILE_BYTES {
+        return Err(format!(
+            "图片文件太大（{} MB），最多 {} MB。",
+            metadata.len() / (1024 * 1024),
+            MAX_IMAGE_FILE_BYTES / (1024 * 1024)
+        ));
+    }
+    let bytes =
+        std::fs::read(path).map_err(|_| "读不到这个文件（可能已经被移走或删除）。".to_string())?;
+    let mime_type = sniff_image_mime(&bytes)
+        .ok_or_else(|| "暂不支持这种图片格式（支持 PNG / JPEG / WebP / GIF）。".to_string())?;
+    Ok(ChatImage {
+        mime_type: mime_type.to_string(),
+        data: base64::prelude::BASE64_STANDARD.encode(bytes),
+    })
+}
+
 /// 一条已保存的消息。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChatMessageRecord {
     pub id: i64,
@@ -51,7 +174,33 @@ pub struct ChatMessageRecord {
     pub backend: Option<String>,
     /// 这条回答用的模型名（后端事件里读到的；老消息是 None）。
     pub model: Option<String>,
+    /// 这条提问带的图片（三期 R5-A/A3 起写入）：JSON 数组文本，元素 {mimeType, data}
+    /// （见 [`images_of`]）；没有图片与老消息是空串。
+    pub images: String,
+    /// 模型有没有看到这条消息里的图片。false = 当前模型或通道不支持图片，图片没有随请求
+    /// 发出（界面照常显示图片并标出来；拼历史时也不再带它们）。没有图片的消息恒为 true。
+    pub images_seen: bool,
     pub created_at: String,
+}
+
+/// 手写的 `Debug`：`images` 里是整段 base64，只打长度（与 [`ChatImage`] 同样的处理）。
+impl std::fmt::Debug for ChatMessageRecord {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatMessageRecord")
+            .field("id", &self.id)
+            .field("session_id", &self.session_id)
+            .field("paper_id", &self.paper_id)
+            .field("role", &self.role)
+            .field("content", &self.content)
+            .field("reasoning", &self.reasoning)
+            .field("tool_calls", &self.tool_calls)
+            .field("backend", &self.backend)
+            .field("model", &self.model)
+            .field("images", &format_args!("{} chars", self.images.len()))
+            .field("images_seen", &self.images_seen)
+            .field("created_at", &self.created_at)
+            .finish()
+    }
 }
 
 /// 会话的后端取值（与应用层的选择一致）。
@@ -211,15 +360,16 @@ pub fn set_session_agent_session_id(
     Ok(())
 }
 
-/// 历史消息（按时间升序），供组装对话上下文。
+/// 历史消息（按时间升序），供组装对话上下文。带图片的那几条，`images` 是 JSON 数组文本
+/// （见 [`images_of`]）——界面照它显示，模型上下文按 [`images_seen`] 决定带不带。
 pub fn list_messages(conn: &Connection, session_id: i64) -> Result<Vec<ChatMessageRecord>, String> {
     let mut stmt = conn
-        .prepare(
-            "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, backend, model, created_at
+        .prepare(&format!(
+            "SELECT {MESSAGE_COLUMNS}
              FROM chat_messages
              WHERE session_id = ?1
-             ORDER BY id",
-        )
+             ORDER BY id"
+        ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([session_id], row_to_record)
@@ -227,6 +377,10 @@ pub fn list_messages(conn: &Connection, session_id: i64) -> Result<Vec<ChatMessa
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())
 }
+
+/// 读消息用的列（与 [`row_to_record`] 的下标一一对应）。
+const MESSAGE_COLUMNS: &str = "id, session_id, paper_id, role, content, reasoning, tool_calls, backend, model, images, \
+     images_seen, created_at";
 
 /// 追加一条消息（会话的 updated_at 一并刷新）。没有工具调用记录的便捷入口。
 pub fn append_message(
@@ -237,6 +391,31 @@ pub fn append_message(
     reasoning: &str,
 ) -> Result<ChatMessageRecord, String> {
     append_message_with_turn(conn, session_id, role, content, reasoning, "", None, None)
+}
+
+/// 追加一条提问，带上它附的图片（三期 R5-A/A3）。`images` 是 [`images_json`] 的产物
+/// （空串 = 没有图片）；`images_seen` 记模型有没有看到这些图片（见 [`ChatMessageRecord::images_seen`]）。
+pub fn append_user_message(
+    conn: &Connection,
+    session_id: i64,
+    content: &str,
+    images: &str,
+    images_seen: bool,
+) -> Result<ChatMessageRecord, String> {
+    insert_message(
+        conn,
+        session_id,
+        NewMessage {
+            role: "user",
+            content,
+            reasoning: "",
+            tool_calls: "",
+            backend: None,
+            model: None,
+            images,
+            images_seen,
+        },
+    )
 }
 
 /// 追加一条消息，带上这一轮的工具调用记录（`tool_calls` 是 JSON 数组文本，二期 D 起写入；
@@ -255,6 +434,7 @@ pub fn append_message_with_tools(
 }
 
 /// 追加一条消息，带上工具记录与这一轮的后端 / 模型名（二期 E8：历史消息要标出是谁答的）。
+/// 没有图片；要带图片的提问走 [`append_user_message`]。
 #[allow(clippy::too_many_arguments)] // 参数就是一条消息的字段，再包一层结构反而绕
 pub fn append_message_with_turn(
     conn: &Connection,
@@ -266,11 +446,55 @@ pub fn append_message_with_turn(
     backend: Option<&str>,
     model: Option<&str>,
 ) -> Result<ChatMessageRecord, String> {
+    insert_message(
+        conn,
+        session_id,
+        NewMessage {
+            role,
+            content,
+            reasoning,
+            tool_calls,
+            backend,
+            model,
+            images: "",
+            images_seen: true,
+        },
+    )
+}
+
+/// 一条待入库的消息（列与表一一对应）。
+struct NewMessage<'a> {
+    role: &'a str,
+    content: &'a str,
+    reasoning: &'a str,
+    tool_calls: &'a str,
+    backend: Option<&'a str>,
+    model: Option<&'a str>,
+    images: &'a str,
+    images_seen: bool,
+}
+
+fn insert_message(
+    conn: &Connection,
+    session_id: i64,
+    message: NewMessage<'_>,
+) -> Result<ChatMessageRecord, String> {
     conn.execute(
-        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning, tool_calls, backend, model)
-         SELECT s.paper_id, s.id, ?2, ?3, ?4, ?5, ?6, ?7
+        "INSERT INTO chat_messages(paper_id, session_id, role, content, reasoning, tool_calls,
+                                    backend, model, images, images_seen)
+         SELECT s.paper_id, s.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
          FROM chat_sessions s WHERE s.id = ?1",
-        rusqlite::params![session_id, role, content, reasoning, tool_calls, backend, model],
+        rusqlite::params![
+            session_id,
+            message.role,
+            message.content,
+            message.reasoning,
+            message.tool_calls,
+            message.backend,
+            message.model,
+            message.images,
+            message.images_seen,
+        ],
     )
     .map_err(|e| format!("保存消息失败：{e}"))?;
     if conn.changes() == 0 {
@@ -282,8 +506,10 @@ pub fn append_message_with_turn(
     );
     // INSERT…SELECT 不更新 last_insert_rowid：按会话里最大的一条取回。
     conn.query_row(
-        "SELECT id, session_id, paper_id, role, content, reasoning, tool_calls, backend, model, created_at
-         FROM chat_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1",
+        &format!(
+            "SELECT {MESSAGE_COLUMNS}
+             FROM chat_messages WHERE session_id = ?1 ORDER BY id DESC LIMIT 1"
+        ),
         [session_id],
         row_to_record,
     )
@@ -343,7 +569,9 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatMessageRecord>
         tool_calls: row.get(6)?,
         backend: row.get(7)?,
         model: row.get(8)?,
-        created_at: row.get(9)?,
+        images: row.get(9)?,
+        images_seen: row.get::<_, i64>(10)? != 0,
+        created_at: row.get(11)?,
     })
 }
 
@@ -563,5 +791,176 @@ mod tests {
             (messages[1].backend.as_deref(), messages[1].model.as_deref()),
             (Some("pi"), Some("qwen-test"))
         );
+        // 二期 E8 的入口不带图片：images 是空串，images_seen 恒为 true。
+        assert!(
+            messages
+                .iter()
+                .all(|m| m.images.is_empty() && m.images_seen)
+        );
+    }
+
+    /// 最小的合法 PNG（1×1 透明像素）。
+    const TINY_PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    /// 三期 R5-A/A3：提问可以带图片入库再读回（顺序、格式、base64 原样）；images_seen 记
+    /// 模型有没有看到它们。
+    #[test]
+    fn user_messages_carry_images_and_whether_the_model_saw_them() {
+        let (conn, _dir) = setup();
+        let session = create_session(&conn, "workspace", None, "s", None, None).expect("create");
+        let images = vec![
+            ChatImage {
+                mime_type: "image/png".into(),
+                data: TINY_PNG.into(),
+            },
+            ChatImage {
+                mime_type: "image/jpeg".into(),
+                data: "/9j/4AAQSkZJRgABAQAAAQABAAD".into(),
+            },
+        ];
+        let saved = append_user_message(
+            &conn,
+            session.id,
+            "这张图说明了什么",
+            &images_json(&images),
+            true,
+        )
+        .expect("user with images");
+        assert_eq!(saved.images, images_json(&images));
+        assert!(saved.images_seen);
+        // 不带图的提问、助手消息：images 是空串。
+        append_user_message(&conn, session.id, "只有文字", "", true).expect("plain user");
+        append_message(&conn, session.id, "assistant", "答", "").expect("assistant");
+        // 模型没看到的图片：images_seen = false（图片照常存着，界面要显示）。
+        let unseen = append_user_message(
+            &conn,
+            session.id,
+            "IMGFAIL 这张图",
+            &images_json(&images[..1]),
+            false,
+        )
+        .expect("unseen images");
+
+        let messages = list_messages(&conn, session.id).expect("list");
+        assert_eq!(messages.len(), 4);
+        assert_eq!(images_of(&messages[0].images), images);
+        assert!(messages[0].images_seen);
+        assert!(messages[1].images.is_empty());
+        assert!(messages[2].images.is_empty() && messages[2].images_seen);
+        assert_eq!(images_of(&messages[3].images), images[..1]);
+        assert!(!messages[3].images_seen);
+        assert_eq!(messages[3].id, unseen.id);
+    }
+
+    /// 存库的 images 列遇到空串、坏 JSON、形状不对，一律当成没有图片。
+    #[test]
+    fn images_of_tolerates_old_or_broken_rows() {
+        assert!(images_of("").is_empty());
+        assert!(images_of("not json").is_empty());
+        assert!(images_of("{\"a\":1}").is_empty());
+        assert_eq!(images_json(&[]), "");
+        // Debug 不带 base64 正文。
+        let image = ChatImage {
+            mime_type: "image/png".into(),
+            data: TINY_PNG.into(),
+        };
+        assert!(!format!("{image:?}").contains(TINY_PNG));
+        assert!(format!("{image:?}").contains("image/png"));
+    }
+
+    /// 发之前的校验：张数、格式、base64 合法性、空图、单张大小。文案直接给读者看。
+    #[test]
+    fn image_validation_counts_format_and_size() {
+        let image = |mime: &str, data: &str| ChatImage {
+            mime_type: mime.into(),
+            data: data.into(),
+        };
+        assert_eq!(validate_images(&[]), Ok(()));
+        assert_eq!(validate_images(&[image("image/png", TINY_PNG)]), Ok(()));
+        let four = vec![image("image/png", TINY_PNG); 4];
+        assert_eq!(validate_images(&four), Ok(()));
+        let five = vec![image("image/png", TINY_PNG); 5];
+        assert_eq!(
+            validate_images(&five),
+            Err("一次最多发 4 张图片（这次 5 张）。".to_string())
+        );
+        assert_eq!(
+            validate_images(&[image("image/heic", TINY_PNG)]),
+            Err(
+                "第 1 张图片的格式不支持（image/heic）。支持 PNG / JPEG / WebP / GIF。".to_string()
+            )
+        );
+        assert_eq!(
+            validate_images(&[
+                image("image/png", TINY_PNG),
+                image("image/png", "不是 base64")
+            ]),
+            Err("第 2 张图片的数据不是合法的 base64。".to_string())
+        );
+        assert_eq!(
+            validate_images(&[image("image/png", "")]),
+            Err("第 1 张图片是空的。".to_string())
+        );
+        let big = base64::prelude::BASE64_STANDARD.encode(vec![0u8; MAX_IMAGE_BYTES + 1]);
+        assert_eq!(
+            validate_images(&[image("image/png", &big)]),
+            Err("第 1 张图片太大（3 MB），最多 3 MB。".to_string())
+        );
+        let fits = base64::prelude::BASE64_STANDARD.encode(vec![0u8; MAX_IMAGE_BYTES]);
+        assert_eq!(validate_images(&[image("image/png", &fits)]), Ok(()));
+    }
+
+    /// 读拖进来的图片文件：按文件头认格式（扩展名不算数）；不是图片、不存在、太大都报人话。
+    #[test]
+    fn reading_an_image_file_sniffs_the_format_from_its_bytes() {
+        assert_eq!(
+            sniff_image_mime(b"\x89PNG\r\n\x1a\nxxxx"),
+            Some("image/png")
+        );
+        assert_eq!(
+            sniff_image_mime(b"\xff\xd8\xff\xe0xxxx"),
+            Some("image/jpeg")
+        );
+        assert_eq!(sniff_image_mime(b"GIF89axxxx"), Some("image/gif"));
+        assert_eq!(
+            sniff_image_mime(b"RIFF\x04\x00\x00\x00WEBPVP8 "),
+            Some("image/webp")
+        );
+        // RIFF 但不是 WEBP、认不出的、太短的。
+        assert_eq!(sniff_image_mime(b"RIFF\x04\x00\x00\x00WAVEfmt "), None);
+        assert_eq!(
+            sniff_image_mime(b"\x00\x00\x00\x18ftypheic"),
+            None,
+            "HEIC 暂不支持"
+        );
+        assert_eq!(sniff_image_mime(b"RIFF"), None);
+        assert_eq!(sniff_image_mime(b""), None);
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        // 扩展名叫 .txt、内容是 PNG：认成 PNG（拖进来的截图常没有像样的扩展名）。
+        let png = dir.path().join("截图.txt");
+        std::fs::write(
+            &png,
+            base64::prelude::BASE64_STANDARD
+                .decode(TINY_PNG)
+                .expect("decode"),
+        )
+        .expect("write");
+        let image = read_image_file(png.to_str().expect("utf8 path")).expect("read");
+        assert_eq!(image.mime_type, "image/png");
+        assert_eq!(image.data, TINY_PNG);
+        // 不是图片。
+        let text = dir.path().join("note.png");
+        std::fs::write(&text, "just text").expect("write");
+        assert_eq!(
+            read_image_file(text.to_str().expect("utf8 path")),
+            Err("暂不支持这种图片格式（支持 PNG / JPEG / WebP / GIF）。".to_string())
+        );
+        // 不存在；是目录。
+        assert_eq!(
+            read_image_file(dir.path().join("missing.png").to_str().expect("utf8 path")),
+            Err("读不到这个文件（可能已经被移走或删除）。".to_string())
+        );
+        assert!(read_image_file(dir.path().to_str().expect("utf8 path")).is_err());
     }
 }
