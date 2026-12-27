@@ -24,14 +24,14 @@
 
 ## 技术栈与结构
 
-| 层 | 技术 |
-|---|---|
-| 桌面壳 | Tauri 2（Rust） |
-| 数据 | SQLite（rusqlite，编号幂等迁移 0001–0013） |
-| 前端 | Vue 3 + TypeScript，pdf.js 渲染与文本层 |
+| 层       | 技术                                                                            |
+| -------- | ------------------------------------------------------------------------------- |
+| 桌面壳   | Tauri 2（Rust）                                                                 |
+| 数据     | SQLite（rusqlite，编号幂等迁移 0001–0013）                                      |
+| 前端     | Vue 3 + TypeScript，pdf.js 渲染与文本层                                         |
 | 科研助手 | pi-agent-core（Node sidecar，SEA 单文件打包）+ 本地工具桥（Unix socket + 审计） |
-| 翻译 | 供应商 API 直连 + 按内容指纹的段落缓存 |
-| 更新 | tauri-plugin-updater + minisign 签名 |
+| 翻译     | 供应商 API 直连 + 按内容指纹的段落缓存                                          |
+| 更新     | tauri-plugin-updater + minisign 签名                                            |
 
 关键设计文档见 `docs/design/`（二期 Agent 架构等），各阶段验收报告与真机点检单见 `docs/reports/`。
 
