@@ -21,26 +21,28 @@ const items = (wrapper: ReturnType<typeof openMenu>) =>
   wrapper.findAll('[data-testid="selection-context-menu"] .ctx-item').map((item) => item.text());
 
 describe("SelectionContextMenu：菜单与动作", () => {
-  it("五项：翻译 / 复制 / 问 AI / 添加备注 / 添加底色；点了发出动作并（由上层）关掉", async () => {
+  it("六项：翻译 / 解释 / 问 AI / 复制 / 添加备注 / 添加底色；点了发出动作并（由上层）关掉", async () => {
     const wrapper = openMenu();
-    expect(items(wrapper)).toEqual(["翻译", "复制", "问 AI", "添加备注", "添加底色"]);
+    expect(items(wrapper)).toEqual(["翻译", "解释", "问 AI", "复制", "添加备注", "添加底色"]);
     await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
-    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-explain"]').trigger("click");
     await wrapper.find('[data-testid="ctx-ask"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
     await wrapper.find('[data-testid="ctx-note"]').trigger("click");
     expect(wrapper.emitted("translate")).toHaveLength(1);
-    expect(wrapper.emitted("copy")).toHaveLength(1);
+    expect(wrapper.emitted("explain")).toHaveLength(1);
     expect(wrapper.emitted("ask")).toHaveLength(1);
+    expect(wrapper.emitted("copy")).toHaveLength(1);
     expect(wrapper.emitted("note")).toHaveLength(1);
   });
 
-  it("译文栏的选区（R5-B/B3，translated）：只给「复制 / 问 AI」", async () => {
+  it("译文栏的选区（R5-B/B3，translated）：只给「问 AI / 复制」", async () => {
     const wrapper = openMenu({ translated: true });
-    expect(items(wrapper)).toEqual(["复制", "问 AI"]);
-    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
+    expect(items(wrapper)).toEqual(["问 AI", "复制"]);
     await wrapper.find('[data-testid="ctx-ask"]').trigger("click");
-    expect(wrapper.emitted("copy")).toHaveLength(1);
+    await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
     expect(wrapper.emitted("ask")).toHaveLength(1);
+    expect(wrapper.emitted("copy")).toHaveLength(1);
     // 色板不出现（底色只作用于原文栏）。
     expect(wrapper.find('[data-testid="ctx-color"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(false);
@@ -66,7 +68,15 @@ describe("SelectionContextMenu：菜单与动作", () => {
 
   it("选区压到了已有底色：多一项「清除底色」", async () => {
     const wrapper = openMenu({ overHighlight: true });
-    expect(items(wrapper)).toEqual(["翻译", "复制", "问 AI", "添加备注", "添加底色", "清除底色"]);
+    expect(items(wrapper)).toEqual([
+      "翻译",
+      "解释",
+      "问 AI",
+      "复制",
+      "添加备注",
+      "添加底色",
+      "清除底色",
+    ]);
     await wrapper.find('[data-testid="ctx-clear-highlight"]').trigger("click");
     expect(wrapper.emitted("clearHighlight")).toHaveLength(1);
   });

@@ -54,35 +54,6 @@
   margin: 0;
 }
 
-/* ── 选区浮条（选中后浮出：翻译 / 解释 / 问 AI / 加备注）── */
-.floatbar {
-  position: fixed;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-}
-.floatbar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--fg-2);
-  white-space: nowrap;
-}
-.floatbar button + button {
-  border-left: 1px solid var(--border-soft);
-}
-.floatbar button:hover {
-  color: var(--fg);
-  background: var(--surface);
-}
-
 /* ── 右键上下文菜单 ── */
 .ctx-menu {
   position: fixed;

@@ -9,10 +9,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
-import SelectionToolbar, {
-  type SelectionAction,
-  type SelectionAnchor,
-} from "./SelectionToolbar.vue";
 import SelectionContextMenu from "./SelectionContextMenu.vue";
 import SearchBar from "./SearchBar.vue";
 import AppIcon from "../common/AppIcon.vue";
@@ -323,58 +319,6 @@ watch(effectiveScale, async () => {
   await nextTick();
   restoreAnchor(anchor);
 });
-
-// ---------- 划选动作（T6.1 / T6.2）----------
-// 翻译：译文流式出现在贴着选区的浮层里；解释 / 问 AI：预填进右栏对话的输入框；
-// 加备注（三期 R4/T5）：在选区行尾打开备注输入浮层。
-function onSelectionAction(kind: SelectionAction, text: string, anchor: SelectionAnchor) {
-  if (kind === "translate") {
-    startSelectionTranslation(text, anchor);
-  } else if (kind === "note") {
-    const target = selectionTarget();
-    if (target) {
-      openTextDraft(target);
-    }
-  } else {
-    prefillFromSelection(kind, text, anchor.pageNumber);
-  }
-}
-
-/**
- * 划选翻译（三期 R4/T7）：连同选区在页里的落点一起交给翻译卡——固定之后要在正文上画标记。
- * 选区还在文本层里就按它量落点；量不到（选区已经没了）只按浮条报上来的位置摆卡片。
- */
-function startSelectionTranslation(
-  text: string,
-  fallback: { left: number; top: number; bottom: number; pageNumber: number | null },
-): void {
-  const target = selectionTarget();
-  if (target) {
-    void translateSelection(
-      target.text,
-      { left: target.x0, top: target.top, bottom: target.bottom },
-      {
-        paperId: props.paper.id,
-        pageNumber: target.page,
-        start: target.start,
-        end: target.end,
-        quote: target.quote,
-      },
-    );
-    return;
-  }
-  void translateSelection(
-    text,
-    { left: fallback.left, top: fallback.top, bottom: fallback.bottom },
-    {
-      paperId: props.paper.id,
-      pageNumber: fallback.pageNumber,
-      start: null,
-      end: null,
-      quote: null,
-    },
-  );
-}
 
 /** 对照栏开着吗：有固定下来的译文才开。 */
 const pinRailOpen = computed(() => selectionPins.items.length > 0);
@@ -1345,8 +1289,6 @@ interface SelectionTarget {
   bottom: number;
 }
 
-const selectionToolbar = ref<InstanceType<typeof SelectionToolbar> | null>(null);
-
 function selectionTarget(): SelectionTarget | null {
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
@@ -1403,7 +1345,6 @@ function onReaderContextMenu(event: MouseEvent) {
     return;
   }
   event.preventDefault();
-  selectionToolbar.value?.hide();
   contextMenu.value = { x: event.clientX, y: event.clientY, target, translated: null };
 }
 
@@ -1495,6 +1436,14 @@ function onContextTranslate() {
         quote: target.quote,
       },
     );
+  }
+}
+
+/** 解释（R5-B/B6，浮条退役后进右键菜单）：选中的文字带着页码预填进输入框。 */
+function onContextExplain() {
+  const target = contextTarget();
+  if (target) {
+    prefillFromSelection("explain", target.text, target.page);
   }
 }
 
@@ -2494,11 +2443,8 @@ async function flushProgress() {
       <TranslationPinRail v-if="pinRailOpen" />
     </div>
 
-    <!-- 文本选中浮条：翻译 / 解释 / 问 AI / 加备注 -->
-    <SelectionToolbar ref="selectionToolbar" @action="onSelectionAction" />
-
-    <!-- 选区右键菜单（三期 R4/T5）：翻译 / 复制 / 问 AI / 添加备注 / 添加底色；
-         译文栏的选区（R5-B/B3）只给「复制 / 问 AI」 -->
+    <!-- 选区右键菜单（三期 R4/T5；R5-B/B6 起选中动作只经右键）：翻译 / 解释 / 问 AI /
+         复制 / 添加备注 / 添加底色；译文栏的选区（R5-B/B3）只给「复制 / 问 AI」 -->
     <SelectionContextMenu
       v-if="contextMenu !== null"
       :x="contextMenu.x"
@@ -2506,6 +2452,7 @@ async function flushProgress() {
       :over-highlight="contextOverHighlight"
       :translated="contextMenu.translated !== null"
       @translate="onContextTranslate"
+      @explain="onContextExplain"
       @copy="onContextCopy"
       @ask="onContextAsk"
       @note="onContextNote"

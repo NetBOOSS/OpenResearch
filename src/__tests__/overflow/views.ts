@@ -211,9 +211,6 @@ export async function selectText(
       if (!selection) return null;
       selection.removeAllRanges();
       selection.addRange(range);
-      // 用鼠标选完字最后一下是松开鼠标：选区浮条只认这个事件，照着发一个，浮条才会挪到这段
-      // 选区的上方（不然它留在上一段选区的位置上，可能正好盖住这一段，右键就点到浮条上去了）。
-      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       const rect = range.getBoundingClientRect();
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     },

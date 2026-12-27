@@ -163,32 +163,6 @@ function textPage(pageNumber: number, lines: string[]) {
   };
 }
 
-/** 文本层里的一个选区（第 pageNumber 页）。 */
-function stubSelection(text: string, pageNumber: string | null = "2") {
-  const layer = {
-    closest: (selector: string) =>
-      selector === "[data-page-number]" && pageNumber !== null
-        ? { getAttribute: () => pageNumber }
-        : null,
-  };
-  document.getSelection = () =>
-    ({
-      isCollapsed: false,
-      rangeCount: 1,
-      anchorNode: {
-        parentElement: {
-          closest: (selector: string) => (selector === ".textLayer" ? layer : null),
-        },
-      },
-      toString: () => text,
-      // 翻译要先量选区在页里的落点（selectionTarget）：假的选区没有公共祖先，量不到就按浮条报的位置摆卡片。
-      getRangeAt: () => ({
-        commonAncestorContainer: { parentElement: null },
-        getBoundingClientRect: () => ({ top: 300, bottom: 320, left: 200, width: 240 }),
-      }),
-    }) as unknown as ReturnType<typeof document.getSelection>;
-}
-
 /** 译文浮层是异步加载的 Markdown 组件渲染的：等它出现。 */
 async function settleOverlay(wrapper: VueWrapper) {
   for (let round = 0; round < 200; round += 1) {
@@ -852,40 +826,81 @@ describe("PdfReader T4.5：文本层", () => {
 
 import PdfPageComponent from "../PdfPage.vue";
 
-describe("PdfReader M5：划选动作（T6.1 / T6.2）", () => {
-  const SELECTED = "attention is all you need";
+describe("PdfReader M5：划选动作只经右键菜单（T6.1 / T6.2；R5-B/B6 浮条退役）", () => {
+  const layerOf = (wrapper: VueWrapper) =>
+    wrapper.find('[data-testid="pdf-page-2"] .textLayer').element;
 
-  /** 挂载阅读器并在文本层里选中一段文字，浮条弹出。 */
-  async function mountWithSelection(
-    text = SELECTED,
-    pageNumber: string | null = "2",
-  ): Promise<VueWrapper> {
-    stubSelection(text, pageNumber);
+  async function openWithLayer() {
+    mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: layeredDoc(3),
+      destroy: () => Promise.resolve(),
+    }));
     const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
     await flushPromises();
-    document.dispatchEvent(new MouseEvent("mouseup"));
-    await flushPromises();
-    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(true);
     return wrapper;
   }
+
+  /** 在第 2 页的文本层里选中 [start, end)，右键出菜单（jsdom 不排版，框由这里给）。 */
+  async function selectAndRightClick(wrapper: VueWrapper, start: number, end: number) {
+    document.getSelection = realGetSelection;
+    const root = layerOf(wrapper);
+    const from = pointOfOffset(root, start);
+    const to = pointOfOffset(root, end);
+    if (!from || !to) {
+      throw new Error("测试里的选区超出了文本层");
+    }
+    const range = document.createRange();
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    const box = {
+      left: 200,
+      top: 300,
+      right: 500,
+      bottom: 320,
+      width: 300,
+      height: 20,
+    } as DOMRect;
+    range.getBoundingClientRect = () => box;
+    range.getClientRects = () => ({ ...[box], item: () => box }) as unknown as DOMRectList;
+    const selection = document.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    root.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 640,
+        clientY: 410,
+      }),
+    );
+    await nextTick();
+    return wrapper.find('[data-testid="selection-context-menu"]');
+  }
+
+  it("选中文字不再弹浮条（R5-B/B6）：只有右键菜单", async () => {
+    const wrapper = await openWithLayer();
+    await selectAndRightClick(wrapper, 9, 29);
+    expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(true);
+    // 浮条组件已删：选中之后任何地方都不再有它。
+    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
+  });
 
   it("「翻译」：流式译文出现在贴着选区的浮层里，不进对话", async () => {
     mocks.streamTranslation.mockImplementation(async (_text: string, handlers: StreamHandlers) => {
       handlers.onDelta("注意力就是");
       return { content: "注意力就是你所需要的一切。", reasoning: "", finishReason: "stop" };
     });
-    const wrapper = await mountWithSelection();
+    const wrapper = await openWithLayer();
+    await selectAndRightClick(wrapper, 9, 29);
 
-    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
     await flushPromises();
 
     const overlay = wrapper.find('[data-testid="translate-overlay"]');
     expect(overlay.exists()).toBe(true);
-    expect(wrapper.find('[data-testid="translate-overlay-source"]').text()).toBe(SELECTED);
-    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe(SELECTED);
-    // 贴着选区放：选区（y 300–320）在视口中上部、上方放不下，浮层放在选区正下方。
-    expect(overlay.attributes("style")).toContain("top: 328px");
-
+    // 版面断行接回：文本层里是「R-GCNs<br>to two tasks.」，送去翻译的是连续文字。
+    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("R-GCNs to two tasks.");
     await settleOverlay(wrapper);
     expect(wrapper.find('[data-testid="translate-overlay"] .md').text()).toBe(
       "注意力就是你所需要的一切。",
@@ -894,57 +909,35 @@ describe("PdfReader M5：划选动作（T6.1 / T6.2）", () => {
   });
 
   it("「解释」：预填右栏输入框，带上选中文字与页码标记，并把 AI 栏拉开", async () => {
-    const wrapper = await mountWithSelection();
+    const wrapper = await openWithLayer();
     panelOpen.value = false;
+    await selectAndRightClick(wrapper, 9, 29);
 
-    await wrapper.find('[data-testid="selection-explain"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-explain"]').trigger("click");
 
-    expect(chat.draft).toBe(`请解释第 2 页的这段内容：\n\n> ${SELECTED}`);
+    expect(chat.draft).toBe(`请解释第 2 页的这段内容：\n\n> R-GCNs to two tasks.`);
     expect(panelOpen.value).toBe(true);
     expect(wrapper.find('[data-testid="translate-overlay"]').exists()).toBe(false);
   });
 
-  it("「提问」：选中内容作为上下文，问题留给出读者接着写", async () => {
-    const wrapper = await mountWithSelection();
+  it("「问 AI」：选中内容作为上下文，问题留给出读者接着写", async () => {
+    const wrapper = await openWithLayer();
+    await selectAndRightClick(wrapper, 9, 29);
 
-    await wrapper.find('[data-testid="selection-ask"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-ask"]').trigger("click");
 
-    expect(chat.draft).toBe(`请结合第 2 页的这段内容回答下面的问题：\n\n> ${SELECTED}\n\n`);
-  });
-
-  it("选区是按版面断开的几行时，先接回成连续文字", async () => {
-    const wrapper = await mountWithSelection("the optimiza-\ntion of attention\nmechanisms");
-    mocks.streamTranslation.mockResolvedValue({
-      content: "注意力机制的优化",
-      reasoning: "",
-      finishReason: "stop",
-    });
-
-    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
-    await flushPromises();
-
-    expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe(
-      "the optimization of attention mechanisms",
+    expect(chat.draft).toBe(
+      `请结合第 2 页的这段内容回答下面的问题：\n\n> R-GCNs to two tasks.\n\n`,
     );
-    expect(wrapper.find('[data-testid="translate-overlay-source"]').text()).toBe(
-      "the optimization of attention mechanisms",
-    );
-  });
-
-  it("不知道选区在哪一页时写「当前页」", async () => {
-    const wrapper = await mountWithSelection(SELECTED, null);
-
-    await wrapper.find('[data-testid="selection-explain"]').trigger("click");
-
-    expect(chat.draft).toBe(`请解释当前页的这段内容：\n\n> ${SELECTED}`);
   });
 
   it("滚动阅读区时关掉翻译浮层，晚到的译文不再出现", async () => {
     let resolve!: (outcome: { content: string; reasoning: string; finishReason: string }) => void;
     mocks.streamTranslation.mockImplementation(() => new Promise((r) => (resolve = r)));
-    const wrapper = await mountWithSelection();
+    const wrapper = await openWithLayer();
+    await selectAndRightClick(wrapper, 9, 29);
 
-    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
     await flushPromises();
     expect(selection.open).toBe(true);
 
@@ -2014,9 +2007,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       menu()
         .findAll(".ctx-item")
         .map((item) => item.text()),
-    ).toEqual(["翻译", "复制", "问 AI", "添加备注", "添加底色"]);
-    // 右键之后选区浮条收起。
-    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
+    ).toEqual(["翻译", "解释", "问 AI", "复制", "添加备注", "添加底色"]);
 
     // 「添加底色」：旁边弹出四色色板（一次只开这一个弹层）。
     expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(false);
@@ -2222,19 +2213,13 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     expect(menu().exists()).toBe(false);
   });
 
-  it("选区浮条的「加备注」：同样在选区行尾打开输入浮层", async () => {
+  it("菜单里的「添加备注」：在选区行尾打开输入浮层", async () => {
     const wrapper = await openReader();
     selectInLayer(wrapper, 2, 3, 15);
-    document.dispatchEvent(new MouseEvent("mouseup"));
-    await nextTick();
-    const bar = wrapper.find('[data-testid="selection-toolbar"]');
-    expect(bar.exists()).toBe(true);
-    expect(bar.text()).toContain("加备注");
-    expect(bar.text()).toContain("问 AI");
-    await wrapper.find('[data-testid="selection-note"]').trigger("click");
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-note"]').trigger("click");
     await nextTick();
     expect(editor(wrapper, 2).exists()).toBe(true);
-    expect(wrapper.find('[data-testid="selection-toolbar"]').exists()).toBe(false);
   });
 });
 
@@ -3319,10 +3304,8 @@ describe("PdfReader 三期 R4/T7：划线翻译卡与对照栏", () => {
     const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
     await flushPromises();
 
-    selectInPage(wrapper, 9, 25);
-    document.dispatchEvent(new MouseEvent("mouseup"));
-    await flushPromises();
-    await wrapper.find('[data-testid="selection-translate"]').trigger("click");
+    await selectAndRightClick(wrapper, 9, 25);
+    await wrapper.find('[data-testid="ctx-translate"]').trigger("click");
     await flushPromises();
     expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("optimization to");
     await settleOverlay(wrapper);
@@ -3723,7 +3706,7 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
       menu()
         .findAll(".ctx-item")
         .map((item) => item.text()),
-    ).toEqual(["复制", "问 AI"]);
+    ).toEqual(["问 AI", "复制"]);
 
     // 复制：选中的译文写进剪贴板。
     const writeText = vi.fn().mockResolvedValue(undefined);

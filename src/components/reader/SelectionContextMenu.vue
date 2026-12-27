@@ -26,6 +26,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   translate: [];
+  explain: [];
   copy: [];
   note: [];
   ask: [];
@@ -153,13 +154,14 @@ const paletteStyle = computed(() => ({
         <AppIcon name="globe" :size="14" />翻译
       </button>
       <button
+        v-if="!translated"
         type="button"
         class="ctx-item"
         role="menuitem"
-        data-testid="ctx-copy"
-        @click="emit('copy')"
+        data-testid="ctx-explain"
+        @click="emit('explain')"
       >
-        <AppIcon name="copy" :size="14" />复制
+        <AppIcon name="chat" :size="14" />解释
       </button>
       <button
         type="button"
@@ -169,6 +171,15 @@ const paletteStyle = computed(() => ({
         @click="emit('ask')"
       >
         <AppIcon name="spark" :size="14" />问 AI
+      </button>
+      <button
+        type="button"
+        class="ctx-item"
+        role="menuitem"
+        data-testid="ctx-copy"
+        @click="emit('copy')"
+      >
+        <AppIcon name="copy" :size="14" />复制
       </button>
       <template v-if="!translated">
         <button
