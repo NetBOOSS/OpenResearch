@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import ToolDock from "../ToolDock.vue";
-import { toolbox } from "../toolboxStore";
+import { toolbox, readPersistedWidth } from "../toolboxStore";
 import { chat, openConversation } from "../../../ai/store";
 import { noteStore } from "../../../reader/annotationStore";
 import type { AgentBackendStatus } from "../../../api/agent";
@@ -154,7 +155,7 @@ beforeEach(async () => {
   mocks.deleteNote.mockResolvedValue(undefined);
   mocks.renameChatSession.mockResolvedValue(undefined);
   mocks.deleteChatSession.mockResolvedValue(undefined);
-  // 会话与工具箱状态是模块级单例：每个用例从「没有文献、展开 + AI 标签」开始。
+  // 会话与工具箱状态是模块级单例：每个用例从「没有文献、展开 + AI 标签 + 默认宽」开始。
   chat.sending = false;
   chat.turnStatus = null;
   chat.degradedNotice = "";
@@ -162,8 +163,11 @@ beforeEach(async () => {
   noteStore.error = "";
   toolbox.collapsed = false;
   toolbox.tab = "ai";
+  toolbox.width = 340;
   localStorage.removeItem("paper-reader.toolbox-collapsed");
   localStorage.removeItem("paper-reader.toolbox-tab");
+  localStorage.removeItem("paper-reader.toolbox-width");
+  document.body.classList.remove("toolbox-dragging");
   await openConversation(null);
 });
 
@@ -331,6 +335,72 @@ describe("ToolDock 设置入口（R1/T4：齿轮向上发 open-settings，App �
     await flushPromises();
 
     expect(wrapper.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");
+  });
+});
+
+describe("ToolDock 拖宽（R5/C2，owner 意见 14）", () => {
+  it("默认 340px；拖左缘往左加宽、往右变窄，拖动期间 body 挂 col-resize 类", async () => {
+    const wrapper = await mountWithPaper();
+    expect(wrapper.find('[data-testid="tool-dock"]').attributes("style")).toContain("340px");
+
+    const handle = wrapper.find('[data-testid="tool-dock-resizer"]');
+    await handle.trigger("pointerdown", { button: 0, clientX: 1000 });
+    expect(document.body.classList.contains("toolbox-dragging")).toBe(true);
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 900 }));
+    expect(toolbox.width).toBe(440);
+    await nextTick();
+    expect(wrapper.find('[data-testid="tool-dock"]').attributes("style")).toContain("440px");
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 1050 }));
+    expect(toolbox.width).toBe(290);
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    await nextTick();
+    expect(document.body.classList.contains("toolbox-dragging")).toBe(false);
+  });
+
+  it("宽度夹在 260–560：拖过头不越界；双击把手回默认 340", async () => {
+    const wrapper = await mountWithPaper();
+    const handle = wrapper.find('[data-testid="tool-dock-resizer"]');
+    // 往左拖过头 = 最宽 560；往右拖过头 = 最窄 260。
+    await handle.trigger("pointerdown", { button: 0, clientX: 1000 });
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: -100_000 }));
+    expect(toolbox.width).toBe(560);
+    window.dispatchEvent(new PointerEvent("pointerup"));
+
+    await handle.trigger("pointerdown", { button: 0, clientX: 1000 });
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 100_000 }));
+    expect(toolbox.width).toBe(260);
+    window.dispatchEvent(new PointerEvent("pointerup"));
+
+    await handle.trigger("dblclick");
+    expect(toolbox.width).toBe(340);
+  });
+
+  it("宽度记在本地：拖完落盘；重新加载 store（下次启动）读回拖出来的宽度，非法值回默认", async () => {
+    const wrapper = await mountWithPaper();
+    const handle = wrapper.find('[data-testid="tool-dock-resizer"]');
+    await handle.trigger("pointerdown", { button: 0, clientX: 1000 });
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 835 }));
+    expect(toolbox.width).toBe(505);
+    await nextTick();
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    expect(localStorage.getItem("paper-reader.toolbox-width")).toBe("505");
+    wrapper.unmount();
+
+    // 下次启动读回拖出来的宽度；本地里的值被手改成非法 / 越界时夹回默认或上下限。
+    expect(readPersistedWidth()).toBe(505);
+    localStorage.setItem("paper-reader.toolbox-width", "not-a-number");
+    expect(readPersistedWidth()).toBe(340);
+    localStorage.setItem("paper-reader.toolbox-width", "9999");
+    expect(readPersistedWidth()).toBe(560);
+  });
+
+  it("非主键（右键）不进入拖动", async () => {
+    const wrapper = await mountWithPaper();
+    await wrapper
+      .find('[data-testid="tool-dock-resizer"]')
+      .trigger("pointerdown", { button: 2, clientX: 1000 });
+    window.dispatchEvent(new PointerEvent("pointermove", { clientX: 800 }));
+    expect(toolbox.width).toBe(340);
   });
 });
 

@@ -163,6 +163,13 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* 拖动右栏宽度把手期间（R5/C2，ToolDock 挂的类）：整个应用统一 col-resize 光标、不吃选字。 */
+body.toolbox-dragging {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 h1,
 h2,
 h3,

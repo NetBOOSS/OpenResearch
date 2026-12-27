@@ -1,16 +1,22 @@
 /**
- * 右侧工具箱的跨组件状态（三期 R1/T2）：收起状态与当前标签。
+ * 右侧工具箱的跨组件状态（三期 R1/T2；R5/C2 加宽度）：收起状态、当前标签与展开宽度。
  *
  * 收起是 T1 的骨架（App 也参与自动收起）；标签放在这里是因为「阅读器工具栏的备注按钮
- * 要能把工具箱切到备注标签」（T3），状态放组件 prop 里要穿过两层。两者都记在本地，
- * 重启后保持。
+ * 要能把工具箱切到备注标签」（T3），状态放组件 prop 里要穿过两层。宽度（260–560，默认
+ * 340）由 ToolDock 左缘的拖把手改。三者都记在本地，重启后保持。
  */
 import { reactive, watch } from "vue";
 
 export type ToolboxTab = "ai" | "notes";
 
+/** 工具箱宽度（R5/C2，owner 意见 14）：拖左缘调节，下限 260 / 上限 560，默认 340。 */
+export const TOOLBOX_MIN_WIDTH = 260;
+export const TOOLBOX_MAX_WIDTH = 560;
+export const TOOLBOX_DEFAULT_WIDTH = 340;
+
 const COLLAPSED_KEY = "paper-reader.toolbox-collapsed";
 const TAB_KEY = "paper-reader.toolbox-tab";
+const WIDTH_KEY = "paper-reader.toolbox-width";
 
 function readCollapsed(): boolean {
   try {
@@ -28,11 +34,34 @@ function readTab(): ToolboxTab {
   }
 }
 
+/** 记在本地里的宽度：非法值（手改过、旧版本没这个键）一律回默认。导出给用例直查。 */
+export function readPersistedWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(WIDTH_KEY));
+    if (!Number.isFinite(raw)) {
+      return TOOLBOX_DEFAULT_WIDTH;
+    }
+    return clampWidth(Math.round(raw));
+  } catch {
+    return TOOLBOX_DEFAULT_WIDTH;
+  }
+}
+
+/** 拖拽与启动读值都过这一道：夹在上下限里。 */
+export function clampWidth(width: number): number {
+  if (!Number.isFinite(width)) {
+    return TOOLBOX_DEFAULT_WIDTH;
+  }
+  return Math.min(TOOLBOX_MAX_WIDTH, Math.max(TOOLBOX_MIN_WIDTH, Math.round(width)));
+}
+
 export const toolbox = reactive({
   /** 工具箱整体收起（36px 窄竖栏） */
   collapsed: readCollapsed(),
   /** 当前标签：ai = AI 助手（会话与对话），notes = 当前文献的备注 */
   tab: readTab(),
+  /** 展开时的宽度（px，260–560；R5/C2 拖左缘调） */
+  width: readPersistedWidth(),
 });
 
 function persist(key: string, value: string) {
@@ -51,6 +80,11 @@ watch(
 watch(
   () => toolbox.tab,
   (tab) => persist(TAB_KEY, tab),
+);
+
+watch(
+  () => toolbox.width,
+  (width) => persist(WIDTH_KEY, String(width)),
 );
 
 /** 切标签（别处也要能切：阅读器工具栏的备注按钮）。 */

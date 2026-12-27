@@ -7,11 +7,17 @@
  * 「AI 助手」标签里是原来的 AI 面板（会话、回答方式、对话），功能不变；
  * 「备注」标签是当前文献的备注列表（T3）。
  */
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { PaperRecord } from "../../api/library";
 import { chat, clearConversation } from "../../ai/store";
 import { clearNotesOf, notesOf } from "../../reader/annotationStore";
-import { switchToolboxTab, toolbox, type ToolboxTab } from "./toolboxStore";
+import {
+  TOOLBOX_DEFAULT_WIDTH,
+  clampWidth,
+  switchToolboxTab,
+  toolbox,
+  type ToolboxTab,
+} from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
 import AppIcon from "../common/AppIcon.vue";
@@ -75,15 +81,66 @@ async function onClearConfirmed() {
     await clearNotesOf(props.paper.id);
   }
 }
+
+// ---------- 拖宽（R5/C2，owner 意见 14） ----------
+/**
+ * 右栏左缘那道把手：按住左右拖调节宽度（260–560），松手即持久化（store 的 watch 写本地），
+ * 双击回默认 340。move / up 挂在 window 上：指针拖出把手范围也跟手，不依赖指针捕获。
+ */
+const dragging = ref(false);
+let dragStartX = 0;
+let dragStartWidth = 0;
+
+function onResizeStart(event: PointerEvent) {
+  if (event.button !== 0) {
+    return;
+  }
+  dragging.value = true;
+  dragStartX = event.clientX;
+  dragStartWidth = toolbox.width;
+  window.addEventListener("pointermove", onResizeMove);
+  window.addEventListener("pointerup", onResizeEnd);
+}
+
+function onResizeMove(event: PointerEvent) {
+  // 把手在左缘：指针往左移多少，右栏加宽多少。
+  toolbox.width = clampWidth(dragStartWidth + (dragStartX - event.clientX));
+}
+
+function onResizeEnd() {
+  dragging.value = false;
+  window.removeEventListener("pointermove", onResizeMove);
+  window.removeEventListener("pointerup", onResizeEnd);
+}
+
+/** 拖动期间全页面统一 col-resize 光标、不吃选字（全局样式 .toolbox-dragging）。 */
+watch(dragging, (on) => {
+  document.body.classList.toggle("toolbox-dragging", on);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("pointermove", onResizeMove);
+  window.removeEventListener("pointerup", onResizeEnd);
+  document.body.classList.remove("toolbox-dragging");
+});
 </script>
 
 <template>
   <aside
     v-if="!toolbox.collapsed"
     class="tool-dock"
+    :class="{ 'is-dragging': dragging }"
     data-testid="tool-dock"
-    :style="{ width: '340px', flex: '0 0 340px' }"
+    :style="{ width: `${toolbox.width}px`, flex: `0 0 ${toolbox.width}px` }"
   >
+    <div
+      class="tool-resizer"
+      data-testid="tool-dock-resizer"
+      title="拖动调节宽度（双击恢复默认）"
+      aria-label="调节工具箱宽度"
+      @pointerdown="onResizeStart"
+      @dblclick="toolbox.width = TOOLBOX_DEFAULT_WIDTH"
+    ></div>
     <header class="pane-header tool-header" data-testid="tool-dock-header">
       <div class="seg tab-bar" role="tablist" aria-label="工具箱标签">
         <button
@@ -190,11 +247,29 @@ async function onClearConfirmed() {
 
 <style scoped>
 .tool-dock {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background-color: var(--bg);
   border-left: 1px solid var(--border);
+}
+
+/* 左缘拖宽把手（R5/C2）：5px 命中区，悬停 / 拖动时亮一道。 */
+.tool-resizer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.tool-resizer:hover,
+.tool-dock.is-dragging .tool-resizer {
+  background-color: var(--border-strong);
 }
 
 .tool-header {

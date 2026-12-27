@@ -70,8 +70,10 @@ beforeEach(() => {
   chat.permission = null;
   localStorage.removeItem(TOOLBOX_KEY);
   localStorage.removeItem("paper-reader.toolbox-tab");
+  localStorage.removeItem("paper-reader.toolbox-width");
   toolbox.collapsed = false;
   toolbox.tab = "ai";
+  toolbox.width = 340;
   mocks.isDebugBuild.mockResolvedValue(true);
   mocks.checkForUpdate.mockResolvedValue(null);
   resetUpdater();
@@ -559,9 +561,14 @@ describe("ToolDock 组件", () => {
     expect(wrapper.find('[data-testid="notes-panel"]').exists()).toBe(true);
     const dialog = wrapper.find('[data-testid="permission-dialog"]');
     expect(dialog.exists()).toBe(true);
-    // 位置在顶栏之下、标签内容之上，不属于任何一个标签。
+    // 位置在顶栏之下、标签内容之上，不属于任何一个标签（左缘拖宽把手是壳的一部分，在最前面）。
     const top = wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"));
-    expect(top.slice(0, 3)).toEqual(["tool-dock-header", "permission-dialog", "notes-panel"]);
+    expect(top.slice(0, 4)).toEqual([
+      "tool-dock-resizer",
+      "tool-dock-header",
+      "permission-dialog",
+      "notes-panel",
+    ]);
 
     await dialog.find('[data-testid="permission-allow"]').trigger("click");
     expect(answer).toHaveBeenCalledWith(true, "");
@@ -572,7 +579,7 @@ describe("ToolDock 组件", () => {
     const wrapper = mount(ToolDock);
     expect(wrapper.find('[data-testid="permission-dialog"]').exists()).toBe(false);
     expect(wrapper.findAll(".tool-dock > *").map((node) => node.attributes("data-testid"))).toEqual(
-      ["tool-dock-header", "ai-panel"],
+      ["tool-dock-resizer", "tool-dock-header", "ai-panel"],
     );
   });
 });
