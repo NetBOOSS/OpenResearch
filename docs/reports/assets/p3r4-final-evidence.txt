@@ -1,0 +1,1217 @@
+三期 R4 收尾轮 · 文字证据（由 gen-evidence-2.py 从落盘的读数生成，2026-12-27 18:42:47）
+
+〇、代码位置（现量）
+  分支：feature/p3-r4
+  动过源码（src / src-tauri / sidecar）的最近 6 个提交：
+  5af1593 2026-12-27 18:33:14 test(translate): compare the cached run against the stored rows, not pre-retry timestamps
+  4577ae5 2026-12-27 17:11:36 fix(reader): hide the selection highlight on text-layer line breaks (R4 closing round)
+  ebea1f8 2026-12-27 16:10:18 test(overflow): real-browser dual-theme overflow guard, home-flow run, and 10 fixes (R4 closing round)
+  7ee2ee1 2026-12-27 11:47:53 feat(settings): centered provider modal and settings page rework per prototype (R4/T8)
+  31f8088 2026-12-27 10:51:31 feat(reader): selection translation card with pin rail, reuses translation cache (R4/T7)
+  4b8d6fb 2026-12-27 10:03:52 feat(reader): in-document search with toolbar rework and window title (R4/T6)
+  分支比 main 多的提交数（含报告、截图和这份证据的提交）：14
+  已入库文件里有改动、还没提交的：1 个：M docs/reports/assets/p3r4-final-evidence.txt（这是生成这份文件时的状态；点检单和这份证据在同一个提交里）
+  源码目录（src / src-tauri / sidecar / package.json / pnpm-lock.yaml / index.html / vite.config.ts）里没提交的改动：0 行
+
+一、溢出护栏的读数（横向溢出 / 截断且无悬停提示 / 越界元素 三类合计）
+  成轮取证的 7 组（提交 4577ae5 的代码上重跑的 f* 那一轮）详列；之前几组（收尾轮修改过程中的几版代码上量的）各记一行，按量的时间排。
+  「工具箱按原型收起」= 原型里没有右栏的几个视图（文献库 / 全文翻译 / 划线翻译 / 设置）进之前先把工具箱收起，
+  截图和原型是同一个状态；「工具箱展开」= 应用平时的样子（中间区窄 340px，看到的是窄版排版）。
+联调桥 · 1440×900 · 工具箱按原型收起：22 份读数，窗口 1440×900，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+联调桥 · 1235×900（中间一档宽度，见下面的说明）· 工具箱按原型收起：22 份读数，窗口 1235×900，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+联调桥 · 960×600（窗口最小尺寸，工具箱本来就自动收起）：22 份读数，窗口 960×600，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+联调桥 · 1440×900 · 工具箱展开：22 份读数，窗口 1440×900，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+联调桥 · 1235×900 · 工具箱展开：22 份读数，窗口 1235×900，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+联调桥 · 960×600 · 工具箱展开：22 份读数，窗口 960×600，深色 11 / 浅色 11；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 2，library 2，notes 2，reader 2，selection 2，settings 4，translate 4
+假后端（门禁那一组，默认跑法）：40 份读数，窗口 960×600、1440×900，深色 20 / 浅色 20；横向溢出 + 截断且无悬停提示 + 越界元素 合计 0；页面报错 0
+  视图（每种的读数份数）：assistant 4，home 4，library 4，notes 4，reader 4，selection 4，settings 8，translate 8
+  最终一轮 7 组合计有问题的读数：0
+  之前成轮的几组（e*、fake*：14:25 起量的，都还在 16:10 提交的那版代码之前或之中；r2x、r4x 是两轮中途的重跑）：
+  更早一轮 e1（2026-12-27 12:59 量的）：18 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440-r1（2026-12-27 14:25 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235-r1（2026-12-27 14:26 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e960-r1（2026-12-27 14:27 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 fake-r1（2026-12-27 14:36 量的）：40 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440-r2x（2026-12-27 15:01 量的）：21 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235-r2x（2026-12-27 15:02 量的）：21 份读数，三类合计 0；页面报错 0
+  更早一轮 e960-r2x（2026-12-27 15:03 量的）：21 份读数，三类合计 0；页面报错 0
+  更早一轮 fake-r2x（2026-12-27 15:03 量的）：40 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440-r2（2026-12-27 15:06 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235-r2（2026-12-27 15:07 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e960-r2（2026-12-27 15:08 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 fake-r2（2026-12-27 15:09 量的）：40 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440-open（2026-12-27 15:11 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235-open（2026-12-27 15:12 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e960-open（2026-12-27 15:13 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 fake-r3（2026-12-27 15:13 量的）：40 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440-r4x（2026-12-27 15:46 量的）：20 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235-r4x（2026-12-27 15:48 量的）：20 份读数，三类合计 0；页面报错 0
+  更早一轮 e960-r4x（2026-12-27 15:49 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 fake-r4x（2026-12-27 15:49 量的）：40 份读数，三类合计 0；页面报错 0
+  更早一轮 e1440（2026-12-27 16:01 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e1235（2026-12-27 16:02 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 e960（2026-12-27 16:03 量的）：22 份读数，三类合计 0；页面报错 0
+  更早一轮 fake（2026-12-27 16:04 量的）：40 份读数，三类合计 0；页面报错 0
+  收尾轮里所有落了盘的读数目录（rounds-table.py 现数；12:22–13:54 是护栏开发过程中的假后端 / 联调桥试跑，14:25 起是成轮的取证）：
+    12:22:01  r1               8 份  合计  10  页面报错 0  1440×900
+    12:25:32  r2               2 份  合计   0  页面报错 0  1440×900
+    12:27:21  r3               6 份  合计   2  页面报错 0  1440×900
+    12:29:38  r4              14 份  合计   6  页面报错 0  1440×900
+    12:35:15  dbg              1 份  合计   0  页面报错 0  1440×900
+    12:36:25  r4s              2 份  合计   0  页面报错 0  1440×900
+    12:37:12  r4t              1 份  合计  20  页面报错 0  1440×900
+    12:39:58  dbg2             1 份  合计  20  页面报错 0  1440×900
+    12:42:08  r5t              2 份  合计   0  页面报错 0  1440×900
+    12:43:50  r6              18 份  合计   2  页面报错 0  1440×900
+    12:44:49  r7              18 份  合计   0  页面报错 0  1440×900
+    12:59:31  e1              18 份  合计   0  页面报错 0  1440×900
+    13:03:18  f1              18 份  合计   0  页面报错 0  1440×900
+    13:05:01  f2               2 份  合计   0  页面报错 0  1440×900
+    13:36:43  perm1            1 份  合计   0  页面报错 0  1440×900
+    13:49:58  lib1             2 份  合计   0  页面报错 0  1235×900
+    13:54:23  f3n             20 份  合计   0  页面报错 0  960×600
+    14:25:47  e1440-r1        22 份  合计   0  页面报错 0  1440×900
+    14:26:44  e1235-r1        22 份  合计   0  页面报错 0  1235×900
+    14:27:40  e960-r1         22 份  合计   0  页面报错 0  960×600
+    14:36:45  fake-r1         40 份  合计   0  页面报错 0  960×600、1440×900
+    15:01:14  e1440-r2x       21 份  合计   0  页面报错 0  1440×900
+    15:02:11  e1235-r2x       21 份  合计   0  页面报错 0  1235×900
+    15:03:07  e960-r2x        21 份  合计   0  页面报错 0  960×600
+    15:03:45  fake-r2x        40 份  合计   0  页面报错 0  960×600、1440×900
+    15:06:29  e1440-r2        22 份  合计   0  页面报错 0  1440×900
+    15:07:26  e1235-r2        22 份  合计   0  页面报错 0  1235×900
+    15:08:22  e960-r2         22 份  合计   0  页面报错 0  960×600
+    15:09:00  fake-r2         40 份  合计   0  页面报错 0  960×600、1440×900
+    15:11:25  e1440-open      22 份  合计   0  页面报错 0  1440×900
+    15:12:22  e1235-open      22 份  合计   0  页面报错 0  1235×900
+    15:13:18  e960-open       22 份  合计   0  页面报错 0  960×600
+    15:13:56  fake-r3         40 份  合计   0  页面报错 0  960×600、1440×900
+    15:46:54  e1440-r4x       20 份  合计   0  页面报错 0  1440×900
+    15:48:11  e1235-r4x       20 份  合计   0  页面报错 0  1235×900
+    15:49:08  e960-r4x        22 份  合计   0  页面报错 0  960×600
+    15:49:47  fake-r4x        40 份  合计   0  页面报错 0  960×600、1440×900
+    16:01:25  e1440           22 份  合计   0  页面报错 0  1440×900
+    16:02:26  e1235           22 份  合计   0  页面报错 0  1235×900
+    16:03:22  e960            22 份  合计   0  页面报错 0  960×600
+    16:04:00  fake            40 份  合计   0  页面报错 0  960×600、1440×900
+    17:17:32  f1440           22 份  合计   0  页面报错 0  1440×900
+    17:18:33  f1235           22 份  合计   0  页面报错 0  1235×900
+    17:19:30  f960            22 份  合计   0  页面报错 0  960×600
+    17:20:27  f1440-open      22 份  合计   0  页面报错 0  1440×900
+    17:21:25  f1235-open      22 份  合计   0  页面报错 0  1235×900
+    17:22:22  f960-open       22 份  合计   0  页面报错 0  960×600
+    17:23:01  ffake           40 份  合计   0  页面报错 0  960×600、1440×900
+  护栏开发的前几轮量到的问题（findings-of.py；每一种只列前 4 条，说明每条截到 110 字）：
+    == r1：问题合计 10，归并后 2 种
+      [截断且无悬停提示] span.session-name
+      scrollWidth 180 > clientWidth 145：「头脑风暴：长序列建模怎么往下做」
+      出现在：home-dark、home-light、library-dark、library-light、settings-dark、settings-light、settings-modal-dark、settings-modal-light
+      [越界元素] span.tag
+      盒子 [588, 934] 伸出 [588, 698]
+      出现在：library-dark、library-light
+    == r3：问题合计 2，归并后 1 种
+      [截断且无悬停提示] span.note-sum
+      scrollWidth 420 > clientWidth 197：「缩放点积的 1/√d 是为了防止点积变大把 softmax 推到梯度很小的区域，」
+      出现在：notes-dark、notes-light
+    == r4：问题合计 6，归并后 3 种
+      [越界元素] span.tag
+      盒子 [588, 934] 伸出 [588, 698]
+      出现在：library-dark、library-light
+      [越界元素] span.tag
+      字 [597, 925] 伸出 [588, 698]
+      出现在：library-dark、library-light
+      [截断且无悬停提示] span.note-sum
+      scrollWidth 420 > clientWidth 197：「缩放点积的 1/√d 是为了防止点积变大把 softmax 推到梯度很小的区域，」
+    == r4t：问题合计 20，归并后 19 种
+      [越界元素] div.progress-fill
+      盒子 [260, 1100] 伸出 [710, 870]
+      出现在：translate-dark
+      [横向溢出] div.translate-block.truncated
+      scrollWidth 371 > clientWidth 104：「演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依」
+      出现在：translate-dark
+      [横向溢出] div.translate-block.truncated
+      scrollWidth 513 > clientWidth 249：「演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依」
+    == dbg2：问题合计 20，归并后 19 种
+      [越界元素] div.progress-fill
+      盒子 [260, 1100] 伸出 [710, 870]
+      出现在：translate-dark
+      [横向溢出] div.translate-block.truncated
+      scrollWidth 371 > clientWidth 104：「演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依」
+      出现在：translate-dark
+      [横向溢出] div.translate-block.truncated
+      scrollWidth 513 > clientWidth 249：「演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依」
+    == r6：问题合计 2，归并后 1 种
+      [越界元素] span.tag
+      字 [597, 925] 伸出 [588, 698]
+      出现在：library-dark、library-light
+
+二、首页全流程（联调桥 + 假上游，最终一轮；读数出自 fflow/homeflow.json）
+  带附件：首页芯片「目录级 · 本目录」；模型起名「注意力机制」（5 字）；改名为「知识图谱补全综述」；列表上的提示「目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手」；确定到提示出现 2.30 秒；AI 栏芯片「目录级 · 本目录」；会话作用域 directory、目录号 3；目录里 2 篇；消息角色 ['user', 'assistant']、回答后端 [None, 'pi']；左栏会话 3 条
+  起名·超长：框里是「这是一个明显超过十个」；取消后附件 1 个、输入「带 LONG 记号的意图」
+  起名·带引号：框里是「注意力机制供参考」；取消后附件 1 个、输入「带 QUOTE 记号的意图」
+  起名·空串：框里是「新建目录」；取消后附件 1 个、输入「带 EMPTY 记号的意图」
+  起名·调用失败：框里是「新建目录」；取消后附件 1 个、输入「带 FAIL 记号的意图」
+  手改超长名：22 字「这是一个手动输入的明显超过十个汉字的目录名字」；状态「目录「这是一个手动输入的明显超过十个汉字的目录名字」已建，重复跳过 1 篇；提问已发给科研助手」；库里新建目录 1 个
+  不带附件：首页芯片「软件级 · 全部文献」；状态「已发送 · 已挂入左侧「科研对话」分组」；AI 栏芯片「软件级 · 全部文献」；会话作用域 software；消息角色 ['user', 'assistant']、回答后端 [None, 'pi']
+  关掉再开：左栏会话 5 条、目录 4 个（都在）
+
+三、视图怎么互相盖住（联调桥上的探针，1440×900；读数出自 probe-views-final.json，2026-12-27 17:38 在提交 4577ae5 的代码上量的；脚本 probe-views.mjs）
+  列：首页 / 文献列表 / 设置页 / 阅读器 / 目录小列表 哪个露在外面（被盖住的不算）；阅读器那一列是「露着」，括号里是它身上有没有「被盖住」的类
+  0 刚打开：首页露着  文献列表没有  设置页没有  阅读器没有  小列表没有  
+  1 点左栏「全部文献」（没开文献 → 文献列表）：首页没有  文献列表露着  设置页没有  阅读器没有  小列表没有  
+  2 打开文献并翻到第 2 页：首页没有  文献列表没有  设置页没有  阅读器露着  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1068
+  3 点「设置」：首页没有  文献列表没有  设置页露着  阅读器没有  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  4 设置页点 ✕：首页没有  文献列表没有  设置页没有  阅读器露着  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  5 再进一次设置页、点 ✕（连做两次）：首页没有  文献列表没有  设置页没有  阅读器露着  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  6 点左栏「科研对话」里第一条（共 5 条）：首页露着  文献列表没有  设置页没有  阅读器没有  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  7 点左栏「全部文献」（阅读时弹目录小列表）：首页露着  文献列表没有  设置页没有  阅读器没有  小列表露着  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  8 小列表里点回这一篇：首页没有  文献列表没有  设置页没有  阅读器露着  小列表没有  ｜页码 2 / 15，缩放 132%，滚动位置 1073
+  9 阅读器 ✕（关掉文献）：首页露着  文献列表没有  设置页没有  阅读器没有  小列表没有  
+  10 点左栏「全部文献」：首页没有  文献列表露着  设置页没有  阅读器没有  小列表没有  
+  11 从文献列表进设置页、点 ✕：首页露着  文献列表没有  设置页没有  阅读器没有  小列表没有  
+  更早一份（probe-views.json，2026-12-27 14:56 量的，当时收尾轮的修改还没提交）：12 步，五个视图露没露着的读数和这一份逐步相同
+
+四、假上游（src-tauri/examples/fake_upstream.py）的请求日志
+  最终一轮：upstream-final.jsonl：641 条，按用途 {'translate': 608, 'toolcall': 12, 'chat': 15, 'name': 6}，时间 17:16:33–17:22:38；非 200 的 1 条（状态 {'500': 1}，用途 {'name': 1}）
+    非 200 的时刻：17:22:31
+  更早几轮合在一起：upstream.jsonl：4916 条，按用途 {'translate': 4717, 'name': 60, 'chat': 64, 'toolcall': 75}，时间 12:51:31–16:03:37；非 200 的 10 条（状态 {'500': 10}，用途 {'name': 10}）
+
+五、收尾轮的变异检查（把每一处修复或量尺的某条规则改坏，看对应用例红不红；每条变异跑完原样写回并核对字节）
+更早一轮 mutation-final-r1.json：24 个变异，24 个符合预期，0 个不符（更早的代码上跑的，明细以最终一轮为准）
+更早一轮 mutation-final2.json：27 个变异，27 个符合预期，0 个不符（更早的代码上跑的，明细以最终一轮为准）
+更早一轮 mutation-final3.json：27 个变异，27 个符合预期，0 个不符（更早的代码上跑的，明细以最终一轮为准）
+更早一轮 mutation-final4.json：27 个变异，27 个符合预期，0 个不符（更早的代码上跑的，明细以最终一轮为准）
+最终一轮 mutation-final5.json：27 个变异，27 个符合预期，0 个不符
+  M1 译文条轨道不再定位（T1 回归原样） | {"views": "translate"} → red（期望 red）
+      变红的用例：× 全文翻译 · 排版保真（translate）· 浅色 · 1440×900 2747ms
+      变红的用例：× 全文翻译 · 排版保真（translate）· 浅色 · 960×600 2820ms
+  M2 列表对照的进度条轨道不再定位 | {"views": "translate-list"} → red（期望 red）
+      变红的用例：× 全文翻译 · 列表对照（translate-list）· 浅色 · 1440×900 3228ms
+      变红的用例：× 全文翻译 · 列表对照（translate-list）· 浅色 · 960×600 3283ms
+  M3 译文块不再在任意处断长串 | {"views": "translate"} → red（期望 red）
+      变红的用例：× 全文翻译 · 排版保真（translate）· 浅色 · 1440×900 2570ms
+      变红的用例：× 全文翻译 · 排版保真（translate）· 浅色 · 960×600 2590ms
+  M4 列表对照的工具条不再换行 | {"views": "translate-list"} → red（期望 red）
+      变红的用例：× 全文翻译 · 列表对照（translate-list）· 浅色 · 1440×900 3398ms
+      变红的用例：× 全文翻译 · 列表对照（translate-list）· 浅色 · 960×600 3506ms
+  M5 文献列表的目录标签不挂 title | {"views": "library"} → red（期望 red）
+      变红的用例：× 文献库列表（library）· 浅色 · 1440×900 1342ms
+      变红的用例：× 文献库列表（library）· 浅色 · 960×600 1397ms
+  M6 文献列表的目录标签不出省略号 | {"views": "library"} → red（期望 red）
+      变红的用例：× 文献库列表（library）· 浅色 · 1440×900 1357ms
+      变红的用例：× 文献库列表（library）· 浅色 · 960×600 1329ms
+  M7 备注面板的摘要不挂 title | {"views": "notes"} → red（期望 red）
+      变红的用例：× 备注工具箱（notes）· 浅色 · 1440×900 2104ms
+      变红的用例：× 备注工具箱（notes）· 浅色 · 960×600 2122ms
+  M8 文献列表不按列表区宽度收列 | {"views": "library"} → red（期望 red）
+      变红的用例：× 文献库列表（library）· 浅色 · 960×600 1278ms
+      变红的用例：× 文献库列表（library）· 深色 · 960×600 1281ms
+  M8 文献列表不按列表区宽度收列 | {"views": "library", "size": "1235x900"} → red（期望 red）
+      变红的用例：× 文献库列表（library）· 浅色 · 1235×900 1083ms
+      变红的用例：× 文献库列表（library）· 深色 · 1235×900 1115ms
+  M9 阅读器工具条不换行（改回定高、不折行） | {"views": "assistant,notes"} → red（期望 red）
+      变红的用例：× 备注工具箱（notes）· 浅色 · 960×600 1422ms
+      变红的用例：× 备注工具箱（notes）· 深色 · 960×600 1553ms
+  M10 译文条里的说明文字不挂 title | {"views": "translate"} → red（期望 red）
+      变红的用例：× 全文翻译 · 排版保真（translate）· 浅色 · 960×600 2851ms
+      变红的用例：× 全文翻译 · 排版保真（translate）· 深色 · 960×600 2734ms
+  M1 译文条轨道不再定位（T1 回归原样） + 抽掉量尺的「越界元素」规则 | {"views": "translate"} → green（期望 green）
+  M5 文献列表的目录标签不挂 title + 抽掉量尺的「截断且无悬停提示」规则 | {"views": "library"} → green（期望 green）
+  M3 译文块不再在任意处断长串 + 抽掉量尺的「有字盒子被截」规则 | {"views": "translate"} → green（期望 green）
+  M8 文献列表不按列表区宽度收列 + 抽掉量尺的「竖滚容器被撑出横向滚动」规则 | {"views": "library"} → green（期望 green）
+  M1 译文条轨道不再定位（T1 回归原样） | {"tests": "src/components/reader/__tests__/translateLayoutCss.test.ts"} → red（期望 red）
+      变红的用例：× 排版保真译文条里的进度条轨道 position: relative 2ms
+  M2 列表对照的进度条轨道不再定位 | {"tests": "src/components/reader/__tests__/translateLayoutCss.test.ts"} → red（期望 red）
+      变红的用例：× 列表对照工具条里的进度条轨道 position: relative 2ms
+  M3 译文块不再在任意处断长串 | {"tests": "src/components/reader/__tests__/translateLayoutCss.test.ts"} → red（期望 red）
+      变红的用例：× 译文块在任意处断开长网址 / 长标识符 2ms
+  M4 列表对照的工具条不再换行 | {"tests": "src/components/reader/__tests__/translateLayoutCss.test.ts"} → red（期望 red）
+      变红的用例：× 列表对照的工具条放不下时换行（面板只有半幅宽） 2ms
+  M6 文献列表的目录标签不出省略号 | {"tests": "src/components/reader/__tests__/translateLayoutCss.test.ts"} → red（期望 red）
+      变红的用例：× 文献列表里的目录标签自己截省略号（.cell-tags 是不换行的弹性容器） 2ms
+  M11 首页建好目录时不把导入结果带给 App | {"tests": "src/components/layout/__tests__/HomeView.test.ts src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 确认目录名：建目录 → 文件导入该目录 → 目录级会话 → 通知 App 切到该目录 6ms
+  M12 App 不把那句话交给文献列表 | {"tests": "src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 首页带附件发送建好目录：App 切到这个目录，导入结果那句话显示在文献列表上 11ms
+  M13 文献列表收到话不显示 | {"tests": "src/components/library/__tests__/PaperLibrary.test.ts src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× flash 换成新对象就再显示一次 2ms
+      变红的用例：× 首页带附件发送切过来时带的导入结果显示一次，之后重新挂载不重放 4ms
+  M14 没开文献时芯片一律软件级（改回收尾轮之前） | {"tests": "src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 没开文献、正在看首页建的目录级会话：芯片如实显示「目录级 · 本目录」（锁定） 7ms
+  M15 设置页 ✕ 一律回首页（改回收尾轮修复之前） | {"tests": "src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 阅读中打开设置页：阅读器只是被盖住、不卸载（同一个实例）；✕ 回来原样还在 15ms
+  M16 进设置页时不记来路，一律当成「文献库那一页」 | {"tests": "src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 阅读中：首页本来就盖着阅读器，这时进设置页再 ✕，照旧回首页（阅读器还盖着、不卸载） 12ms
+  M17 进设置页时不记来路，一律当成「不是文献库那一页」 | {"tests": "src/components/layout/__tests__/layout.test.ts"} → red（期望 red）
+      变红的用例：× 阅读中打开设置页：阅读器只是被盖住、不卸载（同一个实例）；✕ 回来原样还在 15ms
+
+【文本层 <br> 选区那一条修复的变异检查（最终代码上）】mutation-br-rule.txt
+  文本层 <br> 选区底色的变异检查（cargo 不涉及；跑 pnpm vitest run src/reader/__tests__/textLayerCss.test.ts）
+  
+  M1 删掉整条规则（= 修之前的样子） | red（期望 red）
+        × 官方 .textLayer br::selection 的每条声明抄本里都有、值一样 1ms
+        × 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块） 1ms
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 官方 .textLayer br::selection 的每条声明抄本里都有、值一样
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块）
+  M2 底色改成不透明（等于没压掉） | red（期望 red）
+        × 官方 .textLayer br::selection 的每条声明抄本里都有、值一样 2ms
+        × 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块） 1ms
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 官方 .textLayer br::selection 的每条声明抄本里都有、值一样
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块）
+  M3 选择器写错成 span（压不到换行符） | red（期望 red）
+        × 官方 .textLayer br::selection 的每条声明抄本里都有、值一样 1ms
+        × 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块） 1ms
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 官方 .textLayer br::selection 的每条声明抄本里都有、值一样
+        FAIL  src/reader/__tests__/textLayerCss.test.ts > pdf.js 文本层的官方样式：style.css 里的平铺抄本 > 换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块）
+  
+  变异 3 个；红了 3 个；恢复后与原文件逐字节一致：True
+  
+
+六、门禁（与提交 4577ae5 串联的那一次；gate-commit-a2.out）
+  gate start 2026-12-27 17:11:00
+  $ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust
+  $ prettier --check .
+  All matched files use Prettier code style!
+  $ eslint .
+  $ vue-tsc --noEmit
+  $ vitest run && pnpm --dir sidecar test
+  Test Files  60 passed | 1 skipped (61)
+  Tests  1001 passed | 1 skipped (1002)
+  Duration  22.08s (tests 57%, environment 38%, import 5%, transform 1%)
+  $ node run-tests.mjs
+  ℹ tests 32
+  ℹ pass 32
+  ℹ fail 0
+  sidecar 测试：退出码 0，用时 1.3 秒
+  $ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+  Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.21s
+  cargo test: ok 的测试二进制数 3
+  gate end 2026-12-27 17:11:36
+  committed 4577ae5 fix(reader): hide the selection highlight on text-layer line breaks (R4 closing round)
+  更早一次（提交 ebea1f8 时）：Test Files  60 passed | 1 skipped (61)；Tests  999 passed | 1 skipped (1000)；Duration  21.80s (tests 56%, environment 38%, import 4%, transform 1%)
+  报告、点检单、截图第一次要提交之前（只动文档）；绿了、提交了，随后为了先把用例的修正提交在前面，把这个还没报告出去的提交撤回、内容留在工作区重做（gate-commit-b.out）：
+    gate start 2026-12-27 18:22:54
+    All matched files use Prettier code style!
+    Test Files  60 passed | 1 skipped (61)
+    Tests  1001 passed | 1 skipped (1002)
+    Duration  21.38s (tests 56%, environment 38%, import 5%, transform 1%)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+    sidecar 测试：退出码 0，用时 1.3 秒
+    test result: ok. 310 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    cargo test: ok 的测试二进制数 3
+    gate end 2026-12-27 18:23:30
+    committed 136586b docs(p3r4): R4 acceptance report, prototype side-by-side shots, and checklist R4 section
+    gate exit 0
+  接着那一轮（只动文档）；cargo test 红了一条偶发用例，门禁脚本停在那一步，没有提交（gate-commit-b2.out）：
+    gate start 2026-12-27 18:26:33
+    All matched files use Prettier code style!
+    Test Files  60 passed | 1 skipped (61)
+    Tests  1001 passed | 1 skipped (1002)
+    Duration  21.53s (tests 57%, environment 37%, import 5%, transform 1%)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+    sidecar 测试：退出码 0，用时 1.3 秒
+    test commands::tests::paper_translation_commands_reach_the_model_and_come_back ... FAILED
+    thread 'commands::tests::paper_translation_commands_reach_the_model_and_come_back' (19526944) panicked at src/commands.rs:1420:9:
+    test result: FAILED. 309 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+    GATE FAILED (cargo test)
+    gate exit 1
+  提交用例修正之前（只动 src-tauri/src/commands.rs 里的一条用例）（gate-commit-c.out）：
+    gate start 2026-12-27 18:32:26
+    All matched files use Prettier code style!
+    Test Files  60 passed | 1 skipped (61)
+    Tests  1001 passed | 1 skipped (1002)
+    Duration  21.00s (tests 57%, environment 37%, import 4%, transform 1%)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+    sidecar 测试：退出码 0，用时 1.3 秒
+    test result: ok. 310 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    cargo test: ok 的测试二进制数 3
+    gate end 2026-12-27 18:33:14
+    committed 5af1593 test(translate): compare the cached run against the stored rows, not pre-retry timestamps
+    gate exit 0
+  （报告、点检单、截图和这份证据最终提交之前的那一轮门禁不在这里：这份证据本身在那个提交里，生成它的时候那一轮还没跑；读数写在 worker_done 里。）
+  [gate-t2.log  2026-12-27 07:28  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  46 passed (46)
+    Tests  775 passed (775)
+    ℹ tests 31
+    ℹ pass 31
+    ℹ fail 0
+  [gate-t3.log  2026-12-27 07:41  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  47 passed (47)
+    Tests  784 passed (784)
+    ℹ tests 31
+    ℹ pass 31
+    ℹ fail 0
+  [gate-t4.log  2026-12-27 08:30  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  48 passed (48)
+    Tests  792 passed (792)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  [gate-t5.log  2026-12-27 09:05  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  51 passed (51)
+    Tests  831 passed (831)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  [gate-t6.log  2026-12-27 10:03  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  55 passed (55)
+    Tests  868 passed (868)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  [gate-t6fix.log  2026-12-27 10:02  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  53 passed (53)
+    Tests  842 passed (842)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  [gate-t7.log  2026-12-27 10:51  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  57 passed (57)
+    Tests  886 passed (886)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  [gate-t8.log  2026-12-27 11:47  量的；T1–T8 提交前的门禁日志，在 /tmp/p3r4-evidence/ 下]
+    Test Files  58 passed (58)
+    Tests  947 passed (947)
+    ℹ tests 32
+    ℹ pass 32
+    ℹ fail 0
+  （T1 提交前那一轮门禁没有落盘，输出只在会话记录里：2026-12-27 07:18:11 起跑 pnpm verify、cargo test、sidecar，前端 Tests 775 passed (775)、46 个文件，sidecar ℹ pass 31；5 秒后提交。）
+
+  cargo test（cargo-test-commit-a2.log）：
+    running 310 tests
+    test result: ok. 310 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.67s
+    running 0 tests
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    running 0 tests
+    test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+  cargo test -- --list（cargo-test-list.txt）：共 310 条；其中作用域和迁移相关的：
+    bridge::tests::a_scoped_session_is_enforced_over_the_socket_and_rejections_are_audited: test
+    bridge::tools::tests::append_note_outside_scope_is_rejected_without_asking: test
+    bridge::tools::tests::directory_scope_covers_the_subtree_and_rejects_outside: test
+    bridge::tools::tests::document_scope_only_sees_its_own_paper: test
+    bridge::tools::tests::resolve_scope_maps_sessions_and_falls_back_to_software: test
+    bridge::tools::tests::software_scope_sees_everything: test
+    db::migrations::tests::migrations_are_idempotent_and_create_all_tables: test
+    db::migrations::tests::upgrading_a_v12_database_backfills_anchors_and_session_scope: test
+  [fflow.log 的末尾几行]
+    RUN  v5.1.2 /Users/netboss/project/paper_reader
+    Test Files  1 passed (1)
+    Tests  8 passed (8)
+    Start at  17:22:24
+    Duration  15.23s (tests 97%, import 3%)
+  [f1440.log 的末尾几行]
+    RUN  v5.1.2 /Users/netboss/project/paper_reader
+    Test Files  1 passed (1)
+    Tests  22 passed (22)
+    Start at  17:16:32
+    Duration  61.35s (tests 99%, import 1%)
+  [ffake.log 的末尾几行]
+    RUN  v5.1.2 /Users/netboss/project/paper_reader
+    Test Files  1 passed (1)
+    Tests  40 passed (40)
+    Start at  17:22:40
+    Duration  21.30s (tests 98%, import 2%)
+
+七、T1–T8 当时的变异检查汇总（结果文件在 /tmp/p3r4-evidence/，收尾轮用 mutation-summary.py 数的）
+  变异检查结果文件 8 个
+  p3r4-paper-guard-mutation.json：变异 5 个，红了 5 个，原样写回 True
+      跑：pnpm vitest run src/reader/__tests__/textMarks.test.ts
+      普通命中改回主题变量 mark-bg | red
+      纸面色改成深色主题的值（白 18%） | red
+      当前命中改回主题变量 accent | red
+      当前命中的文字色改回主题变量 accent-on | red
+      纸面色和浅色主题的 mark-bg 脱钩（改深一点） | red
+  p3r4-scope-mutation.json：变异 16 个，红了 16 个，原样写回 True
+      跑：append_note_outside_scope_is_rejected_without_asking directory_scope_covers_the_subtree_and_rejects_outside document_scope_only_sees_its_own_paper resolve_scope_maps_sessions_and_falls_back_to_software
+      M01 ensure_paper_allowed 一律放行 | FAILED
+      M02 allowed_paper_ids 文档级当不限 | FAILED
+      M03 allowed_paper_ids 子树不含子目录 | FAILED
+      M04 search_library 不按允许集过滤 | FAILED
+      M05 list_collections 目录树不过滤 | FAILED
+      M06 list_collections 子树不含子目录 | FAILED
+      M07 list_collections 未分组恒可见 | FAILED
+      M08 list_collections 总数不看未分组 | FAILED
+      M09 resolve_scope directory 当软件级 | FAILED
+      M10 resolve_scope document 当软件级 | FAILED
+      M11 append_note 不校验 | FAILED
+      M12 open_paper 不校验 | FAILED
+      M13 get_paper_meta 批量不校验 | FAILED
+      M14 read_paper_text 不校验 | FAILED
+      M15 read_notes 不校验 | FAILED
+      M16 read_translation 不校验 | FAILED
+  p3r4-t7-mutation.json：变异 18 个，红了 18 个，原样写回 True
+      跑：pnpm vitest run src/ai/__tests__/selectionTranslation.test.ts src/components/reader/__tests__/TranslateOverlay.test.ts src/components/reader/__tests__/TranslationPinRail.test.ts src/components/reader/__tests__/PdfReader.test.ts
+      划选译过的译文不再记着 | red
+      段落缓存里没译完的段也算有译文 | red
+      不查整篇翻译的段落缓存 | red
+      卡片关掉时把固定着的译文也作废 | red
+      重新打开固定的一条时不再接着显示进度 | red
+      取消固定却不从对照栏里拿掉 | red
+      已经固定了还重复加一条 | red
+      固定过的同一段再划到还重新调模型 | red
+      译失败的也能固定 | red
+      换了一篇文献不清对照栏 | red
+      正文上不画固定译文的标记 | red
+      点正文上的标记不重新打开卡片 | red
+      对照栏空了也不收起 | red
+      跨行选区不补换行（送去翻译的词粘在一起） | red
+      行尾不给 <br> 补换行 | red
+      固定过的译文拿规整过的文字当引文（断在连字符上的找不到落点） | red
+      底色的引文存成带换行的文字 | red
+      固定的译文不存原文照抄 | red
+  p3r4-t8-mutation-r1.json：变异 45 个，红了 43 个，原样写回 True
+      跑：pnpm vitest run src/components/settings/__tests__/ProviderSettingsPanel.test.ts src/components/settings/__tests__/PageCacheSettings.test.ts src/components/settings/__tests__/UpdateSettings.test.ts src/components/settings/__tests__/SettingsPage.test.ts src/components/settings/__tests__/settingsCss.test.ts
+      Key 以 sk- 开头也不显示前缀格 | red
+      编辑时点了清除，前缀格不撤 | red
+      失败的结果格不写类别 | red
+      成功的结果格不写延迟 | red
+      本地引擎没设 Key 也写成「未设置」 | red
+      自定义预设卡不提示填地址 | red
+      打开弹窗默认选第二张预设卡 | red
+      模型名空着也成为当前使用 | red
+      保存后不关弹窗 | red
+      保存后不自动测连接 | red
+      模型名没空着也拿测试结果改配置 | red
+      已经有在用的配置也把新补上模型的设为当前使用 | red
+      记模型名时把 Key 清掉 | red
+      弹窗开着时失败原因写到被遮住的列表上 | red
+      删除确认框开着时 Esc 连弹窗一起关 | SURVIVED
+      保存进行中 Esc 也能关窗 | red
+      关窗后不把焦点还给按钮 | red
+      添加时光标落在名称上 | red
+      编辑时光标落在 Key 上 | red
+      自动测连接时把表单里的 Key 传过去 | red
+      测试命令 reject 时不显示原因 | red
+      一行在测时别的行也点不动 | red
+      测完不解除「测试中」 | red
+      正在测的那一行还能点「编辑」 | red
+      预设卡第二行不显示地址 | red
+      输入 Key 时的预览不打码 | red
+      清除已保存的 Key 时不撤前缀格的前置条件 | red
+      进度百分比算错一半 | red
+      总数不算补不了的 | red
+      暂停时读数不写「已暂停」 | red
+      有补不了的也写「已完成」 | red
+      有补不了的那几篇时也写「没有待补的文献」 | red
+      还没开始时进度条就走满 | SURVIVED
+      没在跑的时候也显示「暂停」 | red
+      没开始时按钮写「继续」 | red
+      已是最新时不写版本说明 | red
+      已是最新时读数留空 | red
+      检查失败时说明留空 | red
+      检查失败的读数不报红 | red
+      当前版本号不带 v | red
+      通道没启用时也写「会自动检查」 | red
+      弹窗不是 640 宽 | red
+      预设框不是 190 高 | red
+      行不是 150 / 1fr / 150 / auto 四列 | red
+      标签栏不是 110 宽 | red
+  p3r4-t8-mutation.json：变异 45 个，红了 45 个，原样写回 True
+      跑：pnpm vitest run src/components/settings/__tests__/ProviderSettingsPanel.test.ts src/components/settings/__tests__/PageCacheSettings.test.ts src/components/settings/__tests__/UpdateSettings.test.ts src/components/settings/__tests__/SettingsPage.test.ts src/components/settings/__tests__/settingsCss.test.ts
+      Key 以 sk- 开头也不显示前缀格 | red
+      编辑时点了清除，前缀格不撤 | red
+      失败的结果格不写类别 | red
+      成功的结果格不写延迟 | red
+      本地引擎没设 Key 也写成「未设置」 | red
+      自定义预设卡不提示填地址 | red
+      打开弹窗默认选第二张预设卡 | red
+      模型名空着也成为当前使用 | red
+      保存后不关弹窗 | red
+      保存后不自动测连接 | red
+      模型名没空着也拿测试结果改配置 | red
+      已经有在用的配置也把新补上模型的设为当前使用 | red
+      记模型名时把 Key 清掉 | red
+      弹窗开着时失败原因写到被遮住的列表上 | red
+      删除确认框开着时 Esc 连弹窗一起关 | red
+      保存进行中 Esc 也能关窗 | red
+      关窗后不把焦点还给按钮 | red
+      添加时光标落在名称上 | red
+      编辑时光标落在 Key 上 | red
+      自动测连接时把表单里的 Key 传过去 | red
+      测试命令 reject 时不显示原因 | red
+      一行在测时别的行也点不动 | red
+      测完不解除「测试中」 | red
+      正在测的那一行还能点「编辑」 | red
+      预设卡第二行不显示地址 | red
+      输入 Key 时的预览不打码 | red
+      清除已保存的 Key 时不撤前缀格的前置条件 | red
+      进度百分比算错一半 | red
+      总数不算补不了的 | red
+      暂停时读数不写「已暂停」 | red
+      有补不了的也写「已完成」 | red
+      有补不了的那几篇时也写「没有待补的文献」 | red
+      还没开始时进度条就走满 | red
+      没在跑的时候也显示「暂停」 | red
+      没开始时按钮写「继续」 | red
+      已是最新时不写版本说明 | red
+      已是最新时读数留空 | red
+      检查失败时说明留空 | red
+      检查失败的读数不报红 | red
+      当前版本号不带 v | red
+      通道没启用时也写「会自动检查」 | red
+      弹窗不是 640 宽 | red
+      预设框不是 190 高 | red
+      行不是 150 / 1fr / 150 / auto 四列 | red
+      标签栏不是 110 宽 | red
+  p3r4-textlayer-css-mutation.json：变异 8 个，红了 8 个，原样写回 True
+      跑：pnpm vitest run src/reader/__tests__/textLayerCss.test.ts
+      抄本删掉字号公式（= 修之前的样子） | red
+      抄本删掉横向缩放公式 | red
+      横向缩放写死成 1 | red
+      .textLayer 里删掉 --text-scale-factor | red
+      .textLayer 里删掉 --min-font-size-inv | red
+      同一条规则里再写一个字号把它盖掉 | red
+      纸面的配色方案跟深色主题走 | red
+      片段规则的选择器少掉标记内容块里那一半（那里的片段就不按纸面排版了） | red
+  p3r4-total-scale-mutation.json：变异 2 个，红了 2 个，原样写回 True
+      跑：pnpm vitest run src/components/reader/__tests__/PdfPage.test.ts
+      PdfPage 不写总缩放（= 修之前的样子） | red
+      总缩放写死成 1（不跟缩放走） | red
+  p3r4-wrap-guard-mutation.json：变异 4 个，红了 4 个，原样写回 True
+      跑：pnpm vitest run src/reader/__tests__/textMarks.test.ts
+      包裹元素带上原型的左右内边距 | red
+      包裹元素的字号不跟片段走（标记内容块里会被官方规则归 0） | red
+      包裹元素自己留着变换（标记内容块里会被官方规则重设） | red
+      压不过官方规则的选择器（少了 :not(.markedContent)） | red
+
+【T4 作用域强制：16 个变异逐个拆掉一处约束（p3r4-scope-mutation.txt）】p3r4-scope-mutation.txt
+  R4/T4 作用域强制变异检查（cargo test --lib -- bridge::tools::tests）
+  
+  M01 ensure_paper_allowed 一律放行
+      红：passed=23 failed=3；append_note_outside_scope_is_rejected_without_asking；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M02 allowed_paper_ids 文档级当不限
+      红：passed=24 failed=2；append_note_outside_scope_is_rejected_without_asking；document_scope_only_sees_its_own_paper
+  M03 allowed_paper_ids 子树不含子目录
+      红：passed=25 failed=1；directory_scope_covers_the_subtree_and_rejects_outside
+  M04 search_library 不按允许集过滤
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M05 list_collections 目录树不过滤
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M06 list_collections 子树不含子目录
+      红：passed=25 failed=1；directory_scope_covers_the_subtree_and_rejects_outside
+  M07 list_collections 未分组恒可见
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M08 list_collections 总数不看未分组
+      红：passed=25 failed=1；directory_scope_covers_the_subtree_and_rejects_outside
+  M09 resolve_scope directory 当软件级
+      红：passed=25 failed=1；resolve_scope_maps_sessions_and_falls_back_to_software
+  M10 resolve_scope document 当软件级
+      红：passed=25 failed=1；resolve_scope_maps_sessions_and_falls_back_to_software
+  M11 append_note 不校验
+      红：passed=25 failed=1；append_note_outside_scope_is_rejected_without_asking
+  M12 open_paper 不校验
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M13 get_paper_meta 批量不校验
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M14 read_paper_text 不校验
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M15 read_notes 不校验
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  M16 read_translation 不校验
+      红：passed=24 failed=2；directory_scope_covers_the_subtree_and_rejects_outside；document_scope_only_sees_its_own_paper
+  
+  变异 16 个；红了 16 个，没红的 0 个；恢复后与原文一致：True
+  
+
+【T5 文字标记实验室（p3r4-t5-lab-result.txt，含后来的更正）】p3r4-t5-lab-result.txt
+  R4/T5 文字标记实验室：真 pdf.js（pdfjs-dist 6.5）文本层上的实测
+  ====================================================
+  环境：vite dev（仓库自己的），.r4-lab/index.html（临时页，不入库；源码副本 r4-lab-index.html）
+  样本：src-tauri/tests/fixtures/1706.03762.pdf 第 1 页，scale 1.5（页宽 918px）
+  浏览器：Playwright（Chromium），视口 1200×1000
+  读数方式：页面把结果写进 document.body.dataset.result，Playwright 读出来
+  
+  做法：照 PdfPage 的结构（.pdf-page > .page-placeholder > canvas + .textLayer.text-layer-mount）渲染
+  canvas 和 pdf.js TextLayer，然后调 src/reader/textMarks.ts 里的 wrapRange / placeAnchor /
+  anchorRect / rangeOffsets（就是阅读器里用的那几个函数）。
+  
+  第一轮（.hl-* 带原型的 padding: 0 1px）
+    pageChars 2802；文本层直接子元素 124 个（都是 position:absolute; white-space:pre）
+    包裹元素 position:static；pageText 不变（2802）
+    底色 [idx("Attention"), +120)：包了 10 段；文字备注 [idx("Transformer"), +90)：包了 2 段
+    包裹前后 124 个片段的 (left, top, width, height) 最大漂移：2.01px   ← padding 造成的
+    锚点（选区最后一行的行尾）：页面内 (739.7, 682.5)，宽 0、高 20
+    真选区 → rangeOffsets：{start:586, end:626, text:"sequence transduction models are based o"}
+  
+  第二轮（.textLayer [data-text-mark] { padding: 0 }，现在的代码）
+    最大漂移：0.01px；包裹 padding 0px；底色 rgba(255, 193, 7, 0.38)
+    其余读数同上（锚点、选区偏移一致）
+  
+  截图：p3r4-t5-lab-1.png（第一轮）、p3r4-t5-lab-2.png（第二轮）
+    能看到：黄色底色正好盖在标题、作者、单位、邮箱上；蓝色是浏览器原生选区；
+    右侧红框是按锚点位置摆的 16px 角标位（落在 "…entirely." 那一行的行尾）。
+  
+  【更正（2026-12-27 上午，做 T6 时复查发现）】
+  上面「黄色底色正好盖在标题、作者、单位、邮箱上」这一句看走眼了，不成立。
+  当时文本层并没有按纸面排版：style.css 里 pdf.js 官方文本层样式是手抄的平铺版本，抄漏了「字号 = 总缩放 ×
+  字高、transform: scaleX(--scale-x)」那一条，片段一律按继承来的 14px、不横向缩放排版（f50a250 起就是这样）。
+  同一页点名的 8 处标记，修之前和纸面墨迹差：中位 20.44px、最大 121.48px——标题的底色只盖到
+  「Attention Is All」，「recurrent」那一处的命中落到行尾之外 35px。
+  这个实验室只量了「包裹前后片段位置不变」（0.01px 那一项仍然成立），没有量「文字层对不对得上纸面」。
+  修法、修前 / 修后的读数见 p3r4-t6-align-result.txt；对照截图 p3r4-t6-align-before.png（修之前）与
+  p3r4-t6-align-dark.png（修之后）。
+  
+
+【T6 / c0467a4 文本层对齐与文档内搜索实验室（p3r4-t6-align-result.txt；这一份第一行把版本写成了 pdfjs-dist 6.5.448，是笔误，node_modules 里装的是 6.5.438，下面的官方组件对照里读到的也是它）】p3r4-t6-align-result.txt
+  R4/T6 文本层对齐实验室：真 pdf.js（pdfjs-dist 6.5.448）文本层 vs 纸面（canvas）
+  ============================================================================
+  环境：仓库自己的 vite dev（端口 1420）+ Playwright（Chromium）；临时页 .r4-lab/align.html（不入库，已删；
+        源码副本 r4-lab-align.html）。页面照 PdfPage 的结构渲染 canvas 和 pdf.js TextLayer，读数写进
+        document.body.dataset.result，读出来存成 p3r4-t6-align.json；本文件由 write-t6-lab-evidence.py 从读数生成。
+  样本：6 份 PDF（1406.2661、1412.6980、1512.03385、1706.03762、1810.04805、1902.10197），共 11 页；缩放 1、1.5、2。
+  
+  量什么（纸面是基准，按 PDF 自己给的落点在 canvas 上找墨迹，不靠文字层）：
+    片段级 = 文本层里每个片段（pdf.js 的一条文字）的左右缘 vs 纸面上这段字的墨迹左右缘。
+    词级   = 一行里逐词量（Range 的左右缘 vs 墨迹），只量「墨迹段数 = 词数」的行。
+    标记   = 用阅读器里的 wrapRange 画底色 / 搜索命中，量盒子的左右缘 vs 纸面墨迹。
+    搜索   = 检索索引的文本（textSearch.ts）与文本层文本逐字符比；每个片段开头的词在索引里查到后
+            起止是否落回这个片段自己的文字；再拿 40 个词 + 10 个两词短语的全部命中量盒子。
+    修之前 = 把官方的字号 / 缩放公式撤掉（片段按继承的 14px、不横向缩放排版），也就是 f50a250 起的样子。
+  
+  一、文字层与纸面对齐（片段级）
+    修之前：中位 7.74–80.55px，最大 66.1–350.09px。
+    修之后：中位 0.82–2.34px，p95 2.57–3.24px；
+            最大 12px（1902.10197 第 2 页@1.5，是公式符号 √∑，字体回退不一样），其余各页最大 ≤ 4.09px。
+  
+  二、一行里的逐词位置（pdf.js 拿无衬线字体代替论文字体，再整段拉伸到该段的宽度；词级是它自己的近似）
+    修之后：中位 1.55–2.72px，p95 3.32–7.29px。
+    各页最大：1706.03762 第 1 页@1.5 7.89；1706.03762 第 1 页@1 4.11；1706.03762 第 1 页@2 9.74；1706.03762 第 5 页@1.5 8.15；1406.2661 第 1 页@1.5 7.38；1412.6980 第 1 页@1.5 9.59；1512.03385 第 1 页@1.5 51.38；1512.03385 第 3 页@1.5 6.69；1810.04805 第 1 页@1.5 11.81；1902.10197 第 1 页@1.5 9.17；1902.10197 第 2 页@1.5 11.09。
+    离群的 51.38px 已查明是量法的假象：1512.03385 第 1 页那一行墨迹断词把「of these」粘成一段、又把「3.57%」断成两段，
+    词和墨迹段错位配对；逐词核对 DOM 与纸面：these 191.42–223.05 对 190–221、3.57% 360.06–397.39 对 357–395。
+  
+  三、标记（画在文本层里，就是阅读器的画法）
+    点名的 8 处（1706.03762 第 1 页，scale 1.5；标题 17pt、作者、Abstract、版权行、正文里的搜索命中与底色、脚注）：
+      修之前 中位 20.44 / p95 121.48 / 最大 121.48px；
+      修之后 中位 2.13 / p95 2.59 / 最大 2.59px。
+    每种字号整段画一条（共 67 条）：各页中位 0.97–2.67px；66 条 ≤ 2.9px，1 条 9.47px
+            （1706.03762 第 5 页@1.5，片段 '. Due to the reduced dimension'：以句点开头，纸面上那个位置没有墨迹）。
+    标记内容块里的包裹元素（手工摆的 .markedContent）：11 页全部 position static、字号 = 所在片段、
+    transform none、盒子挪动 [0]px。
+  
+  四、文档内搜索的口径与落点
+    索引文本 = 文本层文本（去掉行尾换行、连字拆开之后）：11 / 11 页一致；行尾 691 处、连字 0 个（这几份样本里没有连字）。
+    落点：每个片段开头的词查到后起止落回原处 621 / 621。
+    词查询：命中 1400 处，对不上（命中处的文字 ≠ 查到的文字）0 处；
+          其中两边是空格或行首尾的整词 648 处，盒子与纸面墨迹的差：中位 1.56–2.73px。
+    两词短语：命中 151 处，对不上 0 处（含跨行的：索引文本里带换行、
+          文本层行尾什么都没有）；整词 99 处，差的中位 1.88–4.32px。
+    不量的命中 = 两边不是空格或行首尾的（落在别的词里面、紧贴标点或连字符）：纸面墨迹连成一段，和盒子对不上是量法的缘故。
+  
+  截图（1706.03762 第 1 页，scale 1.5，画着点名的那 8 处标记）
+    p3r4-t6-align-before.png  修之前（深色主题）：标题的底色只盖到「Attention Is All」，「recurrent」的命中落在行尾之外
+    p3r4-t6-align-dark.png    修之后，深色主题
+    p3r4-t6-align-light.png   修之后，浅色主题
+  
+  明细分表见 p3r4-t6-align-report.txt（show-align.py 生成）。
+  
+  
+
+【T8 设置页实验室（p3r4-t8-lab-result-r6.txt）】p3r4-t8-lab-result-r6.txt
+  R4/T8 设置页实验室读数（第 r6 轮；真 Chromium，真 SettingsPage，假后端；由 t8-lab-report.py 从 p3r4-t8-lab-r6.json 生成）
+  页面：.r4-lab/t8.html（临时，不入库；左栏 260 + 中间区 + 工具箱 340，中间区里挂真的 SettingsPage）；脚本：.playwright-mcp/p3r4-t8-lab.js（源码副本 r4-lab-t8.js）
+  
+  场景数 14，截图 17 张，脚本错误 0 条
+  
+  一、溢出（内容不得超出显示范围）
+  场景                         视口       中间区  横向溢出  行数  行高      四列/两列                                    被截断  截断且无title  越界元素
+  wide-dark                    1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  wide-light                   1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  narrow-1280-dark             1280x800    680       0    6  [103, 102, 102, 102, 103, 122] 471.469px 128.531px                              1         0       0
+  min-960-light                960x600    700       0    6  [103, 102, 102, 102, 103, 101] 491.469px 128.531px                              1         0       0
+  sidebar-collapsed-960-dark   960x600    960       0    6  [56, 56, 64, 56, 56, 63] 150px 329.469px 150px 222.531px                  3         0       0
+  results-dark                 1440x900    840       0    6  [56, 79, 64, 79, 79, 86] 150px 209.469px 150px 222.531px                  5         0       0
+  modal-add-dark               1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  modal-add-filled-dark        1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  modal-add-light              1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  modal-add-filled-light       1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  modal-edit-dark              1440x900    840       0    6  [56, 56, 64, 56, 56, 63] 150px 219.469px 150px 222.531px                  5         0       0
+  modal-add-min-960x600        960x600    700       0    6  [103, 102, 102, 102, 103, 101] 491.469px 128.531px                              1         0       0
+  modal-add-min-960x600-errors 960x600    700       0    6  [103, 102, 102, 102, 103, 101] 491.469px 128.531px                              1         0       0
+  after-add                    1440x900    840       0    6  [56, 56, 56, 56, 64, 64] 150px 219.469px 150px 222.531px                  5         0       0
+  合计（横向溢出的场景 + 截断且无悬停提示 + 越界元素）：0
+  
+  二、被截断的文字（都应带省略号和悬停提示）
+    [wide-dark] div.pv-line.mono[provider-url-2]  「https://open.bigmodel.cn/api/paas/v4」 盒宽 219 内容宽 238 省略号=True title=「https://open.bigmodel.cn/api/paas/v4」
+    [wide-dark] div.pv-line.mono[provider-url-4]  「https://dashscope.aliyuncs.com/compatibl」 盒宽 219 内容宽 325 省略号=True title=「https://dashscope.aliyuncs.com/compatibl」
+    [wide-dark] span.pv-title  「实验室里一个名字特别特别特别长的自定义中转服务配置（用来量截断）」 盒宽 150 内容宽 416 省略号=True title=「实验室里一个名字特别特别特别长的自定义中转服务配置（用来量截断）」
+    [wide-dark] div.pv-line.mono[provider-url-6]  「https://very-long-subdomain-name-for-ove」 盒宽 219 内容宽 689 省略号=True title=「https://very-long-subdomain-name-for-ove」
+    [wide-dark] div.pv-line.mono[provider-model-6]  「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」 盒宽 219 内容宽 464 省略号=True title=「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」
+    [narrow-1280-dark] div.pv-line.mono[provider-url-6]  「https://very-long-subdomain-name-for-ove」 盒宽 471 内容宽 689 省略号=True title=「https://very-long-subdomain-name-for-ove」
+    [min-960-light] div.pv-line.mono[provider-url-6]  「https://very-long-subdomain-name-for-ove」 盒宽 491 内容宽 689 省略号=True title=「https://very-long-subdomain-name-for-ove」
+    [sidebar-collapsed-960-dark] div.pv-line.mono[provider-url-6]  「https://very-long-subdomain-name-for-ove」 盒宽 329 内容宽 689 省略号=True title=「https://very-long-subdomain-name-for-ove」
+    [sidebar-collapsed-960-dark] div.pv-line.mono[provider-model-6]  「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」 盒宽 329 内容宽 464 省略号=True title=「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」
+    [results-dark] div.pv-line.mono[provider-url-2]  「https://open.bigmodel.cn/api/paas/v4」 盒宽 209 内容宽 238 省略号=True title=「https://open.bigmodel.cn/api/paas/v4」
+    [results-dark] div.pv-line.mono[provider-url-4]  「https://dashscope.aliyuncs.com/compatibl」 盒宽 209 内容宽 325 省略号=True title=「https://dashscope.aliyuncs.com/compatibl」
+    [results-dark] div.pv-line.mono[provider-url-6]  「https://very-long-subdomain-name-for-ove」 盒宽 209 内容宽 689 省略号=True title=「https://very-long-subdomain-name-for-ove」
+    [results-dark] div.pv-line.mono[provider-model-6]  「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」 盒宽 209 内容宽 464 省略号=True title=「deepseek-ai/DeepSeek-V4-Flash-Thinking-P」
+  
+  三、弹窗
+    [modal-add-dark] 视口 1440x900 弹窗 640x598 @(400,151) 在窗口内=True 内容高 596 / 可视高 596
+        预设框 598x190（max-height 190px）内容高 292 列=292px 292px 卡片 9 张、5 行  标签栏宽 110px
+    [modal-add-filled-dark] 视口 1440x900 弹窗 640x598 @(400,151) 在窗口内=True 内容高 596 / 可视高 596
+        预设框 598x190（max-height 190px）内容高 292 列=292px 292px 卡片 9 张、5 行  标签栏宽 110px
+    [modal-add-light] 视口 1440x900 弹窗 640x598 @(400,151) 在窗口内=True 内容高 596 / 可视高 596
+        预设框 598x190（max-height 190px）内容高 292 列=292px 292px 卡片 9 张、5 行  标签栏宽 110px
+    [modal-add-filled-light] 视口 1440x900 弹窗 640x598 @(400,151) 在窗口内=True 内容高 596 / 可视高 596
+        预设框 598x190（max-height 190px）内容高 292 列=292px 292px 卡片 9 张、5 行  标签栏宽 110px
+    [modal-edit-dark] 视口 1440x900 弹窗 640x369 @(400,265) 在窗口内=True 内容高 367 / 可视高 367
+    [modal-add-min-960x600] 视口 960x600 弹窗 640x552 @(160,24) 在窗口内=True 内容高 632 / 可视高 550
+        预设框 588x96（max-height 190px）内容高 292 列=287px 287px 卡片 9 张、5 行  标签栏宽 110px
+    [modal-add-min-960x600-errors] 视口 960x600 弹窗 640x552 @(160,24) 在窗口内=True 内容高 632 / 可视高 550
+        预设框 588x96（max-height 190px）内容高 292 列=287px 287px 卡片 9 张、5 行  标签栏宽 110px
+  
+  四、交互读数
+    testingSnapshot = {"buttons": ["设为当前", "编辑(禁用)", "测试中…(禁用)"], "othersDisabled": false}
+    activeAfterOpen = "provider-api-key"
+    closedByEscape = 0
+    activeAfterClose = "provider-add"
+    modalAfterSave = 0
+    activated = {"active": ["Moonshot / Kimi"], "calls": 1}
+    confirmStacking = {"confirmOnTop": true}
+    afterDelete = {"forms": 0, "confirms": 0, "rows": 6}
+    concurrent = {"during": ["编辑 | 测试连接", "编辑(禁用) | 测试中…(禁用)", "编辑 | 测试连接", "编辑(禁用) | 测试中…(禁用)", "编辑 | 测试连接", "编辑(禁用) | 测试中…(禁用)"], "after": ["✗ 鉴权失败 | 编辑 | 测试连接", "✗ 鉴权失败 | 编辑 | 测试连接", "✗ 鉴权失败 | 编辑 | 测试连接"], "calls": 3}
+  
+  五、行上的文字（results-dark）
+    {"name": "DeepSeek", "tag": "当前使用", "url": "https://api.deepseek.com", "model": "deepseek-chat", "key": "sk-9f3e****a1c7", "buttons": ["编辑", "测试连接"], "result": "✓ 181 ms", "detail": null}
+    {"name": "智谱", "tag": "设为当前", "url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4-flash", "key": "a1b2****c3d4", "buttons": ["设为当前", "编辑", "测试连接"], "result": "✗ 鉴权失败", "detail": "连接失败 · 鉴权失败：鉴权失败，API Key 无效、无权限或与该服务商不匹配。"}
+    {"name": "Moonshot / Kimi", "tag": "设为当前", "url": "https://api.moonshot.cn/v1", "model": "kimi-k3.1-pro", "key": "sk-e04b****9k2m", "buttons": ["设为当前", "编辑", "测试连接"], "result": "✓ 181 ms", "detail": null}
+    {"name": "阿里通义", "tag": "设为当前", "url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus", "key": "sk-77aa****q1w2", "buttons": ["设为当前", "编辑", "测试连接"], "result": "✗ 鉴权失败", "detail": "连接失败 · 鉴权失败：鉴权失败，API Key 无效、无权限或与该服务商不匹配。"}
+    {"name": "Splash 本地", "tag": "未设模型", "url": "http://127.0.0.1:18000/v1", "model": "未设置模型", "key": "未设置（可选）", "buttons": ["编辑", "测试连接"], "result": "✗ 鉴权失败", "detail": "连接失败 · 鉴权失败：鉴权失败，API Key 无效、无权限或与该服务商不匹配。"}
+    {"name": "实验室里一个名字特别特别特别长的自定义中转服务配置（用来量截断）", "tag": "设为当前", "url": "https://very-long-subdomain-name-for-overflow-check.example-university-library.edu.cn/compatible-mode/v1", "model": "deepseek-ai/DeepSeek-V4-Flash-Thinking-Preview-with-a-very-long-suffix", "key": "sk-l0ng****tail", "buttons": ["设为当前", "编辑", "测试连接"], "result": "✗ 鉴权失败", "detail": "连接失败 · 鉴权失败：鉴权失败，API Key 无效、无权限或与该服务商不匹配。"}
+  
+    [after-add] {"name": "DeepSeek", "tag": "设为当前", "url": "https://api.deepseek.com", "model": "deepseek-chat", "key": "sk-9f3e****a1c7", "buttons": ["设为当前", "编辑", "测试连接"], "result": "", "detail": null}
+    [after-add] {"name": "智谱", "tag": "设为当前", "url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4-flash", "key": "a1b2****c3d4", "buttons": ["设为当前", "编辑", "测试连接"], "result": "", "detail": null}
+    [after-add] {"name": "阿里通义", "tag": "设为当前", "url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus", "key": "sk-77aa****q1w2", "buttons": ["设为当前", "编辑", "测试连接"], "result": "", "detail": null}
+    [after-add] {"name": "Splash 本地", "tag": "未设模型", "url": "http://127.0.0.1:18000/v1", "model": "未设置模型", "key": "未设置（可选）", "buttons": ["编辑", "测试连接"], "result": "", "detail": null}
+    [after-add] {"name": "实验室里一个名字特别特别特别长的自定义中转服务配置（用来量截断）", "tag": "设为当前", "url": "https://very-long-subdomain-name-for-overflow-check.example-university-library.edu.cn/compatible-mode/v1", "model": "deepseek-ai/DeepSeek-V4-Flash-Thinking-Preview-with-a-very-long-suffix", "key": "sk-l0ng****tail", "buttons": ["设为当前", "编辑", "测试连接"], "result": "", "detail": null}
+    [after-add] {"name": "Moonshot / Kimi", "tag": "当前使用", "url": "https://api.moonshot.cn/v1", "model": "kimi-k3.1-pro", "key": "sk-l****abcd", "buttons": ["编辑", "测试连接"], "result": "✓ 181 ms", "detail": null}
+  
+  六、页面缓存 / 软件更新两段的文字
+    [wide-dark] 页面缓存：页面缓存 文献全文缓存待补 3 篇，补齐后没打开过的文献也能检索全文、读原文 立即补齐
+    [wide-dark] 软件更新：软件更新 当前版本 v0.1.0（启动后自动检查更新） 应用启动后会在后台自动检查更新，也可以现在手动检查 检查更新
+    [min-960-light] 页面缓存：页面缓存 文献全文缓存待补 3 篇，补齐后没打开过的文献也能检索全文、读原文 立即补齐
+    [min-960-light] 软件更新：软件更新 当前版本 v0.1.0（启动后自动检查更新） 应用启动后会在后台自动检查更新，也可以现在手动检查 检查更新
+    [after-add] 页面缓存：页面缓存 文献全文缓存待补 3 篇，补齐后没打开过的文献也能检索全文、读原文 立即补齐
+    [after-add] 软件更新：软件更新 当前版本 v0.1.0（启动后自动检查更新） 没有比 v0.1.0 更新的版本 检查更新 ✓ 已是最新版本
+  
+  七、计算样式对照（同一浏览器、同一 1440x900 视口；原型 page-6.html?modal=1 vs 真软件弹窗开着）
+    ── dark（原型这时的主题：dark）──
+      对照 47 条规则 × 24 个属性：一样 1085，有意不一样 19，无法解释 0，真软件缺 1（都有理由：True）
+      .provider-row rowGap：原型 14px / 真软件 6px —— 行下面要放测试失败的完整原因：列间距照旧 14，行间距收紧到 6
+      .pv-name rowGap：原型 8px / 真软件 2px —— 名称加标签放不下一行时标签掉到第二行：行间距收紧到 2，与右边的模型名对齐
+      .pv-url fontFamily：原型 GeistMono, ui-monospace, "SF Mono", "Roboto Mono", Menlo, Monaco, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace / 真软件 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-url whiteSpace：原型 nowrap / 真软件 normal —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-url overflowY：原型 hidden / 真软件 visible —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-key overflowY：原型 visible / 真软件 hidden —— Key 那一格放不下就截断（overflow: hidden 才有省略号）
+      .pv-result fontFamily：原型 GeistMono, ui-monospace, "SF Mono", "Roboto Mono", Menlo, Monaco, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace / 真软件 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif —— 量到的是还没出结果的空占位格（没有 .mono）；出了结果的那一格带 .mono
+      .pv-result overflowY：原型 visible / 真软件 hidden —— 结果格放不下就截断
+      .modal-dialog marginBottom：原型 181.375px / 真软件 0px —— 原型是原生 <dialog>，靠 auto 外边距居中；真软件是遮罩层里的 flex 居中
+      .preset2 color：原型 rgb(0, 0, 0) / 真软件 rgb(255, 255, 255) —— 原型没给按钮写颜色，量到的是浏览器默认的按钮字色；卡里的字自己带颜色，用不到它
+      .preset2.is-current color：原型 rgb(0, 0, 0) / 真软件 rgb(255, 255, 255) —— 同上
+      .preset2 .pv-name columnGap：原型 6px / 真软件 8px —— 卡里的名称改成 block 才有省略号，间距用不上
+      .preset2 .pv-name rowGap：原型 6px / 真软件 2px —— 同上
+      .preset2 .pv-name whiteSpace：原型 normal / 真软件 nowrap —— 名称过长要截断：不折行
+      .preset2 .pv-name overflowY：原型 visible / 真软件 hidden —— 名称过长要截断
+      .cache-meta whiteSpace：原型 normal / 真软件 nowrap —— 按钮右边的读数不折行
+      真软件里没有 #provider-modal：原型原生 <dialog> 的 id；真软件的弹窗是 .modal-backdrop 里的表单
+      .eyebrow paddingRight：原型 8px / 真软件 0px —— 原型页面里第一个 .eyebrow 是左栏那一枚（带内边距），量的不是同一个元素
+      .eyebrow paddingBottom：原型 6px / 真软件 0px —— 同上
+      .eyebrow paddingLeft：原型 8px / 真软件 0px —— 同上
+      遮罩背景色：原型 rgba(31, 34, 40, 0.78) / 真软件 rgba(31, 34, 40, 0.78)
+      .key-prefix：原型 41.58px 宽、底色 rgba(255, 255, 255, 0.03)；真软件 41.58px、rgba(255, 255, 255, 0.03)
+    ── light（原型这时的主题：light）──
+      对照 47 条规则 × 24 个属性：一样 1087，有意不一样 17，无法解释 0，真软件缺 1（都有理由：True）
+      .provider-row rowGap：原型 14px / 真软件 6px —— 行下面要放测试失败的完整原因：列间距照旧 14，行间距收紧到 6
+      .pv-name rowGap：原型 8px / 真软件 2px —— 名称加标签放不下一行时标签掉到第二行：行间距收紧到 2，与右边的模型名对齐
+      .pv-url fontFamily：原型 GeistMono, ui-monospace, "SF Mono", "Roboto Mono", Menlo, Monaco, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace / 真软件 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-url whiteSpace：原型 nowrap / 真软件 normal —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-url overflowY：原型 hidden / 真软件 visible —— 这一格真软件里是两行（地址 + 模型名）：等宽、不折行、截断写在里面每一行（.pv-line）上
+      .pv-key overflowY：原型 visible / 真软件 hidden —— Key 那一格放不下就截断（overflow: hidden 才有省略号）
+      .pv-result fontFamily：原型 GeistMono, ui-monospace, "SF Mono", "Roboto Mono", Menlo, Monaco, "Liberation Mono", "DejaVu Sans Mono", "Courier New", monospace / 真软件 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, "system-ui", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif —— 量到的是还没出结果的空占位格（没有 .mono）；出了结果的那一格带 .mono
+      .pv-result overflowY：原型 visible / 真软件 hidden —— 结果格放不下就截断
+      .modal-dialog marginBottom：原型 181.375px / 真软件 0px —— 原型是原生 <dialog>，靠 auto 外边距居中；真软件是遮罩层里的 flex 居中
+      .preset2 .pv-name columnGap：原型 6px / 真软件 8px —— 卡里的名称改成 block 才有省略号，间距用不上
+      .preset2 .pv-name rowGap：原型 6px / 真软件 2px —— 同上
+      .preset2 .pv-name whiteSpace：原型 normal / 真软件 nowrap —— 名称过长要截断：不折行
+      .preset2 .pv-name overflowY：原型 visible / 真软件 hidden —— 名称过长要截断
+      .cache-meta whiteSpace：原型 normal / 真软件 nowrap —— 按钮右边的读数不折行
+      真软件里没有 #provider-modal：原型原生 <dialog> 的 id；真软件的弹窗是 .modal-backdrop 里的表单
+      .eyebrow paddingRight：原型 8px / 真软件 0px —— 原型页面里第一个 .eyebrow 是左栏那一枚（带内边距），量的不是同一个元素
+      .eyebrow paddingBottom：原型 6px / 真软件 0px —— 同上
+      .eyebrow paddingLeft：原型 8px / 真软件 0px —— 同上
+      遮罩背景色：原型 rgba(31, 34, 40, 0.45) / 真软件 rgba(31, 34, 40, 0.45)
+      .key-prefix：原型 41.58px 宽、底色 rgba(31, 34, 40, 0.03)；真软件 41.58px、rgba(31, 34, 40, 0.03)
+    两套主题合计「无法解释」的差异：0
+  
+
+八、验收 2 的并排图（p3r4-final-01…10，左原型、右真软件，两边都是 1440×900）
+  docs/reports/assets 里的图（31 张，合计 5.30 MB；另有一份文字证据 p3r4-final-evidence.txt）：
+    p3r4-final-01-home-dark.jpg  133763 字节
+    p3r4-final-01-home-light.jpg  137489 字节
+    p3r4-final-02-assistant-dark.jpg  311436 字节
+    p3r4-final-02-assistant-light.jpg  315698 字节
+    p3r4-final-03-library-dark.jpg  143195 字节
+    p3r4-final-03-library-light.jpg  147520 字节
+    p3r4-final-04-assistant-permission-dark.jpg  247229 字节
+    p3r4-final-04-assistant-permission-light.jpg  259052 字节
+    p3r4-final-05-translate-dark.jpg  203116 字节
+    p3r4-final-05-translate-light.jpg  207155 字节
+    p3r4-final-06-selection-dark.jpg  300847 字节
+    p3r4-final-06-selection-light.jpg  303193 字节
+    p3r4-final-07-settings-dark.jpg  125448 字节
+    p3r4-final-07-settings-light.jpg  129946 字节
+    p3r4-final-08-notes-dark.jpg  240621 字节
+    p3r4-final-08-notes-light.jpg  244189 字节
+    p3r4-final-09-settings-modal-dark.jpg  118557 字节
+    p3r4-final-09-settings-modal-light.jpg  143875 字节
+    p3r4-final-10-translate-list-dark.jpg  295723 字节
+    p3r4-final-10-translate-list-light.jpg  299169 字节
+    p3r4-final-11-before-after-translate.jpg  265176 字节
+    p3r4-final-12-before-after-library-1235.jpg  146925 字节
+    p3r4-final-13-before-after-toolbar-960.jpg  151500 字节
+    p3r4-final-14-before-after-selection-edge.jpg  70462 字节
+    p3r4-final-15-homeflow-confirm.jpg  70478 字节
+    p3r4-final-16-homeflow-after.jpg  93641 字节
+    p3r4-final-17-homeflow-brainstorm.jpg  84525 字节
+    p3r4-final-18-homeflow-reopen.jpg  77905 字节
+    p3r4-final-19-homeflow-name-long.jpg  83775 字节
+    p3r4-final-20-homeflow-name-manual-long.jpg  90249 字节
+    p3r4-final-21-before-after-textlayer-align.jpg  118212 字节
+  其中修之前 / 修之后并排 5 张（11–14、21：左修之前、右修之后，compose-pairs.mjs 生成）、首页全流程 6 张（15–20，联调桥上的原尺寸截图转 JPG）；装进 assets 的和生成时逐个一样大的：是
+
+  左图不是 prototype/screenshots/ 里自带的 png，是把同一份 prototype/*.html 在 1440×900 的画布上按 100% 重新渲染的
+  （proto-shots.mjs：运行时隐去原型页自带的那条导航条，只是注入一段样式，prototype/ 里的文件没有动）。
+  现量原型源码：prototype/shared.css 里 --rail-w 是 208px（导航条），prototype/shared.js 的 fit() 是 pad 36、s = min(1, (舞台宽 − pad) / 1440, (舞台高 − pad) / 900)；按自带截图的拍法（1440×900 的窗口）舞台宽 1232，画布缩到 0.8306（约 83%），显示成 1196×747.5。
+  说明：联调桥读数里「1235×900」那一档当初是按「原型窗口 1440 减去导航条」取的，导航条实际是 208px，严格说是 1232——
+        差 3px。这一档本来就不是原型的尺寸（只是比 1440 窄一档、比 960 宽一档），目录名和读数照用，没有改。
+  原因：自带的截图是 1440×900 的窗口里带着那条导航条拍的，画布为了放进舞台缩到了 83% 左右，和真软件同尺寸比不了。
+  自检（按自带截图的拍法重拍 8 页 × 2 主题，和自带的 png 逐像素比）：
+    index-dark：都是 1440×900；逐像素不一样 84254 个（通道最大差 72）；缩到四分之一再比：不一样 6770 个，超过 24 的 0 个，最大差 14
+    page-1-dark：都是 1440×900；逐像素不一样 204893 个（通道最大差 87）；缩到四分之一再比：不一样 15625 个，超过 24 的 0 个，最大差 16
+    page-2-dark：都是 1440×900；逐像素不一样 98555 个（通道最大差 77）；缩到四分之一再比：不一样 8657 个，超过 24 的 0 个，最大差 10
+    page-3-dark：都是 1440×900；逐像素不一样 101391 个（通道最大差 76）；缩到四分之一再比：不一样 8277 个，超过 24 的 0 个，最大差 14
+    page-4-dark：都是 1440×900；逐像素不一样 202652 个（通道最大差 76）；缩到四分之一再比：不一样 14468 个，超过 24 的 0 个，最大差 14
+    page-5-dark：都是 1440×900；逐像素不一样 186065 个（通道最大差 76）；缩到四分之一再比：不一样 13506 个，超过 24 的 0 个，最大差 14
+    page-6-dark：都是 1440×900；逐像素不一样 84969 个（通道最大差 100）；缩到四分之一再比：不一样 6948 个，超过 24 的 0 个，最大差 15
+    page-7-dark：都是 1440×900；逐像素不一样 127829 个（通道最大差 76）；缩到四分之一再比：不一样 10232 个，超过 24 的 0 个，最大差 14
+    index-light：都是 1440×900；逐像素不一样 55686 个（通道最大差 71）；缩到四分之一再比：不一样 3870 个，超过 24 的 0 个，最大差 13
+    page-1-light：都是 1440×900；逐像素不一样 102975 个（通道最大差 86）；缩到四分之一再比：不一样 7662 个，超过 24 的 0 个，最大差 15
+    page-2-light：都是 1440×900；逐像素不一样 63034 个（通道最大差 224）；缩到四分之一再比：不一样 5752 个，超过 24 的 866 个，最大差 224
+    page-3-light：都是 1440×900；逐像素不一样 76365 个（通道最大差 224）；缩到四分之一再比：不一样 5938 个，超过 24 的 852 个，最大差 224
+    page-4-light：都是 1440×900；逐像素不一样 70060 个（通道最大差 224）；缩到四分之一再比：不一样 5506 个，超过 24 的 677 个，最大差 130
+    page-5-light：都是 1440×900；逐像素不一样 73437 个（通道最大差 223）；缩到四分之一再比：不一样 5853 个，超过 24 的 621 个，最大差 129
+    page-6-light：都是 1440×900；逐像素不一样 47952 个（通道最大差 99）；缩到四分之一再比：不一样 3910 个，超过 24 的 0 个，最大差 15
+    page-7-light：都是 1440×900；逐像素不一样 58569 个（通道最大差 74）；缩到四分之一再比：不一样 4351 个，超过 24 的 0 个，最大差 13
+    缩到四分之一再比、仍有超过 24 的差异的：4 张 → page-2-light、page-3-light、page-4-light、page-5-light
+  1:1 渲染：20 张，画布 1440×900，transform 都是单位矩阵；page-6-modal-dark 弹窗 640×534.25，中心离画布中心 0 / 0；page-6-modal-light 弹窗 640×534.25，中心离画布中心 0 / 0
+  prototype/screenshots/ 里自带的 png：38 张；按尺寸分：
+    1440×900：18 张（index-dark.png、index-light.png、page-1-dark.png、page-1-light.png、page-2-dark.png、page-2-light.png、page-3-dark.png、page-3-light.png、page-4-dark.png、page-4-light.png、page-5-dark.png、page-5-light.png、page-6-dark.png、page-6-light.png、page-7-dark.png、page-7-light.png、page6-dark-modal.png、page6-light-modal.png）
+    1720×1000：20 张（page1-dark-notes.png、page1-dark-notes2.png、page1-dark.png、page1-light-notes.png、page1-light-notes2.png、page1-light.png、page2-dark.png、page2-light.png、page3-dark.png、page3-light.png、page4-dark.png、page4-light.png、page5-dark.png、page5-light.png、page6-dark.png、page6-light.png、page7-dark-notes.png、page7-dark-notes2.png、page7-light-notes.png、page7-light-notes2.png）
+
+九、文本层里换行符上的选区底色（看并排截图时发现、这一轮补的修复，提交 4577ae5）
+  真鼠标从「scholarly works.」拖到第一行作者末尾；数的是页面左缘 x 272–292、y 60–200 这一条：probe-sliver-before/m-1.png 浅蓝像素 310 个（y 85–146）；probe-sliver/m-1.png 浅蓝像素 0 个
+  真鼠标从「Llion Jones」拖到「llion@google.com」；数的是页面左缘 x 272–292、y 250–380 这一条：probe-sliver-before/m-3.png 浅蓝像素 170 个（y 281–314）；probe-sliver/m-3.png 浅蓝像素 0 个
+  护栏用例自己截的「划线翻译」视图（e1440 是补修之前那一轮，f1440 是最终代码上重跑的那一轮）；数的是页面左缘 x 272–292、y 50–890 这一条：e1440/selection-dark.png 浅蓝像素 310 个（y 168–229）；e1440/selection-light.png 浅蓝像素 310 个（y 168–229）；f1440/selection-dark.png 浅蓝像素 0 个；f1440/selection-light.png 浅蓝像素 0 个
+  选区里零宽的矩形（就是被圈进去的 <br>）：修之前 [[276, 85, 0, 20], [276, 99, 0, 20], [276, 113, 0, 20], [276, 127, 0, 20]]；修之后 [[276, 85, 0, 20], [276, 99, 0, 20], [276, 113, 0, 20], [276, 127, 0, 20]]（还在选区里，只是不画底色了）
+  选区文字（修之后）："scholarly works.Attention Is All You NeedAshish Vaswani∗Google Brainavaswani@google.com"
+  对照：pdf.js 官方组件（node_modules 里的 web/pdf_viewer.mjs + web/pdf_viewer.css，版本 6.5.438）上做同样的拖选——
+    1：scholarly works → avaswani@google.com；选区矩形 10 块；<br> 的 ::selection 底色 rgba(0, 0, 0, 0)；第 1 页 <br> 104 个、片段 172 个
+    2：solely for use → avaswani@google.com；选区矩形 12 块；<br> 的 ::selection 底色 rgba(0, 0, 0, 0)；第 1 页 <br> 104 个、片段 172 个
+    3：performing models also → mechanisms, dispensing；选区矩形 0 块；<br> 的 ::selection 底色 rgba(0, 0, 0, 0)；第 1 页 <br> 104 个、片段 172 个
+    4：Jakob Uszkoreit → Illia Polosukhin；选区矩形 33 块；<br> 的 ::selection 底色 rgba(0, 0, 0, 0)；第 1 页 <br> 104 个、片段 172 个
+    （npm 包 6.5 起不再带 web/viewer.html，所以对照页是用官方 PDFViewer 组件自己搭的一页；页面脚本错误 0 条，控制台另有 1 条 404 的「Failed to load resource」，页面自己的脚本、样式、PDF 都加载成功（否则 PDFViewer 建不起来、量不出读数）；那一条多半是浏览器自动请求的图标，没有去追）
+
+十、构建产物（sha256 由 build-verify.py 现算，只读挂载 DMG 核对后即卸载；产物从来没有启动过）
+  r1–r3 是更早的三次构建（都是收尾轮修改过程中的，已被后一次覆盖），sha256.txt 是最终那一次构建之后量的，
+  sha256-now.txt 是写报告前又量的（和 sha256.txt 逐行相同：是）。每次的方括号后面是量的时候。
+  [sha256-r1.txt  2026-12-27 14:41 量的]
+    标识 com.netboss.paper-reader，版本 0.1.0；包内文件合计 127,002,841 字节
+    主程序 paper_reader：15,955,200 字节，sha256 f9cac91a7697975769a98f03d4d34c4a2b1ffb5cea780d59c436c4bfb18cefc2，修改时间 2026-12-27 14:29:44
+    sidecar pi-agent：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 14:28:24
+    target/release/paper_reader 与包内主程序 sha256 相同：True
+    paper_reader_0.1.0_aarch64.dmg：48,195,009 字节，sha256 6620b5cb8f2923fe665aae3404754d7b19f730ea50e2a731c7e809eaf17f07f3，修改时间 2026-12-27 14:30:16
+    DMG 里的 .app：标识 com.netboss.paper-reader，版本 0.1.0
+    里面主程序 sha256 与上面相同：True
+    里面 sidecar sha256 与上面相同：True
+    已卸载：True
+  [sha256-r2.txt  2026-12-27 15:15 量的]
+    标识 com.netboss.paper-reader，版本 0.1.0；包内文件合计 127,002,841 字节
+    主程序 paper_reader：15,955,200 字节，sha256 f9cac91a7697975769a98f03d4d34c4a2b1ffb5cea780d59c436c4bfb18cefc2，修改时间 2026-12-27 14:43:25
+    sidecar pi-agent：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 14:42:09
+    target/release/paper_reader 与包内主程序 sha256 相同：True
+    paper_reader_0.1.0_aarch64.dmg：48,194,998 字节，sha256 8c4ce0ca01a881ba526b6f30f3788cb37fd7585b9486fdbd72f36039a87d69b9，修改时间 2026-12-27 14:43:46
+    DMG 里的 .app：标识 com.netboss.paper-reader，版本 0.1.0
+    里面主程序 sha256 与上面相同：True
+    里面 sidecar sha256 与上面相同：True
+    已卸载：True
+  [sha256-r3.txt  2026-12-27 17:12 量的]
+    标识 com.netboss.paper-reader，版本 0.1.0；包内文件合计 127,002,841 字节
+    主程序 paper_reader：15,955,200 字节，sha256 cd85f99997df0c610be4d86837628a4b556dd7c75b276d7c5d56a888d9f3b11b，修改时间 2026-12-27 15:16:41
+    sidecar pi-agent：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 15:15:20
+    target/release/paper_reader 与包内主程序 sha256 相同：True
+    paper_reader_0.1.0_aarch64.dmg：48,194,996 字节，sha256 a962b199d22a3c94602f03220c0c808534498f4d8ef863d0fe489aa64102d7c8，修改时间 2026-12-27 15:17:03
+    DMG 里的 .app：标识 com.netboss.paper-reader，版本 0.1.0
+    里面主程序 sha256 与上面相同：True
+    里面 sidecar sha256 与上面相同：True
+    已卸载：True
+  [sha256.txt  2026-12-27 17:14 量的]
+    标识 com.netboss.paper-reader，版本 0.1.0；包内文件合计 127,002,841 字节
+    主程序 paper_reader：15,955,200 字节，sha256 de6f402f10732b12666c4ecb5723102cbe9a1fda12e737c6f100b665852cfdd6，修改时间 2026-12-27 17:13:29
+    sidecar pi-agent：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 17:12:13
+    target/release/paper_reader 与包内主程序 sha256 相同：True
+    paper_reader_0.1.0_aarch64.dmg：48,194,835 字节，sha256 abe918fdb71398abea251b1eef661c1f956b83f6247c3a6154e8e8c2572929c2，修改时间 2026-12-27 17:14:01
+    DMG 里的 .app：标识 com.netboss.paper-reader，版本 0.1.0
+    里面主程序 sha256 与上面相同：True
+    里面 sidecar sha256 与上面相同：True
+    已卸载：True
+  [sha256-now.txt  2026-12-27 17:32 量的]
+    标识 com.netboss.paper-reader，版本 0.1.0；包内文件合计 127,002,841 字节
+    主程序 paper_reader：15,955,200 字节，sha256 de6f402f10732b12666c4ecb5723102cbe9a1fda12e737c6f100b665852cfdd6，修改时间 2026-12-27 17:13:29
+    sidecar pi-agent：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 17:12:13
+    target/release/paper_reader 与包内主程序 sha256 相同：True
+    paper_reader_0.1.0_aarch64.dmg：48,194,835 字节，sha256 abe918fdb71398abea251b1eef661c1f956b83f6247c3a6154e8e8c2572929c2，修改时间 2026-12-27 17:14:01
+    DMG 里的 .app：标识 com.netboss.paper-reader，版本 0.1.0
+    里面主程序 sha256 与上面相同：True
+    里面 sidecar sha256 与上面相同：True
+    已卸载：True
+
+【构建之后哪些源文件动过、产物 sha256 现算（postbuild-check.py，2026-12-27 17:32 量的；构建刚完成的 17:14 也量过一次，那时「构建开始之后动过的应用源码」是 0 个——下面的 8 个都是 17:24 以后变异检查写回的）】postbuild-check-now.txt
+  最终构建（第二次，补了文本层 <br> 选区那一条之后）：sidecar 17:12:13、主程序 17:13:29、DMG 17:14:01（2026-12-27）
+  构建开始前 4 分钟起到现在，源目录里改动过的文件（11 个）：
+    17:08:28  构建开始前  测试  src/reader/__tests__/textLayerCss.test.ts
+    17:09:56  构建开始前  应用源码  src/style.css
+    17:24:31  构建开始后  应用源码  src/components/layout/NotesPanel.vue
+    17:24:55  构建开始后  测试  src/__tests__/overflow/measure.ts
+    17:24:55  构建开始后  应用源码  src/components/reader/PdfReader.vue
+    17:24:56  构建开始后  应用源码  src/components/reader/TranslatedPageLayer.vue
+    17:24:57  构建开始后  应用源码  src/components/reader/TranslateView.vue
+    17:24:58  构建开始后  应用源码  src/components/layout/HomeView.vue
+    17:24:59  构建开始后  应用源码  src/components/library/PaperLibrary.vue
+    17:25:00  构建开始后  应用源码  src/components/ai/ChatPanel.vue
+    17:25:02  构建开始后  应用源码  src/App.vue
+  
+  构建开始（17:12）之后动过的应用源码：8 个
+    17:24:31  src/components/layout/NotesPanel.vue  已入库=True  与HEAD一致=True
+    17:24:55  src/components/reader/PdfReader.vue  已入库=True  与HEAD一致=True
+    17:24:56  src/components/reader/TranslatedPageLayer.vue  已入库=True  与HEAD一致=True
+    17:24:57  src/components/reader/TranslateView.vue  已入库=True  与HEAD一致=True
+    17:24:58  src/components/layout/HomeView.vue  已入库=True  与HEAD一致=True
+    17:24:59  src/components/library/PaperLibrary.vue  已入库=True  与HEAD一致=True
+    17:25:00  src/components/ai/ChatPanel.vue  已入库=True  与HEAD一致=True
+    17:25:02  src/App.vue  已入库=True  与HEAD一致=True
+  
+  安装包里的产物（现算）：
+    主程序：15,955,200 字节，sha256 de6f402f10732b12666c4ecb5723102cbe9a1fda12e737c6f100b665852cfdd6，修改时间 2026-12-27 17:13:29
+    sidecar：110,948,208 字节，sha256 dced59ed7ecc131b166e1f7173b6d5263bdc62929121bb75a0b03d6b1624efb5，修改时间 2026-12-27 17:12:13
+    DMG：48,194,835 字节，sha256 abe918fdb71398abea251b1eef661c1f956b83f6247c3a6154e8e8c2572929c2，修改时间 2026-12-27 17:14:01
+    .app 包内文件合计 127,002,841 字节（121.12 MiB）
+  
+  [sha256-report-time.txt  2026-12-27 18:26 量的：写 worker_done 之前又算了 DMG 和包内主程序这两样]
+    abe918fdb71398abea251b1eef661c1f956b83f6247c3a6154e8e8c2572929c2  dmg/paper_reader_0.1.0_aarch64.dmg
+    de6f402f10732b12666c4ecb5723102cbe9a1fda12e737c6f100b665852cfdd6  macos/paper_reader.app/Contents/MacOS/paper_reader
+  构建之后动过 src / src-tauri / sidecar 的提交：5af1593 test(translate): compare the cached run against the stored rows, not pre-retry timestamps
+  这些提交对该范围的改动：1 file changed, 7 insertions(+), 1 deletion(-)
+  改动落在新文件的这些行上（git diff -U0）：+1419 起 6 行、+1426；commands.rs 里 #[cfg(test)] 在第 1050 行、mod tests { 在第 1051 行 → 全部在测试模块里，不进安装包
+
+  前端产物对应关系：把打包那一次的 dist/ 拷出来，再用已提交的源码 pnpm build 重打一份，逐文件比 sha256——
+    构建时的 dist 66 个文件、重打的 dist 66 个文件，文件名和内容都相同的 66 个，只在一边的 0 个
+    重打的 dist 里带着「.textLayer br::selection」那条规则的样式表：1 个（index-grbeTc06.css）
+
+十一、门禁里偶发变红的一条用例（PaperLibrary「FTS 不可用时退回本地的标题 / 作者 / 年份过滤，之后不再反复试」）
+  现象：第一次串着门禁提交时红过一次（2026-12-27 15:21）——「AssertionError: expected vi.fn() to be called 1 times,
+        but got 2 times」，PaperLibrary.test.ts:627。那一次的日志被随后通过的那一次同名覆盖了（取证时的疏漏），
+        红的那几行取自会话记录。
+  根因：同文件「检索框」那几条老用例用真定时器打了检索词就走，组件不卸载，250ms 的检索防抖还挂在进程里，会落到
+        后面的用例头上。带探针把整个前端测试集跑 10 遍（加 8 个空转进程的负载），其中 1 遍在最后一条检索用例里
+        看到落下来的调用 ["ATTENTION"]（不是那条用例自己的）；落到「数调用次数」的那一条上就会红。
+  修法：PaperLibrary.test.ts 每个用例之后自动卸载组件（卸载时防抖定时器被清掉）。
+  对照（同一个探针：用例 a 打一个检索词就走；用例 b 真等 300ms，看 fts_search 被调了几次）：
+
+【修复前】stray-probe.txt
+  a done
+  b: calls ["ATTENTION"]
+  c: setTimeout 被替换 = true
+  c: setImmediate 被替换 = true
+  
+
+【修复后（只多一行 enableAutoUnmount）】stray-probe-fixed.txt
+  a done
+  b: calls []
+  
+  修复后带探针把整个前端测试集跑 12 遍（同样的负载）：检索那几条用例里看到的调用
+    12 遍：ch） > FTS 片段里「」包着的词在标题、作者上高亮 ["att"]
+    12 遍：文献进列表（哪怕标题、作者里都没有这个词，比如笔记命中） ["跨模态"]
+    12 遍：时退回本地的标题 / 作者 / 年份过滤，之后不再反复试 ["kaiming","2023"]
+
+【那 12 遍的结果】full-repeat-fixed.log
+  applied; backup sha256 3ded6acdf9f50b08
+  run 1 green 15:39:36
+  run 2 green 15:39:58
+  run 3 green 15:40:21
+  run 4 green 15:40:43
+  run 5 green 15:41:05
+  run 6 green 15:41:28
+  run 7 green 15:41:51
+  run 8 green 15:42:14
+  run 9 green 15:42:36
+  run 10 green 15:42:59
+  run 11 green 15:43:22
+  run 12 green 15:43:44
+  restored; same as backup: True sha256 3ded6acdf9f50b08
+  runs 12, red 0
+  
+
+  另一条（Rust）：commands::tests::paper_translation_commands_reach_the_model_and_come_back，报告提交之前的那一轮门禁上撞见的
+  （cargo-test-commit-b2.log，2026-12-27 18:27 在量的）：
+    test commands::tests::paper_translation_commands_reach_the_model_and_come_back ... FAILED
+    thread 'commands::tests::paper_translation_commands_reach_the_model_and_come_back' (19526944) panicked at src/commands.rs:1420:9:
+    assertion `left == right` failed
+    test result: FAILED. 309 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+    两边第一个不一样的字在第 317 个（从 0 数）。左边（缓存那一轮）… model: "m", updated_at: "2026-12-27 10:27:05"；右边（第一次翻完读出来的）… model: "m", updated_at: "2026-12-27 10:27:04"
+  根因：用例最后一步拿「全部命中缓存的那一轮」和第一次翻完读出来的段落比整行相等，中间却做了一次单段重译；
+        重译会把那一段的 updated_at 刷新，而它只有秒级精度，用例刚好跨过秒的边界时两边就差一秒。
+  这条用例是哪次提交带进来的（git log -S）：
+    02f5acb 2026-12-25 05:06 perf(ai): translate without thinking and warm the local model
+  这条用例的 98 行最后一次是哪些提交改的（git blame --line-porcelain -L 1326,1423，对着 4577ae5）：
+    02f5acb 2026-12-25 05:06 perf(ai): translate without thinking and warm the local model：69 行
+    bd19e7d 2026-12-25 08:14 fix(translate): show which segments are being translated：29 行
+    一共 98 行
+  时间戳是这么写的（src-tauri/src/translate/mod.rs 里带 updated_at 的那几行）：
+    SET source_hash = ?3, source_text = ?4, translated_text = '', status = 'pending', model = '', updated_at = datetime('now')
+    "UPDATE translations SET status = ?3, updated_at = datetime('now')
+    SET translated_text = ?3, status = 'done', model = ?4, updated_at = datetime('now')
+  修法：重译之后先从库里读出现存的段落，缓存那一轮返回的和它比，仍然是整行相等。对照（只跑这一条用例，每遍一份日志）：
+    旧断言，重译之前故意等 1.1 秒，第 1 遍（2026-12-27 18:30）：test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.15s
+    旧断言，重译之前故意等 1.1 秒，第 2 遍（2026-12-27 18:30）：test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.13s
+    旧断言，重译之前故意等 1.1 秒，第 3 遍（2026-12-27 18:30）：test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.13s
+    新断言，同样等 1.1 秒，第 1 遍（2026-12-27 18:30）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.16s
+    新断言，同样等 1.1 秒，第 2 遍（2026-12-27 18:31）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.14s
+    新断言，同样等 1.1 秒，第 3 遍（2026-12-27 18:31）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 1.13s
+    新断言，去掉等待（最终代码），第 1 遍（2026-12-27 18:31）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 0.04s
+    新断言，去掉等待（最终代码），第 2 遍（2026-12-27 18:31）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 0.04s
+    新断言，去掉等待（最终代码），第 3 遍（2026-12-27 18:31）：test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 309 filtered out; finished in 0.03s
+
+【新断言的变异检查（把应用代码里「全部命中缓存时返回什么」改坏，看这条用例红不红）】mutation-flake-fix.txt
+  改掉的那条断言的变异检查：应用代码 run_translate_paper 末尾「返回库里现存的段落」改坏，看用例红不红。
+  被改的那条断言：let (cached, marks) = translate(full_text); assert_eq!(cached, stored);
+  commands.rs 的 sha256（跑之前、每个变异跑完写回后都核对过）：74a496d11e024be9fd270f0b6d84072637a84c493fdd38af8b3ec1037f772a07
+  MUTANT-A：全部命中缓存时，把第一段的译文改掉再返回 → 退出码 101，红；thread 'commands::tests::paper_translation_commands_reach_the_model_and_come_back' (19556934) panicked at src/commands.rs:1432:9:
+  MUTANT-B：全部命中缓存时，少返回最后一段 → 退出码 101，红；thread 'commands::tests::paper_translation_commands_reach_the_model_and_come_back' (19557356) panicked at src/commands.rs:1430:9:
+  MUTANT-C：全部命中缓存时，把第一段的状态改成 pending 再返回 → 退出码 101，红；thread 'commands::tests::paper_translation_commands_reach_the_model_and_come_back' (19557839) panicked at src/commands.rs:1432:9:
+  
+
+十二、纪律自查（现量）
+  heredoc 扫描（会话记录里所有 Bash 调用的 command，找 << 与 <<<）：
+    Bash 调用数: 3795 命中: 10
+      2026-12-26 15:32:27 | 命中处 1 | python3 - <<'PY' ⏎ import re ⏎ path = "src/components/ai/__tests__/ChatPanel.te
+      2026-12-26 16:00:41 | 命中处 1 | python3 - <<'PY' ⏎ path = "src/components/layout/__tests__/AiPanel.test.ts" ⏎ t
+      2026-12-26 16:10:01 | 命中处 1 | python3 - <<'PY' ⏎ path = "src/reader/__tests__/annotationStore.test.ts" ⏎ text
+      2026-12-26 16:14:50 | 命中处 1 | python3 - <<'PY' ⏎ path = "src/components/settings/__tests__/ProviderSettings
+      2026-12-26 17:43:29 | 命中处 1 | python3 - <<'PY' ⏎ path = "src-tauri/src/agent/mod.rs" ⏎ lines = open(path, enc
+      2026-12-26 23:22:06 | 命中处 1 | cat > /private/tmp/layer-debug.test.ts <<'EOF' ⏎ EOF ⏎ rm -f /private/tmp/layer-debug.test.ts; node -e "1" ; 
+       | 命中处 1 | etboss/project/paper_reader && cat > /private/tmp/layer-debug.test.ts <<'EOF' ⏎ EOF ⏎ rm -f /private/tmp/layer-debug.test.ts; node -e "1" ; 
+      2026-12-27 04:54:36 | 命中处 1 | python3 - <<'EOF' ⏎ EOF ⏎ echo skip
+      2026-12-27 07:45:01 | 命中处 1 | python3 - <<'PYEOF' ⏎ import pathlib ⏎ p = pathlib.Path('src-tauri/src/bridge/tool
+      2026-12-27 12:18:20 | 命中处 1 | cat >> /dev/null <<'EOF' ⏎ EOF ⏎ echo skip
+  整个会话里命令文本带「<<」的 Bash 调用，按任务批次分开（批次的起止取自会话记录：派工消息的时刻、worker_done 的时刻）：
+    R0 速修批：1 条，其中 heredoc 1 条
+        2026-12-26 15:32:27｜heredoc｜python3 - <<'PY'
+    R1 布局重构：3 条，其中 heredoc 3 条
+        2026-12-26 16:00:41｜heredoc｜python3 - <<'PY'
+        2026-12-26 16:10:01｜heredoc｜python3 - <<'PY'
+        2026-12-26 16:14:50｜heredoc｜python3 - <<'PY'
+    R2 助手聚焦与更新通道：1 条，其中 heredoc 1 条
+        2026-12-26 17:43:29｜heredoc｜python3 - <<'PY'
+    R3 译文排版保真：4 条，其中 heredoc 2 条
+        2026-12-26 23:22:06｜heredoc｜cat > /private/tmp/layer-debug.test.ts <<'EOF'
+        2026-12-26 23:37:09｜grep 检查命令（拿 << 当搜索词，不是 heredoc）｜cd /Users/netboss/project/paper_reader; grep -c "<<" scripts/p3r3-testcount.sh; 
+        2026-12-26 23:37:46｜grep 检查命令（拿 << 当搜索词，不是 heredoc）｜cd /Users/netboss/project/paper_reader; grep -c "<<" scripts/p3r3-testcount.sh s
+        2026-12-27 04:54:36｜heredoc｜python3 - <<'EOF'
+    R4 T1–T8：1 条，其中 heredoc 1 条
+        2026-12-27 07:45:01｜heredoc｜python3 - <<'PYEOF'
+    R4 收尾轮：1 条，其中 heredoc 1 条
+        2026-12-27 12:18:20｜heredoc｜cat >> /dev/null <<'EOF'
+  收尾轮任务（task_624dd132d9ce）是 2026-12-27 11:53:28 派下来的；那之后到生成这份文件为止，Bash 调用 740 次。
+  收尾轮里命中 heredoc 的：1 次
+    2026-12-27 12:18:20：cat >> /dev/null <<'EOF' ⏎ EOF ⏎ echo skip
+  收尾轮里「cat > 文件」后面直接跟了多行内容、却没有用文件工具的：1 次
+    2026-12-27 13:03:51：cat > /tmp/p3r4-evidence/final/add-view.py
+      执行结果：Exit code 1 ⏎ (eval):2: command not found: import ⏎ (eval):3: no matches found: pathlib.Path(sys.argv[1]) ⏎ (eval):4: command not found: views ⏎ (eval):5: no matches found: views.read_text(encoding=utf-8) ⏎ (ev
+  这两条命令各有多少行（cmd-lines.py）：
+    2026-12-26T23:45:01 总行数 66 | 第一行： python3 - <<'PYEOF'
+    heredoc 正文行数 64 | 结束符之后还有 0 行
+    2026-12-27T05:03:51 总行数 34 | 第一行： cat > /tmp/p3r4-evidence/final/add-view.py
+    第一行之后还有 33 行
+  R4 期间（06:50 起）提到 owner 真实数据目录、updater.key 的工具调用（find-pdfs.py；其中 Bash 那几条要逐条看是 stat 还是 sqlite3 -readonly）：
+    带这 6 个 arXiv 编号的路径（去重）：
+    R4 期间提到 owner 真实数据目录 / updater.key 的调用：16 次
+    2026-12-26T22:53:28.376Z Write ｜ /tmp/p3r4-evidence/plan.md
+    2026-12-27T06:28:20.411Z Write ｜ /tmp/p3r4-evidence/final/build-dmg.sh
+    2026-12-27T06:30:43.957Z Bash ｜ grep -n -E "Finished|Running beforeBuildCommand|Bundling|Built application|updater|\.sig|tar\.gz|warning: unused|error" /tmp/p3r4-evidence/final/build-dmg.log | cut -c1-200 | tail -n 16; echo "--- bundle dirs"; ls -la src-tauri/target/release/bundle/macos/ 2>/
+    2026-12-27T06:42:53.832Z Bash ｜ git log --format='%h %ci %s' -10 | cut -c1-110 && echo --- && stat -f '%Sm %z bytes %N' -t '%Y-%m-%d %H:%M:%S' api_key.md /Users/netboss/.paper_reader/updater.key 2>&1 && echo --- && ls -la "/Users/netboss/Library/Application Support/" | grep -i -E 'paper' ; e
+    2026-12-27T06:43:18.689Z Bash ｜ stat -f '%Sm %z bytes %N' -t '%Y-%m-%d %H:%M:%S' "/Users/netboss/Library/Application Support/com.paperreader.app/library.db" && sqlite3 -readonly "/Users/netboss/Library/Application Support/com.paperreader.app/library.db" 'PRAGMA user_version; SELECT "papers",
+    2026-12-27T06:43:55.818Z Bash ｜ sqlite3 -readonly "/Users/netboss/Library/Application Support/com.paperreader.app/library.db" 'SELECT "schema", MAX(version) FROM schema_migrations; SELECT "notes", COUNT(*) FROM notes; SELECT "providers", COUNT(*) FROM model_providers;' 2>&1 | head -6
+    2026-12-27T07:04:36.760Z Write ｜ /tmp/p3r4-evidence/final/gen-evidence.py
+    2026-12-27T07:34:38.754Z Edit ｜ /Users/netboss/project/paper_reader/docs/reports/三期验收点检单.md
+    2026-12-27T09:20:18.416Z Write ｜ /tmp/p3r4-evidence/final/gen-evidence-2.py
+    2026-12-27T09:50:41.112Z Edit ｜ /Users/netboss/project/paper_reader/docs/reports/三期验收点检单.md
+    2026-12-27T09:50:54.871Z Edit ｜ /Users/netboss/project/paper_reader/docs/reports/三期验收点检单.md
+    2026-12-27T10:00:58.416Z Write ｜ /Users/netboss/project/paper_reader/docs/reports/P3R4-验收报告.md
+    2026-12-27T10:17:21.176Z Bash ｜ grep -o '/Users/[^" ,)]*' /tmp/p3r4-evidence/r4-lab-align.html 2>/dev/null | sort | uniq -c | head -n 12; echo ---; grep -o '"pdf": *"[^"]*"\|url: *[^,]*' /tmp/p3r4-evidence/r4-lab-align.html 2>/dev/null | head -n 10; echo ---; grep -n 'PDF\|pdf' /tmp/p3r4-evi
+    2026-12-27T10:17:35.638Z Write ｜ /tmp/p3r4-evidence/final/find-pdfs.py
+    2026-12-27T10:18:29.846Z Edit ｜ /Users/netboss/project/paper_reader/docs/reports/P3R4-验收报告.md
+    2026-12-27T10:38:40.718Z Bash ｜ grep -v 'staged-or-modified: A\|^staged-or-modified: M  docs' /tmp/p3r4-evidence/final/gate-commit-b3.out | cut -c1-170 | sed -n '14,60p'; echo "=== staged (non-asset)"; grep 'staged-or-modified' /tmp/p3r4-evidence/final/gate-commit-b3.out | grep -v ' p3r4-fin
+  api_key.md：修改时间 2026-12-06 00:34:47，176 字节（只取了修改时间，没有读内容）
+  ~/.paper_reader/updater.key：修改时间 2026-12-26 19:11:07，348 字节（只取了修改时间，没有读内容）
+  owner 的真实库 library.db：修改时间 2026-12-26 14:59:51，458752 字节
+  schema 版本（sqlite3 -readonly）：schema 11
+  新数据目录 com.netboss.paper-reader：还不存在（在就说明新 .app 启动过）
+  进程 paper_reader（应用本体）：0 个
+  进程 m5_ui_bridge（联调桥）：0 个
+  进程 pi-agent（桥带的 sidecar）：0 个
+  进程 假上游：0 个
+  端口 18002（联调桥）：没有监听
+  端口 24621（假上游）：没有监听
+  端口 24631（护栏用的 Vite 开发服务器）：没有监听
+  端口 1420（pnpm dev）：没有监听
+
+十三、报告里的数字回查（check-report.py：报告 P3R4-验收报告.md 里的每个数字、每个提交哈希、每个反引号里的名字，
+    在这份证据、点检单、上一次 worker_done 正文、提交说明、git log、cargo test -- --list 和被引用的源文件里找一遍）
+  报告 339 行；数字 / 哈希 / 反引号里一共 405 个不同的记号
+  在语料里找不到的：18 个
+  第 25 行 [路径（磁盘上有）] src-tauri/src/bridge/tools.rs｜- 2026-12-27 07:45:01（T4 进行中）：`python3 - <<'PYEOF'`，往里写了 64 行 Python，给 `src-tauri/src/brid
+  第 32 行 [反引号] .gitignore｜- `api_key.md`：没动（修改时间仍是 12 月 6 日 00:34），在 `.gitignore` 里；没有任何命令打印过它的内容。
+  第 33 行 [反引号] .app.tar.gz｜- `~/.paper_reader/updater.key`：没碰（修改时间仍是 12 月 26 日 19:11，R2 生成时的）。本批打包关掉了更新包的生成（`createUpdaterArtifacts` 为 false），构建全程不需要签名私钥；`bundle/macos` 里那对 `.ap
+  第 36 行 [路径（磁盘上有）] docs/design/二期-agent架构-评审意见.md｜- `prototype/` 没有改：并排图用的「隐去导航条」是截图脚本运行时注入的一段样式，文件本身没动。PM 的 `docs/design/二期-agent架构-评审意见.md
+  第 40 行 [路径（磁盘上有）] /tmp/p3r4-final-bridge-db｜- **联调桥**（`src-tauri/examples/m5_ui_bridge.rs`，18002 端口）带临时库 `/tmp/p3r4-final-bridge-db`：真
+  第 43 行 [路径（磁盘上有）] seed.py｜- **临时库里的数据都是经桥的正式命令铺的**（`seed.py`，走真实的导入、建目录、建会话、加备注、翻译）：3 篇文献（Attention Is All You Need、
+  第 44 行 [路径（磁盘上有）] src/__tests__/overflow/views.ts｜- **这一轮前端不再走 `pnpm dev`**：护栏用例在 vitest 里起一个 Vite 开发服务器（24631），用 `playwright-core` 驱动本机的 Go
+  第 65 行 [反引号] git log --shortstat｜- 文件数和增删行数取自 `git log --shortstat`；测试数取自各次提交前的门禁日志（文字证据第六节；T1 那一次没有落盘，数字出自会话记录里的输出）。T2 没有新增前端用例（只同步了类型和测试夹具），所以还是 775。R3 收官时是前端 770 条 / 45 个文件、Rust 29
+  第 156 行 [路径（磁盘上有）] LibrarySidebar.vue｜- **D1. 左栏 260px、右栏 340px；原型是 232px、320px。** 各宽 28px、20px。取自 `LibrarySidebar.vue`、`ToolDoc
+  第 156 行 [路径（磁盘上有）] ToolDock.vue｜- **D1. 左栏 260px、右栏 340px；原型是 232px、320px。** 各宽 28px、20px。取自 `LibrarySidebar.vue`、`ToolDoc
+  第 224 行 [反引号·像路径但找不到] docs/reports/assets/p3r4-final-01…10｜## 五、验收 2：原型与真软件并排（`docs/reports/assets/p3r4-final-01…10`）
+  第 274 行 [路径（磁盘上有）] src/__tests__/overflow/homeFlow.test.ts｜## 八、验收 6：首页全流程（`src/__tests__/overflow/homeFlow.test.ts`）
+  第 297 行 [反引号] set -o pipefail｜- 十二个动代码的提交都是全量门禁绿了才提交的。T2、T3、`c0467a4`、T6、T7、T8 和收尾轮的三次（`ebea1f8`、`4577ae5`、`5af1593`），门禁和提交是用 `&&` 串在同一条命令里跑的（带 `set -o pipefail`，门禁红了提交不了），日志落了盘。T1
+  第 297 行 [反引号] git rm --cached｜- 十二个动代码的提交都是全量门禁绿了才提交的。T2、T3、`c0467a4`、T6、T7、T8 和收尾轮的三次（`ebea1f8`、`4577ae5`、`5af1593`），门禁和提交是用 `&&` 串在同一条命令里跑的（带 `set -o pipefail`，门禁红了提交不了），日志落了盘。T1
+  第 300 行 [反引号] expected vi.fn() to be called 1 times, but got 2 times｜- **门禁里偶发变红过的一条用例，根因已修**（文字证据第十一节）：`PaperLibrary` 的「FTS 不可用时退回本地的标题 / 作者 / 年份过滤，之后不再反复试」，15:21 红过一次（`expected vi.fn() to be called 1 times, but got 2
+  第 333 行 [路径（磁盘上有）] docs/reports/assets/p3r4-final-*.jpg｜- 截图：`docs/reports/assets/p3r4-final-*.jpg`，31 张，合计 5.30 MB。
+  第 337 行 [路径（磁盘上有）] docs/reports/assets/p3r4-final-evidence.txt｜- 文字证据：`docs/reports/assets/p3r4-final-evidence.txt`——代码位置、溢出护栏各轮读数、首页全流程读数、视图盖住的探针、假上游请求日
+  第 338 行 [路径（磁盘上有）] /tmp/p3r4-evidence/final/assets-old-r1/｜- 取证机上的原件在 `/tmp/p3r4-evidence/`（重启即失）：脚本、各轮日志、读数 JSON、截图原图（PNG）。更早一轮的 30 张图和一份文字证据（按原型自带截
