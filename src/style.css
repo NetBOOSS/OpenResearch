@@ -557,6 +557,15 @@ textarea:focus {
   user-select: text;
 }
 
+/*
+ * 行尾的换行符不画选区底色（官方同一条）。这些 <br> 是绝对定位的，各自停在页面左上角起的一行行
+ * 位置上；选区跨几行就会把它们圈进去，不压掉的话每圈进一个，页面左缘就多一个小蓝块（真鼠标
+ * 拖选也会，收尾轮看并排截图时发现）。
+ */
+.textLayer br::selection {
+  background: transparent;
+}
+
 .textLayer > :not(.markedContent),
 .textLayer .markedContent span:not(.markedContent) {
   z-index: 1;

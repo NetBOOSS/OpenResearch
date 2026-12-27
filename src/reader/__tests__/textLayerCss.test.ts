@@ -38,7 +38,8 @@ const officialRules = parseRules(officialTextLayerBlock()).rules;
 
 /**
  * 官方规则 → 抄本里对应的规则，一对一（选择器列表里的每个选择器各算一条）。
- * 编辑层（.highlight、.highlighting、.endOfContent、选区色）本软件不用，不抄。
+ * 编辑层（.highlight、.highlighting、.endOfContent）本软件不用，不抄；选区色里只抄「换行符上不画
+ * 底色」那一条（见下面的用例），其余（底色跟随系统强调色、文字保持透明）沿用浏览器默认的。
  */
 const COPIED = [
   [".textLayer", ".textLayer"],
@@ -50,6 +51,7 @@ const COPIED = [
   ],
   [".textLayer .markedContent", ".textLayer .markedContent"],
   ['.textLayer span[role="img"]', '.textLayer span[role="img"]'],
+  [".textLayer br::selection", ".textLayer br::selection"],
 ] as const;
 
 const SIZED = ".textLayer > :not(.markedContent)";
@@ -82,6 +84,15 @@ describe("pdf.js 文本层的官方样式：style.css 里的平铺抄本", () =>
       "calc(var(--total-scale-factor) * var(--min-font-size))",
     );
     expect(root?.get("--min-font-size-inv")).toBe("calc(1 / var(--min-font-size))");
+  });
+
+  it("换行符上的选区底色是透明的（漏了它，多行选区会在页面左缘多出几个小蓝块）", () => {
+    // 文本层里的 <br> 和片段一样是绝对定位的，各自停在页面左上角起的一行行位置上；选区跨几行就
+    // 会圈进几个 <br>。不压掉它们的选区底色，每圈进一个，页面左缘就多一个小蓝块——真鼠标拖选
+    // 也会（三期 R4 收尾轮看并排截图时发现，官方 pdf.js 组件上有这一条、没有这个现象）。
+    const copied = app.rules.get(".textLayer br::selection");
+    expect(copied?.get("background")).toBe("transparent");
+    expect(officialRules.get(".textLayer br::selection")?.get("background")).toBe("transparent");
   });
 
   it("抄本里同一条规则不重复写同一个属性（后写的会盖住官方的值）", () => {
