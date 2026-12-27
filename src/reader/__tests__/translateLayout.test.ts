@@ -8,6 +8,7 @@ import {
   layoutPerf,
   linearize,
   sliceByFraction,
+  translationTextWithoutTables,
   type SegmentState,
 } from "../translateLayout";
 import { pageTextIndex, type PageTextSource, type TextItem } from "../text";
@@ -903,5 +904,26 @@ describe("表格翻译开关（R5-B/B2）", () => {
     const blocks = buildPageLayouts([tablePage()], [], { includeTables: true })[0]!.blocks;
     // 表题 + 三行表格 + 正文：都出了块，纵向顺序与版面一致。
     expect(blocks.map((block) => block.rect.top)).toEqual([750, 738, 726, 714, 700]);
+  });
+
+  it("送译的全文（R5-B 验收修正）：表格不译时表格段整段剔掉、不产生翻译请求；表题与正文照旧", () => {
+    // 默认（关）：全文里没有表格数据行——这些段不会送模型（省 token），译文页保持原文。
+    const filtered = translationTextWithoutTables([tablePage()]);
+    expect(filtered).not.toContain("Entities 8,285 52,269 45,055 12,905");
+    expect(filtered).not.toContain("Relations 45 23 103 133");
+    expect(filtered.split("\n\n")).toEqual([
+      "Table 1: Dataset Statistics",
+      "We use the datasets listed above for all of the following experiments.",
+    ]);
+    // 开（调用方直接送全文）：表格段回到送译文本里。
+    expect(pageTextIndex([tablePage()])[0]!.text).toContain("Entities 8,285 52,269 45,055 12,905");
+    // 跨页：每页各剔各的，页间照旧空一行；没有表格的页原样。
+    const secondPage = srcPage([wideLine("Second page prose paragraph about benchmarks.", 700)]);
+    const across = translationTextWithoutTables([tablePage(), secondPage]);
+    expect(across.split("\n\n")).toEqual([
+      "Table 1: Dataset Statistics",
+      "We use the datasets listed above for all of the following experiments.",
+      "Second page prose paragraph about benchmarks.",
+    ]);
   });
 });

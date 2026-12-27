@@ -3631,6 +3631,41 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
     expect(mocks.setTranslationIncludeTables).toHaveBeenLastCalledWith(false);
   });
+
+  it("送译的全文（R5-B 验收修正）：开关关闭（默认）表格段不产生翻译请求；打开才送", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: tableDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const sentTexts: string[] = [];
+    mocks.translatePaper.mockImplementation((_paperId: number, fullText: string) => {
+      sentTexts.push(fullText);
+      // 后端按全文空行切段、逐段发请求：这里回空段落列表即可再触发下一轮。
+      return Promise.resolve([]);
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+
+    // 默认（关）：点「翻译全文」——送出去的全文里没有表格数据行，这些段不会请求模型。
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+    expect(sentTexts).toHaveLength(1);
+    expect(sentTexts[0]).toContain("We use the datasets listed above");
+    expect(sentTexts[0]).not.toContain("Entities 8,285 52,269 45,055 12,905");
+    expect(sentTexts[0]).not.toContain("Relations 45 23 103 133");
+
+    // 开「包含表格」：再点一轮——表格段回到送译文本里（会真的请求翻译）。
+    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+    expect(sentTexts).toHaveLength(2);
+    expect(sentTexts[1]).toContain("Entities 8,285 52,269 45,055 12,905");
+    expect(sentTexts[1]).toContain("Relations 45 23 103 133");
+  });
 });
 
 // ---------- R5-B/B3：译文可选文字（选中、复制、右键菜单） ----------

@@ -419,6 +419,25 @@ export interface LayoutOptions {
 }
 
 /**
+ * 送译的全文：表格不译（默认）时把表格段整段剔掉——表格区域不产生翻译请求（省 token），
+ * 译文页保持原文。用的是同一套 R3 表格种子 / 几何规则（tableParagraphs），
+ * 与 buildPageLayouts 认的表格完全一致：开关关闭时两边都不含表格段，开关打开时
+ * 调用方直接送全文，两边又都含——段落对位（locateSpans 按段原文找位置）在两种
+ * 情形下都对得上。页与页的拼接、空页跳过与 joinPages 相同。
+ */
+export function translationTextWithoutTables(sources: PageTextSource[]): string {
+  const boxed = pageParagraphs(sources);
+  const pageTexts = boxed.map((paragraphs) => {
+    const table = tableParagraphs(paragraphs);
+    return paragraphs
+      .filter((item) => !table.has(item))
+      .map((item) => item.paragraph.text)
+      .join("\n\n");
+  });
+  return joinPages(pageTexts);
+}
+
+/**
  * 整篇建一遍：每页的段落盒、栏切分、遮白矩形，段落 → 翻译段的归位与译文分摊。
  * 翻译段的「原文文本」是分段依据，段落状态与译文变了不用重跑——渲染层按 segmentIndex
  * 现取现用（见 [`blockViewOf`]）。

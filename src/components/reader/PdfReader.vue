@@ -33,7 +33,11 @@ import {
 } from "../../reader/text";
 import type { SearchItem } from "../../reader/textSearch";
 import { createTextSearch } from "../../reader/useTextSearch";
-import { buildPageLayouts, type PageLayout } from "../../reader/translateLayout";
+import {
+  buildPageLayouts,
+  translationTextWithoutTables,
+  type PageLayout,
+} from "../../reader/translateLayout";
 import {
   anchorRect,
   clearMarks,
@@ -509,8 +513,23 @@ function toggleIncludeTables() {
   void saveIncludeTables(!includeTables.value);
 }
 
+/**
+ * 送译的全文（R5-B 验收修正）：表格不译（默认）时把表格段剔掉——表格区域不产生翻译
+ * 请求（省 token），译文页保持原文；开了「包含表格」才照常送译。页级缓存（cachePageTexts）
+ * 与对话上下文仍用完整全文（fullTextOf），别处不受影响。
+ */
+async function translationTextOf(): Promise<string> {
+  const full = await fullTextOf();
+  if (includeTables.value || pageSources === null) {
+    return full;
+  }
+  const filtered = translationTextWithoutTables(pageSources);
+  // 全篇剔完只剩空白（整篇都是表格的极端情形）：退回全文，别把段落缓存清空。
+  return filtered.trim() === "" ? full : filtered;
+}
+
 function startInplaceTranslation() {
-  void startTranslation(props.paper.id, fullTextOf);
+  void startTranslation(props.paper.id, translationTextOf);
 }
 
 // 译文段落变了（第一次切好段、重译后重读缓存）：排版保真的对位跟着重建。
@@ -1684,7 +1703,7 @@ async function open() {
         .catch(() => undefined)
         .then(() => {
           if (translateOpen.value && jobCanStart(translationJob)) {
-            void startTranslation(props.paper.id, fullTextOf);
+            void startTranslation(props.paper.id, translationTextOf);
           }
         });
     }
