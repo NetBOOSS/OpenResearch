@@ -213,7 +213,8 @@ describe("App 三栏布局壳", () => {
   it("没有打开文献时 AI 栏是工作台会话：对话面板在，会话列表的范围是工作台", async () => {
     const wrapper = mount(App);
     await flushPromises();
-    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("工作台");
+    // R4/T4 起「范围」一句没了：工作台上下文里作用域芯片只有软件级一项。
+    expect(wrapper.find('[data-testid="scope-chip"]').text()).toContain("软件级");
     expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="chat-empty-workspace"]').exists()).toBe(true);
   });

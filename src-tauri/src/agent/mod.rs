@@ -589,6 +589,7 @@ fn prepare(
             paper_context.as_ref(),
             input.page_number,
             &input.page_text,
+            &scope_note(&conn, &session)?,
         ),
         direct_system_prompt: match &paper_context {
             Some(context) => build_system_prompt(context, input.page_number, &input.page_text),
@@ -608,6 +609,68 @@ fn prepare(
         session_ref,
         bridge_runtime,
         direct_read_timeout: None,
+    })
+}
+
+/// 按会话作用域组装系统提示里的一段说明（R4/T4）。工具那头有硬边界，这里让模型
+/// 知道边界在哪、别去撞：目录级附上目录内文献清单（按需 read_paper_text 深入）。
+fn scope_note(
+    conn: &rusqlite::Connection,
+    session: &crate::chat::ChatSessionRecord,
+) -> Result<String, AgentError> {
+    const SCOPE_LIST_CAP: usize = 30;
+    const AUDIT_TAIL: &str = "工具会强制拒绝作用域之外的文献（越权会被拒绝并记录审计）。";
+    Ok(match session.scope.as_str() {
+        "document" => format!(
+            "本轮会话的作用域是「文档级 · 本文件」：检索与读取仅限当前这篇文献，{AUDIT_TAIL}"
+        ),
+        "directory" => {
+            let Some(collection_id) = session.collection_id else {
+                return Ok(String::new());
+            };
+            let name: String = conn
+                .query_row(
+                    "SELECT name FROM collections WHERE id = ?1",
+                    [collection_id],
+                    |row| row.get(0),
+                )
+                .unwrap_or_else(|_| "本目录".to_string());
+            let mut stmt = conn
+                .prepare(
+                    "WITH RECURSIVE subtree(id) AS (
+                         SELECT ?1
+                         UNION ALL
+                         SELECT c.id FROM collections c JOIN subtree s ON c.parent_id = s.id
+                     )
+                     SELECT p.id, p.title FROM papers p
+                     WHERE p.collection_id IN (SELECT id FROM subtree)
+                     ORDER BY p.id",
+                )
+                .map_err(|e| AgentError::api(e.to_string()))?;
+            let papers: Vec<(i64, String)> = stmt
+                .query_map([collection_id], |row| Ok((row.get(0)?, row.get(1)?)))
+                .map_err(|e| AgentError::api(e.to_string()))?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| AgentError::api(e.to_string()))?;
+            let mut note = format!(
+                "本轮会话的作用域是「目录级 · {name}」：可检索 / 读取的文献限于该目录\
+                 （含子目录）内的 {total} 篇，{AUDIT_TAIL}\
+                 往这个目录里入库（import_papers）时 collection_id 传 {collection_id}\
+                 或它的子目录 id（list_collections 列得出来）；放进别的目录或未分组的文献\
+                 不在作用域里，之后读它、open_paper 打开它都会被拒绝。目录内文献：",
+                total = papers.len()
+            );
+            for (id, title) in papers.iter().take(SCOPE_LIST_CAP) {
+                note.push_str(&format!("\n- id={id}《{}》", title.trim()));
+            }
+            if papers.len() > SCOPE_LIST_CAP {
+                note.push_str(&format!(
+                    "\n（只列前 {SCOPE_LIST_CAP} 篇，其余可用 search_library 找。）"
+                ));
+            }
+            note
+        }
+        _ => "本轮会话的作用域是「软件级 · 全部文献」：可检索整个文献库与全部笔记。".to_string(),
     })
 }
 
@@ -694,8 +757,7 @@ mod tests {
         )
         .expect("seed");
         // 文献会话（id 1）+ 工作台会话（id 2）：全新内存库里 id 是确定的。
-        crate::chat::create_session(&conn, "paper", Some(1), "文献会话", None, None)
-            .expect("会话");
+        crate::chat::create_session(&conn, "paper", Some(1), "文献会话", None, None).expect("会话");
         crate::chat::create_session(&conn, "workspace", None, "工作台", None, None).expect("会话");
         let server = MockServer::start(|_| Scripted::sse(200, sse_answer()));
         let saved = crate::provider::save_provider(
@@ -1353,5 +1415,48 @@ mod tests {
         // 压缩状态的键是会话 id 的十进制文本（与 0008 的回填一致）。
         assert_eq!(session_ref(12), "12");
         assert_eq!(session_ref(0), "0");
+    }
+
+    #[test]
+    fn scope_note_follows_the_session_scope() {
+        let conn = rusqlite::Connection::open_in_memory().expect("内存库");
+        crate::db::migrations::run_migrations(&conn).expect("迁移");
+        conn.execute_batch(
+            "INSERT INTO collections(id, name, parent_id) VALUES (1, '图神经网络', NULL), (2, '综述', 1);
+             INSERT INTO papers(id, title, file_path, file_hash, file_size, collection_id) VALUES
+                 (1, 'GCN 原文', 'p/1.pdf', 'h1', 1, 1),
+                 (2, '图神经网络综述', 'p/2.pdf', 'h2', 1, 2),
+                 (3, '别处的文献', 'p/3.pdf', 'h3', 1, NULL);
+             INSERT INTO chat_sessions(id, kind, paper_id, title, scope, collection_id) VALUES
+                 (1, 'paper', 1, '文献会话', 'document', NULL),
+                 (2, 'workspace', NULL, '目录会话', 'directory', 1),
+                 (3, 'workspace', NULL, '头脑风暴', 'software', NULL);",
+        )
+        .expect("seed");
+
+        let document =
+            scope_note(&conn, &crate::chat::get_session(&conn, 1).expect("会话 1")).expect("note");
+        assert!(document.contains("「文档级 · 本文件」"), "{document}");
+        assert!(document.contains("记录审计"), "{document}");
+
+        // 目录级：目录名、子树内的篇数（含子目录）、清单（子目录里的也算）、入库指引。
+        let directory =
+            scope_note(&conn, &crate::chat::get_session(&conn, 2).expect("会话 2")).expect("note");
+        assert!(directory.contains("「目录级 · 图神经网络」"), "{directory}");
+        assert!(directory.contains("（含子目录）内的 2 篇"), "{directory}");
+        assert!(directory.contains("- id=1《GCN 原文》"), "{directory}");
+        assert!(
+            directory.contains("- id=2《图神经网络综述》"),
+            "{directory}"
+        );
+        assert!(
+            !directory.contains("id=3"),
+            "子树之外的文献不该出现在清单里：{directory}"
+        );
+        assert!(directory.contains("collection_id 传 1"), "{directory}");
+
+        let software =
+            scope_note(&conn, &crate::chat::get_session(&conn, 3).expect("会话 3")).expect("note");
+        assert!(software.contains("「软件级 · 全部文献」"), "{software}");
     }
 }

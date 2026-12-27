@@ -13,9 +13,27 @@ import { chat, type ChatMessage, type ToolCallRecord } from "../../ai/store";
 // 渲染库（marked / KaTeX / highlight.js）不小，等出现第一条回答时再加载。
 const MarkdownContent = defineAsyncComponent(() => import("../../ai/MarkdownContent.vue"));
 
-const props = defineProps<{
-  message: ChatMessage;
-}>();
+const props = withDefaults(
+  defineProps<{
+    message: ChatMessage;
+    /** 这条消息所属会话的作用域（R4/T4）：label 行上的小徽标；null 不显示。 */
+    scope?: "document" | "directory" | "software" | null;
+  }>(),
+  { scope: null },
+);
+
+const scopeText = computed(() => {
+  switch (props.scope) {
+    case "document":
+      return "文档级";
+    case "directory":
+      return "目录级";
+    case "software":
+      return "软件级";
+    default:
+      return "";
+  }
+});
 
 const reasoningOpen = ref(false);
 /** 展开了哪几张工具卡片（按下标）。 */
@@ -101,7 +119,10 @@ function toggleTool(index: number): void {
     :data-testid="`chat-message-${message.role}`"
     :data-streaming="message.streaming"
   >
-    <div class="message-role">{{ isAssistant ? "助手" : "你" }}</div>
+    <div class="message-role">
+      {{ isAssistant ? "助手" : "你"
+      }}<span v-if="scopeText !== ''" class="scope-badge">{{ scopeText }}</span>
+    </div>
 
     <!-- 思考过程：默认折叠，与正文分开渲染 -->
     <section v-if="message.reasoning !== ''" class="reasoning" data-testid="reasoning">
@@ -228,6 +249,18 @@ function toggleTool(index: number): void {
 
 .message.assistant {
   background: transparent;
+}
+
+.scope-badge {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  white-space: nowrap;
 }
 
 .message-role {

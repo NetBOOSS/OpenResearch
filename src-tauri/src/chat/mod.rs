@@ -384,12 +384,20 @@ mod tests {
         assert_eq!(workspace.scope, "software");
         assert!(create_session(&conn, "workspace", None, "w", Some("document"), None).is_err());
         assert!(create_session(&conn, "workspace", None, "w", Some("directory"), None).is_err());
-        assert!(create_session(&conn, "workspace", None, "w", Some("directory"), Some(99)).is_err());
+        assert!(
+            create_session(&conn, "workspace", None, "w", Some("directory"), Some(99)).is_err()
+        );
         assert!(create_session(&conn, "workspace", None, "w", Some("galaxy"), None).is_err());
 
-        let directory =
-            create_session(&conn, "workspace", None, "目录会话", Some("directory"), Some(3))
-                .expect("directory");
+        let directory = create_session(
+            &conn,
+            "workspace",
+            None,
+            "目录会话",
+            Some("directory"),
+            Some(3),
+        )
+        .expect("directory");
         assert_eq!(directory.scope, "directory");
         assert_eq!(directory.collection_id, Some(3));
 
@@ -403,7 +411,8 @@ mod tests {
     #[test]
     fn sessions_crud_and_scoping() {
         let (conn, _dir) = setup();
-        let paper = create_session(&conn, "paper", Some(1), "第一篇的会话", None, None).expect("create");
+        let paper =
+            create_session(&conn, "paper", Some(1), "第一篇的会话", None, None).expect("create");
         let workspace = create_session(&conn, "workspace", None, "", None, None).expect("create");
         // 空标题用默认名。
         assert_eq!(workspace.title, "新会话");

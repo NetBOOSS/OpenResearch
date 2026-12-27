@@ -284,15 +284,25 @@ async fn handle_request(
     let (task_db, task_ui, task_perms) = (Arc::clone(db), Arc::clone(ui), Arc::clone(perms));
     let (task_tool, task_args, task_caller) = (tool.clone(), args.clone(), caller.clone());
     let task_root = library_root.to_path_buf();
+    // 三期 R4/T4：sidecar 每次调用带会话 id，桥按会话的作用域把关（安全边界）。
+    let task_session = request.get("session_id").and_then(Value::as_i64);
     let started = Instant::now();
     let executing = tokio::task::spawn_blocking(move || {
         // 工具自己决定什么时候拿数据库锁（要读者确认的工具必须「先放锁再等确认」），
-        // 这里只在收尾写审计时拿一次。
+        // 这里只在收尾写审计时拿一次。作用域要先用一条连接解析出来——解析不了（库锁坏了）
+        // 就不执行：安全边界宁可失败，也不退回最宽的作用域。
+        let scope = match task_db.lock() {
+            Ok(conn) => tools::resolve_scope(&conn, task_session),
+            Err(_) => {
+                return json!({ "ok": false, "error": "数据库正忙，请稍后重试。" });
+            }
+        };
         let context = tools::ToolContext {
             db: &task_db,
             ui: &task_ui,
             perms: &task_perms,
             library_root: &task_root,
+            scope,
         };
         let executed = tools::dispatch(&context, &task_tool, &task_args);
         let Ok(conn) = task_db.lock() else {
@@ -530,6 +540,24 @@ mod tests {
         assert_eq!(ui.snapshot().selection, "", "空选区要清掉");
     }
 
+    /// 一条连接上的一次调用：写一行请求，读一行应答。
+    async fn round_trip(socket: &str, request: Value) -> Value {
+        use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
+        let mut stream = tokio::net::UnixStream::connect(socket)
+            .await
+            .expect("connect");
+        stream
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .expect("write");
+        let mut line = String::new();
+        BufReader::new(stream)
+            .read_line(&mut line)
+            .await
+            .expect("read");
+        serde_json::from_str(line.trim()).expect("json")
+    }
+
     #[tokio::test]
     async fn a_bridge_serves_tools_and_rejects_wrong_tokens_with_audit() {
         let (conn, dir) = migrated();
@@ -566,24 +594,6 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o600, "运行时文件权限要是 0600");
-
-        // 一条连接上的一次调用：写一行请求，读一行应答。
-        async fn round_trip(socket: &str, request: Value) -> Value {
-            use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
-            let mut stream = tokio::net::UnixStream::connect(socket)
-                .await
-                .expect("connect");
-            stream
-                .write_all(format!("{request}\n").as_bytes())
-                .await
-                .expect("write");
-            let mut line = String::new();
-            BufReader::new(stream)
-                .read_line(&mut line)
-                .await
-                .expect("read");
-            serde_json::from_str(line.trim()).expect("json")
-        }
 
         // 令牌对：get_session_context 读到界面状态。
         let response = round_trip(
@@ -656,5 +666,83 @@ mod tests {
         bridge.shutdown();
         assert!(!dir.path().join(RUNTIME_FILE).exists());
         assert!(!dir.path().join(SOCKET_FILE).exists());
+    }
+
+    #[tokio::test]
+    async fn a_scoped_session_is_enforced_over_the_socket_and_rejections_are_audited() {
+        let (conn, dir) = migrated();
+        seed_paper(&conn, 1, "Attention Is All You Need");
+        seed_paper(&conn, 2, "Attention Is All You Need（另存）");
+        // 文献 1 的文档级会话（id 100）。
+        conn.execute(
+            "INSERT INTO chat_sessions(id, paper_id, kind, title, scope, collection_id)
+             VALUES (100, 1, 'paper', '文献会话', 'document', NULL)",
+            [],
+        )
+        .expect("session");
+        let db = Arc::new(Db::new(conn));
+        let bridge = Bridge::start(
+            dir.path(),
+            dir.path().join("library"),
+            Arc::clone(&db),
+            Arc::new(UiContext::new()),
+            Arc::new(PermissionHub::new()),
+        )
+        .expect("start");
+        let runtime: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.path().join(RUNTIME_FILE)).expect("runtime file"),
+        )
+        .expect("runtime json");
+        let socket = runtime["socket"].as_str().expect("socket").to_string();
+        let token = runtime["token"].as_str().expect("token").to_string();
+
+        // 文档级会话读自己这篇：照常。
+        let response = round_trip(
+            &socket,
+            json!({ "id": 1, "token": token, "caller": "pi:1", "session_id": 100,
+                    "tool": "read_notes", "args": { "paper_id": 1 } }),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+
+        // 同一个会话读别的文献：拒绝，错误里说明作用域与审计。
+        let response = round_trip(
+            &socket,
+            json!({ "id": 2, "token": token, "caller": "pi:1", "session_id": 100,
+                    "tool": "read_notes", "args": { "paper_id": 2 } }),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(false), "{response}");
+        let error = response["error"].as_str().expect("error");
+        assert!(
+            error.contains("越权") && error.contains("已拒绝并记录审计"),
+            "{error}"
+        );
+
+        // 不带会话 id 的老调用方：软件级，两篇都读得到。
+        let response = round_trip(
+            &socket,
+            json!({ "id": 3, "token": token, "caller": "pi:1",
+                    "tool": "read_notes", "args": { "paper_id": 2 } }),
+        )
+        .await;
+        assert_eq!(response["ok"], json!(true), "{response}");
+
+        // 审计：新的在前——两次成功，中间那条越权拒绝带着原文错误。
+        let audit = {
+            let conn = db.lock().expect("db");
+            list_audit(&conn, 10).expect("audit")
+        };
+        assert_eq!(audit.len(), 3, "{audit:?}");
+        assert_eq!((audit[0].tool.as_str(), audit[0].ok), ("read_notes", true));
+        assert_eq!((audit[1].tool.as_str(), audit[1].ok), ("read_notes", false));
+        assert!(
+            audit[1].error.contains("越权") && audit[1].error.contains("记录审计"),
+            "{}",
+            audit[1].error
+        );
+        assert_eq!((audit[2].tool.as_str(), audit[2].ok), ("read_notes", true));
+
+        bridge.shutdown();
     }
 }

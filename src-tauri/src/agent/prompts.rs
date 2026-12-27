@@ -20,7 +20,13 @@ const SHARED_RULES: &str = "行为要求：\n\
      和「attention」各查一次），两边的结果都拿到再下结论；只查一种语言就回答算漏检。\n";
 
 /// pi 轮次的角色提示。工作台会话（二期 C4）不带文献上下文，`paper` 为 None。
-pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &str) -> String {
+pub fn agent_system_prompt(
+    paper: Option<&PaperContext>,
+    page: i64,
+    page_text: &str,
+    scope_note: &str,
+) -> String {
+    let scope_block = scope_block(scope_note);
     let Some(paper) = paper else {
         return format!(
             "你是文献阅读器里的科研助手，正在和一个不绑定具体文献的「工作台会话」对话，用中文回答。\n\
@@ -29,6 +35,7 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
              公式用 LaTeX 写（行内 $...$、独立公式 $$...$$ 且单独占一行），不要把公式\
              写成纯文本记法。用户消息里以「> 」开头的引用块是他粘贴或划选的文字。\n\
              \n\
+             {scope_block}\
              {SHARED_RULES}\n\
              研究现状扫描（用户想了解某个方向的研究现状时）：先用 ask_user 和用户确认检索\
              方向与关键词，再用 search_academic 分别查 arXiv、Semantic Scholar、OpenAlex\
@@ -58,6 +65,7 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
          【用户当前所在页】第 {page} 页，原文如下：\n\
          {page_text}\n\
          \n\
+         {scope_block}\
          回答要求：先依据上面的材料、对话历史和工具检索的结果回答；材料里没有的就明说，\
          不要臆造文献内容；需要引用原文时标出页码。公式用 LaTeX 写：行内公式用 $...$、\
          独立公式用 $$...$$ 且单独占一行——界面按这套定界符把公式渲染成排版结果，\
@@ -77,6 +85,16 @@ pub fn agent_system_prompt(paper: Option<&PaperContext>, page: i64, page_text: &
     )
 }
 
+/// 【作用域】段（R4/T4）：占一段、后面空一行。会话的作用域说明为空（老会话、测试）
+/// 就不出这一段，提示的其余部分一字不变。
+fn scope_block(scope_note: &str) -> String {
+    let scope_note = scope_note.trim();
+    if scope_note.is_empty() {
+        return String::new();
+    }
+    format!("【作用域】\n{scope_note}\n\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,7 +107,7 @@ mod tests {
             year: Some(2017),
             journal: "NeurIPS".into(),
         };
-        let prompt = agent_system_prompt(Some(&paper), 5, "Self-attention computes…");
+        let prompt = agent_system_prompt(Some(&paper), 5, "Self-attention computes…", "");
         assert!(prompt.contains("Attention Is All You Need"));
         assert!(prompt.contains("第 5 页"));
         assert!(prompt.contains("Self-attention computes"));
@@ -102,11 +120,11 @@ mod tests {
         assert!(prompt.contains("$$...$$"));
 
         // 空页文本有明确占位。
-        let empty = agent_system_prompt(Some(&paper), 1, "  ");
+        let empty = agent_system_prompt(Some(&paper), 1, "  ", "");
         assert!(empty.contains("本页没有可提取的文本"));
 
         // 工作台会话：不带文献与页面；E6 的研究现状扫描流程在这里。
-        let workspace = agent_system_prompt(None, 1, "");
+        let workspace = agent_system_prompt(None, 1, "", "");
         assert!(workspace.contains("工作台会话"));
         assert!(!workspace.contains("当前文献"));
         assert!(workspace.contains("研究现状扫描"));
@@ -115,5 +133,33 @@ mod tests {
         assert!(workspace.contains("ask_user"));
         // 入库后跳精读是流程的一步，不是可选项。
         assert!(workspace.contains("直接调用 open_paper 打开刚入库的第一篇"));
+    }
+
+    #[test]
+    fn scope_note_becomes_its_own_section_and_empty_adds_nothing() {
+        let paper = PaperContext {
+            title: "Attention Is All You Need".into(),
+            authors: "Vaswani 等".into(),
+            year: Some(2017),
+            journal: "NeurIPS".into(),
+        };
+        let note = "本轮会话的作用域是「文档级 · 本文件」：仅限当前这篇文献。";
+
+        // 文献分支：夹在页面原文和「回答要求」之间，前后各空一行。
+        let prompt = agent_system_prompt(Some(&paper), 3, "text", note);
+        let at = prompt.find("【作用域】").expect("scope section");
+        assert!(prompt[..at].ends_with("text\n\n"), "{prompt:?}");
+        assert!(prompt[at..].starts_with(&format!("【作用域】\n{note}\n\n回答要求")));
+
+        // 工作台分支：夹在回答要求和共用规则之间。
+        let workspace = agent_system_prompt(None, 1, "", note);
+        assert!(workspace.contains(&format!("{note}\n\n{}", SHARED_RULES.trim_start())));
+
+        // 说明为空：不出【作用域】，其余一字不变（还是原来那个空行）。
+        let bare = agent_system_prompt(Some(&paper), 3, "text", "");
+        assert!(!bare.contains("【作用域】"));
+        assert!(bare.contains("text\n\n回答要求"));
+        let bare_workspace = agent_system_prompt(None, 1, "", "  ");
+        assert!(!bare_workspace.contains("【作用域】"));
     }
 }

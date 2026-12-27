@@ -165,7 +165,10 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
         }
         ("text", 0.0, 0.0, PALETTE[0].to_string())
     } else {
-        let color = input.color.clone().unwrap_or_else(|| PALETTE[0].to_string());
+        let color = input
+            .color
+            .clone()
+            .unwrap_or_else(|| PALETTE[0].to_string());
         if !PALETTE.contains(&color.as_str()) {
             return Err(format!("不支持的颜色：{color}"));
         }

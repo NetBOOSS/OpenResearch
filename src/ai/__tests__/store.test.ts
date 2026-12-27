@@ -144,6 +144,10 @@ beforeEach(async () => {
       kind: input.kind as ChatSession["kind"],
       paperId: (input.paperId ?? null) as number | null,
       title: "新会话",
+      ...(input.scope !== undefined ? { scope: input.scope as ChatSession["scope"] } : {}),
+      ...(input.collectionId !== undefined
+        ? { collectionId: input.collectionId as number | null }
+        : {}),
     });
     backendSessions = [created, ...backendSessions];
     return created;
@@ -627,10 +631,9 @@ describe("send：流式对话", () => {
     await store.send();
     await flushPromises();
 
-    expect(mocks.createChatSession).toHaveBeenCalledWith({
-      kind: "paper",
-      paperId: 7,
-    });
+    expect(mocks.createChatSession).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "paper", paperId: 7 }),
+    );
     expect(lastAgentCall().input.sessionId).toBe(100);
     expect(store.chat.session?.id).toBe(100);
     expect(store.chat.sessions.map((item) => [item.id, item.title])).toEqual([
@@ -658,10 +661,9 @@ describe("send：流式对话", () => {
 
     await store.send();
 
-    expect(mocks.createChatSession).toHaveBeenCalledWith({
-      kind: "workspace",
-      paperId: null,
-    });
+    expect(mocks.createChatSession).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "workspace", paperId: null, scope: "software" }),
+    );
     expect(lastAgentCall().input.sessionId).toBe(100);
     expect(store.chat.session).toMatchObject({ kind: "workspace", paperId: null });
     expect(store.chat.paperId).toBeNull();
@@ -1406,5 +1408,90 @@ describe("工具的跳转与确认（二期 E1/E2/E3/E5）", () => {
     resolve(outcome());
     await sending;
     vi.useRealTimers();
+  });
+});
+
+describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片选的作用域", () => {
+  it("开着文献选目录级：发送会新建绑目录的工作台会话，并把消息发进去", async () => {
+    await store.openConversation(7, 3); // 文献 7 在目录 3
+    store.applyScopeChoice("directory");
+    store.chat.draft = "这个目录里的方法对比";
+    mocks.agentSend.mockResolvedValue(outcome());
+
+    await store.send();
+
+    expect(mocks.createChatSession).toHaveBeenLastCalledWith({
+      kind: "workspace",
+      paperId: null,
+      scope: "directory",
+      collectionId: 3,
+    });
+    expect(store.chat.session).toMatchObject({ scope: "directory", collectionId: 3 });
+    expect(store.chat.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    const call = mocks.agentSend.mock.calls[mocks.agentSend.mock.calls.length - 1];
+    expect(call?.[0]?.sessionId).toBe(store.chat.session?.id);
+  });
+
+  it("作用域一致时不另建会话：document 会话在文献上下文里照旧发", async () => {
+    const existing = session(5, { paperId: 7, updatedAt: "2026-12-27 09:00:00" });
+    backendSessions = [existing];
+    await store.openConversation(7, 3);
+    const before = store.chat.session?.id;
+    store.chat.draft = "继续问";
+    mocks.agentSend.mockResolvedValue(outcome());
+
+    await store.send();
+
+    expect(mocks.createChatSession).not.toHaveBeenCalled();
+    expect(store.chat.session?.id).toBe(before);
+  });
+
+  it("没开文献的上下文里选什么都落到软件级：不建目录级会话", async () => {
+    await store.openConversation(null);
+    store.applyScopeChoice("directory"); // 没有文献就没有「本目录」，芯片上也不给选
+    store.chat.draft = "头脑风暴";
+    mocks.agentSend.mockResolvedValue(outcome());
+
+    await store.send();
+
+    // 第一条消息建会话（R1 的约定），作用域是 software。
+    expect(mocks.createChatSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "workspace", scope: "software" }),
+    );
+    expect(store.chat.session).toMatchObject({ scope: "software" });
+  });
+
+  it("当前文献未分组时选目录级：建不了就发进当前上下文，不另建会话", async () => {
+    await store.openConversation(7, null); // 未分组
+    store.applyScopeChoice("directory");
+    store.chat.draft = "还是问这篇";
+    mocks.agentSend.mockResolvedValue(outcome());
+
+    await store.send();
+
+    expect(mocks.createChatSession).not.toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "directory" }),
+    );
+    expect(store.chat.messages.length).toBe(2);
+  });
+
+  it("正在看目录级会话（首页建的那种）时发送：留在原会话，不新建", async () => {
+    const directory = session(61, {
+      kind: "workspace",
+      paperId: null,
+      scope: "directory",
+      collectionId: 9,
+      title: "知识图谱",
+    });
+    backendSessions = [directory];
+    await store.openConversation(null);
+    await store.selectSession(61);
+    store.chat.draft = "目录里还有什么";
+    mocks.agentSend.mockResolvedValue(outcome());
+
+    await store.send();
+
+    expect(mocks.createChatSession).not.toHaveBeenCalled();
+    expect(store.chat.session?.id).toBe(61);
   });
 });

@@ -20,6 +20,8 @@ import {
   renameSession,
   selectSession,
 } from "../../ai/store";
+import { daysAgoOf, relativeSessionTime } from "../../ai/sessionTime";
+import AppIcon from "../common/AppIcon.vue";
 import ChatPanel from "../ai/ChatPanel.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 
@@ -107,15 +109,15 @@ async function revealSidecarLog() {
 // ---------- 会话（T6.3，二期 C） ----------
 /** 换文献、关掉文献都经这里重新绑定；面板收起再展开时上下文没变就沿用现有的会话。 */
 watch(
-  () => currentPaper.value?.id ?? null,
-  (paperId) => {
-    bindContext(paperId);
+  () => [currentPaper.value?.id ?? null, currentPaper.value?.collectionId ?? null] as const,
+  ([paperId, collectionId]) => {
+    bindContext(paperId, collectionId);
   },
   { immediate: true },
 );
 
-/** 会话列表的范围：开着文献时是「这篇文献的会话 + 工作台会话」，没开文献时只有工作台会话。 */
-const sessionScope = computed(() => (currentPaper.value === null ? "工作台" : "本篇文献 + 工作台"));
+/** 历史会话分组的折叠（R4/T4）。 */
+const historyOpen = ref(true);
 
 /** 正在改名的会话与输入框里的新名字（一次只改一个）。 */
 const renaming = ref<number | null>(null);
@@ -162,6 +164,29 @@ async function onDeleteConfirmed() {
   }
 }
 
+/** 会话列表按 今天 / 昨天 / 更早 分组（三期 R4/T4，原型 01 页的历史会话形态）。 */
+const groupedSessions = computed(() => {
+  const groups: Array<{ label: string; items: ChatSession[] }> = [
+    { label: "今天", items: [] },
+    { label: "昨天", items: [] },
+    { label: "更早", items: [] },
+  ];
+  for (const item of chat.sessions) {
+    const days = daysAgoOf(item.updatedAt);
+    const index = days <= 0 ? 0 : days === 1 ? 1 : 2;
+    groups[index].items.push(item);
+  }
+  return groups.filter((group) => group.items.length > 0);
+});
+
+/** 作用域徽标的短名（消息气泡与历史行共用）。 */
+function scopeBadgeOf(item: ChatSession): string {
+  if (item.scope === "directory") {
+    return "目录级";
+  }
+  return item.scope === "document" ? "文档级" : "软件级";
+}
+
 // 设置页里改动了配置（App 把 settingsVersion 加一）：重读使用中的配置。
 watch(
   () => props.settingsVersion,
@@ -175,89 +200,102 @@ watch(
   <aside class="ai-panel" data-testid="ai-panel">
     <div class="pane-body ai-body">
       <!-- 会话列表（二期 C）：开着文献时是这篇文献的会话 + 工作台会话；没开文献时只有工作台会话。 -->
-      <section class="session-block" data-testid="session-block">
-        <div class="session-header">
-          <span class="session-heading">会话</span>
-          <span class="session-scope" data-testid="session-scope">{{ sessionScope }}</span>
+      <section class="hist is-open" data-testid="session-block">
+        <button
+          type="button"
+          class="hist-head"
+          data-testid="session-toggle"
+          aria-expanded="true"
+          @click="historyOpen = !historyOpen"
+        >
+          <span>历史会话</span>
+          <span class="hist-count mono">{{ chat.sessions.length }}</span>
+          <AppIcon name="chevron-down" :size="12" class="chev" />
+        </button>
+        <div v-if="historyOpen" class="hist-body">
+          <template v-for="group in groupedSessions" :key="group.label">
+            <div class="hist-glabel">{{ group.label }}</div>
+            <ul class="session-list" data-testid="session-list">
+              <li
+                v-for="item in group.items"
+                :key="item.id"
+                class="hist-row"
+                :data-session-id="item.id"
+                :data-kind="item.kind"
+              >
+                <input
+                  v-if="renaming === item.id"
+                  :ref="focusRename"
+                  v-model="renameDraft"
+                  class="hist-edit session-rename"
+                  data-testid="session-rename-input"
+                  aria-label="会话名称"
+                  @keydown.enter.prevent="commitRename(item)"
+                  @keydown.esc.prevent="cancelRename"
+                  @blur="commitRename(item)"
+                />
+                <template v-else>
+                  <button
+                    type="button"
+                    class="session-select"
+                    data-testid="session-select"
+                    :aria-current="item.id === chat.session?.id ? 'true' : undefined"
+                    :title="item.title"
+                    @click="selectSession(item.id)"
+                  >
+                    <span class="session-name">{{ item.title }}</span>
+                    <span class="session-tag">{{ scopeBadgeOf(item) }}</span>
+                    <span
+                      v-if="item.id === chat.turnSessionId"
+                      class="session-running"
+                      data-testid="session-running"
+                    >
+                      回答中…
+                    </span>
+                  </button>
+                  <span class="hist-time mono">{{ relativeSessionTime(item.updatedAt) }}</span>
+                  <span class="hist-actions">
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      data-testid="session-rename"
+                      title="重命名会话"
+                      aria-label="重命名会话"
+                      @click="startRename(item)"
+                    >
+                      <AppIcon name="pencil" :size="12" />
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn"
+                      data-testid="session-delete"
+                      title="删除会话"
+                      aria-label="删除会话"
+                      @click="deleteTarget = item"
+                    >
+                      <AppIcon name="trash" :size="12" />
+                    </button>
+                  </span>
+                </template>
+              </li>
+            </ul>
+          </template>
+          <p v-if="chat.sessions.length === 0" class="session-empty" data-testid="session-empty">
+            {{
+              currentPaper === null
+                ? "还没有工作台会话。回到首页发起一个，或点「新会话」。"
+                : "这篇文献还没有会话。直接提问就会新建一个。"
+            }}
+          </p>
           <button
             type="button"
-            class="session-action session-new"
+            class="btn btn-ghost btn-sm hist-new"
             data-testid="session-new"
-            title="新建会话"
             @click="createSession()"
           >
-            + 新建
+            + 新会话
           </button>
         </div>
-        <ul v-if="chat.sessions.length > 0" class="session-list" data-testid="session-list">
-          <li
-            v-for="item in chat.sessions"
-            :key="item.id"
-            class="session-item"
-            :class="{ current: item.id === chat.session?.id }"
-            :data-session-id="item.id"
-            :data-kind="item.kind"
-          >
-            <input
-              v-if="renaming === item.id"
-              :ref="focusRename"
-              v-model="renameDraft"
-              class="session-rename"
-              data-testid="session-rename-input"
-              aria-label="会话名称"
-              @keydown.enter.prevent="commitRename(item)"
-              @keydown.esc.prevent="cancelRename"
-              @blur="commitRename(item)"
-            />
-            <template v-else>
-              <button
-                type="button"
-                class="session-select"
-                data-testid="session-select"
-                :aria-current="item.id === chat.session?.id ? 'true' : undefined"
-                :title="item.title"
-                @click="selectSession(item.id)"
-              >
-                <span class="session-name">{{ item.title }}</span>
-                <span v-if="item.kind === 'workspace'" class="session-tag">工作台</span>
-                <span
-                  v-if="item.id === chat.turnSessionId"
-                  class="session-running"
-                  data-testid="session-running"
-                >
-                  回答中…
-                </span>
-              </button>
-              <button
-                type="button"
-                class="session-action"
-                data-testid="session-rename"
-                title="重命名会话"
-                aria-label="重命名会话"
-                @click="startRename(item)"
-              >
-                ✎
-              </button>
-              <button
-                type="button"
-                class="session-action"
-                data-testid="session-delete"
-                title="删除会话"
-                aria-label="删除会话"
-                @click="deleteTarget = item"
-              >
-                ×
-              </button>
-            </template>
-          </li>
-        </ul>
-        <p v-else class="session-empty" data-testid="session-empty">
-          {{
-            currentPaper === null
-              ? "还没有工作台会话。直接提问，或点「新建」。"
-              : "这篇文献还没有会话。直接提问就会新建一个。"
-          }}
-        </p>
       </section>
 
       <div class="model-status" data-testid="active-provider">
@@ -568,5 +606,116 @@ watch(
   font-family: inherit;
   color: var(--fg);
   cursor: pointer;
+}
+
+/* 历史会话（三期 R4/T4，原型 01 页的 hist 形态） */
+.hist {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+
+.hist-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--fg);
+  text-align: left;
+}
+
+.hist-head:hover {
+  background: var(--surface);
+}
+
+.hist-head .chev {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.hist.is-open .hist-head .chev {
+  transform: rotate(180deg);
+}
+
+.hist-body {
+  padding: 2px 4px 8px;
+}
+
+.hist-glabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--meta);
+  padding: 6px 6px 2px;
+}
+
+.hist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.hist-row:hover {
+  background: var(--surface);
+}
+
+.hist-row:hover .session-name,
+.hist-row:focus-within .session-name {
+  color: var(--fg);
+}
+
+.hist-row .session-name {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hist-time {
+  flex: none;
+  font-size: 10px;
+  color: var(--meta);
+  white-space: nowrap;
+}
+
+.hist-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  flex: none;
+}
+
+.hist-row:hover .hist-actions,
+.hist-row:focus-within .hist-actions {
+  opacity: 1;
+}
+
+.hist-actions .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+
+.hist-new {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.hist-edit {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+  padding: 3px 6px;
 }
 </style>

@@ -173,8 +173,25 @@ pub fn sanitize_collection_name(raw: &str) -> String {
                 && !c.is_ascii_punctuation()
                 && !matches!(
                     c,
-                    '，' | '。' | '、' | '；' | '：' | '！' | '？' | '（' | '）' | '【' | '】' | '…'
-                        | '—' | '·' | '"' | '\'' | '「' | '」' | '“' | '”'
+                    '，' | '。'
+                        | '、'
+                        | '；'
+                        | '：'
+                        | '！'
+                        | '？'
+                        | '（'
+                        | '）'
+                        | '【'
+                        | '】'
+                        | '…'
+                        | '—'
+                        | '·'
+                        | '"'
+                        | '\''
+                        | '「'
+                        | '」'
+                        | '“'
+                        | '”'
                 )
         })
         .collect();
@@ -374,9 +391,15 @@ mod tests {
             sanitize_collection_name("  \"目录：知识图谱\" \n"),
             "目录知识图谱"
         );
-        assert_eq!(sanitize_collection_name("基于深度学习的关系预测方法综述"), "基于深度学习的关系预");
+        assert_eq!(
+            sanitize_collection_name("基于深度学习的关系预测方法综述"),
+            "基于深度学习的关系预"
+        );
         assert_eq!(sanitize_collection_name("R-GCN 相关论文"), "RGCN相关论文");
-        assert_eq!(sanitize_collection_name("好的，目录名是：图神经网络"), "好的目录名是图神经网");
+        assert_eq!(
+            sanitize_collection_name("好的，目录名是：图神经网络"),
+            "好的目录名是图神经网"
+        );
         // 空的 / 只剩标点的：兜底名。
         assert_eq!(sanitize_collection_name(""), "新建目录");
         assert_eq!(sanitize_collection_name("「」…—"), "新建目录");

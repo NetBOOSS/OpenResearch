@@ -80,6 +80,112 @@ pub struct ToolContext<'a> {
     pub perms: &'a PermissionHub,
     /// 库根目录（import_papers 复用一期导入要用）。
     pub library_root: &'a Path,
+    /// 这一轮会话的作用域（三期 R4/T4 的安全边界，见 []）。
+    pub scope: SessionScope,
+}
+
+/// 会话的作用域（三期 R4/T4）：工具能读哪些文献由它决定，不靠提示词约定。
+/// 老调用方没带 session_id（None）按软件级放行——能连上桥的只有 sidecar（令牌把着）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionScope {
+    /// 软件级：全部文献。
+    Software,
+    /// 文档级：只有当前这篇。
+    Document(i64),
+    /// 目录级：该目录（含子目录）里的文献。
+    Directory(i64),
+}
+
+impl SessionScope {
+    fn describe(&self) -> String {
+        match self {
+            SessionScope::Software => "软件级（全部文献）".to_string(),
+            SessionScope::Document(id) => format!("文档级（本文件 id={id}）"),
+            SessionScope::Directory(id) => format!("目录级（本目录 id={id} 及其子目录）"),
+        }
+    }
+}
+
+/// 会话 id → 作用域。会话查不到（已删 / 没带）按软件级：口径与 R4 之前一致。
+pub fn resolve_scope(conn: &Connection, session_id: Option<i64>) -> SessionScope {
+    let Some(id) = session_id else {
+        return SessionScope::Software;
+    };
+    conn.query_row(
+        "SELECT scope, paper_id, collection_id FROM chat_sessions WHERE id = ?1",
+        [id],
+        |row| {
+            let scope: String = row.get(0)?;
+            Ok(match scope.as_str() {
+                "document" => row
+                    .get::<_, Option<i64>>(1)?
+                    .map(SessionScope::Document)
+                    .unwrap_or(SessionScope::Software),
+                "directory" => row
+                    .get::<_, Option<i64>>(2)?
+                    .map(SessionScope::Directory)
+                    .unwrap_or(SessionScope::Software),
+                _ => SessionScope::Software,
+            })
+        },
+    )
+    .unwrap_or(SessionScope::Software)
+}
+
+/// 作用域允许的文献 id 集合；None = 不限（软件级）。
+fn allowed_paper_ids(conn: &Connection, scope: &SessionScope) -> Result<Option<Vec<i64>>, String> {
+    match scope {
+        SessionScope::Software => Ok(None),
+        SessionScope::Document(paper_id) => Ok(Some(vec![*paper_id])),
+        SessionScope::Directory(collection_id) => {
+            let mut stmt = conn
+                .prepare(
+                    "WITH RECURSIVE subtree(id) AS (
+                         SELECT ?1
+                         UNION ALL
+                         SELECT c.id FROM collections c JOIN subtree s ON c.parent_id = s.id
+                     )
+                     SELECT p.id FROM papers p
+                     WHERE p.collection_id IN (SELECT id FROM subtree)",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([collection_id], |row| row.get::<_, i64>(0))
+                .map_err(|e| e.to_string())?;
+            Ok(Some(
+                rows.collect::<Result<Vec<_>, _>>()
+                    .map_err(|e| e.to_string())?,
+            ))
+        }
+    }
+}
+
+/// 单个文献在不在作用域里；不在就 Err（调用方原样返回给模型，桥那头记审计）。
+fn ensure_paper_allowed(
+    conn: &Connection,
+    scope: &SessionScope,
+    paper_id: i64,
+) -> Result<(), String> {
+    match allowed_paper_ids(conn, scope)? {
+        None => Ok(()),
+        Some(ids) if ids.contains(&paper_id) => Ok(()),
+        Some(_) => Err(format!(
+            "越权：当前会话的作用域是 {}，文献 id={paper_id} 不在其中。已拒绝并记录审计。",
+            scope.describe()
+        )),
+    }
+}
+
+/// 一组文献 id 都要在作用域里（get_paper_meta 这种批量入口）；有越权的整单拒绝。
+fn ensure_papers_allowed(
+    conn: &Connection,
+    scope: &SessionScope,
+    ids: &[i64],
+) -> Result<(), String> {
+    for id in ids {
+        ensure_paper_allowed(conn, scope, *id)?;
+    }
+    Ok(())
 }
 
 /// 拿一下数据库连接做一段活（拿不到就报「数据库正忙」）。
@@ -137,15 +243,15 @@ pub fn dispatch(context: &ToolContext<'_>, tool: &str, args: &Value) -> Result<S
     ];
     if reads.contains(&tool) {
         return with_conn(context.db, |conn| match tool {
-            "search_library" => search_library(conn, args),
-            "list_collections" => list_collections(conn),
-            "get_paper_meta" => get_paper_meta(conn, args),
-            "read_paper_text" => read_paper_text(conn, args),
-            "read_notes" => read_notes(conn, args),
-            "read_translation" => read_translation(conn, args),
+            "search_library" => search_library(conn, args, &context.scope),
+            "list_collections" => list_collections(conn, &context.scope),
+            "get_paper_meta" => get_paper_meta(conn, args, &context.scope),
+            "read_paper_text" => read_paper_text(conn, args, &context.scope),
+            "read_notes" => read_notes(conn, args, &context.scope),
+            "read_translation" => read_translation(conn, args, &context.scope),
             "get_reading_status" => reading_status(conn),
             "get_session_context" => session_context(conn, context.ui),
-            "open_paper" => open_paper(conn, args),
+            "open_paper" => open_paper(conn, args, &context.scope),
             other => Err(format!("未知的工具：{other}")),
         });
     }
@@ -215,7 +321,7 @@ fn merge_hit(papers: &mut Vec<PaperHit>, id: i64, title: &str, place: String, sn
 /// 只在索引没命中时才扫正文是不够的：标题里带 X 的文献会把别的文献正文里的 X 挡掉，
 /// 而「库里哪些文献提到 X」多半问的正是正文。索引一条都没命中时，元数据和笔记也用
 /// LIKE 再扫一遍兜底（分词切不中的词，比如单个汉字）。
-fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
+fn search_library(conn: &Connection, args: &Value, scope: &SessionScope) -> Result<String, String> {
     let query = query_arg(args)?;
     let limit = args
         .get("limit")
@@ -256,6 +362,10 @@ fn search_library(conn: &Connection, args: &Value) -> Result<String, String> {
     }
     if hits.is_empty() {
         like_over_meta_and_notes(conn, &needle, &query, limit, &mut papers)?;
+    }
+    // 作用域（R4/T4）：命中里不属于这个会话能读的文献直接滤掉，模型看不到它们存在。
+    if let Some(allowed) = allowed_paper_ids(conn, scope)? {
+        papers.retain(|paper| allowed.contains(&paper.id));
     }
 
     let hint = other_language_hint(&query);
@@ -493,8 +603,52 @@ fn around(text: &str, needle: &str) -> String {
 }
 
 /// list_collections：目录树 + 各夹文献数（未分组的单独一行）。
-fn list_collections(conn: &Connection) -> Result<String, String> {
-    let collections = crate::collection::list_collections(conn)?;
+fn list_collections(conn: &Connection, scope: &SessionScope) -> Result<String, String> {
+    // 作用域（R4/T4）：目录级只看绑定的目录子树；文档级只看当前文献所在的那棵子树。
+    let visible: Option<Vec<i64>> = match scope {
+        SessionScope::Software => None,
+        SessionScope::Directory(collection_id) => {
+            let mut stmt = conn
+                .prepare(
+                    "WITH RECURSIVE subtree(id) AS (
+                         SELECT ?1
+                         UNION ALL
+                         SELECT c.id FROM collections c JOIN subtree s ON c.parent_id = s.id
+                     )
+                     SELECT id FROM subtree",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([collection_id], |row| row.get::<_, i64>(0))
+                .map_err(|e| e.to_string())?;
+            Some(
+                rows.collect::<Result<Vec<_>, _>>()
+                    .map_err(|e| e.to_string())?,
+            )
+        }
+        SessionScope::Document(paper_id) => {
+            let collection = conn
+                .query_row(
+                    "SELECT collection_id FROM papers WHERE id = ?1",
+                    [paper_id],
+                    |row| row.get::<_, Option<i64>>(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?
+                .flatten();
+            Some(collection.into_iter().collect())
+        }
+    };
+    let is_visible = |id: i64| {
+        visible
+            .as_ref()
+            .map(|ids| ids.contains(&id))
+            .unwrap_or(true)
+    };
+    let collections = crate::collection::list_collections(conn)?
+        .into_iter()
+        .filter(|entry| is_visible(entry.id))
+        .collect::<Vec<_>>();
     let counts: Vec<(Option<i64>, i64)> = {
         let mut stmt = conn
             .prepare("SELECT collection_id, COUNT(*) FROM papers GROUP BY collection_id")
@@ -512,8 +666,12 @@ fn list_collections(conn: &Connection) -> Result<String, String> {
             .map(|(_, count)| *count)
             .unwrap_or(0)
     };
+    // 未分组只有在不限作用域（软件级）时才看得到；目录 / 文档级都只看各自的子树。
+    let unassigned_visible = visible.is_none();
     let mut out = String::from("文献目录：\n");
-    out.push_str(&format!("- 未分组（{} 篇）\n", count_of(None)));
+    if unassigned_visible {
+        out.push_str(&format!("- 未分组（{} 篇）\n", count_of(None)));
+    }
     // 树形输出：按 parent 建层，深度不设上限（目录一般不深）。顶层目录和「未分组」
     // 对齐（深度 0），子目录缩进在父目录下面。
     fn walk(
@@ -534,8 +692,15 @@ fn list_collections(conn: &Connection) -> Result<String, String> {
         }
     }
     walk(&mut out, None, 0, &collections, &count_of);
-    let total: i64 = counts.iter().map(|(_, count)| count).sum();
-    out.push_str(&format!("（库里共 {total} 篇文献。）\n"));
+    let total: i64 = counts
+        .iter()
+        .filter(|(key, _)| match key {
+            Some(id) => is_visible(*id),
+            None => unassigned_visible,
+        })
+        .map(|(_, count)| count)
+        .sum();
+    out.push_str(&format!("（此作用域里共 {total} 篇文献。）\n"));
     Ok(out)
 }
 
@@ -574,8 +739,9 @@ fn require_paper(conn: &Connection, paper_id: i64) -> Result<String, String> {
 }
 
 /// get_paper_meta：元数据 + 阅读进度。
-fn get_paper_meta(conn: &Connection, args: &Value) -> Result<String, String> {
+fn get_paper_meta(conn: &Connection, args: &Value, scope: &SessionScope) -> Result<String, String> {
     let ids = paper_ids_arg(args)?;
+    ensure_papers_allowed(conn, scope, &ids)?;
     let placeholders = vec!["?"; ids.len()].join(",");
     let sql = format!(
         "SELECT id, title, authors, year, journal, remarks, current_page, total_pages
@@ -639,13 +805,18 @@ fn page_span_arg(args: &Value) -> Result<(i64, i64), String> {
 }
 
 /// read_paper_text：页文本缓存的范围读。单次最多 [`PAGE_SPAN_CAP`] 页，多要的部分提示续读。
-fn read_paper_text(conn: &Connection, args: &Value) -> Result<String, String> {
+fn read_paper_text(
+    conn: &Connection,
+    args: &Value,
+    scope: &SessionScope,
+) -> Result<String, String> {
     let paper_id = args
         .get("paper_id")
         .or_else(|| args.get("paperId"))
         .and_then(Value::as_i64)
         .filter(|id| *id > 0)
         .ok_or_else(|| "缺少 paper_id 参数".to_string())?;
+    ensure_paper_allowed(conn, scope, paper_id)?;
     let (from, to) = page_span_arg(args)?;
     let label = require_paper(conn, paper_id)?;
     // 总页数可能还不知道（没在阅读器里打开过）：不知道就说未知，不能当成「文献不存在」。
@@ -701,13 +872,14 @@ fn read_paper_text(conn: &Connection, args: &Value) -> Result<String, String> {
 }
 
 /// read_notes：一篇（或其中一页）的全部笔记。
-fn read_notes(conn: &Connection, args: &Value) -> Result<String, String> {
+fn read_notes(conn: &Connection, args: &Value, scope: &SessionScope) -> Result<String, String> {
     let paper_id = args
         .get("paper_id")
         .or_else(|| args.get("paperId"))
         .and_then(Value::as_i64)
         .filter(|id| *id > 0)
         .ok_or_else(|| "缺少 paper_id 参数".to_string())?;
+    ensure_paper_allowed(conn, scope, paper_id)?;
     let page = args
         .get("page")
         .and_then(Value::as_i64)
@@ -741,13 +913,18 @@ fn read_notes(conn: &Connection, args: &Value) -> Result<String, String> {
 }
 
 /// read_translation：已有译文按段读（未翻译的段如实说）。
-fn read_translation(conn: &Connection, args: &Value) -> Result<String, String> {
+fn read_translation(
+    conn: &Connection,
+    args: &Value,
+    scope: &SessionScope,
+) -> Result<String, String> {
     let paper_id = args
         .get("paper_id")
         .or_else(|| args.get("paperId"))
         .and_then(Value::as_i64)
         .filter(|id| *id > 0)
         .ok_or_else(|| "缺少 paper_id 参数".to_string())?;
+    ensure_paper_allowed(conn, scope, paper_id)?;
     let from = args
         .get("from_segment")
         .or_else(|| args.get("fromSegment"))
@@ -932,8 +1109,9 @@ fn session_context(conn: &Connection, ui: &UiContext) -> Result<String, String> 
 
 /// open_paper（E2）：请界面跳到某篇某页。跳转本身由前端拿工具调用的参数执行
 /// （事件流里就有），桥这里校验文献在不在、页码合不合理，给模型一句回话。
-fn open_paper(conn: &Connection, args: &Value) -> Result<String, String> {
+fn open_paper(conn: &Connection, args: &Value, scope: &SessionScope) -> Result<String, String> {
     let paper_id = paper_id_arg(args)?;
+    ensure_paper_allowed(conn, scope, paper_id)?;
     let page = args.get("page").and_then(Value::as_i64).unwrap_or(1).max(1);
     let label = require_paper(conn, paper_id)?;
     Ok(format!(
@@ -984,6 +1162,14 @@ fn ask_user(perms: &PermissionHub, args: &Value) -> Result<String, String> {
 fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String> {
     let perms = context.perms;
     let paper_id = paper_id_arg(args)?;
+    // 作用域（R4/T4）：越权的文献连确认框都不弹，直接拒绝。
+    {
+        let conn = context
+            .db
+            .lock()
+            .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+        ensure_paper_allowed(&conn, &context.scope, paper_id)?;
+    }
     let page = args.get("page").and_then(Value::as_i64).unwrap_or(1).max(1);
     let content = args
         .get("content")
@@ -1466,6 +1652,51 @@ mod tests {
         .expect("seed");
     }
 
+    /// 指定作用域的调用（R4/T4 的作用域用例）。
+    fn call_scoped(
+        conn: &Connection,
+        dir: &Path,
+        ui: &UiContext,
+        scope: &SessionScope,
+        tool: &str,
+        args: Value,
+    ) -> Result<String, String> {
+        // `conn` 同 [`call_with`]：测试本体断言用的那条连接，这里不用。
+        let _ = conn;
+        call_with_scope(
+            dir,
+            ui,
+            &PermissionHub::new(),
+            Path::new("/nonexistent"),
+            scope,
+            tool,
+            args,
+        )
+    }
+
+    /// [`call_scoped`] 的本体：带确认通道与库根（append_note 用）。
+    fn call_with_scope(
+        dir: &Path,
+        ui: &UiContext,
+        perms: &PermissionHub,
+        library_root: &Path,
+        scope: &SessionScope,
+        tool: &str,
+        args: Value,
+    ) -> Result<String, String> {
+        let tool_conn = Connection::open(dir.join("t.db")).expect("open tool connection");
+        crate::db::migrations::run_migrations(&tool_conn).expect("migrations on tool connection");
+        let db = crate::db::Db::new(tool_conn);
+        let context = ToolContext {
+            db: &db,
+            ui,
+            perms,
+            library_root,
+            scope: scope.clone(),
+        };
+        dispatch(&context, tool, &args)
+    }
+
     fn call(
         conn: &Connection,
         dir: &Path,
@@ -1508,6 +1739,7 @@ mod tests {
             ui,
             perms,
             library_root,
+            scope: SessionScope::Software,
         };
         dispatch(&context, tool, &args)
     }
@@ -2583,5 +2815,249 @@ mod tests {
             )
             .expect("query");
         assert_eq!(collection, Some(1));
+    }
+
+    // ---------- 三期 R4/T4：桥层强制作用域（验收 4：三种作用域 × 越权） ----------
+
+    /// 作用域测试的库：目录 1（综述）> 2（经典），文献 1 在目录 1、文献 2 未分组、
+    /// 文献 3 在子目录 2；再种三个会话（document / directory / software）。
+    fn seed_scoped(conn: &Connection) {
+        seed(conn);
+        conn.execute_batch(
+            "INSERT INTO collections(id, name, parent_id) VALUES (9, '别处', NULL);
+             INSERT INTO papers(id, collection_id, title, file_path, file_hash, file_size)
+             VALUES (3, 2, 'TransE 翻译模型', 'papers/c.pdf', 'h3', 1);
+             INSERT INTO chat_sessions(id, paper_id, kind, title, scope, collection_id) VALUES
+                 (100, 1, 'paper', '文献会话', 'document', NULL),
+                 (200, NULL, 'workspace', '目录会话', 'directory', 1),
+                 (300, NULL, 'workspace', '头脑风暴', 'software', NULL);",
+        )
+        .expect("seed scoped");
+    }
+
+    #[test]
+    fn resolve_scope_maps_sessions_and_falls_back_to_software() {
+        let (conn, _dir) = migrated();
+        seed_scoped(&conn);
+        assert_eq!(resolve_scope(&conn, Some(100)), SessionScope::Document(1));
+        assert_eq!(resolve_scope(&conn, Some(200)), SessionScope::Directory(1));
+        assert_eq!(resolve_scope(&conn, Some(300)), SessionScope::Software);
+        // 会话不在了 / 没带 session_id：按软件级（与 R4 之前的口径一致）。
+        assert_eq!(resolve_scope(&conn, Some(999)), SessionScope::Software);
+        assert_eq!(resolve_scope(&conn, None), SessionScope::Software);
+    }
+
+    /// 作用域外的文献：按文献的读工具一律拒绝，错误说明是哪种作用域并提示已记审计；
+    /// 批量元数据混进一个越权的整单拒绝。文档级、目录级两套用例共用这一段。
+    fn assert_outside_rejected(
+        conn: &Connection,
+        dir: &Path,
+        ui: &UiContext,
+        scope: &SessionScope,
+        outside: i64,
+        inside: i64,
+    ) {
+        for tool in [
+            "read_paper_text",
+            "read_notes",
+            "read_translation",
+            "open_paper",
+        ] {
+            let err = call_scoped(conn, dir, ui, scope, tool, json!({"paper_id": outside}))
+                .expect_err("作用域外的文献要拒绝");
+            assert!(err.contains("越权"), "{tool}：{err}");
+            assert!(err.contains(&scope.describe()), "{tool}：{err}");
+            assert!(err.contains("已拒绝并记录审计"), "{tool}：{err}");
+        }
+        let err = call_scoped(
+            conn,
+            dir,
+            ui,
+            scope,
+            "get_paper_meta",
+            json!({"paper_ids": [inside, outside]}),
+        )
+        .expect_err("混入越权 id 的批量查询要整单拒绝");
+        assert!(err.contains("越权"), "{err}");
+    }
+
+    #[test]
+    fn document_scope_only_sees_its_own_paper() {
+        let (conn, dir) = migrated();
+        seed_scoped(&conn);
+        let ui = UiContext::new();
+        let scope = SessionScope::Document(1);
+
+        // 文献 2 不在这篇文献的作用域里。
+        assert_outside_rejected(&conn, dir.path(), &ui, &scope, 2, 1);
+
+        // 自己的文献照常。
+        assert!(
+            call_scoped(
+                &conn,
+                dir.path(),
+                &ui,
+                &scope,
+                "get_paper_meta",
+                json!({"paper_ids": [1]})
+            )
+            .is_ok()
+        );
+
+        // 检索：命中里不属于本文件的文献被滤掉（文献 2 的正文页里就有 self-attention）。
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "search_library",
+            json!({"query": "self-attention"}),
+        )
+        .expect("search");
+        assert!(!text.contains("id=2"), "文档级检索不该看见文献 2：{text}");
+        // 「注意力」命中文献 1 的笔记，应该看得到。
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "search_library",
+            json!({"query": "注意力"}),
+        )
+        .expect("search");
+        assert!(text.contains("id=1"), "{text}");
+
+        // 目录列表：只看本文件所在的子树，未分组不可见。
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "list_collections",
+            json!({}),
+        )
+        .expect("list");
+        assert!(text.contains("综述"), "{text}");
+        assert!(!text.contains("未分组"), "{text}");
+        assert!(!text.contains("别处"), "{text}");
+    }
+
+    #[test]
+    fn directory_scope_covers_the_subtree_and_rejects_outside() {
+        let (conn, dir) = migrated();
+        seed_scoped(&conn);
+        let ui = UiContext::new();
+        let scope = SessionScope::Directory(1);
+
+        // 未分组的文献 2 不在目录 1 的子树里：读工具与批量元数据一律拒绝。
+        assert_outside_rejected(&conn, dir.path(), &ui, &scope, 2, 1);
+
+        // 子目录里的文献 3 也在作用域里：子树内的两篇都读得到。
+        for paper_id in [1, 3] {
+            assert!(
+                call_scoped(
+                    &conn,
+                    dir.path(),
+                    &ui,
+                    &scope,
+                    "read_paper_text",
+                    json!({"paper_id": paper_id, "from_page": 1, "to_page": 2})
+                )
+                .is_ok()
+            );
+        }
+
+        // 检索：子树内的文献 1、3 可见，未分组的 2 被滤掉。
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "search_library",
+            json!({"query": "self-attention"}),
+        )
+        .expect("search");
+        assert!(!text.contains("id=2"), "{text}");
+
+        // 目录列表：只看绑定的子树（综述 + 经典），未分组与别处不可见。
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "list_collections",
+            json!({}),
+        )
+        .expect("list");
+        assert!(text.contains("综述") && text.contains("经典"), "{text}");
+        assert!(!text.contains("未分组") && !text.contains("别处"), "{text}");
+        assert!(text.contains("2 篇"), "此作用域里共 2 篇：{text}");
+    }
+
+    #[test]
+    fn software_scope_sees_everything() {
+        let (conn, dir) = migrated();
+        seed_scoped(&conn);
+        let ui = UiContext::new();
+        let scope = SessionScope::Software;
+
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "search_library",
+            json!({"query": "self-attention"}),
+        )
+        .expect("search");
+        assert!(text.contains("id=2"), "软件级看得见未分组文献：{text}");
+
+        let text = call_scoped(
+            &conn,
+            dir.path(),
+            &ui,
+            &scope,
+            "list_collections",
+            json!({}),
+        )
+        .expect("list");
+        assert!(text.contains("未分组") && text.contains("别处"), "{text}");
+
+        assert!(
+            call_scoped(
+                &conn,
+                dir.path(),
+                &ui,
+                &scope,
+                "read_notes",
+                json!({"paper_id": 2})
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn append_note_outside_scope_is_rejected_without_asking() {
+        let (conn, dir) = migrated();
+        seed_scoped(&conn);
+        let ui = UiContext::new();
+        let perms = PermissionHub::new();
+        // 文档级、目录级会话试图往作用域外的文献 2 写笔记：连确认框都不该出
+        // （没有读者点头也立刻拒绝）。
+        for scope in [SessionScope::Document(1), SessionScope::Directory(1)] {
+            let err = call_with_scope(
+                dir.path(),
+                &ui,
+                &perms,
+                Path::new("/nonexistent"),
+                &scope,
+                "append_note",
+                json!({"paper_id": 2, "page": 1, "content": "越权笔记"}),
+            )
+            .expect_err("越权写入要拒绝");
+            assert!(err.contains("越权"), "{scope:?}：{err}");
+        }
+        // 确认通道里没有挂起的请求。
+        assert!(perms.pending().is_empty(), "越权时确认框都不该出现");
     }
 }

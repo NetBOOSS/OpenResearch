@@ -164,7 +164,10 @@ mod tests {
         // R2/T1：`{{question}}` 从一期起就没人填充（fill 只替换传入键），system prompt 里
         // 一直留着一行字面占位符；读者的问题本来就走 user 消息（R0 报告「八.1」），这里把它
         // 从模板里删掉。防回归：把六个占位符全填掉之后，模板里不该再剩任何 {{ }}。
-        assert!(!user.contains("{{question}}"), "chat 模板不该再有 question 占位符");
+        assert!(
+            !user.contains("{{question}}"),
+            "chat 模板不该再有 question 占位符"
+        );
         let filled = fill(
             user,
             &[

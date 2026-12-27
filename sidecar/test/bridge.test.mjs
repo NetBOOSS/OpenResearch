@@ -91,6 +91,24 @@ function fakeBridge({ respond, chunkBytes } = {}) {
   });
 }
 
+test("bridgeTools 带上会话 id（R4/T4：桥按会话作用域把关）", async () => {
+  const bridge = await fakeBridge();
+  try {
+    const tools = bridgeTools(bridge.runtimePath, "pi:7", 7);
+    const search = tools.find((tool) => tool.name === "search_library");
+    await search.execute("t1", { query: "注意力" });
+    assert.equal(bridge.received.length, 1);
+    assert.equal(bridge.received[0].session_id, 7);
+    assert.equal(bridge.received[0].caller, "pi:7");
+    // 不带会话 id 的调用照旧（session_id 为 null，桥按软件级）。
+    const plain = bridgeTools(bridge.runtimePath, "pi:0");
+    await plain.find((tool) => tool.name === "search_library").execute("t2", { query: "x" });
+    assert.equal(bridge.received[1].session_id, null);
+  } finally {
+    await bridge.close();
+  }
+});
+
 test("bridgeTools 给出面板 Agent 的 12 个工具，schema 与名字对得上", async () => {
   const bridge = await fakeBridge();
   try {

@@ -150,8 +150,11 @@ pub fn set_color(conn: &Connection, id: i64, color: &str) -> Result<HighlightRec
 
 /// 清除一条底色；id 不存在也按清成处理（界面重复点不报错）。
 pub fn remove(conn: &Connection, id: i64) -> Result<(), String> {
-    conn.execute("DELETE FROM highlights WHERE id = ?1", rusqlite::params![id])
-        .map_err(|e| format!("清除底色失败：{e}"))?;
+    conn.execute(
+        "DELETE FROM highlights WHERE id = ?1",
+        rusqlite::params![id],
+    )
+    .map_err(|e| format!("清除底色失败：{e}"))?;
     Ok(())
 }
 
@@ -239,7 +242,8 @@ mod tests {
     #[test]
     fn quote_is_truncated_and_cascade_delete_with_paper() {
         let (conn, _dir) = setup();
-        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
         let long = "字".repeat(MAX_QUOTE_CHARS + 9);
         let hl = create(
             &conn,

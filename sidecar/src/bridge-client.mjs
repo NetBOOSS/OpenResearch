@@ -34,7 +34,14 @@ export function readRuntime(path) {
 }
 
 /** 调一个工具： resolves 应答对象（{ ok, text, … } 或 { ok: false, error }）。 */
-export function callBridge(runtimePath, caller, tool, args, timeoutMs = timeoutFor(tool)) {
+export function callBridge(
+  runtimePath,
+  caller,
+  tool,
+  args,
+  timeoutMs = timeoutFor(tool),
+  sessionId = null,
+) {
   return new Promise((resolve, reject) => {
     let runtime;
     try {
@@ -50,6 +57,8 @@ export function callBridge(runtimePath, caller, tool, args, timeoutMs = timeoutF
       caller,
       tool,
       args: args ?? {},
+      // 三期 R4/T4：桥按会话的作用域把关工具能读哪些文献；不带按软件级。
+      session_id: sessionId,
     });
     // 应答会分成好几块到。不能一块一块各自解码：中文一个字占 3 个字节，正好跨在两块
     // 之间的话会被拆成替换字符，而 JSON 照样解析得出来，模型看到的正文就多了乱码

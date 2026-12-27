@@ -237,19 +237,22 @@ describe("AiPanel 会话列表（二期 C）", () => {
   ];
 
   /** 文献 7 的一个文献会话。 */
-  const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => ({
-    id,
-    paperId: 7,
-    kind: "paper",
-    title: `会话${id}`,
-    backend: "auto",
-    agentSessionId: "",
-    scope: "document" as const,
-    collectionId: null,
-    createdAt: "2026-12-25 10:00:00",
-    updatedAt: "2026-12-25 10:00:00",
-    ...overrides,
-  });
+  const session = (id: number, overrides: Partial<ChatSession> = {}): ChatSession => {
+    const kind = overrides.kind ?? "paper";
+    return {
+      id,
+      paperId: kind === "paper" ? 7 : null,
+      kind,
+      title: `会话${id}`,
+      backend: "auto",
+      agentSessionId: "",
+      scope: kind === "paper" ? "document" : "software",
+      collectionId: null,
+      createdAt: "2026-12-25 10:00:00",
+      updatedAt: "2026-12-25 10:00:00",
+      ...overrides,
+    };
+  };
 
   const paper = (id: number): PaperRecord => ({
     id,
@@ -267,7 +270,7 @@ describe("AiPanel 会话列表（二期 C）", () => {
   });
 
   const items = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
-    wrapper.findAll('[data-testid="session-list"] > li');
+    wrapper.findAll('[data-testid="session-list"] > li[data-session-id]');
 
   /** 列表里各项的会话名（不含后面的重命名 / 删除按钮）。 */
   const names = (wrapper: Awaited<ReturnType<typeof mountPanel>>) =>
@@ -287,7 +290,6 @@ describe("AiPanel 会话列表（二期 C）", () => {
     const wrapper = await mountWithPaper(7, [session(1), session(2)]);
 
     expect(mocks.listChatSessions).toHaveBeenCalledWith(7);
-    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("本篇文献 + 工作台");
     expect(names(wrapper)).toEqual(["会话1", "会话2"]);
     expect(mocks.listChatMessages).toHaveBeenCalledWith(1);
     expect(
@@ -301,8 +303,8 @@ describe("AiPanel 会话列表（二期 C）", () => {
   it("点一项切过去；工作台会话带「工作台」标；正在回答的会话标「回答中…」", async () => {
     const workspace = session(3, { kind: "workspace", paperId: null, title: "跨文献的想法" });
     const wrapper = await mountWithPaper(7, [session(1), session(2), workspace]);
-    expect(items(wrapper)[2]?.find(".session-tag").text()).toBe("工作台");
-    expect(items(wrapper)[0]?.find(".session-tag").exists()).toBe(false);
+    expect(items(wrapper)[2]?.find(".session-tag").text()).toBe("软件级");
+    expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("文档级");
 
     await items(wrapper)[1]?.find('[data-testid="session-select"]').trigger("click");
     await flushPromises();
@@ -333,7 +335,6 @@ describe("AiPanel 会话列表（二期 C）", () => {
     await wrapper.setProps({ paper: null });
     await flushPromises();
     expect(mocks.listChatSessions).toHaveBeenLastCalledWith(null);
-    expect(wrapper.find('[data-testid="session-scope"]').text()).toBe("工作台");
     expect(wrapper.find('[data-testid="session-empty"]').text()).toContain("工作台会话");
     // 工作台会话不绑定文献，对话面板照常在。
     expect(wrapper.find('[data-testid="chat-panel"]').exists()).toBe(true);
@@ -371,7 +372,7 @@ describe("AiPanel 会话列表（二期 C）", () => {
       kind: "workspace",
       paperId: null,
     });
-    expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("工作台");
+    expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("软件级");
   });
 
   it("重命名：点✎ 出现输入框（带着原名），Enter 提交；名字没变不发；Esc 取消", async () => {

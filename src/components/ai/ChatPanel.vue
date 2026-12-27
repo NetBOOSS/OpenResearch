@@ -8,8 +8,10 @@
  * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
  */
 import { computed, nextTick, ref, watch } from "vue";
-import { chat, send, stop } from "../../ai/store";
+import { applyScopeChoice, chat, scopeOfSession, send, stop } from "../../ai/store";
+import type { SessionScope } from "../../api/chat";
 import MessageBubble from "./MessageBubble.vue";
+import ScopeChip, { type ScopeOption } from "./ScopeChip.vue";
 import AppIcon from "../common/AppIcon.vue";
 
 // ---------- 发送 ----------
@@ -23,6 +25,45 @@ const canSend = computed(
 );
 
 /** 正在看的是不是工作台会话（不绑定文献）；还没有会话时看上下文有没有开文献。 */
+/** 作用域芯片（R4/T4）：开着文献时三选一（目录级绑它所在目录），没开只有软件级。 */
+const scopeOptions = computed<ScopeOption[]>(() => {
+  if (chat.paperId === null) {
+    return [
+      {
+        scope: "software",
+        name: "软件级 · 全部文献",
+        desc: "可检索整个文献库与全部笔记",
+      },
+    ];
+  }
+  return [
+    {
+      scope: "document",
+      name: "文档级 · 本文件",
+      desc: "上下文 = 当前文档 + 当前页，可引用全文与你的批注",
+    },
+    {
+      scope: "directory",
+      name: "目录级 · 本目录",
+      desc: "只能检索 / 读取当前目录下的文档",
+    },
+    {
+      scope: "software",
+      name: "软件级 · 全部文献",
+      desc: "可检索整个文献库与全部笔记",
+    },
+  ];
+});
+
+/** 芯片当前显示的作用域：正在看哪个会话就显示它的，没看按选择来；选项里没有的
+ *  （比如没开文献却停在 document 的默认选择）就落到第一项。 */
+const currentScope = computed<SessionScope>(() => {
+  const wanted = chat.session !== null ? scopeOfSession(chat.session) : chat.scopeChoice;
+  return scopeOptions.value.some((option) => option.scope === wanted)
+    ? wanted
+    : (scopeOptions.value[0]?.scope ?? "software");
+});
+
 const workspace = computed(() =>
   chat.session === null ? chat.paperId === null : chat.session.kind === "workspace",
 );
@@ -140,7 +181,22 @@ watch(
           <p>在 PDF 里划选文字后点「解释」或「提问」，会把选中内容带到这里。</p>
         </template>
       </div>
-      <MessageBubble v-for="(message, index) in chat.messages" :key="index" :message="message" />
+      <MessageBubble
+        v-for="(message, index) in chat.messages"
+        :key="index"
+        :message="message"
+        :scope="chat.session?.scope ?? null"
+      />
+    </div>
+
+    <div class="scope-row">
+      <!-- 没有文献上下文时只有软件级一个选项：菜单锁定（作用域由上下文决定） -->
+      <ScopeChip
+        :options="scopeOptions"
+        :current="currentScope"
+        :locked="scopeOptions.length === 1"
+        @select="applyScopeChoice"
+      />
     </div>
 
     <form class="chat-composer" data-testid="chat-form" @submit.prevent="submit">
@@ -265,6 +321,11 @@ watch(
 
 .chat-hint p {
   margin: 0 0 6px;
+}
+
+.scope-row {
+  display: flex;
+  padding: 8px 10px 0;
 }
 
 .chat-composer {

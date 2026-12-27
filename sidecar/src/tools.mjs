@@ -252,7 +252,7 @@ const definitions = [
  * @param runtimePath 工具桥运行时文件的路径
  * @param caller 审计里的调用方（如 `pi:<会话>`）
  */
-export function bridgeTools(runtimePath, caller) {
+export function bridgeTools(runtimePath, caller, sessionId = null) {
   const make = (definition) => ({
     ...definition,
     async execute(_toolCallId, params) {
@@ -264,7 +264,14 @@ export function bridgeTools(runtimePath, caller) {
           details: { source: result.source, count: result.items.length },
         };
       }
-      const response = await callBridge(runtimePath, caller, definition.name, params ?? {});
+      const response = await callBridge(
+        runtimePath,
+        caller,
+        definition.name,
+        params ?? {},
+        undefined,
+        sessionId,
+      );
       if (!response || response.ok !== true) {
         throw new Error(response?.error ?? `工具 ${definition.name} 调用失败`);
       }

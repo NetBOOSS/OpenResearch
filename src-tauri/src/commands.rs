@@ -970,10 +970,7 @@ pub async fn suggest_collection_name(
 }
 
 /// [`suggest_collection_name`] 的本体（公开：联调桥与测试不走 Tauri 命令层）。
-pub async fn run_suggest_collection_name(
-    app: &AppState,
-    prompt: &str,
-) -> Result<String, String> {
+pub async fn run_suggest_collection_name(app: &AppState, prompt: &str) -> Result<String, String> {
     let provider = active_provider(app).map_err(|e| e.to_string())?;
     // 提示词太长就只取开头：起名不需要全文，长文反而把便宜调用变贵。
     let head: String = prompt.chars().take(600).collect();
@@ -990,10 +987,13 @@ pub async fn run_suggest_collection_name(
         max_tokens: Some(48),
         ..translation_options()
     };
-    let outcome = crate::llm::chat_once(&crate::llm::Endpoint::from(&provider), &messages, &options)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(crate::collection::sanitize_collection_name(&outcome.content))
+    let outcome =
+        crate::llm::chat_once(&crate::llm::Endpoint::from(&provider), &messages, &options)
+            .await
+            .map_err(|e| e.to_string())?;
+    Ok(crate::collection::sanitize_collection_name(
+        &outcome.content,
+    ))
 }
 
 // ---------- 二期前置改造：页级文本缓存（D1）与 FTS 检索（D2） ----------

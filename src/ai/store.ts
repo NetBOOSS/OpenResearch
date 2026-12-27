@@ -20,6 +20,7 @@ import {
   type ChatMessageRecord,
   type ChatSession,
   type SessionKind,
+  type SessionScope,
   clearChat,
   createChatSession,
   deleteChatSession,
@@ -112,6 +113,10 @@ export interface ReaderSource {
 export interface ChatState {
   /** 面板绑定的上下文：打开的文献；null = 没有打开文献（工作台） */
   paperId: number | null;
+  /** 上下文文献所在的目录（目录级会话要绑它）；没开文献或未分组为 null。 */
+  collectionId: number | null;
+  /** 芯片选中的作用域（R4/T4）：下一次新建会话用哪个。 */
+  scopeChoice: SessionScope;
   /** 当前上下文的会话（最近用过的排在前面） */
   sessions: ChatSession[];
   /** 正在看的会话；null = 还没有会话（发第一条消息或点「新建」时才建） */
@@ -162,6 +167,8 @@ export const panelOpen = ref(true);
 
 export const chat: ChatState = reactive({
   paperId: null,
+  collectionId: null,
+  scopeChoice: "document",
   sessions: [],
   session: null,
   messages: [],
@@ -436,11 +443,15 @@ async function showSessionList(token: number, pick: boolean): Promise<void> {
  * 把面板绑定到一个上下文并打开它最近用过的会话；null 表示没有打开文献（工作台）。
  * 之前那个会话还在路上的回答不被打断（后台跑完照常入库），只是不再改动这里的界面。
  */
-export async function openConversation(paperId: number | null): Promise<void> {
+export async function openConversation(
+  paperId: number | null,
+  collectionId: number | null = null,
+): Promise<void> {
   bound = true;
   void refreshWorkspaceConversations();
   const token = ++conversationToken;
   chat.paperId = paperId;
+  chat.collectionId = collectionId;
   chat.session = null;
   chat.sessions = [];
   chat.messages = [];
@@ -453,10 +464,13 @@ export async function openConversation(paperId: number | null): Promise<void> {
 }
 
 /** 面板挂载时调用：上下文没变（收起再展开）就沿用现有的，变了才重新绑定。 */
-export function bindContext(paperId: number | null): void {
+export function bindContext(paperId: number | null, collectionId: number | null = null): void {
   if (!bound || paperId !== chat.paperId) {
-    void openConversation(paperId);
+    void openConversation(paperId, collectionId);
+    return;
   }
+  // 文献没换但目录变了（比如移动了文献）：目录级会话的绑定跟着更新。
+  chat.collectionId = collectionId;
 }
 
 /** 打开某个会话：历史都换成它的（旧会话记录里存的 claude / direct 不影响发送，
@@ -702,6 +716,69 @@ function numberArg(args: Record<string, unknown> | undefined, ...names: string[]
   return null;
 }
 
+/** 芯片切换作用域（R4/T4）：影响「下一次新建的会话」；当前会话的作用域不变。 */
+export function applyScopeChoice(scope: SessionScope): void {
+  chat.scopeChoice = scope;
+}
+
+/** 会话的作用域（老数据没有 scope 字样时按 kind 推）。 */
+export function scopeOfSession(session: ChatSession): SessionScope {
+  if (session.scope === "directory" || session.scope === "software") {
+    return session.scope;
+  }
+  return session.kind === "paper" ? "document" : "software";
+}
+
+/**
+ * 发送前把「当前会话的作用域」对齐「芯片选的作用域」：不一致就新建一个对应作用域
+ * 的会话并切过去（旧会话原样留在历史里）。没开文献的上下文里一律软件级（目录级
+ * 会话由首页流程建）；目录级要绑当前文献所在目录，没有目录可绑就不动。
+ */
+async function ensureSessionForChoice(): Promise<void> {
+  const paperId = chat.paperId;
+  const current = chat.session;
+  // 没开文献的上下文：正在看目录级会话（首页建的那种）就留在它里面发；否则软件级。
+  const want: SessionScope =
+    paperId === null
+      ? current !== null && scopeOfSession(current) === "directory"
+        ? "directory"
+        : "software"
+      : chat.scopeChoice;
+  if (current !== null) {
+    const sameContext = want === "document" ? current.paperId === paperId : true;
+    if (scopeOfSession(current) === want && sameContext) {
+      return;
+    }
+  } else if (want === "document" || (want === "software" && paperId === null)) {
+    // 没有会话时维持 R1 的约定：第一条消息发出去时再建。
+    return;
+  }
+  let collectionId: number | null = null;
+  if (want === "directory") {
+    collectionId = chat.collectionId;
+    if (collectionId === null) {
+      // 当前文献未分组：建不了目录级会话，就发进当前上下文（软件级 / 当前会话）。
+      return;
+    }
+  }
+  const kind: SessionKind = want === "document" ? "paper" : "workspace";
+  try {
+    const session = await createChatSession({
+      kind,
+      paperId: kind === "paper" ? paperId : null,
+      scope: want,
+      collectionId,
+    });
+    chat.sessions = [session, ...chat.sessions];
+    if (session.kind === "workspace") {
+      void refreshWorkspaceConversations();
+    }
+    await showSession(session);
+  } catch (error) {
+    chat.error = `新建会话失败：${describeLlmError(error)}`;
+  }
+}
+
 /**
  * 发送输入框里的内容并流式接收回答。还没有会话时先建一个（开着文献是文献会话，
  * 没开文献是工作台会话）。
@@ -712,6 +789,14 @@ export async function send(): Promise<void> {
   const text = chat.draft.trim();
   // 全应用同一时刻只跑一轮：别的会话在回答时这里发不出去。
   if (text === "" || chat.loadingHistory || activeTurn !== null) {
+    return;
+  }
+  // 芯片选的作用域与当前会话不一致：先切到（或新建）对应作用域的会话。
+  await ensureSessionForChoice();
+  if (chat.loadingHistory || activeTurn !== null) {
+    if (chat.draft === "") {
+      chat.draft = text;
+    }
     return;
   }
   const token = conversationToken;
@@ -832,7 +917,12 @@ export async function send(): Promise<void> {
     schedulePermissionPoll();
     if (sessionId === null) {
       // 还没有会话：第一条消息发出去时才建。
-      const created = await createChatSession({ kind: sessionKind(paperId), paperId });
+      const kind = sessionKind(paperId);
+      const created = await createChatSession({
+        kind,
+        paperId,
+        scope: kind === "paper" ? "document" : "software",
+      });
       sessionId = created.id;
       turn.sessionId = sessionId;
       sessionTitle = created.title;

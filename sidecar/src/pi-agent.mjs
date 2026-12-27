@@ -190,7 +190,11 @@ export async function runTurn(turn, emit, controller) {
   const history = (turn.messages ?? []).map((message) => toPiMessage(message, model));
   // 工具（二期 D4）：turn 消息带了工具桥运行时文件的路径才有工具；调用经桥进主应用。
   const tools = turn.bridgeRuntime
-    ? bridgeTools(turn.bridgeRuntime, `pi:${turn.sessionRef || "session"}`)
+    ? bridgeTools(
+        turn.bridgeRuntime,
+        `pi:${turn.sessionRef || "session"}`,
+        Number(turn.sessionRef) > 0 ? Number(turn.sessionRef) : null,
+      )
     : [];
   // 白名单兜底（设计 5.1）：8 个只读工具之外的名字一律拦（模型臆造的名字、
   // 将来悄悄加的写工具都不该从这里过）。写工具要走 PermissionRequest，留待后面的阶段。

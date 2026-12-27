@@ -571,15 +571,14 @@ fn sync_command(
         "list_chat_sessions" => json_of(chat::list_sessions(conn, arg("paperId").as_i64())),
         "create_chat_session" => {
             let kind = text("kind");
-            let session =
-                chat::create_session(
-                    conn,
-                    &kind,
-                    arg("paperId").as_i64(),
-                    &text("title"),
-                    arg("scope").as_str(),
-                    arg("collectionId").as_i64(),
-                );
+            let session = chat::create_session(
+                conn,
+                &kind,
+                arg("paperId").as_i64(),
+                &text("title"),
+                arg("scope").as_str(),
+                arg("collectionId").as_i64(),
+            );
             let session = session.and_then(|session| match text("backend") {
                 backend if backend.is_empty() => Ok(session),
                 backend => {
@@ -801,8 +800,7 @@ fn debug_seed_chat(
     } else {
         "workspace"
     };
-    let session =
-        chat::create_session(conn, kind, paper_id, title, None, None).map_err(reason)?;
+    let session = chat::create_session(conn, kind, paper_id, title, None, None).map_err(reason)?;
     for message in messages {
         let saved = match label {
             Some((backend, model, _)) if message.role == "assistant" => {
@@ -1006,10 +1004,15 @@ mod tests {
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .expect("read session");
-        assert_eq!((backend.as_str(), agent_session_id.as_str()), ("claude", "legacy-1"));
+        assert_eq!(
+            (backend.as_str(), agent_session_id.as_str()),
+            ("claude", "legacy-1")
+        );
 
         let mut statement = conn
-            .prepare("SELECT role, backend, model FROM chat_messages WHERE session_id = ?1 ORDER BY id")
+            .prepare(
+                "SELECT role, backend, model FROM chat_messages WHERE session_id = ?1 ORDER BY id",
+            )
             .expect("prepare");
         let rows: Vec<(String, Option<String>, Option<String>)> = statement
             .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))

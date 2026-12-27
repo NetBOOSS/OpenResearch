@@ -724,7 +724,10 @@ mod tests {
             .expect("rows");
         assert_eq!(
             scopes,
-            vec![(1, "document".to_string(), None), (2, "software".to_string(), None)]
+            vec![
+                (1, "document".to_string(), None),
+                (2, "software".to_string(), None)
+            ]
         );
 
         // 底色表：四色之一能存，乱写的颜色与作用域都被 CHECK 拦下。
@@ -775,7 +778,10 @@ mod tests {
             .expect("query")
             .collect::<Result<Vec<_>, _>>()
             .expect("rows");
-        assert_eq!(scopes_after, vec!["document".to_string(), "software".to_string()]);
+        assert_eq!(
+            scopes_after,
+            vec!["document".to_string(), "software".to_string()]
+        );
 
         // 目录级会话可以落库（collection_id 外键有效）。
         conn.execute_batch(
