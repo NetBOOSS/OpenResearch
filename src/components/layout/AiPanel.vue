@@ -121,7 +121,10 @@ watch(
 /** 历史会话分组的折叠（R4/T4）。 */
 const historyOpen = ref(true);
 
-/** 点了历史会话里的一条：切过去，并进主区的聊天视图（R5-A/A1）。 */
+/**
+ * 点了历史会话里的一条：切过去，并进主区的聊天视图（R5-A/A1）。开着文献时这里也列
+ * 工作台会话（软件级 / 目录级），所以哪一种都直接切得到，不用先换上下文。
+ */
 async function onSessionSelect(sessionId: number) {
   await selectSession(sessionId);
   emit("open-chat");
@@ -154,7 +157,10 @@ watch(
 <template>
   <aside class="ai-panel" data-testid="ai-panel">
     <div class="pane-body ai-body">
-      <!-- 会话列表（二期 C）：开着文献时是这篇文献的会话 + 工作台会话；没开文献时只有工作台会话。 -->
+      <!-- 历史会话（二期 C；R4/T4 起分今天 / 昨天 / 更早）：开着文献时是这篇文献的会话 +
+           工作台会话，没开文献时只有工作台会话（软件级 + 目录级）。
+           R5-A/A2 起左栏的「科研对话」分组删了，这里是应用里唯一的会话列表（聊天视图
+           头部的会话菜单是同一份）。会话多了列表自己滚，不挤下面的对话区。 -->
       <section class="hist is-open" data-testid="session-block">
         <button
           type="button"
@@ -257,16 +263,6 @@ watch(
   background-color: var(--bg);
 }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-}
-
-.clear-button {
-  font-size: 12px;
-  padding: 3px 8px;
-}
-
 /* 对话面板要撑满剩余高度、自己内部滚动，所以这里不再整体滚动。 */
 .ai-body {
   display: flex;
@@ -287,138 +283,6 @@ watch(
 .status-label {
   font-size: 12px;
   color: var(--fg-2);
-}
-
-/* 会话列表（二期 C） */
-.session-block {
-  margin-bottom: 10px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-.session-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.session-heading {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.session-scope {
-  flex: 1 1 auto;
-  font-size: 11px;
-  color: var(--fg-2);
-}
-
-/* 会话多了自己内部滚动，不挤占对话区 */
-.session-list {
-  max-height: 128px;
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-
-.session-item {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.session-item:hover,
-.session-item.current {
-  background-color: var(--surface-hover);
-}
-
-.session-item.current .session-name {
-  font-weight: 600;
-}
-
-.session-select {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 3px 6px;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--fg);
-  text-align: left;
-  cursor: pointer;
-}
-
-.session-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.session-tag,
-.session-running {
-  flex: none;
-  font-size: 10px;
-}
-
-.session-tag {
-  padding: 0 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--fg-2);
-}
-
-.session-running {
-  color: var(--fg);
-}
-
-.session-action {
-  flex: none;
-  padding: 2px 5px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--fg-2);
-  cursor: pointer;
-}
-
-.session-action:hover {
-  color: var(--fg);
-}
-
-.session-new {
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  color: var(--fg);
-}
-
-.session-rename {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 2px 6px;
-  padding: 2px 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg);
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 12px;
-}
-
-.session-empty {
-  margin: 2px 0 0;
-  color: var(--fg-2);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 /* 科研助手的标签与状态（二期 B7 的芯片保留，R2/T1 起不再有切换） */
@@ -529,79 +393,13 @@ watch(
   transform: rotate(180deg);
 }
 
+/* 历史会话区自己滚（R5-A/A2）：这里成了唯一的会话列表，会话再多也不能把下面的
+   对话区挤出窗口。上限取「240px」与「窗口高度的 26%」里小的那个：原型尺寸（900 高）
+   下是 234px，最小窗口（600 高）下 156px——两种尺寸下输入框的位置和只有两条会话时
+   一样（读数见溢出护栏的「右栏历史会话很多时的布局」）。 */
 .hist-body {
+  max-height: min(240px, 26vh);
+  overflow: auto;
   padding: 2px 4px 8px;
-}
-
-.hist-glabel {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--meta);
-  padding: 6px 6px 2px;
-}
-
-.hist-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 6px;
-  border-radius: var(--radius-sm);
-}
-
-.hist-row:hover {
-  background: var(--surface);
-}
-
-.hist-row:hover .session-name,
-.hist-row:focus-within .session-name {
-  color: var(--fg);
-}
-
-.hist-row .session-name {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--fg-2);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.hist-time {
-  flex: none;
-  font-size: 10px;
-  color: var(--meta);
-  white-space: nowrap;
-}
-
-.hist-actions {
-  display: flex;
-  gap: 2px;
-  opacity: 0;
-  flex: none;
-}
-
-.hist-row:hover .hist-actions,
-.hist-row:focus-within .hist-actions {
-  opacity: 1;
-}
-
-.hist-actions .icon-btn {
-  width: 22px;
-  height: 22px;
-}
-
-.hist-new {
-  width: 100%;
-  margin-top: 8px;
-}
-
-.hist-edit {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: 12px;
-  padding: 3px 6px;
 }
 </style>

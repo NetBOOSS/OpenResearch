@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { type DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import HomeView from "../HomeView.vue";
 import PdfReader from "../../reader/PdfReader.vue";
 import { chat, panelOpen } from "../../../ai/store";
+import * as aiStore from "../../../ai/store";
 import { toolbox } from "../toolboxStore";
 import { requestOpenPaper } from "../../../ai/refs";
 import { resetUpdater } from "../../../updater/store";
 import { BUILD_VERSION } from "../../../api/updater";
+import type { ChatSession } from "../../../api/chat";
 
 enableAutoUnmount(afterEach);
 
@@ -19,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   listPapers: vi.fn(),
   isDebugBuild: vi.fn(),
   checkForUpdate: vi.fn(),
-  openWorkspaceSession: vi.fn(),
 }));
 
 // 预热会真的去请求本地模型：这里只关心「应用什么时候开始保温、什么时候停」。
@@ -47,12 +48,6 @@ vi.mock("../../../api/library", async (importOriginal) => {
   return { ...actual, listPapers: mocks.listPapers };
 });
 
-// AI 栏的展开状态是全局的（划选动作会去改它）：每个用例从默认的「展开」开始。
-// 左栏「科研对话」点一条要恢复那个会话（会去读库）：这里只记下点了哪一条。
-vi.mock("../../../ai/store", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../ai/store")>()),
-  openWorkspaceSession: mocks.openWorkspaceSession,
-}));
 // 工具箱的收起状态与标签记在模块级 store、持久化在本地：每个用例都从「展开 + AI 标签」
 // 开始，别沾上一个用例留下的值。
 const TOOLBOX_KEY = "paper-reader.toolbox-collapsed";
@@ -413,7 +408,27 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find(".pdf-reader").classes()).not.toContain("covered");
   });
 
-  it("阅读中点左栏会话：进聊天视图盖住阅读器（工具箱隐藏），退出回阅读器（R5-A/A1）", async () => {
+  /** 一条工作台会话（R5-A/A2 起会话列表只在右栏，这里直接摆进面板的列表）。 */
+  const WORKSPACE_SESSION_7: ChatSession = {
+    id: 7,
+    paperId: null,
+    kind: "workspace",
+    title: "帮我梳理知识图谱补全的最新方法",
+    backend: "auto",
+    agentSessionId: "",
+    scope: "software",
+    collectionId: null,
+    createdAt: "2026-12-27 09:00:00",
+    updatedAt: "2026-12-27 09:00:00",
+  };
+
+  /** 右栏 AI 助手「历史会话」里的某一行（A2：应用里唯一的会话列表）。 */
+  const panelRow = (wrapper: { find(selector: string): DOMWrapper<Element> }, sessionId: number) =>
+    wrapper.find(
+      `[data-testid="ai-panel"] [data-session-id="${sessionId}"] [data-testid="session-select"]`,
+    );
+
+  it("阅读中点右栏历史会话里的一条：进聊天视图盖住阅读器（工具箱隐藏），退出回阅读器（R5-A/A1、A2）", async () => {
     const only = {
       id: 1,
       collectionId: 1,
@@ -437,17 +452,26 @@ describe("App 设置页（R1/T4）", () => {
     const readerElement = wrapper.findComponent(PdfReader).element;
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
 
-    // 左栏「科研对话」里点一条（owner 意见 8）：聊天视图盖到阅读器上，阅读器只是被盖住。
-    wrapper.findComponent(LibrarySidebar).vm.$emit("open-session", 7);
+    // A2：左栏没有「科研对话」分组了，会话列表只在右栏 AI 助手的历史会话区。
+    expect(wrapper.find('[data-testid="chat-group"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="library-sidebar"]').text()).not.toContain("科研对话");
+    // 面板开着文献时列「这篇文献的会话 + 工作台会话」：读历史要走库，这里只记下点了哪一条。
+    chat.sessions = [WORKSPACE_SESSION_7];
+    const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
     await flushPromises();
-    expect(mocks.openWorkspaceSession).toHaveBeenCalledWith(7);
+    expect(panelRow(wrapper, 7).exists()).toBe(true);
+
+    // 点右栏历史会话里的一条（owner 意见 8、9）：聊天视图盖到阅读器上，阅读器只是被盖住。
+    await panelRow(wrapper, 7).trigger("click");
+    await flushPromises();
+    expect(select).toHaveBeenCalledWith(7);
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
     // 聊天视图模式下工具箱整体隐藏（owner 意见 10a）。
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
 
-    // 退出聊天视图：回到进来之前的视图——阅读器露出来，实例还是同一个。
+    // 退出聊天视图：回到进来之前的视图——阅读器露出来，实例还是同一个，右栏也回来。
     await wrapper.find('[data-testid="chat-back"]').trigger("click");
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
@@ -455,14 +479,16 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
 
     // 聊天视图里从左栏进设置页再 ✕：回的是聊天视图（对话不丢），阅读器照旧只是被盖着。
-    wrapper.findComponent(LibrarySidebar).vm.$emit("open-session", 7);
+    await panelRow(wrapper, 7).trigger("click");
     await flushPromises();
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(true);
     await wrapper.find('[data-testid="settings-page-close"]').trigger("click");
     expect(wrapper.find('[data-testid="settings-page"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
+    select.mockRestore();
 
     // 回到文献的路：阅读中（哪怕被聊天视图盖着）点目录树只是栏内分栏（R5/C1），不揭盖；
     // 点分栏里那篇才揭盖——聊天视图退掉，阅读器露出来。
@@ -482,6 +508,41 @@ describe("App 设置页（R1/T4）", () => {
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(false);
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+  });
+
+  it("没开文献时在首页点右栏历史会话里的一条：进聊天视图，退出回首页（R5-A/A2）", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    // 没开文献：右栏列的是工作台会话（软件级 + 目录级都在）。
+    chat.sessions = [WORKSPACE_SESSION_7];
+    const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
+    await flushPromises();
+    expect(panelRow(wrapper, 7).text()).toContain("帮我梳理知识图谱补全");
+    expect(panelRow(wrapper, 7).text()).toContain("软件级");
+
+    await panelRow(wrapper, 7).trigger("click");
+    await flushPromises();
+    expect(select).toHaveBeenCalledWith(7);
+    select.mockRestore();
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="chat-back"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
+  });
+
+  it("左栏不再有「科研对话」分组：目录树里只列目录（R5-A/A2）", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    const sidebar = wrapper.find('[data-testid="library-sidebar"]');
+    expect(sidebar.find('[data-testid="chat-group"]').exists()).toBe(false);
+    expect(sidebar.text()).not.toContain("科研对话");
+    expect(sidebar.text()).toContain("机器学习");
   });
 });
 

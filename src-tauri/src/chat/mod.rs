@@ -401,8 +401,8 @@ mod tests {
         assert_eq!(directory.scope, "directory");
         assert_eq!(directory.collection_id, Some(3));
 
-        // 工作台列表（左栏「科研对话」分组的数据源）：两个 workspace 会话都在
-        // （software + directory）；paper 会话不进来。
+        // 工作台列表（右栏 AI 助手没开文献时列的那份；R5-A/A2 之前左栏「科研对话」分组
+        // 也读它）：两个 workspace 会话都在（software + directory）；paper 会话不进来。
         let list = list_sessions(&conn, None).expect("list");
         assert_eq!(list.len(), 2);
         assert!(list.iter().all(|s| s.scope != "document"));

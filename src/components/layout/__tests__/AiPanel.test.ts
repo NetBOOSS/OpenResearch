@@ -314,6 +314,8 @@ describe("AiPanel 会话列表（二期 C）", () => {
       items(wrapper)[1]?.find('[data-testid="session-select"]').attributes("aria-current"),
     ).toBe("true");
     expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
+    // 点一条同时向上发 open-chat（R5-A/A1）：App 进主区的聊天视图。
+    expect(wrapper.emitted("open-chat")).toHaveLength(1);
 
     // 那一轮属于会话 2：标在会话 2 上，别的会话不标。
     chat.turnSessionId = 2;
@@ -373,6 +375,37 @@ describe("AiPanel 会话列表（二期 C）", () => {
       paperId: null,
     });
     expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("软件级");
+  });
+
+  it("R5-A/A2：左栏的「科研对话」分组删了，软件级与目录级工作台会话都在右栏这一份列表里；点一条切过去并发 open-chat", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    const directory = session(41, {
+      kind: "workspace",
+      paperId: null,
+      title: "知识图谱补全综述",
+      scope: "directory",
+      collectionId: 5,
+    });
+    const software = session(40, { kind: "workspace", paperId: null, title: "头脑风暴" });
+    const wrapper = await mountPanel();
+    mocks.listChatSessions.mockResolvedValue([directory, software]);
+    await openConversation(null);
+    await flushPromises();
+
+    // 与开没开文献无关：一次 listChatSessions(null) 就是全部工作台会话（两种作用域都算）。
+    expect(mocks.listChatSessions).toHaveBeenLastCalledWith(null);
+    expect(names(wrapper)).toEqual(["知识图谱补全综述", "头脑风暴"]);
+    expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("目录级");
+    expect(items(wrapper)[1]?.find(".session-tag").text()).toBe("软件级");
+
+    // 没开文献时面板自动打开排在最前的（目录级那个）；点另一条：切过去 + 发 open-chat。
+    expect(chat.session?.id).toBe(41);
+    await items(wrapper)[1]?.find('[data-testid="session-select"]').trigger("click");
+    await flushPromises();
+    expect(mocks.listChatMessages).toHaveBeenLastCalledWith(40);
+    expect(chat.session?.id).toBe(40);
+    expect(wrapper.emitted("open-chat")).toHaveLength(1);
   });
 
   it("重命名：点✎ 出现输入框（带着原名），Enter 提交；名字没变不发；Esc 取消", async () => {

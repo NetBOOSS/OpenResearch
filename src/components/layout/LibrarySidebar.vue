@@ -22,7 +22,6 @@ import {
   renameCollection,
 } from "../../api/collections";
 import { type PaperRecord, listPapers, movePaper } from "../../api/library";
-import { workspaceConversations, refreshWorkspaceConversations, chat } from "../../ai/store";
 import { setTheme, theme, type ThemeName, type ThemePreference } from "../../theme";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
@@ -52,8 +51,6 @@ const emit = defineEmits<{
   "open-settings": [];
   /** 小列表里点了一篇（R5/C1 起是分栏内容列里点了一篇）：阅读器换到这一篇 */
   "open-paper": [paper: PaperRecord];
-  /** 「科研对话」分组点了一条（三期 R4/T3）：App 盖到首页视图并切到那个会话 */
-  "open-session": [sessionId: number];
 }>();
 
 const tree = ref<CollectionTreeNodeData[]>([]);
@@ -69,11 +66,6 @@ const isAll = computed(() => props.selected.kind === "all");
 const isUnassigned = computed(() => props.selected.kind === "unassigned");
 
 onMounted(refresh);
-
-/** 「科研对话」分组（三期 R4/T3）：工作台会话（软件级头脑风暴 + 目录级），点开即恢复会话。 */
-onMounted(() => {
-  void refreshWorkspaceConversations();
-});
 
 async function refresh() {
   try {
@@ -467,35 +459,6 @@ const sidebarStyle = computed(() => {
       />
 
       <div class="pane-body tree-body">
-        <!-- 科研对话分组（三期 R4/T3）：与文件目录视觉区分（chat 图标），点开即恢复会话 -->
-        <section class="chat-group" data-testid="chat-group">
-          <div class="chat-group-head">
-            <span class="chat-group-name">科研对话</span>
-            <span
-              v-if="workspaceConversations.sessions.length > 0"
-              class="tree-count mono"
-              data-testid="chat-group-count"
-              >{{ workspaceConversations.sessions.length }}</span
-            >
-          </div>
-          <button
-            v-for="session in workspaceConversations.sessions"
-            :key="session.id"
-            type="button"
-            class="chat-item"
-            :data-testid="`chat-session-${session.id}`"
-            :title="session.title"
-            @click="emit('open-session', session.id)"
-          >
-            <AppIcon name="chat" :size="13" class="t-ic" />
-            <span class="t-label">{{ session.title }}</span>
-            <span v-if="session.id === chat.turnSessionId" class="chat-running">回答中…</span>
-          </button>
-          <p v-if="workspaceConversations.sessions.length === 0" class="chat-empty">
-            还没有对话。回到首页发起一个。
-          </p>
-        </section>
-
         <div
           class="fixed-item"
           :class="{ selected: isAll }"
@@ -710,83 +673,6 @@ const sidebarStyle = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-/* 科研对话分组（三期 R4/T3）：与文件目录视觉区分——上下留白隔开、条目带 chat 图标。 */
-.chat-group {
-  margin: 0 0 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.chat-group-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-}
-
-.chat-group-name {
-  font-size: 12.5px;
-  color: var(--fg);
-}
-
-.tree-count {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--meta);
-}
-
-.chat-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  border: none;
-  background: none;
-  border-radius: var(--radius-sm);
-  font-family: inherit;
-  font-size: 12.5px;
-  color: var(--fg-2);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
-}
-
-.chat-item .t-ic {
-  color: var(--muted);
-  flex: none;
-}
-
-.chat-item .t-label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.chat-item:hover {
-  color: var(--fg);
-  background: var(--surface);
-}
-
-.chat-item:hover .t-ic {
-  color: var(--fg);
-}
-
-.chat-running {
-  flex: none;
-  font-size: 10px;
-  color: var(--fg);
-}
-
-.chat-empty {
-  margin: 2px 8px;
-  font-size: 11.5px;
-  color: var(--meta);
 }
 
 .fixed-item {

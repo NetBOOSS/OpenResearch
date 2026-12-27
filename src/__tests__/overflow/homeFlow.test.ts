@@ -8,7 +8,8 @@
  *   （R5-A/A1：右栏工具箱隐藏），导入结果那一句话显示在聊天视图顶部（可关掉）。
  * - 目录名的几种情形：超长（Rust 收口）、带引号（清洗）、空串、调用失败；确认框取消 = 整单取消。
  * - 不带附件：头脑风暴 → 软件级会话，同样落进聊天视图。
- * - 关掉页面再开（模拟退出再打开）：目录、会话都还在。
+ * - 关掉页面再开（模拟退出再打开）：目录、会话都还在——会话列在右栏 AI 助手的历史会话区
+ *   （R5-A/A2：左栏「科研对话」分组删了，这里是应用里唯一的一份列表），点一条进聊天视图。
  *
  * 依赖假上游按用户文本里的记号分支（fake-upstream.py）：带 LONG 回超长名、QUOTE 回带引号的
  * 名、EMPTY 回空串、FAIL 回 HTTP 500，其余回「注意力机制」。
@@ -99,13 +100,30 @@ if (!BRIDGE) {
     return page.locator(tid("chat-scroll")).innerText();
   }
 
-  /** 左栏「科研对话」分组里现在有哪些会话（标题 + 徽标）。 */
-  const sidebarSessions = (page: Page) =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid^="chat-session-"]')].map((el) =>
-        (el.textContent ?? "").replace(/\s+/g, " ").trim(),
-      ),
+  /** 一组会话行的文字（标题 + 作用域徽标）。 */
+  const sessionRows = (page: Page, selector: string) =>
+    page.evaluate(
+      (sel: string) =>
+        [...document.querySelectorAll(sel)].map((el) =>
+          (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        ),
+      selector,
     );
+
+  /** 右栏 AI 助手「历史会话」里现在有哪些会话（R5-A/A2 起应用里唯一的一份会话列表）。 */
+  const panelSessions = (page: Page) =>
+    sessionRows(page, '[data-testid="ai-panel"] [data-testid="session-select"]');
+
+  /** 聊天视图里右栏藏着：打开头部的会话菜单读一遍再关掉。 */
+  async function menuSessions(page: Page): Promise<string[]> {
+    await page.locator(tid("chat-sessions-toggle")).click();
+    await page.waitForSelector('.sessions-menu [data-testid="session-select"]');
+    const rows = await sessionRows(page, '.sessions-menu [data-testid="session-select"]');
+    await shot(page, "homeflow-sessions-menu.png");
+    await page.keyboard.press("Escape");
+    await page.locator(".sessions-menu").waitFor({ state: "detached" });
+    return rows;
+  }
 
   const sidebarCollections = (page: Page) =>
     page.evaluate(() =>
@@ -223,7 +241,7 @@ if (!BRIDGE) {
           sessionId: session.id,
         });
         await shot(page, "homeflow-2-after.png");
-        const sidebar = await sidebarSessions(page);
+        const menu = await menuSessions(page);
         readings.withAttachments = {
           intent,
           scopeChipOnHome: scope,
@@ -242,7 +260,7 @@ if (!BRIDGE) {
             head: m.content.slice(0, 60),
           })),
           answerHead: answer.slice(0, 200),
-          sidebarSessions: sidebar,
+          chatViewMenuSessions: menu,
           sidebarCollections: await sidebarCollections(page),
           papersInCollectionCount: papers.length,
         };
@@ -257,6 +275,10 @@ if (!BRIDGE) {
         expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
         expect(messages[0].content).toBe(intent);
         expect(messages[1].content).not.toBe("");
+        // 聊天视图里右栏藏着：新会话列在头部会话菜单里，标「目录级」。
+        expect(menu.some((item) => item.includes(session.title) && item.includes("目录级"))).toBe(
+          true,
+        );
       } finally {
         await page.context().close();
       }
@@ -400,7 +422,7 @@ if (!BRIDGE) {
           sessionId: created.id,
         });
         await shot(page, "homeflow-3-brainstorm.png");
-        const sidebar = await sidebarSessions(page);
+        const menu = await menuSessions(page);
         readings.noAttachments = {
           intent,
           scopeChipOnHome: scope,
@@ -412,7 +434,7 @@ if (!BRIDGE) {
             head: m.content.slice(0, 60),
           })),
           answerHead: answer.slice(0, 200),
-          sidebarSessions: sidebar,
+          chatViewMenuSessions: menu,
         };
 
         expect(scope).toBe("软件级 · 全部文献");
@@ -421,23 +443,70 @@ if (!BRIDGE) {
         expect(chip).toBe("软件级 · 全部文献");
         expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
         expect(messages[1].content).not.toBe("");
-        expect(sidebar.some((item) => item.includes(intent))).toBe(true);
+        expect(menu.some((item) => item.includes(intent))).toBe(true);
       } finally {
         await page.context().close();
       }
     }, 240_000);
 
-    it("关掉再开：目录和两个会话都还在", async () => {
+    it("关掉再开：目录和两个会话都还在；会话列在右栏（左栏没有分组了），点一条进聊天视图（R5-A/A2）", async () => {
       const page = await open();
       try {
         await page.waitForTimeout(800);
-        const sessions = await sidebarSessions(page);
+        const sessions = await panelSessions(page);
         const collections = await sidebarCollections(page);
+        const leftGroupCount = await page.locator(tid("chat-group")).count();
+        const leftHasGroupText = (await page.locator(tid("library-sidebar")).innerText()).includes(
+          "科研对话",
+        );
         await shot(page, "homeflow-4-reopen.png");
-        readings.reopen = { sidebarSessions: sessions, sidebarCollections: collections };
+
+        // 右栏历史会话里点一条：进聊天视图（右栏工具箱整体隐藏），看到的是那个会话。
+        const row = page
+          .locator('[data-testid="ai-panel"] [data-testid="session-select"]', {
+            hasText: "头脑风暴：长序列建模接下来",
+          })
+          .first();
+        const rowCount = await row.count();
+        await row.click();
+        await waitFor(
+          page,
+          "聊天视图",
+          () => !!document.querySelector('[data-testid="chat-view"]'),
+        );
+        const shownTitle = await textOf(page, "chat-sessions-toggle");
+        const shown = await page.locator(tid("chat-scroll")).innerText();
+        const dockInChat = await page.locator(tid("tool-dock")).count();
+        await shot(page, "homeflow-4-reopen-chat.png");
+
+        // 退出聊天视图：回首页，右栏恢复。
+        await page.locator(tid("chat-back")).click();
+        await page.waitForTimeout(300);
+        const backHome = await page.locator(tid("home-view")).count();
+        const dockAfter = await page.locator(tid("tool-dock")).count();
+        readings.reopen = {
+          panelSessions: sessions,
+          sidebarCollections: collections,
+          leftSidebarGroupCount: leftGroupCount,
+          leftSidebarMentionsGroup: leftHasGroupText,
+          clickedRowCount: rowCount,
+          chatViewTitle: shownTitle,
+          chatViewShowsIntent: shown.includes("头脑风暴：长序列建模接下来"),
+          toolDockCountInChatView: dockInChat,
+          homeViewCountAfterBack: backHome,
+          toolDockCountAfterBack: dockAfter,
+        };
         expect(sessions.some((item) => item.includes("头脑风暴：长序列建模接下来"))).toBe(true);
         expect(sessions.some((item) => item.includes("手改超长名"))).toBe(true);
         expect(collections.some((item) => item.includes("知识图谱补全综述"))).toBe(true);
+        expect(leftGroupCount).toBe(0);
+        expect(leftHasGroupText).toBe(false);
+        expect(rowCount).toBe(1);
+        expect(shownTitle).toContain("头脑风暴：长序列建模接下来");
+        expect(shown).toContain("头脑风暴：长序列建模接下来");
+        expect(dockInChat).toBe(0);
+        expect(backHome).toBe(1);
+        expect(dockAfter).toBe(1);
       } finally {
         await page.context().close();
       }

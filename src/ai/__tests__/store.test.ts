@@ -253,12 +253,12 @@ describe("openConversation：上下文与会话列表", () => {
     await flushPromises();
     store.bindContext(7);
     await flushPromises();
-    // 只数这次上下文的调用（R4/T3 起 openConversation 还会为左栏「科研对话」分组
-    // 另读一次 null 列表，不算重新绑定）。
+    // 只数这次上下文的调用。（R4/T3～R5-A/A1 之间 openConversation 还会为左栏「科研对话」
+    // 分组另读一次 null 列表；A2 删了那个分组，现在一次绑定只读这一个上下文的列表。）
     const callsFor = (id: number | null) =>
       mocks.listChatSessions.mock.calls.filter((args) => args[0] === id).length;
     expect(callsFor(7)).toBe(1);
-    expect(callsFor(null)).toBe(1);
+    expect(callsFor(null)).toBe(0);
 
     store.bindContext(8);
     await flushPromises();

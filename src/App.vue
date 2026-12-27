@@ -13,7 +13,6 @@ import SettingsPage from "./components/settings/SettingsPage.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import PermissionDialog from "./components/ai/PermissionDialog.vue";
 import { panelOpen } from "./ai/store";
-import { refreshWorkspaceConversations } from "./ai/store";
 import { refreshEnterToSend } from "./ai/composerSettings";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
@@ -35,8 +34,6 @@ onMounted(() => {
   window.setTimeout(() => void runPageTextBackfill(), 10_000);
   // 引用芯片（二期 E1）要显示文献标题：把库里的标题读一遍。
   void ensurePaperTitles();
-  // 左栏「科研对话」分组（三期 R4/T3）：工作台会话在这里读一次。
-  void refreshWorkspaceConversations();
   // 输入框的按键行为（R5-A/A1）：enterToSend 读一次，之后设置页改了再读。
   void refreshEnterToSend();
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
@@ -201,13 +198,6 @@ function exitChat() {
   chatNotice.value = null;
 }
 
-/** 左栏「科研对话」分组点了一条（A2 之前还在左栏；A2 起只剩右栏入口）：进聊天视图并切到那个会话。 */
-async function openConversationFromSidebar(sessionId: number) {
-  enterChat();
-  const { openWorkspaceSession } = await import("./ai/store");
-  await openWorkspaceSession(sessionId);
-}
-
 /** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
 const SIDEBAR_COLLAPSED_KEY = "paper-reader.sidebar-collapsed";
 
@@ -268,7 +258,6 @@ function syncToolboxToWidth() {
       @changed="onTreeChanged"
       @open-settings="openSettings"
       @open-paper="openPaper($event)"
-      @open-session="openConversationFromSidebar"
     />
     <ReaderPane>
       <!-- 设置页与首页都是中间区的整页视图：铺满中间区、盖住下面的内容（不是弹窗），

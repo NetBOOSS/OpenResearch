@@ -143,7 +143,7 @@ const DATA = {
       paperId: 1,
       kind: "paper",
       title:
-        "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看左栏里截断和悬停提示是不是都在",
+        "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看会话列表里截断和悬停提示是不是都在",
       backend: "auto",
       agentSessionId: "",
       scope: "document",

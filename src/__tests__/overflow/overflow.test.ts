@@ -48,6 +48,7 @@ import {
   BRIDGE_ONLY_VIEWS,
   VIEWS,
   openView,
+  selectToolboxTab,
   setTheme,
   type ThemeName,
   type ViewName,
@@ -185,6 +186,64 @@ async function saveFailureState(page: Page, fileStem: string, error: unknown) {
   );
 }
 
+/** 右栏 AI 助手里与会话列表、对话区有关的几个盒子（整段送进页面执行，不引用模块里的东西）。 */
+function readPanelLayout() {
+  const PICK = '[data-testid="ai-panel"] ';
+  const rect = (selector: string) => {
+    const el = document.querySelector(selector) as HTMLElement | null;
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    return {
+      top: Math.round(box.top * 10) / 10,
+      bottom: Math.round(box.bottom * 10) / 10,
+      height: Math.round(box.height * 10) / 10,
+    };
+  };
+  const list = document.querySelector(`${PICK}.hist-body`) as HTMLElement | null;
+  return {
+    rows: document.querySelectorAll(`${PICK}[data-testid="session-select"]`).length,
+    listClientHeight: list?.clientHeight ?? null,
+    listScrollHeight: list?.scrollHeight ?? null,
+    panel: rect(PICK),
+    list: rect(`${PICK}.hist-body`),
+    messages: rect(`${PICK}[data-testid="chat-scroll"]`),
+    input: rect(`${PICK}[data-testid="chat-input"]`),
+    send: rect(`${PICK}[data-testid="chat-send"]`),
+    window: { width: window.innerWidth, height: window.innerHeight },
+  };
+}
+
+interface PanelLayout {
+  rows: number;
+  listClientHeight: number | null;
+  listScrollHeight: number | null;
+  panel: { top: number; bottom: number; height: number } | null;
+  list: { top: number; bottom: number; height: number } | null;
+  messages: { top: number; bottom: number; height: number } | null;
+  input: { top: number; bottom: number; height: number } | null;
+  send: { top: number; bottom: number; height: number } | null;
+  window: { width: number; height: number };
+}
+
+/** 再点出这么多条会话（右栏点「+ 新会话」；新建是异步的，等条数涨了再点下一条）。 */
+const PANEL_ROWS = '[data-testid="ai-panel"] [data-testid="session-select"]';
+
+async function addSessions(page: Page, count: number): Promise<void> {
+  const start = await page.locator(PANEL_ROWS).count();
+  for (let index = 0; index < count; index += 1) {
+    await page.locator('[data-testid="ai-panel"] [data-testid="session-new"]').click();
+    await waitFor(
+      page,
+      "会话多一条",
+      (arg: { from: number; want: number }) =>
+        document.querySelectorAll('[data-testid="ai-panel"] [data-testid="session-select"]')
+          .length >=
+        arg.from + arg.want,
+      { arg: { from: start, want: index + 1 } },
+    );
+  }
+}
+
 /**
  * 同时最多让几个页面在跑（小信号量）。用例全部声明成并发的，靠它限流：一个视图一个页面，
  * 几个一起跑够快，又不至于十几个页面同时渲染 PDF 把机器压垮、把等待拖成超时。
@@ -280,4 +339,87 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
       }
     }
   }
+
+  /**
+   * R5-A/A2：左栏的「科研对话」分组删了，右栏 AI 助手的历史会话成了应用里唯一的一份会话列表。
+   * 会话很多时它只能自己滚：下面的对话区（输入框 + 发送钮）不能被挤出窗口。
+   * 只跑假后端——会话是点「+ 新会话」现建的，不去动联调桥的库。与上面共用浏览器和开发服务器。
+   */
+  describe.skipIf(BACKEND !== "fake")("右栏历史会话很多时的布局", () => {
+    for (const size of SIZES) {
+      const sizeLabel = `${size.width}×${size.height}`;
+      for (const theme of THEMES) {
+        const fileStem = `panel-sessions-${theme}${sizeSuffix(size)}`;
+        it(`${theme === "dark" ? "深色" : "浅色"} · ${sizeLabel}：列表自己滚，对话区不被挤没`, async () => {
+          if (!browser || !vite) throw new Error("运行环境没起来");
+          const { context, page } = await openApp(
+            browser,
+            vite.base,
+            "fake",
+            fakeInitScript(theme),
+            size,
+          );
+          const pageErrors: string[] = [];
+          page.on("pageerror", (error) => pageErrors.push(`pageerror: ${error.message}`));
+          try {
+            // 最小窗口下工具箱默认收成窄竖栏：先拉开（读者手点的那一下）。
+            await selectToolboxTab(page, "ai");
+            await waitFor(
+              page,
+              "右栏会话列表",
+              () =>
+                !!document.querySelector('[data-testid="ai-panel"] [data-testid="session-list"]'),
+            );
+            await page.waitForTimeout(400);
+            const before = (await page.evaluate(readPanelLayout)) as PanelLayout;
+            await addSessions(page, 14);
+            await page.waitForTimeout(400);
+            const after = (await page.evaluate(readPanelLayout)) as PanelLayout;
+            const report: OverflowReport = await page.evaluate(measureOverflow);
+            if (OUT_DIR) {
+              await shot(page, `${fileStem}.png`);
+              await writeFile(
+                path.join(OUT_DIR, `${fileStem}.json`),
+                JSON.stringify({ before, after, report, pageErrors }, null, 2),
+              );
+            }
+            const describeBox = (box: { top: number; bottom: number; height: number } | null) =>
+              box === null ? "(没有这个元素)" : `上 ${box.top} 下 ${box.bottom} 高 ${box.height}`;
+
+            // 列表涨到 16 条，自己滚（内容比可视的高），可视高度不超过上限（240px 与窗口高度的 26% 取小）。
+            expect(after.rows, "会话条数").toBe(before.rows + 14);
+            expect(after.listScrollHeight ?? 0).toBeGreaterThan(after.listClientHeight ?? 0);
+            expect(after.list?.height ?? 0).toBeLessThanOrEqual(
+              Math.min(240, 0.26 * after.window.height) + 0.5,
+            );
+            // 输入框还是原来那么高、发送钮还在，都在面板里、在窗口里。
+            expect(after.input, "输入框").not.toBeNull();
+            expect(after.send, "发送钮").not.toBeNull();
+            expect(after.input?.height).toBeGreaterThanOrEqual(52);
+            expect(after.input?.height).toBe(before.input?.height);
+            const lowest = Math.max(after.input?.bottom ?? 0, after.send?.bottom ?? 0);
+            expect(lowest).toBeLessThanOrEqual(after.window.height);
+            expect(lowest).toBeLessThanOrEqual((after.panel?.bottom ?? 0) + 0.5);
+            // 消息区至少还剩 40px（按构造：最小窗口 600 高时面板内容区 532px，扣标题行与上限
+            // 156px 的列表、模型状态约 128px，对话区约 200px，再扣作用域行与输入区约 144px）。
+            expect(
+              after.messages?.height ?? 0,
+              `消息区被挤没了：输入框 ${describeBox(after.input)}，发送钮 ${describeBox(after.send)}，` +
+                `面板 ${describeBox(after.panel)}，窗口高 ${after.window.height}`,
+            ).toBeGreaterThanOrEqual(40);
+            expect(
+              report.findings,
+              `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+            ).toEqual([]);
+            expect(pageErrors).toEqual([]);
+          } catch (error) {
+            await saveFailureState(page, fileStem, error);
+            throw error;
+          } finally {
+            await context.close();
+          }
+        }, 120_000);
+      }
+    }
+  });
 });
