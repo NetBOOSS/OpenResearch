@@ -516,6 +516,23 @@ describe("M7 F3：左侧目录栏可以收起", () => {
     expect(wrapper.find('[data-testid="collection-node-2"]').classes()).toContain("selected");
     expect(listCollections).toHaveBeenCalledTimes(1);
   });
+
+  it("收起态：设置 + 主题两钮还是图标态、固定在窄栏最底部（R5/C3，owner 意见 15）", async () => {
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, collapsed: true },
+    });
+    const rail = wrapper.find('[data-testid="library-sidebar-rail"]');
+    expect(rail.exists()).toBe(true);
+    // 两颗钮都还在（图标态），收在底部的 rail-foot 一组里（margin-top:auto 顶到最下面）。
+    const foot = rail.find('[data-testid="library-rail-foot"]');
+    expect(foot.exists()).toBe(true);
+    expect(foot.find('[data-testid="app-settings-open"]').exists()).toBe(true);
+    expect(foot.find('[data-testid="theme-toggle-rail"]').exists()).toBe(true);
+    // rail-foot 是窄栏的最后一个孩子：展开钮在上面、设置和主题在下面。
+    const children = rail.element.children;
+    expect(children[children.length - 1]).toBe(foot.element);
+    expect(rail.find('[data-testid="library-sidebar-expand"]').exists()).toBe(true);
+  });
 });
 
 describe("ToolDock 组件", () => {

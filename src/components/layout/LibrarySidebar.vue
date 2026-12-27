@@ -385,7 +385,7 @@ const sidebarStyle = computed(() => {
 </script>
 
 <template>
-  <!-- 收起：一条窄栏，留展开按钮与设置入口 -->
+  <!-- 收起：一条窄栏，顶部留展开按钮；设置 + 主题两钮照旧固定在底部（R5/C3，owner 意见 15） -->
   <div
     v-if="collapsed"
     class="library-rail"
@@ -402,26 +402,28 @@ const sidebarStyle = computed(() => {
     >
       »
     </button>
-    <button
-      type="button"
-      class="pane-toggle rail-settings"
-      data-testid="app-settings-open"
-      title="设置"
-      aria-label="设置"
-      @click="emit('open-settings')"
-    >
-      <AppIcon name="gear" />
-    </button>
-    <button
-      type="button"
-      class="pane-toggle rail-theme"
-      data-testid="theme-toggle-rail"
-      title="切换深浅主题"
-      aria-label="切换深浅主题"
-      @click="switchTheme(currentTheme() === 'light' ? 'dark' : 'light')"
-    >
-      <AppIcon :name="currentTheme() === 'light' ? 'moon' : 'sun'" />
-    </button>
+    <div class="rail-foot" data-testid="library-rail-foot">
+      <button
+        type="button"
+        class="pane-toggle rail-settings"
+        data-testid="app-settings-open"
+        title="设置"
+        aria-label="设置"
+        @click="emit('open-settings')"
+      >
+        <AppIcon name="gear" />
+      </button>
+      <button
+        type="button"
+        class="pane-toggle rail-theme"
+        data-testid="theme-toggle-rail"
+        title="切换深浅主题"
+        aria-label="切换深浅主题"
+        @click="switchTheme(currentTheme() === 'light' ? 'dark' : 'light')"
+      >
+        <AppIcon :name="currentTheme() === 'light' ? 'moon' : 'sun'" />
+      </button>
+    </div>
   </div>
 
   <aside v-else class="library-sidebar" data-testid="library-sidebar" :style="sidebarStyle">
@@ -682,8 +684,18 @@ const sidebarStyle = computed(() => {
   align-items: center;
   gap: 8px;
   padding-top: 8px;
+  padding-bottom: 10px;
   background-color: var(--bg);
   border-right: 1px solid var(--border);
+}
+
+/* 收起态的底部（R5/C3，owner 意见 15）：设置 + 主题两钮固定在最下面，不挪到上面去。 */
+.rail-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .header-actions {
@@ -858,12 +870,12 @@ const sidebarStyle = computed(() => {
   margin-top: 0;
 }
 
+/* 间距改由 .rail-foot 统一给（R5/C3 挪进底部一组后不再单独留）。 */
 .rail-settings {
   border: none;
   background: transparent;
   color: var(--fg-2);
   padding: 4px 6px;
-  margin-top: 10px;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
