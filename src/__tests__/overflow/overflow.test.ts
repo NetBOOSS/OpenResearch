@@ -493,6 +493,155 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
     };
   }
 
+  /** 页面上量浮着的工具确认框：有几份、在哪、底色透不透。 */
+  function readDialogLayout(headerSelector: string): {
+    box: Record<string, number> | null;
+    color: string;
+    alpha: number;
+    count: number;
+    inToolDock: boolean;
+    toolDockPresent: boolean;
+    headerBottom: number | null;
+    window: { width: number; height: number };
+  } {
+    const dialog = document.querySelector('[data-testid="permission-dialog"]');
+    const rect = dialog?.getBoundingClientRect();
+    const color = dialog ? getComputedStyle(dialog).backgroundColor : "";
+    const channels = (color.match(/[\d.]+/g) ?? []).map(Number);
+    const header = document.querySelector(headerSelector);
+    return {
+      box: rect
+        ? {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+          }
+        : null,
+      color,
+      alpha: channels.length >= 4 ? channels[3] : channels.length === 3 ? 1 : Number.NaN,
+      count: document.querySelectorAll('[data-testid="permission-dialog"]').length,
+      inToolDock: dialog !== null && dialog.closest('[data-testid="tool-dock"]') !== null,
+      toolDockPresent: document.querySelector('[data-testid="tool-dock"]') !== null,
+      headerBottom: header?.getBoundingClientRect().bottom ?? null,
+      window: { width: window.innerWidth, height: window.innerHeight },
+    };
+  }
+
+  /** 确认框浮在哪一个壳上：整页聊天视图（工具箱藏着），或者阅读时的右栏。 */
+  const DIALOG_SHELLS = [
+    {
+      shell: "chat",
+      label: "聊天视图",
+      view: "chat" as ViewName,
+      header: '[data-testid="chat-view"] header',
+      toolDock: false,
+    },
+    {
+      shell: "panel",
+      label: "右栏",
+      view: "assistant" as ViewName,
+      header: '[data-testid="tool-dock-header"]',
+      toolDock: true,
+    },
+  ];
+
+  /**
+   * 浮在内容上面的工具确认框（三期 R5-A/A1）：确认框从工具箱挪到应用顶层以后是浮在内容上面的，
+   * 铺的不能再是半透明的 --surface——底下的消息框线会透上来（收尾时在截图里看出来）。
+   * 两种壳各量一遍（聊天视图 / 阅读时的右栏）× 深浅 × 两尺寸：全应用只有一份、不在工具箱里、
+   * 整框在窗口里且不盖住头部、底色不透明；点「同意」就收起。
+   * 假后端不产工具调用：待确认的请求直接放进页面里的对话状态（模块按地址取，和界面用的是同一份）。
+   */
+  describe.skipIf(BACKEND !== "fake")("浮在内容上面的工具确认框", () => {
+    for (const { shell, label, view, header, toolDock } of DIALOG_SHELLS) {
+      for (const size of SIZES) {
+        for (const theme of THEMES) {
+          const fileStem = `${shell}-permission-dialog-${theme}${sizeSuffix(size)}`;
+          it(`${label} · ${theme === "dark" ? "深色" : "浅色"} · ${size.width}×${size.height}：确认框不透底、不出窗口、不盖住头部`, async () => {
+            if (!browser || !vite) throw new Error("运行环境没起来");
+            const { context, page } = await openApp(
+              browser,
+              vite.base,
+              "fake",
+              fakeInitScript(theme),
+              size,
+            );
+            const pageErrors: string[] = [];
+            page.on("pageerror", (error) => pageErrors.push(`pageerror: ${error.message}`));
+            try {
+              await openView(page, view, VIEW_OPTIONS[BACKEND]);
+              await page.evaluate(async () => {
+                // 按地址取对话状态模块（与界面同一份实例）。要绕一道间接 eval：这份测试文件会被
+                // Node 那一侧转译，直接写动态导入（地址是变量也一样）会被换成 Node 的加载器，
+                // 进了浏览器就是 ReferenceError。
+                const load = (0, eval)('import("/src/ai/store.ts")') as Promise<{
+                  chat: { permission: Record<string, unknown> | null };
+                }>;
+                const store = await load;
+                store.chat.permission = {
+                  id: 1,
+                  kind: "append_note",
+                  title: "把结论存为笔记",
+                  body: "写进《Attention Is All You Need》第 4 页：\n\n这个图的实验设置回头和 5.2 节对照。",
+                  options: [],
+                  args: {},
+                };
+              });
+              await waitFor(
+                page,
+                "工具确认框",
+                () => !!document.querySelector('[data-testid="permission-dialog"]'),
+              );
+              await page.waitForTimeout(300);
+              const layout = await page.evaluate(readDialogLayout, header);
+              const report: OverflowReport = await page.evaluate(measureOverflow);
+              if (OUT_DIR) {
+                await shot(page, `${fileStem}.png`);
+                await writeFile(
+                  path.join(OUT_DIR, `${fileStem}.json`),
+                  JSON.stringify({ layout, report, pageErrors }, null, 2),
+                );
+              }
+              expect(pageErrors).toEqual([]);
+              // 工具箱在不在只看壳：聊天视图模式下整个藏着；右栏模式下开着（确认框不在它里面）。
+              expect(layout.toolDockPresent, "工具箱在不在").toBe(toolDock);
+              // 全应用只有一份确认框，挂在应用顶层。
+              expect(layout.count, "全应用只能有一份确认框").toBe(1);
+              expect(layout.inToolDock).toBe(false);
+              expect(layout.box, "确认框没出现").not.toBeNull();
+              // 整框在窗口里；在这个壳的头部下方（头上有返回、会话名、权限菜单，不能被盖住）。
+              expect(layout.box!.left).toBeGreaterThanOrEqual(0);
+              expect(layout.box!.right).toBeLessThanOrEqual(layout.window.width);
+              expect(layout.headerBottom, "这个壳的头部").not.toBeNull();
+              expect(layout.box!.top).toBeGreaterThanOrEqual(layout.headerBottom!);
+              expect(layout.box!.bottom).toBeLessThanOrEqual(layout.window.height);
+              expect(layout.alpha, `确认框透底：底色是 ${layout.color}`).toBe(1);
+              expect(
+                report.findings,
+                `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+              ).toEqual([]);
+              // 点「同意」：确认框收起。
+              await page.locator('[data-testid="permission-allow"]').click();
+              await waitFor(
+                page,
+                "确认框收起",
+                () => !document.querySelector('[data-testid="permission-dialog"]'),
+              );
+            } catch (error) {
+              await saveFailureState(page, fileStem, error);
+              throw error;
+            } finally {
+              await context.close();
+            }
+          }, 120_000);
+        }
+      }
+    }
+  });
+
   /**
    * 右栏里的会话权限菜单与提示条（三期 R5-A/A4，owner 验收意见 18），默认宽（340）与拉到最窄
    * （260）各量一遍：菜单从按钮右缘往左展开，四项都不能伸出面板；设置里的默认档换了，菜单里的

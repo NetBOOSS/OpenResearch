@@ -325,4 +325,12 @@ function syncToolboxToWidth() {
   overflow: auto;
   border: 1px solid var(--border-strong);
 }
+
+/* 铺实底色：确认框自己铺的是半透明的 --surface（从前在工具箱里挨着内容排，没问题），浮到内容
+   上面以后底下的消息框线会透上来（R5-A 收尾在截图里看出来）。底色与投影跟权限菜单同一档；
+   选择器多带一层 .app-shell，压过确认框组件自己那条同权重的背景。 */
+.app-shell > .app-permission {
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
 </style>
