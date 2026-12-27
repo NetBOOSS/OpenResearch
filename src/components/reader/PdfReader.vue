@@ -18,7 +18,6 @@ import SearchBar from "./SearchBar.vue";
 import AppIcon from "../common/AppIcon.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslationPinRail from "./TranslationPinRail.vue";
-import TranslateView from "./TranslateView.vue";
 import TranslatedPageLayer from "./TranslatedPageLayer.vue";
 import NoteEditor from "./NoteEditor.vue";
 import NoteFlag from "./NoteFlag.vue";
@@ -36,7 +35,6 @@ import {
   type PageTextSource,
   type TextItem,
 } from "../../reader/text";
-import { createLocator, type Locator, type PagePosition } from "../../reader/locate";
 import type { SearchItem } from "../../reader/textSearch";
 import { createTextSearch } from "../../reader/useTextSearch";
 import { buildPageLayouts, type PageLayout } from "../../reader/translateLayout";
@@ -378,13 +376,8 @@ function startSelectionTranslation(
   );
 }
 
-/** 对照栏开着吗：有固定下来的译文才开；列表对照开着、只看译文时让位。 */
-const pinRailOpen = computed(
-  () =>
-    selectionPins.items.length > 0 &&
-    !(translateOpen.value && translatePresentation.value === "list") &&
-    !translationOnly.value,
-);
+/** 对照栏开着吗：有固定下来的译文才开。 */
+const pinRailOpen = computed(() => selectionPins.items.length > 0);
 
 /** 点正文上「固定过的划线译文」的标记（三期 R4/T7）：那一条重新打开成翻译卡。 */
 function onReaderClick(event: MouseEvent) {
@@ -399,20 +392,8 @@ function onReaderClick(event: MouseEvent) {
 }
 
 // ---------- 整篇译文（T6.5；M7 F6 分栏；三期 R3/T1 起默认是排版保真视图）----------
-/** 译文开着吗。 */
+/** 译文开着吗（开着就是左原文右译文的并排双栏，R5-B/B1）。 */
 const translateOpen = ref(false);
-/**
- * 译文的展示方式：排版保真（默认；R5-B/B1 起是左原文右译文的并排双栏）/
- * 列表对照（逐段译文在左、PDF 在右，滚动联动）。收起译文再开会回到排版保真。
- */
-const translatePresentation = ref<"inplace" | "list">("inplace");
-/** 只看译文（列表对照里）：PDF 藏起来，译文占满阅读区。 */
-const translationOnly = ref(false);
-/** PDF 那边正读到的段（译文面板里高亮它）。 */
-const activeSegment = ref<number | null>(null);
-const translatePanel = ref<InstanceType<typeof TranslateView> | null>(null);
-/** 下一次展开译文面板时自动开始翻译。只用一次：面板收起就清掉，再展开不会重新发起。 */
-const autostartTranslation = ref(false);
 
 // ---------- 并排译文栏（R5-B/B1）：左=原文页，右=排版保真译文页 ----------
 /** 右栏的滚动区（译文页那一栏；右栏不挂时为 null）。 */
@@ -429,12 +410,10 @@ function clampSplit(ratio: number): number {
   return Math.min(Math.max(ratio, SPLIT_MIN), SPLIT_MAX);
 }
 
-/** 右栏在开吗：开着译文、是排版保真、PDF 没藏起来（「只看译文」是列表对照的概念）。 */
-const translatePaneOpen = computed(
-  () => translateOpen.value && translatePresentation.value === "inplace" && !translationOnly.value,
-);
+/** 右栏在开吗：开着译文就开。 */
+const translatePaneOpen = computed(() => translateOpen.value);
 
-/** 左栏的宽度：并排时按分割比例，其余时候占满（列表对照 / 译文收起）。 */
+/** 左栏的宽度：并排时按分割比例，译文收起时占满。 */
 const leftPaneStyle = computed(() =>
   translatePaneOpen.value ? { flex: `0 0 ${(translateSplit.value * 100).toFixed(2)}%` } : {},
 );
@@ -520,11 +499,8 @@ function onSplitterPointerUp() {
 
 /** 各页的文字、段落锚点和页面范围：全文提取过一次才有。 */
 let pageIndex: PageTextIndex[] | null = null;
-let pageBounds: Array<PageBounds | undefined> = [];
 /** 各页的原文素材（文字片段 + 页面范围）：排版保真的段落几何从这里来（R3/T1）。 */
 let pageSources: PageTextSource[] | null = null;
-/** 译文段落 ↔ PDF 位置的对照表；全文和段落都有了才建得出来。 */
-let locator: Locator | null = null;
 
 /**
  * 每页的排版保真块（段落几何 + 段落 ↔ 翻译段的对位）。段落几何来自全文提取，
@@ -554,31 +530,6 @@ function pageLayoutOf(pageNumber: number): PageLayout | undefined {
 // 「包含表格翻译」开关（R5-B/B2）：开了之后表格段落也出译文块——版面要按它重建。
 watch(includeTables, () => rebuildTranslateLayouts());
 
-/**
- * 正在被带着滚的那一侧。联动是双向的：PDF 滚动带着译文滚，译文滚动也带着 PDF 滚；
- * 被带着滚的那一侧自己也会冒滚动事件，它停下来（最后一次滚动之后 220ms）之前不能再反过来联动，
- * 否则两边互相带着滚，停不下来。
- */
-let drivenSide: "pdf" | "translation" | null = null;
-let drivenTimer: ReturnType<typeof setTimeout> | null = null;
-/**
- * 正读的这一段是不是译文面板刚点 / 刚滚到的（PDF 是被它带过去的）。是的话，PDF 这边随后冒出的滚动事件
- * 先不带着面板走，直到这一段的开头滚出滚动区顶部那一小段（见 syncTranslationFromPdf）。
- * PDF 自己带着面板走的时候用不着：那时参考线本来就在正读的这一段里。
- */
-let activeFromPanel = false;
-
-function markDriven(side: "pdf" | "translation") {
-  drivenSide = side;
-  if (drivenTimer !== null) {
-    clearTimeout(drivenTimer);
-  }
-  drivenTimer = setTimeout(() => {
-    drivenSide = null;
-    drivenTimer = null;
-  }, 220);
-}
-
 function toggleTranslateView() {
   if (translateOpen.value) {
     closeTranslation();
@@ -587,53 +538,14 @@ function toggleTranslateView() {
   translateOpen.value = true;
   // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
   annotateMode.value = false;
-  // 排版保真模式下没有译文面板，读翻译缓存这一步在这里做（列表模式是面板挂载时自己读）。
-  if (translatePresentation.value === "inplace") {
-    void openTranslation(props.paper.id).catch(() => undefined);
-  }
-  // 已经有译文的话，列表模式的联动要靠全文里每段的位置：先把它算出来。
-  // 打开文献时页级缓存可能已经把全文抽完（fullTextOf 立即返回），这时
-  // extractFullText 结尾那次对齐赶不上面板打开——这里等文本到手再对齐一次，
-  // 两种时序（先抽完 / 后抽完）都覆盖。
-  void fullTextOf()
-    .catch(() => undefined)
-    .then(() => {
-      if (translateOpen.value && translatePresentation.value === "list") {
-        void nextTick(() => syncTranslationFromPdf(true));
-      }
-    });
+  // 读翻译缓存；再把全文要来（版面的段落几何靠它；页级缓存那条路通常已经抽完，立即返回）。
+  void openTranslation(props.paper.id).catch(() => undefined);
+  void fullTextOf().catch(() => undefined);
 }
 
-/**
- * 切换译文的展示方式。列表 → 排版保真：「只看译文」这个状态带不过去（排版保真里
- * 没有这个概念）；排版保真 → 列表：面板刚挂出来，按 PDF 现在读到的位置对齐一次。
- */
-function setTranslatePresentation(value: "inplace" | "list") {
-  if (translatePresentation.value === value) {
-    return;
-  }
-  translatePresentation.value = value;
-  if (value === "inplace") {
-    translationOnly.value = false;
-    return;
-  }
-  void fullTextOf()
-    .catch(() => undefined)
-    .then(() => {
-      if (translateOpen.value && translatePresentation.value === "list") {
-        void nextTick(() => syncTranslationFromPdf(true));
-      }
-    });
-}
-
-/** 收起译文：展示方式复位，下次打开还是排版保真。 */
+/** 收起译文。 */
 function closeTranslation() {
   translateOpen.value = false;
-  translatePresentation.value = "inplace";
-  translationOnly.value = false;
-  activeSegment.value = null;
-  activeFromPanel = false;
-  autostartTranslation.value = false;
 }
 
 /** 这篇文献的翻译任务状态（段落缓存、进度）。 */
@@ -657,164 +569,13 @@ function startInplaceTranslation() {
   void startTranslation(props.paper.id, fullTextOf);
 }
 
-/** 重建对照表（全文的段落位置 × 当前的译文段落）。 */
-function rebuildLocator() {
-  locator = pageIndex
-    ? createLocator(
-        pageIndex,
-        pageBounds,
-        translationJob.segments.map((segment) => segment.sourceText),
-      )
-    : null;
-}
-
-/** PDF 这边正读到的位置：滚动区顶端往下五分之一处那一行所在的页和高度。 */
-function readingPosition(): PagePosition | null {
-  const scroller = scrollEl.value;
-  const table = locator;
-  if (!scroller || !table) {
-    return null;
-  }
-  const box = scroller.getBoundingClientRect();
-  if (box.height === 0) {
-    return null;
-  }
-  const line = box.top + box.height * 0.2;
-  for (const el of pageElements()) {
-    const rect = el.getBoundingClientRect();
-    if (rect.height > 0 && rect.top <= line && line < rect.bottom) {
-      return table.positionOf(pageNumberOf(el), line - rect.top, effectiveScale.value);
-    }
-  }
-  return null;
-}
-
-/**
- * 把某一段滚到 PDF 这边时，它的开头离滚动区顶端留这么多像素。
- * 也是「这一段还露在顶部」的保持窗口的起点：面板刚把 PDF 对到某一段之后，参考线（顶端往下五分之一处）
- * 本来就落在它后面的段落里；这一次对齐、以及随后的缩放重排和轻轻碰一下滚动条冒出的滚动事件，都不该让面板跳走。
- */
-const ALIGN_OFFSET = 24;
-const ALIGN_HOLD = 64;
-
-/** 页面上的某个位置此刻在滚动区顶端往下多少像素；那一页还没排出来时 null。 */
-function offsetInScroller(position: PagePosition): number | null {
-  const el = pageElementOf(position.page);
-  const scroller = scrollEl.value;
-  const pageTop = pageBounds[position.page - 1]?.top;
-  if (!el || !scroller || pageTop === undefined) {
-    return null;
-  }
-  return (
-    el.getBoundingClientRect().top +
-    (pageTop - position.top) * effectiveScale.value -
-    scroller.getBoundingClientRect().top
-  );
-}
-
-/** PDF 滚到了别处：把译文面板滚到正读到的这一段（同一段就不动）。只在列表对照里联动。 */
-function syncTranslationFromPdf(force = false) {
-  const position = readingPosition();
-  if (!locator || !position || translationOnly.value || translatePresentation.value !== "list") {
-    return;
-  }
-  if (drivenSide === "pdf") {
-    // 这次滚动是译文那边带出来的：不反过来再联动。
-    markDriven("pdf");
-    return;
-  }
-  const segment = locator.segmentAt(position, activeSegment.value);
-  if (segment === null || (!force && segment === activeSegment.value)) {
-    return;
-  }
-  if (!force && activeFromPanel && activeSegment.value !== null) {
-    const top = locator.segmentPosition(activeSegment.value);
-    const offset = top ? offsetInScroller(top) : null;
-    if (offset !== null && offset >= -2 && offset <= ALIGN_HOLD) {
-      // 这一段是面板刚把 PDF 对过来的，它的开头还露在滚动区顶部：参考线落在后面的段落里是正常的。
-      // 这次对齐、随后的缩放重排和轻轻碰一下滚动条冒出的滚动事件，都不算读到了别处。
-      return;
-    }
-  }
-  activeFromPanel = false;
-  activeSegment.value = segment;
-  // 面板真的滚了，才需要挡住它接下来冒出的滚动事件。
-  if (translatePanel.value?.scrollToSegment(segment)) {
-    markDriven("translation");
-  }
-}
-
-/** 把滚动区滚到某一页上的某个位置，让它在离顶端 ALIGN_OFFSET 像素的地方。 */
-function scrollPageTo(position: PagePosition) {
-  const offset = offsetInScroller(position);
-  if (offset === null || !scrollEl.value) {
-    return;
-  }
-  scrollEl.value.scrollTop += offset - ALIGN_OFFSET;
-}
-
-/** 译文面板读到了第 index 段：让 PDF 停在它所在的位置。 */
-function revealSegment(index: number) {
-  const position = locator?.segmentPosition(index);
-  if (!position) {
-    return;
-  }
-  activeFromPanel = true;
-  activeSegment.value = index;
-  if (translationOnly.value) {
-    // PDF 藏着：先记下页码，切回来时再滚到这一段。
-    currentPageNumber.value = position.page;
-    return;
-  }
-  if (mode.value === "single") {
-    // 一次一页：先翻到那一页；换了页的话，等新页挂出来、滚动归零之后再滚到这一段。
-    currentPageNumber.value = position.page;
-    void nextTick(() => requestAnimationFrame(() => scrollPageTo(position)));
-    return;
-  }
-  // 这次跳转是译文那边带出来的：跳转停下后不再按参考线强制对齐（见 finishLanding）。
-  landOn(position.page);
-  landingFromTranslation = true;
-  scrollPageTo(position);
-}
-
-function onTranslationViewing(index: number) {
-  if (drivenSide === "translation") {
-    // 这次滚动是 PDF 那边带出来的：不反过来再联动。
-    markDriven("translation");
-    return;
-  }
-  markDriven("pdf");
-  revealSegment(index);
-}
-
-/** 读者点了译文里的某一段：PDF 滚到它所在的位置。 */
-function onTranslationSeek(index: number) {
-  markDriven("pdf");
-  revealSegment(index);
-}
-
-// 译文段落变了（第一次切好段、重译后重读缓存）：对照表与排版保真的对位跟着重建，
-// 列表模式再按 PDF 当前的位置对齐一次。
+// 译文段落变了（第一次切好段、重译后重读缓存）：排版保真的对位跟着重建。
 watch(
   () => translationJob.segments.map((segment) => segment.sourceText).join("\u0000"),
-  async () => {
-    rebuildLocator();
+  () => {
     rebuildTranslateLayouts();
-    if (translateOpen.value) {
-      await nextTick();
-      syncTranslationFromPdf();
-    }
   },
 );
-
-// 从「只看译文」切回分栏：PDF 滚到译文正读到的那一段。
-watch(translationOnly, async (only) => {
-  if (!only && translateOpen.value && activeSegment.value !== null) {
-    await nextTick();
-    onTranslationSeek(activeSegment.value);
-  }
-});
 
 // ---------- 备注（T7.1 / T7.2；M7 F4 放置模式；R1/T3 列表在工具箱备注标签；三期 R4/T5 图钉 / 行尾角标 / 底色）----------
 /**
@@ -1042,8 +803,6 @@ function pageElementOf(page: number): HTMLElement | null {
  * 所以滚动途中不按位置算页码，滚动停下（最后一次 scroll 之后 180ms）再以目标页为准。
  */
 let landingPage: number | null = null;
-/** 这次跳转是译文面板带出来的（点 / 滚到了译文里的某一段）。 */
-let landingFromTranslation = false;
 /** 到位后要闪一下的备注（从侧栏跳过来时）。 */
 let landingNoteId: number | null = null;
 let landingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1051,7 +810,6 @@ let landingTimer: ReturnType<typeof setTimeout> | null = null;
 function landOn(page: number, noteId: number | null = null) {
   landingPage = page;
   landingNoteId = noteId;
-  landingFromTranslation = false;
   armLanding();
 }
 
@@ -1066,9 +824,7 @@ function finishLanding() {
   landingTimer = null;
   const page = landingPage;
   const noteId = landingNoteId;
-  const fromTranslation = landingFromTranslation;
   landingPage = null;
-  landingFromTranslation = false;
   landingNoteId = null;
   if (page === null || mode.value !== "continuous") {
     return;
@@ -1078,13 +834,6 @@ function finishLanding() {
   if (noteId !== null) {
     flashNote(noteId);
   }
-  if (!translateOpen.value || drivenSide === "pdf") {
-    // 跳转途中，或者这次跳转是译文那边带出来的：它的滚动事件本来就归它。
-    return;
-  }
-  // 页码跳转、书签、备注侧栏带出来的跳转：停下来之后按参考线对齐。
-  // 译文面板带出来的跳转慢了几帧才停下的：只在不偏离时对齐（面板刚把 PDF 对到的那一段还露在顶部时就留着）。
-  syncTranslationFromPdf(!fromTranslation);
 }
 
 /** 这一页有没有露在滚动区里。 */
@@ -1820,10 +1569,6 @@ function onReaderScroll() {
   if (selection.open) {
     closeSelectionTranslation();
   }
-  // 跳转的平滑滚动途中会路过好几页：译文面板等滚动停下再对齐（见 finishLanding），不在半路跟着跳。
-  if (translateOpen.value && landingPage === null) {
-    syncTranslationFromPdf();
-  }
   // 并排译文栏（R5-B/B1）：左栏滚到哪右栏跟到哪——平滑跳转的途中也跟着走，两栏始终对得上。
   if (translatePaneOpen.value) {
     syncTranslatePane();
@@ -1894,17 +1639,11 @@ async function extractFullText(): Promise<string> {
   for (let n = 1; n <= pageCount.value; n++) {
     pages.push(await pageItems(n));
   }
-  // 顺手记下每页的段落位置：译文面板和 PDF 滚动联动时要靠它互相找位置。
+  // 顺手记下每页的规整文本：页级缓存（D1）写的和对话上下文用的都是它。
   pageIndex = pageTextIndex(pages);
-  pageBounds = pages.map((page) => page.bounds);
   // 排版保真的段落几何与段落对位（三期 R3/T1）：素材就是这几页的原文。
   pageSources = pages;
-  rebuildLocator();
   rebuildTranslateLayouts();
-  if (translateOpen.value) {
-    // 译文缓存可能比全文先到（那次对齐时对照表还没建出来）：这里补一次。
-    void nextTick(() => syncTranslationFromPdf(true));
-  }
   return joinPages(pageIndex.map((page) => page.text));
 }
 
@@ -1990,17 +1729,12 @@ async function open() {
       void cachePageTexts();
     }
     if (props.translateOnOpen) {
-      // 文献列表行尾菜单的「全文翻译」：一进来就是排版保真视图，并直接开始整篇翻译。
-      autostartTranslation.value = true;
+      // 文献列表行尾菜单的「全文翻译」：一进来就是并排译文视图，并直接开始整篇翻译。
       translateOpen.value = true;
       void openTranslation(props.paper.id)
         .catch(() => undefined)
         .then(() => {
-          if (
-            translateOpen.value &&
-            translatePresentation.value === "inplace" &&
-            jobCanStart(translationJob)
-          ) {
+          if (translateOpen.value && jobCanStart(translationJob)) {
             void startTranslation(props.paper.id, fullTextOf);
           }
         });
@@ -2422,7 +2156,7 @@ async function flushProgress() {
         :title="
           translateOpen
             ? '收起译文'
-            : '整篇翻译：左原文右译文并排（译文按原版式排版，图表公式在原位；也可切到逐段对照列表）'
+            : '整篇翻译：左原文右译文并排，译文按原版式排版，图表公式在原位'
         "
         @click="toggleTranslateView"
       >
@@ -2489,21 +2223,12 @@ async function flushProgress() {
       {{ errorMessage }}
     </div>
 
-    <!-- 排版保真的工具条（三期 R3/T1）：译文覆盖在原页上时，进度与视图切换在这里 -->
+    <!-- 并排译文的工具条（三期 R3/T1 起；R5-B/B1 起左右并排）：进度、表格开关、开始 -->
     <div
-      v-if="!loading && errorMessage === '' && translateOpen && translatePresentation === 'inplace'"
+      v-if="!loading && errorMessage === '' && translateOpen"
       class="translate-inplace-bar"
       data-testid="translate-inplace-bar"
     >
-      <button
-        type="button"
-        class="switch"
-        data-testid="translate-view-switch"
-        title="切到逐段对照的列表视图（译文在左、PDF 在右）"
-        @click="setTranslatePresentation('list')"
-      >
-        列表对照
-      </button>
       <span class="presentation-label" title="排版保真：左原文右译文并排，图表公式在原位"
         >排版保真：左原文右译文并排，图表公式在原位</span
       >
@@ -2619,26 +2344,8 @@ async function flushProgress() {
         </div>
       </div>
 
-      <!-- 列表对照（三期 R3/T1）：逐段译文在左、PDF 在右（TranslateView 在 DOM 里排在阅读区前面），
-           两边滚动联动。排版保真模式下不挂 -->
-      <TranslateView
-        v-if="translateOpen && translatePresentation === 'list'"
-        ref="translatePanel"
-        v-model:translation-only="translationOnly"
-        :paper-id="paper.id"
-        :get-full-text="fullTextOf"
-        :active-segment="activeSegment"
-        :autostart="autostartTranslation"
-        @viewing="onTranslationViewing"
-        @seek="onTranslationSeek"
-        @switch-presentation="setTranslatePresentation"
-        @close="toggleTranslateView"
-      />
-
-      <!-- 左栏：原文页（并排译文开着时按分割条的宽度让位，R5-B/B1）。只看译文时藏起来
-           （保留在原地，切回来不用重新出图） -->
+      <!-- 左栏：原文页（并排译文开着时按分割条的宽度让位，R5-B/B1） -->
       <div
-        v-show="!translationOnly"
         ref="scrollEl"
         class="reader-scroll"
         :class="{ single: mode === 'single', 'search-all-off': !search.state.highlightAll }"

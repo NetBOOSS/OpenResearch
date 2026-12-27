@@ -116,16 +116,4 @@ describe("translation API", () => {
       value: "3",
     });
   });
-
-  it("单段重译", async () => {
-    const api = await import("../translation");
-    mocks.invoke.mockResolvedValue(segment(1));
-
-    const result = await api.retryTranslationSegment(7, 1);
-    expect(mocks.invoke).toHaveBeenLastCalledWith("retry_translation_segment", {
-      paperId: 7,
-      segmentIndex: 1,
-    });
-    expect(result.segmentIndex).toBe(1);
-  });
 });

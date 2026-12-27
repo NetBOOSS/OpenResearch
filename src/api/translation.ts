@@ -70,14 +70,6 @@ export function translatePaper(
   });
 }
 
-/** 单段重译（失败段 / 想重译的段），返回这一段的最新状态 */
-export function retryTranslationSegment(
-  paperId: number,
-  segmentIndex: number,
-): Promise<TranslationSegment> {
-  return invoke<TranslationSegment>("retry_translation_segment", { paperId, segmentIndex });
-}
-
 /** 同时翻译的段数（读不到或设置非法时用默认值）。 */
 export async function getTranslationConcurrency(): Promise<number> {
   const value = await invoke<string | null>("get_setting", { key: SETTING_CONCURRENCY });

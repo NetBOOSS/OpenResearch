@@ -4,7 +4,7 @@
  * 「横向溢出 / 截断且无悬停提示 / 越界元素」，合计必须是 0。
  *
  * 由 T8 设置页实验室那套量尺固化而来（measure.ts），从设置页扩到整个应用的关键视图
- * （对应原型 prototype/ 的 8 个页，外加列表对照译文、添加供应商弹窗）。jsdom 没有真实排版，
+ * （对应原型 prototype/ 的 8 个页，外加添加供应商弹窗）。jsdom 没有真实排版，
  * 所以这组用例跑在 node 环境里：起一个 Vite 开发服务器加载同一套前端源码，用本机的
  * Google Chrome 打开（不下载浏览器）。
  *
@@ -93,8 +93,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   reader: "主界面 · 阅读态",
   finder: "阅读态 · 目录分栏（访达式）",
   assistant: "科研助手 · 对话",
-  translate: "全文翻译 · 排版保真",
-  "translate-list": "全文翻译 · 列表对照",
+  translate: "全文翻译 · 左原文右译文并排",
   selection: "划线翻译",
   settings: "设置",
   "settings-modal": "设置 · 添加供应商",

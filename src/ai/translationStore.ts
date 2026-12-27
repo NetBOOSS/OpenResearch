@@ -13,7 +13,6 @@ import {
   getPaperTranslation,
   getTranslationConcurrency,
   getTranslationIncludeTables,
-  retryTranslationSegment,
   setTranslationConcurrency,
   setTranslationIncludeTables,
   translatePaper,
@@ -251,25 +250,6 @@ export async function startTranslation(
       }
     }
     updates.delete(paperId);
-  }
-}
-
-/** 单段重译（失败段，或对译文不满意的段）。 */
-export async function retrySegment(paperId: number, segmentIndex: number): Promise<void> {
-  const job = jobOf(paperId);
-  job.retrying[segmentIndex] = true;
-  job.error = "";
-  try {
-    const updated = await retryTranslationSegment(paperId, segmentIndex);
-    const index = job.segments.findIndex((segment) => segment.segmentIndex === segmentIndex);
-    if (index >= 0) {
-      job.segments[index] = updated;
-    }
-    delete job.failures[segmentIndex];
-  } catch (error) {
-    job.error = `第 ${segmentIndex + 1} 段重译失败：${describeLlmError(error)}`;
-  } finally {
-    delete job.retrying[segmentIndex];
   }
 }
 

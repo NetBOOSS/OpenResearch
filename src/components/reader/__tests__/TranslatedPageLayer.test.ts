@@ -173,7 +173,7 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
     expect(wrapper.find('[data-testid="translate-popover-text"]').exists()).toBe(false);
   });
 
-  it("译文里的行内公式切成片段：公式交给渲染层（带 TeX 的占位元素，同列表对照），正文照排", async () => {
+  it("译文里的行内公式切成片段：公式交给渲染层（带 TeX 的占位元素），正文照排", async () => {
     const full = "其中 $h_i^{(l+1)}$ 是下一层的隐藏状态。" + "说明文字很长。".repeat(40);
     const wrapper = mountLayer({
       segments: [{ status: "done", translatedText: full }, segments[1]!],

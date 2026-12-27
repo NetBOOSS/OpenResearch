@@ -20,7 +20,6 @@ function stylesOf(file: string): Map<string, Map<string, string>> {
 }
 
 const READER = "src/components/reader/PdfReader.vue";
-const LIST = "src/components/reader/TranslateView.vue";
 const LAYER = "src/components/reader/TranslatedPageLayer.vue";
 
 describe("译文进度条：轨道必须是定位盒子", () => {
@@ -33,11 +32,6 @@ describe("译文进度条：轨道必须是定位盒子", () => {
     // 轨道不定位的话，填充条会相对整个阅读器铺开，把工具栏和译文条自己都盖住
     // （T1 随原型样式引入全局规则时带进来的回归，收尾轮的溢出护栏抓到）。
     const track = stylesOf(READER).get(".translate-inplace-bar .progress-bar");
-    expect(track?.get("position")).toBe("relative");
-  });
-
-  it("列表对照工具条里的进度条轨道 position: relative", () => {
-    const track = stylesOf(LIST).get(".progress-bar");
     expect(track?.get("position")).toBe("relative");
   });
 });
@@ -55,10 +49,6 @@ describe("译文排版的防溢出规则", () => {
     expect(block?.get("user-select")).toBe("text");
     expect(block?.get("-webkit-user-select")).toBe("text");
     expect(block?.get("cursor")).toBe("text");
-  });
-
-  it("列表对照的工具条放不下时换行（面板只有半幅宽）", () => {
-    expect(stylesOf(LIST).get(".translate-toolbar")?.get("flex-wrap")).toBe("wrap");
   });
 
   it("文献列表里的目录标签自己截省略号（.cell-tags 是不换行的弹性容器）", () => {

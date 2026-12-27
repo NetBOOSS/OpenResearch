@@ -11,7 +11,7 @@ import {
   type SegmentState,
 } from "../translateLayout";
 import { pageTextIndex, type PageTextSource, type TextItem } from "../text";
-import { createLocator } from "../locate";
+import { locateSpans, pageStartOffsets } from "../locate";
 
 /** 美国信纸（x 0–612、y 20–792）。 */
 const LETTER = { top: 792, bottom: 20, left: 0, right: 612 };
@@ -188,7 +188,7 @@ describe("段落 ↔ 翻译段的对位（buildPageLayouts）", () => {
     expect(anchors[1]!.offset).toBe(anchors[0]!.offset + "first paragraph on page one.".length + 2);
   });
 
-  it("对位与滚动联动用的是同一张全文地图（createLocator 的段落页码一致）", () => {
+  it("对位用的是与页起点同一张全文地图（locateSpans 的段落页码一致）", () => {
     const pages = [
       srcPage([
         wideLine("page one first paragraph text.", 700),
@@ -202,18 +202,23 @@ describe("段落 ↔ 翻译段的对位（buildPageLayouts）", () => {
       "page two only paragraph text.",
     ];
     const layouts = buildPageLayouts(pages, texts);
-    const locator = createLocator(
-      pageTextIndex(pages),
-      pages.map((page) => page.bounds),
-      texts,
-    );
-    // 排版保真里第 i 段的块落在第几页，滚动联动就说第 i 段在第几页。
+    const indexes = pageTextIndex(pages);
+    const starts = pageStartOffsets(indexes.map((page) => page.text));
+    const spans = locateSpans(indexes.map((page) => page.text).join("\n\n"), texts);
+    // 第 i 段的块落在第几页，按全文偏移算出来也是第几页（两边共用同一套偏移函数）。
     for (const layout of layouts) {
       for (const block of layout.blocks) {
         if (block.segmentIndex === null) {
           continue;
         }
-        expect(locator.segmentPosition(block.segmentIndex)?.page).toBe(layout.pageNumber);
+        const start = spans[block.segmentIndex]!.start;
+        let page = 0;
+        for (let i = 0; i < starts.length; i += 1) {
+          if ((starts[i] ?? 0) <= start) {
+            page = i + 1;
+          }
+        }
+        expect(page).toBe(layout.pageNumber);
       }
     }
   });

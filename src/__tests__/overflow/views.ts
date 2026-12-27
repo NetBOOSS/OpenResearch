@@ -17,7 +17,6 @@ export type ViewName =
   | "finder"
   | "assistant"
   | "translate"
-  | "translate-list"
   | "selection"
   | "settings"
   | "settings-modal"
@@ -32,7 +31,6 @@ export const VIEWS: ViewName[] = [
   "finder",
   "assistant",
   "translate",
-  "translate-list",
   "selection",
   "settings",
   "settings-modal",
@@ -58,7 +56,6 @@ const TOOLBOX = process.env.OVERFLOW_TOOLBOX ?? "";
 const NO_TOOLBOX_VIEWS: ViewName[] = [
   "library",
   "translate",
-  "translate-list",
   "selection",
   "settings",
   "settings-modal",
@@ -487,19 +484,6 @@ export async function openView(
       await translateWholePaper(page);
       await page.evaluate(() =>
         document.querySelector('[data-testid="reader-scroll"]')?.scrollTo({ top: 0 }),
-      );
-      await page.waitForTimeout(500);
-      return;
-    case "translate-list":
-      // 译文条的「列表对照」（TranslateView）：逐段译文在左、PDF 在右——从二期并排起就是
-      // 这个顺序（DOM 里 TranslateView 排在 reader-scroll 前面），一期 / 二期 / R3 的点检单
-      // 把左右写反了。
-      await openView(page, "translate", options);
-      await page.locator(tid("translate-view-switch")).first().click();
-      await waitFor(
-        page,
-        "列表对照视图",
-        () => !!document.querySelector('[data-testid="translate-view"]'),
       );
       await page.waitForTimeout(500);
       return;

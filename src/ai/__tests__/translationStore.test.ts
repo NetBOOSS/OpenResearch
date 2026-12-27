@@ -4,7 +4,6 @@ import type { TranslationProgress, TranslationSegment } from "../../api/translat
 const mocks = vi.hoisted(() => ({
   getPaperTranslation: vi.fn(),
   translatePaper: vi.fn(),
-  retryTranslationSegment: vi.fn(),
   getTranslationConcurrency: vi.fn(),
   setTranslationConcurrency: vi.fn(),
 }));
@@ -43,7 +42,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getTranslationConcurrency.mockResolvedValue(3);
   mocks.setTranslationConcurrency.mockResolvedValue(undefined);
-  mocks.retryTranslationSegment.mockResolvedValue(finished(1, "重译后的第二段"));
   fullText.mockResolvedValue("全文文本");
 });
 
@@ -224,19 +222,6 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     });
     expect(store.jobOf(7).segments[1]?.translatedText).toBe("");
     expect([store.jobOf(7).done, store.jobOf(7).total]).toEqual([0, 0]);
-
-    // 重译第二段，再重读一次缓存：看到的是重译的结果。
-    mocks.retryTranslationSegment.mockResolvedValue(finished(1, "重译后的第二段"));
-    await store.retrySegment(7, 1);
-    mocks.getPaperTranslation.mockResolvedValue([
-      finished(0, "第一段"),
-      finished(1, "重译后的第二段"),
-    ]);
-    await store.openTranslation(7);
-    expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual([
-      "第一段",
-      "重译后的第二段",
-    ]);
   });
 
   it("「开始」事件比段落列表先到也记得住；视图关了再开、列表重读，「翻译中」还在", async () => {
@@ -407,35 +392,6 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobOf(7).error).toContain("文档未加载");
     expect(mocks.translatePaper).not.toHaveBeenCalled();
     expect(store.jobOf(7).translating).toBe(false);
-  });
-});
-
-describe("retrySegment：单段重译", () => {
-  it("失败段重译后换成新的译文", async () => {
-    const store = await freshStore();
-    mocks.getPaperTranslation.mockResolvedValue([
-      finished(0, "第一段"),
-      segment(1, { status: "failed" }),
-    ]);
-    await store.openTranslation(7);
-    store.jobOf(7).failures[1] = "请求超时";
-
-    const retrying = store.retrySegment(7, 1);
-    expect(store.jobOf(7).retrying[1]).toBe(true);
-    await retrying;
-
-    expect(mocks.retryTranslationSegment).toHaveBeenCalledWith(7, 1);
-    const job = store.jobOf(7);
-    expect(job.segments[1]).toMatchObject({ status: "done", translatedText: "重译后的第二段" });
-    expect(job.failures[1]).toBeUndefined();
-    expect(job.retrying[1]).toBeUndefined();
-  });
-
-  it("重译失败时给出是哪一段", async () => {
-    const store = await freshStore();
-    mocks.retryTranslationSegment.mockRejectedValue("超时");
-    await store.retrySegment(7, 4);
-    expect(store.jobOf(7).error).toBe("第 5 段重译失败：超时");
   });
 });
 
