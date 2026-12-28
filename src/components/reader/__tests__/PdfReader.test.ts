@@ -3817,4 +3817,129 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
     expect(chat.draft).toContain("这一块的译文。");
     expect(panelOpen.value).toBe(true);
   });
+
+  it("R6-B/D3：锚到原文时菜单是完整的一套；备注浮在译文栏里、存的是原文锚；底色同样落在原文上", async () => {
+    // 文本层里有这一段的原文：译文块 → 原文段的锚定找得到落点。
+    mocks.textLayerHtml.mockReturnValue("<span>We apply R-GCNs to two tasks.</span>");
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          {
+            str: "We apply R-GCNs to two tasks.",
+            transform: [10, 0, 0, 10, 108, 700],
+            width: 300,
+            height: 10,
+            hasEOL: true,
+          },
+        ],
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({ segmentIndex: 0, sourceText: "We apply R-GCNs to two tasks." }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    const block = pane.find(".translate-block");
+    expect(block.exists()).toBe(true);
+    const selectBlock = () => {
+      const selection = realGetSelection()!;
+      const range = document.createRange();
+      range.selectNodeContents(block.element);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    const rightClick = () => {
+      pane.element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 300,
+        }),
+      );
+      return nextTick();
+    };
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+
+    selectBlock();
+    await rightClick();
+    // 锚到了原文：完整四项（没有翻译 / 解释——译文已是中文）。
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toEqual(["问 AI", "复制", "添加备注", "添加底色"]);
+
+    // 添加备注：浮层开在译文栏里（布局不切换，左栏还亮着）。
+    await menu().find('[data-testid="ctx-note"]').trigger("click");
+    await nextTick();
+    const editorPop = pane.find('[data-testid="note-input-pop"]');
+    expect(editorPop.exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+    await editorPop.find('[data-testid="note-text"]').setValue("这一段的中文备注。");
+    await editorPop.find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+    // 存的是原文锚：这一段原文在原文文本层里的偏移与引文。
+    expect(annotationMocks.createNote).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: 0,
+        textEnd: "We apply R-GCNs to two tasks.".length,
+        textQuote: "We apply R-GCNs to two tasks.",
+        content: "这一段的中文备注。",
+      }),
+    );
+    // 原文栏画出了备注高亮；译文块的角标也挂上了。
+    expect(wrapper.find('[data-testid="pdf-page-1"] .textLayer .note-hl').exists()).toBe(true);
+    await flushPromises();
+    expect(pane.find('[data-testid="translate-note-1-0-0"]').exists()).toBe(true);
+
+    // 添加底色：锚到同一段原文。
+    selectBlock();
+    await rightClick();
+    await menu().find('[data-testid="ctx-color"]').trigger("click");
+    await nextTick();
+    // 色板是菜单旁边的兄弟浮层（不在 .ctx-menu 里）。
+    await wrapper.find('[data-testid="hl-blue"]').trigger("click");
+    await flushPromises();
+    expect(highlightMocks.createHighlight).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: 0,
+        textEnd: "We apply R-GCNs to two tasks.".length,
+        color: "blue",
+      }),
+    );
+    // 原文栏着了色，译文块铺上对应的淡蓝。
+    expect(wrapper.find('[data-testid="pdf-page-1"] .textLayer .hl-blue').exists()).toBe(true);
+    expect(block.classes()).toContain("tint-blue");
+
+    // 选区压到了底色：菜单里多一项「清除底色」，清的是原文上的那一条。
+    selectBlock();
+    await rightClick();
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toContain("清除底色");
+    await menu().find('[data-testid="ctx-clear-highlight"]').trigger("click");
+    await flushPromises();
+    expect(highlightMocks.deleteHighlight).toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="pdf-page-1"] .textLayer .hl-blue').exists()).toBe(false);
+  });
 });

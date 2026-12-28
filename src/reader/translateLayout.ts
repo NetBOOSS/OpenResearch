@@ -58,6 +58,11 @@ export interface LayoutBlock {
    */
   from: number;
   to: number;
+  /**
+   * 这一块盖住的原文段（拼行后的完整原文）。R6-B/D3 用：译文侧的备注 / 底色锚定到
+   * 对应原文位置，就是拿它在原文文本层里找落点。
+   */
+  sourceText: string;
 }
 
 /** 一页要画的东西。 */
@@ -539,6 +544,7 @@ export function buildPageLayouts(
         segmentIndex: share.index,
         from: share.from,
         to: share.to,
+        sourceText: part.text,
       });
     pageEntries.forEach((entry, position) => {
       const parts = splitParagraphByColumns(entry.piece.paragraph, columns);

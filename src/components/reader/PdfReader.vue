@@ -1239,6 +1239,70 @@ watch(pinPages, (pages, before) => {
   rebuildMarks(new Set([...pages, ...(before ?? [])]));
 });
 
+// ---------- 译文侧的标记映射（R6-B/D3）：备注计数与底色按原文锚对到译文块上 ----------
+/** 一个译文块上挂的标记。 */
+interface TranslatedBlockMark {
+  /** 锚在这个块盖住的原文段上的文字备注条数。 */
+  notes: number;
+  /** 压在这个块上的底色（多条重叠取第一条）。 */
+  color: HighlightColor | null;
+}
+
+/**
+ * 每页每个译文块上挂着哪些标记：把块的原文段在原文文本层里找到落点（与右键锚定同一条
+ * 路），与备注 / 底色的原文范围算交集。译文栏据此画角标与淡色底；备注的存储与原文栏
+ * 完全同一套，两侧显示互不干扰。
+ */
+const translatedMarks = computed<Record<number, Record<string, TranslatedBlockMark>>>(() => {
+  const result: Record<number, Record<string, TranslatedBlockMark>> = {};
+  const noteList = notes.value.filter(isTextNote);
+  const highlightList = highlights.value;
+  if (noteList.length === 0 && highlightList.length === 0) {
+    return result;
+  }
+  for (const [page, layout] of translateLayouts.value) {
+    const layer = textLayers.get(page);
+    if (!layer) {
+      continue;
+    }
+    const pageText = layerTextOf(layer);
+    const pageNotes = noteList.filter((note) => note.page === page);
+    const pageHighlights = highlightList.filter((mark) => mark.page === page);
+    if (pageNotes.length === 0 && pageHighlights.length === 0) {
+      continue;
+    }
+    const marks: Record<string, TranslatedBlockMark> = {};
+    for (const block of layout.blocks) {
+      const range = resolveMarkOffsets(pageText, 0, 0, block.sourceText);
+      if (!range) {
+        continue;
+      }
+      const noteCount = pageNotes.filter(
+        (note) =>
+          note.textStart !== null &&
+          note.textEnd !== null &&
+          note.textStart < range.end &&
+          range.start < note.textEnd,
+      ).length;
+      const color =
+        pageHighlights.find((mark) => mark.textStart < range.end && range.start < mark.textEnd)
+          ?.color ?? null;
+      if (noteCount > 0 || color !== null) {
+        marks[block.key] = { notes: noteCount, color };
+      }
+    }
+    if (Object.keys(marks).length > 0) {
+      result[page] = marks;
+    }
+  }
+  return result;
+});
+
+/** 某一页译文块上的标记（没有就空表）。 */
+function translatedMarksOf(page: number): Record<string, TranslatedBlockMark> {
+  return translatedMarks.value[page] ?? {};
+}
+
 function rebuildMarks(pages: Iterable<number>) {
   for (const page of pages) {
     const layer = textLayers.get(page);
@@ -1402,8 +1466,16 @@ interface ContextMenuState {
   y: number;
   /** 原文栏的选区（完整落点：页码、偏移、引文、选区框）。 */
   target: SelectionTarget;
-  /** 译文栏里选中的文字（R5-B/B3）：菜单只给「复制 / 问 AI」，其余动作只作用于原文栏。 */
-  translated: { text: string; page: number | null } | null;
+  /**
+   * 译文栏里选中的文字（R5-B/B3 起）：复制 / 问 AI 对着选中的译文；备注 / 底色锚定到
+   * 对应原文位置（R6-B/D3 的 source：这个译文块盖住的原文段在原文文本层里的落点）。
+   */
+  translated: {
+    text: string;
+    page: number | null;
+    /** 锚得到的原文落点；null = 对不上（块已不在 / 原文层没画），备注与底色不出现在菜单里。 */
+    source: SelectionTarget | null;
+  } | null;
 }
 
 const contextMenu = ref<ContextMenuState | null>(null);
@@ -1418,7 +1490,37 @@ function onReaderContextMenu(event: MouseEvent) {
   contextMenu.value = { x: event.clientX, y: event.clientY, target, translated: null };
 }
 
-/** 译文栏里右键（R5-B/B3）：选中的是译文块里的文字，菜单只给「复制 / 问 AI」。 */
+/**
+ * 译文块 → 它盖住的原文段在原文文本层里的落点（R6-B/D3）。按原文照抄找（块的
+ * sourceText 是拼行后的原文，空白与文本层略有出入——resolveMarkOffsets 的宽松匹配
+ * 兜得住）；找不到返回 null，译文侧的备注 / 底色就不给（复制 / 问 AI 照常）。
+ */
+function translatedSourceTarget(page: number, blockKey: string): SelectionTarget | null {
+  const block = pageLayoutOf(page)?.blocks.find((item) => item.key === blockKey);
+  const layer = textLayers.get(page);
+  if (!block || !layer) {
+    return null;
+  }
+  const range = resolveMarkOffsets(layerTextOf(layer), 0, 0, block.sourceText);
+  if (!range) {
+    return null;
+  }
+  return {
+    page,
+    start: range.start,
+    end: range.end,
+    text: block.sourceText,
+    quote: block.sourceText.slice(0, 2000),
+    endX: 0,
+    endY: 0,
+    left: 0,
+    x0: 0,
+    top: 0,
+    bottom: 0,
+  };
+}
+
+/** 译文栏里右键（R5-B/B3；R6-B/D3 起菜单是完整的一套）。 */
 function onTranslatedContextMenu(event: MouseEvent) {
   const selection = document.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
@@ -1436,12 +1538,21 @@ function onTranslatedContextMenu(event: MouseEvent) {
   }
   event.preventDefault();
   const page = Number(root.closest("[data-page-number]")?.getAttribute("data-page-number"));
+  const pageNumber = Number.isInteger(page) && page > 0 ? page : 0;
+  // 选区所在的译文块（从选区节点往上找，不是从层往上——层不是块的子孙）。
+  const blockEl =
+    (range.commonAncestorContainer instanceof Element
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement
+    )?.closest<HTMLElement>(".translate-block") ?? null;
+  const blockKey = blockEl?.dataset.block ?? null;
+  const source = blockKey !== null ? translatedSourceTarget(pageNumber, blockKey) : null;
   contextMenu.value = {
     x: event.clientX,
     y: event.clientY,
-    // 译文栏的选区没有文本层偏移，落点用不上：给一份只够「复制 / 问 AI」用的空落点。
+    // 复制 / 问 AI 只要文字；备注 / 底色走 source（锚到对应原文位置）。
     target: {
-      page: Number.isInteger(page) && page > 0 ? page : 0,
+      page: pageNumber,
       start: 0,
       end: 0,
       text,
@@ -1455,23 +1566,24 @@ function onTranslatedContextMenu(event: MouseEvent) {
     },
     translated: {
       text,
-      page: Number.isInteger(page) && page > 0 ? page : null,
+      page: pageNumber > 0 ? pageNumber : null,
+      source,
     },
   };
 }
 
-/** 选区压到了已有的底色：菜单里多一项「清除底色」（译文栏的选区没有底色一说）。 */
-const contextOverHighlight = computed(
-  () =>
-    contextMenu.value !== null &&
-    contextMenu.value.translated === null &&
-    highlightsOverlapping(
-      props.paper.id,
-      contextMenu.value.target.page,
-      contextMenu.value.target.start,
-      contextMenu.value.target.end,
-    ).length > 0,
-);
+/** 选区压到了已有的底色：菜单里多一项「清除底色」（译文栏按它锚到的原文范围算）。 */
+const contextOverHighlight = computed(() => {
+  const menu = contextMenu.value;
+  if (menu === null) {
+    return false;
+  }
+  const target = menu.translated?.source ?? menu.target;
+  if (menu.translated !== null && target === menu.target) {
+    return false; // 译文栏但没锚到原文：没有底色一说。
+  }
+  return highlightsOverlapping(props.paper.id, target.page, target.start, target.end).length > 0;
+});
 
 function closeContextMenu() {
   contextMenu.value = null;
@@ -1543,27 +1655,39 @@ function onContextAsk() {
 }
 
 function onContextNote() {
+  const translated = contextMenu.value?.translated ?? null;
   const target = contextTarget();
-  if (target) {
+  if (translated?.source && target) {
+    openTranslatedDraft(translated.source);
+    return;
+  }
+  if (target && !translated) {
     openTextDraft(target);
   }
 }
 
-/** 添加底色：这段选区已经被一条底色完全盖住时，那条换色（不叠新的）。 */
+/** 添加底色：这段选区已经被一条底色完全盖住时，那条换色（不叠新的）。译文侧锚到对应原文。 */
 function onContextColor(color: HighlightColor) {
+  const translated = contextMenu.value?.translated ?? null;
   const target = contextTarget();
+  if (translated && (!translated.source || !target)) {
+    return;
+  }
   if (target) {
-    void addHighlight(props.paper.id, target.page, target.start, target.end, color, target.quote);
+    const anchor = translated?.source ?? target;
+    void addHighlight(props.paper.id, anchor.page, anchor.start, anchor.end, color, anchor.quote);
   }
 }
 
-/** 清除底色：与选区有交集的底色都清掉。 */
+/** 清除底色：与选区有交集的底色都清掉（译文侧按它锚到的原文范围清）。 */
 async function onContextClearHighlight() {
+  const translated = contextMenu.value?.translated ?? null;
   const target = contextTarget();
-  if (!target) {
+  if (!target || (translated && !translated.source)) {
     return;
   }
-  const marks = highlightsOverlapping(props.paper.id, target.page, target.start, target.end);
+  const anchor = translated?.source ?? target;
+  const marks = highlightsOverlapping(props.paper.id, anchor.page, anchor.start, anchor.end);
   for (const mark of marks) {
     await removeHighlight(mark.id);
   }
@@ -1572,6 +1696,7 @@ async function onContextClearHighlight() {
 /** 在一段选区上新建文字备注：输入浮层落在选区行尾。 */
 function openTextDraft(target: SelectionTarget) {
   closeNoteEditing();
+  translatedDraft.value = null;
   textDraft.value = {
     page: target.page,
     start: target.start,
@@ -1582,6 +1707,103 @@ function openTextDraft(target: SelectionTarget) {
     saving: false,
   };
 }
+
+// ---------- 译文侧的备注草稿（R6-B/D3）：浮层浮在译文栏里，锚存在原文上 ----------
+/**
+ * 还没存库的译文侧文字备注。start / end / quote 是它锚到的原文落点（存库与原文侧
+ * 完全同一套）；x / y 是译文块右下角在译文页里的像素位置（输入浮层挂在那里），
+ * 布局全程不切换。
+ */
+interface TranslatedNoteDraft {
+  page: number;
+  start: number;
+  end: number;
+  quote: string;
+  x: number;
+  y: number;
+  saving: boolean;
+}
+
+const translatedDraft = ref<TranslatedNoteDraft | null>(null);
+
+/** 译文块上右键「添加备注」：锚到这个块盖住的原文段，浮层开在译文栏里。 */
+function openTranslatedDraft(source: SelectionTarget) {
+  closeNoteEditing();
+  textDraft.value = null;
+  const pane = translateScrollEl.value;
+  const block =
+    pane?.querySelector<HTMLElement>(`[data-page-number="${source.page}"] .translate-block`) ??
+    null;
+  // 浮层挂在译文块的右下角（块的定位是译文层里的绝对坐标，正好当页内像素用）。
+  const x = block ? block.offsetLeft + block.offsetWidth : 16;
+  const y = block ? block.offsetTop + Math.min(block.offsetHeight, 18) : 16;
+  translatedDraft.value = {
+    page: source.page,
+    start: source.start,
+    end: source.end,
+    quote: source.quote,
+    x,
+    y,
+    saving: false,
+  };
+}
+
+function discardTranslatedDraft() {
+  translatedDraft.value = null;
+}
+
+/** 译文侧备注存库：偏移与引文是原文口径（原文栏的角标 / 高亮照常画得出）。 */
+function onTranslatedDraftSave(content: string) {
+  const draft = translatedDraft.value;
+  if (!draft) {
+    return;
+  }
+  if (content.trim() === "") {
+    translatedDraft.value = null;
+    return;
+  }
+  draft.saving = true;
+  void createTextNote(props.paper.id, {
+    page: draft.page,
+    textStart: draft.start,
+    textEnd: draft.end,
+    textQuote: draft.quote.slice(0, 2000),
+    content,
+  })
+    .then(() => {
+      if (translatedDraft.value === draft) {
+        translatedDraft.value = null;
+      }
+    })
+    .catch(() => {
+      if (translatedDraft.value === draft) {
+        draft.saving = false;
+      }
+    });
+}
+
+/** 译文页的占位尺寸（备注浮层贴边规则用；两栏各自适宽，不能用左栏的）。 */
+function translatedPageSizeOf(page: number): { width: number; height: number } {
+  const el = translateScrollEl.value?.querySelector<HTMLElement>(
+    `[data-page-number="${page}"] .page-placeholder`,
+  );
+  return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
+}
+
+/** 译文侧备注浮层的朝向：与原文侧文字备注同一套边缘规则，按译文页自己的宽度算。 */
+const translatedDraftSide = computed(() => {
+  const draft = translatedDraft.value;
+  if (!draft) {
+    return { placement: "above" as const, align: "right" as const };
+  }
+  const width = translatedPageSizeOf(draft.page).width;
+  // 文字备注：默认左缘对齐，伸出去才换右缘；贴着页顶放下面。
+  const toLeft = width > 0 && draft.x + 320 > width;
+  return {
+    placement: draft.y < 190 ? ("below" as const) : ("above" as const),
+    align: toLeft ? ("left" as const) : ("right" as const),
+  };
+});
 
 /** 滚动：选区离开原位就关掉翻译浮层；并按位置更新当前页；译文面板开着时带着它滚。 */
 function onReaderScroll() {
@@ -2505,6 +2727,17 @@ async function flushProgress() {
               :layout="pageLayoutOf(pageNumber)!"
               :scale="translateScale"
               :segments="translationJob.segments"
+              :marks="translatedMarksOf(pageNumber)"
+            />
+            <!-- 译文侧的备注草稿（R6-B/D3）：浮层浮在译文栏里，布局全程不切换 -->
+            <NoteEditor
+              v-if="translatedDraft !== null && translatedDraft.page === pageNumber"
+              :style="{ left: `${translatedDraft.x}px`, top: `${translatedDraft.y}px` }"
+              :page="pageNumber"
+              :saving="translatedDraft.saving"
+              v-bind="translatedDraftSide"
+              @save="onTranslatedDraftSave"
+              @cancel="discardTranslatedDraft"
             />
           </template>
         </PdfPage>
@@ -2514,14 +2747,16 @@ async function flushProgress() {
       <TranslationPinRail v-if="pinRailOpen" />
     </div>
 
-    <!-- 选区右键菜单（三期 R4/T5；R5-B/B6 起选中动作只经右键）：翻译 / 解释 / 问 AI /
-         复制 / 添加备注 / 添加底色；译文栏的选区（R5-B/B3）只给「复制 / 问 AI」 -->
+    <!-- 选区右键菜单（三期 R4/T5；R5-B/B6 起选中动作只经右键）：原文栏是
+         翻译 / 解释 / 问 AI / 复制 / 添加备注 / 添加底色；译文栏（R6-B/D3）是
+         问 AI / 复制 / 添加备注 / 添加底色（锚到对应原文位置），没锚到时只剩前两项 -->
     <SelectionContextMenu
       v-if="contextMenu !== null"
       :x="contextMenu.x"
       :y="contextMenu.y"
       :over-highlight="contextOverHighlight"
       :translated="contextMenu.translated !== null"
+      :translated-mapped="contextMenu.translated?.source != null"
       @translate="onContextTranslate"
       @explain="onContextExplain"
       @copy="onContextCopy"

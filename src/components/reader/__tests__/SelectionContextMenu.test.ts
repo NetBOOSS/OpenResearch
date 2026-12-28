@@ -9,7 +9,13 @@ afterEach(() => {
 });
 
 function openMenu(
-  props: { x?: number; y?: number; overHighlight?: boolean; translated?: boolean } = {},
+  props: {
+    x?: number;
+    y?: number;
+    overHighlight?: boolean;
+    translated?: boolean;
+    translatedMapped?: boolean;
+  } = {},
 ) {
   return mount(SelectionContextMenu, {
     props: { x: 640, y: 410, overHighlight: false, ...props },
@@ -36,16 +42,28 @@ describe("SelectionContextMenu：菜单与动作", () => {
     expect(wrapper.emitted("note")).toHaveLength(1);
   });
 
-  it("译文栏的选区（R5-B/B3，translated）：只给「问 AI / 复制」", async () => {
+  it("译文栏的选区（R5-B/B3，translated、没锚到原文）：只给「问 AI / 复制」", async () => {
     const wrapper = openMenu({ translated: true });
     expect(items(wrapper)).toEqual(["问 AI", "复制"]);
     await wrapper.find('[data-testid="ctx-ask"]').trigger("click");
     await wrapper.find('[data-testid="ctx-copy"]').trigger("click");
     expect(wrapper.emitted("ask")).toHaveLength(1);
     expect(wrapper.emitted("copy")).toHaveLength(1);
-    // 色板不出现（底色只作用于原文栏）。
+    // 色板不出现（没锚到原文，底色 / 备注都不给）。
     expect(wrapper.find('[data-testid="ctx-color"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(false);
+  });
+
+  it("译文栏的选区锚到了原文（R6-B/D3）：问 AI / 复制 / 添加备注 / 添加底色，色板也能开", async () => {
+    const wrapper = openMenu({ translated: true, translatedMapped: true, overHighlight: true });
+    expect(items(wrapper)).toEqual(["问 AI", "复制", "添加备注", "添加底色", "清除底色"]);
+    await wrapper.find('[data-testid="ctx-note"]').trigger("click");
+    await wrapper.find('[data-testid="ctx-color"]').trigger("click");
+    expect(wrapper.emitted("note")).toHaveLength(1);
+    // 色板开得出（底色锚到对应原文）。
+    expect(wrapper.find('[data-testid="highlight-palette"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="hl-pink"]').trigger("click");
+    expect(wrapper.emitted("color")).toEqual([["pink"]]);
   });
 
   it("「添加底色」点开旁边的四色色板；选一色发出 color", async () => {

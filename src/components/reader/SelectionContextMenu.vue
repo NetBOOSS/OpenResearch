@@ -20,8 +20,10 @@ const props = defineProps<{
   y: number;
   /** 选区压到了已有的底色：多一项「清除底色」 */
   overHighlight: boolean;
-  /** 译文栏里的选区（R5-B/B3）：菜单只给「复制 / 问 AI」。 */
+  /** 译文栏里的选区（R5-B/B3）：没有翻译 / 解释（译文已是中文）。 */
   translated?: boolean;
+  /** 译文栏的选区锚到了对应原文位置（R6-B/D3）：备注与底色才出现在菜单里。 */
+  translatedMapped?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -181,7 +183,9 @@ const paletteStyle = computed(() => ({
       >
         <AppIcon name="copy" :size="14" />复制
       </button>
-      <template v-if="!translated">
+      <!-- 添加备注 / 添加底色（R6-B/D3）：译文栏也给——锚到这个译文块对应的原文位置；
+           没锚到原文（块不在 / 原文层没画）就不出现。 -->
+      <template v-if="!translated || translatedMapped">
         <button
           type="button"
           class="ctx-item"
@@ -214,7 +218,7 @@ const paletteStyle = computed(() => ({
       </template>
     </div>
     <div
-      v-if="!translated && paletteOpen"
+      v-if="(!translated || translatedMapped) && paletteOpen"
       ref="paletteEl"
       class="hl-pop"
       role="menu"

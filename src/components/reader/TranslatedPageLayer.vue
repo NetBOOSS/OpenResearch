@@ -9,6 +9,8 @@
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { enhanceRendered } from "../../ai/render";
+import type { HighlightColor } from "../../api/highlights";
+import AppIcon from "../common/AppIcon.vue";
 import { scanMath, type MathPart } from "../../ai/mathSpans";
 import {
   blockViewOf,
@@ -18,10 +20,18 @@ import {
 } from "../../reader/translateLayout";
 import "katex/dist/katex.min.css";
 
+/** 一个译文块上挂的标记（R6-B/D3，由 PdfReader 按原文锚算好）：备注条数与底色。 */
+export interface TranslatedBlockMark {
+  notes: number;
+  color: HighlightColor | null;
+}
+
 const props = defineProps<{
   layout: PageLayout;
   scale: number;
   segments: SegmentState[];
+  /** 这一页各译文块上的标记（备注角标 / 底色淡染），没有就空着不传。 */
+  marks?: Record<string, TranslatedBlockMark>;
 }>();
 
 interface ScreenRect {
@@ -68,6 +78,8 @@ interface BlockRow {
   fullParts: MathPart[];
   badge: "pending" | "running" | null;
   estimatedTruncated: boolean;
+  /** 这一块挂的标记（R6-B/D3）：备注角标 / 底色淡染。 */
+  mark: TranslatedBlockMark | null;
 }
 
 /** 应用耗时（性能读数，写进 layoutPerf；只量 JS 的译文对位与字号计算，不含 DOM 提交）。 */
@@ -97,6 +109,7 @@ function rebuild() {
       fullParts: scanMath(view.fullText),
       badge: view.badge,
       estimatedTruncated: view.truncated,
+      mark: props.marks?.[block.key] ?? null,
     };
   });
   applyMs.value = Math.round((performance.now() - started) * 100) / 100;
@@ -114,6 +127,11 @@ watch(
   () => props.segments,
   () => rebuild(),
   { deep: true },
+);
+// 标记（备注 / 底色）是按原文锚另算的：变了也重算一遍行。
+watch(
+  () => props.marks,
+  () => rebuild(),
 );
 
 /** 有译文的块的遮白矩形（没译文的块不遮白，原文留在画布上）。 */
@@ -252,7 +270,7 @@ const popoverStyle = computed(() => {
         :data-font="row.fontSizePx"
         :data-min-font="row.minFontPx"
         class="translate-block"
-        :class="{ truncated: isTruncated(row) }"
+        :class="[{ truncated: isTruncated(row) }, row.mark?.color ? `tint-${row.mark.color}` : '']"
         :style="{ ...row.rect, 'font-size': `${row.fontSizePx}px` }"
       >
         <template v-for="(part, partIndex) in row.parts" :key="`${partIndex}:${part.value}`">
@@ -264,6 +282,15 @@ const popoverStyle = computed(() => {
           ></span>
           <template v-else>{{ part.value }}</template>
         </template>
+        <!-- 这一段挂着的备注（R6-B/D3，锚在对应原文上）：右上角一个小角标，点不了（去原文栏看 / 编辑）。 -->
+        <span
+          v-if="row.mark?.notes"
+          class="translate-note-badge"
+          :data-testid="`translate-note-${row.key}`"
+          :title="`这一段挂着 ${row.mark.notes} 条备注（在原文上）`"
+        >
+          <AppIcon name="note" :size="10" />
+        </span>
         <button
           v-if="isTruncated(row) && canExpand(row)"
           type="button"
@@ -384,6 +411,34 @@ const popoverStyle = computed(() => {
   color: var(--fg);
   background: var(--surface);
   opacity: 0.85;
+}
+
+/* 底色淡染（R6-B/D3）：译文块上淡淡铺一层对应的底色——底色锚在原文上（原文栏照常画），
+   译文侧只做提示性的淡色，不遮字。 */
+.translate-block.tint-yellow {
+  background: color-mix(in srgb, var(--hl-yellow) 26%, #fff);
+}
+.translate-block.tint-green {
+  background: color-mix(in srgb, var(--hl-green) 26%, #fff);
+}
+.translate-block.tint-blue {
+  background: color-mix(in srgb, var(--hl-blue) 26%, #fff);
+}
+.translate-block.tint-pink {
+  background: color-mix(in srgb, var(--hl-pink) 26%, #fff);
+}
+
+/* 备注角标（R6-B/D3）：块的右上角一个小小的便签角标——备注本体锚在原文上，
+   原文栏有角标 / 悬停卡，这里只提示「这一段有备注」。 */
+.translate-note-badge {
+  position: absolute;
+  top: 1px;
+  left: -1px;
+  display: inline-flex;
+  padding: 1px 2px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--hl-yellow) 55%, #7a6016);
+  background: color-mix(in srgb, var(--hl-yellow) 45%, #fff);
 }
 
 /* 展开浮层：贴着块放，不推挤任何版面。 */

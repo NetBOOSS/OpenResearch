@@ -13,6 +13,7 @@ const layout: PageLayout = {
   blocks: [
     {
       key: "3-0-0",
+      sourceText: "Original paragraph 3-0-0.",
       rect: { left: 54, right: 296, top: 700, bottom: 660 },
       masks: [
         { left: 52, right: 298, top: 702, bottom: 658 },
@@ -25,6 +26,7 @@ const layout: PageLayout = {
     },
     {
       key: "3-1-0",
+      sourceText: "Original paragraph 3-1-0.",
       rect: { left: 54, right: 296, top: 640, bottom: 600 },
       masks: [{ left: 52, right: 298, top: 642, bottom: 598 }],
       originalSize: 10,
@@ -35,6 +37,7 @@ const layout: PageLayout = {
     {
       // 对不上任何翻译段的块（表格数字行）：不遮白、不给角标。
       key: "3-2-0",
+      sourceText: "Original paragraph 3-2-0.",
       rect: { left: 54, right: 296, top: 560, bottom: 520 },
       masks: [{ left: 52, right: 298, top: 562, bottom: 518 }],
       originalSize: 10,
@@ -45,6 +48,7 @@ const layout: PageLayout = {
     {
       // 原文字号很小、译文很长的块：缩到最小字号仍然放不下 → 截断 +「展开」。
       key: "3-3-0",
+      sourceText: "Original paragraph 3-3-0.",
       rect: { left: 320, right: 520, top: 700, bottom: 690 },
       masks: [{ left: 318, right: 522, top: 701, bottom: 688 }],
       originalSize: 6,
