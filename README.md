@@ -46,6 +46,16 @@ pnpm tauri build   # 出 .app / DMG（release）
 
 前置：Node（nvm 建议）、Rust（cargo）、macOS。科研助手需要 Node sidecar，构建脚本会自动打包；无 sidecar 时助手自动降级为供应商 API 直连。
 
+## 首次打开（macOS）
+
+应用未做 Apple 公证（无开发者证书）。从浏览器下载 DMG 安装后，macOS 可能提示「已损坏，无法打开」——不是文件坏了，是下载隔离标记。在终端执行一条命令解锁即可：
+
+```sh
+xattr -cr /Applications/OpenResearch.app
+```
+
+从应用内「检查更新」升级不受此影响。
+
 ## 发版与更新
 
 `scripts/release.sh <version>` 一条龙：升版本号 → 全量门禁 → 打包签名 → 生成 `latest.json` → 建 GitHub Release。签名私钥在本机 `~/.paper_reader/`（不入库）。更新端点指向本仓库 Releases。
