@@ -39,10 +39,12 @@ pnpm tauri dev --config '{"identifier":"com.netboss.paper-reader.kgspike","build
 ```
 
 **代码落点。** 数据层与抽取链路进产品目录：`src-tauri/src/brain/`（extract.rs 纯函数：分段/提示词/解析/归一；
-mod.rs：抽取编排、落库去重、子图回读、全库总览），迁移 `0016_p4_brain.sql`，`llm::ChatOutcome` 增加
+mod.rs：抽取编排、落库去重、子图回读、全库总览），迁移 `0016_p4_brain.sql`（工单写的 0014 已被 R5 占用，
+现库在 0015，顺延为 0016），`llm::ChatOutcome` 增加
 `usage`（token 用量，snake/camel 双兼容）。spike 页 `kg-spike.html` + `src/spike/kg/`（data/graph/bench/main），
 与 smoke-bridge.html 同待遇：只有开发服务器提供，`vite build` 不打包。依赖 `3d-force-graph@^1.82.0`
-（MIT，锁 three 0.188.0）进 package.json。
+（MIT，锁 three 0.188.0）进 package.json（pnpm 为它在 pnpm-workspace.yaml 里生成了 minimumReleaseAgeExclude，
+随 S2 提交入库，合并时可复核）。
 
 ## 一、S1：抽取管线真抽读数
 
