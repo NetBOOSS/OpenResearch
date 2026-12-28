@@ -38,6 +38,13 @@ pub fn is_debug_build() -> bool {
     cfg!(debug_assertions)
 }
 
+/// 重启应用（R7/F1，owner 意见 1「更新完了之后自动重启」）：更新装完由前端调。
+/// 走 tauri 的 restart（带上退出事件，运行时文件 / sidecar 的清理照跑）。
+#[tauri::command]
+pub fn relaunch_app(app: tauri::AppHandle) {
+    app.restart();
+}
+
 /// 界面状态上报（二期 D4 `get_session_context` 的数据源）：打开文献 / 翻页 / 划选变化时
 /// 前端调一次。`paper_id` 为 null 表示没开文献；`selection` 给空串清掉划选。
 #[tauri::command]

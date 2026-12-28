@@ -8,13 +8,20 @@
  *   不出声，原因记在 `error` 里由设置页摆出来；用户点了按钮的那次失败了就明说。
  *   例外：更新通道还没启用（清单 404 / 拿不到 / 不是合法清单）不是故障，给中性文案
  *   不报红（R3/T2；R5/C6 扩到无效 JSON / 无法解析，owner 意见 11）。
- * - 装完不会自动重启应用（macOS）：提示「重启后生效」，读者自己挑时间。
+ * - 装完自动重启应用（R7/F1，owner 意见 1）；自动重启发不出去才退回
+ *   「重启后生效」的手动提示，读者自己挑时间。
  *
  * 状态是模块级的（同一套界面里提示条和设置页读的是同一份）。
  */
 import { reactive } from "vue";
 import { describeLlmError } from "../api/providers";
-import { BUILD_VERSION, checkForUpdate, isDebugBuild, type AvailableUpdate } from "../api/updater";
+import {
+  BUILD_VERSION,
+  checkForUpdate,
+  isDebugBuild,
+  relaunchApp,
+  type AvailableUpdate,
+} from "../api/updater";
 
 export type UpdaterStatus =
   | "idle"
@@ -159,7 +166,9 @@ export async function checkSilentlyOnStartup(): Promise<void> {
   await checkForUpdates({ silent: true });
 }
 
-/** 下载并安装发现的新版本。没有待装的更新包、或已经在装了，就什么都不做。 */
+/** 下载并安装发现的新版本。没有待装的更新包、或已经在装了，就什么都不做。
+ * 装完自动重启应用（R7/F1，owner 意见 1「更新完了之后自动重启」）；重启发不出去
+ * （命令没接上之类）就退回现状——停在「已装好，重启后生效」，读者自己挑时间。 */
 export async function installUpdate(): Promise<void> {
   const update = pending;
   if (update === null || busy()) {
@@ -174,6 +183,13 @@ export async function installUpdate(): Promise<void> {
       updater.totalBytes = total;
     });
     updater.status = "installed";
+    // 装好了直接重启（不经确认）。这一步抛错不算安装失败：新版本已经就位，
+    // 只是没能自动重启——留在 installed 状态走「重启后生效」的手动提示。
+    try {
+      await relaunchApp();
+    } catch {
+      // 自动重启失败：保持现状（installed），设置页 / 提示条继续指路。
+    }
   } catch (error) {
     // 包没装上：新版本还在，原因写明，读者可以再试一次。
     updater.status = "available";

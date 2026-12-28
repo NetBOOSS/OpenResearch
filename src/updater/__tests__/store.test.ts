@@ -14,11 +14,17 @@ import {
 const mocks = vi.hoisted(() => ({
   checkForUpdate: vi.fn(),
   isDebugBuild: vi.fn(),
+  relaunchApp: vi.fn(),
 }));
 
 vi.mock("../../api/updater", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/updater")>();
-  return { ...actual, checkForUpdate: mocks.checkForUpdate, isDebugBuild: mocks.isDebugBuild };
+  return {
+    ...actual,
+    checkForUpdate: mocks.checkForUpdate,
+    isDebugBuild: mocks.isDebugBuild,
+    relaunchApp: mocks.relaunchApp,
+  };
 });
 
 type Report = (
@@ -45,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetUpdater();
   mocks.isDebugBuild.mockResolvedValue(false);
+  mocks.relaunchApp.mockResolvedValue(undefined);
 });
 
 describe("updater 静默检查（应用启动时）", () => {
@@ -225,6 +232,17 @@ describe("updater 下载并安装", () => {
     await installUpdate();
     expect(updater.status).toBe("installed");
     expect(updater.downloadedBytes).toBe(4_000_000);
+    // 装完自动重启（R7/F1，owner 意见 1）。
+    expect(mocks.relaunchApp).toHaveBeenCalledTimes(1);
+  });
+
+  it("自动重启发不出去：不算安装失败，退回「重启后生效」的手动提示（R7/F1）", async () => {
+    mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
+    mocks.relaunchApp.mockRejectedValue(new Error("命令没接上"));
+    await checkForUpdates();
+    await installUpdate();
+    expect(updater.status).toBe("installed");
+    expect(updater.error).toBe("");
   });
 
   it("下载或安装失败：回到 available（还能再试一次），原因显示出来", async () => {

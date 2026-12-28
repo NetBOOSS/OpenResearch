@@ -79,3 +79,11 @@ export async function isDebugBuild(): Promise<boolean> {
     return import.meta.env.DEV;
   }
 }
+
+/**
+ * 重启应用（R7/F1）：更新装完自动重启。失败（命令没接上、环境不支持）抛错，
+ * 调用方退回「重启后生效」的手动提示。
+ */
+export function relaunchApp(): Promise<void> {
+  return invoke("relaunch_app");
+}

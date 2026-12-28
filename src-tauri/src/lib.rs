@@ -204,7 +204,8 @@ pub fn run() {
             commands::update_ui_context,
             commands::pending_permissions,
             commands::answer_permission,
-            commands::is_debug_build
+            commands::is_debug_build,
+            commands::relaunch_app
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
