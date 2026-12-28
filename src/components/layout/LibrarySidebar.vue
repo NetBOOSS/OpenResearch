@@ -500,6 +500,18 @@ function onSelect(scope: PaperScope) {
   border-right: 1px solid var(--border);
 }
 
+/* 头部 / 树 / 底部这一整段（R7/F2，owner 意见 2「设置怎么跑到上面去了」）：
+   必须自己当弹性竖排、占满整栏——R6-A 树形改版把这条规则弄丢了，sidebar-main 退化成
+   普通块，树一长就把底部设置/主题钮顶出视口（栏是 overflow: hidden，直接被裁掉）。
+   恢复弹性竖排后树在 tree-body 里自己滚，设置/主题钉在栏底（C3 裁定的行为）。 */
+.sidebar-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .library-rail {
   display: flex;
   flex-direction: column;

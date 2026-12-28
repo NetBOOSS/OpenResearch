@@ -150,6 +150,23 @@ describe("App 三栏布局壳", () => {
     expect(reader.attributes("style")).toContain("min-width: 0");
   });
 
+  it("设置 / 主题钉在左栏底部（R7/F2，owner 意见 2）：sidebar-main 是占满整栏的弹性竖排，树长了在树里滚", () => {
+    const wrapper = mount(App);
+    const sidebar = wrapper.find('[data-testid="library-sidebar"]');
+    // 根因（R6-A/E2 弄丢的规则）：sidebar-main 不是弹性竖排时，树长高会把底部设置钮
+    // 顶出栏外（栏 overflow: hidden 直接裁掉）。规则本体在 CSS 钉子里守（下面读源码）。
+    expect(sidebar.exists()).toBe(true);
+    const source = readFileSync("src/components/layout/LibrarySidebar.vue", "utf8");
+    const rule = source.match(/\.sidebar-main \{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("display: flex");
+    expect(rule).toContain("flex-direction: column");
+    expect(rule).toContain("min-height: 0");
+    expect(rule).toContain("flex: 1 1 auto");
+    // 树自己滚：底部不被树顶走的前提。
+    const tree = source.match(/\.tree-body \{([^}]*)\}/)?.[1] ?? "";
+    expect(tree).toContain("overflow-y: auto");
+  });
+
   it("文献列表增删后左栏的混排树跟着重读（R6-A/E2）：PaperLibrary 发 changed → LibrarySidebar 重读目录与文献", async () => {
     const wrapper = mount(App);
     await flushPromises();
