@@ -128,6 +128,8 @@ describe("PaperLibrary", () => {
     expect(notices).toHaveLength(3);
     expect(notices[0].text()).toBe("导入成功");
     expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
+    // 导入有增删后发 changed（R6-A/E2）：左栏的混排树里有文献行，App 据此刷新左栏。
+    expect(wrapper.emitted("changed")).toHaveLength(1);
   });
 
   it("重复导入同一文件显示「文件已存在」", async () => {

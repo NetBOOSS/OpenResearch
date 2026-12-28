@@ -6,6 +6,7 @@ import ToolDock from "../ToolDock.vue";
 import LibrarySidebar from "../LibrarySidebar.vue";
 import HomeView from "../HomeView.vue";
 import PdfReader from "../../reader/PdfReader.vue";
+import PaperLibrary from "../../library/PaperLibrary.vue";
 import { chat, panelOpen } from "../../../ai/store";
 import * as aiStore from "../../../ai/store";
 import { permissionDefault } from "../../../ai/permissionLevels";
@@ -147,6 +148,24 @@ describe("App 三栏布局壳", () => {
     const reader = wrapper.find('[data-testid="reader-pane"]');
     expect(reader.attributes("style")).toContain("flex: 1 1 auto");
     expect(reader.attributes("style")).toContain("min-width: 0");
+  });
+
+  it("文献列表增删后左栏的混排树跟着重读（R6-A/E2）：PaperLibrary 发 changed → LibrarySidebar 重读目录与文献", async () => {
+    const wrapper = mount(App);
+    await flushPromises();
+    // 进文献库（默认落在首页），文献列表挂上。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
+    const callsBefore = {
+      collections: mocks.listCollections.mock.calls.length,
+      papers: mocks.listPapers.mock.calls.length,
+    };
+    wrapper.findComponent(PaperLibrary).vm.$emit("changed");
+    await flushPromises();
+    expect(mocks.listCollections.mock.calls.length).toBeGreaterThan(callsBefore.collections);
+    // 重读的是全部文献（树要按目录分桶）。
+    expect(mocks.listPapers).toHaveBeenLastCalledWith({ kind: "all" });
+    expect(mocks.listPapers.mock.calls.length).toBeGreaterThan(callsBefore.papers);
   });
 
   it("工具箱默认展开且固定 340px", () => {
