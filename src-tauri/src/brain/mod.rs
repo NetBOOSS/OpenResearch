@@ -1,25 +1,27 @@
-//! 四期「科研大脑」S1 spike：知识图谱抽取的最小数据层与链路验证件。
+//! 四期「科研大脑」：知识图谱的数据层与抽取产线（spike 于 P4S 验证，M1 产品化）。
 //!
-//! 职责：页级文本缓存 → 分段（[`extract::segment_pages`]）→ OpenAI 兼容补全
-//! （复用科研助手同一条 [`crate::llm`] 链路）→ JSON 解析与谓词归一 → 落库去重
-//! （[`store_triples`]）→ 回读（[`paper_subgraph`] / [`extraction_status`]）。
-//!
-//! 本工位刻意不做：Tauri 命令接线、后台排队、暂停恢复、全量文献的批量抽取——
-//! 那些属于 M1 产品化（见 docs/design/四期-科研大脑.md）。
+//! 分层：
+//! - [`extract`]：纯函数（分段、提示词、解析、归一、引用噪声过滤、内容指纹）。
+//! - [`pipeline`]：一篇文献从队列取走到落库的完整抽取（进度留痕、段级重试一次）。
+//! - [`queue`]：抽取队列（自动/手动入队、认领、失败重抽、后台 worker）。
+//! - [`query`]：图谱查询（全库合并图 + 裁剪、抽取总览）。
+//! - 本文件：共享类型与落库去重（[`store_triples`]）、按篇子图回读。
 
 pub mod extract;
+pub mod pipeline;
+pub mod query;
+pub mod queue;
 
 use std::collections::HashMap;
 
 use rusqlite::Connection;
 use serde::Serialize;
 
-use crate::llm::{self, ChatOptions, ChatOutcome, Endpoint};
-use crate::paper::pages::PageTextRecord;
-use extract::{ParsedTriple, Segment, content_fingerprint, normalize_entity, normalize_predicate};
+use extract::{ParsedTriple, Segment, normalize_entity, normalize_predicate};
 
 /// 落库的一条三元组（出处已按段补齐）。
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TripleInput {
     pub subject: String,
     pub predicate: String,
@@ -32,7 +34,7 @@ pub struct TripleInput {
 
 impl TripleInput {
     /// 从模型输出的一条三元组与它的来源段组装落库输入（谓词此时归一）。
-    fn from_parsed(triple: &ParsedTriple, segment: &Segment) -> Self {
+    pub(crate) fn from_parsed(triple: &ParsedTriple, segment: &Segment) -> Self {
         TripleInput {
             subject: triple.subject.clone(),
             predicate: triple.predicate.clone(),
@@ -67,6 +69,7 @@ pub struct StoreOutcome {
 
 /// 回读的一篇文献的子图。
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Subgraph {
     pub paper_id: i64,
     pub nodes: Vec<GraphNode>,
@@ -74,6 +77,7 @@ pub struct Subgraph {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GraphNode {
     pub id: i64,
     pub name: String,
@@ -82,6 +86,7 @@ pub struct GraphNode {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GraphEdge {
     pub id: i64,
     pub subject_id: i64,
@@ -95,6 +100,7 @@ pub struct GraphEdge {
 
 /// 全库抽取总览（一篇一行，没抽过的是 `status: None`）。
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RunStatus {
     pub paper_id: i64,
     pub title: String,
@@ -108,120 +114,15 @@ pub struct RunStatus {
     pub finished_at: Option<String>,
 }
 
-/// 单段尝试的上限（网络/接口错误或整体解析失败时重试）。
-const MAX_ATTEMPTS: usize = 3;
-
-/// 一次抽取的完整报告（证据 JSON 的形状）。
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct ExtractionReport {
-    pub paper_id: i64,
-    pub fingerprint: String,
-    pub segments_total: usize,
-    pub segments_done: usize,
-    pub triples: Vec<TripleInput>,
-    pub prompt_tokens: u64,
-    pub completion_tokens: u64,
-    /// 回复里被跳过的条目数（字段缺失、自环、超长等）。
-    pub skipped_items: usize,
-    /// 整段重试过的次数（含最终仍解析失败的段）。
-    pub retries: usize,
-    /// 最终也没解析出 JSON 的段数。
-    pub parse_failed_segments: usize,
-}
-
-/// 对一篇文献跑完整抽取链路：分段 → 逐段调用 → 解析归一。
-///
-/// 每段最多重试 [`MAX_ATTEMPTS`] 次；某段最终仍失败时整篇报错（调用方决定
-/// 是否重跑——同指纹整批跳过的规则在落库一侧）。段与段之间不并发，
-/// 成本与速率都可控。
-pub async fn extract_paper(
-    endpoint: &Endpoint,
-    paper_id: i64,
-    paper_title: &str,
-    pages: &[PageTextRecord],
-    max_output_tokens: Option<u32>,
-) -> Result<ExtractionReport, llm::LlmError> {
-    let segments = extract::segment_pages(pages, extract::SEGMENT_TARGET_CHARS);
-    let mut report = ExtractionReport {
-        paper_id,
-        fingerprint: content_fingerprint(pages),
-        segments_total: segments.len(),
-        segments_done: 0,
-        triples: Vec::new(),
-        prompt_tokens: 0,
-        completion_tokens: 0,
-        skipped_items: 0,
-        retries: 0,
-        parse_failed_segments: 0,
-    };
-    let options = ChatOptions {
-        max_tokens: max_output_tokens.or(Some(4000)),
-        timeout: std::time::Duration::from_secs(240),
-        ..ChatOptions::default()
-    };
-
-    for segment in &segments {
-        let messages = extract::build_messages(paper_title, segment);
-        let mut parsed_any = false;
-        let mut json_broken = false;
-        for attempt in 1..=MAX_ATTEMPTS {
-            if attempt > 1 {
-                report.retries += 1;
-                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            }
-            let outcome = match llm::chat_once(endpoint, &messages, &options).await {
-                Ok(outcome) => outcome,
-                Err(error) => {
-                    if attempt == MAX_ATTEMPTS {
-                        return Err(error);
-                    }
-                    continue;
-                }
-            };
-            let (triples, parse) = extract::parse_triples(&outcome.content);
-            accumulate_usage(&mut report, &outcome);
-            if parse.parsed + parse.skipped > 0 {
-                report.skipped_items += parse.skipped;
-                for triple in &triples {
-                    report.triples.push(TripleInput::from_parsed(triple, segment));
-                }
-                parsed_any = true;
-                break;
-            }
-            // 一条条目都没有：回复像 JSON 却解析不出按失败重试；不像 JSON
-            //（比如「本段没有关系」的说明文字）就接受这段为零条。
-            if !reply_looks_like_json(&outcome.content) {
-                break;
-            }
-            json_broken = true;
-        }
-        if !parsed_any && json_broken {
-            report.parse_failed_segments += 1;
-        }
-        report.segments_done += 1;
-    }
-    Ok(report)
-}
-
-/// 累计一次调用的服务端用量（不回报就跳过）。
-fn accumulate_usage(report: &mut ExtractionReport, outcome: &ChatOutcome) {
-    if let Some(usage) = &outcome.usage {
-        report.prompt_tokens += usage.prompt_tokens.unwrap_or(0);
-        report.completion_tokens += usage.completion_tokens.unwrap_or(0);
-    }
-}
-
-fn reply_looks_like_json(content: &str) -> bool {
-    content.contains('{') || content.contains('[')
-}
-
 /// 抽取结果落库。同一内容指纹的完整批次已存在时整批跳过（重复抽取=按指纹增量）；
 /// 实体按归一名合并计数，关系按归一谓词去重（置信度取最大）。
+/// `run_id` 把三元组指回它的抽取批次（M1 起记录；spike 时期的旧行是 NULL）。
 pub fn store_triples(
     conn: &Connection,
     paper_id: i64,
     meta: &RunMeta,
     triples: &[TripleInput],
+    run_id: Option<i64>,
 ) -> Result<StoreOutcome, String> {
     if conn
         .query_row("SELECT 1 FROM papers WHERE id = ?1", [paper_id], |_| Ok(()))
@@ -348,8 +249,8 @@ pub fn store_triples(
         );
         tx.execute(
             "INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
-                                     confidence, source_segment, source_page)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                                     confidence, source_segment, source_page, run_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT(paper_id, subject_id, predicate_norm, object_id) DO UPDATE SET
                  confidence = MAX(kg_relations.confidence, excluded.confidence)",
             rusqlite::params![
@@ -360,7 +261,8 @@ pub fn store_triples(
                 predicate_norm,
                 confidence,
                 segment,
-                page
+                page,
+                run_id
             ],
         )
         .map_err(|e| format!("写入关系失败：{e}"))?;
@@ -465,7 +367,6 @@ pub fn extraction_status(conn: &Connection) -> Result<Vec<RunStatus>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::llm::mock::{MockServer, Scripted};
 
     fn setup() -> Connection {
         let conn = Connection::open_in_memory().expect("open");
@@ -482,6 +383,16 @@ mod tests {
             rusqlite::params![id, title, format!("papers/{id}.pdf"), format!("h{id}")],
         )
         .expect("seed");
+    }
+
+    /// 测试里的便捷包装：不关心批次指向时 run_id 一律 None。
+    fn store(
+        conn: &Connection,
+        paper_id: i64,
+        meta: &RunMeta,
+        triples: &[TripleInput],
+    ) -> Result<StoreOutcome, String> {
+        store_triples(conn, paper_id, meta, triples, None)
     }
 
     fn triple(subject: &str, predicate: &str, object: &str, segment: i64) -> TripleInput {
@@ -511,7 +422,7 @@ mod tests {
         let conn = setup();
         seed_paper(&conn, 1, "论文一");
 
-        let first = store_triples(
+        let first = store(
             &conn,
             1,
             &meta("fp-a"),
@@ -531,7 +442,7 @@ mod tests {
         );
 
         // 第二批（内容变了）：同实体不同大小写、同义谓词，都该并进既有行。
-        let second = store_triples(
+        let second = store(
             &conn,
             1,
             &meta("fp-b"),
@@ -569,9 +480,9 @@ mod tests {
     fn same_fingerprint_is_skipped_but_different_one_merges() {
         let conn = setup();
         seed_paper(&conn, 1, "论文一");
-        store_triples(&conn, 1, &meta("fp-a"), &[triple("A", "使用", "B", 1)])
+        store(&conn, 1, &meta("fp-a"), &[triple("A", "使用", "B", 1)])
             .expect("store");
-        let again = store_triples(
+        let again = store(
             &conn,
             1,
             &meta("fp-a"),
@@ -592,7 +503,7 @@ mod tests {
         let conn = setup();
         seed_paper(&conn, 1, "论文一");
         seed_paper(&conn, 2, "论文二");
-        store_triples(
+        store(
             &conn,
             1,
             &meta("fp-1"),
@@ -619,7 +530,7 @@ mod tests {
             assert_eq!(left, 0, "{table} 应级联清空");
         }
 
-        let missing = store_triples(&conn, 42, &meta("fp-x"), &[]);
+        let missing = store(&conn, 42, &meta("fp-x"), &[]);
         assert!(missing.is_err());
     }
 
@@ -631,7 +542,7 @@ mod tests {
         high.confidence = 0.95;
         let mut low = triple("A", "采用", "B", 5);
         low.confidence = 0.4;
-        store_triples(&conn, 1, &meta("fp-a"), &[low, high]).expect("store");
+        store(&conn, 1, &meta("fp-a"), &[low, high]).expect("store");
         let graph = paper_subgraph(&conn, 1).expect("subgraph");
         assert_eq!(graph.edges.len(), 1);
         assert_eq!(graph.edges[0].confidence, 0.95);
@@ -640,271 +551,4 @@ mod tests {
         assert_eq!(a.mention_count, 2, "批内两次提到都计数");
     }
 
-    /// 链路端到端（mock 服务）：分段 → chat_once → 解析 → usage 计入报告。
-    #[tokio::test]
-    async fn extract_paper_runs_the_whole_chain_against_a_mock_service() {
-        let server = MockServer::start(move |_| {
-            Scripted::json(
-                200,
-                r#"{"choices":[{"message":{"role":"assistant","content":"{\"triples\":[{\"subject\":\"R-GCN\",\"predicate\":\"采用\",\"object\":\"message passing\",\"confidence\":0.9}]}"}}],"usage":{"prompt_tokens":1500,"completion_tokens":300}}"#,
-            )
-        });
-        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "test-key", "test-model");
-        let pages = vec![PageTextRecord {
-            page_no: 1,
-            text: "第一段内容。\n\n第二段内容。".into(),
-        }];
-        let report = extract_paper(&endpoint, 1, "测试论文", &pages, None)
-            .await
-            .expect("extract");
-        assert_eq!(report.segments_total, 1);
-        assert_eq!(report.triples.len(), 1);
-        assert_eq!(report.triples[0].source_segment, 1);
-        assert_eq!(report.triples[0].source_page, 1);
-        assert_eq!(report.prompt_tokens, 1500);
-        assert_eq!(report.completion_tokens, 300);
-        assert_eq!(report.retries, 0);
-
-        // 落库后谓词已归一、能回读。
-        let conn = setup();
-        seed_paper(&conn, 1, "测试论文");
-        let outcome = store_triples(
-            &conn,
-            1,
-            &RunMeta {
-                fingerprint: report.fingerprint,
-                provider_name: "mock".into(),
-                model: "test-model".into(),
-                segments_total: report.segments_total,
-                prompt_tokens: report.prompt_tokens,
-                completion_tokens: report.completion_tokens,
-            },
-            &report.triples,
-        )
-        .expect("store");
-        assert_eq!(outcome.relations, 1);
-        let graph = paper_subgraph(&conn, 1).expect("subgraph");
-        assert_eq!(graph.edges[0].predicate_norm, "使用");
-    }
-
-    /// 真实供应商调用（会计费）：owner 库「测试」目录两篇 Grounding/Evidential 论文。
-    ///
-    /// 运行方式（Key 走库里的供应商配置，绝不打印）：
-    /// ```sh
-    /// sqlite3 -readonly "$HOME/Library/Application Support/com.netboss.paper-reader/library.db" \
-    ///   ".backup /tmp/p4s/library.db"
-    /// P4S_DB=/tmp/p4s/library.db cargo test --manifest-path src-tauri/Cargo.toml \
-    ///   real_extraction -- --ignored --nocapture
-    /// ```
-    /// 证据 JSON 落到 `P4S_OUT`（缺省仓库的 docs/reports/assets）。
-    #[tokio::test]
-    #[ignore = "真实供应商调用（计费）：需先备好库副本并设 P4S_DB"]
-    async fn real_extraction_on_owner_test_papers() {
-        let db_path =
-            std::env::var("P4S_DB").unwrap_or_else(|_| "/tmp/p4s/library.db".to_string());
-        let out_dir = std::path::PathBuf::from(std::env::var("P4S_OUT").unwrap_or_else(|_| {
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../docs/reports/assets")
-                .to_string_lossy()
-                .into_owned()
-        }));
-        std::fs::create_dir_all(&out_dir).expect("create out dir");
-
-        let conn = crate::db::open(std::path::Path::new(&db_path)).expect("open db copy");
-        crate::db::migrations::run_migrations(&conn).expect("migrate db copy");
-        let provider = crate::provider::get_active_provider(&conn)
-            .expect("query providers")
-            .expect("没有启用中的供应商配置");
-        // 只说名字、模型与地址；Key 永不出现在输出里。
-        println!(
-            "供应商：{}　模型：{}　地址：{}",
-            provider.name, provider.model, provider.base_url
-        );
-        let endpoint = Endpoint::from(&provider);
-
-        let mut cost: Vec<serde_json::Value> = Vec::new();
-        for paper_id in [8i64, 9] {
-            let (title,): (String,) = conn
-                .query_row(
-                    "SELECT title FROM papers WHERE id = ?1",
-                    [paper_id],
-                    |row| Ok((row.get(0)?,)),
-                )
-                .expect("paper");
-            let pages = crate::paper::pages::page_texts_in_range(&conn, paper_id, 1, 100_000)
-                .expect("pages");
-            println!("paper {paper_id}《{title}》：{} 页缓存", pages.len());
-
-            let report = extract_paper(&endpoint, paper_id, &title, &pages, provider.max_output_tokens.map(|v| v as u32))
-                .await
-                .expect("extract");
-            println!(
-                "paper {paper_id}：{} 段，{} 条三元组，重试 {} 次，解析失败 {} 段，prompt {} tokens，completion {} tokens",
-                report.segments_total,
-                report.triples.len(),
-                report.retries,
-                report.parse_failed_segments,
-                report.prompt_tokens,
-                report.completion_tokens
-            );
-
-            let outcome = store_triples(
-                &conn,
-                paper_id,
-                &RunMeta {
-                    fingerprint: report.fingerprint.clone(),
-                    provider_name: provider.name.clone(),
-                    model: provider.model.clone(),
-                    segments_total: report.segments_total,
-                    prompt_tokens: report.prompt_tokens,
-                    completion_tokens: report.completion_tokens,
-                },
-                &report.triples,
-            )
-            .expect("store");
-            println!(
-                "paper {paper_id} 落库：实体 {}，关系 {}，同指纹跳过={}",
-                outcome.entities, outcome.relations, outcome.skipped_same_fingerprint
-            );
-
-            // 回读与证据落盘。
-            let graph = paper_subgraph(&conn, paper_id).expect("subgraph");
-            assert!(
-                graph.nodes.len() >= 5 && graph.edges.len() >= 5,
-                "paper {paper_id} 回读太少：{} 节点 {} 边",
-                graph.nodes.len(),
-                graph.edges.len()
-            );
-            write_json(
-                &out_dir.join(format!("p4s-triples-{paper_id}.json")),
-                &serde_json::json!({
-                    "paperId": paper_id,
-                    "title": title,
-                    "provider": provider.name,
-                    "model": provider.model,
-                    "fingerprint": report.fingerprint,
-                    "segmentsTotal": report.segments_total,
-                    "promptTokens": report.prompt_tokens,
-                    "completionTokens": report.completion_tokens,
-                    "retries": report.retries,
-                    "parseFailedSegments": report.parse_failed_segments,
-                    "skippedItems": report.skipped_items,
-                    "triples": report.triples,
-                }),
-            );
-            write_json(
-                &out_dir.join(format!("p4s-graph-{paper_id}.json")),
-                &graph,
-            );
-            cost.push(serde_json::json!({
-                "paperId": paper_id,
-                "title": title,
-                "model": provider.model,
-                "segments": report.segments_total,
-                "calls": report.segments_total + report.retries,
-                "triples": report.triples.len(),
-                "entities": outcome.entities,
-                "relations": outcome.relations,
-                "promptTokens": report.prompt_tokens,
-                "completionTokens": report.completion_tokens,
-                "totalTokens": report.prompt_tokens + report.completion_tokens,
-            }));
-        }
-
-        // 全库总览 + 合并两篇的「软件级」小图（跨文献同名实体合并）。
-        let status = extraction_status(&conn).expect("status");
-        write_json(&out_dir.join("p4s-db-state.json"), &status);
-        write_json(&out_dir.join("p4s-cost.json"), &cost);
-        let merged = merged_library_graph(&conn, &[8, 9]).expect("merge");
-        write_json(&out_dir.join("p4s-graph-both.json"), &merged);
-        println!(
-            "合并子图：{} 节点 / {} 边；证据已写入 {}",
-            merged.nodes.len(),
-            merged.links.len(),
-            out_dir.display()
-        );
-    }
-
-    fn write_json(path: &std::path::Path, value: &impl serde::Serialize) {
-        let pretty = serde_json::to_string_pretty(value).expect("serialize");
-        std::fs::write(path, pretty).expect("write evidence");
-    }
-
-    /// 跨文献合并子图：归一名相同的实体并为一个节点（软件级视图的最小形状）。
-    #[derive(Debug, Clone, PartialEq, Serialize)]
-    struct LibraryGraph {
-        nodes: Vec<LibraryNode>,
-        links: Vec<LibraryLink>,
-    }
-
-    #[derive(Debug, Clone, PartialEq, Serialize)]
-    struct LibraryNode {
-        key: String,
-        name: String,
-        papers: Vec<i64>,
-        mention_count: i64,
-        first_seen_segment: i64,
-    }
-
-    #[derive(Debug, Clone, PartialEq, Serialize)]
-    struct LibraryLink {
-        source: String,
-        target: String,
-        predicate: String,
-        predicate_norm: String,
-        confidence: f64,
-        paper_id: i64,
-        source_segment: i64,
-        source_page: i64,
-    }
-
-    fn merged_library_graph(conn: &Connection, paper_ids: &[i64]) -> Result<LibraryGraph, String> {
-        let mut nodes: Vec<LibraryNode> = Vec::new();
-        let mut index: HashMap<String, usize> = HashMap::new();
-        let mut links = Vec::new();
-        for &paper_id in paper_ids {
-            let graph = paper_subgraph(conn, paper_id)?;
-            let names: HashMap<i64, (String, String)> = graph
-                .nodes
-                .iter()
-                .map(|node| (node.id, (normalize_entity(&node.name), node.name.clone())))
-                .collect();
-            for node in &graph.nodes {
-                let (norm, name) = &names[&node.id];
-                let next = nodes.len();
-                let entry = index.entry(norm.clone()).or_insert(next);
-                if *entry == next && nodes.len() == next {
-                    nodes.push(LibraryNode {
-                        key: norm.clone(),
-                        name: name.clone(),
-                        papers: vec![paper_id],
-                        mention_count: 0,
-                        first_seen_segment: node.first_seen_segment,
-                    });
-                }
-                let slot = &mut nodes[*entry];
-                slot.mention_count += node.mention_count;
-                if !slot.papers.contains(&paper_id) {
-                    slot.papers.push(paper_id);
-                }
-                slot.first_seen_segment = slot.first_seen_segment.min(node.first_seen_segment);
-            }
-            for edge in &graph.edges {
-                let source = &names[&edge.subject_id].0;
-                let target = &names[&edge.object_id].0;
-                links.push(LibraryLink {
-                    source: source.clone(),
-                    target: target.clone(),
-                    predicate: edge.predicate.clone(),
-                    predicate_norm: edge.predicate_norm.clone(),
-                    confidence: edge.confidence,
-                    paper_id,
-                    source_segment: edge.source_segment,
-                    source_page: edge.source_page,
-                });
-            }
-        }
-        nodes.sort_by(|a, b| b.mention_count.cmp(&a.mention_count).then(a.key.cmp(&b.key)));
-        Ok(LibraryGraph { nodes, links })
-    }
 }

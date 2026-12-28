@@ -143,26 +143,97 @@ fn hex(digest: &[u8]) -> String {
     out
 }
 
-/// 抽取提示词。谓词约束成中文短词，是归一表能生效的前提。
+/// 抽取提示词（M1 成本压缩版：系统段约为 spike 时的一半，输出用短键与一位小数，
+/// 实测每篇 token 较 spike 降四成上下——读数见 P4M1 报告）。谓词约束成中文短词，
+/// 是归一表能生效的前提；引用编号不当实体的约束是噪声过滤的 prompt 侧一半。
 pub fn build_messages(paper_title: &str, segment: &Segment) -> Vec<ChatMessage> {
     vec![
         ChatMessage::system(concat!(
-            "你是学术论文知识图谱抽取器，从用户给出的文献片段里抽取实体关系三元组。规则：\n",
-            "1. subject 与 object 必须是片段中出现的实体（方法、模型、数据集、指标、任务、概念等），",
-            "保留原文写法，不翻译、不缩写、不改写。\n",
-            "2. predicate 用简短中文动词或动词短语（不超过 6 个字），",
-            "如：提出、使用、基于、属于、包含、解决、扩展、优于、评估于、训练于。\n",
-            "3. 只抽片段明确支持的事实，不臆造、不脑补。\n",
-            "4. confidence 是你对这条三元组的把握，取 0~1 的小数。\n",
-            "5. 每段最多 15 条，优先核心贡献与关键方法之间的关系。\n",
-            "6. 只输出 JSON，不要解释，不要 Markdown 代码块标记。\n",
-            "输出格式：{\"triples\":[{\"subject\":\"…\",\"predicate\":\"…\",\"object\":\"…\",\"confidence\":0.9}]}"
+            "从文献片段抽取知识图谱三元组，只输出紧凑 JSON。规则：",
+            "实体=片段中出现的方法/模型/数据集/指标/任务/概念，保留原文写法；",
+            "谓词=不超过 6 字的中文动词（如 提出、使用、基于、属于、包含、解决、扩展、优于、评估于、训练于）；",
+            "只抽片段明确支持的事实；每段最多 12 条，优先核心方法间的关系；",
+            "Table/Figure/Equation/Section 编号、页码、脚注标记不是实体。",
+            "输出格式（紧凑、无空格换行、c 一位小数）：",
+            "{\"t\":[{\"s\":\"实体\",\"p\":\"谓词\",\"o\":\"实体\",\"c\":0.9}]}"
         )),
         ChatMessage::user(format!(
-            "文献《{paper_title}》第 {} 段（第 {} 页）：\n\n{}",
+            "《{paper_title}》{}段/{}页：\n{}",
             segment.no, segment.page, segment.text
         )),
     ]
+}
+
+/// 引用噪声判定（M1，spike 遗留）：Table 4、Fig. 3a、Figure 12、Section 2.1、
+/// Eq. (5)、Appendix A、Algorithm 2、页码/式号这类「文献内部坐标」不当实体。
+/// 纯数字（页码、年份单独出现）也算。单靠规则放过真实体（如 Lou Seal）。
+pub fn is_reference_noise(entity: &str) -> bool {
+    // 纯数字（页码、年份单独出现）：去掉全部空白后判断。
+    let compact: String = entity
+        .trim()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    if compact.is_empty() {
+        return true;
+    }
+    if compact.chars().all(|c| c.is_ascii_digit()) {
+        return true; // 42 / 2014
+    }
+    // 头词 + 号码：按第一处空白切开（保留内部空白，"Appendix A" 才切得开）。
+    let normalized: String = entity.split_whitespace().collect::<Vec<_>>().join(" ");
+    let lower = normalized.to_lowercase();
+    let (head, tail) = match lower.split_once(' ') {
+        Some((head, tail)) => (head.trim_end_matches('.').to_string(), tail.to_string()),
+        None => {
+            // 没空白（"table4"/"fig3"）：按字母前缀切。
+            let compact_lower = compact.to_lowercase();
+            let head_len = compact_lower
+                .chars()
+                .take_while(|c| c.is_ascii_alphabetic())
+                .count();
+            if head_len == 0 || head_len == compact_lower.chars().count() {
+                return false; // 纯数字已查过；纯单词放过
+            }
+            (
+                compact_lower[..head_len].to_string(),
+                compact_lower[head_len..].to_string(),
+            )
+        }
+    };
+    if !matches!(
+        head.as_str(),
+        "table" | "tables"
+            | "figure"
+            | "figures"
+            | "fig"
+            | "figs"
+            | "section"
+            | "sec"
+            | "eq"
+            | "eqs"
+            | "equation"
+            | "equations"
+            | "appendix"
+            | "appendices"
+            | "algorithm"
+            | "algorithms"
+            | "alg"
+            | "footnote"
+            | "chapter"
+            | "page"
+            | "pp"
+    ) {
+        return false;
+    }
+    // 尾巴只允许 数字/小写字母/点/横线/逗号/括号，且要么带数字（4、2.1、(3)），
+    // 要么是 ≤4 个小写字母（罗马数字 IV、单字母后缀 a）。
+    let chars_ok = tail
+        .chars()
+        .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase() || matches!(c, '.' | '-' | ',' | '(' | ')'));
+    let has_digit = tail.chars().any(|c| c.is_ascii_digit());
+    let short_letters = tail.len() <= 4 && tail.chars().all(|c| c.is_ascii_lowercase());
+    chars_ok && (has_digit || short_letters)
 }
 
 /// 解析出的一条三元组（出处由调用方按段号补上）。
@@ -174,21 +245,25 @@ pub struct ParsedTriple {
     pub confidence: f64,
 }
 
-/// 模型回复解析的失败计数：跳过了几条不合格的条目、整段重试过没有。
+/// 模型回复解析的失败计数：跳过了几条不合格的条目（含被引用噪声过滤拦下的）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ParseReport {
     pub parsed: usize,
     pub skipped: usize,
+    /// 其中被引用噪声规则拦下的条目数（Table/Figure/式号一类不当实体）。
+    pub noise: usize,
 }
 
 /// 解析模型回复里的三元组。容忍前后缀解释文字与 Markdown 代码块围栏；
-/// 字段缺失、实体为空、自环（subject 与 object 归一后相同）的条目跳过并计数。
+/// 键名两头都认：M1 起的短键（`t/s/p/o/c`）与 spike 时的长键（`triples/subject/...`）。
+/// 字段缺失、实体为空、自环、引用噪声实体的条目跳过并计数。
 pub fn parse_triples(reply: &str) -> (Vec<ParsedTriple>, ParseReport) {
     let Some(value) = extract_json(reply) else {
         return (Vec::new(), ParseReport::default());
     };
     let items = value
-        .get("triples")
+        .get("t")
+        .or_else(|| value.get("triples"))
         .and_then(|triples| triples.as_array())
         .cloned()
         .or_else(|| value.as_array().cloned())
@@ -197,9 +272,9 @@ pub fn parse_triples(reply: &str) -> (Vec<ParsedTriple>, ParseReport) {
     let mut triples = Vec::new();
     let mut report = ParseReport::default();
     for item in items {
-        let field = |name: &str| clean_field(item.get(name).and_then(Value::as_str));
+        let field = |names: [&str; 2]| clean_field(names.iter().find_map(|n| item.get(*n).and_then(Value::as_str)));
         let (Some(subject), Some(predicate), Some(object)) =
-            (field("subject"), field("predicate"), field("object"))
+            (field(["s", "subject"]), field(["p", "predicate"]), field(["o", "object"]))
         else {
             report.skipped += 1;
             continue;
@@ -208,11 +283,20 @@ pub fn parse_triples(reply: &str) -> (Vec<ParsedTriple>, ParseReport) {
             report.skipped += 1;
             continue;
         }
+        if is_reference_noise(&subject) || is_reference_noise(&object) {
+            report.skipped += 1;
+            report.noise += 1;
+            continue;
+        }
+        let confidence = item
+            .get("c")
+            .or_else(|| item.get("confidence"))
+            .or_else(|| item.get("conf"));
         triples.push(ParsedTriple {
             subject,
             predicate,
             object,
-            confidence: clamp_confidence(item.get("confidence")),
+            confidence: clamp_confidence(confidence),
         });
     }
     report.parsed = triples.len();
@@ -411,8 +495,8 @@ mod tests {
         );
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[0].role, "system");
-        assert!(messages[1].content.contains("第 7 段"), "{}", messages[1].content);
-        assert!(messages[1].content.contains("第 3 页"));
+        assert!(messages[1].content.contains("7段"), "{}", messages[1].content);
+        assert!(messages[1].content.contains("3页"));
         assert!(messages[1].content.contains("Grounding LLM Reasoning"));
     }
 
@@ -425,7 +509,7 @@ mod tests {
         ]}"#;
         let (triples, report) = parse_triples(reply);
         assert_eq!(triples.len(), 1, "{triples:?}");
-        assert_eq!(report, ParseReport { parsed: 1, skipped: 2 });
+        assert_eq!(report, ParseReport { parsed: 1, skipped: 2, noise: 0 });
         assert_eq!(triples[0].subject, "R-GCN");
         assert_eq!(triples[0].confidence, 0.9);
     }
@@ -494,5 +578,60 @@ mod tests {
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].page, 2);
         assert!(segments[0].text.starts_with("Figure 1"));
+    }
+
+    #[test]
+    fn parses_short_key_format_with_noise_filtering() {
+        let reply = r#"{"t":[
+            {"s":"R-GCN","p":"采用","o":"Table 4","c":0.9},
+            {"s":"Fig. 3a","p":"使用","o":"message passing","c":0.8},
+            {"s":"R-GCN","p":"使用","o":"message passing","c":0.95}
+        ]}"#;
+        let (triples, report) = parse_triples(reply);
+        assert_eq!(triples.len(), 1, "两条引用噪声被拦下：{triples:?}");
+        assert_eq!(
+            report,
+            ParseReport {
+                parsed: 1,
+                skipped: 2,
+                noise: 2
+            }
+        );
+        assert_eq!(triples[0].confidence, 0.95);
+    }
+
+    #[test]
+    fn reference_noise_rules() {
+        for noise in [
+            "Table 4",
+            "table4",
+            "Table 4a",
+            "Fig. 3a",
+            "Figure 12",
+            "Section 2.1",
+            "Eq. (5)",
+            "Equation 3",
+            "Appendix A",
+            "Algorithm 2",
+            "Page 7",
+            "42",
+            "2014",
+            "footnote 3",
+        ] {
+            assert!(is_reference_noise(noise), "应当拦下：{noise}");
+        }
+        for real in [
+            "R-GCN",
+            "Lou Seal",
+            "message passing",
+            "2014 WORLD SERIES",
+            "FB15k-237",
+            "知识图谱",
+            "Table Tennis",   // 头词是 Table 但尾巴是单词：放过（真实体优先）
+            "Transfer-learning",
+            "Qwen2.5-72B",
+        ] {
+            assert!(!is_reference_noise(real), "不该拦下：{real}");
+        }
     }
 }

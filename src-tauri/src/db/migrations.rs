@@ -27,6 +27,10 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         16,
         include_str!("migrations/0016_p4_brain.sql"),
     ),
+    (
+        17,
+        include_str!("migrations/0017_p4_m1_queue.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -1027,6 +1031,99 @@ mod tests {
         }
 
         // 幂等：版本表只记一次 16，再跑一遍什么都不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// 四期 M1 的验收口径：带着图谱数据的 0016 库升级到 0017。队列表建出来、
+    /// 状态机与手动标记的约束生效；三元组的 run_id 列可写可空；删文献级联清队列；
+    /// 重放不多不少。
+    #[test]
+    fn upgrading_a_v16_database_adds_the_extraction_queue() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v16 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 16)
+            .expect("0016 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v16) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);
+             INSERT INTO kg_entities(id, paper_id, name, name_norm) VALUES (1, 1, 'R-GCN', 'rgcn');
+             INSERT INTO kg_runs(id, paper_id, fingerprint, status) VALUES (3, 1, 'fp-old', 'done');
+             INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     source_segment, source_page)
+             VALUES (1, 1, 1, '使用', '使用', 1, 1);",
+        )
+        .expect("seed v16 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 旧三元组的 run_id 是 NULL（不知道出自哪一批）；新行可以指向批次。
+        let legacy: Option<i64> = conn
+            .query_row("SELECT run_id FROM kg_relations WHERE id = 1", [], |r| r.get(0))
+            .expect("legacy run_id");
+        assert_eq!(legacy, None);
+        conn.execute(
+            "UPDATE kg_relations SET run_id = 3 WHERE id = 1",
+            [],
+        )
+        .expect("point at run");
+
+        // 队列：一篇一行；状态机四档能存，乱写被拒；手动标记可存。
+        conn.execute_batch(
+            "INSERT INTO kg_queue(paper_id, status, manual) VALUES (1, 'pending', 1);
+             UPDATE kg_queue SET status = 'running', started_at = datetime('now') WHERE paper_id = 1;
+             UPDATE kg_queue SET status = 'done', finished_at = datetime('now'),
+                     attempts = 1, last_fingerprint = 'fp-old' WHERE paper_id = 1;"
+        )
+        .expect("queue lifecycle");
+        let dup = conn.execute(
+            "INSERT INTO kg_queue(paper_id) VALUES (1)",
+            [],
+        );
+        assert!(dup.is_err(), "一篇只占一个队列位");
+        let bad_status = conn.execute(
+            "INSERT INTO kg_queue(paper_id, status) VALUES (2, 'paused')",
+            [],
+        );
+        assert!(bad_status.is_err(), "状态机之外的值要被拒");
+        let bad_run = conn.execute(
+            "UPDATE kg_relations SET run_id = 99 WHERE id = 1",
+            [],
+        );
+        assert!(bad_run.is_err(), "run_id 指向不存在的批次要被拒");
+
+        // 删文献：队列随行级联清空。
+        conn.execute("DELETE FROM papers WHERE id = 1", [])
+            .expect("delete paper");
+        let left: i64 = conn
+            .query_row("SELECT COUNT(*) FROM kg_queue", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(left, 0);
+
+        // 幂等：版本表只记一次 17。
         run_migrations(&conn).expect("replay");
         let versions: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
