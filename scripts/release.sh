@@ -153,7 +153,7 @@ fi
 say "重建更新包（装补签后的 app）"
 rm -f "$APP_TAR" "$APP_SIG"
 ( cd "$BUNDLE/macos" && tar -czf "${PRODUCT}.app.tar.gz" "${PRODUCT}.app" )
-pnpm exec tauri signer sign "$APP_TAR" >/dev/null
+pnpm exec tauri signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" "$APP_TAR" >/dev/null
 [ -f "$APP_SIG" ] || die "更新包重签失败（没生成 .sig）"
 
 # DMG 同理是补签前打的：用补签后的 app 直接重压一个压缩 DMG。
