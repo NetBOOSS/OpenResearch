@@ -96,8 +96,8 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
     expect(fontSize).toBeLessThanOrEqual(10 * 1.5 + 0.001);
     // 应用耗时读数挂在根元素上。
     expect(Number(layer.attributes("data-apply-ms"))).toBeGreaterThanOrEqual(0);
-    // 最小可读字号（原文字号 10 × 0.45 = 4.5pt）也按缩放换算成像素，挂在块上供实测收字号时用。
-    expect(block.attributes("data-min-font")).toBe("6.75");
+    // 最小可读字号（原文字号 10 × 0.36 = 3.6pt，R6-B/D5 起再小一档）也按缩放换算成像素，挂在块上供实测收字号时用。
+    expect(block.attributes("data-min-font")).toBe("5.4");
   });
 
   it("待译块：原文不遮白，右上角给「待译」角标；对不上段的块什么都不给", () => {
@@ -153,7 +153,8 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
         block.key === "3-3-0" ? { ...block, from: 0, to: 0.5 } : block,
       ),
     };
-    const full = "很长的译文。".repeat(60);
+    // R6-B/D5 高度预算加倍后，要更长的译文才估出「截断」。
+    const full = "很长的译文。".repeat(140);
     const wrapper = mountLayer({
       layout: partial,
       segments: [
@@ -170,15 +171,16 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
     await button.trigger("click");
     const popover = wrapper.find('[data-testid="translate-popover-text"]');
     expect(popover.exists()).toBe(true);
-    // 浮层里是整段完整译文（60 句），块里只有前一半（30 句），还放不下。
+    // 浮层里是整段完整译文（140 句），块里只有前一半（70 句），还放不下。
     expect(popover.text()).toBe(full);
-    expect(block.text().replace(/\s+/gu, "")).toBe("很长的译文。".repeat(30) + "展开");
+    expect(block.text().replace(/\s+/gu, "")).toBe("很长的译文。".repeat(70) + "⋯");
     await wrapper.find('[data-testid="translate-popover-close"]').trigger("click");
     expect(wrapper.find('[data-testid="translate-popover-text"]').exists()).toBe(false);
   });
 
   it("译文里的行内公式切成片段：公式交给渲染层（带 TeX 的占位元素），正文照排", async () => {
-    const full = "其中 $h_i^{(l+1)}$ 是下一层的隐藏状态。" + "说明文字很长。".repeat(40);
+    // 这一块要估出「截断」才有「展开」浮层可开：R6-B/D5 高度预算加倍后加长到放不下两倍高。
+    const full = "其中 $h_i^{(l+1)}$ 是下一层的隐藏状态。" + "说明文字很长。".repeat(120);
     const wrapper = mountLayer({
       segments: [{ status: "done", translatedText: full }, segments[1]!],
     });

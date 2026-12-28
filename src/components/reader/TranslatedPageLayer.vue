@@ -163,6 +163,7 @@ async function refit() {
   // 第二遍只读：读与读之间没有写，浏览器只排一次版。
   const measured = blocks.map((el) => ({ el, client: el.clientHeight, content: el.scrollHeight }));
   const found: Record<string, boolean> = {};
+  const grown: Record<string, number> = {};
   let measurable = false;
   for (const { el, client, content } of measured) {
     if (client === 0) {
@@ -179,10 +180,24 @@ async function refit() {
       el.style.fontSize = `${size}px`;
       height = el.scrollHeight;
     }
-    if (height > client + 1) {
+    // 高度预算加倍（R6-B/D5）：缩到最小字号还放不下时，把块往下加高（最多到原高的
+    // 两倍）再收一次尾——绝大多数「截断 + 展开」就是这么消掉的。加高的量记进 grownPx
+    // （响应式）：渲染按它出高度，块补白底（grown 类）盖住底下露出的原文，译文区域顺势
+    // 延长；两倍还装不下才算真截断。不直接改 DOM——refit 末尾的赋值会触发重渲染，
+    // :style 绑定会把手改的高度抹回去。
+    let budget = client;
+    if (height > budget + 1) {
+      const want = Math.min(client * 2, height + 2);
+      if (want > budget + 1) {
+        grown[el.dataset.block ?? ""] = Math.round(want * 100) / 100;
+        budget = want;
+      }
+    }
+    if (height > budget + 1) {
       found[el.dataset.block ?? ""] = true;
     }
   }
+  grownPx.value = grown;
   overflow.value = measurable ? found : null;
   overlayMs.value = Math.round((performance.now() - started) * 100) / 100;
   layoutPerf.overlayMs[props.layout.pageNumber] = overlayMs.value;
@@ -196,6 +211,22 @@ void refit();
 /** 量得到 DOM 就听 DOM 的；量不到（测试环境）才用估算。 */
 const isTruncated = (row: BlockRow) =>
   overflow.value === null ? row.estimatedTruncated : overflow.value[row.key] === true;
+
+/** 这一块被加高到多少像素（R6-B/D5 高度预算加倍）；没加高的块不在表里。 */
+const grownPx = ref<Record<string, number>>({});
+
+/** 这一块被加高到多少像素（没有返回 undefined）。 */
+const grownOf = (key: string): number | undefined => grownPx.value[key];
+
+/** 块的定位样式：加高过的块用加高后的高度（渲染走响应式，refit 不直接改 DOM）。 */
+function blockStyle(row: BlockRow): Record<string, string> {
+  const grown = grownOf(row.key);
+  return {
+    ...row.rect,
+    height: grown !== undefined ? `${grown}px` : row.rect.height,
+    "font-size": `${row.fontSizePx}px`,
+  };
+}
 
 /**
  * 窄到放不下「展开」按钮本身的块（跨栏切块分出来的窄条、单字符的碎片）不摆按钮：
@@ -270,8 +301,14 @@ const popoverStyle = computed(() => {
         :data-font="row.fontSizePx"
         :data-min-font="row.minFontPx"
         class="translate-block"
-        :class="[{ truncated: isTruncated(row) }, row.mark?.color ? `tint-${row.mark.color}` : '']"
-        :style="{ ...row.rect, 'font-size': `${row.fontSizePx}px` }"
+        :class="[
+          {
+            truncated: isTruncated(row),
+            grown: grownOf(row.key) !== undefined,
+          },
+          row.mark?.color ? `tint-${row.mark.color}` : '',
+        ]"
+        :style="blockStyle(row)"
       >
         <template v-for="(part, partIndex) in row.parts" :key="`${partIndex}:${part.value}`">
           <span
@@ -291,15 +328,17 @@ const popoverStyle = computed(() => {
         >
           <AppIcon name="note" :size="10" />
         </span>
+        <!-- 截断标记（R6-B/D5 弱化）：块角一个小小的「⋯」，平时几乎看不见、悬停浮现，点开仍是全文浮层。 -->
         <button
           v-if="isTruncated(row) && canExpand(row)"
           type="button"
           class="translate-expand"
           data-testid="translate-expand"
+          :aria-label="'展开看这一段的完整译文'"
           title="展开看这一段的完整译文"
           @click.stop="toggleExpanded(row.key)"
         >
-          展开
+          ⋯
         </button>
       </div>
     </template>
@@ -377,18 +416,36 @@ const popoverStyle = computed(() => {
 .translate-expand {
   pointer-events: auto;
   position: absolute;
-  right: 2px;
-  bottom: 1px;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 14px;
   /* 叠在 PDF 白纸上的控件不跟主题走：固定墨色（深色主题里 --fg 是白，会白底白字）。 */
-  border: 1px solid rgba(31, 34, 40, 0.35);
-  border-radius: var(--radius-sm);
-  background: #fff;
+  border: none;
+  background: transparent;
   color: #1f2228;
   font-family: inherit;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
-  padding: 2px 6px;
+  padding: 0;
   cursor: pointer;
+  /* 弱化（R6-B/D5，owner 意见 9）：平时几乎看不见，悬停 / 键盘聚焦时浮现。 */
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.translate-block:hover .translate-expand,
+.translate-expand:focus-visible {
+  opacity: 0.55;
+}
+
+.translate-expand:hover {
+  opacity: 1;
+}
+
+/* 加高过的块（R6-B/D5 高度预算加倍）：补白底盖住底下露出的原文。 */
+.translate-block.grown {
+  background: #fff;
 }
 
 /* 待译 / 译中 的角标：微弱、不遮内容，贴在块的右上角外沿。 */

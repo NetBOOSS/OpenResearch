@@ -937,9 +937,16 @@ export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): Block
   }
   const slice = sliceByFraction(translated, block.from, block.to);
   // 最小可读字号按原文字号折算（spike 的量纲教训：综述类 PDF 原文字号本身就小，
-  // 固定下限会把大量块顶成「截断」），再留 2.5pt 的绝对下限。
-  const minSize = Math.max(2.5, block.originalSize * 0.45);
-  const fit: FontFit = fitFontSize(block.rect, fitText(slice), {
+  // 固定下限会把大量块顶成「截断」），再留 2.5pt 的绝对下限。R6-B/D5 再放一档：
+  // 0.45 → 0.36（owner 意见 9：截断出现得太频繁）。
+  const minSize = Math.max(2.5, block.originalSize * 0.36);
+  // 块高度预算加倍（R6-B/D5）：先按原版式两倍的高度估——渲染层对放不下的块还会真的
+  // 加高（最多两倍、补白底）再试一轮，绝大多数段直接完整显示，只剩极端情形才截断。
+  const budgetBox = {
+    ...block.rect,
+    bottom: block.rect.bottom - (block.rect.top - block.rect.bottom),
+  };
+  const fit: FontFit = fitFontSize(budgetBox, fitText(slice), {
     maxSize: block.originalSize,
     minSize,
   });

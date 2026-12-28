@@ -1,0 +1,54 @@
+[
+ {
+  "page": 1,
+  "blocks": 15,
+  "truncated": 0,
+  "detail": []
+ },
+ {
+  "page": 2,
+  "blocks": 12,
+  "truncated": 1,
+  "detail": [
+   {
+    "key": "2-0-0",
+    "font": "2.51",
+    "minFont": "2.51",
+    "height": 7,
+    "text": "我们在真实数据集上对所提方法进行了系统评估，并与多个强基线进"
+   }
+  ]
+ },
+ {
+  "page": 3,
+  "blocks": 9,
+  "truncated": 0,
+  "detail": []
+ },
+ {
+  "page": 4,
+  "blocks": 21,
+  "truncated": 0,
+  "detail": []
+ },
+ {
+  "page": 5,
+  "blocks": 13,
+  "truncated": 1,
+  "detail": [
+   {
+    "key": "5-8-0",
+    "font": "2.79",
+    "minFont": "2.79",
+    "height": 16,
+    "text": "我们在真实数据集上对所提方法进行了系统评估，"
+   }
+  ]
+ },
+ {
+  "page": 6,
+  "blocks": 16,
+  "truncated": 0,
+  "detail": []
+ }
+]

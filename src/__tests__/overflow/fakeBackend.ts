@@ -388,6 +388,26 @@ function installFakeBackend(data: {
   };
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  /**
+   * 按原文长度生成一段长度相称的中文假译文（R6-B/D5）：中译英通常约为原文字数的
+   * 0.7 倍；内容用几句常见的学术中文，带一点公式记号，确定性（同一段永远同一段译文）。
+   */
+  const translateDemo = (source: string): string => {
+    const pool = [
+      "我们在真实数据集上对所提方法进行了系统评估，并与多个强基线进行了对比。",
+      "实验结果表明，该模型在各项指标上均取得了一致的提升，且额外开销可以接受。",
+      "值得指出的是，注意力权重的分布与任务难度之间存在显著的相关性，详见分析。",
+      "消融研究进一步验证了各组件的贡献，其中表征层的改进最为显著，详见附录。",
+      "我们把问题形式化为一个约束优化，并给出其最优解的封闭表达与收敛性证明。",
+    ];
+    const target = Math.max(4, Math.round([...source].length * 0.7));
+    let out = "";
+    for (let i = 0; [...out].length < target; i += 1) {
+      out += pool[i % pool.length] ?? "";
+    }
+    return [...out].slice(0, target).join("");
+  };
+
   /** 各篇的 PDF（Vite 直接给仓库里的真实样本）。 */
   const pdfOf = (paperId: number): string =>
     paperId === 4 ? "/src-tauri/tests/fixtures/1902.10197.pdf" : data.pdfUrl;
@@ -598,7 +618,9 @@ function installFakeBackend(data: {
         paperId,
         segmentIndex: segment.segmentIndex,
         sourceText: segment.sourceText,
-        translatedText: data.translated,
+        // R6-B/D5 起：整篇翻译的假译文按原文长度等比例生成（真实中译英的长度比），
+        // 译文页的字号 / 截断表现才接近真机；划线翻译那张卡仍用长的演示文。
+        translatedText: translateDemo(segment.sourceText),
         status: "done",
         model: "fake-model",
         updatedAt: "2026-12-27 04:58:51",
