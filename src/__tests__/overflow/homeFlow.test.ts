@@ -449,7 +449,7 @@ if (!BRIDGE) {
       }
     }, 240_000);
 
-    it("关掉再开：目录和两个会话都还在；会话列在右栏（左栏没有分组了），点一条进聊天视图（R5-A/A2）", async () => {
+    it("关掉再开：目录和两个会话都还在；会话列在右栏（左栏没有分组了），点一条只在右栏切过去，「放大」才进聊天视图（R5-A/A2、R6-A/E1）", async () => {
       const page = await open();
       try {
         await page.waitForTimeout(800);
@@ -461,7 +461,7 @@ if (!BRIDGE) {
         );
         await shot(page, "homeflow-4-reopen.png");
 
-        // 右栏历史会话里点一条：进聊天视图（右栏工具箱整体隐藏），看到的是那个会话。
+        // 右栏历史会话里点一条（R6-A/E1，owner 意见 2）：只在右栏切过去，中间区不动（还停在首页）。
         const row = page
           .locator('[data-testid="ai-panel"] [data-testid="session-select"]', {
             hasText: "头脑风暴：长序列建模接下来",
@@ -469,6 +469,19 @@ if (!BRIDGE) {
           .first();
         const rowCount = await row.count();
         await row.click();
+        await waitFor(page, "右栏切到那个会话", () =>
+          (
+            document.querySelector('[data-testid="session-list"] [aria-current="true"]')
+              ?.textContent ?? ""
+          ).includes("头脑风暴：长序列建模接下来"),
+        );
+        const homeStillAfterRowClick = await page.locator(tid("home-view")).count();
+        const panelShowsIntent = (await page.locator(tid("chat-panel")).innerText()).includes(
+          "头脑风暴：长序列建模接下来",
+        );
+
+        // 对话面板顶部的「放大」钮：进聊天视图（右栏工具箱整体隐藏），看到的是那个会话。
+        await page.locator('[data-testid="ai-panel"] [data-testid="chat-expand"]').click();
         await waitFor(
           page,
           "聊天视图",
@@ -490,6 +503,8 @@ if (!BRIDGE) {
           leftSidebarGroupCount: leftGroupCount,
           leftSidebarMentionsGroup: leftHasGroupText,
           clickedRowCount: rowCount,
+          homeStillAfterRowClick,
+          panelShowsIntent,
           chatViewTitle: shownTitle,
           chatViewShowsIntent: shown.includes("头脑风暴：长序列建模接下来"),
           toolDockCountInChatView: dockInChat,

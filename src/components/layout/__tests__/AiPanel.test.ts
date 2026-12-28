@@ -316,7 +316,10 @@ describe("AiPanel 会话列表（二期 C）", () => {
       items(wrapper)[1]?.find('[data-testid="session-select"]').attributes("aria-current"),
     ).toBe("true");
     expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
-    // 点一条同时向上发 open-chat（R5-A/A1）：App 进主区的聊天视图。
+    // 点一条只在右栏切过去（R6-A/E1，owner 意见 2）：不再向上发 open-chat，中间区不动。
+    expect(wrapper.emitted("open-chat")).toBeUndefined();
+    // 要大屏畅聊，点对话面板顶部的「放大」钮才进聊天视图。
+    await wrapper.find('[data-testid="chat-expand"]').trigger("click");
     expect(wrapper.emitted("open-chat")).toHaveLength(1);
 
     // 那一轮属于会话 2：标在会话 2 上，别的会话不标。
@@ -379,7 +382,7 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("软件级");
   });
 
-  it("R5-A/A2：左栏的「科研对话」分组删了，软件级与目录级工作台会话都在右栏这一份列表里；点一条切过去并发 open-chat", async () => {
+  it("R5-A/A2：左栏的「科研对话」分组删了，软件级与目录级工作台会话都在右栏这一份列表里；点一条只在右栏切过去（R6-A/E1）", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     mocks.listChatMessages.mockResolvedValue([]);
     const directory = session(41, {
@@ -401,12 +404,15 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("目录级");
     expect(items(wrapper)[1]?.find(".session-tag").text()).toBe("软件级");
 
-    // 没开文献时面板自动打开排在最前的（目录级那个）；点另一条：切过去 + 发 open-chat。
+    // 没开文献时面板自动打开排在最前的（目录级那个）；点另一条：只在右栏切过去（R6-A/E1）。
     expect(chat.session?.id).toBe(41);
     await items(wrapper)[1]?.find('[data-testid="session-select"]').trigger("click");
     await flushPromises();
     expect(mocks.listChatMessages).toHaveBeenLastCalledWith(40);
     expect(chat.session?.id).toBe(40);
+    expect(wrapper.emitted("open-chat")).toBeUndefined();
+    // 「放大」钮（R6-A/E1）：要大屏畅聊才进聊天视图。
+    await wrapper.find('[data-testid="chat-expand"]').trigger("click");
     expect(wrapper.emitted("open-chat")).toHaveLength(1);
   });
 

@@ -391,7 +391,7 @@ export interface ViewOptions {
 }
 
 /** 等工具箱里的会话出来（面板绑上下文时会自动打开最近用过的那个），等消息显示出来。
- *  R5-A/A1 起点会话行会进聊天视图，右栏面板只看自动打开的那一个，不再点击。 */
+ *  R6-A/E1 起点会话行只在右栏切过去（中间区不动，不进聊天视图）。 */
 export async function openConversation(page: Page, keyword?: string): Promise<void> {
   await selectToolboxTab(page, "ai");
   await waitFor(
@@ -400,12 +400,19 @@ export async function openConversation(page: Page, keyword?: string): Promise<vo
     () => !!document.querySelector('[data-testid="session-list"] [data-testid="session-select"]'),
   );
   if (keyword) {
-    // 指名要看哪一个会话：点它进聊天视图再退出——回到右栏时它就是正在看的会话。
+    // 指名要看哪一个会话：点它，右栏就切过去（不再像 R5-A/A1 那样绕聊天视图一圈）。
     const rows = page.locator('[data-testid="session-list"] [data-testid="session-select"]');
     await rows.filter({ hasText: keyword }).first().click();
-    await waitFor(page, "聊天视图", () => !!document.querySelector('[data-testid="chat-view"]'));
-    await page.locator(tid("chat-back")).click();
-    await waitFor(page, "回到右栏", () => !document.querySelector('[data-testid="chat-view"]'));
+    await waitFor(
+      page,
+      "切到那个会话",
+      (text: string) =>
+        (
+          document.querySelector('[data-testid="session-list"] [aria-current="true"]')
+            ?.textContent ?? ""
+        ).includes(text),
+      { arg: keyword },
+    );
   }
   await waitFor(page, "对话消息", () => !!document.querySelector('[data-testid^="chat-message-"]'));
   await page.waitForTimeout(400);

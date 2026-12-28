@@ -446,10 +446,13 @@ if (!BRIDGE || !UPSTREAM_LOG) {
             items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()),
           );
         await again.locator(row).click();
+        // R6-A/E1：点会话行只在右栏切过去；缩略图就在右栏的消息里看（不进聊天视图）。
         await waitFor(
           again,
-          "聊天视图",
-          () => !!document.querySelector('[data-testid="chat-view"]'),
+          "右栏切到那个会话",
+          (selector: string) =>
+            document.querySelector(selector)?.getAttribute("aria-current") === "true",
+          { arg: row },
         );
         await waitFor(
           again,
@@ -485,14 +488,14 @@ if (!BRIDGE || !UPSTREAM_LOG) {
         await shot(again, "imageflow-3-lightbox.png");
         await again.keyboard.press("Escape");
         await again.locator(tid("image-lightbox")).waitFor({ state: "detached" });
-        await shot(again, "imageflow-3-reopen-chat.png");
+        await shot(again, "imageflow-3-reopen-panel.png");
 
         readings.reopen = {
           panelSessionCount: rows.length,
           panelSessions: rows.slice(0, 8),
           thumbnailsLoaded: loaded,
           unseenNotes,
-          chatViewShowsQuestion: shown.includes("这两张图有什么区别"),
+          panelShowsQuestion: shown.includes("这两张图有什么区别"),
           lightboxSize,
         };
         expect(loaded).toEqual(["900×600", "1568×588"]);

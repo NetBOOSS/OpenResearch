@@ -36,7 +36,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 请求打开设置（App 打开独立设置页） */
   "open-settings": [];
-  /** 点了历史会话里的一条（R5-A/A1）：进主区的聊天视图（owner 意见 8）。 */
+  /** 对话面板顶部的「放大」钮（R6-A/E1）：进主区的聊天视图。点历史会话不再发这个。 */
   "open-chat": [];
 }>();
 
@@ -123,12 +123,12 @@ watch(
 const historyOpen = ref(true);
 
 /**
- * 点了历史会话里的一条：切过去，并进主区的聊天视图（R5-A/A1）。开着文献时这里也列
- * 工作台会话（软件级 / 目录级），所以哪一种都直接切得到，不用先换上下文。
+ * 点了历史会话里的一条：只在右栏切过去看（R6-A/E1，owner 意见 2）——阅读中点会话不再跳整页
+ * 聊天视图，中间区（阅读器 / 列表）不动；要大屏畅聊用对话面板顶部的「放大」钮。开着文献时
+ * 这里也列工作台会话（软件级 / 目录级），哪一种都直接切得到，不用先换上下文。
  */
 async function onSessionSelect(sessionId: number) {
   await selectSession(sessionId);
-  emit("open-chat");
 }
 
 async function onSessionRename(sessionId: number, title: string) {
@@ -246,7 +246,7 @@ watch(
       <!-- 工具的确认框不在这里：它挂在 ToolDock 顶层（三期 R2/T4），切到备注标签时也还在。 -->
 
       <!-- 对话面板始终在：开着文献是文献会话，没开文献是工作台会话（绑定与切会话见上面的 watch）。 -->
-      <ChatPanel />
+      <ChatPanel @expand="emit('open-chat')" />
     </div>
   </aside>
 

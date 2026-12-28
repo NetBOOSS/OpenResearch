@@ -439,7 +439,7 @@ describe("App 设置页（R1/T4）", () => {
       `[data-testid="ai-panel"] [data-session-id="${sessionId}"] [data-testid="session-select"]`,
     );
 
-  it("阅读中点右栏历史会话里的一条：进聊天视图盖住阅读器（工具箱隐藏），退出回阅读器（R5-A/A1、A2）", async () => {
+  it("阅读中点右栏历史会话里的一条：只在右栏加载，阅读器不动（R6-A/E1）；「放大」进聊天视图，退出回阅读器", async () => {
     const only = {
       id: 1,
       collectionId: 1,
@@ -472,10 +472,19 @@ describe("App 设置页（R1/T4）", () => {
     await flushPromises();
     expect(panelRow(wrapper, 7).exists()).toBe(true);
 
-    // 点右栏历史会话里的一条（owner 意见 8、9）：聊天视图盖到阅读器上，阅读器只是被盖住。
+    // 点右栏历史会话里的一条（R6-A/E1，owner 意见 2）：只在右栏加载，中间区不动——
+    // 阅读器还露着、没被聊天视图盖住，工具箱也还在。
     await panelRow(wrapper, 7).trigger("click");
     await flushPromises();
     expect(select).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+    expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);
+    expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
+    expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(true);
+
+    // 对话面板顶部的「放大」钮：聊天视图盖到阅读器上，阅读器只是被盖住。
+    await wrapper.find('[data-testid="ai-panel"] [data-testid="chat-expand"]').trigger("click");
+    await flushPromises();
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
@@ -490,7 +499,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.findComponent(PdfReader).element).toBe(readerElement);
 
     // 聊天视图里从左栏进设置页再 ✕：回的是聊天视图（对话不丢），阅读器照旧只是被盖着。
-    await panelRow(wrapper, 7).trigger("click");
+    await wrapper.find('[data-testid="ai-panel"] [data-testid="chat-expand"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     await wrapper.find('[data-testid="app-settings-open"]').trigger("click");
@@ -521,7 +530,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
   });
 
-  it("没开文献时在首页点右栏历史会话里的一条：进聊天视图，退出回首页（R5-A/A2）", async () => {
+  it("没开文献时在首页点右栏历史会话里的一条：只在右栏加载、还停在首页（R6-A/E1）；「放大」进聊天视图，退出回首页", async () => {
     const wrapper = mount(App);
     await flushPromises();
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
@@ -536,6 +545,13 @@ describe("App 设置页（R1/T4）", () => {
     await flushPromises();
     expect(select).toHaveBeenCalledWith(7);
     select.mockRestore();
+    // 中间区不动：还停在首页（R6-A/E1，owner 意见 2）。
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
+
+    // 「放大」才进聊天视图；退出回首页。
+    await wrapper.find('[data-testid="ai-panel"] [data-testid="chat-expand"]').trigger("click");
+    await flushPromises();
     expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
@@ -572,7 +588,7 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeDefined();
     expect(wrapper.find('[data-testid="permission-banner"]').exists()).toBe(false);
 
-    // 点右栏历史会话里的一条进聊天视图（工具箱不挂载）：同一组控件换到聊天视图头部。
+    // 会话有了：右栏选上它，再用「放大」进聊天视图（工具箱不挂载）：同一组控件换到聊天视图头部。
     chat.sessions = [WORKSPACE_SESSION_7];
     chat.session = { ...WORKSPACE_SESSION_7 };
     const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
@@ -580,6 +596,8 @@ describe("App 设置页（R1/T4）", () => {
     await panelRow(wrapper, 7).trigger("click");
     await flushPromises();
     select.mockRestore();
+    await wrapper.find('[data-testid="ai-panel"] [data-testid="chat-expand"]').trigger("click");
+    await flushPromises();
     expect(wrapper.find('[data-testid="tool-dock"]').exists()).toBe(false);
     expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
     expect(inside("permission-menu-toggle", "chat-view")).toHaveLength(1);

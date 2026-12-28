@@ -8,11 +8,13 @@
  * 全应用同一时刻只跑一轮：别的会话正在回答时这里发不出去，面板里说明并给出「停止那一轮」。
  * 输入框本体（按键行为、发送 / 停止）R5-A/A1 起抽成 ChatComposer，与主区聊天视图共用。
  * R5-A/A4 起消息区最上面（吸顶）挂着自动通过档的常驻提示条（PermissionBanner），作用域行
- * 右端是「清空当前对话」（ClearConversation，R5-C 从标签条交接过来）；会话权限菜单在 AiPanel。
+ * 右端是「清空当前对话」（ClearConversation，R5-C 从标签条交接过来）与「放大成整页聊天」
+ * （R6-A/E1）；会话权限菜单在 AiPanel。
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { applyScopeChoice, chat, stop } from "../../ai/store";
 import { useScopeOptions } from "../../ai/scopeOptions";
+import AppIcon from "../common/AppIcon.vue";
 import MessageBubble from "./MessageBubble.vue";
 import ScopeChip from "./ScopeChip.vue";
 import ChatComposer from "./ChatComposer.vue";
@@ -27,6 +29,11 @@ const workspace = computed(() =>
 
 /** 另一个会话正有一轮在回答：这里要等它结束（全应用单轮）。 */
 const turnElsewhere = computed(() => chat.turnSessionId !== null && !chat.sending);
+
+const emit = defineEmits<{
+  /** 「放大」：进主区的整页聊天视图（R6-A/E1，owner 意见 2）。 */
+  expand: [];
+}>();
 
 // ---------- 自动滚动 ----------
 const scrollEl = ref<HTMLElement | null>(null);
@@ -123,6 +130,17 @@ watch(
       />
       <!-- 清空当前对话（R5-C 交接给本工位，owner 意见 13）：标签条上的那个删掉后挪到这里。 -->
       <ClearConversation />
+      <!-- 放大成整页聊天（R6-A/E1，owner 意见 2）：点历史会话只在右栏看，要大屏畅聊点这里。 -->
+      <button
+        type="button"
+        class="icon-btn chat-expand"
+        data-testid="chat-expand"
+        title="放大成整页聊天"
+        aria-label="放大成整页聊天"
+        @click="emit('expand')"
+      >
+        <AppIcon name="expand" :size="13" />
+      </button>
     </div>
 
     <ChatComposer
@@ -243,6 +261,12 @@ watch(
 /* 清空钮靠右（ClearConversation 是片段根组件，类传不进去，只能从这里选）。 */
 .scope-row :deep(.clear-conversation) {
   margin-left: auto;
+}
+
+/* 放大成整页聊天（R6-A/E1）：挨着清空钮，与它一起靠右。 */
+.chat-expand {
+  flex: none;
+  color: var(--fg-2);
 }
 
 /* 输入区（ChatComposer）：与消息流之间留一道分隔。 */

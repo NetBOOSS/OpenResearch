@@ -167,6 +167,17 @@ describe("ChatPanel：历史与空状态（T6.3，二期 C）", () => {
     expect(second.wrapper.find('[data-testid="chat-empty"]').exists()).toBe(false);
   });
 
+  it("作用域行右端的「放大」钮：点了向上发 expand（R6-A/E1，App 接了进整页聊天视图）", async () => {
+    mocks.listChatMessages.mockResolvedValue([]);
+    const { wrapper } = await mountPanel();
+    const expand = wrapper.find('[data-testid="chat-expand"]');
+    expect(expand.exists()).toBe(true);
+    expect(expand.attributes("title")).toBe("放大成整页聊天");
+    expect(wrapper.emitted("expand")).toBeUndefined();
+    await expand.trigger("click");
+    expect(wrapper.emitted("expand")).toHaveLength(1);
+  });
+
   it("工作台会话（不绑定文献）：空状态和输入框的提示都说自己是工作台会话", async () => {
     mocks.listChatSessions.mockResolvedValue([
       session(4, { kind: "workspace", paperId: null, title: "写作思路" }),
