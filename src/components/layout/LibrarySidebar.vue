@@ -58,6 +58,8 @@ const emit = defineEmits<{
   "open-paper": [paper: PaperRecord];
   /** 「科研大脑」按钮（四期 M3，设计案 A）：打开全库 3D 图谱视图。 */
   "open-brain": [];
+  /** 顶部「一起科研吧」按钮（R7/F7，owner 意见 7）：回首页。 */
+  "open-home": [];
 }>();
 
 const tree = ref<LibraryTreeNode[]>([]);
@@ -334,17 +336,26 @@ function onSelect(scope: PaperScope) {
 
   <aside v-else class="library-sidebar" data-testid="library-sidebar">
     <div class="sidebar-main">
-      <!-- 科研大脑入口（四期 M3，设计案 A）：左栏顶部。「一起科研吧」按钮（R7）落地后
-           与它同区块并排——这里先按同规格占位，方向不冲突。 -->
+      <!-- 左栏顶部两枚主线按钮并排：「一起科研吧」（R7/F7，回首页）+「科研大脑」（四期 M3 案 A，全库图谱）。 -->
+      <button
+        type="button"
+        class="home-entry"
+        data-testid="sidebar-home-entry"
+        title="回到「一起科研吧」首页"
+        @click="emit('open-home')"
+      >
+        <AppIcon name="spark" :size="14" />
+        <span>一起科研吧</span>
+      </button>
       <button
         type="button"
         class="brain-entry"
         data-testid="brain-open"
+        title="打开科研大脑（全库知识图谱）"
         @click="emit('open-brain')"
       >
         <AppIcon name="brain" />
         <span>科研大脑</span>
-      </button>
       <header class="pane-header">
         <h2>文献库</h2>
         <div class="header-actions">
@@ -498,6 +509,30 @@ function onSelect(scope: PaperScope) {
   overflow: hidden;
   background-color: var(--bg);
   border-right: 1px solid var(--border);
+}
+
+/* 「一起科研吧」入口（R7/F7）：左栏最上方的一条常驻按钮，与头部一样高、带品牌感的
+   暖底；点回首页。 */
+.home-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-warm);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-entry:hover {
+  background: color-mix(in srgb, var(--fg) 8%, var(--surface-warm));
 }
 
 /* 头部 / 树 / 底部这一整段（R7/F2，owner 意见 2「设置怎么跑到上面去了」）：

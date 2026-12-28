@@ -292,6 +292,7 @@ function syncToolboxToWidth() {
       "
       @changed="onTreeChanged"
       @open-settings="openSettings"
+      @open-home="activeView = 'home'"
       @open-paper="openPaper($event)"
       @open-brain="enterBrain"
     />

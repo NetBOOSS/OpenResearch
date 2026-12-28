@@ -150,6 +150,40 @@ describe("App 三栏布局壳", () => {
     expect(reader.attributes("style")).toContain("min-width: 0");
   });
 
+  it("左栏顶部有「一起科研吧」常驻按钮，点了回首页（R7/F7，owner 意见 7）", async () => {
+    mocks.listPapers.mockResolvedValue([
+      {
+        id: 1,
+        collectionId: null,
+        title: "一篇文献",
+        authors: "",
+        year: null,
+        journal: "",
+        remarks: "",
+        filePath: "papers/a.pdf",
+        currentPage: 1,
+        totalPages: null,
+        progressPercent: null,
+        createdAt: "2026-12-24 12:00:00",
+      },
+    ]);
+    const wrapper = mount(App);
+    await flushPromises();
+    // 从首页进文献库（默认落地页是首页）。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="paper-table"]').exists()).toBe(true);
+    // 点「一起科研吧」：回到首页，其他入口不受影响。
+    await wrapper.find('[data-testid="sidebar-home-entry"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="home-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="paper-table"]').exists()).toBe(false);
+    // 首页自己的入口照旧：再点一次「全部文献」还回得去。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="paper-table"]').exists()).toBe(true);
+  });
+
   it("设置 / 主题钉在左栏底部（R7/F2，owner 意见 2）：sidebar-main 是占满整栏的弹性竖排，树长了在树里滚", () => {
     const wrapper = mount(App);
     const sidebar = wrapper.find('[data-testid="library-sidebar"]');
