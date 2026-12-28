@@ -1,0 +1,30 @@
+R7/F1 更新装完自动重启 —— 真窗口（tauri dev 的 WebKit 窗口）里用 mock 更新包走完整流程。
+
+环境：pnpm tauri dev（WebKit，UA AppleWebKit/605.1.15），设置页 → 软件更新分区，全用界面按钮点。
+mock 的位置：src/api/updater.ts 的 checkForUpdate / relaunchApp（临时补丁，验收后已还原）。
+  不在 IPC 层 mock 的原因：window.__TAURI_INTERNALS__.invoke 与 __TAURI_INTERNALS__ 本身都是
+  不可写属性（真窗口里实测 Object.getOwnPropertyDescriptor：writable:false, configurable:false），
+  页面里拦不下插件命令。这一道缝与 src/updater/__tests__/store.test.ts 的单测相同。
+relaunch_app 被 mock 拦住只记调用、不真重启：dev 模式下真重启会让 tauri dev 随旧进程退出收摊，
+  页面就没了；真实重启路径 = AppHandle::restart()（src-tauri/src/commands.rs 的 relaunch_app）。
+
+界面读数（steps）：
+1. 检查更新 → 状态「发现新版本 0.9.9（当前 0.2.1）」，结果「✓ 有新版本」，出现「下载并安装」按钮，
+   更新说明可展开（内容：R7 验收用的 mock 更新包：验证「装完自动重启」的调用链。）
+2. 点「下载并安装」→ 状态走 下载中 → 安装中 → 「已安装 0.9.9」，结果「✓ 已安装」。
+   （「重启应用后生效」这句只在自动重启发不出去时才会被看到：真流程里这一步应用已经重启。）
+
+调用链记录（window.__r7f1，按序）：
+  check → mock 0.9.9（当前 0.2.1）
+  install:下载 2048 字节 → 安装
+  install:装好
+  relaunch_app：装完自动重启已调用（mock 拦住，不真重启）
+
+单测（src/updater/__tests__/store.test.ts，pnpm exec vitest run 全绿）：
+  · 装完自动重启：installUpdate 装完后 relaunchApp 恰好调一次、状态停在 installed；
+  · 自动重启发不出去：relaunchApp 拒绝时状态仍 installed（「重启后生效」手动提示），不报安装失败。
+
+顺带实测：真窗口里对真实更新通道的检查是通的——「没有比 v0.2.1 更新的版本（✓ 已是最新版本）」
+（mock 之前先点过一次检查更新，走的是 GitHub 的 latest.json）。
+
+截图：p3r7-f1-update-available.png（发现新版本 + 下载并安装按钮）、p3r7-f1-update-installed.png（装完）。

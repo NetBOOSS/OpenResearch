@@ -1,0 +1,20 @@
+R7/F6 图表标题（Figure/Table 题）默认不送译 —— 真窗口记录（tauri dev 的 WebKit）
+================================================================================
+
+开关：译文工具条上的「包含表格翻译（图表标题）」（data-testid=translate-tables-toggle）。
+owner 的设置是开（测试前状态），本条证据先把开关切到默认（关）再截，截完还原为开。
+
+开着（owner 现状，截图 p3r7-f6-before-caption-on.png）：
+  · 第 2 页 10 个译文块，第一块就是 Figure 1 的题：「图 1：相对于证据的几何接地（geometric grounding）…」；
+  · 遮白矩形 33 条。
+
+关着（默认，截图 p3r7-f6-after-default-off.png）：
+  · 题注块不再出现（第 2 页 9 个译文块，第一块直接是正文「观察到的证据…」）；遮白 30 条（少了题注那 3 行）；
+  · 题注区域原文照留：译文栏里仍然是英文「Figure 1: Evidence-relative geometric grounding. …」；
+  · 开关的 title：「默认表格与图表标题（Figure/Table 题）不翻译（原样保留原文），开关关着。点一下把它们也译了…」。
+
+送译文本（单测口径，translateLayout.test.ts / PdfReader.test.ts）：
+  · 关（默认）：translationTextWithoutTables 剔掉表格段与图表题段 —— 这些段不产生翻译请求（省 token）；
+  · 开：整段照送。
+
+还原：测完开关已切回开（第 2 页回到 10 块、题注译文块回来，DOM 验证 captionBlock 存在）。
