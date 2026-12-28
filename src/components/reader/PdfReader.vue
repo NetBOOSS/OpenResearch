@@ -6,7 +6,16 @@
  *
  * 性能打点：字节加载 / 文档解析 / 首页渲染 耗时写入隐藏 DOM（perf-timing）。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+  type CSSProperties,
+} from "vue";
 import PdfPage, { type RenderablePage } from "./PdfPage.vue";
 import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionContextMenu from "./SelectionContextMenu.vue";
@@ -363,10 +372,54 @@ function clampSplit(ratio: number): number {
 /** 右栏在开吗：开着译文就开。 */
 const translatePaneOpen = computed(() => translateOpen.value);
 
-/** 左栏的宽度：并排时按分割比例，译文收起时占满。 */
-const leftPaneStyle = computed(() =>
-  translatePaneOpen.value ? { flex: `0 0 ${(translateSplit.value * 100).toFixed(2)}%` } : {},
+// ---------- 收起原文（五期 UX1/G1，owner 意见 5） ----------
+/** 收起原文、译文全宽：全局记一份（与分割比例一样是视图习惯，不按文献分）。
+ *
+ *  收起不是卸载，也不是 display:none：左栏移出文档流、藏起来，但布局和宽度都不变
+ *  （R4 同款「盖住而不是卸载」）。display:none 会拿掉布局盒——跳页（工具条翻页、书签、
+ *  笔记）滚不动、页码跟踪没有视口可量，每条路径都得分支；藏着但保持布局，滚动容器
+ *  一直活着，双向同步、页码跟踪、翻页 / 跳页照旧走左栏，一行不用分支。读者在译文栏
+ *  读到哪，藏着的左栏就跟到哪；恢复并排时宽度没变，原文的滚动位置原样回来。 */
+const ORIGINAL_COLLAPSED_KEY = "paper-reader.translate-original-collapsed";
+const originalCollapsed = ref(
+  (() => {
+    try {
+      return localStorage.getItem(ORIGINAL_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })(),
 );
+
+function toggleOriginalCollapsed() {
+  originalCollapsed.value = !originalCollapsed.value;
+  try {
+    localStorage.setItem(ORIGINAL_COLLAPSED_KEY, originalCollapsed.value ? "1" : "0");
+  } catch {
+    // 隐私模式：记不住就记不住，本次会话内还生效。
+  }
+  scheduleTranslateSync();
+}
+
+/** 左栏的宽度：并排时按分割比例；收起原文时移出文档流、不可见，宽度仍是那个比例。 */
+const leftPaneStyle = computed<CSSProperties>(() => {
+  if (!translatePaneOpen.value) {
+    return {};
+  }
+  if (originalCollapsed.value) {
+    // 绝对定位相对 .reader-body（它自己是 position: relative）：宽度取同一个比例，
+    // 上下贴满，和在文档流里时一模一样大——页面不重排，滚动位置才有意义。
+    return {
+      position: "absolute",
+      left: "0",
+      top: "0",
+      bottom: "0",
+      width: `${(translateSplit.value * 100).toFixed(2)}%`,
+      visibility: "hidden",
+    };
+  }
+  return { flex: `0 0 ${(translateSplit.value * 100).toFixed(2)}%` };
+});
 
 /** 右栏（排版保真译文页）的缩放：按右栏自己的宽度适宽；还没量到宽度时先跟着左栏。 */
 const translateScale = computed(() => {
@@ -393,8 +446,8 @@ watch(translateScrollEl, (el) => {
 
 /**
  * 任一侧滚到哪、另一侧跟到哪（R6-B/D1：双向同步——owner 意见 1，原来只有左带右）。
- * 两栏的页面堆是同构的（同样的页序、同样的边距，只是各自适宽的比例不同），按滚动
- * 进度（scrollTop 占最大可滚动量的比例）对齐；文档不满一屏的那侧都停在顶端。
+ * 两栏的页面堆是同构的（同样的页序），按页对齐：主栏视口顶线压在哪一页的什么位置，
+ * 随动栏就滚到它同一页的同一位置（见 alignedScrollTop）。文档不满一屏的那侧停在顶端。
  */
 function syncPanes(master: "left" | "right") {
   const left = scrollEl.value;
@@ -402,19 +455,9 @@ function syncPanes(master: "left" | "right") {
   if (!left || !right) {
     return;
   }
-  const maxLeft = Math.max(left.scrollHeight - left.clientHeight, 0);
-  const maxRight = Math.max(right.scrollHeight - right.clientHeight, 0);
-  const ratio =
-    master === "left"
-      ? maxLeft <= 0
-        ? 0
-        : left.scrollTop / maxLeft
-      : maxRight <= 0
-        ? 0
-        : right.scrollTop / maxRight;
+  const masterEl = master === "left" ? left : right;
   const follower = master === "left" ? right : left;
-  const maxFollower = master === "left" ? maxRight : maxLeft;
-  const want = ratio * maxFollower;
+  const want = alignedScrollTop(masterEl, follower) ?? progressAlignedTop(masterEl, follower);
   // 已经在位（差不到 1px）就不动：少制造一次会冒回声的赋值。
   if (Math.abs(follower.scrollTop - want) < 1) {
     return;
@@ -422,6 +465,65 @@ function syncPanes(master: "left" | "right") {
   // 这次赋值是程序带出来的：记下 follower，它随后冒出的滚动事件是回声，不反向联动。
   markPaneSyncEcho(master === "left" ? "right" : "left");
   follower.scrollTop = want;
+}
+
+/**
+ * 按页对齐的目标位置。两栏的页面各自适宽，页高可以差一倍（原文栏窄、译文栏宽，或者
+ * 原文收着时译文全宽——UX1/G1）；页间距和上下留白却是不随比例缩放的定值，所以「滚动
+ * 进度比例」在这种时候会偏出大半页。这里以页为锚点分段线性映射：锚点串是文档起点、
+ * 每页的页首与页尾、文档终点（滚动到底的位置），锚点之间按比例插值。
+ * 量不到布局（页高为 0，测试环境）或两栏页数对不上时返回 null，调用方退回按进度比例。
+ */
+function alignedScrollTop(master: HTMLElement, follower: HTMLElement): number | null {
+  const masterPages = master.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]');
+  const followerPages = follower.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]');
+  if (masterPages.length === 0 || masterPages.length !== followerPages.length) {
+    return null;
+  }
+  const y = master.scrollTop;
+  // 滚动原点（scrollTop = 0 的那一行）此刻的屏幕位置；页的 rect 减它就是内容坐标。
+  const masterOrigin = master.getBoundingClientRect().top - master.scrollTop;
+  const followerOrigin = follower.getBoundingClientRect().top - follower.scrollTop;
+  // 主栏顶线落在 [from, to] 这一段的什么位置，随动栏就取对应段 [targetFrom, targetTo] 的同一位置。
+  const between = (from: number, to: number, targetFrom: number, targetTo: number) => {
+    const span = to - from;
+    const ratio = span <= 0 ? 0 : Math.min(Math.max((y - from) / span, 0), 1);
+    return targetFrom + ratio * (targetTo - targetFrom);
+  };
+  // 顺着锚点串往下走：文档起点、每页的页首与页尾。走到顶线所在的段就停——
+  // 长文档滚动时的开销只与读到第几页有关，不必量完全部页。
+  let source = 0;
+  let target = 0;
+  for (let index = 0; index < masterPages.length; index += 1) {
+    const masterRect = masterPages[index]!.getBoundingClientRect();
+    const followerRect = followerPages[index]!.getBoundingClientRect();
+    if (masterRect.height <= 0 || followerRect.height <= 0) {
+      return null;
+    }
+    for (const edge of ["top", "bottom"] as const) {
+      const nextSource = masterRect[edge] - masterOrigin;
+      const nextTarget = followerRect[edge] - followerOrigin;
+      if (y <= nextSource) {
+        return between(source, nextSource, target, nextTarget);
+      }
+      source = nextSource;
+      target = nextTarget;
+    }
+  }
+  // 最后一页之后：到文档终点（滚动到底的位置）。
+  return between(
+    source,
+    Math.max(master.scrollHeight - master.clientHeight, source),
+    target,
+    Math.max(follower.scrollHeight - follower.clientHeight, target),
+  );
+}
+
+/** 退路：按滚动进度（scrollTop 占最大可滚动量的比例）对齐；文档不满一屏的那侧停在顶端。 */
+function progressAlignedTop(master: HTMLElement, follower: HTMLElement): number {
+  const maxMaster = Math.max(master.scrollHeight - master.clientHeight, 0);
+  const maxFollower = Math.max(follower.scrollHeight - follower.clientHeight, 0);
+  return maxMaster <= 0 ? 0 : (master.scrollTop / maxMaster) * maxFollower;
 }
 
 /**
@@ -2220,15 +2322,29 @@ function setManualScale(scale: number) {
   manualScale.value = Math.min(Math.max(scale, 0.8), 3);
 }
 
+/** 缩放只管原文栏（译文栏按自己的宽度适宽）：原文收着时缩放钮没有看得见的效果，
+ *  置灰，快捷键同样不动（UX1/G1）。 */
+const zoomLocked = computed(() => translatePaneOpen.value && originalCollapsed.value);
+const ZOOM_LOCKED_TITLE = "原文收着时缩放不可用：译文栏按自己的宽度适宽（恢复并排后可用）";
+
 function zoomIn() {
+  if (zoomLocked.value) {
+    return;
+  }
   setManualScale(effectiveScale.value + 0.2);
 }
 
 function zoomOut() {
+  if (zoomLocked.value) {
+    return;
+  }
   setManualScale(effectiveScale.value - 0.2);
 }
 
 function toggleFitWidth() {
+  if (zoomLocked.value) {
+    return;
+  }
   fitWidth.value = !fitWidth.value;
 }
 
@@ -2462,13 +2578,15 @@ async function flushProgress() {
       </button>
       <span class="tb-divider"></span>
 
+      <!-- 缩放只管原文栏：原文收着时（UX1/G1）三钮置灰——点了也看不见效果。 -->
       <div class="zoom-group">
         <button
           type="button"
           class="icon-btn"
           data-testid="zoom-out"
           aria-label="缩小"
-          title="缩小（−）"
+          :disabled="zoomLocked"
+          :title="zoomLocked ? ZOOM_LOCKED_TITLE : '缩小（−）'"
           @click="zoomOut"
         >
           <AppIcon name="minus" :size="14" />
@@ -2481,7 +2599,8 @@ async function flushProgress() {
           class="icon-btn"
           data-testid="zoom-in"
           aria-label="放大"
-          title="放大（+）"
+          :disabled="zoomLocked"
+          :title="zoomLocked ? ZOOM_LOCKED_TITLE : '放大（+）'"
           @click="zoomIn"
         >
           <AppIcon name="plus" :size="14" />
@@ -2492,7 +2611,8 @@ async function flushProgress() {
           :class="{ 'is-active': fitWidth }"
           data-testid="fit-width"
           :aria-pressed="fitWidth"
-          title="页面宽度铺满阅读区"
+          :disabled="zoomLocked"
+          :title="zoomLocked ? ZOOM_LOCKED_TITLE : '页面宽度铺满阅读区'"
           @click="toggleFitWidth"
         >
           适宽
@@ -2602,6 +2722,25 @@ async function flushProgress() {
       >
         <span class="box" aria-hidden="true">{{ includeTables ? "✓" : "" }}</span>
         包含表格翻译
+      </button>
+      <!-- 收起原文（五期 UX1/G1，owner 意见 5）：收起后译文全宽，再点恢复原比例。
+           左栏只是藏起来（移出文档流、布局不变），滚动位置与适宽全程保留。 -->
+      <button
+        type="button"
+        class="table-toggle"
+        role="switch"
+        :class="{ on: originalCollapsed }"
+        :aria-checked="originalCollapsed"
+        data-testid="translate-original-toggle"
+        :title="
+          originalCollapsed
+            ? '原文收着（译文全宽）。点一下恢复左右并排（比例与阅读位置原样回来）'
+            : '收起原文：译文占满整个阅读区，再点一下恢复并排'
+        "
+        @click="toggleOriginalCollapsed"
+      >
+        <span class="box" aria-hidden="true">{{ originalCollapsed ? "✓" : "" }}</span>
+        {{ originalCollapsed ? "显示原文" : "收起原文" }}
       </button>
       <span class="progress-text" data-testid="translate-progress-text">
         {{ inplaceProgress.text }}
@@ -2801,7 +2940,7 @@ async function flushProgress() {
 
       <!-- 分割条（R5-B/B1）：左右两栏之间的那条，拖着改比例（默认一半，两边最少 30%） -->
       <div
-        v-if="translatePaneOpen"
+        v-if="translatePaneOpen && !originalCollapsed"
         class="pane-divider"
         :class="{ dragging: splitDragging }"
         data-testid="translate-pane-divider"
@@ -2949,6 +3088,12 @@ async function flushProgress() {
   text-align: center;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* 原文收着时「适宽」置灰（UX1/G1）：与 .icon-btn[disabled] 同一副面孔。 */
+.zoom-group .seg-btn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .page-jump {

@@ -3456,6 +3456,98 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     expect(wrapper.find('[data-testid="reader-scroll"] .textLayer').exists()).toBe(true);
   });
 
+  it("收起原文（UX1/G1）：译文全宽、分割条没了、左栏藏起来但布局还在，再点恢复比例不丢", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    localStorage.removeItem("paper-reader.translate-original-collapsed");
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const leftStyle = () =>
+      (wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement).style.cssText;
+    expect(leftStyle()).toContain("flex: 0 0");
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+    expect(wrapper.find('[data-testid="zoom-in"]').attributes("disabled")).toBeUndefined();
+
+    // 收起：左栏移出文档流、不可见，宽度仍是分割比例（布局不变，滚动位置才有意义）；
+    // 分割条不渲染、开关文案翻转；缩放三钮置灰（它们只管原文栏，点了也看不见效果）。
+    await wrapper.find('[data-testid="translate-original-toggle"]').trigger("click");
+    const collapsedStyle = leftStyle();
+    expect(collapsedStyle).toContain("visibility: hidden");
+    expect(collapsedStyle).toContain("position: absolute");
+    expect(collapsedStyle).toContain("width: 50%");
+    expect(collapsedStyle).not.toContain("flex");
+    expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-pane-divider"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-original-toggle"]').text()).toContain("显示原文");
+    for (const id of ["zoom-in", "zoom-out", "fit-width"]) {
+      expect(wrapper.find(`[data-testid="${id}"]`).attributes("disabled"), id).toBeDefined();
+    }
+    // 右栏还在（译文全宽）。
+    expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(true);
+
+    // 记在本地：重新挂载还是收着的。
+    wrapper.unmount();
+    const second = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(second);
+    expect(
+      (second.find('[data-testid="reader-scroll"]').element as HTMLElement).style.cssText,
+    ).toContain("visibility: hidden");
+    expect(second.find('[data-testid="translate-pane-divider"]').exists()).toBe(false);
+
+    // 恢复：比例回到默认一半，左栏可见，分割条与缩放钮回来。
+    await second.find('[data-testid="translate-original-toggle"]').trigger("click");
+    const restoredStyle = (second.find('[data-testid="reader-scroll"]').element as HTMLElement)
+      .style.cssText;
+    expect(restoredStyle).toContain("flex: 0 0 50%");
+    expect(restoredStyle).not.toContain("visibility: hidden");
+    expect(second.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
+    expect(second.find('[data-testid="translate-pane-divider"]').exists()).toBe(true);
+    expect(second.find('[data-testid="zoom-in"]').attributes("disabled")).toBeUndefined();
+    localStorage.removeItem("paper-reader.translate-original-collapsed");
+  });
+
+  it("收起原文时同步照常：译文栏滚到哪，藏着的左栏跟到哪；左栏被跳页带走时右栏也跟", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    localStorage.removeItem("paper-reader.translate-original-collapsed");
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+    await wrapper.find('[data-testid="translate-original-toggle"]').trigger("click");
+
+    const left = wrapper.find('[data-testid="reader-scroll"]');
+    const right = wrapper.find('[data-testid="translate-pane"]');
+    const leftEl = left.element as HTMLElement;
+    const rightEl = right.element as HTMLElement;
+    // 左栏可滚 1500、右栏可滚 3000（jsdom 里量不到，直接给定）。
+    Object.defineProperty(leftEl, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(leftEl, "clientHeight", { value: 500, configurable: true });
+    Object.defineProperty(rightEl, "scrollHeight", { value: 3500, configurable: true });
+    Object.defineProperty(rightEl, "clientHeight", { value: 500, configurable: true });
+
+    // 读者在译文栏滚到一半：藏着的左栏跟到一半（页码跟踪、进度保存都靠左栏的位置）。
+    rightEl.scrollTop = 1500;
+    await right.trigger("scroll");
+    expect(leftEl.scrollTop).toBe(750);
+
+    // 反方向：工具条跳页 / 上下页走的是左栏，右栏照旧跟着。
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    leftEl.scrollTop = 300;
+    await left.trigger("scroll");
+    expect(rightEl.scrollTop).toBe(600);
+    localStorage.removeItem("paper-reader.translate-original-collapsed");
+  });
+
   it("同步翻页以左为主：单页模式两栏同页，翻页跟着走", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: sideBySideDoc(),
@@ -3522,6 +3614,51 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     right.scrollTop = 750;
     await wrapper.find('[data-testid="translate-pane"]').trigger("scroll");
     expect(left.scrollTop).toBe(375);
+  });
+
+  it("同步按页对齐：两栏页高差一倍时（原文收着、译文全宽）同一页的页首对页首", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const leftEl = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const rightEl = wrapper.find('[data-testid="translate-pane"]').element as HTMLElement;
+    // 左栏页高 385、右栏页高 825（原文收着时译文全宽就是这样），页间距 16 是不随比例缩放的
+    // 定值。jsdom 量不到布局，按这份几何直接给定（容器的 rect 保持全 0，滚动原点就是 0）。
+    const lay = (container: HTMLElement, pageHeight: number) => {
+      const pages = [...container.querySelectorAll<HTMLElement>('[data-testid^="pdf-page-"]')];
+      pages.forEach((page, index) => {
+        // 页在屏幕上的位置：随滚动往上走（容器自己的 rect 保持全 0）。
+        page.getBoundingClientRect = () => {
+          const top = 16 + index * (pageHeight + 16) - container.scrollTop;
+          return { top, bottom: top + pageHeight, height: pageHeight } as DOMRect;
+        };
+      });
+      Object.defineProperty(container, "scrollHeight", {
+        value: 16 + pages.length * (pageHeight + 16),
+        configurable: true,
+      });
+      Object.defineProperty(container, "clientHeight", { value: 500, configurable: true });
+    };
+    lay(leftEl, 385);
+    lay(rightEl, 825);
+    // 左栏页首：16 / 417 / 818；右栏页首：16 / 857 / 1698。
+
+    // 左栏摆到第 2 页页首：右栏也在它的第 2 页页首（按进度比例会落到 417/719×2039≈1183，偏 326px）。
+    leftEl.scrollTop = 417;
+    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
+    expect(rightEl.scrollTop).toBe(857);
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    // 反方向：右栏在第 3 页页首往下半页 → 左栏也在第 3 页页首往下半页（页内按比例：192.5px）。
+    rightEl.scrollTop = 1698 + 825 / 2;
+    await wrapper.find('[data-testid="translate-pane"]').trigger("scroll");
+    expect(leftEl.scrollTop).toBeCloseTo(818 + 385 / 2, 5);
   });
 
   it("同步不回环：被带动那一侧冒出的滚动事件是回声，不再反向联动；窗口过了才重新联动", async () => {
