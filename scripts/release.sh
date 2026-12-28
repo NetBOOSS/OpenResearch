@@ -189,8 +189,8 @@ bumped=0
 [ -z "$(git status --porcelain)" ] || die "提交后工作区还有改动，先看 git status"
 
 say "推送到 origin"
-git push --quiet origin main
-git push --quiet origin "v$VERSION"
+for i in 1 2 3; do git -c http.version=HTTP/1.1 push --quiet origin main && break; say "push 重试 $i/3"; sleep 5; done
+git -c http.version=HTTP/1.1 push --quiet origin "v$VERSION"
 # gh 在标签不存在时会自己往远端 main 的头上建一个。先确认远端标签指的就是这份产物对应的提交。
 PUSHED=$(git ls-remote origin "refs/tags/v$VERSION^{}" | cut -f1)
 [ "$PUSHED" = "$(git rev-parse HEAD)" ] || die "远端的标签 v$VERSION 没有指向本次发布的提交"
