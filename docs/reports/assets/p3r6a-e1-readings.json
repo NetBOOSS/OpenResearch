@@ -1,0 +1,22 @@
+{
+  "e1": {
+    "afterRow": {
+      "chatView": false,
+      "readerVisible": true,
+      "toolDock": true,
+      "panelWorkspace": true
+    },
+    "afterExpand": {
+      "chatView": true,
+      "toolDock": false,
+      "readerCovered": true
+    },
+    "afterBack": {
+      "chatView": false,
+      "toolDock": true,
+      "readerCovered": false,
+      "readerExists": true
+    },
+    "pageErrors": []
+  }
+}

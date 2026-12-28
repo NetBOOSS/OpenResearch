@@ -1,0 +1,32 @@
+P3R6A 验收证据合订本（生成于提交前，数字未手改）
+
+== 门禁（pnpm verify + cargo test，每枚提交一轮）==
+E1 287ba42: Test Files  68 passed | 4 skipped (72)；Tests  1111 passed | 6 skipped (1117)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+E2 c1e02a5: Test Files  68 passed | 4 skipped (72)；Tests  1113 passed | 6 skipped (1119)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+E3 2dbc276: Test Files  68 passed | 4 skipped (72)；Tests  1113 passed | 6 skipped (1119)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+接线补测 344b1c7: Test Files  68 passed | 4 skipped (72)；Tests  1114 passed | 6 skipped (1120)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+文档（提交前同一棵树）: Test Files  68 passed | 4 skipped (72)；Tests  1114 passed | 6 skipped (1120)；sidecar 测试：退出码 0；clippy Finished；cargo test 343 passed / 0 failed / 1 ignored
+main 基线 a444de5（R5-A 文档提交那轮的门禁，内容等同基线）: Tests  1110 passed | 6 skipped (1116)；sidecar 42；cargo 343
+
+== 溢出护栏（真 Chrome + 假后端，E3 提交的树上全量跑）==
+读数 76 份，findings 合计 0
+视图（14）：assistant, chat, chat-images, chat-permission, home, library, notes, panel-permission, reader, selection, settings, settings-modal, translate, tree
+主题：dark, light；尺寸：1440x900, 960x600
+  56 份的结构：pageErrors+report+theme+view
+  16 份的结构：layout+pageErrors+report
+  4 份的结构：after+before+pageErrors+report
+（带 view 的 56 份 = 14 视图 × 深浅 × 两尺寸；tree 是 E2 换掉 finder 的新视图；其余三组是右栏权限菜单 8 份、浮着的工具确认框 8 份、右栏历史会话很多时 4 份——R5-A 起就在。）
+
+== E1：阅读中点右栏历史会话只在右栏加载（深色 1440×900，假后端真 Chrome）==
+点会话行之后：聊天视图 不在，阅读器还露着 true，工具箱 在，右栏是工作台空状态 true
+点「放大」之后：聊天视图 在，工具箱 不在，阅读器只是被盖住 true
+点返回之后：聊天视图 不在，工具箱 在，阅读器重新露出来 true；页面错误 0 条
+
+== 桥实测（真实命令本体 + 真 sidecar + 临时库 + 本地假上游；R6-A 只动了前端导航）==
+首页全流程 homeFlow: Tests  8 passed (8)
+对话带图 imageFlow: Tests  7 passed (7)
+[E1] 重开那一步：点右栏会话行后还停在首页 true；「放大」后进聊天视图（标题「头脑风暴：长序列建模接下…」），工具箱 0 个；返回后回首页 true、工具箱 1 个
+[E1] panelShowsIntent 记的是消息区文本：那个会话在假上游下没有历史消息，所以是 false——切换本身由会话行的 aria-current 断言把关（用例绿）
+[E1] 带附件发送：目录「知识图谱补全综述」已建，导入 2 篇，重复跳过 1 篇；提问已发给科研助手
+[E1/A3] 带图会话重开：点会话行停在右栏（panelShowsQuestion true），缩略图 900×600、1568×588，大图 900×600
+（这轮的库审计见 p3r6a-bridge-db-audit.txt：3 篇文献、2 个目录、9 个会话、0 条备注。）
