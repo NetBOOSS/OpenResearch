@@ -390,26 +390,77 @@ watch(translateScrollEl, (el) => {
 });
 
 /**
- * 左栏滚到哪、右栏跟到哪（同步翻页以左为主，右侧跟随）。两栏的页面堆是同构的
- * （同样的页序、同样的边距，只是各自适宽的比例不同），按滚动进度（scrollTop 占
- * 最大可滚动量的比例）对齐；文档不满一屏时都停在顶端。
+ * 任一侧滚到哪、另一侧跟到哪（R6-B/D1：双向同步——owner 意见 1，原来只有左带右）。
+ * 两栏的页面堆是同构的（同样的页序、同样的边距，只是各自适宽的比例不同），按滚动
+ * 进度（scrollTop 占最大可滚动量的比例）对齐；文档不满一屏的那侧都停在顶端。
  */
-function syncTranslatePane() {
+function syncPanes(master: "left" | "right") {
   const left = scrollEl.value;
   const right = translateScrollEl.value;
   if (!left || !right) {
     return;
   }
-  const maxLeft = left.scrollHeight - left.clientHeight;
-  const maxRight = right.scrollHeight - right.clientHeight;
-  right.scrollTop = maxLeft <= 0 ? 0 : (left.scrollTop / maxLeft) * maxRight;
+  const maxLeft = Math.max(left.scrollHeight - left.clientHeight, 0);
+  const maxRight = Math.max(right.scrollHeight - right.clientHeight, 0);
+  const ratio =
+    master === "left"
+      ? maxLeft <= 0
+        ? 0
+        : left.scrollTop / maxLeft
+      : maxRight <= 0
+        ? 0
+        : right.scrollTop / maxRight;
+  const follower = master === "left" ? right : left;
+  const maxFollower = master === "left" ? maxRight : maxLeft;
+  const want = ratio * maxFollower;
+  // 已经在位（差不到 1px）就不动：少制造一次会冒回声的赋值。
+  if (Math.abs(follower.scrollTop - want) < 1) {
+    return;
+  }
+  // 这次赋值是程序带出来的：记下 follower，它随后冒出的滚动事件是回声，不反向联动。
+  markPaneSyncEcho(master === "left" ? "right" : "left");
+  follower.scrollTop = want;
+}
+
+/**
+ * 防回环（R6-B/D1）：程序给某一侧赋 scrollTop 后，那一侧马上会冒一次滚动事件（回声）。
+ * 给每侧记一个「回声到期时刻」——程序赋值后 60ms 内这一侧的滚动事件都当回声吞掉，不反向
+ * 联动。不用回声续期：读者随后真去滚那一侧时（只要不在程序赋值后的瞬息之间）照常联动，
+ * 两栏不会互相带着停不下来。
+ */
+const paneEchoUntil: Record<"left" | "right", number> = { left: 0, right: 0 };
+const PANE_ECHO_MS = 60;
+
+function markPaneSyncEcho(side: "left" | "right") {
+  paneEchoUntil[side] = performance.now() + PANE_ECHO_MS;
+}
+
+const isPaneEcho = (side: "left" | "right") => performance.now() < paneEchoUntil[side];
+
+/** 左栏（原文）滚了：不是回声就带着右栏走。 */
+function onLeftPaneScroll() {
+  if (!translatePaneOpen.value) {
+    return;
+  }
+  if (isPaneEcho("left")) {
+    return;
+  }
+  syncPanes("left");
+}
+
+/** 右栏（译文）滚了：不是回声就带着左栏走（R6-B/D1）。 */
+function onRightPaneScroll() {
+  if (isPaneEcho("right")) {
+    return;
+  }
+  syncPanes("right");
 }
 
 /** 两栏的排版都落定之后再对齐（重适宽是异步的：先让 Vue 刷完 DOM 再量）。 */
 function scheduleTranslateSync() {
   void nextTick(() => {
     if (translatePaneOpen.value) {
-      syncTranslatePane();
+      syncPanes("left");
     }
   });
 }
@@ -1537,10 +1588,8 @@ function onReaderScroll() {
   if (selection.open) {
     closeSelectionTranslation();
   }
-  // 并排译文栏（R5-B/B1）：左栏滚到哪右栏跟到哪——平滑跳转的途中也跟着走，两栏始终对得上。
-  if (translatePaneOpen.value) {
-    syncTranslatePane();
-  }
+  // 并排译文栏（R6-B/D1 双向）：任一侧滚另一侧跟——平滑跳转的途中也跟着走，两栏始终对得上。
+  onLeftPaneScroll();
   if (landingPage !== null) {
     // 跳转的滚动还在走：重新计时，停下来 180ms 后才算到位；途中不改页码。
     armLanding();
@@ -2429,7 +2478,7 @@ async function flushProgress() {
       ></div>
 
       <!-- 右栏（R5-B/B1）：排版保真译文页——遮白与译文按原版式盖在自己的那份页面渲染上，
-           公式、图表与没有译文的行露出原版。跟随左栏翻页 / 滚动（以左为主），自己的宽度适宽。
+           公式、图表与没有译文的行露出原版。滚动双向联动（R6-B/D1），自己的宽度适宽。
            不带 pdf.js 文本层：这一栏可选的文字是译文块（B3），原文层垫在底下只会一次拖选抓两份字 -->
       <div
         v-if="translatePaneOpen"
@@ -2437,6 +2486,7 @@ async function flushProgress() {
         class="reader-scroll translate-pane"
         :class="{ single: mode === 'single' }"
         data-testid="translate-pane"
+        @scroll="onRightPaneScroll"
         @contextmenu="onTranslatedContextMenu"
       >
         <PdfPage

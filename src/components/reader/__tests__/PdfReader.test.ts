@@ -3461,7 +3461,7 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     ).toEqual(["2"]);
   });
 
-  it("同步滚动以左为主：左栏滚到一半，右栏跟着滚到一半", async () => {
+  it("同步滚动（R6-B/D1 双向）：左滚右跟、右滚左跟，各按比例", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: sideBySideDoc(),
       destroy: () => Promise.resolve(),
@@ -3479,13 +3479,57 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     Object.defineProperty(right, "scrollHeight", { value: 3500, configurable: true });
     Object.defineProperty(right, "clientHeight", { value: 500, configurable: true });
 
-    left.scrollTop = 750; // 一半。
+    // 左滚一半：右跟到一半。
+    left.scrollTop = 750;
     await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
     expect(right.scrollTop).toBe(1500);
 
-    left.scrollTop = 375; // 四分之一。
-    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
-    expect(right.scrollTop).toBe(750);
+    // 右栏刚被程序带动，回声窗口（60ms）里读者改滚右栏会被当成回声：等窗口过去再滚。
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    // 右滚到四分之一：左跟到四分之一（owner 意见 1：原来右栏滚左栏不动）。
+    right.scrollTop = 750;
+    await wrapper.find('[data-testid="translate-pane"]').trigger("scroll");
+    expect(left.scrollTop).toBe(375);
+  });
+
+  it("同步不回环：被带动那一侧冒出的滚动事件是回声，不再反向联动；窗口过了才重新联动", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const left = wrapper.find('[data-testid="reader-scroll"]');
+    const right = wrapper.find('[data-testid="translate-pane"]');
+    const leftEl = left.element as HTMLElement;
+    const rightEl = right.element as HTMLElement;
+    Object.defineProperty(leftEl, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(leftEl, "clientHeight", { value: 500, configurable: true });
+    Object.defineProperty(rightEl, "scrollHeight", { value: 3500, configurable: true });
+    Object.defineProperty(rightEl, "clientHeight", { value: 500, configurable: true });
+
+    // 读者在左栏滚到一半：右栏被带到 1500。
+    leftEl.scrollTop = 750;
+    await left.trigger("scroll");
+    expect(rightEl.scrollTop).toBe(1500);
+    // 右栏被程序带动后自己冒出的滚动事件（回声）：不能把左栏拉走。
+    await right.trigger("scroll");
+    expect(leftEl.scrollTop).toBe(750);
+    // 回声窗口内右栏又冒一下（长滚动停不干净）：仍然不动左栏。
+    await right.trigger("scroll");
+    expect(leftEl.scrollTop).toBe(750);
+
+    // 窗口过去（程序赋值之后 60ms）：读者再滚右栏，左栏正常跟。
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    rightEl.scrollTop = 1500; // 一半。
+    await right.trigger("scroll");
+    expect(leftEl.scrollTop).toBe(750);
+    // 反方向同理：左栏被带动后的回声不动右栏。
+    await left.trigger("scroll");
+    expect(rightEl.scrollTop).toBe(1500);
   });
 
   it("分割条可拖：默认一半，两边都夹在 30%", async () => {
