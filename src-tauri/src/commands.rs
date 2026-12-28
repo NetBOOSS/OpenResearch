@@ -13,7 +13,8 @@ use tauri::ipc::Channel;
 use crate::db::Db;
 use crate::paper::list::{PaperRecord, PaperScope};
 
-/// 应用全局状态：数据库连接 + 默认库根目录 + Agent 服务（B3 起）+ 界面状态与工具桥（二期 D）。
+/// 应用全局状态：数据库连接 + 默认库根目录 + Agent 服务（B3 起）+ 界面状态与工具桥（二期 D）
+/// + 科研大脑抽取队列（四期 M1）。
 pub struct AppState {
     /// 共享的数据库句柄（工具桥的服务端与命令走同一个连接）。
     pub db: std::sync::Arc<Db>,
@@ -26,6 +27,8 @@ pub struct AppState {
     pub perms: std::sync::Arc<crate::bridge::PermissionHub>,
     /// 起着的工具桥（二期 D3）。起失败是 None（Agent 退化为没有工具）。
     pub tool_bridge: Option<crate::bridge::Bridge>,
+    /// 科研大脑的抽取队列 worker（后台逐篇抽取；命令只改状态并 wake）。
+    pub brain: std::sync::Arc<crate::brain::queue::QueueService>,
 }
 
 /// 是不是调试构建（`tauri dev`、`tauri build --debug`）。前端据此跳过启动时的静默更新检查
@@ -108,6 +111,12 @@ pub fn import_pdfs(
                 std::path::Path::new(p),
                 target_collection,
             )
+        })
+        .inspect(|outcome| {
+            // 导入成功即自动入队抽取（四期 M1；设置里关掉总开关则不排）。
+            if let crate::paper::import::ImportOutcome::Added { paper_id } = outcome {
+                let _ = crate::brain::queue::enqueue_auto(&conn, *paper_id);
+            }
         })
         .collect()
 }
@@ -1037,8 +1046,17 @@ pub fn save_page_texts(
     paper_id: i64,
     pages: Vec<crate::paper::pages::PageTextInput>,
 ) -> Result<crate::paper::pages::SaveOutcome, String> {
-    let conn = state.db.lock().expect("db lock");
-    crate::paper::pages::save_page_texts(&conn, paper_id, &pages)
+    let outcome = {
+        let conn = state.db.lock().expect("db lock");
+        let outcome = crate::paper::pages::save_page_texts(&conn, paper_id, &pages)?;
+        // 页缓存有了着落（打开文献回传 / 前端补齐）：还没有队列位的自动入队。
+        if outcome.written > 0 {
+            let _ = crate::brain::queue::enqueue_missing(&conn);
+        }
+        outcome
+    };
+    state.brain.wake();
+    Ok(outcome)
 }
 
 /// 按文献 + 页码范围（含两端）取缓存的页文本。
@@ -1060,10 +1078,19 @@ pub fn backfill_page_texts(
     state: State<'_, AppState>,
     limit: Option<i64>,
 ) -> Result<crate::paper::pages::BackfillReport, String> {
-    let conn = state.db.lock().expect("db lock");
-    let root = crate::storage::prepare_library(&conn, &state.default_library_root)
-        .map_err(|e| e.to_string())?;
-    crate::paper::pages::backfill_page_texts(&conn, &root, limit)
+    let report = {
+        let conn = state.db.lock().expect("db lock");
+        let root = crate::storage::prepare_library(&conn, &state.default_library_root)
+            .map_err(|e| e.to_string())?;
+        let report = crate::paper::pages::backfill_page_texts(&conn, &root, limit)?;
+        // 批量补齐让更多文献有了页缓存：补进队列。
+        if report.filled > 0 {
+            let _ = crate::brain::queue::enqueue_missing(&conn);
+        }
+        report
+    };
+    state.brain.wake();
+    Ok(report)
 }
 
 /// 全文检索（标题 / 作者 / 期刊 / 备注 / 笔记文本；中英文关键词都行）。
@@ -1076,6 +1103,82 @@ pub fn fts_search(
 ) -> Result<Vec<crate::search::SearchHit>, String> {
     let conn = state.db.lock().expect("db lock");
     crate::search::search(&conn, &query, limit.unwrap_or(crate::search::DEFAULT_LIMIT))
+}
+
+// ── 四期 M1「科研大脑」：抽取队列与图谱查询 ───────────────────────────────
+
+/// 抽取产线总览（设置页「科研大脑」区与 M3 全库视图的数据源）。
+#[tauri::command]
+pub fn kg_brain_status(state: State<'_, AppState>) -> Result<crate::brain::query::BrainStatus, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::query::brain_status(&conn)
+}
+
+/// 自动抽取新文献的总开关（关掉后只剩手动「立即抽取」）。
+#[tauri::command]
+pub fn kg_set_brain_auto(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::settings::set_setting(
+        &conn,
+        crate::brain::queue::SETTING_AUTO_EXTRACT,
+        if enabled { "on" } else { "off" },
+    )
+}
+
+/// 暂停 / 继续抽取队列。暂停不打断正在抽的那篇，之后不认领新篇。
+#[tauri::command]
+pub fn kg_set_brain_queue_paused(state: State<'_, AppState>, paused: bool) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::settings::set_setting(
+        &conn,
+        crate::brain::queue::SETTING_QUEUE_PAUSED,
+        if paused { "on" } else { "off" },
+    )?;
+    state.brain.wake();
+    Ok(())
+}
+
+/// 失败的篇全部置回待抽（设置页「失败重抽全部」）。返回重排的篇数。
+#[tauri::command]
+pub fn kg_retry_failed_extractions(state: State<'_, AppState>) -> Result<usize, String> {
+    let count = {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::queue::retry_failed(&conn)?
+    };
+    state.brain.wake();
+    Ok(count)
+}
+
+/// 手动「立即抽取本文」：入队（排到自动篇前面）并唤醒 worker。
+/// 内容未变时由批次指纹短路，不重复花钱。
+#[tauri::command]
+pub fn kg_extract_paper_now(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::queue::enqueue(&conn, paper_id, true)?;
+    }
+    state.brain.wake();
+    Ok(())
+}
+
+/// 一篇文献的子图（M2「知识」标签页的数据源）。
+#[tauri::command]
+pub fn kg_paper_subgraph(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<crate::brain::Subgraph, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::paper_subgraph(&conn, paper_id)
+}
+
+/// 全库合并图（M3 软件级 3D 视图的数据源）。`max_nodes` 缺省 2000，超出按度数裁剪。
+#[tauri::command]
+pub fn kg_library_graph(
+    state: State<'_, AppState>,
+    max_nodes: Option<usize>,
+) -> Result<crate::brain::query::LibraryGraph, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::query::library_graph(&conn, max_nodes.unwrap_or(2000))
 }
 
 #[cfg(test)]
@@ -1144,8 +1247,10 @@ mod tests {
         )
         .expect("save provider");
         crate::provider::set_active_provider(&conn, saved.id).expect("activate");
+        let db = std::sync::Arc::new(Db::new(conn));
         let app = AppState {
-            db: std::sync::Arc::new(Db::new(conn)),
+            brain: crate::brain::queue::QueueService::new(std::sync::Arc::clone(&db)),
+            db,
             default_library_root: dir.path().join("library"),
             agent: crate::agent::AgentService::offline(),
             ui: std::sync::Arc::new(crate::bridge::UiContext::new()),

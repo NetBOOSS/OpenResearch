@@ -111,6 +111,8 @@ fn main() {
     .map_err(|e| format!("起工具桥失败：{e}"))
     .expect("bridge");
     let app = Arc::new(AppState {
+        // 科研大脑的队列 worker：桥例不跑抽取产线（联调用），只给命令一个可 wake 的壳。
+        brain: paper_reader_lib::brain::queue::QueueService::new(Arc::clone(&shared_db)),
         db: shared_db,
         default_library_root: root.join("library"),
         perms,

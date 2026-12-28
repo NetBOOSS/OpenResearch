@@ -101,6 +101,18 @@ pub fn run() {
                 agent.set_bridge_runtime(Some(bridge.runtime_path().to_path_buf()));
             }
 
+            // 科研大脑抽取队列（四期 M1）：启动恢复 + 补齐入队，然后后台逐篇跑。
+            // worker 只在读写库的瞬间拿锁，等模型响应时不占着。
+            {
+                let conn = shared_db.lock().map_err(|e| e.to_string())?;
+                let enqueued = brain::queue::enqueue_missing(&conn).unwrap_or(0);
+                let stale = brain::queue::reset_stale_running(&conn);
+                if enqueued + stale > 0 {
+                    eprintln!("科研大脑队列：补齐入队 {enqueued} 篇，恢复中断 {stale} 篇");
+                }
+            }
+            let brain = brain::queue::QueueService::new(std::sync::Arc::clone(&shared_db));
+
             app.manage(AppState {
                 db: shared_db,
                 default_library_root,
@@ -108,6 +120,7 @@ pub fn run() {
                 perms,
                 agent: std::sync::Arc::clone(&agent),
                 tool_bridge,
+                brain,
             });
 
             // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
@@ -116,6 +129,11 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<AppState>();
                 state.agent.warm_up().await;
+            });
+            // 抽取队列的 worker：应用活着就跑（暂停/开关在设置里，worker 每篇之间检查）。
+            let worker = app.state::<AppState>().brain.clone();
+            tauri::async_runtime::spawn(async move {
+                worker.run().await;
             });
             Ok(())
         })
@@ -172,6 +190,13 @@ pub fn run() {
             commands::get_page_texts,
             commands::backfill_page_texts,
             commands::fts_search,
+            commands::kg_brain_status,
+            commands::kg_set_brain_auto,
+            commands::kg_set_brain_queue_paused,
+            commands::kg_retry_failed_extractions,
+            commands::kg_extract_paper_now,
+            commands::kg_paper_subgraph,
+            commands::kg_library_graph,
             commands::update_ui_context,
             commands::pending_permissions,
             commands::answer_permission,

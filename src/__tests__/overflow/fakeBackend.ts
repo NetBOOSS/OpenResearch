@@ -568,6 +568,33 @@ function installFakeBackend(data: {
     warm_model: () => null,
     is_debug_build: () => false,
     papers_missing_page_texts: () => [],
+    // 科研大脑（四期 M1）：抽取队列总览 + 控制命令。假后端给一个「跑完了」的空库。
+    kg_brain_status: () => ({
+      pending: 0,
+      running: 0,
+      done: 0,
+      failed: 0,
+      notEnqueued: 0,
+      current: null,
+      failedPapers: [],
+      totalTriples: 0,
+      totalPromptTokens: 0,
+      totalCompletionTokens: 0,
+    }),
+    kg_set_brain_auto: () => null,
+    kg_set_brain_queue_paused: () => null,
+    kg_retry_failed_extractions: () => 0,
+    kg_extract_paper_now: () => null,
+    kg_paper_subgraph: () => ({ paperId: 0, nodes: [], edges: [] }),
+    kg_library_graph: () => ({
+      nodes: [],
+      links: [],
+      totalNodes: 0,
+      totalLinks: 0,
+      omittedNodes: 0,
+      omittedLinks: 0,
+      nodeCap: 2000,
+    }),
     read_paper: (args) =>
       fetch(pdfOf(Number(args.paperId))).then((response) => {
         if (!response.ok) throw new Error(`样本 PDF 取不到：HTTP ${response.status}`);

@@ -14,6 +14,7 @@ import SendKeySettings from "./SendKeySettings.vue";
 import PermissionDefaultSettings from "./PermissionDefaultSettings.vue";
 import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
+import BrainSettings from "./BrainSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
 import AppIcon from "../common/AppIcon.vue";
 // 三个分区组件共用的一段样式（类名照原型 shared.css「设置页」一段）。
@@ -88,6 +89,17 @@ const emit = defineEmits<{
           <h3 id="settings-sec-cache">页面缓存</h3>
         </div>
         <PageCacheSettings />
+      </section>
+
+      <section
+        class="set-section"
+        data-testid="settings-section-brain"
+        aria-labelledby="settings-sec-brain"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-brain">科研大脑</h3>
+        </div>
+        <BrainSettings />
       </section>
 
       <section
