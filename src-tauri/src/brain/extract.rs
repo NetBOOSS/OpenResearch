@@ -1,0 +1,498 @@
+//! 抽取件里的纯函数侧：分段、提示词、回复解析、归一。
+//!
+//! 全部无副作用，方便单测；真正发起模型调用与落库的组合在 [`super`] 的运行件里。
+
+use crate::llm::ChatMessage;
+use crate::paper::pages::PageTextRecord;
+use sha2::{Digest, Sha256};
+
+/// 一段抽取输入。`no` 是全篇统一编号（1 起），`page` 是它所属的页码。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Segment {
+    pub no: i64,
+    pub page: i64,
+    pub text: String,
+}
+
+/// 分段的默认目标长度（字符数）。段落按空行切开后向目标长度凑段；
+/// 超长段落按句子硬切，分段不跨页。
+pub const SEGMENT_TARGET_CHARS: usize = 2800;
+
+/// 单段硬上限：一段再长也按这个尺寸切成多段，避免请求过大。
+pub const SEGMENT_MAX_CHARS: usize = 4200;
+
+/// 把页级文本缓存切成抽取分段。
+///
+/// 规则：段内按空行分块（`paper_pages` 的文本由前端规整管线回传，段落以空行分隔）；
+/// 逐块向目标长度凑，凑不下就开新段；单块超过硬上限时按句子边界硬切；**分段不跨页**，
+/// 保证每段的页码出处是精确的。段号全篇连续递增。
+pub fn segment_pages(pages: &[PageTextRecord], target_chars: usize) -> Vec<Segment> {
+    let mut segments = Vec::new();
+    let mut no: i64 = 0;
+    for page in pages {
+        let blocks = paragraph_blocks(&page.text);
+        let mut current = String::new();
+        for block in blocks {
+            if !current.is_empty() && current.chars().count() + block.chars().count() > target_chars
+            {
+                push_segment(&mut segments, &mut no, page.page_no, &current);
+                current.clear();
+            }
+            if block.chars().count() > SEGMENT_MAX_CHARS {
+                // 超长块（如整页表格被抽成一段）：按句子硬切后逐片入段。
+                for piece in hard_split(&block, target_chars) {
+                    if !current.is_empty() {
+                        push_segment(&mut segments, &mut no, page.page_no, &current);
+                        current.clear();
+                    }
+                    current.push_str(&piece);
+                }
+                continue;
+            }
+            if !current.is_empty() {
+                current.push_str("\n\n");
+            }
+            current.push_str(&block);
+        }
+        if !current.is_empty() {
+            push_segment(&mut segments, &mut no, page.page_no, &current);
+        }
+    }
+    segments
+}
+
+/// 按空行切块，去掉首尾空白；空块丢弃。
+fn paragraph_blocks(text: &str) -> Vec<String> {
+    text.split("\n\n")
+        .map(str::trim)
+        .filter(|block| !block.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// 在句子边界把超长块切成不超过 `limit` 字符的片段；单句仍超限（无标点长串）时按字符硬切。
+fn hard_split(block: &str, limit: usize) -> Vec<String> {
+    let mut pieces = Vec::new();
+    let mut current = String::new();
+    for sentence in split_sentences(block) {
+        if !current.is_empty() && current.chars().count() + sentence.chars().count() > limit {
+            pieces.push(std::mem::take(&mut current));
+        }
+        current.push_str(&sentence);
+    }
+    if !current.is_empty() {
+        pieces.push(current);
+    }
+    pieces
+        .into_iter()
+        .flat_map(|piece| {
+            if piece.chars().count() <= limit {
+                return vec![piece];
+            }
+            let chars: Vec<char> = piece.chars().collect();
+            chars.chunks(limit).map(|chunk| chunk.iter().collect()).collect()
+        })
+        .collect()
+}
+
+/// 按中英句末标点切句，标点留在句内。
+fn split_sentences(text: &str) -> Vec<String> {
+    let mut sentences = Vec::new();
+    let mut current = String::new();
+    for ch in text.chars() {
+        current.push(ch);
+        if matches!(ch, '.' | '!' | '?' | '。' | '！' | '？') {
+            sentences.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        sentences.push(current);
+    }
+    sentences
+}
+
+fn push_segment(segments: &mut Vec<Segment>, no: &mut i64, page: i64, text: &str) {
+    *no += 1;
+    segments.push(Segment {
+        no: *no,
+        page,
+        text: text.trim().to_string(),
+    });
+}
+
+/// 一篇文献的内容指纹：各页文本哈希再哈希。页文本任何一页变了，指纹就变。
+pub fn content_fingerprint(pages: &[PageTextRecord]) -> String {
+    let mut hasher = Sha256::new();
+    for page in pages {
+        hasher.update(page.page_no.to_le_bytes());
+        hasher.update(sha256_hex(page.text.as_bytes()).as_bytes());
+    }
+    hex(&hasher.finalize())
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+fn hex(digest: &[u8]) -> String {
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// 抽取提示词。谓词约束成中文短词，是归一表能生效的前提。
+pub fn build_messages(paper_title: &str, segment: &Segment) -> Vec<ChatMessage> {
+    vec![
+        ChatMessage::system(concat!(
+            "你是学术论文知识图谱抽取器，从用户给出的文献片段里抽取实体关系三元组。规则：\n",
+            "1. subject 与 object 必须是片段中出现的实体（方法、模型、数据集、指标、任务、概念等），",
+            "保留原文写法，不翻译、不缩写、不改写。\n",
+            "2. predicate 用简短中文动词或动词短语（不超过 6 个字），",
+            "如：提出、使用、基于、属于、包含、解决、扩展、优于、评估于、训练于。\n",
+            "3. 只抽片段明确支持的事实，不臆造、不脑补。\n",
+            "4. confidence 是你对这条三元组的把握，取 0~1 的小数。\n",
+            "5. 每段最多 15 条，优先核心贡献与关键方法之间的关系。\n",
+            "6. 只输出 JSON，不要解释，不要 Markdown 代码块标记。\n",
+            "输出格式：{\"triples\":[{\"subject\":\"…\",\"predicate\":\"…\",\"object\":\"…\",\"confidence\":0.9}]}"
+        )),
+        ChatMessage::user(format!(
+            "文献《{paper_title}》第 {} 段（第 {} 页）：\n\n{}",
+            segment.no, segment.page, segment.text
+        )),
+    ]
+}
+
+/// 解析出的一条三元组（出处由调用方按段号补上）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParsedTriple {
+    pub subject: String,
+    pub predicate: String,
+    pub object: String,
+    pub confidence: f64,
+}
+
+/// 模型回复解析的失败计数：跳过了几条不合格的条目、整段重试过没有。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ParseReport {
+    pub parsed: usize,
+    pub skipped: usize,
+}
+
+/// 解析模型回复里的三元组。容忍前后缀解释文字与 Markdown 代码块围栏；
+/// 字段缺失、实体为空、自环（subject 与 object 归一后相同）的条目跳过并计数。
+pub fn parse_triples(reply: &str) -> (Vec<ParsedTriple>, ParseReport) {
+    let Some(value) = extract_json(reply) else {
+        return (Vec::new(), ParseReport::default());
+    };
+    let items = value
+        .get("triples")
+        .and_then(|triples| triples.as_array())
+        .cloned()
+        .or_else(|| value.as_array().cloned())
+        .unwrap_or_default();
+
+    let mut triples = Vec::new();
+    let mut report = ParseReport::default();
+    for item in items {
+        let field = |name: &str| clean_field(item.get(name).and_then(Value::as_str));
+        let (Some(subject), Some(predicate), Some(object)) =
+            (field("subject"), field("predicate"), field("object"))
+        else {
+            report.skipped += 1;
+            continue;
+        };
+        if normalize_entity(&subject) == normalize_entity(&object) {
+            report.skipped += 1;
+            continue;
+        }
+        triples.push(ParsedTriple {
+            subject,
+            predicate,
+            object,
+            confidence: clamp_confidence(item.get("confidence")),
+        });
+    }
+    report.parsed = triples.len();
+    (triples, report)
+}
+
+use serde_json::Value;
+
+/// 从回复文本里挖出 JSON：先整串，再去掉 ``` 围栏，再退到首个 `{`/`[` 到末个 `}`/`]` 的子串。
+fn extract_json(reply: &str) -> Option<Value> {
+    let trimmed = reply.trim();
+    let unfenced = strip_code_fence(trimmed);
+    let candidates = [Some(unfenced.trim().to_string()), first_last_brackets(unfenced)]
+        .into_iter()
+        .flatten();
+    for candidate in candidates {
+        if let Ok(value) = serde_json::from_str::<Value>(&candidate) {
+            return Some(value);
+        }
+    }
+    None
+}
+
+/// 去掉 Markdown 代码块围栏（```json … ```）；没有围栏则原样返回。
+fn strip_code_fence(text: &str) -> &str {
+    let Some(start) = text.find("```") else {
+        return text;
+    };
+    let after_open = &text[start + 3..];
+    // 跳过开栏行（可能是 json、jsonc 或空）。
+    let body_start = after_open.find('\n').map(|n| n + 1).unwrap_or(0);
+    let body = &after_open[body_start..];
+    let end = body.rfind("```").unwrap_or(body.len());
+    body[..end].trim()
+}
+
+/// 首个 `{`/`[` 到末个 `}`/`]` 的子串（模型爱在 JSON 前后加说明文字时的退路）。
+fn first_last_brackets(text: &str) -> Option<String> {
+    let start = text.find(['{', '['])?;
+    let end = text.rfind(['}', ']'])?;
+    if end <= start {
+        return None;
+    }
+    Some(text[start..=end].to_string())
+}
+
+/// 字段清洗：去掉首尾引号、句末标点与空白；内部空白折叠成单空格。
+fn clean_field(raw: Option<&str>) -> Option<String> {
+    let raw = raw?.trim();
+    let raw = raw
+        .trim_matches(|c: char| c == '"' || c == '\'' || c == '`')
+        .trim();
+    let cleaned: String = raw
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim_end_matches(['.', '。', ';', '；', ','])
+        .trim()
+        .to_string();
+    if cleaned.is_empty() || cleaned.contains('\n') || cleaned.chars().count() > 80 {
+        return None;
+    }
+    Some(cleaned)
+}
+
+fn clamp_confidence(value: Option<&Value>) -> f64 {
+    let raw = value
+        .and_then(Value::as_f64)
+        .or_else(|| value.and_then(Value::as_str).and_then(|s| s.parse().ok()))
+        .unwrap_or(0.5);
+    raw.clamp(0.0, 1.0)
+}
+
+/// 谓词同义归一表：键是归一形式，值是会归到它的同义词（含英文常见写法）。
+/// 匹配前先做基础归一（去空白、ASCII 小写），表里只写精确同义词。
+const PREDICATE_SYNONYMS: &[(&str, &[&str])] = &[
+    ("使用", &["采用", "利用", "应用", "运用", "借助", "uses", "used"]),
+    ("提出", &["介绍", "呈现", "给出", "proposes", "proposed", "introduces", "presents"]),
+    ("基于", &["建立在", "构建于", "依赖于", "based on", "builds on"]),
+    ("属于", &["是", "为", "是一种", "is a", "is an"]),
+    ("包含", &["包括", "含有", "组成", "includes", "consists of"]),
+    ("实现", &["达到", "做到", "achieves"]),
+    ("优于", &["超过", "好于", "胜过", "outperforms", "surpasses"]),
+    ("评估", &["测评", "评测", "检验", "evaluates"]),
+    ("解决", &["处理", "应对", "缓解", "addresses", "solves"]),
+    ("扩展", &["推广", "泛化", "extends", "generalizes"]),
+    ("训练于", &["trained on"]),
+    ("评估于", &["tested on"]),
+];
+
+/// 谓词归一：去首尾空白、ASCII 转小写、空白折叠；含中日韩字符时去净空白
+///（中文谓词不该有空格），纯 ASCII 保留单词间单空格。再查同义表，表外原样返回。
+pub fn normalize_predicate(predicate: &str) -> String {
+    let lower = predicate.trim().to_lowercase();
+    let collapsed = lower.split_whitespace().collect::<Vec<_>>().join(" ");
+    let base = if collapsed.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) {
+        collapsed.chars().filter(|c| !c.is_whitespace()).collect()
+    } else {
+        collapsed
+    };
+    for (canonical, synonyms) in PREDICATE_SYNONYMS {
+        if base == *canonical || synonyms.iter().any(|s| base == *s) {
+            return (*canonical).to_string();
+        }
+    }
+    base
+}
+
+/// 实体归一名（去重键）：小写、只留字母数字与中日韩字符、去空白。
+/// 例：「R-GCN」「RGCN」「r-gcn」都归到 `rgcn`。
+pub fn normalize_entity(name: &str) -> String {
+    name.chars()
+        .filter_map(|c| {
+            let lower = c.to_lowercase().next().unwrap_or(c);
+            if lower.is_ascii_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(&lower) {
+                Some(lower)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(no: i64, text: &str) -> PageTextRecord {
+        PageTextRecord {
+            page_no: no,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn segmentation_groups_paragraphs_within_a_page() {
+        let para = |n: usize| format!("段落{n}。{}", "内容".repeat(120));
+        let text = format!("{}\n\n{}\n\n{}", para(1), para(2), para(3));
+        // 目标长度放得下前两段、放不下第三段：切成两段，段号连续、页码正确。
+        let target = para(1).chars().count() + para(2).chars().count() + 10;
+        let segments = segment_pages(&[page(4, &text)], target);
+        assert_eq!(segments.len(), 2, "{segments:?}");
+        assert_eq!(segments[0].no, 1);
+        assert_eq!(segments[0].page, 4);
+        assert!(segments[0].text.contains("段落1"));
+        assert!(segments[0].text.contains("段落2"));
+        assert!(segments[1].text.contains("段落3"));
+        assert!(!segments[1].text.contains("段落1"));
+        assert_eq!(segments[1].no, 2);
+    }
+
+    #[test]
+    fn segmentation_never_crosses_pages_and_numbers_continue() {
+        let short = "短页内容。";
+        let segments = segment_pages(&[page(1, short), page(2, short)], 2800);
+        assert_eq!(segments.len(), 2, "每页各自成段");
+        assert_eq!((segments[0].no, segments[0].page), (1, 1));
+        assert_eq!((segments[1].no, segments[1].page), (2, 2));
+    }
+
+    #[test]
+    fn oversized_single_paragraph_is_hard_split_at_sentences() {
+        let sentence = "This is one sentence about method X. ";
+        let long = sentence.repeat(400); // ~13k 字符，远超硬上限
+        let segments = segment_pages(&[page(1, &long)], 2800);
+        assert!(segments.len() >= 3, "应当被切成多段：{}", segments.len());
+        for segment in &segments {
+            assert!(
+                segment.text.chars().count() <= 4200,
+                "每段不超过硬上限：{}",
+                segment.text.chars().count()
+            );
+        }
+    }
+
+    #[test]
+    fn fingerprint_changes_with_any_page_text() {
+        let pages = vec![page(1, "alpha"), page(2, "beta")];
+        let first = content_fingerprint(&pages);
+        assert_eq!(first, content_fingerprint(&pages), "同内容指纹稳定");
+        let changed = content_fingerprint(&[page(1, "alpha"), page(2, "beta2")]);
+        assert_ne!(first, changed);
+        let reordered = content_fingerprint(&[page(2, "beta"), page(1, "alpha")]);
+        assert_ne!(first, reordered, "页序也参与指纹");
+    }
+
+    #[test]
+    fn prompt_mentions_segment_number_page_and_title() {
+        let messages = build_messages(
+            "Grounding LLM Reasoning",
+            &Segment {
+                no: 7,
+                page: 3,
+                text: "正文".into(),
+            },
+        );
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].role, "system");
+        assert!(messages[1].content.contains("第 7 段"), "{}", messages[1].content);
+        assert!(messages[1].content.contains("第 3 页"));
+        assert!(messages[1].content.contains("Grounding LLM Reasoning"));
+    }
+
+    #[test]
+    fn parses_clean_json_and_tracks_skips() {
+        let reply = r#"{"triples":[
+            {"subject":"R-GCN","predicate":"采用","object":"message passing","confidence":0.9},
+            {"subject":"FB15k-237","predicate":"","object":"dataset","confidence":0.8},
+            {"subject":"R-GCN","predicate":"使用","object":"R-GCN","confidence":0.7}
+        ]}"#;
+        let (triples, report) = parse_triples(reply);
+        assert_eq!(triples.len(), 1, "{triples:?}");
+        assert_eq!(report, ParseReport { parsed: 1, skipped: 2 });
+        assert_eq!(triples[0].subject, "R-GCN");
+        assert_eq!(triples[0].confidence, 0.9);
+    }
+
+    #[test]
+    fn parses_json_with_fences_and_prose_around_it() {
+        let reply = "好的，以下是抽取结果：\n```json\n{\"triples\":[{\"subject\":\"LLM\", \"predicate\":\"基于\", \"object\":\"Transformer\", \"confidence\":\"0.85\"}]}\n```\n希望有帮助。";
+        let (triples, report) = parse_triples(reply);
+        assert_eq!(report.skipped, 0);
+        assert_eq!(triples.len(), 1);
+        assert_eq!(triples[0].confidence, 0.85, "字符串数字也能读");
+    }
+
+    #[test]
+    fn parses_bare_array_reply() {
+        let reply = r#"[{"subject":"A","predicate":"proposes","object":"B","confidence":1.7}]"#;
+        let (triples, report) = parse_triples(reply);
+        assert_eq!(report.parsed, 1);
+        assert_eq!(triples[0].confidence, 1.0, "越界置信度夹回 1");
+        assert_eq!(triples[0].predicate, "proposes");
+    }
+
+    #[test]
+    fn garbage_reply_yields_nothing_without_panicking() {
+        let (triples, report) = parse_triples("模型今天不想说 JSON");
+        assert!(triples.is_empty());
+        assert_eq!(report.parsed + report.skipped, 0);
+    }
+
+    #[test]
+    fn long_or_multiline_entities_are_rejected() {
+        let long = "x".repeat(90);
+        let reply = format!(r#"{{"triples":[{{"subject":"{long}","predicate":"使用","object":"y","confidence":0.5}}]}}"#);
+        let (triples, report) = parse_triples(&reply);
+        assert!(triples.is_empty());
+        assert_eq!(report.skipped, 1);
+    }
+
+    #[test]
+    fn predicate_synonyms_collapse_to_canonical_form() {
+        assert_eq!(normalize_predicate("采用"), "使用");
+        assert_eq!(normalize_predicate(" 利用 "), "使用");
+        assert_eq!(normalize_predicate("Uses"), "使用");
+        assert_eq!(normalize_predicate("outperforms"), "优于");
+        assert_eq!(normalize_predicate("based on"), "基于");
+        assert_eq!(normalize_predicate("提出 "), "提出");
+        // 表外谓词：基础归一后原样保留。
+        assert_eq!(normalize_predicate(" 引 用 "), "引用");
+        assert_eq!(normalize_predicate("Fails On"), "fails on");
+    }
+
+    #[test]
+    fn entity_normal_form_ignores_case_punct_and_spaces() {
+        assert_eq!(normalize_entity("R-GCN"), "rgcn");
+        assert_eq!(normalize_entity("RGCN"), "rgcn");
+        assert_eq!(normalize_entity("Knowledge Graph"), "knowledgegraph");
+        assert_eq!(normalize_entity("知识图谱"), "知识图谱");
+        assert_eq!(normalize_entity("Qwen2.5-72B"), "qwen2572b");
+    }
+
+    #[test]
+    fn real_page_text_segments_into_reasonable_sizes() {
+        // 页级缓存的真实形态：空行分段、段内有换行。取一段仿真的双栏文本。
+        let text = "Figure 1: Evidence-relative geometric grounding. The observed state.\n\nthe observed evidence must make the same decision in both worlds. It cannot.\n\nWe develop a theoretical perspective.";
+        let segments = segment_pages(&[page(2, text)], 2800);
+        assert_eq!(segments.len(), 1);
+        assert_eq!(segments[0].page, 2);
+        assert!(segments[0].text.starts_with("Figure 1"));
+    }
+}

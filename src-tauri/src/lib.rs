@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod brain;
 pub mod bridge;
 pub mod chat;
 pub mod collection;

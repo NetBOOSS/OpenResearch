@@ -205,6 +205,22 @@ impl Default for ChatOptions {
     }
 }
 
+/// 一次调用的 token 用量（从响应的 `usage` 里读；服务端没报就是 `None`）。
+/// 四期「科研大脑」的抽取成本核算靠它，字段缺失按 `None` 处理。
+///
+/// 序列化走前端惯用的 camelCase；OpenAI 兼容响应里 `usage` 是 snake_case，
+/// 反序列化用别名两头都认。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TokenUsage {
+    #[serde(alias = "prompt_tokens")]
+    pub prompt_tokens: Option<u64>,
+    #[serde(alias = "completion_tokens")]
+    pub completion_tokens: Option<u64>,
+    #[serde(alias = "total_tokens")]
+    pub total_tokens: Option<u64>,
+}
+
 /// 一次调用的完整结果。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,6 +230,8 @@ pub struct ChatOutcome {
     /// 思考过程（模型不输出时为空串）。不进对话正文。
     pub reasoning: String,
     pub finish_reason: Option<String>,
+    /// token 用量；服务端不回报时为 `None`。
+    pub usage: Option<TokenUsage>,
 }
 
 /// 流式过程中推给前端的事件，JSON 形如 `{"type":"delta","content":"你"}`。
@@ -580,6 +598,10 @@ pub fn parse_chat_completion(body: &str, secret: &str) -> Result<ChatOutcome, Ll
             .or_else(|| text(message, "reasoning"))
             .unwrap_or_default(),
         finish_reason: text(choice, "finish_reason"),
+        usage: value
+            .get("usage")
+            .filter(|usage| !usage.is_null())
+            .and_then(|usage| serde_json::from_value(usage.clone()).ok()),
     })
 }
 
@@ -976,6 +998,10 @@ mod tests {
                 content: "pong".to_string(),
                 reasoning: "想".to_string(),
                 finish_reason: Some("stop".to_string()),
+                usage: Some(TokenUsage {
+                    total_tokens: Some(3),
+                    ..Default::default()
+                }),
             }
         );
         let body = server.requests()[0].json();

@@ -23,6 +23,10 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         15,
         include_str!("migrations/0015_r5_session_permission.sql"),
     ),
+    (
+        16,
+        include_str!("migrations/0016_p4_brain.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -933,6 +937,96 @@ mod tests {
         assert!(rejected.is_err(), "约束之外的值不该存得进去");
 
         // 幂等：版本表只记一次 15，再跑一遍什么都不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// 四期 S1 的验收口径：带着文献的 0015 库升级到 0016。三张 kg_* 表建出来，
+    /// 实体按 (paper_id, name_norm) 去重、关系按归一谓词去重；删文献级联清掉
+    /// 三张表；run_migrations 再跑一遍不多不少。
+    #[test]
+    fn upgrading_a_v15_database_adds_knowledge_graph_tables() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v15 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 15)
+            .expect("0015 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v15) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);",
+        )
+        .expect("seed v15 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        // 升级后即可落图谱数据：同义谓词（采用/使用）与同名实体（大小写差异）都合并。
+        conn.execute_batch(
+            "INSERT INTO kg_entities(id, paper_id, name, name_norm, first_seen_segment)
+             VALUES (1, 1, 'R-GCN', 'rgcn', 1), (2, 1, 'Knowledge Graph', 'knowledgegraph', 2);
+             INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     confidence, source_segment, source_page)
+             VALUES (1, 1, 2, '使用', '使用', 0.9, 1, 1);",
+        )
+        .expect("seed kg data");
+        let dup_entity = conn.execute(
+            "INSERT INTO kg_entities(paper_id, name, name_norm)
+             VALUES (1, 'r-gcn', 'rgcn')",
+            [],
+        );
+        assert!(dup_entity.is_err(), "同名实体不该存两份");
+        let dup_relation = conn.execute(
+            "INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     confidence, source_segment, source_page)
+             VALUES (1, 1, 2, '采用', '使用', 0.8, 3, 2)",
+            [],
+        );
+        assert!(dup_relation.is_err(), "归一后同谓词的三元组不该存两份");
+        let bad_confidence = conn.execute(
+            "INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     confidence, source_segment, source_page)
+             VALUES (1, 1, 2, '属于', '属于', 1.5, 4, 2)",
+            [],
+        );
+        assert!(bad_confidence.is_err(), "置信度超出 0~1 要被拒");
+        let bad_status = conn.execute(
+            "INSERT INTO kg_runs(paper_id, fingerprint, status)
+             VALUES (1, 'fp', 'paused')",
+            [],
+        );
+        assert!(bad_status.is_err(), "状态取值要被约束挡住");
+
+        // 删文献：三张表一起清。
+        conn.execute("DELETE FROM papers WHERE id = 1", [])
+            .expect("delete paper");
+        for table in ["kg_entities", "kg_relations", "kg_runs"] {
+            let left: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .expect("count");
+            assert_eq!(left, 0, "{table} 应随文献级联删除");
+        }
+
+        // 幂等：版本表只记一次 16，再跑一遍什么都不变。
         run_migrations(&conn).expect("replay");
         let versions: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
