@@ -1,0 +1,62 @@
+[
+  {
+    "paper_id": 2,
+    "title": "Neural Architectures for Named Entity Recognition",
+    "status": null,
+    "fingerprint": null,
+    "segments_total": 0,
+    "segments_done": 0,
+    "triples": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "finished_at": null
+  },
+  {
+    "paper_id": 6,
+    "title": "Modeling Relational Data with Graph Convolutional Networks",
+    "status": null,
+    "fingerprint": null,
+    "segments_total": 0,
+    "segments_done": 0,
+    "triples": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "finished_at": null
+  },
+  {
+    "paper_id": 7,
+    "title": "Meta Relational Learning for Few-Shot Link Prediction in Knowledge Graphs",
+    "status": null,
+    "fingerprint": null,
+    "segments_total": 0,
+    "segments_done": 0,
+    "triples": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "finished_at": null
+  },
+  {
+    "paper_id": 8,
+    "title": "Grounding LLM Reasoning under Incomplete Graph Evidence",
+    "status": "done",
+    "fingerprint": "cc6e18d76fdab693b97ab44269c872f57ee8b5a03edc3002cb44937ba53efd41",
+    "segments_total": 37,
+    "segments_done": 37,
+    "triples": 430,
+    "prompt_tokens": 26808,
+    "completion_tokens": 56422,
+    "finished_at": "2026-12-28 06:13:46"
+  },
+  {
+    "paper_id": 9,
+    "title": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples",
+    "status": "done",
+    "fingerprint": "b9300a7049544ed7b58862197dab0b2269eb6f89cd786bc0382289db6f18cc50",
+    "segments_total": 41,
+    "segments_done": 41,
+    "triples": 490,
+    "prompt_tokens": 32975,
+    "completion_tokens": 57635,
+    "finished_at": "2026-12-28 06:17:22"
+  }
+]

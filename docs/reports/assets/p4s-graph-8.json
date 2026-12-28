@@ -1,0 +1,7715 @@
+{
+  "paper_id": 8,
+  "nodes": [
+    {
+      "id": 12,
+      "name": "soft grounding",
+      "mention_count": 12,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 132,
+      "name": "R",
+      "mention_count": 11,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 406,
+      "name": "query-dependent evidence state",
+      "mention_count": 8,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 39,
+      "name": "Grounding",
+      "mention_count": 7,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 51,
+      "name": "Finite slack",
+      "mention_count": 7,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 5,
+      "name": "evidence state",
+      "mention_count": 6,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 15,
+      "name": "hard conditioning",
+      "mention_count": 6,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 66,
+      "name": "hard grounding",
+      "mention_count": 6,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 14,
+      "name": "LLM prior",
+      "mention_count": 5,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 46,
+      "name": "evidence-relative grounding",
+      "mention_count": 5,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 118,
+      "name": "template",
+      "mention_count": 5,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 141,
+      "name": "ER(ρ)",
+      "mention_count": 5,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 240,
+      "name": "P Rλ",
+      "mention_count": 5,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 305,
+      "name": "bounded posterior movement",
+      "mention_count": 5,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 403,
+      "name": "graph",
+      "mention_count": 5,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 450,
+      "name": "KG-induced geometry",
+      "mention_count": 5,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 464,
+      "name": "Advances in Neural Information Processing Systems",
+      "mention_count": 5,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 532,
+      "name": "result",
+      "mention_count": 5,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 556,
+      "name": "P Rλ,μ(X0)",
+      "mention_count": 5,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 11,
+      "name": "prior",
+      "mention_count": 4,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 104,
+      "name": "Γ(q)",
+      "mention_count": 4,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 136,
+      "name": "“unsupported”",
+      "mention_count": 4,
+      "first_seen_segment": 7
+    },
+    {
+      "id": 150,
+      "name": "abstention",
+      "mention_count": 4,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 247,
+      "name": "grounding-strength parameter",
+      "mention_count": 4,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 378,
+      "name": "Relevance retrieval",
+      "mention_count": 4,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 443,
+      "name": "geometric and variational formulation",
+      "mention_count": 4,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 549,
+      "name": "four terms",
+      "mention_count": 4,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 9,
+      "name": "support regions",
+      "mention_count": 3,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 10,
+      "name": "language model",
+      "mention_count": 3,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 16,
+      "name": "infinite-penalty limit",
+      "mention_count": 3,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 26,
+      "name": "observable or reconstructed trajectory",
+      "mention_count": 3,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 41,
+      "name": "Two latent worlds",
+      "mention_count": 3,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 70,
+      "name": "textual states",
+      "mention_count": 3,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 77,
+      "name": "GraphRAG",
+      "mention_count": 3,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 81,
+      "name": "entities, relations, paths, and graph actions",
+      "mention_count": 3,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 100,
+      "name": "Observable reasoning trajectory",
+      "mention_count": 3,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 128,
+      "name": "G⋆",
+      "mention_count": 3,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 151,
+      "name": "evidence energy",
+      "mention_count": 3,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 192,
+      "name": "path energy Epath",
+      "mention_count": 3,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 231,
+      "name": "Hard support regions",
+      "mention_count": 3,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 233,
+      "name": "KG-enhanced reasoning",
+      "mention_count": 3,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 313,
+      "name": "retrieval",
+      "mention_count": 3,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 385,
+      "name": "support region",
+      "mention_count": 3,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 466,
+      "name": "From local to global: A GraphRAG approach to query-focused summarization",
+      "mention_count": 3,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 477,
+      "name": "Kg-gpt",
+      "mention_count": 3,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 497,
+      "name": "ReAct",
+      "mention_count": 3,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 500,
+      "name": "Qa-gnn",
+      "mention_count": 3,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 1,
+      "name": "Knowledge graphs",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 3,
+      "name": "large language models",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 6,
+      "name": "entity anchors",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 8,
+      "name": "path energies",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 13,
+      "name": "KL-regularized deformation",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 19,
+      "name": "supported route",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 24,
+      "name": "KG compatibility",
+      "mention_count": 2,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 32,
+      "name": "KG",
+      "mention_count": 2,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 34,
+      "name": "low-energy path in R",
+      "mention_count": 2,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 38,
+      "name": "missing support",
+      "mention_count": 2,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 40,
+      "name": "observed state",
+      "mention_count": 2,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 49,
+      "name": "observed evidence state",
+      "mention_count": 2,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 65,
+      "name": "KG evidence",
+      "mention_count": 2,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 67,
+      "name": "incomplete evidence",
+      "mention_count": 2,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 68,
+      "name": "KL-regularized posterior deformation",
+      "mention_count": 2,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 78,
+      "name": "graph organization",
+      "mention_count": 2,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 80,
+      "name": "KGQA",
+      "mention_count": 2,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 83,
+      "name": "graph agents",
+      "mention_count": 2,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 84,
+      "name": "Constrained decoding",
+      "mention_count": 2,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 89,
+      "name": "relation maps",
+      "mention_count": 2,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 97,
+      "name": "That lens",
+      "mention_count": 2,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 107,
+      "name": "pθ (ρ | q)",
+      "mention_count": 2,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 124,
+      "name": "posterior theory",
+      "mention_count": 2,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 143,
+      "name": "FR(q; ϵ)",
+      "mention_count": 2,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 144,
+      "name": "pRλ (ρ | q)",
+      "mention_count": 2,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 145,
+      "name": "grounding operator",
+      "mention_count": 2,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 154,
+      "name": "Tr−1",
+      "mention_count": 2,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 162,
+      "name": "Minimal intervention",
+      "mention_count": 2,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 177,
+      "name": "Geometry",
+      "mention_count": 2,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 195,
+      "name": "coefficients",
+      "mention_count": 2,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 199,
+      "name": "CR(q; ϵ)",
+      "mention_count": 2,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 213,
+      "name": "h",
+      "mention_count": 2,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 217,
+      "name": "missing 2014 edge",
+      "mention_count": 2,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 234,
+      "name": "prior distribution over possible trajectories",
+      "mention_count": 2,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 235,
+      "name": "incomplete graph evidence",
+      "mention_count": 2,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 237,
+      "name": "posterior",
+      "mention_count": 2,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 238,
+      "name": "P0",
+      "mention_count": 2,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 249,
+      "name": "EslackR",
+      "mention_count": 2,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 259,
+      "name": "EM",
+      "mention_count": 2,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 266,
+      "name": "Coverage-and-margin condition",
+      "mention_count": 2,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 279,
+      "name": "we",
+      "mention_count": 2,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 290,
+      "name": "posterior odds",
+      "mention_count": 2,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 295,
+      "name": "Theorem 3",
+      "mention_count": 2,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 298,
+      "name": "likelihood ratio",
+      "mention_count": 2,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 309,
+      "name": "increasing λ",
+      "mention_count": 2,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 312,
+      "name": "random process",
+      "mention_count": 2,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 322,
+      "name": "coverage",
+      "mention_count": 2,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 331,
+      "name": "selective rule",
+      "mention_count": 2,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 339,
+      "name": "Calibration",
+      "mention_count": 2,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 344,
+      "name": "faithful generation",
+      "mention_count": 2,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 345,
+      "name": "claim of support",
+      "mention_count": 2,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 356,
+      "name": "classical energy Tr(H⊤LH)",
+      "mention_count": 2,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 361,
+      "name": "ΩR(H)",
+      "mention_count": 2,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 386,
+      "name": "Selective grounding",
+      "mention_count": 2,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 436,
+      "name": "relation residual scales",
+      "mention_count": 2,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 438,
+      "name": "reliability weights",
+      "mention_count": 2,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 440,
+      "name": "slack costs",
+      "mention_count": 2,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 444,
+      "name": "hard constraints",
+      "mention_count": 2,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 461,
+      "name": "KG support",
+      "mention_count": 2,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 463,
+      "name": "Translating embeddings for modeling multi-relational data",
+      "mention_count": 2,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 474,
+      "name": "KG-agent",
+      "mention_count": 2,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 480,
+      "name": "A tutorial on energy-based learning",
+      "mention_count": 2,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 483,
+      "name": "Retrieval-augmented generation",
+      "mention_count": 2,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 485,
+      "name": "Reasoning on graphs",
+      "mention_count": 2,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 487,
+      "name": "International Conference on Learning Representations",
+      "mention_count": 2,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 488,
+      "name": "Unifying large language models and knowledge graphs: A roadmap",
+      "mention_count": 2,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 492,
+      "name": "Chain-of-thought prompting elicits reasoning in large language models",
+      "mention_count": 2,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 493,
+      "name": "Tree of thoughts: Deliberate problem solving with large language models",
+      "mention_count": 2,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 499,
+      "name": "language models",
+      "mention_count": 2,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 502,
+      "name": "appendices",
+      "mention_count": 2,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 511,
+      "name": "CR",
+      "mention_count": 2,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 522,
+      "name": "partition (Γ+, Γ−)",
+      "mention_count": 2,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 525,
+      "name": "independent evidence states",
+      "mention_count": 2,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 540,
+      "name": "larger λ",
+      "mention_count": 2,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 555,
+      "name": "projection-style revision operator",
+      "mention_count": 2,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 559,
+      "name": "dA(X, X0)2",
+      "mention_count": 2,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 564,
+      "name": "ProjCR(q;ϵ)(X0)",
+      "mention_count": 2,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 569,
+      "name": "Equations (28)–(30)",
+      "mention_count": 2,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 586,
+      "name": "Laplacian energy",
+      "mention_count": 2,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 587,
+      "name": "λℓ∥bhℓ∥22",
+      "mention_count": 2,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 591,
+      "name": "Classical Laplacian regularization",
+      "mention_count": 2,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 595,
+      "name": "relation-aware residual",
+      "mention_count": 2,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 597,
+      "name": "spectral observation",
+      "mention_count": 2,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 2,
+      "name": "large language models (LLMs)",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 4,
+      "name": "flexible interface",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 7,
+      "name": "typed relation residuals",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 17,
+      "name": "framework",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 18,
+      "name": "stability bounds",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 20,
+      "name": "LOU SEAL",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 21,
+      "name": "mascot relation",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 22,
+      "name": "Answer-level evaluation",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 23,
+      "name": "failures",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 25,
+      "name": "declared support",
+      "mention_count": 1,
+      "first_seen_segment": 1
+    },
+    {
+      "id": 27,
+      "name": "output-facing sequence of claims",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 28,
+      "name": "window into the model's hidden causal computation",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 29,
+      "name": "KG-enhanced systems",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 30,
+      "name": "evidence",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 31,
+      "name": "linked entities, retrieved subgraphs, typed paths, graph actions, or provenance",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 33,
+      "name": "complete truth set",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 35,
+      "name": "evidence support",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 36,
+      "name": "certificate of truth",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 37,
+      "name": "failure to find such a path",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 42,
+      "name": "same observed state",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 43,
+      "name": "missing claim",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 44,
+      "name": "hard rule",
+      "mention_count": 1,
+      "first_seen_segment": 2
+    },
+    {
+      "id": 45,
+      "name": "KG-enhanced LLM reasoning",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 47,
+      "name": "KG-enhanced grounding",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 48,
+      "name": "posterior deformation",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 50,
+      "name": "energy",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 52,
+      "name": "unsupported but non-contradicted trajectories",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 53,
+      "name": "hard feasible-set conditioning",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 54,
+      "name": "infinite-penalty boundary case",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 55,
+      "name": "Entities",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 56,
+      "name": "anchors",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 57,
+      "name": "typed relations",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 58,
+      "name": "compatibility maps",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 59,
+      "name": "paths",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 60,
+      "name": "relational compositions",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 61,
+      "name": "energy sublevel sets",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 62,
+      "name": "construction",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 63,
+      "name": "Euclidean KG embedding",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 64,
+      "name": "relational-geometric framework",
+      "mention_count": 1,
+      "first_seen_segment": 3
+    },
+    {
+      "id": 69,
+      "name": "chain-of-thought",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 71,
+      "name": "tree-structured reasoning",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 72,
+      "name": "graph-of-thought procedures",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 73,
+      "name": "reason-and-act prompting",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 74,
+      "name": "actions",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 75,
+      "name": "RAG",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 76,
+      "name": "retrieved evidence",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 79,
+      "name": "graph neural retrieval",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 82,
+      "name": "path-reasoning systems",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 85,
+      "name": "admissibility",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 86,
+      "name": "KG-grounded and faithful generation",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 87,
+      "name": "traceable to evidence",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 88,
+      "name": "KG embeddings",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 90,
+      "name": "TransE translations",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 91,
+      "name": "energy-based learning",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 92,
+      "name": "general vocabulary for compatibility",
+      "mention_count": 1,
+      "first_seen_segment": 4
+    },
+    {
+      "id": 93,
+      "name": "Surveys",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 94,
+      "name": "KG-enhanced LLM work",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 95,
+      "name": "The perspective here",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 96,
+      "name": "those taxonomies",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 98,
+      "name": "information assumptions",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 99,
+      "name": "existing systems",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 101,
+      "name": "finite sequence",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 102,
+      "name": "utterances, extracted claims, tool observations, or graph actions",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 103,
+      "name": "hidden causal computation",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 105,
+      "name": "finite candidate set",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 106,
+      "name": "T(q)",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 108,
+      "name": "zero prior",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 109,
+      "name": "KL-regularized grounding",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 110,
+      "name": "candidate generation",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 111,
+      "name": "upstream support condition",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 112,
+      "name": "zT",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 113,
+      "name": "final answer or decision",
+      "mention_count": 1,
+      "first_seen_segment": 5
+    },
+    {
+      "id": 114,
+      "name": "semantic trajectory",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 115,
+      "name": "operational representation map",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 116,
+      "name": "dprod",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 117,
+      "name": "semantic metric space",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 119,
+      "name": "dynamic time warping over claim embeddings",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 120,
+      "name": "edit costs on extracted claims",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 121,
+      "name": "discrete Fréchet alignments",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 122,
+      "name": "optimal transport over claim sets",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 123,
+      "name": "alignment of entity–relation events",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 125,
+      "name": "well-defined energy",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 126,
+      "name": "projection statements",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 127,
+      "name": "genuine metric",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 129,
+      "name": "epistemic properties",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 130,
+      "name": "grounding algorithm",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 131,
+      "name": "system",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 133,
+      "name": "GR",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 134,
+      "name": "evidence-relative energy",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 135,
+      "name": "slack-extended energy",
+      "mention_count": 1,
+      "first_seen_segment": 6
+    },
+    {
+      "id": 137,
+      "name": "evidence statuses",
+      "mention_count": 1,
+      "first_seen_segment": 7
+    },
+    {
+      "id": 138,
+      "name": "true missing fact",
+      "mention_count": 1,
+      "first_seen_segment": 7
+    },
+    {
+      "id": 139,
+      "name": "false fluent claim",
+      "mention_count": 1,
+      "first_seen_segment": 7
+    },
+    {
+      "id": 140,
+      "name": "LLM trajectory prior on Γ(q)",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 142,
+      "name": "evidence-relative trajectory energy",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 146,
+      "name": "{ANSWER, ABSTAIN, RETRIEVE, VERIFY}",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 147,
+      "name": "observed information",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 148,
+      "name": "semantic judgment of falsehood",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 149,
+      "name": "Axiom 2: Non-falsity of absence",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 152,
+      "name": "r(u, v) 与 r(v, u)",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 153,
+      "name": "reversed transition",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 155,
+      "name": "Axiom 4: Contradiction dominance",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 156,
+      "name": "ER(ρb) ≥ ER(ρu) + κR",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 157,
+      "name": "BR",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 158,
+      "name": "contradicted states",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 159,
+      "name": "UR",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 160,
+      "name": "unsupported states",
+      "mention_count": 1,
+      "first_seen_segment": 8
+    },
+    {
+      "id": 161,
+      "name": "Axiom 5",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 163,
+      "name": "Posterior-level minimal intervention",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 164,
+      "name": "πR ∈ arg minπ≪p θ {KL(π∥pθ ) + λREπ [ER]}",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 165,
+      "name": "distributional deformation",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 166,
+      "name": "Axiom 6",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 167,
+      "name": "Coverage awareness",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 168,
+      "name": "Constraint strength",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 169,
+      "name": "evidence coverage",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 170,
+      "name": "cost of missing support",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 171,
+      "name": "Axiom 7",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 172,
+      "name": "Stability under evidence perturbation",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 173,
+      "name": "Axiom 8",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 174,
+      "name": "Abstention consistency",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 175,
+      "name": "decision space",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 176,
+      "name": "natural default under incomplete openworld evidence",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 178,
+      "name": "distances",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 179,
+      "name": "relation-conditioned compatibility functions",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 180,
+      "name": "geometric realization",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 181,
+      "name": "entity map η : VR → M",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 182,
+      "name": "retrieved triple e = (u, r, v)",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 183,
+      "name": "residual crel(e; R)",
+      "mention_count": 1,
+      "first_seen_segment": 9
+    },
+    {
+      "id": 184,
+      "name": "probabilistic reading we",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 185,
+      "name": "Pr(e reliable | provenance(e), R)",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 186,
+      "name": "− log we",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 187,
+      "name": "reliability cost",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 188,
+      "name": "ψi(ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 189,
+      "name": "claim- or mention-level representation",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 190,
+      "name": "assignment a",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 191,
+      "name": "entities or edges in a path γ",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 193,
+      "name": "cent(Xρ, a)",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 194,
+      "name": "crel((vi−1, ri, vi); R)",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 196,
+      "name": "quantities whose raw units need not agree",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 197,
+      "name": "evidence-state-dependent trust parameters",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 198,
+      "name": "best-path energy EminR(ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 200,
+      "name": "evidence-relative support region",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 201,
+      "name": "GraphRAG retriever",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 202,
+      "name": "baseball community containing Lou Seal and the Giants",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 203,
+      "name": "generated step",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 204,
+      "name": "MASCOTOF",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 205,
+      "name": "Community relevance",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 206,
+      "name": "direction of the transition",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 207,
+      "name": "typed residual",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 208,
+      "name": "small energy to LOU SEAL MASCOTOF→GIANTS and large energy to its reversal",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 209,
+      "name": "distance dist(Xρ, CR(q; ϵ))",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 210,
+      "name": "evidence-support signal",
+      "mention_count": 1,
+      "first_seen_segment": 10
+    },
+    {
+      "id": 211,
+      "name": "h(q, R, ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 212,
+      "name": "deterministic hard-grounding rule",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 214,
+      "name": "observed input",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 215,
+      "name": "same observable input",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 216,
+      "name": "W1",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 218,
+      "name": "W2",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 219,
+      "name": "LOU SEAL MASCOT→GIANTS",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 220,
+      "name": "championship edge",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 221,
+      "name": "two requirements",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 222,
+      "name": "same conclusion",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 223,
+      "name": "randomized hard-grounding rules",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 224,
+      "name": "candidate",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 225,
+      "name": "truth",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 226,
+      "name": "Figure 2",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 227,
+      "name": "two-world indistinguishability",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 228,
+      "name": "defensible evidence label",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 229,
+      "name": "W1 与 W2",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 230,
+      "name": "same observed evidence state",
+      "mention_count": 1,
+      "first_seen_segment": 12
+    },
+    {
+      "id": 232,
+      "name": "observed graph",
+      "mention_count": 1,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 236,
+      "name": "zero-one filter",
+      "mention_count": 1,
+      "first_seen_segment": 14
+    },
+    {
+      "id": 239,
+      "name": "LLM prior pθ",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 241,
+      "name": "KL(P ∥P0) + λ Eρ∼P [ER(ρ)]",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 242,
+      "name": "trajectories",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 243,
+      "name": "Theorem 2",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 244,
+      "name": "P Rλ 的唯一解",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 245,
+      "name": "P0(ρ | q) exp{−λER(ρ)} / ZR(λ)",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 246,
+      "name": "posterior regularization",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 248,
+      "name": "graph absence 与 open-world uncertainty",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 250,
+      "name": "cost of unsupportedness",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 251,
+      "name": "retrieval coverage",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 252,
+      "name": "min{EminR (ρ), κR(ρ)}",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 253,
+      "name": "Proposition 5",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 254,
+      "name": "P Rλ 集中于 MR",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 255,
+      "name": "MR",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 256,
+      "name": "arg min ρ∈Γ(q) ER(ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 15
+    },
+    {
+      "id": 257,
+      "name": "Proposition 6",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 258,
+      "name": "soft posterior",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 260,
+      "name": "truncated energy",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 261,
+      "name": "feasible set SR",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 262,
+      "name": "boundary case",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 263,
+      "name": "open-world graphs",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 264,
+      "name": "completeness assumptions",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 265,
+      "name": "Proposition 7",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 267,
+      "name": "soft MAP selection",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 268,
+      "name": "correctness",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 269,
+      "name": "external task criterion",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 270,
+      "name": "correct answer-bearing trajectory",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 271,
+      "name": "unique MAP trajectory",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 272,
+      "name": "sufficient support path",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 273,
+      "name": "required edges",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 274,
+      "name": "successful retrieval",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 275,
+      "name": "event M",
+      "mention_count": 1,
+      "first_seen_segment": 16
+    },
+    {
+      "id": 276,
+      "name": "evidence-induced reweighting relative to the LLM prior",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 277,
+      "name": "relation-residual scale",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 278,
+      "name": "trust in typed KG transitions",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 280,
+      "name": "edge reliability",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 281,
+      "name": "provenance, extraction, or temporal confidence",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 282,
+      "name": "unsupportedness slack",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 283,
+      "name": "cost of missing graph support",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 284,
+      "name": "path-aggregation temperature",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 285,
+      "name": "uncertainty over alternative paths",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 286,
+      "name": "Table 3",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 287,
+      "name": "calibration parameters in the soft-grounding formulation",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 288,
+      "name": "calibration parameters",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 289,
+      "name": "evidence-state and system dependent",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 291,
+      "name": "prior-odds term",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 292,
+      "name": "evidence-margin term",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 293,
+      "name": "Corollary 1",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 294,
+      "name": "Pairwise ranking special case",
+      "mention_count": 1,
+      "first_seen_segment": 17
+    },
+    {
+      "id": 296,
+      "name": "posterior stability under evidence perturbation",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 297,
+      "name": "oscS (ER − ER′ )",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 299,
+      "name": "[e−λω , eλω ]",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 300,
+      "name": "log-ratio bound",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 301,
+      "name": "supρ∈S |ER(ρ) − ER′ (ρ)| ≤ δ",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 302,
+      "name": "ω ≤ 2δ",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 303,
+      "name": "Proposition 8",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 304,
+      "name": "bounded perturbations in entity alignment",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 306,
+      "name": "bounded perturbations in typed relation residuals",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 307,
+      "name": "bounded perturbations in reliability weights",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 308,
+      "name": "bounded perturbations in finite slack costs",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 310,
+      "name": "graph evidence",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 311,
+      "name": "sensitivity to energy error",
+      "mention_count": 1,
+      "first_seen_segment": 19
+    },
+    {
+      "id": 314,
+      "name": "documents or graph neighborhoods",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 315,
+      "name": "entity linking",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 316,
+      "name": "nodes",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 317,
+      "name": "extraction or KG lookup",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 318,
+      "name": "typed edges",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 319,
+      "name": "temporal or provenance filters",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 320,
+      "name": "edges",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 321,
+      "name": "latent complete world graph",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 323,
+      "name": "independent edge-retention rate",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 324,
+      "name": "schema mismatch",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 325,
+      "name": "true claim",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 326,
+      "name": "grounding energy",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 327,
+      "name": "candidate evidence state",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 328,
+      "name": "unsupportedness",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 329,
+      "name": "pair (R, ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 330,
+      "name": "open-world uncertainty",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 332,
+      "name": "grounded answer",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 333,
+      "name": "sR(ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 334,
+      "name": "support score",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 335,
+      "name": "conditional error rate",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 336,
+      "name": "1 − θ",
+      "mention_count": 1,
+      "first_seen_segment": 20
+    },
+    {
+      "id": 337,
+      "name": "graph compatibility",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 338,
+      "name": "calibrated truth probability",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 340,
+      "name": "empirical or domain-modeling assumption",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 341,
+      "name": "selective abstention",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 342,
+      "name": "scalar support score",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 343,
+      "name": "external correctness event",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 346,
+      "name": "ordinary generation",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 347,
+      "name": "separation among answer content, graph support, and residual uncertainty",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 348,
+      "name": "unsupported trajectory",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 349,
+      "name": "graph-verified",
+      "mention_count": 1,
+      "first_seen_segment": 21
+    },
+    {
+      "id": 350,
+      "name": "Trajectory-level energy",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 351,
+      "name": "inference time",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 352,
+      "name": "Graph structure",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 353,
+      "name": "representations",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 354,
+      "name": "relevant regularizer",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 355,
+      "name": "relation type and direction",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 357,
+      "name": "homophily",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 358,
+      "name": "L = D − A",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 359,
+      "name": "KG edge",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 360,
+      "name": "different semantic roles",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 362,
+      "name": "relation-conditioned prediction",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 363,
+      "name": "Proposition 10",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 364,
+      "name": "classical Laplacian as a special case",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 365,
+      "name": "classical Laplacian",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 366,
+      "name": "ordered-arc convention",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 367,
+      "name": "essential",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 368,
+      "name": "ordinary Laplacian smoothing",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 369,
+      "name": "homogeneous identity-relation reduction",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 370,
+      "name": "untyped energy ∥hp − ha∥2",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 371,
+      "name": "author–paper role distinction",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 372,
+      "name": "translation map TWRITES",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 373,
+      "name": "role separation",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 374,
+      "name": "untyped penalty",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 375,
+      "name": "wrong invariance",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 376,
+      "name": "forward triple",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 377,
+      "name": "hv = Tr(hu)",
+      "mention_count": 1,
+      "first_seen_segment": 22
+    },
+    {
+      "id": 379,
+      "name": "model context",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 380,
+      "name": "feasibility constraint",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 381,
+      "name": "Graph neighborhoods",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 382,
+      "name": "expose useful information",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 383,
+      "name": "Finite energy and KL-regularized posterior deformation",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 384,
+      "name": "Observed evidence changes answer probabilities",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 387,
+      "name": "calibrated support threshold",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 388,
+      "name": "Table 4",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 389,
+      "name": "Constraint regimes",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 390,
+      "name": "Tr(x) = x + r",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 391,
+      "name": "reversed residual 2∥r∥",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 392,
+      "name": "inverse relation",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 393,
+      "name": "FRANCE CAPITAL→PARIS",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 394,
+      "name": "Paris has capital France",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 395,
+      "name": "typed directed residual",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 396,
+      "name": "this error",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 397,
+      "name": "TransE",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 398,
+      "name": "Tr(hu) = hu + r",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 399,
+      "name": "Bilinear models",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 400,
+      "name": "sr(u, v) = h⊤u Wr hv",
+      "mention_count": 1,
+      "first_seen_segment": 23
+    },
+    {
+      "id": 401,
+      "name": "separation",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 402,
+      "name": "taxonomy of grounding regimes",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 404,
+      "name": "posterior reweighting",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 405,
+      "name": "verification",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 407,
+      "name": "graph-agent systems",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 408,
+      "name": "linking",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 409,
+      "name": "extraction",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 410,
+      "name": "graph traversal",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 411,
+      "name": "tool calls",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 412,
+      "name": "theory",
+      "mention_count": 1,
+      "first_seen_segment": 24
+    },
+    {
+      "id": 413,
+      "name": "entity coverage",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 414,
+      "name": "downstream support claim",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 415,
+      "name": "exploratory search",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 416,
+      "name": "brainstorming",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 417,
+      "name": "factual QA",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 418,
+      "name": "decision support",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 419,
+      "name": "scientific summarization",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 420,
+      "name": "closed-world relations",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 421,
+      "name": "graded evidence signal",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 422,
+      "name": "soft grounding system",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 423,
+      "name": "evidence scores",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 424,
+      "name": "hard grounding system",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 425,
+      "name": "coverage assumptions",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 426,
+      "name": "abstain",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 427,
+      "name": "path",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 428,
+      "name": "graph snapshot",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 429,
+      "name": "retrieved community",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 430,
+      "name": "directed transition",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 431,
+      "name": "KG-enhanced system",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 432,
+      "name": "adding graph context to a prompt",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 433,
+      "name": "grounding a reasoning trajectory",
+      "mention_count": 1,
+      "first_seen_segment": 25
+    },
+    {
+      "id": 434,
+      "name": "LLM hallucination",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 435,
+      "name": "mismatches among retrieval relevance, trajectory support, and communication",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 437,
+      "name": "typed graph structure",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 439,
+      "name": "provenance and freshness",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 441,
+      "name": "penalty for missing support",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 442,
+      "name": "how far evidence may move the model prior",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 445,
+      "name": "closure assumptions",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 446,
+      "name": "softer method that admits uncertainty",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 447,
+      "name": "evidential commitment",
+      "mention_count": 1,
+      "first_seen_segment": 26
+    },
+    {
+      "id": 448,
+      "name": "KG-enhanced LLM grounding",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 449,
+      "name": "epistemic state",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 451,
+      "name": "typed residuals",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 452,
+      "name": "alternative-path distributions",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 453,
+      "name": "LLM trajectory prior",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 454,
+      "name": "candidacy",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 455,
+      "name": "posterior support",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 456,
+      "name": "entity alignment",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 457,
+      "name": "Selective risk",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 458,
+      "name": "calibrated confidence",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 459,
+      "name": "homogeneous graph smoothing",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 460,
+      "name": "directed KG semantics",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 462,
+      "name": "factual truth",
+      "mention_count": 1,
+      "first_seen_segment": 28
+    },
+    {
+      "id": 465,
+      "name": "Convolutional neural networks on graphs with fast localized spectral filtering",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 467,
+      "name": "arXiv preprint arXiv:2404.16130",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 468,
+      "name": "Posterior regularization for structured latent variable models",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 469,
+      "name": "Journal of Machine Learning Research",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 470,
+      "name": "Antoine Bordes",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 471,
+      "name": "Darren Edge",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 472,
+      "name": "Harnessing deep neural networks with logic rules",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 473,
+      "name": "Zhiting Hu",
+      "mention_count": 1,
+      "first_seen_segment": 29
+    },
+    {
+      "id": 475,
+      "name": "autonomous agent framework",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 476,
+      "name": "complex reasoning over knowledge graph",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 478,
+      "name": "Findings of the Association for Computational Linguistics: EMNLP 2023",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 479,
+      "name": "general framework for reasoning on knowledge graphs",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 481,
+      "name": "Predicting Structured Data",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 482,
+      "name": "MIT Press",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 484,
+      "name": "knowledge-intensive NLP tasks",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 486,
+      "name": "Faithful and interpretable large language model reasoning",
+      "mention_count": 1,
+      "first_seen_segment": 30
+    },
+    {
+      "id": 489,
+      "name": "IEEE Transactions on Knowledge and Data Engineering",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 490,
+      "name": "Graph retrieval-augmented generation for large language models: A survey",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 491,
+      "name": "2024 Conference on AI, Science, Engineering, and Technology (AIxSET)",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 494,
+      "name": "Shirui Pan",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 495,
+      "name": "Jason Wei",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 496,
+      "name": "Shunyu Yao",
+      "mention_count": 1,
+      "first_seen_segment": 31
+    },
+    {
+      "id": 498,
+      "name": "reasoning and acting",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 501,
+      "name": "question answering",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 503,
+      "name": "technical supplements",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 504,
+      "name": "KL-regularized posterior account",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 505,
+      "name": "incomplete observation states",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 506,
+      "name": "hard-grounding non-identifiability",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 507,
+      "name": "finite-energy stability",
+      "mention_count": 1,
+      "first_seen_segment": 32
+    },
+    {
+      "id": 508,
+      "name": "Proposition 11",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 509,
+      "name": "coverage-limited hard support and finite-slack preservation",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 510,
+      "name": "hard retention event",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 512,
+      "name": "hard retention",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 513,
+      "name": "soft energy",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 514,
+      "name": "B",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 515,
+      "name": "p0e−λB",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 516,
+      "name": "ZH(R)",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 517,
+      "name": "pθ(FR(q;ϵ)|q)",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 518,
+      "name": "retaining ρ†",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 519,
+      "name": "Proposition 12",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 520,
+      "name": "Averaged-evidence soft selection",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 521,
+      "name": "correct answer-bearing trajectories",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 523,
+      "name": "external correctness criterion",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 524,
+      "name": "R1,...,Rm",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 526,
+      "name": "ERi(ρ)",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 527,
+      "name": "[0, B]",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 528,
+      "name": "bρm",
+      "mention_count": 1,
+      "first_seen_segment": 33
+    },
+    {
+      "id": 529,
+      "name": "Proof",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 530,
+      "name": "Hoeffding’s inequality",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 531,
+      "name": "empirical minimizer",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 533,
+      "name": "repeated retrieval",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 534,
+      "name": "multiple KG snapshots",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 535,
+      "name": "evidence-acquisition rounds",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 536,
+      "name": "general answer-accuracy theorem",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 537,
+      "name": "bounded energies",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 538,
+      "name": "Proposition 13",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 539,
+      "name": "Constraint-strength tradeoff",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 541,
+      "name": "measured graph violation",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 542,
+      "name": "cost of departing from the prior preference",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 543,
+      "name": "F",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 544,
+      "name": "LLM-prior or minimal-intervention cost",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 545,
+      "name": "KG violation",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 546,
+      "name": "posterior deformation over a finite candidate set",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 547,
+      "name": "unified trajectory objective",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 548,
+      "name": "relation-aware representation penalty",
+      "mention_count": 1,
+      "first_seen_segment": 34
+    },
+    {
+      "id": 550,
+      "name": "LLM plausibility",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 551,
+      "name": "graded evidence-relative support",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 552,
+      "name": "displacement toward an evidence support region",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 553,
+      "name": "typed representation-level regularization",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 554,
+      "name": "truth set",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 557,
+      "name": "initial semantic trajectory X0",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 558,
+      "name": "arg min",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 560,
+      "name": "λER(X; q)",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 561,
+      "name": "μΩR(X)",
+      "mention_count": 1,
+      "first_seen_segment": 35
+    },
+    {
+      "id": 562,
+      "name": "hard support set",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 563,
+      "name": "metric projection",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 565,
+      "name": "Existence",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 566,
+      "name": "Proposition 1",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 567,
+      "name": "uniqueness",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 568,
+      "name": "Hilbert space",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 570,
+      "name": "entity correction",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 571,
+      "name": "relation-aware revision",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 572,
+      "name": "Hard projection",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 573,
+      "name": "coverage and completeness requirements",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 574,
+      "name": "Proposition 14",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 575,
+      "name": "Set-level energy-gap suppression",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 576,
+      "name": "contradicted trajectories",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 577,
+      "name": "supported set",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 578,
+      "name": "Contradiction dominance",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 579,
+      "name": "explicit counter-support",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 580,
+      "name": "Proposition 15",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 581,
+      "name": "Coverage-conditional amplification",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 582,
+      "name": "correct feasible trajectories",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 583,
+      "name": "FR",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 584,
+      "name": "Theorem 1",
+      "mention_count": 1,
+      "first_seen_segment": 36
+    },
+    {
+      "id": 585,
+      "name": "Proposition 16",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 588,
+      "name": "Tr(H⊤LH)",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 589,
+      "name": "homogeneous undirected graph",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 590,
+      "name": "L = U ΛU ⊤",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 592,
+      "name": "high-frequency variation",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 593,
+      "name": "homophily assumption",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 594,
+      "name": "Typed directed KGs",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 596,
+      "name": "Eq. (24)",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    },
+    {
+      "id": 598,
+      "name": "special-case comparison in Section 9",
+      "mention_count": 1,
+      "first_seen_segment": 37
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "subject_id": 1,
+      "object_id": 2,
+      "predicate": "引导",
+      "predicate_norm": "引导",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 2,
+      "subject_id": 3,
+      "object_id": 4,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.85,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 3,
+      "subject_id": 5,
+      "object_id": 6,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 4,
+      "subject_id": 5,
+      "object_id": 7,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 5,
+      "subject_id": 5,
+      "object_id": 8,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 6,
+      "subject_id": 5,
+      "object_id": 9,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 7,
+      "subject_id": 10,
+      "object_id": 11,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.88,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 8,
+      "subject_id": 12,
+      "object_id": 13,
+      "predicate": "表述为",
+      "predicate_norm": "表述为",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 9,
+      "subject_id": 13,
+      "object_id": 14,
+      "predicate": "作用于",
+      "predicate_norm": "作用于",
+      "confidence": 0.8,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 10,
+      "subject_id": 15,
+      "object_id": 16,
+      "predicate": "表现为",
+      "predicate_norm": "表现为",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 11,
+      "subject_id": 17,
+      "object_id": 18,
+      "predicate": "给出",
+      "predicate_norm": "提出",
+      "confidence": 0.85,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 12,
+      "subject_id": 19,
+      "object_id": 20,
+      "predicate": "锚定",
+      "predicate_norm": "锚定",
+      "confidence": 0.9,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 13,
+      "subject_id": 19,
+      "object_id": 21,
+      "predicate": "遵循",
+      "predicate_norm": "遵循",
+      "confidence": 0.85,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 14,
+      "subject_id": 22,
+      "object_id": 23,
+      "predicate": "掩盖",
+      "predicate_norm": "掩盖",
+      "confidence": 0.8,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 15,
+      "subject_id": 24,
+      "object_id": 25,
+      "predicate": "视为",
+      "predicate_norm": "视为",
+      "confidence": 0.85,
+      "source_segment": 1,
+      "source_page": 1
+    },
+    {
+      "id": 16,
+      "subject_id": 26,
+      "object_id": 27,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.92,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 17,
+      "subject_id": 26,
+      "object_id": 28,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.9,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 18,
+      "subject_id": 26,
+      "object_id": 29,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 19,
+      "subject_id": 30,
+      "object_id": 31,
+      "predicate": "经由",
+      "predicate_norm": "经由",
+      "confidence": 0.88,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 20,
+      "subject_id": 32,
+      "object_id": 33,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.9,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 21,
+      "subject_id": 34,
+      "object_id": 35,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.88,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 22,
+      "subject_id": 34,
+      "object_id": 36,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.88,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 23,
+      "subject_id": 37,
+      "object_id": 38,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 24,
+      "subject_id": 39,
+      "object_id": 40,
+      "predicate": "相对于",
+      "predicate_norm": "相对于",
+      "confidence": 0.9,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 25,
+      "subject_id": 41,
+      "object_id": 42,
+      "predicate": "产生",
+      "predicate_norm": "产生",
+      "confidence": 0.88,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 26,
+      "subject_id": 41,
+      "object_id": 43,
+      "predicate": "分歧于",
+      "predicate_norm": "分歧于",
+      "confidence": 0.85,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 27,
+      "subject_id": 44,
+      "object_id": 40,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.82,
+      "source_segment": 2,
+      "source_page": 1
+    },
+    {
+      "id": 28,
+      "subject_id": 45,
+      "object_id": 46,
+      "predicate": "形式化为",
+      "predicate_norm": "形式化为",
+      "confidence": 0.92,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 29,
+      "subject_id": 47,
+      "object_id": 48,
+      "predicate": "建模为",
+      "predicate_norm": "建模为",
+      "confidence": 0.9,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 30,
+      "subject_id": 49,
+      "object_id": 50,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.9,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 31,
+      "subject_id": 39,
+      "object_id": 11,
+      "predicate": "重加权",
+      "predicate_norm": "重加权",
+      "confidence": 0.85,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 32,
+      "subject_id": 51,
+      "object_id": 52,
+      "predicate": "保留",
+      "predicate_norm": "保留",
+      "confidence": 0.88,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 33,
+      "subject_id": 53,
+      "object_id": 54,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 34,
+      "subject_id": 55,
+      "object_id": 56,
+      "predicate": "作为",
+      "predicate_norm": "作为",
+      "confidence": 0.9,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 35,
+      "subject_id": 57,
+      "object_id": 58,
+      "predicate": "作为",
+      "predicate_norm": "作为",
+      "confidence": 0.85,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 36,
+      "subject_id": 59,
+      "object_id": 60,
+      "predicate": "作为",
+      "predicate_norm": "作为",
+      "confidence": 0.86,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 37,
+      "subject_id": 61,
+      "object_id": 9,
+      "predicate": "作为",
+      "predicate_norm": "作为",
+      "confidence": 0.82,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 38,
+      "subject_id": 62,
+      "object_id": 63,
+      "predicate": "不要求",
+      "predicate_norm": "不要求",
+      "confidence": 0.85,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 39,
+      "subject_id": 64,
+      "object_id": 65,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.86,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 40,
+      "subject_id": 66,
+      "object_id": 67,
+      "predicate": "受限于",
+      "predicate_norm": "受限于",
+      "confidence": 0.86,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 41,
+      "subject_id": 12,
+      "object_id": 68,
+      "predicate": "刻画为",
+      "predicate_norm": "刻画为",
+      "confidence": 0.9,
+      "source_segment": 3,
+      "source_page": 2
+    },
+    {
+      "id": 42,
+      "subject_id": 69,
+      "object_id": 70,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.85,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 43,
+      "subject_id": 71,
+      "object_id": 70,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 44,
+      "subject_id": 72,
+      "object_id": 70,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 45,
+      "subject_id": 73,
+      "object_id": 74,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 46,
+      "subject_id": 75,
+      "object_id": 76,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.9,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 47,
+      "subject_id": 77,
+      "object_id": 78,
+      "predicate": "保留",
+      "predicate_norm": "保留",
+      "confidence": 0.85,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 48,
+      "subject_id": 79,
+      "object_id": 78,
+      "predicate": "保留",
+      "predicate_norm": "保留",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 49,
+      "subject_id": 80,
+      "object_id": 81,
+      "predicate": "显式化",
+      "predicate_norm": "显式化",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 50,
+      "subject_id": 82,
+      "object_id": 81,
+      "predicate": "显式化",
+      "predicate_norm": "显式化",
+      "confidence": 0.75,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 51,
+      "subject_id": 83,
+      "object_id": 81,
+      "predicate": "显式化",
+      "predicate_norm": "显式化",
+      "confidence": 0.75,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 52,
+      "subject_id": 84,
+      "object_id": 85,
+      "predicate": "强制",
+      "predicate_norm": "强制",
+      "confidence": 0.85,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 53,
+      "subject_id": 86,
+      "object_id": 87,
+      "predicate": "考察",
+      "predicate_norm": "考察",
+      "confidence": 0.75,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 54,
+      "subject_id": 88,
+      "object_id": 89,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 55,
+      "subject_id": 90,
+      "object_id": 89,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 56,
+      "subject_id": 91,
+      "object_id": 92,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.8,
+      "source_segment": 4,
+      "source_page": 3
+    },
+    {
+      "id": 57,
+      "subject_id": 93,
+      "object_id": 94,
+      "predicate": "组织",
+      "predicate_norm": "组织",
+      "confidence": 0.9,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 58,
+      "subject_id": 95,
+      "object_id": 96,
+      "predicate": "正交于",
+      "predicate_norm": "正交于",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 59,
+      "subject_id": 97,
+      "object_id": 98,
+      "predicate": "旨在暴露",
+      "predicate_norm": "旨在暴露",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 60,
+      "subject_id": 97,
+      "object_id": 99,
+      "predicate": "不用于排名",
+      "predicate_norm": "不用于排名",
+      "confidence": 0.8,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 61,
+      "subject_id": 100,
+      "object_id": 101,
+      "predicate": "定义为",
+      "predicate_norm": "定义为",
+      "confidence": 0.9,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 62,
+      "subject_id": 100,
+      "object_id": 102,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 63,
+      "subject_id": 100,
+      "object_id": 103,
+      "predicate": "区别于",
+      "predicate_norm": "区别于",
+      "confidence": 0.8,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 64,
+      "subject_id": 104,
+      "object_id": 105,
+      "predicate": "为",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 65,
+      "subject_id": 104,
+      "object_id": 106,
+      "predicate": "包含于",
+      "predicate_norm": "包含于",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 66,
+      "subject_id": 14,
+      "object_id": 107,
+      "predicate": "为",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 67,
+      "subject_id": 108,
+      "object_id": 109,
+      "predicate": "不能被修复于",
+      "predicate_norm": "不能被修复于",
+      "confidence": 0.9,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 68,
+      "subject_id": 110,
+      "object_id": 111,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 69,
+      "subject_id": 112,
+      "object_id": 113,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.85,
+      "source_segment": 5,
+      "source_page": 3
+    },
+    {
+      "id": 70,
+      "subject_id": 114,
+      "object_id": 115,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.9,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 71,
+      "subject_id": 116,
+      "object_id": 117,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.82,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 72,
+      "subject_id": 118,
+      "object_id": 119,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 73,
+      "subject_id": 118,
+      "object_id": 120,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 74,
+      "subject_id": 118,
+      "object_id": 121,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 75,
+      "subject_id": 118,
+      "object_id": 122,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 76,
+      "subject_id": 118,
+      "object_id": 123,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 77,
+      "subject_id": 124,
+      "object_id": 125,
+      "predicate": "要求",
+      "predicate_norm": "要求",
+      "confidence": 0.85,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 78,
+      "subject_id": 126,
+      "object_id": 127,
+      "predicate": "要求",
+      "predicate_norm": "要求",
+      "confidence": 0.8,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 79,
+      "subject_id": 128,
+      "object_id": 129,
+      "predicate": "用于陈述",
+      "predicate_norm": "用于陈述",
+      "confidence": 0.9,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 80,
+      "subject_id": 130,
+      "object_id": 128,
+      "predicate": "无法访问",
+      "predicate_norm": "无法访问",
+      "confidence": 0.9,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 81,
+      "subject_id": 131,
+      "object_id": 132,
+      "predicate": "观测",
+      "predicate_norm": "观测",
+      "confidence": 0.85,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 82,
+      "subject_id": 133,
+      "object_id": 132,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 83,
+      "subject_id": 134,
+      "object_id": 104,
+      "predicate": "定义于",
+      "predicate_norm": "定义于",
+      "confidence": 0.85,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 84,
+      "subject_id": 12,
+      "object_id": 135,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.9,
+      "source_segment": 6,
+      "source_page": 4
+    },
+    {
+      "id": 85,
+      "subject_id": 136,
+      "object_id": 137,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 7,
+      "source_page": 4
+    },
+    {
+      "id": 86,
+      "subject_id": 136,
+      "object_id": 138,
+      "predicate": "兼容于",
+      "predicate_norm": "兼容于",
+      "confidence": 0.85,
+      "source_segment": 7,
+      "source_page": 4
+    },
+    {
+      "id": 87,
+      "subject_id": 136,
+      "object_id": 139,
+      "predicate": "兼容于",
+      "predicate_norm": "兼容于",
+      "confidence": 0.85,
+      "source_segment": 7,
+      "source_page": 4
+    },
+    {
+      "id": 88,
+      "subject_id": 107,
+      "object_id": 140,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.92,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 89,
+      "subject_id": 141,
+      "object_id": 142,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.9,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 90,
+      "subject_id": 143,
+      "object_id": 104,
+      "predicate": "包含于",
+      "predicate_norm": "包含于",
+      "confidence": 0.9,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 91,
+      "subject_id": 66,
+      "object_id": 143,
+      "predicate": "条件化于",
+      "predicate_norm": "条件化于",
+      "confidence": 0.88,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 92,
+      "subject_id": 12,
+      "object_id": 144,
+      "predicate": "定义",
+      "predicate_norm": "定义",
+      "confidence": 0.88,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 93,
+      "subject_id": 145,
+      "object_id": 132,
+      "predicate": "映射到",
+      "predicate_norm": "映射到",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 94,
+      "subject_id": 145,
+      "object_id": 146,
+      "predicate": "输出",
+      "predicate_norm": "输出",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 95,
+      "subject_id": 39,
+      "object_id": 147,
+      "predicate": "可测于",
+      "predicate_norm": "可测于",
+      "confidence": 0.8,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 96,
+      "subject_id": 38,
+      "object_id": 148,
+      "predicate": "不等于",
+      "predicate_norm": "不等于",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 97,
+      "subject_id": 149,
+      "object_id": 150,
+      "predicate": "允许",
+      "predicate_norm": "允许",
+      "confidence": 0.8,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 98,
+      "subject_id": 151,
+      "object_id": 152,
+      "predicate": "区分",
+      "predicate_norm": "区分",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 99,
+      "subject_id": 153,
+      "object_id": 154,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.82,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 100,
+      "subject_id": 155,
+      "object_id": 156,
+      "predicate": "要求",
+      "predicate_norm": "要求",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 101,
+      "subject_id": 157,
+      "object_id": 158,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 102,
+      "subject_id": 159,
+      "object_id": 160,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 8,
+      "source_page": 5
+    },
+    {
+      "id": 103,
+      "subject_id": 161,
+      "object_id": 162,
+      "predicate": "称为",
+      "predicate_norm": "称为",
+      "confidence": 0.9,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 104,
+      "subject_id": 39,
+      "object_id": 14,
+      "predicate": "改变",
+      "predicate_norm": "改变",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 105,
+      "subject_id": 163,
+      "object_id": 164,
+      "predicate": "表示为",
+      "predicate_norm": "表示为",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 106,
+      "subject_id": 162,
+      "object_id": 165,
+      "predicate": "关于",
+      "predicate_norm": "关于",
+      "confidence": 0.8,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 107,
+      "subject_id": 166,
+      "object_id": 167,
+      "predicate": "称为",
+      "predicate_norm": "称为",
+      "confidence": 0.9,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 108,
+      "subject_id": 168,
+      "object_id": 169,
+      "predicate": "依赖",
+      "predicate_norm": "依赖",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 109,
+      "subject_id": 132,
+      "object_id": 170,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 110,
+      "subject_id": 171,
+      "object_id": 172,
+      "predicate": "称为",
+      "predicate_norm": "称为",
+      "confidence": 0.9,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 111,
+      "subject_id": 173,
+      "object_id": 174,
+      "predicate": "称为",
+      "predicate_norm": "称为",
+      "confidence": 0.9,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 112,
+      "subject_id": 175,
+      "object_id": 150,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 113,
+      "subject_id": 51,
+      "object_id": 176,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.8,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 114,
+      "subject_id": 177,
+      "object_id": 178,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 115,
+      "subject_id": 177,
+      "object_id": 179,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.85,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 116,
+      "subject_id": 180,
+      "object_id": 181,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 117,
+      "subject_id": 182,
+      "object_id": 183,
+      "predicate": "具有",
+      "predicate_norm": "具有",
+      "confidence": 0.8,
+      "source_segment": 9,
+      "source_page": 6
+    },
+    {
+      "id": 118,
+      "subject_id": 184,
+      "object_id": 185,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 119,
+      "subject_id": 186,
+      "object_id": 187,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 120,
+      "subject_id": 188,
+      "object_id": 189,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 121,
+      "subject_id": 190,
+      "object_id": 191,
+      "predicate": "映射",
+      "predicate_norm": "映射",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 122,
+      "subject_id": 192,
+      "object_id": 193,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 123,
+      "subject_id": 192,
+      "object_id": 194,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 124,
+      "subject_id": 195,
+      "object_id": 196,
+      "predicate": "校准",
+      "predicate_norm": "校准",
+      "confidence": 0.75,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 125,
+      "subject_id": 195,
+      "object_id": 197,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 126,
+      "subject_id": 198,
+      "object_id": 192,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 127,
+      "subject_id": 199,
+      "object_id": 200,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 128,
+      "subject_id": 201,
+      "object_id": 202,
+      "predicate": "返回",
+      "predicate_norm": "返回",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 129,
+      "subject_id": 203,
+      "object_id": 204,
+      "predicate": "反转",
+      "predicate_norm": "反转",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 130,
+      "subject_id": 205,
+      "object_id": 206,
+      "predicate": "不约束",
+      "predicate_norm": "不约束",
+      "confidence": 0.8,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 131,
+      "subject_id": 207,
+      "object_id": 208,
+      "predicate": "赋予",
+      "predicate_norm": "赋予",
+      "confidence": 0.75,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 132,
+      "subject_id": 209,
+      "object_id": 210,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 10,
+      "source_page": 7
+    },
+    {
+      "id": 133,
+      "subject_id": 211,
+      "object_id": 212,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.88,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 134,
+      "subject_id": 213,
+      "object_id": 214,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.82,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 135,
+      "subject_id": 41,
+      "object_id": 215,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.88,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 136,
+      "subject_id": 216,
+      "object_id": 217,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.88,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 137,
+      "subject_id": 218,
+      "object_id": 217,
+      "predicate": "不包含",
+      "predicate_norm": "不包含",
+      "confidence": 0.78,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 138,
+      "subject_id": 132,
+      "object_id": 219,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 139,
+      "subject_id": 132,
+      "object_id": 220,
+      "predicate": "省略",
+      "predicate_norm": "省略",
+      "confidence": 0.85,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 140,
+      "subject_id": 213,
+      "object_id": 221,
+      "predicate": "无法同时满足",
+      "predicate_norm": "无法同时满足",
+      "confidence": 0.85,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 141,
+      "subject_id": 222,
+      "object_id": 223,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.8,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 142,
+      "subject_id": 51,
+      "object_id": 224,
+      "predicate": "保留",
+      "predicate_norm": "保留",
+      "confidence": 0.88,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 143,
+      "subject_id": 51,
+      "object_id": 225,
+      "predicate": "不证明",
+      "predicate_norm": "不证明",
+      "confidence": 0.85,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 144,
+      "subject_id": 226,
+      "object_id": 227,
+      "predicate": "可视化",
+      "predicate_norm": "可视化",
+      "confidence": 0.82,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 145,
+      "subject_id": 228,
+      "object_id": 136,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.78,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 146,
+      "subject_id": 229,
+      "object_id": 230,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.85,
+      "source_segment": 12,
+      "source_page": 9
+    },
+    {
+      "id": 147,
+      "subject_id": 231,
+      "object_id": 232,
+      "predicate": "用于陈述",
+      "predicate_norm": "用于陈述",
+      "confidence": 0.7,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 148,
+      "subject_id": 231,
+      "object_id": 233,
+      "predicate": "不足以说明",
+      "predicate_norm": "不足以说明",
+      "confidence": 0.8,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 149,
+      "subject_id": 10,
+      "object_id": 234,
+      "predicate": "诱导",
+      "predicate_norm": "诱导",
+      "confidence": 0.85,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 150,
+      "subject_id": 235,
+      "object_id": 234,
+      "predicate": "改变",
+      "predicate_norm": "改变",
+      "confidence": 0.85,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 151,
+      "subject_id": 235,
+      "object_id": 236,
+      "predicate": "不替换为",
+      "predicate_norm": "不替换为",
+      "confidence": 0.7,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 152,
+      "subject_id": 39,
+      "object_id": 237,
+      "predicate": "视为",
+      "predicate_norm": "视为",
+      "confidence": 0.8,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 153,
+      "subject_id": 39,
+      "object_id": 233,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.65,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 154,
+      "subject_id": 231,
+      "object_id": 233,
+      "predicate": "过于脆弱",
+      "predicate_norm": "过于脆弱",
+      "confidence": 0.75,
+      "source_segment": 14,
+      "source_page": 10
+    },
+    {
+      "id": 155,
+      "subject_id": 238,
+      "object_id": 239,
+      "predicate": "诱导自",
+      "predicate_norm": "诱导自",
+      "confidence": 0.95,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 156,
+      "subject_id": 240,
+      "object_id": 241,
+      "predicate": "最小化",
+      "predicate_norm": "最小化",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 157,
+      "subject_id": 65,
+      "object_id": 242,
+      "predicate": "重加权",
+      "predicate_norm": "重加权",
+      "confidence": 0.88,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 158,
+      "subject_id": 243,
+      "object_id": 244,
+      "predicate": "给出",
+      "predicate_norm": "提出",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 159,
+      "subject_id": 240,
+      "object_id": 245,
+      "predicate": "等于",
+      "predicate_norm": "等于",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 160,
+      "subject_id": 12,
+      "object_id": 246,
+      "predicate": "类比",
+      "predicate_norm": "类比",
+      "confidence": 0.85,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 161,
+      "subject_id": 237,
+      "object_id": 14,
+      "predicate": "退化为",
+      "predicate_norm": "退化为",
+      "confidence": 0.88,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 162,
+      "subject_id": 51,
+      "object_id": 248,
+      "predicate": "架接",
+      "predicate_norm": "架接",
+      "confidence": 0.85,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 163,
+      "subject_id": 249,
+      "object_id": 250,
+      "predicate": "记录",
+      "predicate_norm": "记录",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 164,
+      "subject_id": 132,
+      "object_id": 251,
+      "predicate": "依赖",
+      "predicate_norm": "依赖",
+      "confidence": 0.85,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 165,
+      "subject_id": 249,
+      "object_id": 252,
+      "predicate": "等于",
+      "predicate_norm": "等于",
+      "confidence": 0.88,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 166,
+      "subject_id": 253,
+      "object_id": 254,
+      "predicate": "表明",
+      "predicate_norm": "表明",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 167,
+      "subject_id": 255,
+      "object_id": 256,
+      "predicate": "定义为",
+      "predicate_norm": "定义为",
+      "confidence": 0.9,
+      "source_segment": 15,
+      "source_page": 11
+    },
+    {
+      "id": 168,
+      "subject_id": 257,
+      "object_id": 15,
+      "predicate": "表述",
+      "predicate_norm": "表述",
+      "confidence": 0.95,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 169,
+      "subject_id": 15,
+      "object_id": 16,
+      "predicate": "对应",
+      "predicate_norm": "对应",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 170,
+      "subject_id": 258,
+      "object_id": 259,
+      "predicate": "诱导于",
+      "predicate_norm": "诱导于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 171,
+      "subject_id": 259,
+      "object_id": 260,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 172,
+      "subject_id": 11,
+      "object_id": 261,
+      "predicate": "条件化于",
+      "predicate_norm": "条件化于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 173,
+      "subject_id": 66,
+      "object_id": 262,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 174,
+      "subject_id": 263,
+      "object_id": 264,
+      "predicate": "依赖",
+      "predicate_norm": "依赖",
+      "confidence": 0.85,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 175,
+      "subject_id": 265,
+      "object_id": 266,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.95,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 176,
+      "subject_id": 266,
+      "object_id": 267,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 177,
+      "subject_id": 268,
+      "object_id": 269,
+      "predicate": "定义于",
+      "predicate_norm": "定义于",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 178,
+      "subject_id": 141,
+      "object_id": 151,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.9,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 179,
+      "subject_id": 272,
+      "object_id": 273,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.85,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 180,
+      "subject_id": 274,
+      "object_id": 275,
+      "predicate": "蕴含",
+      "predicate_norm": "蕴含",
+      "confidence": 0.85,
+      "source_segment": 16,
+      "source_page": 12
+    },
+    {
+      "id": 181,
+      "subject_id": 279,
+      "object_id": 280,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.95,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 182,
+      "subject_id": 279,
+      "object_id": 281,
+      "predicate": "源于",
+      "predicate_norm": "源于",
+      "confidence": 0.8,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 183,
+      "subject_id": 132,
+      "object_id": 282,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.95,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 184,
+      "subject_id": 132,
+      "object_id": 283,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 185,
+      "subject_id": 286,
+      "object_id": 287,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.9,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 186,
+      "subject_id": 288,
+      "object_id": 289,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 187,
+      "subject_id": 290,
+      "object_id": 291,
+      "predicate": "分解为",
+      "predicate_norm": "分解为",
+      "confidence": 0.85,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 188,
+      "subject_id": 290,
+      "object_id": 292,
+      "predicate": "分解为",
+      "predicate_norm": "分解为",
+      "confidence": 0.85,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 189,
+      "subject_id": 293,
+      "object_id": 294,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 17,
+      "source_page": 13
+    },
+    {
+      "id": 190,
+      "subject_id": 295,
+      "object_id": 296,
+      "predicate": "讨论",
+      "predicate_norm": "讨论",
+      "confidence": 0.95,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 191,
+      "subject_id": 240,
+      "object_id": 238,
+      "predicate": "依赖于",
+      "predicate_norm": "基于",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 192,
+      "subject_id": 240,
+      "object_id": 141,
+      "predicate": "依赖于",
+      "predicate_norm": "基于",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 193,
+      "subject_id": 298,
+      "object_id": 299,
+      "predicate": "位于",
+      "predicate_norm": "位于",
+      "confidence": 0.95,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 194,
+      "subject_id": 298,
+      "object_id": 300,
+      "predicate": "给出",
+      "predicate_norm": "提出",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 195,
+      "subject_id": 301,
+      "object_id": 302,
+      "predicate": "推出",
+      "predicate_norm": "推出",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 196,
+      "subject_id": 295,
+      "object_id": 303,
+      "predicate": "结合",
+      "predicate_norm": "结合",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 197,
+      "subject_id": 304,
+      "object_id": 305,
+      "predicate": "引起",
+      "predicate_norm": "引起",
+      "confidence": 0.85,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 198,
+      "subject_id": 306,
+      "object_id": 305,
+      "predicate": "引起",
+      "predicate_norm": "引起",
+      "confidence": 0.85,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 199,
+      "subject_id": 307,
+      "object_id": 305,
+      "predicate": "引起",
+      "predicate_norm": "引起",
+      "confidence": 0.85,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 200,
+      "subject_id": 308,
+      "object_id": 305,
+      "predicate": "引起",
+      "predicate_norm": "引起",
+      "confidence": 0.85,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 201,
+      "subject_id": 309,
+      "object_id": 310,
+      "predicate": "增强",
+      "predicate_norm": "增强",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 202,
+      "subject_id": 309,
+      "object_id": 311,
+      "predicate": "放大",
+      "predicate_norm": "放大",
+      "confidence": 0.9,
+      "source_segment": 19,
+      "source_page": 15
+    },
+    {
+      "id": 203,
+      "subject_id": 49,
+      "object_id": 312,
+      "predicate": "视为",
+      "predicate_norm": "视为",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 204,
+      "subject_id": 313,
+      "object_id": 314,
+      "predicate": "选择",
+      "predicate_norm": "选择",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 205,
+      "subject_id": 315,
+      "object_id": 316,
+      "predicate": "映射到",
+      "predicate_norm": "映射到",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 206,
+      "subject_id": 317,
+      "object_id": 318,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 207,
+      "subject_id": 319,
+      "object_id": 320,
+      "predicate": "决定",
+      "predicate_norm": "决定",
+      "confidence": 0.75,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 208,
+      "subject_id": 312,
+      "object_id": 321,
+      "predicate": "条件于",
+      "predicate_norm": "条件于",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 209,
+      "subject_id": 322,
+      "object_id": 323,
+      "predicate": "不能概括为",
+      "predicate_norm": "不能概括为",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 210,
+      "subject_id": 324,
+      "object_id": 325,
+      "predicate": "使不可表达",
+      "predicate_norm": "使不可表达",
+      "confidence": 0.75,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 211,
+      "subject_id": 326,
+      "object_id": 327,
+      "predicate": "评估",
+      "predicate_norm": "评估",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 212,
+      "subject_id": 328,
+      "object_id": 329,
+      "predicate": "描述",
+      "predicate_norm": "描述",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 213,
+      "subject_id": 51,
+      "object_id": 330,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 214,
+      "subject_id": 331,
+      "object_id": 332,
+      "predicate": "输出",
+      "predicate_norm": "输出",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 215,
+      "subject_id": 331,
+      "object_id": 150,
+      "predicate": "返回",
+      "predicate_norm": "返回",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 216,
+      "subject_id": 333,
+      "object_id": 334,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.8,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 217,
+      "subject_id": 335,
+      "object_id": 336,
+      "predicate": "至多",
+      "predicate_norm": "至多",
+      "confidence": 0.85,
+      "source_segment": 20,
+      "source_page": 16
+    },
+    {
+      "id": 218,
+      "subject_id": 337,
+      "object_id": 338,
+      "predicate": "不蕴含",
+      "predicate_norm": "不蕴含",
+      "confidence": 0.85,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 219,
+      "subject_id": 339,
+      "object_id": 340,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 220,
+      "subject_id": 341,
+      "object_id": 339,
+      "predicate": "依赖",
+      "predicate_norm": "依赖",
+      "confidence": 0.8,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 221,
+      "subject_id": 342,
+      "object_id": 343,
+      "predicate": "校准于",
+      "predicate_norm": "校准于",
+      "confidence": 0.85,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 222,
+      "subject_id": 344,
+      "object_id": 345,
+      "predicate": "要求",
+      "predicate_norm": "要求",
+      "confidence": 0.85,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 223,
+      "subject_id": 345,
+      "object_id": 346,
+      "predicate": "强于",
+      "predicate_norm": "强于",
+      "confidence": 0.8,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 224,
+      "subject_id": 344,
+      "object_id": 347,
+      "predicate": "要求",
+      "predicate_norm": "要求",
+      "confidence": 0.8,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 225,
+      "subject_id": 348,
+      "object_id": 349,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.7,
+      "source_segment": 21,
+      "source_page": 16
+    },
+    {
+      "id": 226,
+      "subject_id": 350,
+      "object_id": 351,
+      "predicate": "作用于",
+      "predicate_norm": "作用于",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 227,
+      "subject_id": 352,
+      "object_id": 353,
+      "predicate": "耦合",
+      "predicate_norm": "耦合",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 228,
+      "subject_id": 354,
+      "object_id": 355,
+      "predicate": "尊重",
+      "predicate_norm": "尊重",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 229,
+      "subject_id": 356,
+      "object_id": 357,
+      "predicate": "编码",
+      "predicate_norm": "编码",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 230,
+      "subject_id": 356,
+      "object_id": 358,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 231,
+      "subject_id": 359,
+      "object_id": 360,
+      "predicate": "连接",
+      "predicate_norm": "连接",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 232,
+      "subject_id": 361,
+      "object_id": 362,
+      "predicate": "鼓励",
+      "predicate_norm": "鼓励",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 233,
+      "subject_id": 363,
+      "object_id": 364,
+      "predicate": "表明",
+      "predicate_norm": "表明",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 234,
+      "subject_id": 361,
+      "object_id": 365,
+      "predicate": "推广",
+      "predicate_norm": "扩展",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 235,
+      "subject_id": 366,
+      "object_id": 367,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 236,
+      "subject_id": 368,
+      "object_id": 369,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 237,
+      "subject_id": 370,
+      "object_id": 371,
+      "predicate": "抹去",
+      "predicate_norm": "抹去",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 238,
+      "subject_id": 372,
+      "object_id": 373,
+      "predicate": "允许",
+      "predicate_norm": "允许",
+      "confidence": 0.85,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 239,
+      "subject_id": 374,
+      "object_id": 375,
+      "predicate": "弱化",
+      "predicate_norm": "弱化",
+      "confidence": 0.8,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 240,
+      "subject_id": 376,
+      "object_id": 377,
+      "predicate": "满足",
+      "predicate_norm": "满足",
+      "confidence": 0.9,
+      "source_segment": 22,
+      "source_page": 17
+    },
+    {
+      "id": 241,
+      "subject_id": 378,
+      "object_id": 379,
+      "predicate": "扩展",
+      "predicate_norm": "扩展",
+      "confidence": 0.9,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 242,
+      "subject_id": 378,
+      "object_id": 380,
+      "predicate": "不施加",
+      "predicate_norm": "不施加",
+      "confidence": 0.85,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 243,
+      "subject_id": 381,
+      "object_id": 382,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.75,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 244,
+      "subject_id": 12,
+      "object_id": 383,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.9,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 245,
+      "subject_id": 12,
+      "object_id": 384,
+      "predicate": "对应",
+      "predicate_norm": "对应",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 246,
+      "subject_id": 66,
+      "object_id": 385,
+      "predicate": "条件于",
+      "predicate_norm": "条件于",
+      "confidence": 0.85,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 247,
+      "subject_id": 66,
+      "object_id": 16,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 248,
+      "subject_id": 386,
+      "object_id": 387,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.9,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 249,
+      "subject_id": 388,
+      "object_id": 389,
+      "predicate": "归纳",
+      "predicate_norm": "归纳",
+      "confidence": 0.85,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 250,
+      "subject_id": 390,
+      "object_id": 391,
+      "predicate": "对应",
+      "predicate_norm": "对应",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 251,
+      "subject_id": 392,
+      "object_id": 154,
+      "predicate": "评估",
+      "predicate_norm": "评估",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 252,
+      "subject_id": 393,
+      "object_id": 394,
+      "predicate": "不授权",
+      "predicate_norm": "不授权",
+      "confidence": 0.85,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 253,
+      "subject_id": 395,
+      "object_id": 396,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 254,
+      "subject_id": 397,
+      "object_id": 398,
+      "predicate": "对应",
+      "predicate_norm": "对应",
+      "confidence": 0.85,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 255,
+      "subject_id": 399,
+      "object_id": 400,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.8,
+      "source_segment": 23,
+      "source_page": 18
+    },
+    {
+      "id": 256,
+      "subject_id": 401,
+      "object_id": 402,
+      "predicate": "产生",
+      "predicate_norm": "产生",
+      "confidence": 0.82,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 257,
+      "subject_id": 403,
+      "object_id": 313,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.88,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 258,
+      "subject_id": 403,
+      "object_id": 404,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.88,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 259,
+      "subject_id": 403,
+      "object_id": 84,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.88,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 260,
+      "subject_id": 403,
+      "object_id": 405,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.88,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 261,
+      "subject_id": 403,
+      "object_id": 150,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.88,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 262,
+      "subject_id": 77,
+      "object_id": 406,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 263,
+      "subject_id": 80,
+      "object_id": 406,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 264,
+      "subject_id": 407,
+      "object_id": 406,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 265,
+      "subject_id": 406,
+      "object_id": 313,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 266,
+      "subject_id": 406,
+      "object_id": 408,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 267,
+      "subject_id": 406,
+      "object_id": 409,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 268,
+      "subject_id": 406,
+      "object_id": 410,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 269,
+      "subject_id": 406,
+      "object_id": 411,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.8,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 270,
+      "subject_id": 412,
+      "object_id": 5,
+      "predicate": "声明",
+      "predicate_norm": "声明",
+      "confidence": 0.7,
+      "source_segment": 24,
+      "source_page": 18
+    },
+    {
+      "id": 271,
+      "subject_id": 413,
+      "object_id": 414,
+      "predicate": "决定",
+      "predicate_norm": "决定",
+      "confidence": 0.9,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 272,
+      "subject_id": 378,
+      "object_id": 415,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 273,
+      "subject_id": 378,
+      "object_id": 416,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 274,
+      "subject_id": 12,
+      "object_id": 417,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 275,
+      "subject_id": 12,
+      "object_id": 418,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 276,
+      "subject_id": 12,
+      "object_id": 419,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 277,
+      "subject_id": 66,
+      "object_id": 420,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 278,
+      "subject_id": 12,
+      "object_id": 421,
+      "predicate": "暴露",
+      "predicate_norm": "暴露",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 279,
+      "subject_id": 422,
+      "object_id": 423,
+      "predicate": "报告",
+      "predicate_norm": "报告",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 280,
+      "subject_id": 424,
+      "object_id": 425,
+      "predicate": "声明",
+      "predicate_norm": "声明",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 281,
+      "subject_id": 386,
+      "object_id": 426,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 282,
+      "subject_id": 427,
+      "object_id": 428,
+      "predicate": "可能缺失于",
+      "predicate_norm": "可能缺失于",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 283,
+      "subject_id": 429,
+      "object_id": 430,
+      "predicate": "无法支持",
+      "predicate_norm": "无法支持",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 284,
+      "subject_id": 431,
+      "object_id": 5,
+      "predicate": "报告",
+      "predicate_norm": "报告",
+      "confidence": 0.85,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 285,
+      "subject_id": 432,
+      "object_id": 433,
+      "predicate": "不等同于",
+      "predicate_norm": "不等同于",
+      "confidence": 0.8,
+      "source_segment": 25,
+      "source_page": 19
+    },
+    {
+      "id": 286,
+      "subject_id": 434,
+      "object_id": 435,
+      "predicate": "描述为",
+      "predicate_norm": "描述为",
+      "confidence": 0.82,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 287,
+      "subject_id": 436,
+      "object_id": 437,
+      "predicate": "决定信任程度",
+      "predicate_norm": "决定信任程度",
+      "confidence": 0.84,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 288,
+      "subject_id": 438,
+      "object_id": 439,
+      "predicate": "编码",
+      "predicate_norm": "编码",
+      "confidence": 0.86,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 289,
+      "subject_id": 440,
+      "object_id": 441,
+      "predicate": "表达",
+      "predicate_norm": "表达",
+      "confidence": 0.84,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 290,
+      "subject_id": 247,
+      "object_id": 442,
+      "predicate": "控制",
+      "predicate_norm": "控制",
+      "confidence": 0.85,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 291,
+      "subject_id": 443,
+      "object_id": 436,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 292,
+      "subject_id": 443,
+      "object_id": 438,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 293,
+      "subject_id": 443,
+      "object_id": 440,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 294,
+      "subject_id": 443,
+      "object_id": 247,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 295,
+      "subject_id": 444,
+      "object_id": 445,
+      "predicate": "依赖",
+      "predicate_norm": "依赖",
+      "confidence": 0.82,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 296,
+      "subject_id": 444,
+      "object_id": 446,
+      "predicate": "可能弱于",
+      "predicate_norm": "可能弱于",
+      "confidence": 0.72,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 297,
+      "subject_id": 447,
+      "object_id": 32,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.78,
+      "source_segment": 26,
+      "source_page": 19
+    },
+    {
+      "id": 298,
+      "subject_id": 448,
+      "object_id": 67,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 299,
+      "subject_id": 449,
+      "object_id": 132,
+      "predicate": "定义为",
+      "predicate_norm": "定义为",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 300,
+      "subject_id": 450,
+      "object_id": 6,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 301,
+      "subject_id": 450,
+      "object_id": 451,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 302,
+      "subject_id": 450,
+      "object_id": 8,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 303,
+      "subject_id": 450,
+      "object_id": 452,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 304,
+      "subject_id": 450,
+      "object_id": 9,
+      "predicate": "构造",
+      "predicate_norm": "构造",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 305,
+      "subject_id": 12,
+      "object_id": 453,
+      "predicate": "变形自",
+      "predicate_norm": "变形自",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 306,
+      "subject_id": 51,
+      "object_id": 454,
+      "predicate": "保持",
+      "predicate_norm": "保持",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 307,
+      "subject_id": 15,
+      "object_id": 455,
+      "predicate": "改变",
+      "predicate_norm": "改变",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 308,
+      "subject_id": 305,
+      "object_id": 456,
+      "predicate": "源于",
+      "predicate_norm": "源于",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 309,
+      "subject_id": 457,
+      "object_id": 458,
+      "predicate": "需要",
+      "predicate_norm": "需要",
+      "confidence": 0.85,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 310,
+      "subject_id": 459,
+      "object_id": 460,
+      "predicate": "不足于",
+      "predicate_norm": "不足于",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 311,
+      "subject_id": 461,
+      "object_id": 14,
+      "predicate": "管理",
+      "predicate_norm": "管理",
+      "confidence": 0.75,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 312,
+      "subject_id": 461,
+      "object_id": 462,
+      "predicate": "不等同于",
+      "predicate_norm": "不等同于",
+      "confidence": 0.8,
+      "source_segment": 28,
+      "source_page": 20
+    },
+    {
+      "id": 313,
+      "subject_id": 463,
+      "object_id": 464,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 314,
+      "subject_id": 465,
+      "object_id": 464,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 315,
+      "subject_id": 466,
+      "object_id": 467,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 316,
+      "subject_id": 466,
+      "object_id": 77,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.85,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 317,
+      "subject_id": 468,
+      "object_id": 469,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 318,
+      "subject_id": 463,
+      "object_id": 470,
+      "predicate": "作者包含",
+      "predicate_norm": "作者包含",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 319,
+      "subject_id": 466,
+      "object_id": 471,
+      "predicate": "作者包含",
+      "predicate_norm": "作者包含",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 320,
+      "subject_id": 472,
+      "object_id": 473,
+      "predicate": "作者包含",
+      "predicate_norm": "作者包含",
+      "confidence": 0.95,
+      "source_segment": 29,
+      "source_page": 21
+    },
+    {
+      "id": 321,
+      "subject_id": 474,
+      "object_id": 475,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.93,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 322,
+      "subject_id": 474,
+      "object_id": 476,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.93,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 323,
+      "subject_id": 477,
+      "object_id": 478,
+      "predicate": "提出于",
+      "predicate_norm": "提出于",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 324,
+      "subject_id": 477,
+      "object_id": 479,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.92,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 325,
+      "subject_id": 477,
+      "object_id": 3,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 326,
+      "subject_id": 480,
+      "object_id": 481,
+      "predicate": "收录于",
+      "predicate_norm": "收录于",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 327,
+      "subject_id": 480,
+      "object_id": 482,
+      "predicate": "出版于",
+      "predicate_norm": "出版于",
+      "confidence": 0.85,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 328,
+      "subject_id": 483,
+      "object_id": 484,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.92,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 329,
+      "subject_id": 483,
+      "object_id": 464,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 330,
+      "subject_id": 485,
+      "object_id": 486,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 331,
+      "subject_id": 485,
+      "object_id": 487,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.9,
+      "source_segment": 30,
+      "source_page": 21
+    },
+    {
+      "id": 332,
+      "subject_id": 488,
+      "object_id": 489,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 333,
+      "subject_id": 490,
+      "object_id": 491,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 334,
+      "subject_id": 492,
+      "object_id": 464,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 335,
+      "subject_id": 493,
+      "object_id": 464,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.95,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 336,
+      "subject_id": 494,
+      "object_id": 488,
+      "predicate": "撰写",
+      "predicate_norm": "撰写",
+      "confidence": 0.9,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 337,
+      "subject_id": 495,
+      "object_id": 492,
+      "predicate": "撰写",
+      "predicate_norm": "撰写",
+      "confidence": 0.9,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 338,
+      "subject_id": 496,
+      "object_id": 493,
+      "predicate": "撰写",
+      "predicate_norm": "撰写",
+      "confidence": 0.9,
+      "source_segment": 31,
+      "source_page": 22
+    },
+    {
+      "id": 339,
+      "subject_id": 497,
+      "object_id": 487,
+      "predicate": "发表于",
+      "predicate_norm": "发表于",
+      "confidence": 0.9,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 340,
+      "subject_id": 497,
+      "object_id": 498,
+      "predicate": "协同",
+      "predicate_norm": "协同",
+      "confidence": 0.75,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 341,
+      "subject_id": 497,
+      "object_id": 499,
+      "predicate": "应用于",
+      "predicate_norm": "应用于",
+      "confidence": 0.75,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 342,
+      "subject_id": 500,
+      "object_id": 499,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.85,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 343,
+      "subject_id": 500,
+      "object_id": 1,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.85,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 344,
+      "subject_id": 500,
+      "object_id": 501,
+      "predicate": "用于",
+      "predicate_norm": "用于",
+      "confidence": 0.85,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 345,
+      "subject_id": 502,
+      "object_id": 503,
+      "predicate": "提供",
+      "predicate_norm": "提供",
+      "confidence": 0.8,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 346,
+      "subject_id": 502,
+      "object_id": 504,
+      "predicate": "不替代",
+      "predicate_norm": "不替代",
+      "confidence": 0.8,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 347,
+      "subject_id": 46,
+      "object_id": 505,
+      "predicate": "通过分析",
+      "predicate_norm": "通过分析",
+      "confidence": 0.7,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 348,
+      "subject_id": 46,
+      "object_id": 506,
+      "predicate": "通过分析",
+      "predicate_norm": "通过分析",
+      "confidence": 0.7,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 349,
+      "subject_id": 46,
+      "object_id": 68,
+      "predicate": "通过分析",
+      "predicate_norm": "通过分析",
+      "confidence": 0.7,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 350,
+      "subject_id": 46,
+      "object_id": 507,
+      "predicate": "通过分析",
+      "predicate_norm": "通过分析",
+      "confidence": 0.7,
+      "source_segment": 32,
+      "source_page": 22
+    },
+    {
+      "id": 351,
+      "subject_id": 508,
+      "object_id": 509,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 352,
+      "subject_id": 510,
+      "object_id": 511,
+      "predicate": "包含于",
+      "predicate_norm": "包含于",
+      "confidence": 0.95,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 353,
+      "subject_id": 512,
+      "object_id": 322,
+      "predicate": "受限于",
+      "predicate_norm": "受限于",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 354,
+      "subject_id": 141,
+      "object_id": 514,
+      "predicate": "小于等于",
+      "predicate_norm": "小于等于",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 355,
+      "subject_id": 144,
+      "object_id": 515,
+      "predicate": "大于等于",
+      "predicate_norm": "大于等于",
+      "confidence": 0.85,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 356,
+      "subject_id": 516,
+      "object_id": 517,
+      "predicate": "定义为",
+      "predicate_norm": "定义为",
+      "confidence": 0.95,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 357,
+      "subject_id": 518,
+      "object_id": 511,
+      "predicate": "蕴含",
+      "predicate_norm": "蕴含",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 358,
+      "subject_id": 519,
+      "object_id": 520,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 359,
+      "subject_id": 522,
+      "object_id": 523,
+      "predicate": "定义于",
+      "predicate_norm": "定义于",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 360,
+      "subject_id": 522,
+      "object_id": 24,
+      "predicate": "非诱导于",
+      "predicate_norm": "非诱导于",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 361,
+      "subject_id": 524,
+      "object_id": 525,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.95,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 362,
+      "subject_id": 526,
+      "object_id": 527,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 33,
+      "source_page": 23
+    },
+    {
+      "id": 363,
+      "subject_id": 529,
+      "object_id": 530,
+      "predicate": "使用",
+      "predicate_norm": "使用",
+      "confidence": 0.92,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 364,
+      "subject_id": 532,
+      "object_id": 533,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.86,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 365,
+      "subject_id": 532,
+      "object_id": 534,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.86,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 366,
+      "subject_id": 83,
+      "object_id": 535,
+      "predicate": "聚合",
+      "predicate_norm": "聚合",
+      "confidence": 0.84,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 367,
+      "subject_id": 532,
+      "object_id": 536,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.88,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 368,
+      "subject_id": 532,
+      "object_id": 525,
+      "predicate": "假设",
+      "predicate_norm": "假设",
+      "confidence": 0.87,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 369,
+      "subject_id": 532,
+      "object_id": 537,
+      "predicate": "假设",
+      "predicate_norm": "假设",
+      "confidence": 0.87,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 370,
+      "subject_id": 538,
+      "object_id": 539,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.9,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 371,
+      "subject_id": 540,
+      "object_id": 541,
+      "predicate": "降低",
+      "predicate_norm": "降低",
+      "confidence": 0.86,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 372,
+      "subject_id": 540,
+      "object_id": 542,
+      "predicate": "增加",
+      "predicate_norm": "增加",
+      "confidence": 0.84,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 373,
+      "subject_id": 543,
+      "object_id": 544,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.82,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 374,
+      "subject_id": 128,
+      "object_id": 545,
+      "predicate": "是",
+      "predicate_norm": "属于",
+      "confidence": 0.82,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 375,
+      "subject_id": 39,
+      "object_id": 546,
+      "predicate": "被视为",
+      "predicate_norm": "被视为",
+      "confidence": 0.85,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 376,
+      "subject_id": 547,
+      "object_id": 548,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 34,
+      "source_page": 24
+    },
+    {
+      "id": 377,
+      "subject_id": 549,
+      "object_id": 550,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.82,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 378,
+      "subject_id": 549,
+      "object_id": 551,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.82,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 379,
+      "subject_id": 549,
+      "object_id": 552,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.82,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 380,
+      "subject_id": 549,
+      "object_id": 553,
+      "predicate": "表示",
+      "predicate_norm": "表示",
+      "confidence": 0.82,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 381,
+      "subject_id": 385,
+      "object_id": 132,
+      "predicate": "相对于",
+      "predicate_norm": "相对于",
+      "confidence": 0.88,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 382,
+      "subject_id": 385,
+      "object_id": 554,
+      "predicate": "不是",
+      "predicate_norm": "不是",
+      "confidence": 0.9,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 383,
+      "subject_id": 555,
+      "object_id": 556,
+      "predicate": "写作",
+      "predicate_norm": "写作",
+      "confidence": 0.86,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 384,
+      "subject_id": 555,
+      "object_id": 557,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.84,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 385,
+      "subject_id": 556,
+      "object_id": 558,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.78,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 386,
+      "subject_id": 556,
+      "object_id": 559,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 387,
+      "subject_id": 556,
+      "object_id": 560,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 388,
+      "subject_id": 556,
+      "object_id": 561,
+      "predicate": "包含",
+      "predicate_norm": "包含",
+      "confidence": 0.8,
+      "source_segment": 35,
+      "source_page": 24
+    },
+    {
+      "id": 389,
+      "subject_id": 562,
+      "object_id": 563,
+      "predicate": "确定",
+      "predicate_norm": "确定",
+      "confidence": 0.86,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 390,
+      "subject_id": 564,
+      "object_id": 199,
+      "predicate": "属于",
+      "predicate_norm": "属于",
+      "confidence": 0.9,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 391,
+      "subject_id": 564,
+      "object_id": 559,
+      "predicate": "最小化",
+      "predicate_norm": "最小化",
+      "confidence": 0.88,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 392,
+      "subject_id": 565,
+      "object_id": 566,
+      "predicate": "基于",
+      "predicate_norm": "基于",
+      "confidence": 0.82,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 393,
+      "subject_id": 567,
+      "object_id": 568,
+      "predicate": "需要",
+      "predicate_norm": "需要",
+      "confidence": 0.85,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 394,
+      "subject_id": 569,
+      "object_id": 570,
+      "predicate": "解释",
+      "predicate_norm": "解释",
+      "confidence": 0.85,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 395,
+      "subject_id": 569,
+      "object_id": 571,
+      "predicate": "解释",
+      "predicate_norm": "解释",
+      "confidence": 0.85,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 396,
+      "subject_id": 572,
+      "object_id": 573,
+      "predicate": "继承",
+      "predicate_norm": "继承",
+      "confidence": 0.8,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 397,
+      "subject_id": 574,
+      "object_id": 575,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.95,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 398,
+      "subject_id": 576,
+      "object_id": 577,
+      "predicate": "受抑制于",
+      "predicate_norm": "受抑制于",
+      "confidence": 0.85,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 399,
+      "subject_id": 578,
+      "object_id": 579,
+      "predicate": "需要",
+      "predicate_norm": "需要",
+      "confidence": 0.84,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 400,
+      "subject_id": 580,
+      "object_id": 581,
+      "predicate": "提出",
+      "predicate_norm": "提出",
+      "confidence": 0.95,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 401,
+      "subject_id": 15,
+      "object_id": 582,
+      "predicate": "放大",
+      "predicate_norm": "放大",
+      "confidence": 0.88,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 402,
+      "subject_id": 15,
+      "object_id": 584,
+      "predicate": "不矛盾于",
+      "predicate_norm": "不矛盾于",
+      "confidence": 0.8,
+      "source_segment": 36,
+      "source_page": 25
+    },
+    {
+      "id": 403,
+      "subject_id": 585,
+      "object_id": 586,
+      "predicate": "给出",
+      "predicate_norm": "提出",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 404,
+      "subject_id": 586,
+      "object_id": 587,
+      "predicate": "分解为",
+      "predicate_norm": "分解为",
+      "confidence": 0.8,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 405,
+      "subject_id": 588,
+      "object_id": 587,
+      "predicate": "等于",
+      "predicate_norm": "等于",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 406,
+      "subject_id": 589,
+      "object_id": 590,
+      "predicate": "具有",
+      "predicate_norm": "具有",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 407,
+      "subject_id": 591,
+      "object_id": 592,
+      "predicate": "抑制",
+      "predicate_norm": "抑制",
+      "confidence": 0.9,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 408,
+      "subject_id": 591,
+      "object_id": 593,
+      "predicate": "适用于",
+      "predicate_norm": "适用于",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 409,
+      "subject_id": 594,
+      "object_id": 595,
+      "predicate": "需要",
+      "predicate_norm": "需要",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 410,
+      "subject_id": 595,
+      "object_id": 596,
+      "predicate": "定义于",
+      "predicate_norm": "定义于",
+      "confidence": 0.8,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 411,
+      "subject_id": 597,
+      "object_id": 598,
+      "predicate": "支持",
+      "predicate_norm": "支持",
+      "confidence": 0.85,
+      "source_segment": 37,
+      "source_page": 26
+    },
+    {
+      "id": 412,
+      "subject_id": 597,
+      "object_id": 124,
+      "predicate": "非核心于",
+      "predicate_norm": "非核心于",
+      "confidence": 0.8,
+      "source_segment": 37,
+      "source_page": 26
+    }
+  ]
+}

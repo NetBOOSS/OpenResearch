@@ -1,0 +1,3935 @@
+{
+  "completionTokens": 57635,
+  "fingerprint": "b9300a7049544ed7b58862197dab0b2269eb6f89cd786bc0382289db6f18cc50",
+  "model": "deepseek-flash",
+  "paperId": 9,
+  "parseFailedSegments": 0,
+  "promptTokens": 32975,
+  "provider": "DeepSeek",
+  "retries": 0,
+  "segmentsTotal": 41,
+  "skippedItems": 4,
+  "title": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples",
+  "triples": [
+    {
+      "confidence": 0.95,
+      "object": "Dempster–Shafer reasoner",
+      "predicate": "提出",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "knowledgegraph triples",
+      "predicate": "基于",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "claim verification",
+      "predicate": "解决",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "hallucination",
+      "predicate": "减少",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "retrieval-augmented generation (RAG)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "external context",
+      "predicate": "使用",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "retrieval-augmented generation (RAG)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "knowledgegraph triples",
+      "predicate": "融合",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Dempster–Shafer reasoner"
+    },
+    {
+      "confidence": 0.9,
+      "object": "compositional soft-logic operators",
+      "predicate": "使用",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Dempster–Shafer reasoner"
+    },
+    {
+      "confidence": 0.85,
+      "object": "AVeriTeC",
+      "predicate": "评估于",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "PubHealth",
+      "predicate": "评估于",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.8,
+      "object": "factual consistency",
+      "predicate": "改善",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.8,
+      "object": "no-retrieval baseline",
+      "predicate": "优于",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "symbolic fusion"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstention",
+      "predicate": "支持",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Dempster–Shafer reasoner"
+    },
+    {
+      "confidence": 0.75,
+      "object": "verdict",
+      "predicate": "包含",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "claim verification"
+    },
+    {
+      "confidence": 0.8,
+      "object": "atomic facts",
+      "predicate": "包含",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "knowledge graph (KG)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "factually incorrect outputs",
+      "predicate": "产生",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Large language models (LLMs)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "factuality challenges",
+      "predicate": "解决",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Retrieval-augmented generation (RAG)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieved documents",
+      "predicate": "基于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Retrieval-augmented generation (RAG)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "segmentation",
+      "predicate": "敏感于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "document retrieval"
+    },
+    {
+      "confidence": 0.8,
+      "object": "irrelevant context",
+      "predicate": "埋没关键事实于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "document retrieval"
+    },
+    {
+      "confidence": 0.85,
+      "object": "facts and relations",
+      "predicate": "检索",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Graph-RAG"
+    },
+    {
+      "confidence": 0.8,
+      "object": "subgraph",
+      "predicate": "组织为",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "facts and relations"
+    },
+    {
+      "confidence": 0.95,
+      "object": "knowledge-graph-based claim verification",
+      "predicate": "用于",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "graph-derived triples",
+      "predicate": "基于",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Dempster–Shafer valuation network"
+    },
+    {
+      "confidence": 0.9,
+      "object": "atomic evidence",
+      "predicate": "组织",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Dempster–Shafer valuation network"
+    },
+    {
+      "confidence": 0.85,
+      "object": "graph belief function (GBF)",
+      "predicate": "形成",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Dempster–Shafer valuation network"
+    },
+    {
+      "confidence": 0.85,
+      "object": "triples",
+      "predicate": "组合",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "graph belief function (GBF)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "conjunctive support",
+      "predicate": "包括",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.85,
+      "object": "causal chains",
+      "predicate": "包括",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.85,
+      "object": "temporal ordering",
+      "predicate": "包括",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidential absence",
+      "predicate": "包括",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.85,
+      "object": "verdict",
+      "predicate": "决定",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "symbolic layer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "no-retrieval language model",
+      "predicate": "交由",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "symbolic layer"
+    },
+    {
+      "confidence": 0.9,
+      "object": "fact verification",
+      "predicate": "用于",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "evidential graph-fusion method"
+    },
+    {
+      "confidence": 0.9,
+      "object": "triple-level mass assignment",
+      "predicate": "包含",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "evidential graph-fusion method"
+    },
+    {
+      "confidence": 0.9,
+      "object": "compositional graph operators",
+      "predicate": "包含",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "evidential graph-fusion method"
+    },
+    {
+      "confidence": 0.9,
+      "object": "verdict/abstention rule",
+      "predicate": "包含",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "evidential graph-fusion method"
+    },
+    {
+      "confidence": 0.9,
+      "object": "source subgraph",
+      "predicate": "检索",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Medical GRAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "explanations of the medical terms",
+      "predicate": "生成",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Medical GRAG"
+    },
+    {
+      "confidence": 0.9,
+      "object": "resource graph",
+      "predicate": "利用",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "KG2RAG"
+    },
+    {
+      "confidence": 0.9,
+      "object": "fact-level relationships among retrieved chunks",
+      "predicate": "建模",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "KG2RAG"
+    },
+    {
+      "confidence": 0.9,
+      "object": "hierarchical community structure",
+      "predicate": "构建",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "GraphRAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "LLM summarization",
+      "predicate": "使用",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "GraphRAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "paths between entities",
+      "predicate": "利用",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Pathbased methods"
+    },
+    {
+      "confidence": 0.85,
+      "object": "whether a knowledge graph supports parts of a statement",
+      "predicate": "判断",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "FLEEK"
+    },
+    {
+      "confidence": 0.85,
+      "object": "degree of grounding",
+      "predicate": "量化",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "belief masses"
+    },
+    {
+      "confidence": 0.9,
+      "object": "benchmark of real-world claims verified against web evidence",
+      "predicate": "是",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.85,
+      "object": "four verdicts",
+      "predicate": "标注",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.9,
+      "object": "media source credibility",
+      "predicate": "利用",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "CONFACT"
+    },
+    {
+      "confidence": 0.85,
+      "object": "model confidence with a conflict detector",
+      "predicate": "结合",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Han et al. (2026)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "conflict structurally from the belief masses",
+      "predicate": "分析",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Our fusion"
+    },
+    {
+      "confidence": 0.9,
+      "object": "evidence order",
+      "predicate": "不变于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Our fusion"
+    },
+    {
+      "confidence": 0.9,
+      "object": "collective evidential support and refutation",
+      "predicate": "定义为",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "claim’s plausibility"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Dempster–Shafer Theory",
+      "predicate": "基于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "opinion fusion"
+    },
+    {
+      "confidence": 0.85,
+      "object": "individual triple-level polarity estimation",
+      "predicate": "扩展",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "Unified Evidential Plausibility Estimation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "opinion fusion",
+      "predicate": "使用",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "subgraph-level evidential reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "mass function",
+      "predicate": "属于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "Basic Belief Assignment"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Confirmed",
+      "predicate": "表示",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "C"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Refuted",
+      "predicate": "表示",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "R"
+    },
+    {
+      "confidence": 0.9,
+      "object": "indirect evidence",
+      "predicate": "弱化",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "L2 construction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Wi",
+      "predicate": "保持",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "L2 construction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "standalone commit rate",
+      "predicate": "增加",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.85,
+      "object": "accuracy",
+      "predicate": "降低",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.9,
+      "object": "uncertainty",
+      "predicate": "贡献",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "neutral triples"
+    },
+    {
+      "confidence": 0.85,
+      "object": "larger ignorance mass",
+      "predicate": "产生",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "indirect evidence"
+    },
+    {
+      "confidence": 0.9,
+      "object": "uncertainty",
+      "predicate": "表示",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "ignorance element {C, R}"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidential relation",
+      "predicate": "属于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "Wi"
+    },
+    {
+      "confidence": 0.9,
+      "object": "ignorance set Θ",
+      "predicate": "重分配至",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "Yager’s rule"
+    },
+    {
+      "confidence": 0.82,
+      "object": "conflicting mass",
+      "predicate": "归一化",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "Dempster’s rule"
+    },
+    {
+      "confidence": 0.85,
+      "object": "conflict with ignorance",
+      "predicate": "混同",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "Yager’s rule"
+    },
+    {
+      "confidence": 0.85,
+      "object": "counterintuitive amplification",
+      "predicate": "避免",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "Yager’s rule"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Yager’s rule",
+      "predicate": "采用",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "n-ary batch form"
+    },
+    {
+      "confidence": 0.85,
+      "object": "associativity",
+      "predicate": "不具有",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "iterated pairwise application of Yager’s rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "order of its inputs",
+      "predicate": "顺序不变",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "batch form"
+    },
+    {
+      "confidence": 0.85,
+      "object": "m(Θ)",
+      "predicate": "实现弃权",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "Yager’s rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "empty set",
+      "predicate": "定义于",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "conflict mass K"
+    },
+    {
+      "confidence": 0.75,
+      "object": "{C}",
+      "predicate": "分配至",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "fused opinion"
+    },
+    {
+      "confidence": 0.8,
+      "object": "contradictory evidence",
+      "predicate": "产生于",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "NEI"
+    },
+    {
+      "confidence": 0.85,
+      "object": "independent sources",
+      "predicate": "假设",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "product form"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieved triples",
+      "predicate": "视为",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "flat graph belief function (GBF)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "GBF",
+      "predicate": "泛化",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "conjunctive support",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 8,
+      "subject": "compound logical patterns"
+    },
+    {
+      "confidence": 0.85,
+      "object": "hierarchical valuation network",
+      "predicate": "扩展",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "rooted directed acyclic graph",
+      "predicate": "组织为",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "atomic triples",
+      "predicate": "包含",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "Leaves"
+    },
+    {
+      "confidence": 0.85,
+      "object": "L2 BBAs",
+      "predicate": "携带",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "Leaves"
+    },
+    {
+      "confidence": 0.85,
+      "object": "{CONJUNCTION, CHAIN, TEMPORAL, AGGREGATION, NEGATION_BY_ABSENCE}",
+      "predicate": "具有类型",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "compound nodes"
+    },
+    {
+      "confidence": 0.9,
+      "object": "claim node",
+      "predicate": "是",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "root"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Yager combination",
+      "predicate": "基于",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "claim node"
+    },
+    {
+      "confidence": 0.85,
+      "object": "degenerate case",
+      "predicate": "是",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "flat pipeline"
+    },
+    {
+      "confidence": 0.8,
+      "object": "consistency bound",
+      "predicate": "计算",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.85,
+      "object": "joint support",
+      "predicate": "要求",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "Conjunction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "weakest positive link",
+      "predicate": "传播",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "chain"
+    },
+    {
+      "confidence": 0.85,
+      "object": "coverage estimate κ",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "negation-by-absence"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieved subgraph",
+      "predicate": "计算于",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "coverage estimate κ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "additional model call",
+      "predicate": "不需要",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "coverage estimate κ"
+    },
+    {
+      "confidence": 0.8,
+      "object": "mixture",
+      "predicate": "绕过",
+      "source_page": 5,
+      "source_segment": 9,
+      "subject": "Chain compounds"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Shafer’s discounting operator",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "Compound discounting"
+    },
+    {
+      "confidence": 0.85,
+      "object": "confidence",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "raw BBA"
+    },
+    {
+      "confidence": 0.85,
+      "object": "redundant evidence",
+      "predicate": "缓解",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "Root-level filtering"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Yager’s combination rule",
+      "predicate": "基于",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "Root-level filtering"
+    },
+    {
+      "confidence": 0.85,
+      "object": "k root BBAs",
+      "predicate": "保留",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "Root-level filtering"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Yager combination",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "compound BBAs",
+      "predicate": "评估",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "root-level top-k filter",
+      "predicate": "包含",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "root mass",
+      "predicate": "融合",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "H-GBF",
+      "predicate": "扩展",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "deferral",
+      "predicate": "包含",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Vanilla-LLM prior πLLM",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "deferral"
+    },
+    {
+      "confidence": 0.75,
+      "object": "H-GBF",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "claim"
+    },
+    {
+      "confidence": 0.8,
+      "object": "γφ",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "compound discounting"
+    },
+    {
+      "confidence": 0.7,
+      "object": "claim’s scored triples",
+      "predicate": "评估于",
+      "source_page": 5,
+      "source_segment": 10,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.92,
+      "object": "real-world fact-checking dataset",
+      "predicate": "属于",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.93,
+      "object": "4,568 real-world claims",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.86,
+      "object": "raw web documents",
+      "predicate": "提供",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "knowledge store"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Google Search API",
+      "predicate": "检索自",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "raw web documents"
+    },
+    {
+      "confidence": 0.82,
+      "object": "a short passage addressing the claim directly",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "Answer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "noisy and sometimes conflicting content",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "Gold"
+    },
+    {
+      "confidence": 0.88,
+      "object": "four background documents per claim",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "Docs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "11,832 public-health claims",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.8,
+      "object": "the first 1,230",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.88,
+      "object": "accuracy",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "evaluation"
+    },
+    {
+      "confidence": 0.88,
+      "object": "macro-F1",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "evaluation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "per-class F1",
+      "predicate": "计算自",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "macro-F1"
+    },
+    {
+      "confidence": 0.75,
+      "object": "minority class",
+      "predicate": "加权相等",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "INSUFFICIENT EVIDENCE"
+    },
+    {
+      "confidence": 0.83,
+      "object": "commit rate",
+      "predicate": "报告",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "standalone fusion"
+    },
+    {
+      "confidence": 0.85,
+      "object": "same surviving claims",
+      "predicate": "评估于",
+      "source_page": 6,
+      "source_segment": 11,
+      "subject": "baselines"
+    },
+    {
+      "confidence": 0.9,
+      "object": "GPT-4.1",
+      "predicate": "提取于",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "evidence graphs"
+    },
+    {
+      "confidence": 0.85,
+      "object": "few-shot chain-of-thought template",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "GPT-4.1"
+    },
+    {
+      "confidence": 0.8,
+      "object": "API stability",
+      "predicate": "选择基于",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "GPT-4.1"
+    },
+    {
+      "confidence": 0.8,
+      "object": "GPT-4.1",
+      "predicate": "超过",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "Qwen3.5- 397B"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Gemma-4-31Bit",
+      "predicate": "比较",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "verification"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Qwen3-Embedding-0.6B",
+      "predicate": "检索使用",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "Evidence triples"
+    },
+    {
+      "confidence": 0.85,
+      "object": "τ =0.60",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "Qwen3-Embedding-0.6B"
+    },
+    {
+      "confidence": 0.85,
+      "object": "NEI",
+      "predicate": "返回",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Vanilla-LLM prior",
+      "predicate": "依赖",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "full decoder"
+    },
+    {
+      "confidence": 0.85,
+      "object": "extracted triples",
+      "predicate": "移除",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "Claim-similarity matching"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Docs",
+      "predicate": "下降于",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "Coverage"
+    },
+    {
+      "confidence": 0.85,
+      "object": "approximate all-Steiner-trees",
+      "predicate": "实现",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "steinernetpy"
+    },
+    {
+      "confidence": 0.85,
+      "object": "text-based baseline",
+      "predicate": "用于",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "FAISS"
+    },
+    {
+      "confidence": 0.85,
+      "object": "GraphRAG",
+      "predicate": "基于",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "graph-based baseline"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Steiner-pruned subgraph",
+      "predicate": "使用",
+      "source_page": 6,
+      "source_segment": 12,
+      "subject": "graph-based baseline"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Noise level per benchmark",
+      "predicate": "报告",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Table 2"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Figure 2",
+      "predicate": "总结于",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Table 2"
+    },
+    {
+      "confidence": 0.75,
+      "object": "fusion method",
+      "predicate": "约束",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "retrieved evidence"
+    },
+    {
+      "confidence": 0.85,
+      "object": "directional information",
+      "predicate": "不贡献",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "neutral matched triples"
+    },
+    {
+      "confidence": 0.8,
+      "object": "85.1%",
+      "predicate": "具有",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Gold"
+    },
+    {
+      "confidence": 0.8,
+      "object": "91.6%",
+      "predicate": "具有",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Docs"
+    },
+    {
+      "confidence": 0.8,
+      "object": "49.7%",
+      "predicate": "具有",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.7,
+      "object": "gold label",
+      "predicate": "反对",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "retrieved triples"
+    },
+    {
+      "confidence": 0.75,
+      "object": "directional evidence",
+      "predicate": "应不携带",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "notenough-evidence"
+    },
+    {
+      "confidence": 0.7,
+      "object": "polar triples",
+      "predicate": "返回",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "retrieval"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Appendix C",
+      "predicate": "报告于",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "computational cost"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Appendix D.1",
+      "predicate": "报告于",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Sensitivity to k"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Evidential Graph Reasoning",
+      "predicate": "对比",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Table 3"
+    },
+    {
+      "confidence": 0.8,
+      "object": "LLM",
+      "predicate": "使用",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "three baselines"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieval-based and parametric baselines",
+      "predicate": "对比于",
+      "source_page": 7,
+      "source_segment": 13,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.95,
+      "object": "GPT-4.1",
+      "predicate": "使用",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "Vanilla-LLM"
+    },
+    {
+      "confidence": 0.8,
+      "object": "parametric prior",
+      "predicate": "衡量",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "Vanilla-LLM"
+    },
+    {
+      "confidence": 0.9,
+      "object": "raw text passages",
+      "predicate": "检索",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "RAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "embedding similarity",
+      "predicate": "基于",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "RAG"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Steiner subgraph",
+      "predicate": "摘要",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "GraphRAG Adapted-Summary"
+    },
+    {
+      "confidence": 0.85,
+      "object": "LLM",
+      "predicate": "使用",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "GraphRAG Adapted-Summary"
+    },
+    {
+      "confidence": 0.9,
+      "object": "belief-function hierarchy",
+      "predicate": "基于",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Steiner subgraph",
+      "predicate": "融合",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Vanilla-LLM",
+      "predicate": "回退到",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Vanilla-LLM",
+      "predicate": "优于",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Vanilla-LLM",
+      "predicate": "劣于",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "RAG"
+    },
+    {
+      "confidence": 0.8,
+      "object": "macro-F1",
+      "predicate": "取得",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "RAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Docs",
+      "predicate": "退化于",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "GraphRAG Adapted-Summary"
+    },
+    {
+      "confidence": 0.9,
+      "object": "INSUFFICIENT EVIDENCE",
+      "predicate": "输出",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "standalone GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Θ",
+      "predicate": "分配质量给",
+      "source_page": 7,
+      "source_segment": 14,
+      "subject": "fusion"
+    },
+    {
+      "confidence": 0.92,
+      "object": "GraphRAG",
+      "predicate": "优于",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Shafer discounting",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieval threshold τ =0.60",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "compound BBAs",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.7,
+      "object": "root top-k",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.6,
+      "object": "Vanilla-LLM (GPT-4.1)",
+      "predicate": "显著优于",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "GPT-4.1",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "Vanilla-LLM (GPT-4.1)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "LLM judge",
+      "predicate": "优于",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "Belief fusion"
+    },
+    {
+      "confidence": 0.8,
+      "object": "committed accuracy",
+      "predicate": "提升",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "compound operators"
+    },
+    {
+      "confidence": 0.75,
+      "object": "committed accuracy",
+      "predicate": "降低",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "hierarchy"
+    },
+    {
+      "confidence": 0.85,
+      "object": "conflict",
+      "predicate": "混淆",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "Yager’s rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "macro-F1",
+      "predicate": "未提升",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "cosine discounting"
+    },
+    {
+      "confidence": 0.8,
+      "object": "macro-F1",
+      "predicate": "未提升",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "cluster deduplication"
+    },
+    {
+      "confidence": 0.8,
+      "object": "macro-F1",
+      "predicate": "提升",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "per-polarity root filtering"
+    },
+    {
+      "confidence": 0.6,
+      "object": "RAG (raw text)",
+      "predicate": "优于",
+      "source_page": 8,
+      "source_segment": 15,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.75,
+      "object": "standalone verdict inference",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "GBF"
+    },
+    {
+      "confidence": 0.75,
+      "object": "standalone verdict inference",
+      "predicate": "使用",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "accuracy",
+      "predicate": "包含",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "Table 4"
+    },
+    {
+      "confidence": 0.85,
+      "object": "macro-F1",
+      "predicate": "包含",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "Table 4"
+    },
+    {
+      "confidence": 0.8,
+      "object": "commit rate",
+      "predicate": "包含",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "Table 4"
+    },
+    {
+      "confidence": 0.6,
+      "object": "GBF",
+      "predicate": "区别于",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.7,
+      "object": "macro-F1",
+      "predicate": "恢复",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "m(Θ)"
+    },
+    {
+      "confidence": 0.7,
+      "object": "deferral",
+      "predicate": "增加",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "m(Θ)"
+    },
+    {
+      "confidence": 0.7,
+      "object": "abstention channel",
+      "predicate": "移除",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "pignistic transform"
+    },
+    {
+      "confidence": 0.7,
+      "object": "abstention channel",
+      "predicate": "移除",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "plausibility"
+    },
+    {
+      "confidence": 0.75,
+      "object": "πLLM",
+      "predicate": "交由",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "full system"
+    },
+    {
+      "confidence": 0.7,
+      "object": "ignorance-driven abstentions",
+      "predicate": "解决",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "πLLM"
+    },
+    {
+      "confidence": 0.6,
+      "object": "Vanilla-LLM",
+      "predicate": "优于",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.6,
+      "object": "Vanilla-LLM",
+      "predicate": "劣于",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.6,
+      "object": "retrieved facts",
+      "predicate": "覆盖",
+      "source_page": 8,
+      "source_segment": 16,
+      "subject": "Vanilla-LLM"
+    },
+    {
+      "confidence": 0.85,
+      "object": "training-free symbolic alternative",
+      "predicate": "属于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "LLM-asjudge",
+      "predicate": "替代",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "belief-function fusion",
+      "predicate": "使用",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "Evidential Graph Reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "knowledge-graph triples",
+      "predicate": "基于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "belief-function fusion"
+    },
+    {
+      "confidence": 0.9,
+      "object": "basic belief assignment",
+      "predicate": "贡献",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "knowledge-graph triples"
+    },
+    {
+      "confidence": 0.85,
+      "object": "basic belief assignment",
+      "predicate": "聚合",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "compositional operators"
+    },
+    {
+      "confidence": 0.9,
+      "object": "AVeriTeC",
+      "predicate": "评估于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "PubHealth",
+      "predicate": "评估于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "raw-text RAG",
+      "predicate": "优于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.9,
+      "object": "adapted GraphRAG",
+      "predicate": "优于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "no-retrieval LLM",
+      "predicate": "优于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Gemma-4-31B-it",
+      "predicate": "使用",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "group identifier’s compositional capability",
+      "predicate": "受限于",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "agentic methods",
+      "predicate": "结合",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "belief-function fusion"
+    },
+    {
+      "confidence": 0.85,
+      "object": "high ignorance mass m(Θ)",
+      "predicate": "使用",
+      "source_page": 9,
+      "source_segment": 18,
+      "subject": "agentic methods"
+    },
+    {
+      "confidence": 0.92,
+      "object": "language-model polarity scores",
+      "predicate": "构建于",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "belief masses"
+    },
+    {
+      "confidence": 0.88,
+      "object": "observed reliability",
+      "predicate": "未校准于",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "language-model polarity scores"
+    },
+    {
+      "confidence": 0.85,
+      "object": "reliability",
+      "predicate": "不代表",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "belief masses"
+    },
+    {
+      "confidence": 0.8,
+      "object": "absence of evidence",
+      "predicate": "无法区分",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "deployed decision rule"
+    },
+    {
+      "confidence": 0.85,
+      "object": "0.21",
+      "predicate": "平均冲突为",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.82,
+      "object": "0.72",
+      "predicate": "双向证据冲突为",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.8,
+      "object": "79.6%",
+      "predicate": "弃权率为",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.72,
+      "object": "absence of evidence",
+      "predicate": "区分",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "unnormalized conjunctive formulation"
+    },
+    {
+      "confidence": 0.75,
+      "object": "PubHealth",
+      "predicate": "评估于",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "unnormalized conjunctive formulation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "macro-F1",
+      "predicate": "未提升",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "decision rule"
+    },
+    {
+      "confidence": 0.65,
+      "object": "triple-level evidential scoring",
+      "predicate": "需要",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "belief masses"
+    },
+    {
+      "confidence": 0.9,
+      "object": "human fact-checkers",
+      "predicate": "支持",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "our method"
+    },
+    {
+      "confidence": 0.85,
+      "object": "human fact-checkers",
+      "predicate": "不替代",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "our method"
+    },
+    {
+      "confidence": 0.8,
+      "object": "errors",
+      "predicate": "便于检查",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "triple-level traces"
+    },
+    {
+      "confidence": 0.83,
+      "object": "writing evaluation scripts",
+      "predicate": "辅助",
+      "source_page": 10,
+      "source_segment": 19,
+      "subject": "AI assistant"
+    },
+    {
+      "confidence": 0.82,
+      "object": "evidence retrieved from external knowledge",
+      "predicate": "使用",
+      "source_page": 10,
+      "source_segment": 20,
+      "subject": "FLEEK"
+    },
+    {
+      "confidence": 0.85,
+      "object": "factual error detection and correction",
+      "predicate": "用于",
+      "source_page": 10,
+      "source_segment": 20,
+      "subject": "FLEEK"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query-focused summarization",
+      "predicate": "用于",
+      "source_page": 10,
+      "source_segment": 20,
+      "subject": "graph RAG approach"
+    },
+    {
+      "confidence": 0.82,
+      "object": "reinforcement learning",
+      "predicate": "使用",
+      "source_page": 10,
+      "source_segment": 20,
+      "subject": "Reasoning over paths in knowledge bases"
+    },
+    {
+      "confidence": 0.78,
+      "object": "retrieval-augmented llms",
+      "predicate": "研究",
+      "source_page": 10,
+      "source_segment": 20,
+      "subject": "Resolving conflicting evidence in automated fact-checking"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Google DeepMind",
+      "predicate": "发布于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Gemma 4 technical report"
+    },
+    {
+      "confidence": 0.6,
+      "object": "Open-weight model",
+      "predicate": "属于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Gemma 4 technical report"
+    },
+    {
+      "confidence": 0.7,
+      "object": "GitHub",
+      "predicate": "托管于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "CONFACT"
+    },
+    {
+      "confidence": 0.5,
+      "object": "Evidential Graph Reasoning for LLM Factuality",
+      "predicate": "属于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "CONFACT"
+    },
+    {
+      "confidence": 0.85,
+      "object": "knowledgeintensive NLP tasks",
+      "predicate": "用于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Retrieval-augmented generation"
+    },
+    {
+      "confidence": 0.7,
+      "object": "claims in wikipedia",
+      "predicate": "针对",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Wice"
+    },
+    {
+      "confidence": 0.75,
+      "object": "public health claims",
+      "predicate": "用于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Explainable automated fact-checking"
+    },
+    {
+      "confidence": 0.8,
+      "object": "GPUs",
+      "predicate": "使用",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "similarity search"
+    },
+    {
+      "confidence": 0.65,
+      "object": "language models",
+      "predicate": "研究",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Why language models hallucinate"
+    },
+    {
+      "confidence": 0.7,
+      "object": "retrieval-augmented biomedical question answering",
+      "predicate": "影响",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "uncertainty and order effects"
+    },
+    {
+      "confidence": 0.8,
+      "object": "BioNLP 2026",
+      "predicate": "发表于",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "When evidence conflicts"
+    },
+    {
+      "confidence": 0.8,
+      "object": "large language models",
+      "predicate": "使用",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Improving open information extraction with large language models"
+    },
+    {
+      "confidence": 0.7,
+      "object": "open information extraction",
+      "predicate": "涵盖",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "A survey on open information extraction"
+    },
+    {
+      "confidence": 0.7,
+      "object": "long contexts",
+      "predicate": "研究",
+      "source_page": 11,
+      "source_segment": 21,
+      "subject": "Lost in the middle"
+    },
+    {
+      "confidence": 0.9,
+      "object": "steiner tree approach",
+      "predicate": "实现",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "steinernetpy"
+    },
+    {
+      "confidence": 0.85,
+      "object": "dataset",
+      "predicate": "属于",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "Averitec"
+    },
+    {
+      "confidence": 0.8,
+      "object": "FEVER",
+      "predicate": "属于",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.85,
+      "object": "factual precision",
+      "predicate": "评估",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "FactScore"
+    },
+    {
+      "confidence": 0.85,
+      "object": "optimal sub-network identification",
+      "predicate": "用于",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "Steiner tree methods"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Large language model",
+      "predicate": "属于",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "ChatGPT"
+    },
+    {
+      "confidence": 0.85,
+      "object": "A Mathematical Theory of Evidence",
+      "predicate": "提出",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "Shafer"
+    },
+    {
+      "confidence": 0.8,
+      "object": "transferable belief model",
+      "predicate": "提出",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "Smets"
+    },
+    {
+      "confidence": 0.8,
+      "object": "valuation-based language",
+      "predicate": "提出",
+      "source_page": 11,
+      "source_segment": 22,
+      "subject": "Shenoy"
+    },
+    {
+      "confidence": 0.95,
+      "object": "EMNLP 2020",
+      "predicate": "发表于",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Fact or fiction: Verifying scientific claims"
+    },
+    {
+      "confidence": 0.95,
+      "object": "David Wadden",
+      "predicate": "作者包含",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Fact or fiction: Verifying scientific claims"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Transactions of the Association for Computational Linguistics",
+      "predicate": "发表于",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Know your limits: A survey of abstention in large language models"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Bingbing Wen",
+      "predicate": "作者包含",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Know your limits: A survey of abstention in large language models"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Information sciences",
+      "predicate": "发表于",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "On the dempster-shafer framework and new combination rules"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Ronald R Yager",
+      "predicate": "作者包含",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "On the dempster-shafer framework and new combination rules"
+    },
+    {
+      "confidence": 0.9,
+      "object": "NAACL 2025",
+      "predicate": "发表于",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Knowledge graph-guided retrieval augmented generation"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Xiangrong Zhu",
+      "predicate": "作者包含",
+      "source_page": 12,
+      "source_segment": 23,
+      "subject": "Knowledge graph-guided retrieval augmented generation"
+    },
+    {
+      "confidence": 0.88,
+      "object": "Open Information Extraction (OIE)",
+      "predicate": "称为",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "knowledge graph construction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "unsupervised OIE methods",
+      "predicate": "优于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "Neural OIE methods"
+    },
+    {
+      "confidence": 0.72,
+      "object": "supervised OpenIE methods",
+      "predicate": "优于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "LLMs"
+    },
+    {
+      "confidence": 0.78,
+      "object": "Rule-based and generation-based methods",
+      "predicate": "优于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "language models"
+    },
+    {
+      "confidence": 0.78,
+      "object": "OIE2016",
+      "predicate": "评估于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "language models"
+    },
+    {
+      "confidence": 0.85,
+      "object": "curated example demonstrations",
+      "predicate": "使用",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "LLM-based extraction procedure"
+    },
+    {
+      "confidence": 0.75,
+      "object": "related subgraphs",
+      "predicate": "抽取",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "claims"
+    },
+    {
+      "confidence": 0.85,
+      "object": "text embeddings",
+      "predicate": "基于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "cosine similarity"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Wikidata corpus",
+      "predicate": "丰富自",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "prompt entities"
+    },
+    {
+      "confidence": 0.85,
+      "object": "context graph Gctx",
+      "predicate": "构成",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "matched entities"
+    },
+    {
+      "confidence": 0.72,
+      "object": "evidence knowledge graph",
+      "predicate": "匹配于",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "query graph"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Sadeghi and Fröhlich",
+      "predicate": "来自",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "all-Steiner-trees algorithm"
+    },
+    {
+      "confidence": 0.78,
+      "object": "union of edges",
+      "predicate": "计算",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "all-Steiner-trees algorithm"
+    },
+    {
+      "confidence": 0.8,
+      "object": "terminal set T",
+      "predicate": "连接",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "minimal Steiner tree"
+    },
+    {
+      "confidence": 0.85,
+      "object": "claim entities",
+      "predicate": "包含",
+      "source_page": 13,
+      "source_segment": 24,
+      "subject": "terminal set T"
+    },
+    {
+      "confidence": 0.95,
+      "object": "compact subgraph",
+      "predicate": "返回",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "aggregation"
+    },
+    {
+      "confidence": 0.92,
+      "object": "short multihop connections between terminal nodes",
+      "predicate": "保留",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "compact subgraph"
+    },
+    {
+      "confidence": 0.88,
+      "object": "nodes and edges",
+      "predicate": "丢弃",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "compact subgraph"
+    },
+    {
+      "confidence": 0.85,
+      "object": "minimum-cost tree",
+      "predicate": "近似于",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "aggregation"
+    },
+    {
+      "confidence": 0.93,
+      "object": "refined evidence context",
+      "predicate": "使用",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "GBF reasoner"
+    },
+    {
+      "confidence": 0.9,
+      "object": "refined evidence context",
+      "predicate": "产生",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "pruning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "two-hop neighborhood around the claim entities",
+      "predicate": "裁剪至",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "pruning"
+    },
+    {
+      "confidence": 0.94,
+      "object": "knowledge graphs",
+      "predicate": "构建",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "LLM-guided extraction procedure"
+    },
+    {
+      "confidence": 0.9,
+      "object": "unstructured text",
+      "predicate": "转换",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "LLM-guided extraction procedure"
+    },
+    {
+      "confidence": 0.92,
+      "object": "triples",
+      "predicate": "包含",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "knowledge graphs"
+    },
+    {
+      "confidence": 0.88,
+      "object": "model",
+      "predicate": "指示",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "extraction procedure"
+    },
+    {
+      "confidence": 0.93,
+      "object": "named entity recognition (NER)",
+      "predicate": "执行",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "extraction procedure"
+    },
+    {
+      "confidence": 0.9,
+      "object": "strict output schema",
+      "predicate": "强制",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.9,
+      "object": "curated demonstrations",
+      "predicate": "包含",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.88,
+      "object": "several related triples",
+      "predicate": "分解为",
+      "source_page": 13,
+      "source_segment": 25,
+      "subject": "complex sentences"
+    },
+    {
+      "confidence": 0.86,
+      "object": "fact-checking",
+      "predicate": "用于",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "Data processing procedure"
+    },
+    {
+      "confidence": 0.85,
+      "object": "textual resources",
+      "predicate": "抽取自",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.9,
+      "object": "knowledge graph generation",
+      "predicate": "用于",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "Prompt template"
+    },
+    {
+      "confidence": 0.82,
+      "object": "triples",
+      "predicate": "抽取",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "NER"
+    },
+    {
+      "confidence": 0.8,
+      "object": "(subject relation object)",
+      "predicate": "采用形式",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "triples"
+    },
+    {
+      "confidence": 0.85,
+      "object": "named entities",
+      "predicate": "是",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "subject and objects"
+    },
+    {
+      "confidence": 0.75,
+      "object": "relation part",
+      "predicate": "出现于",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "Verbs"
+    },
+    {
+      "confidence": 0.83,
+      "object": "structural consistency",
+      "predicate": "确保",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "post-processing step"
+    },
+    {
+      "confidence": 0.78,
+      "object": "unique identifiers",
+      "predicate": "确保",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "post-processing step"
+    },
+    {
+      "confidence": 0.72,
+      "object": "N-Triples",
+      "predicate": "应用于",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "structural consistency"
+    },
+    {
+      "confidence": 0.85,
+      "object": "large-scale knowledge graph construction",
+      "predicate": "适用于",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "information extraction component"
+    },
+    {
+      "confidence": 0.8,
+      "object": "template",
+      "predicate": "展示",
+      "source_page": 14,
+      "source_segment": 26,
+      "subject": "Figure 4"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Wikidata",
+      "predicate": "查询",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "query"
+    },
+    {
+      "confidence": 0.8,
+      "object": "additional salient information",
+      "predicate": "检索",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Wikidata"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query representation",
+      "predicate": "融入",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "properties"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query representation",
+      "predicate": "加入",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "additional KG triples"
+    },
+    {
+      "confidence": 0.9,
+      "object": "prompt template",
+      "predicate": "展示",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Figure 5"
+    },
+    {
+      "confidence": 0.85,
+      "object": "generated list of properties",
+      "predicate": "展示",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Figure 6"
+    },
+    {
+      "confidence": 0.85,
+      "object": "properties",
+      "predicate": "用于生成",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "prompt template"
+    },
+    {
+      "confidence": 0.8,
+      "object": "extended graph entity matching",
+      "predicate": "用于",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "generated properties"
+    },
+    {
+      "confidence": 0.8,
+      "object": "hop-2 neighborhood",
+      "predicate": "提供",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "KGQA systems"
+    },
+    {
+      "confidence": 0.8,
+      "object": "hop-2 neighborhood",
+      "predicate": "提供",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Graph-RAGS"
+    },
+    {
+      "confidence": 0.85,
+      "object": "related information subgraph",
+      "predicate": "涉及",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Entity Contextualization"
+    },
+    {
+      "confidence": 0.75,
+      "object": "supportive information context",
+      "predicate": "作为",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "related information subgraph"
+    },
+    {
+      "confidence": 0.7,
+      "object": "disease_type_viral",
+      "predicate": "包含",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Covid"
+    },
+    {
+      "confidence": 0.7,
+      "object": "pandemic_status_global",
+      "predicate": "包含",
+      "source_page": 15,
+      "source_segment": 29,
+      "subject": "Covid"
+    },
+    {
+      "confidence": 0.92,
+      "object": "Extractor diagnostics",
+      "predicate": "报告",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Table 6"
+    },
+    {
+      "confidence": 0.85,
+      "object": "matched-source subset",
+      "predicate": "评估于",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Extractor diagnostics"
+    },
+    {
+      "confidence": 0.88,
+      "object": "GPT-4.1 / Qwen3.5-397B",
+      "predicate": "使用",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Extractor diagnostics"
+    },
+    {
+      "confidence": 0.82,
+      "object": "most complete form",
+      "predicate": "使用",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Entity Contextualization"
+    },
+    {
+      "confidence": 0.78,
+      "object": "tags and numbers",
+      "predicate": "添加",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Entity Contextualization"
+    },
+    {
+      "confidence": 0.86,
+      "object": "Wikidata entities",
+      "predicate": "提供链接至",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Entity Contextualization"
+    },
+    {
+      "confidence": 0.8,
+      "object": "entity context",
+      "predicate": "丰富",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Wikidata entities"
+    },
+    {
+      "confidence": 0.75,
+      "object": "specifying phrases",
+      "predicate": "拼接",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Entity Contextualization"
+    },
+    {
+      "confidence": 0.86,
+      "object": "Triple Scorer Template",
+      "predicate": "展示",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Figure 7"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Key Concept 1",
+      "predicate": "遵循",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Triple Scorer Template"
+    },
+    {
+      "confidence": 0.82,
+      "object": "triples",
+      "predicate": "评分",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Triple Scorer Template"
+    },
+    {
+      "confidence": 0.82,
+      "object": "compound-pattern (group) Identifier",
+      "predicate": "展示",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "Figure 8"
+    },
+    {
+      "confidence": 0.78,
+      "object": "compound-pattern",
+      "predicate": "识别",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "compound-pattern (group) Identifier"
+    },
+    {
+      "confidence": 0.78,
+      "object": "Key Concept 2",
+      "predicate": "遵循",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "compound-pattern (group) Identifier"
+    },
+    {
+      "confidence": 0.7,
+      "object": "Source category",
+      "predicate": "属于",
+      "source_page": 16,
+      "source_segment": 30,
+      "subject": "gold_evidence_kg"
+    },
+    {
+      "confidence": 0.9,
+      "object": "LLM-as-Judge settings",
+      "predicate": "使用",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "LLMs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "explanations",
+      "predicate": "生成",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "LLM-as-Judge settings"
+    },
+    {
+      "confidence": 0.85,
+      "object": "extracted knowledge graph",
+      "predicate": "基于",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "explanations"
+    },
+    {
+      "confidence": 0.85,
+      "object": "claim",
+      "predicate": "接收",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "模型"
+    },
+    {
+      "confidence": 0.85,
+      "object": "triples",
+      "predicate": "接收",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "模型"
+    },
+    {
+      "confidence": 0.85,
+      "object": "模型",
+      "predicate": "指示",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "prompt"
+    },
+    {
+      "confidence": 0.8,
+      "object": "triples",
+      "predicate": "推理于",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "模型"
+    },
+    {
+      "confidence": 0.85,
+      "object": "模型",
+      "predicate": "要求",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "prompt"
+    },
+    {
+      "confidence": 0.8,
+      "object": "individual triples",
+      "predicate": "分析",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "模型"
+    },
+    {
+      "confidence": 0.85,
+      "object": "CONFIRMED",
+      "predicate": "约束为",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "最终输出"
+    },
+    {
+      "confidence": 0.85,
+      "object": "REJECTED",
+      "predicate": "约束为",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "最终输出"
+    },
+    {
+      "confidence": 0.85,
+      "object": "INSUFFICIENT_EVIDENCE",
+      "predicate": "约束为",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "最终输出"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prompt template",
+      "predicate": "展示",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Figure 9"
+    },
+    {
+      "confidence": 0.85,
+      "object": "extraction and matching stages",
+      "predicate": "报告",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Table 7"
+    },
+    {
+      "confidence": 0.85,
+      "object": "fusion",
+      "predicate": "进入",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Matched"
+    },
+    {
+      "confidence": 0.85,
+      "object": "cosine-similarity matching",
+      "predicate": "基于",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Matched"
+    },
+    {
+      "confidence": 0.8,
+      "object": "1 − Matched/Extracted",
+      "predicate": "定义为",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Pruning"
+    },
+    {
+      "confidence": 0.8,
+      "object": "claims retaining at least one matched triple",
+      "predicate": "衡量",
+      "source_page": 16,
+      "source_segment": 31,
+      "subject": "Coverage"
+    },
+    {
+      "confidence": 0.85,
+      "object": "primary triple scorer",
+      "predicate": "用于",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "Prompt Template"
+    },
+    {
+      "confidence": 0.9,
+      "object": "claim",
+      "predicate": "支持或反驳",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "knowledge graph triples"
+    },
+    {
+      "confidence": 0.85,
+      "object": "polarity E",
+      "predicate": "输出",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "primary triple scorer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "strength W",
+      "predicate": "输出",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "primary triple scorer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "L2 BBA",
+      "predicate": "用于构造",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "polarity E"
+    },
+    {
+      "confidence": 0.9,
+      "object": "extracted triples",
+      "predicate": "丢弃",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "Gold"
+    },
+    {
+      "confidence": 0.9,
+      "object": "extracted triples",
+      "predicate": "丢弃",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "Docs"
+    },
+    {
+      "confidence": 0.7,
+      "object": "extracted triples",
+      "predicate": "丢弃",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "Answer"
+    },
+    {
+      "confidence": 0.8,
+      "object": "benchmark",
+      "predicate": "依赖",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "root-level filter"
+    },
+    {
+      "confidence": 0.75,
+      "object": "mean strength",
+      "predicate": "具有",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "indirect polar triples"
+    },
+    {
+      "confidence": 0.7,
+      "object": "¯mC ≈ 0.95",
+      "predicate": "达到",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "direct polar triples"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Wikidata enrichment",
+      "predicate": "使用",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "Graph construction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "1,200 selected claims",
+      "predicate": "包含",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.85,
+      "object": "1,230 selected claims",
+      "predicate": "包含",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.8,
+      "object": "21 LLM calls",
+      "predicate": "发起",
+      "source_page": 17,
+      "source_segment": 32,
+      "subject": "graph extraction"
+    },
+    {
+      "confidence": 0.88,
+      "object": "LLM calls",
+      "predicate": "不增加",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "GBF"
+    },
+    {
+      "confidence": 0.82,
+      "object": "$602",
+      "predicate": "花费",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "AVeriTeC"
+    },
+    {
+      "confidence": 0.82,
+      "object": "$221",
+      "predicate": "花费",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.8,
+      "object": "$129",
+      "predicate": "花费",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "scoring the Steiner-pruned matched subgraphs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "cached scores",
+      "predicate": "复用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "GBF"
+    },
+    {
+      "confidence": 0.82,
+      "object": "without-KG verdicts",
+      "predicate": "复用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "GBF"
+    },
+    {
+      "confidence": 0.82,
+      "object": "LLM-as-judge verdicts",
+      "predicate": "复用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "children",
+      "predicate": "包含",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "compound node φ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "consistency bound",
+      "predicate": "计算",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "type-specific operator"
+    },
+    {
+      "confidence": 0.8,
+      "object": "children's BBAs",
+      "predicate": "基于",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "type-specific operator"
+    },
+    {
+      "confidence": 0.85,
+      "object": "noisy-AND",
+      "predicate": "使用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "Conjunction"
+    },
+    {
+      "confidence": 0.85,
+      "object": "noisy-OR",
+      "predicate": "使用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "Conjunction"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Transitive derivation",
+      "predicate": "使用",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "Chain"
+    },
+    {
+      "confidence": 0.8,
+      "object": "ordering relation",
+      "predicate": "评估",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "Temporal"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Intel(R) Xeon(R) Platinum 8480+ nodes",
+      "predicate": "运行于",
+      "source_page": 17,
+      "source_segment": 33,
+      "subject": "Experiments"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Extraction and matching statistics",
+      "predicate": "统计",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Table 7"
+    },
+    {
+      "confidence": 0.9,
+      "object": "GPT-4.1 extractor",
+      "predicate": "使用",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Table 7"
+    },
+    {
+      "confidence": 0.85,
+      "object": "τ =0.60",
+      "predicate": "设定",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Table 7"
+    },
+    {
+      "confidence": 0.85,
+      "object": "benchmark",
+      "predicate": "属于",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Gold"
+    },
+    {
+      "confidence": 0.85,
+      "object": "benchmark",
+      "predicate": "属于",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Answer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "benchmark",
+      "predicate": "属于",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Docs"
+    },
+    {
+      "confidence": 0.85,
+      "object": "benchmark",
+      "predicate": "属于",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Prompt Template",
+      "predicate": "展示",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Figure 8"
+    },
+    {
+      "confidence": 0.9,
+      "object": "compound-pattern identification",
+      "predicate": "用于",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Prompt Template"
+    },
+    {
+      "confidence": 0.85,
+      "object": "compound BBAs",
+      "predicate": "生成",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "compound-pattern identification"
+    },
+    {
+      "confidence": 0.85,
+      "object": "type, children, Eφ, Wφ, γφ",
+      "predicate": "包含",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "compound BBAs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "H-GBF-DST hierarchy",
+      "predicate": "馈入",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "compound BBAs"
+    },
+    {
+      "confidence": 0.85,
+      "object": "KG triples",
+      "predicate": "评估",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "per-triple scorer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "orphan triples",
+      "predicate": "输出",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "Prompt Template"
+    },
+    {
+      "confidence": 0.8,
+      "object": "already-decisive individual evidence",
+      "predicate": "表示",
+      "source_page": 18,
+      "source_segment": 34,
+      "subject": "orphan triples"
+    },
+    {
+      "confidence": 0.95,
+      "object": "validation",
+      "predicate": "用于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Prompt Template"
+    },
+    {
+      "confidence": 0.9,
+      "object": "generation of scores",
+      "predicate": "用于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Prompt Template"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Claim",
+      "predicate": "用于评估",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Reference knowledge graph"
+    },
+    {
+      "confidence": 0.85,
+      "object": "softthresholded count of supporting children",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "compound"
+    },
+    {
+      "confidence": 0.95,
+      "object": "τa",
+      "predicate": "提供",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "group identifier"
+    },
+    {
+      "confidence": 0.8,
+      "object": "(1 − a)",
+      "predicate": "衰减于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "opposing evidence"
+    },
+    {
+      "confidence": 0.95,
+      "object": "local closed-world inference",
+      "predicate": "属于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Negation by absence"
+    },
+    {
+      "confidence": 0.9,
+      "object": "absence of support",
+      "predicate": "正比于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Refutation mass"
+    },
+    {
+      "confidence": 0.85,
+      "object": "coverage estimate κ",
+      "predicate": "缩放于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Refutation mass"
+    },
+    {
+      "confidence": 0.85,
+      "object": "leaf-only hierarchies",
+      "predicate": "产生",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "group identifier"
+    },
+    {
+      "confidence": 0.9,
+      "object": "every leaf BBA single-sided",
+      "predicate": "使",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "L2 construction"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Hybrid Acc / mF1",
+      "predicate": "比较",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Table 8"
+    },
+    {
+      "confidence": 0.85,
+      "object": "k=0",
+      "predicate": "评估于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Hybrid Acc / mF1"
+    },
+    {
+      "confidence": 0.85,
+      "object": "per-benchmark deployed k",
+      "predicate": "评估于",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "Hybrid Acc / mF1"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Hybrid Acc / mF1",
+      "predicate": "影响",
+      "source_page": 18,
+      "source_segment": 35,
+      "subject": "root-level top-k filtering"
+    },
+    {
+      "confidence": 0.93,
+      "object": "conflict term K",
+      "predicate": "折叠",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Yager's rule"
+    },
+    {
+      "confidence": 0.9,
+      "object": "1 − sC − sR + sΘ",
+      "predicate": "定义为",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "conflict term K"
+    },
+    {
+      "confidence": 0.92,
+      "object": "m(Θ)",
+      "predicate": "折叠",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Yager's rule"
+    },
+    {
+      "confidence": 0.88,
+      "object": "Gold",
+      "predicate": "提升",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "filtering"
+    },
+    {
+      "confidence": 0.88,
+      "object": "Docs",
+      "predicate": "提升",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "filtering"
+    },
+    {
+      "confidence": 0.85,
+      "object": "k=0",
+      "predicate": "使用",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Answer"
+    },
+    {
+      "confidence": 0.85,
+      "object": "k=0",
+      "predicate": "使用",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.8,
+      "object": "benchmark",
+      "predicate": "不降低",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "predicted k"
+    },
+    {
+      "confidence": 0.85,
+      "object": "L2 BBAs",
+      "predicate": "重计算于",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "conflict term K"
+    },
+    {
+      "confidence": 0.86,
+      "object": "Yager conflict mass",
+      "predicate": "报告",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Table 9"
+    },
+    {
+      "confidence": 0.85,
+      "object": "at least two positively- and two negatively-scored triples",
+      "predicate": "包含",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "disagreement subset"
+    },
+    {
+      "confidence": 0.84,
+      "object": "0.21 mean K",
+      "predicate": "具有",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "PubHealth"
+    },
+    {
+      "confidence": 0.84,
+      "object": "0.16 mean K",
+      "predicate": "具有",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Gold"
+    },
+    {
+      "confidence": 0.84,
+      "object": "0.11 mean K",
+      "predicate": "具有",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Docs"
+    },
+    {
+      "confidence": 0.84,
+      "object": "0.03 mean K",
+      "predicate": "具有",
+      "source_page": 19,
+      "source_segment": 36,
+      "subject": "Answer"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Macro-F1",
+      "predicate": "报告",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "Table 10"
+    },
+    {
+      "confidence": 0.8,
+      "object": "evidence-theoretic decision rules",
+      "predicate": "基于",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "ignoranceweighted verdict rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "macro-F1",
+      "predicate": "提高",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "ignoranceweighted verdict rule"
+    },
+    {
+      "confidence": 0.88,
+      "object": "arg max",
+      "predicate": "优于",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "weighted rule"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Vanilla-LLM",
+      "predicate": "不显著优于",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "weighted rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Vanilla-LLM",
+      "predicate": "接近",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "weighted rule"
+    },
+    {
+      "confidence": 0.82,
+      "object": "parametric baseline",
+      "predicate": "属于",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "Vanilla-LLM"
+    },
+    {
+      "confidence": 0.82,
+      "object": "deferral",
+      "predicate": "依赖",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "weighted rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstention",
+      "predicate": "增加",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "α"
+    },
+    {
+      "confidence": 0.8,
+      "object": "50/50 dev split",
+      "predicate": "选择于",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "α"
+    },
+    {
+      "confidence": 0.72,
+      "object": "deferral",
+      "predicate": "导致",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "α"
+    },
+    {
+      "confidence": 0.85,
+      "object": "unweighted rule",
+      "predicate": "使用",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "deployed system"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Hybrid macro-F1",
+      "predicate": "报告",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "Table 11"
+    },
+    {
+      "confidence": 0.85,
+      "object": "group identifier",
+      "predicate": "来自",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "confidence γφ"
+    },
+    {
+      "confidence": 0.82,
+      "object": "mixture weight λφ",
+      "predicate": "进入",
+      "source_page": 20,
+      "source_segment": 38,
+      "subject": "γφ"
+    },
+    {
+      "confidence": 0.92,
+      "object": "polar mass",
+      "predicate": "缩放",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "Both parameters"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Hybrid macro-F1",
+      "predicate": "报告",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "Table 11"
+    },
+    {
+      "confidence": 0.86,
+      "object": "polar mass",
+      "predicate": "削弱",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "Both parameters"
+    },
+    {
+      "confidence": 0.84,
+      "object": "deferral to the parametric baseline",
+      "predicate": "导致",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "abstention"
+    },
+    {
+      "confidence": 0.86,
+      "object": "fusion",
+      "predicate": "优于",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "parametric baseline"
+    },
+    {
+      "confidence": 0.82,
+      "object": "Hybrid macro-F1",
+      "predicate": "提高",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "deferral"
+    },
+    {
+      "confidence": 0.86,
+      "object": "abstention rate of the decision layer",
+      "predicate": "反映",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "sensitivity"
+    },
+    {
+      "confidence": 0.84,
+      "object": "quality of the fused evidential signal",
+      "predicate": "不反映",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "sensitivity"
+    },
+    {
+      "confidence": 0.82,
+      "object": "triple scoring",
+      "predicate": "执行",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "three different language models"
+    },
+    {
+      "confidence": 0.82,
+      "object": "group identification",
+      "predicate": "执行",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "three different language models"
+    },
+    {
+      "confidence": 0.9,
+      "object": "GPT-4.1",
+      "predicate": "固定于",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "extraction"
+    },
+    {
+      "confidence": 0.78,
+      "object": "Vanilla-LLM baseline",
+      "predicate": "报告",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "Table 5"
+    },
+    {
+      "confidence": 0.8,
+      "object": "polar mass",
+      "predicate": "缩放",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "κ"
+    },
+    {
+      "confidence": 0.8,
+      "object": "polar mass",
+      "predicate": "缩放",
+      "source_page": 20,
+      "source_segment": 39,
+      "subject": "γφ"
+    },
+    {
+      "confidence": 0.78,
+      "object": "Vanilla",
+      "predicate": "优于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "RAG",
+      "predicate": "优于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "GraphRAG",
+      "predicate": "优于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "group identifier",
+      "predicate": "受限于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "group-identifier prompt",
+      "predicate": "使用",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "flat fusion",
+      "predicate": "退化为",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.78,
+      "object": "orphan leaves",
+      "predicate": "基于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "flat fusion"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Docs",
+      "predicate": "评估于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.85,
+      "object": "PubHealth",
+      "predicate": "评估于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Gold",
+      "predicate": "评估于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "mF1",
+      "predicate": "使用指标",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Acc",
+      "predicate": "使用指标",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "H-GBF"
+    },
+    {
+      "confidence": 0.78,
+      "object": "non-trivial hierarchy",
+      "predicate": "产生",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "GPT-4.1"
+    },
+    {
+      "confidence": 0.7,
+      "object": "NEI",
+      "predicate": "导致",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "Llama-3.3-70B"
+    },
+    {
+      "confidence": 0.75,
+      "object": "Vanilla-LLM prior",
+      "predicate": "锚定于",
+      "source_page": 21,
+      "source_segment": 40,
+      "subject": "Deferral"
+    },
+    {
+      "confidence": 0.85,
+      "object": "baseline",
+      "predicate": "对比",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "H-GBF (full)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "paired bootstrap confidence intervals",
+      "predicate": "报告",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Table 12"
+    },
+    {
+      "confidence": 0.8,
+      "object": "significance markers",
+      "predicate": "导出",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "paired bootstrap confidence intervals"
+    },
+    {
+      "confidence": 0.85,
+      "object": "squared amplitude",
+      "predicate": "替换",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.7,
+      "object": "linear",
+      "predicate": "使用",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.8,
+      "object": "leaf and compound BBAs",
+      "predicate": "应用于",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.8,
+      "object": "standalone commit rate",
+      "predicate": "提高",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "L1"
+    },
+    {
+      "confidence": 0.8,
+      "object": "GPT-4.1",
+      "predicate": "使用",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "deployed configuration"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Hybrid accuracy / macro-F1",
+      "predicate": "报告",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Table 13"
+    },
+    {
+      "confidence": 0.5,
+      "object": "L1",
+      "predicate": "优于",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "L2"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Yager",
+      "predicate": "替换",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "signed sum"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Sum (θ=0)",
+      "predicate": "优于",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Yager"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Vanilla-LLM",
+      "predicate": "复现",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Sum (θdev)"
+    },
+    {
+      "confidence": 0.75,
+      "object": "claims",
+      "predicate": "延迟",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Sum (θdev)"
+    },
+    {
+      "confidence": 0.7,
+      "object": "Yager versus signed-sum root fusion",
+      "predicate": "对比",
+      "source_page": 21,
+      "source_segment": 41,
+      "subject": "Table 14"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+[
+  {
+    "calls": 37,
+    "completionTokens": 56422,
+    "entities": 598,
+    "model": "deepseek-flash",
+    "paperId": 8,
+    "promptTokens": 26808,
+    "relations": 412,
+    "segments": 37,
+    "title": "Grounding LLM Reasoning under Incomplete Graph Evidence",
+    "totalTokens": 83230,
+    "triples": 430
+  },
+  {
+    "calls": 41,
+    "completionTokens": 57635,
+    "entities": 581,
+    "model": "deepseek-flash",
+    "paperId": 9,
+    "promptTokens": 32975,
+    "relations": 479,
+    "segments": 41,
+    "title": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples",
+    "totalTokens": 90610,
+    "triples": 490
+  }
+]

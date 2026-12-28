@@ -1,0 +1,3455 @@
+{
+  "completionTokens": 56422,
+  "fingerprint": "cc6e18d76fdab693b97ab44269c872f57ee8b5a03edc3002cb44937ba53efd41",
+  "model": "deepseek-flash",
+  "paperId": 8,
+  "parseFailedSegments": 0,
+  "promptTokens": 26808,
+  "provider": "DeepSeek",
+  "retries": 0,
+  "segmentsTotal": 37,
+  "skippedItems": 18,
+  "title": "Grounding LLM Reasoning under Incomplete Graph Evidence",
+  "triples": [
+    {
+      "confidence": 0.9,
+      "object": "large language models (LLMs)",
+      "predicate": "引导",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Knowledge graphs"
+    },
+    {
+      "confidence": 0.85,
+      "object": "flexible interface",
+      "predicate": "提供",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "large language models"
+    },
+    {
+      "confidence": 0.9,
+      "object": "entity anchors",
+      "predicate": "诱导",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "evidence state"
+    },
+    {
+      "confidence": 0.9,
+      "object": "typed relation residuals",
+      "predicate": "诱导",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "evidence state"
+    },
+    {
+      "confidence": 0.9,
+      "object": "path energies",
+      "predicate": "诱导",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "evidence state"
+    },
+    {
+      "confidence": 0.9,
+      "object": "support regions",
+      "predicate": "诱导",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "evidence state"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prior",
+      "predicate": "提供",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "language model"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KL-regularized deformation",
+      "predicate": "表述为",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "LLM prior",
+      "predicate": "作用于",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "KL-regularized deformation"
+    },
+    {
+      "confidence": 0.9,
+      "object": "infinite-penalty limit",
+      "predicate": "表现为",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "hard conditioning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "stability bounds",
+      "predicate": "给出",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "framework"
+    },
+    {
+      "confidence": 0.9,
+      "object": "LOU SEAL",
+      "predicate": "锚定",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "supported route"
+    },
+    {
+      "confidence": 0.85,
+      "object": "mascot relation",
+      "predicate": "遵循",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "supported route"
+    },
+    {
+      "confidence": 0.8,
+      "object": "failures",
+      "predicate": "掩盖",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "Answer-level evaluation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "declared support",
+      "predicate": "视为",
+      "source_page": 1,
+      "source_segment": 1,
+      "subject": "KG compatibility"
+    },
+    {
+      "confidence": 0.92,
+      "object": "output-facing sequence of claims",
+      "predicate": "是",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "observable or reconstructed trajectory"
+    },
+    {
+      "confidence": 0.9,
+      "object": "window into the model's hidden causal computation",
+      "predicate": "不是",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "observable or reconstructed trajectory"
+    },
+    {
+      "confidence": 0.85,
+      "object": "KG-enhanced systems",
+      "predicate": "适用于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "observable or reconstructed trajectory"
+    },
+    {
+      "confidence": 0.88,
+      "object": "linked entities, retrieved subgraphs, typed paths, graph actions, or provenance",
+      "predicate": "经由",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "evidence"
+    },
+    {
+      "confidence": 0.9,
+      "object": "complete truth set",
+      "predicate": "不是",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "KG"
+    },
+    {
+      "confidence": 0.88,
+      "object": "evidence support",
+      "predicate": "提供",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "low-energy path in R"
+    },
+    {
+      "confidence": 0.88,
+      "object": "certificate of truth",
+      "predicate": "不是",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "low-energy path in R"
+    },
+    {
+      "confidence": 0.85,
+      "object": "missing support",
+      "predicate": "表示",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "failure to find such a path"
+    },
+    {
+      "confidence": 0.9,
+      "object": "observed state",
+      "predicate": "相对于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Grounding"
+    },
+    {
+      "confidence": 0.88,
+      "object": "same observed state",
+      "predicate": "产生",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Two latent worlds"
+    },
+    {
+      "confidence": 0.85,
+      "object": "missing claim",
+      "predicate": "分歧于",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "Two latent worlds"
+    },
+    {
+      "confidence": 0.82,
+      "object": "observed state",
+      "predicate": "使用",
+      "source_page": 1,
+      "source_segment": 2,
+      "subject": "hard rule"
+    },
+    {
+      "confidence": 0.92,
+      "object": "evidence-relative grounding",
+      "predicate": "形式化为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "KG-enhanced LLM reasoning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "posterior deformation",
+      "predicate": "建模为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "KG-enhanced grounding"
+    },
+    {
+      "confidence": 0.88,
+      "object": "prior",
+      "predicate": "提供",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "language model"
+    },
+    {
+      "confidence": 0.9,
+      "object": "energy",
+      "predicate": "诱导",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "observed evidence state"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prior",
+      "predicate": "重加权",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Grounding"
+    },
+    {
+      "confidence": 0.88,
+      "object": "unsupported but non-contradicted trajectories",
+      "predicate": "保留",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Finite slack"
+    },
+    {
+      "confidence": 0.9,
+      "object": "infinite-penalty boundary case",
+      "predicate": "是",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "hard feasible-set conditioning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "anchors",
+      "predicate": "作为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "Entities"
+    },
+    {
+      "confidence": 0.85,
+      "object": "compatibility maps",
+      "predicate": "作为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "typed relations"
+    },
+    {
+      "confidence": 0.86,
+      "object": "relational compositions",
+      "predicate": "作为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "paths"
+    },
+    {
+      "confidence": 0.82,
+      "object": "support regions",
+      "predicate": "作为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "energy sublevel sets"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Euclidean KG embedding",
+      "predicate": "不要求",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "construction"
+    },
+    {
+      "confidence": 0.86,
+      "object": "KG evidence",
+      "predicate": "表示",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "relational-geometric framework"
+    },
+    {
+      "confidence": 0.86,
+      "object": "incomplete evidence",
+      "predicate": "受限于",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "hard grounding"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KL-regularized posterior deformation",
+      "predicate": "刻画为",
+      "source_page": 2,
+      "source_segment": 3,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "textual states",
+      "predicate": "暴露",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "chain-of-thought"
+    },
+    {
+      "confidence": 0.8,
+      "object": "textual states",
+      "predicate": "暴露",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "tree-structured reasoning"
+    },
+    {
+      "confidence": 0.8,
+      "object": "textual states",
+      "predicate": "暴露",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "graph-of-thought procedures"
+    },
+    {
+      "confidence": 0.8,
+      "object": "actions",
+      "predicate": "暴露",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "reason-and-act prompting"
+    },
+    {
+      "confidence": 0.9,
+      "object": "retrieved evidence",
+      "predicate": "基于",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "RAG"
+    },
+    {
+      "confidence": 0.85,
+      "object": "graph organization",
+      "predicate": "保留",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "GraphRAG"
+    },
+    {
+      "confidence": 0.8,
+      "object": "graph organization",
+      "predicate": "保留",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "graph neural retrieval"
+    },
+    {
+      "confidence": 0.8,
+      "object": "entities, relations, paths, and graph actions",
+      "predicate": "显式化",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "KGQA"
+    },
+    {
+      "confidence": 0.75,
+      "object": "entities, relations, paths, and graph actions",
+      "predicate": "显式化",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "path-reasoning systems"
+    },
+    {
+      "confidence": 0.75,
+      "object": "entities, relations, paths, and graph actions",
+      "predicate": "显式化",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "graph agents"
+    },
+    {
+      "confidence": 0.85,
+      "object": "admissibility",
+      "predicate": "强制",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "Constrained decoding"
+    },
+    {
+      "confidence": 0.75,
+      "object": "traceable to evidence",
+      "predicate": "考察",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "KG-grounded and faithful generation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "relation maps",
+      "predicate": "提供",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "KG embeddings"
+    },
+    {
+      "confidence": 0.8,
+      "object": "relation maps",
+      "predicate": "属于",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "TransE translations"
+    },
+    {
+      "confidence": 0.8,
+      "object": "general vocabulary for compatibility",
+      "predicate": "提供",
+      "source_page": 3,
+      "source_segment": 4,
+      "subject": "energy-based learning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KG-enhanced LLM work",
+      "predicate": "组织",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Surveys"
+    },
+    {
+      "confidence": 0.85,
+      "object": "those taxonomies",
+      "predicate": "正交于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "The perspective here"
+    },
+    {
+      "confidence": 0.85,
+      "object": "information assumptions",
+      "predicate": "旨在暴露",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "That lens"
+    },
+    {
+      "confidence": 0.8,
+      "object": "existing systems",
+      "predicate": "不用于排名",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "That lens"
+    },
+    {
+      "confidence": 0.9,
+      "object": "finite sequence",
+      "predicate": "定义为",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Observable reasoning trajectory"
+    },
+    {
+      "confidence": 0.85,
+      "object": "utterances, extracted claims, tool observations, or graph actions",
+      "predicate": "包含",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Observable reasoning trajectory"
+    },
+    {
+      "confidence": 0.8,
+      "object": "hidden causal computation",
+      "predicate": "区别于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Observable reasoning trajectory"
+    },
+    {
+      "confidence": 0.85,
+      "object": "finite candidate set",
+      "predicate": "为",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Γ(q)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "T(q)",
+      "predicate": "包含于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "Γ(q)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "pθ (ρ | q)",
+      "predicate": "为",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "LLM prior"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KL-regularized grounding",
+      "predicate": "不能被修复于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "zero prior"
+    },
+    {
+      "confidence": 0.85,
+      "object": "upstream support condition",
+      "predicate": "属于",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "candidate generation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "final answer or decision",
+      "predicate": "包含",
+      "source_page": 3,
+      "source_segment": 5,
+      "subject": "zT"
+    },
+    {
+      "confidence": 0.9,
+      "object": "operational representation map",
+      "predicate": "使用",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "semantic trajectory"
+    },
+    {
+      "confidence": 0.82,
+      "object": "semantic metric space",
+      "predicate": "基于",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "dprod"
+    },
+    {
+      "confidence": 0.88,
+      "object": "dynamic time warping over claim embeddings",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.88,
+      "object": "edit costs on extracted claims",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.88,
+      "object": "discrete Fréchet alignments",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.88,
+      "object": "optimal transport over claim sets",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.88,
+      "object": "alignment of entity–relation events",
+      "predicate": "包含",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "template"
+    },
+    {
+      "confidence": 0.85,
+      "object": "well-defined energy",
+      "predicate": "要求",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "posterior theory"
+    },
+    {
+      "confidence": 0.8,
+      "object": "genuine metric",
+      "predicate": "要求",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "projection statements"
+    },
+    {
+      "confidence": 0.9,
+      "object": "epistemic properties",
+      "predicate": "用于陈述",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "G⋆"
+    },
+    {
+      "confidence": 0.9,
+      "object": "G⋆",
+      "predicate": "无法访问",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "grounding algorithm"
+    },
+    {
+      "confidence": 0.85,
+      "object": "R",
+      "predicate": "观测",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "system"
+    },
+    {
+      "confidence": 0.9,
+      "object": "R",
+      "predicate": "属于",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "GR"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Γ(q)",
+      "predicate": "定义于",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "evidence-relative energy"
+    },
+    {
+      "confidence": 0.9,
+      "object": "slack-extended energy",
+      "predicate": "使用",
+      "source_page": 4,
+      "source_segment": 6,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.9,
+      "object": "evidence statuses",
+      "predicate": "属于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "“unsupported”"
+    },
+    {
+      "confidence": 0.85,
+      "object": "true missing fact",
+      "predicate": "兼容于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "“unsupported”"
+    },
+    {
+      "confidence": 0.85,
+      "object": "false fluent claim",
+      "predicate": "兼容于",
+      "source_page": 4,
+      "source_segment": 7,
+      "subject": "“unsupported”"
+    },
+    {
+      "confidence": 0.92,
+      "object": "LLM trajectory prior on Γ(q)",
+      "predicate": "表示",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "pθ (ρ | q)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "evidence-relative trajectory energy",
+      "predicate": "表示",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "ER(ρ)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Γ(q)",
+      "predicate": "包含于",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "FR(q; ϵ)"
+    },
+    {
+      "confidence": 0.88,
+      "object": "FR(q; ϵ)",
+      "predicate": "条件化于",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "hard grounding"
+    },
+    {
+      "confidence": 0.88,
+      "object": "pRλ (ρ | q)",
+      "predicate": "定义",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "πR",
+      "predicate": "映射到",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "grounding operator"
+    },
+    {
+      "confidence": 0.85,
+      "object": "{ANSWER, ABSTAIN, RETRIEVE, VERIFY}",
+      "predicate": "输出",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "grounding operator"
+    },
+    {
+      "confidence": 0.8,
+      "object": "observed information",
+      "predicate": "可测于",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "semantic judgment of falsehood",
+      "predicate": "不等于",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "missing support"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstention",
+      "predicate": "允许",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "Axiom 2: Non-falsity of absence"
+    },
+    {
+      "confidence": 0.85,
+      "object": "r(u, v) 与 r(v, u)",
+      "predicate": "区分",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "evidence energy"
+    },
+    {
+      "confidence": 0.82,
+      "object": "Tr−1",
+      "predicate": "使用",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "reversed transition"
+    },
+    {
+      "confidence": 0.85,
+      "object": "ER(ρb) ≥ ER(ρu) + κR",
+      "predicate": "要求",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "Axiom 4: Contradiction dominance"
+    },
+    {
+      "confidence": 0.85,
+      "object": "contradicted states",
+      "predicate": "表示",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "BR"
+    },
+    {
+      "confidence": 0.85,
+      "object": "unsupported states",
+      "predicate": "表示",
+      "source_page": 5,
+      "source_segment": 8,
+      "subject": "UR"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Minimal intervention",
+      "predicate": "称为",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Axiom 5"
+    },
+    {
+      "confidence": 0.85,
+      "object": "LLM prior",
+      "predicate": "改变",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "πR ∈ arg minπ≪p θ {KL(π∥pθ ) + λREπ [ER]}",
+      "predicate": "表示为",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Posterior-level minimal intervention"
+    },
+    {
+      "confidence": 0.8,
+      "object": "distributional deformation",
+      "predicate": "关于",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Minimal intervention"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Coverage awareness",
+      "predicate": "称为",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Axiom 6"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence coverage",
+      "predicate": "依赖",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Constraint strength"
+    },
+    {
+      "confidence": 0.85,
+      "object": "cost of missing support",
+      "predicate": "表示",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "σR"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Stability under evidence perturbation",
+      "predicate": "称为",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Axiom 7"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Abstention consistency",
+      "predicate": "称为",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Axiom 8"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstention",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "decision space"
+    },
+    {
+      "confidence": 0.8,
+      "object": "natural default under incomplete openworld evidence",
+      "predicate": "属于",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.85,
+      "object": "distances",
+      "predicate": "提供",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "relation-conditioned compatibility functions",
+      "predicate": "提供",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "Geometry"
+    },
+    {
+      "confidence": 0.8,
+      "object": "entity map η : VR → M",
+      "predicate": "包含",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "geometric realization"
+    },
+    {
+      "confidence": 0.8,
+      "object": "residual crel(e; R)",
+      "predicate": "具有",
+      "source_page": 6,
+      "source_segment": 9,
+      "subject": "retrieved triple e = (u, r, v)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Pr(e reliable | provenance(e), R)",
+      "predicate": "表示",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "probabilistic reading we"
+    },
+    {
+      "confidence": 0.85,
+      "object": "reliability cost",
+      "predicate": "是",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "− log we"
+    },
+    {
+      "confidence": 0.8,
+      "object": "claim- or mention-level representation",
+      "predicate": "是",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "ψi(ρ)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "entities or edges in a path γ",
+      "predicate": "映射",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "assignment a"
+    },
+    {
+      "confidence": 0.85,
+      "object": "cent(Xρ, a)",
+      "predicate": "包含",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "path energy Epath"
+    },
+    {
+      "confidence": 0.8,
+      "object": "crel((vi−1, ri, vi); R)",
+      "predicate": "包含",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "path energy Epath"
+    },
+    {
+      "confidence": 0.75,
+      "object": "quantities whose raw units need not agree",
+      "predicate": "校准",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "coefficients"
+    },
+    {
+      "confidence": 0.8,
+      "object": "evidence-state-dependent trust parameters",
+      "predicate": "是",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "coefficients"
+    },
+    {
+      "confidence": 0.8,
+      "object": "path energy Epath",
+      "predicate": "基于",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "best-path energy EminR(ρ)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence-relative support region",
+      "predicate": "是",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "CR(q; ϵ)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "baseball community containing Lou Seal and the Giants",
+      "predicate": "返回",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "GraphRAG retriever"
+    },
+    {
+      "confidence": 0.85,
+      "object": "MASCOTOF",
+      "predicate": "反转",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "generated step"
+    },
+    {
+      "confidence": 0.8,
+      "object": "direction of the transition",
+      "predicate": "不约束",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "Community relevance"
+    },
+    {
+      "confidence": 0.75,
+      "object": "small energy to LOU SEAL MASCOTOF→GIANTS and large energy to its reversal",
+      "predicate": "赋予",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "typed residual"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence-support signal",
+      "predicate": "是",
+      "source_page": 7,
+      "source_segment": 10,
+      "subject": "distance dist(Xρ, CR(q; ϵ))"
+    },
+    {
+      "confidence": 0.88,
+      "object": "deterministic hard-grounding rule",
+      "predicate": "表示",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "h(q, R, ρ)"
+    },
+    {
+      "confidence": 0.82,
+      "object": "observed input",
+      "predicate": "使用",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "h"
+    },
+    {
+      "confidence": 0.88,
+      "object": "same observable input",
+      "predicate": "诱导",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "two latent worlds"
+    },
+    {
+      "confidence": 0.88,
+      "object": "missing 2014 edge",
+      "predicate": "包含",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "W1"
+    },
+    {
+      "confidence": 0.78,
+      "object": "missing 2014 edge",
+      "predicate": "不包含",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "W2"
+    },
+    {
+      "confidence": 0.8,
+      "object": "LOU SEAL MASCOT→GIANTS",
+      "predicate": "包含",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "R"
+    },
+    {
+      "confidence": 0.85,
+      "object": "championship edge",
+      "predicate": "省略",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "R"
+    },
+    {
+      "confidence": 0.85,
+      "object": "two requirements",
+      "predicate": "无法同时满足",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "h"
+    },
+    {
+      "confidence": 0.8,
+      "object": "randomized hard-grounding rules",
+      "predicate": "适用于",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "same conclusion"
+    },
+    {
+      "confidence": 0.88,
+      "object": "candidate",
+      "predicate": "保留",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.85,
+      "object": "truth",
+      "predicate": "不证明",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.82,
+      "object": "two-world indistinguishability",
+      "predicate": "可视化",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "Figure 2"
+    },
+    {
+      "confidence": 0.78,
+      "object": "unsupported",
+      "predicate": "是",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "defensible evidence label"
+    },
+    {
+      "confidence": 0.85,
+      "object": "same observed evidence state",
+      "predicate": "诱导",
+      "source_page": 9,
+      "source_segment": 12,
+      "subject": "W1 与 W2"
+    },
+    {
+      "confidence": 0.7,
+      "object": "observed graph",
+      "predicate": "用于陈述",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "Hard support regions"
+    },
+    {
+      "confidence": 0.8,
+      "object": "KG-enhanced reasoning",
+      "predicate": "不足以说明",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "Hard support regions"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prior distribution over possible trajectories",
+      "predicate": "诱导",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "language model"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prior distribution over possible trajectories",
+      "predicate": "改变",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "incomplete graph evidence"
+    },
+    {
+      "confidence": 0.7,
+      "object": "zero-one filter",
+      "predicate": "不替换为",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "incomplete graph evidence"
+    },
+    {
+      "confidence": 0.8,
+      "object": "posterior",
+      "predicate": "视为",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "grounding"
+    },
+    {
+      "confidence": 0.65,
+      "object": "KG-enhanced reasoning",
+      "predicate": "属于",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "grounding"
+    },
+    {
+      "confidence": 0.75,
+      "object": "KG-enhanced reasoning",
+      "predicate": "过于脆弱",
+      "source_page": 10,
+      "source_segment": 14,
+      "subject": "Hard support regions"
+    },
+    {
+      "confidence": 0.95,
+      "object": "LLM prior pθ",
+      "predicate": "诱导自",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "P0"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KL(P ∥P0) + λ Eρ∼P [ER(ρ)]",
+      "predicate": "最小化",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "P Rλ"
+    },
+    {
+      "confidence": 0.88,
+      "object": "trajectories",
+      "predicate": "重加权",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "KG evidence"
+    },
+    {
+      "confidence": 0.9,
+      "object": "P Rλ 的唯一解",
+      "predicate": "给出",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "Theorem 2"
+    },
+    {
+      "confidence": 0.9,
+      "object": "P0(ρ | q) exp{−λER(ρ)} / ZR(λ)",
+      "predicate": "等于",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "P Rλ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "posterior regularization",
+      "predicate": "类比",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.95,
+      "object": "grounding-strength parameter",
+      "predicate": "是",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "λ"
+    },
+    {
+      "confidence": 0.88,
+      "object": "LLM prior",
+      "predicate": "退化为",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "posterior"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence energy",
+      "predicate": "增强",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "λ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "graph absence 与 open-world uncertainty",
+      "predicate": "架接",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.9,
+      "object": "cost of unsupportedness",
+      "predicate": "记录",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "EslackR"
+    },
+    {
+      "confidence": 0.85,
+      "object": "retrieval coverage",
+      "predicate": "依赖",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "κR"
+    },
+    {
+      "confidence": 0.88,
+      "object": "min{EminR (ρ), κR(ρ)}",
+      "predicate": "等于",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "EslackR"
+    },
+    {
+      "confidence": 0.9,
+      "object": "P Rλ 集中于 MR",
+      "predicate": "表明",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "Proposition 5"
+    },
+    {
+      "confidence": 0.9,
+      "object": "arg min ρ∈Γ(q) ER(ρ)",
+      "predicate": "定义为",
+      "source_page": 11,
+      "source_segment": 15,
+      "subject": "MR"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Hard conditioning",
+      "predicate": "表述",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "Proposition 6"
+    },
+    {
+      "confidence": 0.9,
+      "object": "infinite-penalty limit",
+      "predicate": "对应",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "Hard conditioning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "EM",
+      "predicate": "诱导于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "soft posterior"
+    },
+    {
+      "confidence": 0.9,
+      "object": "truncated energy",
+      "predicate": "属于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "EM"
+    },
+    {
+      "confidence": 0.9,
+      "object": "feasible set SR",
+      "predicate": "条件化于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "prior"
+    },
+    {
+      "confidence": 0.9,
+      "object": "boundary case",
+      "predicate": "属于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "Hard grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "completeness assumptions",
+      "predicate": "依赖",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "open-world graphs"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Coverage-and-margin condition",
+      "predicate": "提出",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "Proposition 7"
+    },
+    {
+      "confidence": 0.9,
+      "object": "soft MAP selection",
+      "predicate": "用于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "Coverage-and-margin condition"
+    },
+    {
+      "confidence": 0.9,
+      "object": "external task criterion",
+      "predicate": "定义于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "correctness"
+    },
+    {
+      "confidence": 0.9,
+      "object": "evidence energy",
+      "predicate": "表示",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "ER"
+    },
+    {
+      "confidence": 0.9,
+      "object": "correct answer-bearing trajectory",
+      "predicate": "属于",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "ρ†"
+    },
+    {
+      "confidence": 0.9,
+      "object": "unique MAP trajectory",
+      "predicate": "成为",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "ρ†"
+    },
+    {
+      "confidence": 0.85,
+      "object": "required edges",
+      "predicate": "包含",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "sufficient support path"
+    },
+    {
+      "confidence": 0.85,
+      "object": "event M",
+      "predicate": "蕴含",
+      "source_page": 12,
+      "source_segment": 16,
+      "subject": "successful retrieval"
+    },
+    {
+      "confidence": 0.95,
+      "object": "grounding-strength parameter",
+      "predicate": "是",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "λ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "evidence-induced reweighting relative to the LLM prior",
+      "predicate": "衡量",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "λ"
+    },
+    {
+      "confidence": 0.95,
+      "object": "relation-residual scale",
+      "predicate": "是",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "α"
+    },
+    {
+      "confidence": 0.85,
+      "object": "trust in typed KG transitions",
+      "predicate": "表示",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "α"
+    },
+    {
+      "confidence": 0.95,
+      "object": "edge reliability",
+      "predicate": "表示",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "we"
+    },
+    {
+      "confidence": 0.8,
+      "object": "provenance, extraction, or temporal confidence",
+      "predicate": "源于",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "we"
+    },
+    {
+      "confidence": 0.95,
+      "object": "unsupportedness slack",
+      "predicate": "是",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "κR"
+    },
+    {
+      "confidence": 0.85,
+      "object": "cost of missing graph support",
+      "predicate": "表示",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "κR"
+    },
+    {
+      "confidence": 0.95,
+      "object": "path-aggregation temperature",
+      "predicate": "是",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "τ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "uncertainty over alternative paths",
+      "predicate": "表示",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "τ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "calibration parameters in the soft-grounding formulation",
+      "predicate": "包含",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "Table 3"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence-state and system dependent",
+      "predicate": "属于",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "calibration parameters"
+    },
+    {
+      "confidence": 0.85,
+      "object": "prior-odds term",
+      "predicate": "分解为",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "posterior odds"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence-margin term",
+      "predicate": "分解为",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "posterior odds"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Pairwise ranking special case",
+      "predicate": "属于",
+      "source_page": 13,
+      "source_segment": 17,
+      "subject": "Corollary 1"
+    },
+    {
+      "confidence": 0.95,
+      "object": "posterior stability under evidence perturbation",
+      "predicate": "讨论",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "Theorem 3"
+    },
+    {
+      "confidence": 0.9,
+      "object": "P0",
+      "predicate": "依赖于",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "P Rλ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "ER",
+      "predicate": "依赖于",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "P Rλ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "ER′",
+      "predicate": "依赖于",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "P R′λ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "oscS (ER − ER′ )",
+      "predicate": "定义为",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "ω"
+    },
+    {
+      "confidence": 0.95,
+      "object": "[e−λω , eλω ]",
+      "predicate": "位于",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "likelihood ratio"
+    },
+    {
+      "confidence": 0.9,
+      "object": "log-ratio bound",
+      "predicate": "给出",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "likelihood ratio"
+    },
+    {
+      "confidence": 0.9,
+      "object": "ω ≤ 2δ",
+      "predicate": "推出",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "supρ∈S |ER(ρ) − ER′ (ρ)| ≤ δ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Proposition 8",
+      "predicate": "结合",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "Theorem 3"
+    },
+    {
+      "confidence": 0.85,
+      "object": "bounded posterior movement",
+      "predicate": "引起",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "bounded perturbations in entity alignment"
+    },
+    {
+      "confidence": 0.85,
+      "object": "bounded posterior movement",
+      "predicate": "引起",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "bounded perturbations in typed relation residuals"
+    },
+    {
+      "confidence": 0.85,
+      "object": "bounded posterior movement",
+      "predicate": "引起",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "bounded perturbations in reliability weights"
+    },
+    {
+      "confidence": 0.85,
+      "object": "bounded posterior movement",
+      "predicate": "引起",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "bounded perturbations in finite slack costs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "graph evidence",
+      "predicate": "增强",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "increasing λ"
+    },
+    {
+      "confidence": 0.9,
+      "object": "sensitivity to energy error",
+      "predicate": "放大",
+      "source_page": 15,
+      "source_segment": 19,
+      "subject": "increasing λ"
+    },
+    {
+      "confidence": 0.85,
+      "object": "random process",
+      "predicate": "视为",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "observed evidence state"
+    },
+    {
+      "confidence": 0.85,
+      "object": "documents or graph neighborhoods",
+      "predicate": "选择",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "retrieval"
+    },
+    {
+      "confidence": 0.8,
+      "object": "nodes",
+      "predicate": "映射到",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "entity linking"
+    },
+    {
+      "confidence": 0.8,
+      "object": "typed edges",
+      "predicate": "提出",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "extraction or KG lookup"
+    },
+    {
+      "confidence": 0.75,
+      "object": "edges",
+      "predicate": "决定",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "temporal or provenance filters"
+    },
+    {
+      "confidence": 0.8,
+      "object": "latent complete world graph",
+      "predicate": "条件于",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "random process"
+    },
+    {
+      "confidence": 0.85,
+      "object": "independent edge-retention rate",
+      "predicate": "不能概括为",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "coverage"
+    },
+    {
+      "confidence": 0.75,
+      "object": "true claim",
+      "predicate": "使不可表达",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "schema mismatch"
+    },
+    {
+      "confidence": 0.8,
+      "object": "candidate evidence state",
+      "predicate": "评估",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "grounding energy"
+    },
+    {
+      "confidence": 0.8,
+      "object": "pair (R, ρ)",
+      "predicate": "描述",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "unsupportedness"
+    },
+    {
+      "confidence": 0.85,
+      "object": "open-world uncertainty",
+      "predicate": "表示",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.85,
+      "object": "grounded answer",
+      "predicate": "输出",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "selective rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstention",
+      "predicate": "返回",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "selective rule"
+    },
+    {
+      "confidence": 0.8,
+      "object": "support score",
+      "predicate": "是",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "sR(ρ)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "1 − θ",
+      "predicate": "至多",
+      "source_page": 16,
+      "source_segment": 20,
+      "subject": "conditional error rate"
+    },
+    {
+      "confidence": 0.85,
+      "object": "calibrated truth probability",
+      "predicate": "不蕴含",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "graph compatibility"
+    },
+    {
+      "confidence": 0.9,
+      "object": "empirical or domain-modeling assumption",
+      "predicate": "属于",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "Calibration"
+    },
+    {
+      "confidence": 0.8,
+      "object": "calibration",
+      "predicate": "依赖",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "selective abstention"
+    },
+    {
+      "confidence": 0.85,
+      "object": "external correctness event",
+      "predicate": "校准于",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "scalar support score"
+    },
+    {
+      "confidence": 0.85,
+      "object": "claim of support",
+      "predicate": "要求",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "faithful generation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "ordinary generation",
+      "predicate": "强于",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "claim of support"
+    },
+    {
+      "confidence": 0.8,
+      "object": "separation among answer content, graph support, and residual uncertainty",
+      "predicate": "要求",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "faithful generation"
+    },
+    {
+      "confidence": 0.7,
+      "object": "graph-verified",
+      "predicate": "不是",
+      "source_page": 16,
+      "source_segment": 21,
+      "subject": "unsupported trajectory"
+    },
+    {
+      "confidence": 0.9,
+      "object": "inference time",
+      "predicate": "作用于",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "Trajectory-level energy"
+    },
+    {
+      "confidence": 0.85,
+      "object": "representations",
+      "predicate": "耦合",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "Graph structure"
+    },
+    {
+      "confidence": 0.85,
+      "object": "relation type and direction",
+      "predicate": "尊重",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "relevant regularizer"
+    },
+    {
+      "confidence": 0.9,
+      "object": "homophily",
+      "predicate": "编码",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "classical energy Tr(H⊤LH)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "L = D − A",
+      "predicate": "使用",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "classical energy Tr(H⊤LH)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "different semantic roles",
+      "predicate": "连接",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "KG edge"
+    },
+    {
+      "confidence": 0.9,
+      "object": "relation-conditioned prediction",
+      "predicate": "鼓励",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "ΩR(H)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "classical Laplacian as a special case",
+      "predicate": "表明",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "Proposition 10"
+    },
+    {
+      "confidence": 0.85,
+      "object": "classical Laplacian",
+      "predicate": "推广",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "ΩR(H)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "essential",
+      "predicate": "是",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "ordered-arc convention"
+    },
+    {
+      "confidence": 0.9,
+      "object": "homogeneous identity-relation reduction",
+      "predicate": "属于",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "ordinary Laplacian smoothing"
+    },
+    {
+      "confidence": 0.85,
+      "object": "author–paper role distinction",
+      "predicate": "抹去",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "untyped energy ∥hp − ha∥2"
+    },
+    {
+      "confidence": 0.85,
+      "object": "role separation",
+      "predicate": "允许",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "translation map TWRITES"
+    },
+    {
+      "confidence": 0.8,
+      "object": "wrong invariance",
+      "predicate": "弱化",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "untyped penalty"
+    },
+    {
+      "confidence": 0.9,
+      "object": "hv = Tr(hu)",
+      "predicate": "满足",
+      "source_page": 17,
+      "source_segment": 22,
+      "subject": "forward triple"
+    },
+    {
+      "confidence": 0.9,
+      "object": "model context",
+      "predicate": "扩展",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Relevance retrieval"
+    },
+    {
+      "confidence": 0.85,
+      "object": "feasibility constraint",
+      "predicate": "不施加",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Relevance retrieval"
+    },
+    {
+      "confidence": 0.75,
+      "object": "expose useful information",
+      "predicate": "用于",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Graph neighborhoods"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Finite energy and KL-regularized posterior deformation",
+      "predicate": "使用",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Soft grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Observed evidence changes answer probabilities",
+      "predicate": "对应",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "support region",
+      "predicate": "条件于",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Hard grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "infinite-penalty limit",
+      "predicate": "包含",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Hard grounding"
+    },
+    {
+      "confidence": 0.9,
+      "object": "calibrated support threshold",
+      "predicate": "使用",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Selective grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Constraint regimes",
+      "predicate": "归纳",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Table 4"
+    },
+    {
+      "confidence": 0.8,
+      "object": "reversed residual 2∥r∥",
+      "predicate": "对应",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Tr(x) = x + r"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Tr−1",
+      "predicate": "评估",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "inverse relation"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Paris has capital France",
+      "predicate": "不授权",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "FRANCE CAPITAL→PARIS"
+    },
+    {
+      "confidence": 0.8,
+      "object": "this error",
+      "predicate": "暴露",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "typed directed residual"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Tr(hu) = hu + r",
+      "predicate": "对应",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "TransE"
+    },
+    {
+      "confidence": 0.8,
+      "object": "sr(u, v) = h⊤u Wr hv",
+      "predicate": "使用",
+      "source_page": 18,
+      "source_segment": 23,
+      "subject": "Bilinear models"
+    },
+    {
+      "confidence": 0.82,
+      "object": "taxonomy of grounding regimes",
+      "predicate": "产生",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "separation"
+    },
+    {
+      "confidence": 0.88,
+      "object": "retrieval",
+      "predicate": "支持",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.88,
+      "object": "posterior reweighting",
+      "predicate": "支持",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.88,
+      "object": "constrained decoding",
+      "predicate": "支持",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.88,
+      "object": "verification",
+      "predicate": "支持",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.88,
+      "object": "abstention",
+      "predicate": "支持",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query-dependent evidence state",
+      "predicate": "构造",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "GraphRAG"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query-dependent evidence state",
+      "predicate": "构造",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "KGQA"
+    },
+    {
+      "confidence": 0.8,
+      "object": "query-dependent evidence state",
+      "predicate": "构造",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "graph-agent systems"
+    },
+    {
+      "confidence": 0.8,
+      "object": "retrieval",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "query-dependent evidence state"
+    },
+    {
+      "confidence": 0.8,
+      "object": "linking",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "query-dependent evidence state"
+    },
+    {
+      "confidence": 0.8,
+      "object": "extraction",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "query-dependent evidence state"
+    },
+    {
+      "confidence": 0.8,
+      "object": "graph traversal",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "query-dependent evidence state"
+    },
+    {
+      "confidence": 0.8,
+      "object": "tool calls",
+      "predicate": "基于",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "query-dependent evidence state"
+    },
+    {
+      "confidence": 0.7,
+      "object": "evidence state",
+      "predicate": "声明",
+      "source_page": 18,
+      "source_segment": 24,
+      "subject": "theory"
+    },
+    {
+      "confidence": 0.9,
+      "object": "downstream support claim",
+      "predicate": "决定",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "entity coverage"
+    },
+    {
+      "confidence": 0.85,
+      "object": "exploratory search",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "relevance retrieval"
+    },
+    {
+      "confidence": 0.85,
+      "object": "brainstorming",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "relevance retrieval"
+    },
+    {
+      "confidence": 0.85,
+      "object": "factual QA",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "decision support",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "scientific summarization",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "closed-world relations",
+      "predicate": "适用于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "hard grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "graded evidence signal",
+      "predicate": "暴露",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "soft grounding"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence scores",
+      "predicate": "报告",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "soft grounding system"
+    },
+    {
+      "confidence": 0.8,
+      "object": "coverage assumptions",
+      "predicate": "声明",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "hard grounding system"
+    },
+    {
+      "confidence": 0.8,
+      "object": "abstain",
+      "predicate": "支持",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "selective grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "graph snapshot",
+      "predicate": "可能缺失于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "path"
+    },
+    {
+      "confidence": 0.8,
+      "object": "directed transition",
+      "predicate": "无法支持",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "retrieved community"
+    },
+    {
+      "confidence": 0.85,
+      "object": "evidence state",
+      "predicate": "报告",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "KG-enhanced system"
+    },
+    {
+      "confidence": 0.8,
+      "object": "grounding a reasoning trajectory",
+      "predicate": "不等同于",
+      "source_page": 19,
+      "source_segment": 25,
+      "subject": "adding graph context to a prompt"
+    },
+    {
+      "confidence": 0.82,
+      "object": "mismatches among retrieval relevance, trajectory support, and communication",
+      "predicate": "描述为",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "LLM hallucination"
+    },
+    {
+      "confidence": 0.84,
+      "object": "typed graph structure",
+      "predicate": "决定信任程度",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "relation residual scales"
+    },
+    {
+      "confidence": 0.86,
+      "object": "provenance and freshness",
+      "predicate": "编码",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "reliability weights"
+    },
+    {
+      "confidence": 0.84,
+      "object": "penalty for missing support",
+      "predicate": "表达",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "slack costs"
+    },
+    {
+      "confidence": 0.85,
+      "object": "how far evidence may move the model prior",
+      "predicate": "控制",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "grounding-strength parameter λ"
+    },
+    {
+      "confidence": 0.8,
+      "object": "relation residual scales",
+      "predicate": "包含",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "geometric and variational formulation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "reliability weights",
+      "predicate": "包含",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "geometric and variational formulation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "slack costs",
+      "predicate": "包含",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "geometric and variational formulation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "grounding-strength parameter λ",
+      "predicate": "包含",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "geometric and variational formulation"
+    },
+    {
+      "confidence": 0.82,
+      "object": "closure assumptions",
+      "predicate": "依赖",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "hard constraints"
+    },
+    {
+      "confidence": 0.72,
+      "object": "softer method that admits uncertainty",
+      "predicate": "可能弱于",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "hard constraints"
+    },
+    {
+      "confidence": 0.78,
+      "object": "KG",
+      "predicate": "基于",
+      "source_page": 19,
+      "source_segment": 26,
+      "subject": "evidential commitment"
+    },
+    {
+      "confidence": 0.85,
+      "object": "incomplete evidence",
+      "predicate": "基于",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-enhanced LLM grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "R",
+      "predicate": "定义为",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "epistemic state"
+    },
+    {
+      "confidence": 0.85,
+      "object": "entity anchors",
+      "predicate": "构造",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-induced geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "typed residuals",
+      "predicate": "构造",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-induced geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "path energies",
+      "predicate": "构造",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-induced geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "alternative-path distributions",
+      "predicate": "构造",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-induced geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "support regions",
+      "predicate": "构造",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG-induced geometry"
+    },
+    {
+      "confidence": 0.85,
+      "object": "LLM trajectory prior",
+      "predicate": "变形自",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "Soft grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "candidacy",
+      "predicate": "保持",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "finite slack"
+    },
+    {
+      "confidence": 0.8,
+      "object": "posterior support",
+      "predicate": "改变",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "hard conditioning"
+    },
+    {
+      "confidence": 0.8,
+      "object": "entity alignment",
+      "predicate": "源于",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "bounded posterior movement"
+    },
+    {
+      "confidence": 0.85,
+      "object": "calibrated confidence",
+      "predicate": "需要",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "Selective risk"
+    },
+    {
+      "confidence": 0.8,
+      "object": "directed KG semantics",
+      "predicate": "不足于",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "homogeneous graph smoothing"
+    },
+    {
+      "confidence": 0.75,
+      "object": "LLM prior",
+      "predicate": "管理",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG support"
+    },
+    {
+      "confidence": 0.8,
+      "object": "factual truth",
+      "predicate": "不等同于",
+      "source_page": 20,
+      "source_segment": 28,
+      "subject": "KG support"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Advances in Neural Information Processing Systems",
+      "predicate": "发表于",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "Translating embeddings for modeling multi-relational data"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Advances in Neural Information Processing Systems",
+      "predicate": "发表于",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "Convolutional neural networks on graphs with fast localized spectral filtering"
+    },
+    {
+      "confidence": 0.95,
+      "object": "arXiv preprint arXiv:2404.16130",
+      "predicate": "属于",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "From local to global: A GraphRAG approach to query-focused summarization"
+    },
+    {
+      "confidence": 0.85,
+      "object": "GraphRAG",
+      "predicate": "提出",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "From local to global: A GraphRAG approach to query-focused summarization"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Journal of Machine Learning Research",
+      "predicate": "发表于",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "Posterior regularization for structured latent variable models"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Antoine Bordes",
+      "predicate": "作者包含",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "Translating embeddings for modeling multi-relational data"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Darren Edge",
+      "predicate": "作者包含",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "From local to global: A GraphRAG approach to query-focused summarization"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Zhiting Hu",
+      "predicate": "作者包含",
+      "source_page": 21,
+      "source_segment": 29,
+      "subject": "Harnessing deep neural networks with logic rules"
+    },
+    {
+      "confidence": 0.93,
+      "object": "autonomous agent framework",
+      "predicate": "是",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "KG-agent"
+    },
+    {
+      "confidence": 0.93,
+      "object": "complex reasoning over knowledge graph",
+      "predicate": "用于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "KG-agent"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Findings of the Association for Computational Linguistics: EMNLP 2023",
+      "predicate": "提出于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Kg-gpt"
+    },
+    {
+      "confidence": 0.92,
+      "object": "general framework for reasoning on knowledge graphs",
+      "predicate": "是",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Kg-gpt"
+    },
+    {
+      "confidence": 0.9,
+      "object": "large language models",
+      "predicate": "使用",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Kg-gpt"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Predicting Structured Data",
+      "predicate": "收录于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "A tutorial on energy-based learning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "MIT Press",
+      "predicate": "出版于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "A tutorial on energy-based learning"
+    },
+    {
+      "confidence": 0.92,
+      "object": "knowledge-intensive NLP tasks",
+      "predicate": "用于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Retrieval-augmented generation"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Advances in Neural Information Processing Systems",
+      "predicate": "发表于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Retrieval-augmented generation"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Faithful and interpretable large language model reasoning",
+      "predicate": "用于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Reasoning on graphs"
+    },
+    {
+      "confidence": 0.9,
+      "object": "International Conference on Learning Representations",
+      "predicate": "发表于",
+      "source_page": 21,
+      "source_segment": 30,
+      "subject": "Reasoning on graphs"
+    },
+    {
+      "confidence": 0.95,
+      "object": "IEEE Transactions on Knowledge and Data Engineering",
+      "predicate": "发表于",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Unifying large language models and knowledge graphs: A roadmap"
+    },
+    {
+      "confidence": 0.95,
+      "object": "2024 Conference on AI, Science, Engineering, and Technology (AIxSET)",
+      "predicate": "发表于",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Graph retrieval-augmented generation for large language models: A survey"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Advances in Neural Information Processing Systems",
+      "predicate": "发表于",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Chain-of-thought prompting elicits reasoning in large language models"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Advances in Neural Information Processing Systems",
+      "predicate": "发表于",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Tree of thoughts: Deliberate problem solving with large language models"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Unifying large language models and knowledge graphs: A roadmap",
+      "predicate": "撰写",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Shirui Pan"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Chain-of-thought prompting elicits reasoning in large language models",
+      "predicate": "撰写",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Jason Wei"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Tree of thoughts: Deliberate problem solving with large language models",
+      "predicate": "撰写",
+      "source_page": 22,
+      "source_segment": 31,
+      "subject": "Shunyu Yao"
+    },
+    {
+      "confidence": 0.9,
+      "object": "International Conference on Learning Representations",
+      "predicate": "发表于",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "ReAct"
+    },
+    {
+      "confidence": 0.75,
+      "object": "reasoning and acting",
+      "predicate": "协同",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "ReAct"
+    },
+    {
+      "confidence": 0.75,
+      "object": "language models",
+      "predicate": "应用于",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "ReAct"
+    },
+    {
+      "confidence": 0.85,
+      "object": "language models",
+      "predicate": "使用",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "Qa-gnn"
+    },
+    {
+      "confidence": 0.85,
+      "object": "knowledge graphs",
+      "predicate": "使用",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "Qa-gnn"
+    },
+    {
+      "confidence": 0.85,
+      "object": "question answering",
+      "predicate": "用于",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "Qa-gnn"
+    },
+    {
+      "confidence": 0.8,
+      "object": "technical supplements",
+      "predicate": "提供",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "appendices"
+    },
+    {
+      "confidence": 0.8,
+      "object": "KL-regularized posterior account",
+      "predicate": "不替代",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "appendices"
+    },
+    {
+      "confidence": 0.7,
+      "object": "incomplete observation states",
+      "predicate": "通过分析",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "evidence-relative grounding"
+    },
+    {
+      "confidence": 0.7,
+      "object": "hard-grounding non-identifiability",
+      "predicate": "通过分析",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "evidence-relative grounding"
+    },
+    {
+      "confidence": 0.7,
+      "object": "KL-regularized posterior deformation",
+      "predicate": "通过分析",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "evidence-relative grounding"
+    },
+    {
+      "confidence": 0.7,
+      "object": "finite-energy stability",
+      "predicate": "通过分析",
+      "source_page": 22,
+      "source_segment": 32,
+      "subject": "evidence-relative grounding"
+    },
+    {
+      "confidence": 0.9,
+      "object": "coverage-limited hard support and finite-slack preservation",
+      "predicate": "提出",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "Proposition 11"
+    },
+    {
+      "confidence": 0.95,
+      "object": "CR",
+      "predicate": "包含于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "hard retention event"
+    },
+    {
+      "confidence": 0.9,
+      "object": "coverage",
+      "predicate": "受限于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "hard retention"
+    },
+    {
+      "confidence": 0.9,
+      "object": "ρ†",
+      "predicate": "有限于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "soft energy"
+    },
+    {
+      "confidence": 0.9,
+      "object": "B",
+      "predicate": "小于等于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "ER(ρ†)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "p0e−λB",
+      "predicate": "大于等于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "pRλ(ρ†|q)"
+    },
+    {
+      "confidence": 0.95,
+      "object": "pθ(FR(q;ϵ)|q)",
+      "predicate": "定义为",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "ZH(R)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "CR",
+      "predicate": "蕴含",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "retaining ρ†"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Averaged-evidence soft selection",
+      "predicate": "提出",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "Proposition 12"
+    },
+    {
+      "confidence": 0.95,
+      "object": "correct answer-bearing trajectories",
+      "predicate": "包含",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "Γ+"
+    },
+    {
+      "confidence": 0.9,
+      "object": "external correctness criterion",
+      "predicate": "定义于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "partition (Γ+, Γ−)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "KG compatibility",
+      "predicate": "非诱导于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "partition (Γ+, Γ−)"
+    },
+    {
+      "confidence": 0.95,
+      "object": "independent evidence states",
+      "predicate": "是",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "R1,...,Rm"
+    },
+    {
+      "confidence": 0.9,
+      "object": "[0, B]",
+      "predicate": "属于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "ERi(ρ)"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Γ+",
+      "predicate": "属于",
+      "source_page": 23,
+      "source_segment": 33,
+      "subject": "bρm"
+    },
+    {
+      "confidence": 0.92,
+      "object": "Hoeffding’s inequality",
+      "predicate": "使用",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "Proof"
+    },
+    {
+      "confidence": 0.88,
+      "object": "Γ+",
+      "predicate": "属于",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "empirical minimizer"
+    },
+    {
+      "confidence": 0.86,
+      "object": "repeated retrieval",
+      "predicate": "适用于",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "result"
+    },
+    {
+      "confidence": 0.86,
+      "object": "multiple KG snapshots",
+      "predicate": "适用于",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "result"
+    },
+    {
+      "confidence": 0.84,
+      "object": "evidence-acquisition rounds",
+      "predicate": "聚合",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "graph agents"
+    },
+    {
+      "confidence": 0.88,
+      "object": "general answer-accuracy theorem",
+      "predicate": "不是",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "result"
+    },
+    {
+      "confidence": 0.87,
+      "object": "independent evidence states",
+      "predicate": "假设",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "result"
+    },
+    {
+      "confidence": 0.87,
+      "object": "bounded energies",
+      "predicate": "假设",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "result"
+    },
+    {
+      "confidence": 0.9,
+      "object": "Constraint-strength tradeoff",
+      "predicate": "提出",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "Proposition 13"
+    },
+    {
+      "confidence": 0.86,
+      "object": "measured graph violation",
+      "predicate": "降低",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "larger λ"
+    },
+    {
+      "confidence": 0.84,
+      "object": "cost of departing from the prior preference",
+      "predicate": "增加",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "larger λ"
+    },
+    {
+      "confidence": 0.82,
+      "object": "LLM-prior or minimal-intervention cost",
+      "predicate": "是",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "F"
+    },
+    {
+      "confidence": 0.82,
+      "object": "KG violation",
+      "predicate": "是",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "G"
+    },
+    {
+      "confidence": 0.85,
+      "object": "posterior deformation over a finite candidate set",
+      "predicate": "被视为",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "grounding"
+    },
+    {
+      "confidence": 0.8,
+      "object": "relation-aware representation penalty",
+      "predicate": "包含",
+      "source_page": 24,
+      "source_segment": 34,
+      "subject": "unified trajectory objective"
+    },
+    {
+      "confidence": 0.82,
+      "object": "LLM plausibility",
+      "predicate": "表示",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "four terms"
+    },
+    {
+      "confidence": 0.82,
+      "object": "graded evidence-relative support",
+      "predicate": "表示",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "four terms"
+    },
+    {
+      "confidence": 0.82,
+      "object": "displacement toward an evidence support region",
+      "predicate": "表示",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "four terms"
+    },
+    {
+      "confidence": 0.82,
+      "object": "typed representation-level regularization",
+      "predicate": "表示",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "four terms"
+    },
+    {
+      "confidence": 0.88,
+      "object": "R",
+      "predicate": "相对于",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "support region"
+    },
+    {
+      "confidence": 0.9,
+      "object": "truth set",
+      "predicate": "不是",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "support region"
+    },
+    {
+      "confidence": 0.86,
+      "object": "P Rλ,μ(X0)",
+      "predicate": "写作",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "projection-style revision operator"
+    },
+    {
+      "confidence": 0.84,
+      "object": "initial semantic trajectory X0",
+      "predicate": "基于",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "projection-style revision operator"
+    },
+    {
+      "confidence": 0.78,
+      "object": "arg min",
+      "predicate": "属于",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "P Rλ,μ(X0)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "dA(X, X0)2",
+      "predicate": "包含",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "P Rλ,μ(X0)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "λER(X; q)",
+      "predicate": "包含",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "P Rλ,μ(X0)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "μΩR(X)",
+      "predicate": "包含",
+      "source_page": 24,
+      "source_segment": 35,
+      "subject": "P Rλ,μ(X0)"
+    },
+    {
+      "confidence": 0.86,
+      "object": "metric projection",
+      "predicate": "确定",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "hard support set"
+    },
+    {
+      "confidence": 0.9,
+      "object": "CR(q;ϵ)",
+      "predicate": "属于",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "ProjCR(q;ϵ)(X0)"
+    },
+    {
+      "confidence": 0.88,
+      "object": "dA(X, X0)2",
+      "predicate": "最小化",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "ProjCR(q;ϵ)(X0)"
+    },
+    {
+      "confidence": 0.82,
+      "object": "Proposition 1",
+      "predicate": "基于",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Existence"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Hilbert space",
+      "predicate": "需要",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "uniqueness"
+    },
+    {
+      "confidence": 0.85,
+      "object": "entity correction",
+      "predicate": "解释",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Equations (28)–(30)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "relation-aware revision",
+      "predicate": "解释",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Equations (28)–(30)"
+    },
+    {
+      "confidence": 0.8,
+      "object": "coverage and completeness requirements",
+      "predicate": "继承",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Hard projection"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Set-level energy-gap suppression",
+      "predicate": "提出",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Proposition 14"
+    },
+    {
+      "confidence": 0.85,
+      "object": "supported set",
+      "predicate": "受抑制于",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "contradicted trajectories"
+    },
+    {
+      "confidence": 0.84,
+      "object": "explicit counter-support",
+      "predicate": "需要",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Contradiction dominance"
+    },
+    {
+      "confidence": 0.95,
+      "object": "Coverage-conditional amplification",
+      "predicate": "提出",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Proposition 15"
+    },
+    {
+      "confidence": 0.88,
+      "object": "correct feasible trajectories",
+      "predicate": "放大",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Hard conditioning"
+    },
+    {
+      "confidence": 0.9,
+      "object": "FR",
+      "predicate": "包含于",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Γ+"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Theorem 1",
+      "predicate": "不矛盾于",
+      "source_page": 25,
+      "source_segment": 36,
+      "subject": "Hard conditioning"
+    },
+    {
+      "confidence": 0.85,
+      "object": "Laplacian energy",
+      "predicate": "给出",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Proposition 16"
+    },
+    {
+      "confidence": 0.8,
+      "object": "λℓ∥bhℓ∥22",
+      "predicate": "分解为",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Laplacian energy"
+    },
+    {
+      "confidence": 0.85,
+      "object": "λℓ∥bhℓ∥22",
+      "predicate": "等于",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Tr(H⊤LH)"
+    },
+    {
+      "confidence": 0.85,
+      "object": "L = U ΛU ⊤",
+      "predicate": "具有",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "homogeneous undirected graph"
+    },
+    {
+      "confidence": 0.9,
+      "object": "high-frequency variation",
+      "predicate": "抑制",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Classical Laplacian regularization"
+    },
+    {
+      "confidence": 0.85,
+      "object": "homophily assumption",
+      "predicate": "适用于",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Classical Laplacian regularization"
+    },
+    {
+      "confidence": 0.85,
+      "object": "relation-aware residual",
+      "predicate": "需要",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "Typed directed KGs"
+    },
+    {
+      "confidence": 0.8,
+      "object": "Eq. (24)",
+      "predicate": "定义于",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "relation-aware residual"
+    },
+    {
+      "confidence": 0.85,
+      "object": "special-case comparison in Section 9",
+      "predicate": "支持",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "spectral observation"
+    },
+    {
+      "confidence": 0.8,
+      "object": "posterior theory",
+      "predicate": "非核心于",
+      "source_page": 26,
+      "source_segment": 37,
+      "subject": "spectral observation"
+    }
+  ]
+}
