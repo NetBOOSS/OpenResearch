@@ -1,0 +1,80 @@
+{
+  "batch1": {
+    "batch": 20,
+    "completionTokens": 128,
+    "filled": 16,
+    "promptTokens": 201
+  },
+  "batch2": {
+    "batch": 5,
+    "completionTokens": 31,
+    "filled": 3,
+    "promptTokens": 107
+  },
+  "model": "deepseek-flash",
+  "pendingAfter": 1200,
+  "pendingBefore": 1219,
+  "provider": "DeepSeek",
+  "sample": [
+    {
+      "mentions": 57,
+      "name": "MetaR",
+      "zh": "元关系"
+    },
+    {
+      "mentions": 52,
+      "name": "H-GBF",
+      "zh": "异构图信念函数"
+    },
+    {
+      "mentions": 36,
+      "name": "Evidential Graph Reasoning",
+      "zh": "证据图推理"
+    },
+    {
+      "mentions": 26,
+      "name": "DistMult",
+      "zh": "DistMult"
+    },
+    {
+      "mentions": 19,
+      "name": "GMatching",
+      "zh": "GMatching"
+    },
+    {
+      "mentions": 19,
+      "name": "few-shot link prediction",
+      "zh": "少样本链接预测"
+    },
+    {
+      "mentions": 18,
+      "name": "PubHealth",
+      "zh": "PubHealth"
+    },
+    {
+      "mentions": 18,
+      "name": "LSTM-CRF",
+      "zh": "长短期记忆-条件随机场"
+    },
+    {
+      "mentions": 16,
+      "name": "bidirectional LSTM",
+      "zh": "双向长短期记忆网络"
+    },
+    {
+      "mentions": 15,
+      "name": "AVeriTeC",
+      "zh": "AVeriTeC"
+    },
+    {
+      "mentions": 14,
+      "name": "relation meta",
+      "zh": "关系元"
+    },
+    {
+      "mentions": 13,
+      "name": "GraphRAG",
+      "zh": "图检索增强生成"
+    }
+  ]
+}

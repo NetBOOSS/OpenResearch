@@ -1,0 +1,86 @@
+{
+  "baseline": {
+    "completionTokens": 9948,
+    "finishedAt": "2026-12-28 12:36:41",
+    "model": "deepseek-flash",
+    "promptTokens": 23552,
+    "segmentsTotal": 37,
+    "triples": 422
+  },
+  "entities": {
+    "englishNamed": 401,
+    "identityZh": 24,
+    "total": 511,
+    "withZh": 367
+  },
+  "model": "deepseek-flash",
+  "now": {
+    "completionTokens": 14527,
+    "noiseFiltered": 10,
+    "parseFailedSegments": 0,
+    "promptTokens": 24995,
+    "segmentsTotal": 37,
+    "storedEntities": 511,
+    "storedRelations": 390,
+    "triples": 413
+  },
+  "paperId": 8,
+  "provider": "DeepSeek",
+  "relations": {
+    "anyEndZh": 330,
+    "bothEndsZh": 261,
+    "total": 390
+  },
+  "sample": [
+    {
+      "mentions": 10,
+      "name": "soft grounding",
+      "zh": "软锚定"
+    },
+    {
+      "mentions": 9,
+      "name": "evidence state",
+      "zh": "证据状态"
+    },
+    {
+      "mentions": 8,
+      "name": "evidence energy",
+      "zh": "证据能量"
+    },
+    {
+      "mentions": 7,
+      "name": "hard grounding",
+      "zh": "硬接地"
+    },
+    {
+      "mentions": 7,
+      "name": "LLM hallucination",
+      "zh": "大模型幻觉"
+    },
+    {
+      "mentions": 7,
+      "name": "declared energy model",
+      "zh": "声明的能量模型"
+    },
+    {
+      "mentions": 6,
+      "name": "Knowledge graphs",
+      "zh": "知识图谱"
+    },
+    {
+      "mentions": 6,
+      "name": "evidence",
+      "zh": "证据"
+    },
+    {
+      "mentions": 6,
+      "name": "grounding regimes",
+      "zh": "接地机制"
+    },
+    {
+      "mentions": 6,
+      "name": "KG诱导几何",
+      "zh": "知识图谱诱导几何"
+    }
+  ]
+}
