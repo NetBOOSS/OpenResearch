@@ -2000,17 +2000,19 @@ async function flushProgress() {
 <template>
   <section class="pdf-reader" :class="{ covered: props.covered }">
     <!-- 工具条（三期 R4/T6 照原型 page-1 的 .toolbar 重排）：
-         返回 ‖ ‹ 页码 › ‖ 搜索 ‖ − 缩放 ＋ 适宽 ……  全文翻译 / 备注 / 书签 / 阅读模式 -->
+         关闭 ‖ ‹ 页码 › ‖ 搜索 ‖ − 缩放 ＋ 适宽 ……  全文翻译 / 备注 / 书签 / 阅读模式 -->
     <header class="reader-toolbar">
+      <!-- 关闭当前文献（R6-A/E3，owner 意见 7）：图标从收起的双箭头换成 ✕；行为照旧是
+           R4/T3 拍板的「关掉文献回首页」。 -->
       <button
         type="button"
         class="icon-btn back-btn"
         data-testid="reader-close"
-        aria-label="返回首页"
-        title="返回首页"
+        aria-label="关闭文献"
+        title="关闭文献"
         @click="emit('close')"
       >
-        <AppIcon name="chevrons-left" :size="14" />
+        <AppIcon name="x" :size="14" />
       </button>
       <span class="tb-divider"></span>
 

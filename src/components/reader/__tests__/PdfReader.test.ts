@@ -413,10 +413,14 @@ describe("PdfReader T4.1", () => {
     expect(wrapper.find('[data-testid="reader-error"]').text()).toContain("PDF 加载失败");
   });
 
-  it("返回按钮 emit close", async () => {
+  it("关闭按钮 emit close（R6-A/E3：✕ 图标，tooltip「关闭文献」）", async () => {
     const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
     await flushPromises();
-    await wrapper.find('[data-testid="reader-close"]').trigger("click");
+    const close = wrapper.find('[data-testid="reader-close"]');
+    expect(close.attributes("title")).toBe("关闭文献");
+    expect(close.attributes("aria-label")).toBe("关闭文献");
+    expect(close.find("svg").exists()).toBe(true);
+    await close.trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
 
