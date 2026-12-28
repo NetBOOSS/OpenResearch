@@ -23,6 +23,7 @@ const layout: PageLayout = {
       segmentIndex: 0,
       from: 0,
       to: 1,
+      lineCount: 3,
     },
     {
       key: "3-1-0",
@@ -33,6 +34,7 @@ const layout: PageLayout = {
       segmentIndex: 1,
       from: 0,
       to: 1,
+      lineCount: 3,
     },
     {
       // 对不上任何翻译段的块（表格数字行）：不遮白、不给角标。
@@ -44,6 +46,7 @@ const layout: PageLayout = {
       segmentIndex: null,
       from: 0,
       to: 0,
+      lineCount: 3,
     },
     {
       // 原文字号很小、译文很长的块：缩到最小字号仍然放不下 → 截断 +「展开」。
@@ -55,6 +58,7 @@ const layout: PageLayout = {
       segmentIndex: 0,
       from: 0,
       to: 1,
+      lineCount: 1,
     },
   ],
 };
@@ -96,8 +100,8 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
     expect(fontSize).toBeLessThanOrEqual(10 * 1.5 + 0.001);
     // 应用耗时读数挂在根元素上。
     expect(Number(layer.attributes("data-apply-ms"))).toBeGreaterThanOrEqual(0);
-    // 最小可读字号（原文字号 10 × 0.36 = 3.6pt，R6-B/D5 起再小一档）也按缩放换算成像素，挂在块上供实测收字号时用。
-    expect(block.attributes("data-min-font")).toBe("5.4");
+    // 最小可读字号（原文字号 10 × 0.5 = 5pt，R7/F8 PM 拍板 0.36 → 0.5）也按缩放换算成像素，挂在块上供实测收字号时用。
+    expect(block.attributes("data-min-font")).toBe("7.5");
   });
 
   it("待译块：原文不遮白，右上角给「待译」角标；对不上段的块什么都不给", () => {
@@ -240,11 +244,18 @@ function stubBoxLayout() {
       (sum, ch) => sum + (/[\u4e00-\u9fff]/.test(ch) ? 1 : 0.5),
       0,
     );
+  const oneLine = (el: HTMLElement) => el.hasAttribute("data-one-line");
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
   Object.defineProperty(HTMLElement.prototype, "clientHeight", {
     configurable: true,
     get(this: HTMLElement) {
       return this.hasAttribute("data-block") ? Math.floor(parseFloat(this.style.height)) : 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.hasAttribute("data-block") ? Math.floor(parseFloat(this.style.width)) : 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
@@ -254,6 +265,10 @@ function stubBoxLayout() {
         return 0;
       }
       const size = parseFloat(this.style.fontSize);
+      // 一行的块（R7/F8）不折行：高度就是一行行高，放不放得下看宽度。
+      if (oneLine(this)) {
+        return Math.ceil(size * 1.5);
+      }
       const perLine = Math.max(
         1,
         Math.floor(parseFloat(this.style.width) / (size * 1.02 * state.wide)),
@@ -265,6 +280,16 @@ function stubBoxLayout() {
       return seen <= state.lie ? Math.ceil(height / 2) : height;
     },
   });
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      if (!this.hasAttribute("data-block")) {
+        return 0;
+      }
+      const size = parseFloat(this.style.fontSize);
+      return Math.ceil(textUnits(this) * size * 1.02 * state.wide);
+    },
+  });
   Object.defineProperty(HTMLElement.prototype, "offsetTop", {
     configurable: true,
     get(this: HTMLElement) {
@@ -273,10 +298,15 @@ function stubBoxLayout() {
   });
   return {
     state,
-    fits: (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1,
+    fits: (el: HTMLElement) =>
+      oneLine(el)
+        ? el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1
+        : el.scrollHeight <= el.clientHeight + 1,
     restore() {
       delete proto.clientHeight;
+      delete proto.clientWidth;
       delete proto.scrollHeight;
+      delete proto.scrollWidth;
       delete proto.offsetTop;
     },
   };
@@ -297,9 +327,9 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
     bottom,
   });
   /**
-   * 一页五块（scale 1，页高 800，原文字号都是 10）：
-   * 甲 = 四行译文装进两行高的块（收字号）；乙 = 单行块（小幅加高）；戊 = 两行并一行的窄块（一步收会收过头）；
-   * 丙 / 丁 = 最小字号也装不下的长译文（丁贴着页底）。
+   * 一页五块（scale 1，页高 800，原文字号都是 10，最小可读 0.5 × 10 = 5px）：
+   * 甲 = 四行译文装进两行高的块（收字号）；乙 / 戊 = 单行块（乙小幅加高、戊收字号后一行放下）；
+   * 丙 / 丁 = 多行块最小字号也装不下的长译文（丙不设上限加高、丁贴着页底走截断）。
    */
   const fitLayout: PageLayout = {
     pageNumber: 1,
@@ -317,6 +347,7 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
         segmentIndex: 0,
         from: 0,
         to: 1,
+        lineCount: 3,
       },
       {
         key: "1-1-0",
@@ -327,6 +358,7 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
         segmentIndex: 1,
         from: 0,
         to: 1,
+        lineCount: 1,
       },
       {
         key: "1-4-0",
@@ -337,6 +369,7 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
         segmentIndex: 4,
         from: 0,
         to: 1,
+        lineCount: 1,
       },
       {
         key: "1-2-0",
@@ -347,6 +380,7 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
         segmentIndex: 2,
         from: 0,
         to: 1,
+        lineCount: 2,
       },
       {
         key: "1-3-0",
@@ -357,6 +391,7 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
         segmentIndex: 3,
         from: 0,
         to: 1,
+        lineCount: 2,
       },
     ],
   };
@@ -422,9 +457,10 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
 
   it("缩到最小可读字号还放不下：块往下加高到装得下为止，不设两倍上限，也不截断", async () => {
     const { block, fontOf, heightOf } = await mountFitted();
-    // 400 字在 100px 宽的块里，收到最小字号 3.6px 也要 15 行（81px），原高只有 20px：加高到 83px（过了 R6-B/D5 的两倍上限）。
-    expect(fontOf("1-2-0")).toBe(3.6);
-    expect(heightOf("1-2-0")).toBe("83px");
+    // 400 字在 100px 宽的两行块里，收到最小字号 5px（R7/F8：0.5 × 原文 10）也要 22 行（165px），
+    // 原高只有 20px：加高到 167px（多行块不设上限，两行变二十二行也完整显示）。
+    expect(fontOf("1-2-0")).toBe(5);
+    expect(heightOf("1-2-0")).toBe("167px");
     expect(block("1-2-0").classes()).toContain("grown");
     expect(block("1-2-0").classes()).not.toContain("stretched");
     expect(block("1-2-0").classes()).not.toContain("truncated");
@@ -436,12 +472,61 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
 
   it("只有加到页底都装不下才算截断（淡出 +「展开」，浮层里是整段）", async () => {
     const { wrapper, block, heightOf } = await mountFitted();
-    // 块顶离页底 30px：最多加高到 29px，81px 的译文装不下。
+    // 块顶离页底 30px：最多加高到 29px，165px 的译文装不下。
     expect(heightOf("1-3-0")).toBe("29px");
     expect(block("1-3-0").classes()).toContain("truncated");
     expect(block("1-3-0").find('[data-testid="translate-expand"]').exists()).toBe(true);
     await block("1-3-0").find('[data-testid="translate-expand"]').trigger("click");
     expect(wrapper.find('[data-testid="translate-popover-text"]').text()).toBe("丁".repeat(400));
+  });
+
+  it("R7/F8：原文一行的窄块宽度放不下——字号收到 0.5 倍下限就停（不出蚂蚁字），一行横排右缘截断 +「展开」，不加高", async () => {
+    model = stubBoxLayout();
+    // 100px 宽的一行块（原文字号 10 → 下限 5px），译文 30 个字：横排至少要 153px。
+    const layout8: PageLayout = {
+      pageNumber: 1,
+      pageTop: 800,
+      pageBottom: 0,
+      pageLeft: 0,
+      pageWidth: 612,
+      blocks: [
+        {
+          key: "8-0-0",
+          sourceText: "x",
+          rect: box(320, 420, 480, 467.5),
+          masks: [],
+          originalSize: 10,
+          segmentIndex: 0,
+          from: 0,
+          to: 1,
+          lineCount: 1,
+        },
+      ],
+    };
+    const wrapper = mount(TranslatedPageLayer, {
+      props: {
+        layout: layout8,
+        scale: 1,
+        segments: [{ status: "done", translatedText: "己".repeat(30) }],
+      },
+    });
+    await settle();
+    const block = wrapper.find('[data-block="8-0-0"]');
+    const el = block.element as HTMLElement;
+    // 下限 0.5 × 10 = 5px：字号停在 5，不再往 3.x 缩（蚂蚁字到此为止）。
+    expect(el.dataset.minFont).toBe("5");
+    expect(el.style.fontSize).toBe("5px");
+    // 一行横排、右缘截断：淡化方向是横向（truncated-x），不加高、不小幅加高。
+    expect(block.classes()).toContain("single-line");
+    expect(block.classes()).toContain("truncated");
+    expect(block.classes()).toContain("truncated-x");
+    expect(block.classes()).not.toContain("grown");
+    expect(block.classes()).not.toContain("stretched");
+    expect(el.style.height).toBe("12.5px");
+    // 「展开」角标在，浮层里是整段译文。
+    expect(block.find('[data-testid="translate-expand"]').exists()).toBe(true);
+    await block.find('[data-testid="translate-expand"]').trigger("click");
+    expect(wrapper.find('[data-testid="translate-popover-text"]').text()).toBe("己".repeat(30));
   });
 
   it("量的时候内容高少报了：渲染落定后的复查发现还装不下，再收一轮", async () => {

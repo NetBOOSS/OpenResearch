@@ -79,6 +79,8 @@ interface BlockRow {
   fullParts: MathPart[];
   badge: "pending" | "running" | null;
   estimatedTruncated: boolean;
+  /** 原文一行的块（R7/F8）：译文也按一行横排，宽度放不下走右缘截断。 */
+  oneLine: boolean;
   /** 这一块挂的标记（R6-B/D3）：备注角标 / 底色淡染。 */
   mark: TranslatedBlockMark | null;
 }
@@ -110,6 +112,7 @@ function rebuild() {
       fullParts: scanMath(view.fullText),
       badge: view.badge,
       estimatedTruncated: view.truncated,
+      oneLine: view.oneLine,
       mark: props.marks?.[block.key] ?? null,
     };
   });
@@ -174,20 +177,25 @@ interface BlockFit {
   small?: boolean;
   /** 加到页底也放不下：截断 +「展开」。 */
   truncated?: boolean;
+  /** 右缘截断（R7/F8）：原文一行的块宽度放不下，横排截断 +「展开」。 */
+  truncX?: boolean;
 }
 
-/** 二分找「放得下的最大字号」的步数：估算 9px、最小 3.25px 的块，六步收到 0.09px 以内。 */
+/** 二分找「放得下的最大字号」的步数：估算 9px、最小 4.5px 的块，六步收到 0.09px 以内。 */
 const FIT_STEPS = 6;
 
 /**
- * 逐块量、收字号（R7/F5 的口径：不许断句）：
+ * 逐块量、收字号（R7/F5 的口径：不许断句；R7/F8 的口径：不许蚂蚁字）：
  * 1. 按起始字号量；放得下就完了。
  * 2. 只差不到四分之一行：小幅加高（stretched），字号不动。
- * 3. 否则往回收字号：在最小可读字号（R6-B/D5）与起始字号之间二分，找放得下的最大字号。
- *    早先按「可见高 ÷ 内容高」一步收——字一小米数变少时这一步收过头（两行并成一行的块
- *    一下收到四成字号，owner 的 Grounding 论文里有三十来块收到 3.5–4.7px，没法看）。
- * 4. 最小字号还放不下：把块往下加高到装得下为止（不设上限——宁可块加高也不许断句），
+ * 3. 否则往回收字号：在最小可读字号（R7/F8 起是原文的 0.5 倍）与起始字号之间二分，找放得下的
+ *    最大字号。早先按「可见高 ÷ 内容高」一步收——字一小米数变少时这一步收过头（两行并成
+ *    一行的块一下收到四成字号，owner 的 Grounding 论文里有三十来块收到 3.5–4.7px，没法看）。
+ * 4. 多行块最小字号还放不下：把块往下加高到装得下为止（不设上限——宁可块加高也不许断句），
  *    补白底（grown）；只有加到页底都装不下才算截断。
+ * 5. 原文一行的块（R7/F8，PM 拍板）：译文一行横排不折行（.single-line），量的是宽度——
+ *    宽度放不下就收字号，收到 0.5 倍下限还放不下不再缩也不加高，右缘截断（truncated-x）
+ *    +「展开」角标，蚂蚁字到此为止。
  *
  * 量的时候直接往 DOM 上写候选字号；写一遍、读一遍分开做（所有块一起写、再一起读），
  * 一轮下来浏览器只排十来次版。结果经 fittedPx / grownPx 交给渲染落到 DOM 上。
@@ -204,8 +212,13 @@ function measureBlocks(
     estimate: number;
     min: number;
     client: number;
+    /** 原文一行的块：可见宽（横排时放不放得下看宽度，不看高度）。 */
+    clientWidth: number;
+    oneLine: boolean;
     size: number;
     height: number;
+    /** 一行块的横排内容宽。 */
+    width: number;
     /** 已知放得下的最大字号 / 已知放不下的最小字号。 */
     low: number;
     high: number;
@@ -226,8 +239,11 @@ function measureBlocks(
       estimate: Number(el.dataset.font ?? "0"),
       min: Number(el.dataset.minFont ?? "0"),
       client,
+      clientWidth: el.clientWidth,
+      oneLine: el.dataset.oneLine === "1",
       size: previous.get(key)?.size ?? Number(el.dataset.font ?? "0"),
       height: 0,
+      width: 0,
       low: 0,
       high: 0,
       small: false,
@@ -242,20 +258,31 @@ function measureBlocks(
   const read = (items: Pending[]) => {
     for (const item of items) {
       item.height = item.el.scrollHeight;
+      if (item.oneLine) {
+        item.width = item.el.scrollWidth;
+      }
     }
   };
-  const fitsIn = (item: Pending) => item.height <= item.client + 1;
+  const fitsIn = (item: Pending) =>
+    item.oneLine
+      ? item.width <= item.clientWidth && item.height <= item.client + 1
+      : item.height <= item.client + 1;
 
   // 1) 起始字号：写一遍、读一遍。
   write(pending, (item) => item.size);
   read(pending);
   for (const item of pending) {
-    item.small = !fitsIn(item) && item.height - item.client <= item.size * 0.25 + 2;
+    // 小幅加高只收「高度差半行」的块；一行块宽度放不下的走收字号（横向的事加高解决不了）。
+    item.small =
+      !fitsIn(item) &&
+      (!item.oneLine || item.width <= item.clientWidth + 1) &&
+      item.height - item.client <= item.size * 0.25 + 2;
   }
   const shrink = pending.filter(
     (item) => !fitsIn(item) && !item.small && item.size > item.min + 0.05,
   );
-  // 2) 先试最小字号：放得下的才有得挑；放不动的就停在最小字号上（交给加高）。
+  // 2) 先试最小字号：放得下的才有得挑；放不动的就停在最小字号上（多行块交给加高、
+  //    一行块交给右缘截断）。
   write(shrink, (item) => item.min);
   read(shrink);
   const bisect = shrink.filter(fitsIn);
@@ -285,12 +312,30 @@ function measureBlocks(
   const pageHeight = (props.layout.pageTop - props.layout.pageBottom) * props.scale;
   for (const item of pending) {
     const fit: BlockFit = { estimate: item.estimate, size: item.size };
+    if (item.oneLine) {
+      // 一行的块横排：宽度放不下（字号已到下限）→ 右缘截断 +「展开」，不加高、不再缩。
+      // 宽度判定不留 +1 的富余（高度留）：溢出护栏按「有字的盒子内容比盒子宽」抓横向硬切，
+      // 一行块放行过就得是整行真的放得下。
+      if (item.width > item.clientWidth) {
+        fit.truncated = true;
+        fit.truncX = true;
+      } else if (item.height > item.client + 1) {
+        // 宽度放得下、只是行框比原版行框高一点：小幅加高。
+        fit.height = round(Math.min(item.height + 2, pageHeight - item.el.offsetTop - 1));
+        fit.small = true;
+        if (item.height > fit.height + 1) {
+          fit.truncated = true;
+        }
+      }
+      fits.set(item.key, fit);
+      continue;
+    }
     if (item.height > item.client + 1) {
       // 块的定位是译文层里的绝对坐标：到页底还有多少就是页高减块顶。
       const want = Math.min(item.height + 2, pageHeight - item.el.offsetTop - 1);
       if (want > item.client + 1) {
         fit.height = round(want);
-        fit.small = item.small;
+        fit.small = item.small || item.height - item.client <= item.size * 0.25 + 2;
       }
       if (item.height > (fit.height ?? item.client) + 1) {
         fit.truncated = true;
@@ -307,6 +352,7 @@ function applyFits(fits: Map<string, BlockFit>): void {
   const grown: Record<string, number> = {};
   const stretched = new Set<string>();
   const found: Record<string, boolean> = {};
+  const truncX = new Set<string>();
   for (const [key, fit] of fits) {
     if (fit.size !== fit.estimate) {
       fitted[key] = fit.size;
@@ -320,10 +366,14 @@ function applyFits(fits: Map<string, BlockFit>): void {
     if (fit.truncated) {
       found[key] = true;
     }
+    if (fit.truncX) {
+      truncX.add(key);
+    }
   }
   fittedPx.value = fitted;
   grownPx.value = grown;
   stretchedKeys.value = stretched;
+  truncXKeys.value = truncX;
   overflow.value = fits.size > 0 ? found : null;
 }
 
@@ -357,7 +407,10 @@ async function refit() {
       return;
     }
     const stale = blocks.filter(
-      (el) => fits.has(el.dataset.block ?? "") && el.scrollHeight > el.clientHeight + 1,
+      (el) =>
+        fits.has(el.dataset.block ?? "") &&
+        (el.scrollHeight > el.clientHeight + 1 ||
+          (el.dataset.oneLine === "1" && el.scrollWidth > el.clientWidth)),
     );
     if (stale.length === 0) {
       break;
@@ -394,6 +447,10 @@ onBeforeUnmount(() => {
 /** 量得到 DOM 就听 DOM 的；量不到（测试环境）才用估算。 */
 const isTruncated = (row: BlockRow) =>
   overflow.value === null ? row.estimatedTruncated : overflow.value[row.key] === true;
+
+/** 右缘截断（R7/F8）：淡化方向改横向（CSS 里 truncated-x 盖过 truncated 的纵向渐变）。 */
+const truncXKeys = ref<Set<string>>(new Set());
+const isTruncX = (row: BlockRow): boolean => truncXKeys.value.has(row.key);
 
 /** 这一块被加高到多少像素（没有返回 undefined）。 */
 const grownOf = (key: string): number | undefined => grownPx.value[key];
@@ -483,10 +540,13 @@ const popoverStyle = computed(() => {
         :data-block="row.key"
         :data-font="row.fontSizePx"
         :data-min-font="row.minFontPx"
+        :data-one-line="row.oneLine ? '1' : undefined"
         class="translate-block"
         :class="[
           {
             truncated: isTruncated(row),
+            'truncated-x': isTruncX(row),
+            'single-line': row.oneLine,
             grown: grownOf(row.key) !== undefined && !isStretched(row),
             stretched: isStretched(row),
           },
@@ -595,6 +655,17 @@ const popoverStyle = computed(() => {
   /* 截断的最后一行淡出，提示还有下文；完整文字在「展开」浮层里。 */
   -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+
+/* 原文一行的块（R7/F8）：译文也一行横排——宽度放不下时收到 0.5 倍下限后右缘截断。 */
+.translate-block.single-line {
+  white-space: nowrap;
+}
+
+/* 右缘截断（R7/F8）：淡化方向改横向，盖过 .truncated 的纵向渐变（两个类总是一起挂）。 */
+.translate-block.truncated.truncated-x {
+  -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 82%, transparent 100%);
 }
 
 .translate-expand {

@@ -735,8 +735,9 @@ describe("译文切片与呈现（sliceByFraction / blockViewOf）", () => {
       { type: "math", value: "l", display: false },
       { type: "text", value: " 层的隐藏状态。" },
     ]);
-    // R6-B/D5 起折算系数 0.45 → 0.36（允许字号再小一档）。
-    expect(view.minFontSize).toBeCloseTo(3.6, 10);
+    // 最小可读字号按原文字号折算：R6-B/D5 放到 0.36，R7/F8 PM 拍板抬回 0.5（宽度放不下
+    // 不再缩，一行的块走右缘截断 +「展开」）。
+    expect(view.minFontSize).toBeCloseTo(5, 10);
     expect(view.fontSize).toBeGreaterThan(0);
     expect(view.fontSize).toBeLessThanOrEqual(block.originalSize);
     expect(view.truncated).toBe(false);
@@ -798,17 +799,17 @@ describe("译文切片与呈现（sliceByFraction / blockViewOf）", () => {
 
   it("最小字号按原文字号折算：超长译文缩到下限并标记截断（spike 的量纲教训；R6-B/D5 预算加倍后要更长的译文才截断）", () => {
     const longTranslation = segment({ translatedText: "很长的译文。".repeat(40) });
-    // 原文字号 10pt：下限是 10 × 0.36 = 3.6pt（R6-B/D5 起 0.36，不是固定的 2.5）。
+    // 原文字号 10pt：下限是 10 × 0.5 = 5pt（R7/F8 PM 拍板：0.36 → 0.5），不是固定的 2.5。
     const small = buildPageLayouts(
       [srcPage([{ text: "A tiny paragraph.", y: 700, size: 10, width: 60 }])],
       ["A tiny paragraph."],
     )[0]!.blocks[0]!;
     expect(small.originalSize).toBe(10);
     expect(blockViewOf(small, [longTranslation])).toMatchObject({
-      fontSize: expect.closeTo(3.6, 10),
+      fontSize: expect.closeTo(5, 10),
       truncated: true,
     });
-    // 原文字号 4pt：折算下来 1.44pt，但绝对下限 2.5pt 兜住。
+    // 原文字号 4pt：折算下来 2pt，但绝对下限 2.5pt 兜住。
     const tiny = buildPageLayouts(
       [srcPage([{ text: "A tiny paragraph.", y: 700, size: 4, width: 60 }])],
       ["A tiny paragraph."],

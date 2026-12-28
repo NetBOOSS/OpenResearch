@@ -137,7 +137,10 @@ export function measureOverflow(): OverflowReport {
     }
 
     const text = ownText(el);
-    if (text !== "" && el.scrollWidth > el.clientWidth + TOL) {
+    // 排版保真译文里「原文一行」的块（R7/F8）：宽度放不下时按拍板走右缘截断（淡化 + ⋯
+    // 「展开」角标），和省略号同一性质的「设计内截断」，不按硬切报。
+    const designedTruncX = el.closest(".translate-block.truncated-x") !== null;
+    if (text !== "" && !designedTruncX && el.scrollWidth > el.clientWidth + TOL) {
       const detail = `scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}：「${text.slice(0, 40)}」`;
       if (style.textOverflow !== "ellipsis") {
         findings.push({ kind: "横向溢出", el: describe(el), text, detail });

@@ -63,6 +63,11 @@ export interface LayoutBlock {
    * 对应原文位置，就是拿它在原文文本层里找落点。
    */
   sourceText: string;
+  /**
+   * 原文在这块里排了几行（R7/F8）。一行的块：译文也按一行横排（不折行）——宽度放不下时
+   * 不再收字号，右缘截断 +「展开」角标；多行的块照旧折行、放不下加高。
+   */
+  lineCount: number;
 }
 
 /** 一页要画的东西。 */
@@ -96,6 +101,11 @@ export interface BlockView {
   minFontSize: number;
   /** 估算放不下（「展开」按钮）；渲染后再按 DOM 实测兜底。 */
   truncated: boolean;
+  /**
+   * 原文一行的块（R7/F8）：译文也按一行横排（不折行）——宽度放不下时到最小可读字号为止，
+   * 右缘截断 +「展开」角标，不再缩、也不加高。
+   */
+  oneLine: boolean;
   /** 没有译文时的角标；null = 连段都对不上（或译文只是公式），什么都不标。 */
   badge: "pending" | "running" | null;
 }
@@ -551,6 +561,7 @@ export function buildPageLayouts(
         from: share.from,
         to: share.to,
         sourceText: part.text,
+        lineCount: part.lines.length,
       });
     pageEntries.forEach((entry, position) => {
       const parts = splitParagraphByColumns(entry.piece.paragraph, columns);
@@ -927,6 +938,7 @@ export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): Block
       fontSize: 0,
       minFontSize: 0,
       truncated: false,
+      oneLine: false,
       badge: segment === undefined ? null : segment.status === "running" ? "running" : "pending",
     };
   }
@@ -938,14 +950,16 @@ export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): Block
       fontSize: 0,
       minFontSize: 0,
       truncated: false,
+      oneLine: false,
       badge: null,
     };
   }
   const slice = sliceByFraction(translated, block.from, block.to);
   // 最小可读字号按原文字号折算（spike 的量纲教训：综述类 PDF 原文字号本身就小，
-  // 固定下限会把大量块顶成「截断」），再留 2.5pt 的绝对下限。R6-B/D5 再放一档：
-  // 0.45 → 0.36（owner 意见 9：截断出现得太频繁）。
-  const minSize = Math.max(2.5, block.originalSize * 0.36);
+  // 固定下限会把大量块顶成「截断」），再留 2.5pt 的绝对下限。R6-B/D5 放到 0.36（owner
+  // 意见 9：截断出现得太频繁）；R7/F8 PM 拍板抬回 0.5——宽度放不下时不许再缩，
+  // 一行的块走横向截断 +「展开」角标（渲染层 measureBlocks），多行的块加高（不设上限）。
+  const minSize = Math.max(2.5, block.originalSize * 0.5);
   // 块高度预算加倍（R6-B/D5）：先按原版式两倍的高度估——渲染层对放不下的块还会真的
   // 加高（最多两倍、补白底）再试一轮，绝大多数段直接完整显示，只剩极端情形才截断。
   const budgetBox = {
@@ -963,6 +977,7 @@ export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): Block
     fontSize: fit.fontSize,
     minFontSize: minSize,
     truncated: fit.overflow,
+    oneLine: block.lineCount === 1,
     badge: null,
   };
 }
