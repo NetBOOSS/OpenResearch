@@ -19,6 +19,7 @@ import type { Subgraph } from "../../api/brain";
 interface KGNode extends SimulationNodeDatum {
   id: number;
   name: string;
+  nameZh?: string;
   weight: number;
   degree: number;
 }
@@ -52,6 +53,7 @@ function rebuild(graph: Subgraph) {
   nodes = graph.nodes.map((node) => ({
     id: node.id,
     name: node.name,
+    nameZh: node.nameZh,
     weight: Math.sqrt(node.mentionCount),
     degree: degree.get(node.id) ?? 0,
     x: width / 2 + (Math.random() - 0.5) * 60,
@@ -155,7 +157,10 @@ function onPointerMove(event: PointerEvent) {
     tip.value = {
       x: Math.min((hovered.x ?? 0) + 10, width - 170),
       y: Math.max(12, (hovered.y ?? 0) - 26),
-      name: hovered.name,
+      name:
+        hovered.nameZh && hovered.nameZh !== hovered.name
+          ? `${hovered.name} · ${hovered.nameZh}`
+          : hovered.name,
       degree: hovered.degree,
     };
     emit("hover", { name: hovered.name, degree: hovered.degree });

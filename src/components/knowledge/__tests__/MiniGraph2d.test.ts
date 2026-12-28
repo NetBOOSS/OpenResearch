@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import MiniGraph2d from "../MiniGraph2d.vue";
+import type { Subgraph } from "../../../api/brain";
+
+enableAutoUnmount(afterEach);
+
+function graph(): Subgraph {
+  return {
+    paperId: 8,
+    nodes: [
+      { id: 1, name: "R-GCN", nameZh: "关系图卷积网络", mentionCount: 9, firstSeenSegment: 1 },
+      { id: 2, name: "message passing", nameZh: "消息传递", mentionCount: 5, firstSeenSegment: 2 },
+      { id: 3, name: "FB15k-237", nameZh: "", mentionCount: 3, firstSeenSegment: 3 },
+      { id: 4, name: "PubHealth", nameZh: "PubHealth", mentionCount: 2, firstSeenSegment: 4 },
+    ],
+    edges: [
+      {
+        id: 11,
+        subjectId: 1,
+        objectId: 2,
+        predicate: "采用",
+        predicateNorm: "使用",
+        confidence: 0.92,
+        sourceSegment: 2,
+        sourcePage: 1,
+      },
+      {
+        id: 12,
+        subjectId: 1,
+        objectId: 3,
+        predicate: "评估于",
+        predicateNorm: "评估于",
+        confidence: 0.81,
+        sourceSegment: 3,
+        sourcePage: 5,
+      },
+      {
+        id: 13,
+        subjectId: 4,
+        objectId: 1,
+        predicate: "对比",
+        predicateNorm: "对比",
+        confidence: 0.5,
+        sourceSegment: 4,
+        sourcePage: 6,
+      },
+    ],
+  };
+}
+
+describe("MiniGraph2d（四期 M2：知识页的 2D 小图）", () => {
+  it("悬停气泡双名（UX1/G3）：「名 · 译名 · 度 N」；身翻译与没译名的只写名", async () => {
+    const wrapper = mount(MiniGraph2d, { props: { graph: graph() }, attachTo: document.body });
+    await flushPromises();
+    const canvas = wrapper.find("canvas");
+    // jsdom 里量不到布局：按组件的缺省画布 300×220 算。节点位置由 d3 力导向给出，
+    // 外部拿不到——像真窗口里那样拿指针按网格扫一遍（命中半径至少 14px，步长 6 够密），
+    // 收下冒出来的每一种气泡。每次 await 只走微任务，模拟的 tick 插不进来。
+    const tips = new Set<string>();
+    for (let y = 3; y < 220; y += 6) {
+      for (let x = 3; x < 300; x += 6) {
+        await canvas.trigger("pointermove", { clientX: x, clientY: y });
+        const tip = wrapper.find(".kg-tip");
+        if (tip.exists()) {
+          tips.add(tip.text());
+        }
+      }
+    }
+    expect([...tips]).toEqual(
+      expect.arrayContaining([
+        "R-GCN · 关系图卷积网络 · 度 3",
+        "message passing · 消息传递 · 度 1",
+        "FB15k-237 · 度 1",
+        "PubHealth · 度 1",
+      ]),
+    );
+    // 身翻译（模型原样返回的标识名）不拼成「PubHealth · PubHealth」。
+    expect(tips.has("PubHealth · PubHealth · 度 1")).toBe(false);
+
+    // 指针移开：气泡收起。
+    await canvas.trigger("pointerleave");
+    expect(wrapper.find(".kg-tip").exists()).toBe(false);
+  });
+});

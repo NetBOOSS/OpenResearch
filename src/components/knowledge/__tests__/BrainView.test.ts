@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import BrainView from "../BrainView.vue";
+import { graphFake } from "./fakeGraph";
 import type { BrainStatus, LibraryGraph } from "../../../api/brain";
 
 const mocks = vi.hoisted(() => ({
@@ -20,14 +21,35 @@ vi.mock("../../../api/library", () => ({
   listPapers: mocks.listPapers,
 }));
 
+// 3D 图换替身：缺省照样「起不来」（保留错误行的用例），悬停用例让它起得来。
+vi.mock("../graph3d", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../graph3d")>();
+  const { graphFake } = await import("./fakeGraph");
+  return { ...actual, KgGraph: graphFake.KgGraph };
+});
+
 enableAutoUnmount(afterEach);
 
 function graph(): LibraryGraph {
   return {
     nodes: [
-      { key: "attention", name: "Attention", papers: [1], mentionCount: 9, degree: 3 },
-      { key: "bert", name: "BERT", papers: [2], mentionCount: 6, degree: 2 },
-      { key: "transformer", name: "Transformer", papers: [1, 2], mentionCount: 12, degree: 4 },
+      {
+        key: "attention",
+        name: "Attention",
+        nameZh: "注意力",
+        papers: [1],
+        mentionCount: 9,
+        degree: 3,
+      },
+      { key: "bert", name: "BERT", nameZh: "", papers: [2], mentionCount: 6, degree: 2 },
+      {
+        key: "transformer",
+        name: "Transformer",
+        nameZh: "变换器",
+        papers: [1, 2],
+        mentionCount: 12,
+        degree: 4,
+      },
     ],
     links: [
       {
@@ -60,6 +82,9 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     totalTriples: 934,
     totalPromptTokens: 52919,
     totalCompletionTokens: 22189,
+    zhRunning: false,
+    zhPending: 0,
+    zhNote: "",
     ...partial,
   };
 }
@@ -83,6 +108,7 @@ async function open(state: Partial<BrainStatus> = {}, library: LibraryGraph | nu
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.kgRetryFailedExtractions.mockResolvedValue(2);
+  graphFake.reset();
 });
 
 describe("BrainView（四期 M3：科研大脑全库视图）", () => {
@@ -138,5 +164,31 @@ describe("BrainView（四期 M3：科研大脑全库视图）", () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-error"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="brain-status-text"]').text()).toContain("已抽 3 / 4 篇");
+  });
+
+  it("悬停卡片双名（UX1/G3）：有译名写「名 · 译名」，没译名或身翻译只写名", async () => {
+    graphFake.reset(false);
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="brain-error"]').exists()).toBe(false);
+    const card = wrapper.find(".bv-card");
+    const hover = graphFake.instances[0]!.onHover!;
+    const attention = graph().nodes[0]!;
+    const bert = graph().nodes[1]!;
+
+    hover(attention, 10, 10);
+    expect((card.element as HTMLElement).hidden).toBe(false);
+    expect(card.find("h3").text()).toBe("Attention · 注意力");
+    expect(card.text()).toContain("来源：Attention Is All You Need");
+
+    hover(bert, 10, 10);
+    expect(card.find("h3").text()).toBe("BERT");
+
+    // 身翻译（模型原样返回的标识名）：不拼成「Attention · Attention」。
+    hover({ ...attention, nameZh: "Attention" }, 10, 10);
+    expect(card.find("h3").text()).toBe("Attention");
+
+    // 移开：卡片藏起来。
+    hover(null, 0, 0);
+    expect((card.element as HTMLElement).hidden).toBe(true);
   });
 });

@@ -88,6 +88,7 @@ function toSpike(library: LibraryGraph): SpkGraph {
     nodes: library.nodes.map((node) => ({
       key: node.key,
       name: node.name,
+      nameZh: node.nameZh,
       papers: node.papers,
       mentionCount: node.mentionCount,
     })),
@@ -135,7 +136,7 @@ onMounted(async () => {
         }
         const papers = node.papers.map((id) => titles.get(id) ?? `文献 ${id}`);
         card.value.innerHTML =
-          `<h3>${escapeHtml(node.name)}</h3>` +
+          `<h3>${escapeHtml(node.name)}${node.nameZh && node.nameZh !== node.name ? ` · ${escapeHtml(node.nameZh)}` : ""}</h3>` +
           `<p class="card-meta">来源：${papers.map(escapeHtml).join("、")} · 度 ${graph?.nodeDegree(node.key) ?? 0}</p>` +
           `<p class="card-meta">提及 ${node.mentionCount} 次</p>`;
         card.value.hidden = false;

@@ -14,6 +14,8 @@ import * as THREE from "three";
 export interface SpkNode {
   key: string;
   name: string;
+  /** 中文译名（五期 UX1/G3；没有为空串）。 */
+  nameZh?: string;
   papers: number[];
   mentionCount: number;
 }
@@ -182,7 +184,11 @@ export class KgGraph {
       .graphData({ nodes: graph.nodes as FgNode[], links: graph.links as unknown as FgLink[] })
       .nodeId("key")
       .nodeVal((node) => 1 + Math.sqrt(node.mentionCount ?? 1))
-      .nodeLabel((node) => (node.key ? `${node.name}（提及 ${node.mentionCount ?? 1} 次）` : ""))
+      .nodeLabel((node) =>
+        node.key
+          ? `${node.name}${node.nameZh && node.nameZh !== node.name ? ` · ${node.nameZh}` : ""}（提及 ${node.mentionCount ?? 1} 次）`
+          : "",
+      )
       .nodeColor((node) => this.nodeColor(node))
       .nodeOpacity(0.85)
       .linkColor((link) => this.linkColor(link))

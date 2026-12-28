@@ -1227,6 +1227,19 @@ pub fn kg_reextract_paper(state: State<'_, AppState>, paper_id: i64) -> Result<(
     Ok(())
 }
 
+/// 五期 UX1/G3：开 / 关译名回填（存量实体的中文译名，走当前供应商）。
+/// 后台 worker 一批一批翻；关 = 暂停，正在翻的那批跑完才停（与抽取队列同一口径）。
+/// 幂等（已有译名不覆盖），随时可续。进度走 `kg_brain_status`。
+#[tauri::command]
+pub fn kg_set_brain_backfill_zh(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::zh::set_backfill_on(&conn, on)?;
+    }
+    state.brain.wake();
+    Ok(())
+}
+
 /// 全库合并图（M3 软件级 3D 视图的数据源）。`max_nodes` 缺省 2000，超出按度数裁剪。
 #[tauri::command]
 pub fn kg_library_graph(

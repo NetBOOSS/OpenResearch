@@ -201,6 +201,7 @@ pub fn run() {
             commands::kg_update_triple,
             commands::kg_delete_triple,
             commands::kg_reextract_paper,
+            commands::kg_set_brain_backfill_zh,
             commands::update_ui_context,
             commands::pending_permissions,
             commands::answer_permission,

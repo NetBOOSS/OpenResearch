@@ -109,6 +109,20 @@ watch(
 const nodeNames = computed(() => {
   const map = new Map<number, string>();
   for (const node of state.graph?.nodes ?? []) {
+    // 双名显示（五期 UX1/G3）：英文名 · 中文译名；没有译名就只显示原名。
+    // 双名显示：译名为空或与原名相同（身翻译，如 PubHealth→PubHealth）都不拼。
+    map.set(
+      node.id,
+      node.nameZh && node.nameZh !== node.name ? `${node.name} · ${node.nameZh}` : node.name,
+    );
+  }
+  return map;
+});
+
+/** 原文写法（不带译名）：跳出处在原文里高亮要用这个，双名在 PDF 里搜不到。 */
+const nodeRawNames = computed(() => {
+  const map = new Map<number, string>();
+  for (const node of state.graph?.nodes ?? []) {
     map.set(node.id, node.name);
   }
   return map;
@@ -194,7 +208,9 @@ async function reextract() {
 /** 跳到出处：翻页走 openRequest 总线（芯片 / open_paper 同一条路），
  * 高亮请求走 knowledgeStore（PdfReader 在当前页文本层里闪实体）。 */
 function jumpToSource(edge: Subgraph["edges"][number], subject: string, object: string) {
-  requestKnowledgeJump(props.paper.id, edge.sourcePage, subject || object);
+  const rawSubject = nodeRawNames.value.get(edge.subjectId) ?? subject;
+  const rawObject = nodeRawNames.value.get(edge.objectId) ?? object;
+  requestKnowledgeJump(props.paper.id, edge.sourcePage, rawSubject || rawObject);
   requestOpenPaper(props.paper.id, edge.sourcePage);
 }
 
@@ -404,7 +420,14 @@ async function confirmDelete(relationId: number) {
                 :data-testid="`knowledge-edit-btn-${edge.id}`"
                 title="编辑"
                 aria-label="编辑"
-                @click="startEdit(edge, subject, edge.predicate, object)"
+                @click="
+                  startEdit(
+                    edge,
+                    nodeRawNames.get(edge.subjectId) ?? subject,
+                    edge.predicate,
+                    nodeRawNames.get(edge.objectId) ?? object,
+                  )
+                "
               >
                 <AppIcon name="pencil" />
               </button>

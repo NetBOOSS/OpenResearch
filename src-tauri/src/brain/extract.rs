@@ -153,9 +153,10 @@ pub fn build_messages(paper_title: &str, segment: &Segment) -> Vec<ChatMessage> 
             "实体=片段中出现的方法/模型/数据集/指标/任务/概念，保留原文写法；",
             "谓词=不超过 6 字的中文动词（如 提出、使用、基于、属于、包含、解决、扩展、优于、评估于、训练于）；",
             "只抽片段明确支持的事实；每段最多 12 条，优先核心方法间的关系；",
-            "Table/Figure/Equation/Section 编号、页码、脚注标记不是实体。",
+            "Table/Figure/Equation/Section 编号、页码、脚注标记不是实体；",
+            "英文实体附中文译名（zs/zo，学术名词按通行译法；实体本身是中文则留空 \"\")。",
             "输出格式（紧凑、无空格换行、c 一位小数）：",
-            "{\"t\":[{\"s\":\"实体\",\"p\":\"谓词\",\"o\":\"实体\",\"c\":0.9}]}"
+            "{\"t\":[{\"s\":\"实体\",\"zs\":\"中文译名\",\"p\":\"谓词\",\"o\":\"实体\",\"zo\":\"中文译名\",\"c\":0.9}]}"
         )),
         ChatMessage::user(format!(
             "《{paper_title}》{}段/{}页：\n{}",
@@ -249,6 +250,10 @@ pub struct ParsedTriple {
     pub predicate: String,
     pub object: String,
     pub confidence: f64,
+    /// 主语实体的中文译名（模型没给 / 本身是中文时为空串）。
+    pub subject_zh: String,
+    /// 宾语实体的中文译名。
+    pub object_zh: String,
 }
 
 /// 模型回复解析的失败计数：跳过了几条不合格的条目（含被引用噪声过滤拦下的）。
@@ -298,11 +303,21 @@ pub fn parse_triples(reply: &str) -> (Vec<ParsedTriple>, ParseReport) {
             .get("c")
             .or_else(|| item.get("confidence"))
             .or_else(|| item.get("conf"));
+        // 中文译名（五期 UX1/G3）：zs/zo 短键；兜底认 name_zh（模型偶尔写全键）。
+        let zh = |keys: [&str; 2]| -> String {
+            keys.iter()
+                .find_map(|key| item.get(*key).and_then(Value::as_str))
+                .map(|text| text.trim().to_string())
+                .filter(|text| !text.is_empty())
+                .unwrap_or_default()
+        };
         triples.push(ParsedTriple {
             subject,
             predicate,
             object,
             confidence: clamp_confidence(confidence),
+            subject_zh: zh(["zs", "name_zh"]),
+            object_zh: zh(["zo", "object_zh"]),
         });
     }
     report.parsed = triples.len();
@@ -605,6 +620,8 @@ mod tests {
         assert!(messages[1].content.contains("7段"), "{}", messages[1].content);
         assert!(messages[1].content.contains("3页"));
         assert!(messages[1].content.contains("Grounding LLM Reasoning"));
+        // 五期 UX1/G3：输出格式带中文译名键。
+        assert!(messages[0].content.contains("zs"), "{}", messages[0].content);
     }
 
     #[test]
@@ -767,6 +784,22 @@ mod tests {
         assert_eq!(segments.len(), 1);
         assert_eq!(segments[0].page, 2);
         assert!(segments[0].text.starts_with("Figure 1"));
+    }
+
+    #[test]
+    fn parses_chinese_names_in_both_key_styles() {
+        // 短键 zs/zo（五期 UX1/G3 的提示词格式）。
+        let reply = r#"{"t":[
+            {"s":"Graph-RAG","zs":"图检索增强生成","p":"使用","o":"LLM","zo":"大语言模型","c":0.9},
+            {"s":"PubHealth","name_zh":"公共健康数据集","p":"评估于","o":"H-GBF","c":0.8}
+        ]}"#;
+        let (triples, report) = parse_triples(reply);
+        assert_eq!(report.parsed, 2);
+        assert_eq!(triples[0].subject_zh, "图检索增强生成");
+        assert_eq!(triples[0].object_zh, "大语言模型");
+        // 兜底长键 name_zh 认主语；没有的字段是空串。
+        assert_eq!(triples[1].subject_zh, "公共健康数据集");
+        assert_eq!(triples[1].object_zh, "");
     }
 
     #[test]

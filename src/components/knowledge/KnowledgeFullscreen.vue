@@ -38,6 +38,7 @@ function toSpike(subgraph: Subgraph): SpkGraph {
     nodes: subgraph.nodes.map((node) => ({
       key: String(node.id),
       name: node.name,
+      nameZh: node.nameZh,
       papers: [subgraph.paperId],
       mentionCount: node.mentionCount,
     })),
@@ -80,7 +81,7 @@ onMounted(async () => {
       const more =
         related.length > 6 ? `<p class="card-more">…共 ${related.length} 条相关边</p>` : "";
       card.value.innerHTML =
-        `<h3>${escapeHtml(node.name)}</h3>` +
+        `<h3>${escapeHtml(node.name)}${node.nameZh && node.nameZh !== node.name ? ` · ${escapeHtml(node.nameZh)}` : ""}</h3>` +
         `<p class="card-meta">${escapeHtml(props.paperTitle)} · 提及 ${node.mentionCount} 次 · 度 ${graph?.nodeDegree(node.key) ?? 0}</p>` +
         `<table><thead><tr><th>相关实体</th><th>谓词</th></tr></thead><tbody>${rows}</tbody></table>${more}`;
       card.value.hidden = false;

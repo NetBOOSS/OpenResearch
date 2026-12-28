@@ -58,9 +58,11 @@ function subgraph(): Subgraph {
   return {
     paperId: 8,
     nodes: [
-      { id: 1, name: "R-GCN", mentionCount: 9, firstSeenSegment: 1 },
-      { id: 2, name: "message passing", mentionCount: 5, firstSeenSegment: 2 },
-      { id: 3, name: "FB15k-237", mentionCount: 3, firstSeenSegment: 3 },
+      { id: 1, name: "R-GCN", nameZh: "关系图卷积网络", mentionCount: 9, firstSeenSegment: 1 },
+      { id: 2, name: "message passing", nameZh: "消息传递", mentionCount: 5, firstSeenSegment: 2 },
+      { id: 3, name: "FB15k-237", nameZh: "", mentionCount: 3, firstSeenSegment: 3 },
+      // 身翻译（模型按原样返回的标识名）不该显示成「PubHealth · PubHealth」。
+      { id: 4, name: "PubHealth", nameZh: "PubHealth", mentionCount: 2, firstSeenSegment: 4 },
     ],
     edges: [
       {
@@ -82,6 +84,16 @@ function subgraph(): Subgraph {
         confidence: 0.81,
         sourceSegment: 3,
         sourcePage: 5,
+      },
+      {
+        id: 13,
+        subjectId: 4,
+        objectId: 1,
+        predicate: "对比",
+        predicateNorm: "对比",
+        confidence: 0.5,
+        sourceSegment: 4,
+        sourcePage: 6,
       },
     ],
   };
@@ -128,9 +140,15 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     );
     expect(wrapper.find('[data-testid="kg-mini-graph"]').exists()).toBe(true);
     const rows = wrapper.findAll('[data-testid^="knowledge-row-"]');
-    expect(rows.length).toBe(2);
-    // 默认按置信度排序：0.92 的「采用」在前。
-    expect(rows[0].text()).toContain("R-GCN");
+    expect(rows.length).toBe(3);
+    // 默认按置信度排序：0.92 的「采用」在前；实体显示双名（UX1/G3）。
+    expect(rows[0].text()).toContain("R-GCN · 关系图卷积网络");
+    expect(rows[0].text()).toContain("message passing · 消息传递");
+    // 第二行（评估于 FB15k-237）里，无译名的实体照旧单名显示。
+    expect(rows[1].text()).toContain("FB15k-237");
+    // 第三行：身翻译不拼双名（不会出现「PubHealth · PubHealth」）。
+    expect(rows[2].text()).toContain("PubHealth");
+    expect(rows[2].text()).not.toContain("PubHealth · PubHealth");
     expect(rows[0].text()).toContain("—采用→");
     expect(rows[0].text()).toContain("message passing");
     expect(rows[0].text()).toContain("P1 · 段2 · 0.92");

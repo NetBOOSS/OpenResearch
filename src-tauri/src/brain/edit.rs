@@ -275,6 +275,8 @@ mod tests {
                 predicate: (*p).into(),
                 object: (*o).into(),
                 confidence: 0.8,
+                subject_zh: String::new(),
+                object_zh: String::new(),
                 source_segment: 1,
                 source_page: 1,
             })

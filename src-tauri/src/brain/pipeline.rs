@@ -371,4 +371,160 @@ mod tests {
             .expect("count");
         assert_eq!(runs, 0, "不该留下批次行");
     }
+
+    /// 真实库隔离副本上用带中文译名的提示词（五期 UX1/G3，输出多 zs/zo 两个键）重抽一篇
+    /// （会计费），与库里这篇上一次的完整批次比成本，读数落 p5ux1-extract.json：
+    ///
+    /// ```sh
+    /// cp /tmp/p4m1/p5-lib.db /tmp/p4m1/p5-lib-extract.db
+    /// P5UX1_DB=/tmp/p4m1/p5-lib-extract.db cargo test --manifest-path src-tauri/Cargo.toml \
+    ///   real_extract_with_chinese_names -- --ignored --nocapture
+    /// ```
+    #[tokio::test]
+    #[ignore = "真实供应商调用（计费）：需先备好库副本并设 P5UX1_DB"]
+    async fn real_extract_with_chinese_names_on_library_copy() {
+        let db_path =
+            std::env::var("P5UX1_DB").unwrap_or_else(|_| "/tmp/p4m1/p5-lib-extract.db".to_string());
+        let paper_id: i64 = std::env::var("P5UX1_PAPER")
+            .ok()
+            .and_then(|raw| raw.parse().ok())
+            .unwrap_or(8);
+        let conn = crate::db::open(std::path::Path::new(&db_path)).expect("open copy");
+        crate::db::migrations::run_migrations(&conn).expect("migrate to 0018");
+        let db = std::sync::Arc::new(Db::new(conn));
+        let (provider, baseline) = {
+            let conn = db.lock().expect("lock");
+            crate::settings::set_setting(&conn, "brain.auto_extract", "off").expect("auto off");
+            // 基线 = 这篇在库里上一次的完整批次（重抽之前先读走）。
+            let baseline: serde_json::Value = conn
+                .query_row(
+                    "SELECT segments_total, triples_found, prompt_tokens, completion_tokens, model, finished_at
+                     FROM kg_runs WHERE paper_id = ?1 AND status = 'done' ORDER BY id DESC LIMIT 1",
+                    [paper_id],
+                    |row| {
+                        Ok(serde_json::json!({
+                            "segmentsTotal": row.get::<_, i64>(0)?,
+                            "triples": row.get::<_, i64>(1)?,
+                            "promptTokens": row.get::<_, i64>(2)?,
+                            "completionTokens": row.get::<_, i64>(3)?,
+                            "model": row.get::<_, String>(4)?,
+                            "finishedAt": row.get::<_, String>(5)?,
+                        }))
+                    },
+                )
+                .expect("baseline run");
+            let provider = crate::provider::get_active_provider(&conn)
+                .expect("providers")
+                .expect("没有启用中的模型配置");
+            (provider, baseline)
+        };
+        println!("供应商：{}　模型：{}（Key 不打印）", provider.name, provider.model);
+        println!("基线（库里上一次完整批次）：{baseline}");
+        {
+            let conn = db.lock().expect("lock");
+            crate::brain::edit::reextract_paper(&conn, paper_id).expect("顶掉旧批次");
+            // 清掉这篇旧批次的实体与三元组：重抽不删旧行，留着会把两轮并在一起
+            // （同指纹还复用同一批次行，run_id 也分不开），读数就不纯了。隔离副本，随便删。
+            conn.execute("DELETE FROM kg_relations WHERE paper_id = ?1", [paper_id])
+                .expect("purge relations");
+            conn.execute("DELETE FROM kg_entities WHERE paper_id = ?1", [paper_id])
+                .expect("purge entities");
+        }
+        let endpoint = Endpoint::from(&provider);
+        let outcome = extract_paper(&db, &endpoint, &provider.name, paper_id)
+            .await
+            .expect("extract");
+        assert!(!outcome.skipped_same_fingerprint, "必须真调模型");
+        println!(
+            "重抽：{} 段 / {} 条 / prompt {} / completion {} / 噪声拦截 {} / 解析失败段 {} / 落库 {} 实体 {} 关系",
+            outcome.segments_total,
+            outcome.triples,
+            outcome.prompt_tokens,
+            outcome.completion_tokens,
+            outcome.noise_filtered,
+            outcome.parse_failed_segments,
+            outcome.stored.entities,
+            outcome.stored.relations,
+        );
+
+        let conn = db.lock().expect("lock");
+        let count = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).expect("count") };
+        let paper = format!("paper_id = {paper_id}");
+        let entities = count(&format!("SELECT COUNT(*) FROM kg_entities WHERE {paper}"));
+        let with_zh = count(&format!(
+            "SELECT COUNT(*) FROM kg_entities WHERE {paper} AND name_zh != '' AND name_zh != name"
+        ));
+        let identity = count(&format!(
+            "SELECT COUNT(*) FROM kg_entities WHERE {paper} AND name_zh != '' AND name_zh = name"
+        ));
+        let english = count(&format!(
+            "SELECT COUNT(*) FROM kg_entities WHERE {paper} AND name GLOB '*[A-Za-z]*'"
+        ));
+        let relations = count(&format!("SELECT COUNT(*) FROM kg_relations WHERE {paper}"));
+        let both_zh = count(&format!(
+            "SELECT COUNT(*) FROM kg_relations r
+             JOIN kg_entities s ON s.id = r.subject_id JOIN kg_entities o ON o.id = r.object_id
+             WHERE r.paper_id = {paper_id}
+               AND s.name_zh != '' AND s.name_zh != s.name
+               AND o.name_zh != '' AND o.name_zh != o.name"
+        ));
+        let any_zh = count(&format!(
+            "SELECT COUNT(*) FROM kg_relations r
+             JOIN kg_entities s ON s.id = r.subject_id JOIN kg_entities o ON o.id = r.object_id
+             WHERE r.paper_id = {paper_id}
+               AND ((s.name_zh != '' AND s.name_zh != s.name) OR (o.name_zh != '' AND o.name_zh != o.name))"
+        ));
+        let mut samples = Vec::new();
+        {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT name, name_zh, mention_count FROM kg_entities
+                     WHERE paper_id = ?1 AND name_zh != '' AND name_zh != name
+                     ORDER BY mention_count DESC LIMIT 10",
+                )
+                .expect("prepare");
+            let rows = stmt
+                .query_map([paper_id], |row| {
+                    Ok(serde_json::json!({
+                        "name": row.get::<_, String>(0)?,
+                        "zh": row.get::<_, String>(1)?,
+                        "mentions": row.get::<_, i64>(2)?,
+                    }))
+                })
+                .expect("rows");
+            for row in rows {
+                samples.push(row.expect("row"));
+            }
+        }
+        for item in &samples {
+            println!("  {} → {}（{} 次）", item["name"], item["zh"], item["mentions"]);
+        }
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/reports/assets/p5ux1-extract.json");
+        std::fs::write(
+            &out,
+            serde_json::to_string_pretty(&serde_json::json!({
+                "provider": provider.name,
+                "model": provider.model,
+                "paperId": paper_id,
+                "baseline": baseline,
+                "now": {
+                    "segmentsTotal": outcome.segments_total,
+                    "triples": outcome.triples,
+                    "promptTokens": outcome.prompt_tokens,
+                    "completionTokens": outcome.completion_tokens,
+                    "noiseFiltered": outcome.noise_filtered,
+                    "parseFailedSegments": outcome.parse_failed_segments,
+                    "storedEntities": outcome.stored.entities,
+                    "storedRelations": outcome.stored.relations,
+                },
+                "entities": {"total": entities, "englishNamed": english, "withZh": with_zh, "identityZh": identity},
+                "relations": {"total": relations, "bothEndsZh": both_zh, "anyEndZh": any_zh},
+                "sample": samples,
+            }))
+            .expect("serialize"),
+        )
+        .expect("write evidence");
+        println!("证据已写入 {}", out.display());
+    }
 }

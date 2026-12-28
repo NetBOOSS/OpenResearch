@@ -23,6 +23,10 @@ export interface BrainStatus {
   totalTriples: number;
   totalPromptTokens: number;
   totalCompletionTokens: number;
+  /** 译名回填（五期 UX1/G3）：开关开着吗、还剩多少个名字没译、上一次停下的话。 */
+  zhRunning: boolean;
+  zhPending: number;
+  zhNote: string;
 }
 
 /** 一篇文献的子图（M2「知识」标签页的数据源）。 */
@@ -31,6 +35,8 @@ export interface Subgraph {
   nodes: {
     id: number;
     name: string;
+    /** 中文译名（没有为空串）。 */
+    nameZh: string;
     mentionCount: number;
     firstSeenSegment: number;
   }[];
@@ -67,6 +73,7 @@ export interface LibraryGraph {
   nodes: {
     key: string;
     name: string;
+    nameZh: string;
     papers: number[];
     mentionCount: number;
     degree: number;
@@ -142,4 +149,12 @@ export function kgDeleteTriple(relationId: number): Promise<void> {
 /** M2：强制重抽本文（顶掉当前指纹的完整批次并手动入队置顶）。 */
 export function kgReextractPaper(paperId: number): Promise<void> {
   return invoke("kg_reextract_paper", { paperId });
+}
+
+/**
+ * 五期 UX1/G3：开 / 关译名回填（存量实体的中文译名）。后台 worker 一批一批翻，
+ * 进度看 `kgBrainStatus` 的 zhPending；关 = 暂停，正在翻的那批跑完才停。
+ */
+export function kgSetBrainBackfillZh(on: boolean): Promise<void> {
+  return invoke("kg_set_brain_backfill_zh", { on });
 }

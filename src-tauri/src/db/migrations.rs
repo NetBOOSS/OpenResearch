@@ -31,6 +31,10 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         17,
         include_str!("migrations/0017_p4_m1_queue.sql"),
     ),
+    (
+        18,
+        include_str!("migrations/0018_p5ux1_name_zh.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -1114,6 +1118,16 @@ mod tests {
             [],
         );
         assert!(bad_run.is_err(), "run_id 指向不存在的批次要被拒");
+
+        // 0018 的列在（默认空串；五期 UX1/G3）。
+        let zh: (String,) = conn
+            .query_row(
+                "SELECT name_zh FROM kg_entities WHERE paper_id = 1 AND name_norm = 'rgcn'",
+                [],
+                |r| Ok((r.get(0)?,)),
+            )
+            .expect("name_zh");
+        assert_eq!(zh.0, "");
 
         // 删文献：队列随行级联清空。
         conn.execute("DELETE FROM papers WHERE id = 1", [])

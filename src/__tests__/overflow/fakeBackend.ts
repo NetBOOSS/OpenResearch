@@ -580,23 +580,35 @@ function installFakeBackend(data: {
       totalTriples: 934,
       totalPromptTokens: 52919,
       totalCompletionTokens: 22189,
+      // 译名回填（五期 UX1/G3）：给一点没译完的，设置页上「补中文译名」与进度才露出来。
+      zhRunning: false,
+      zhPending: 12,
+      zhNote: "",
     }),
     kg_set_brain_auto: () => null,
     kg_set_brain_queue_paused: () => null,
+    kg_set_brain_backfill_zh: () => null,
     kg_retry_failed_extractions: () => 0,
     kg_extract_paper_now: () => null,
     // 「知识」标签页（四期 M2）：一篇小而全的假子图（长实体名用来看列表截断）。
     kg_paper_subgraph: () => ({
       paperId: 4,
       nodes: [
-        { id: 1, name: "FlashAttention", mentionCount: 9, firstSeenSegment: 1 },
+        {
+          id: 1,
+          name: "FlashAttention",
+          nameZh: "闪速注意力",
+          mentionCount: 9,
+          firstSeenSegment: 1,
+        },
         {
           id: 2,
           name: "IO-Awareness——一个特别长的实体名，用来看三元组列表里的截断和悬停提示",
+          nameZh: "",
           mentionCount: 5,
           firstSeenSegment: 2,
         },
-        { id: 3, name: "BERT", mentionCount: 3, firstSeenSegment: 3 },
+        { id: 3, name: "BERT", nameZh: "双向编码器", mentionCount: 3, firstSeenSegment: 3 },
       ],
       edges: [
         {
@@ -640,8 +652,22 @@ function installFakeBackend(data: {
     // 全库合并图（四期 M3）：一篇小样本（含一个跨文献实体，用来看环纹球）。
     kg_library_graph: () => ({
       nodes: [
-        { key: "attention", name: "Attention", papers: [1], mentionCount: 9, degree: 3 },
-        { key: "bert", name: "BERT", papers: [2], mentionCount: 6, degree: 2 },
+        {
+          key: "attention",
+          name: "Attention",
+          nameZh: "注意力",
+          papers: [1],
+          mentionCount: 9,
+          degree: 3,
+        },
+        {
+          key: "bert",
+          name: "BERT",
+          nameZh: "双向编码器",
+          papers: [2],
+          mentionCount: 6,
+          degree: 2,
+        },
         {
           key: "transformer",
           name: "Transformer——一个特别长的实体名，用来看悬停卡片里的截断与全文",

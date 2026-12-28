@@ -16,6 +16,8 @@ pub struct MergedNode {
     pub key: String,
     /// 显示名：取提及数最高的那篇里的写法。
     pub name: String,
+    /// 中文译名（任一篇里有就用；跨篇不一致取先到的）。
+    pub name_zh: String,
     /// 出现过该实体的文献 id（升序）。
     pub papers: Vec<i64>,
     pub mention_count: i64,
@@ -65,12 +67,13 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
         display: String,
         display_mentions: i64,
         mentions: i64,
+        zh: String,
     }
     let mut names: HashMap<String, Acc> = HashMap::new();
     let mut papers: HashMap<String, Vec<i64>> = HashMap::new();
     {
         let mut stmt = conn
-            .prepare("SELECT name, name_norm, paper_id, mention_count FROM kg_entities")
+            .prepare("SELECT name, name_norm, paper_id, mention_count, name_zh FROM kg_entities")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |row| {
@@ -79,20 +82,25 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                     row.get::<_, String>(1)?,
                     row.get::<_, i64>(2)?,
                     row.get::<_, i64>(3)?,
+                    row.get::<_, String>(4)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (name, norm, paper_id, mentions) = row.map_err(|e| e.to_string())?;
+            let (name, norm, paper_id, mentions, zh) = row.map_err(|e| e.to_string())?;
             let slot = names.entry(norm.clone()).or_insert(Acc {
                 display: name.clone(),
                 display_mentions: 0,
                 mentions: 0,
+                zh: String::new(),
             });
             slot.mentions += mentions;
             if mentions > slot.display_mentions {
                 slot.display = name;
                 slot.display_mentions = mentions;
+            }
+            if slot.zh.is_empty() && !zh.is_empty() {
+                slot.zh = zh;
             }
             let list = papers.entry(norm).or_default();
             if !list.contains(&paper_id) {
@@ -180,6 +188,7 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
             MergedNode {
                 key: norm.clone(),
                 name: acc.display.clone(),
+                name_zh: acc.zh.clone(),
                 papers: list,
                 mention_count: acc.mentions,
                 degree: *degree.get(norm).unwrap_or(&0),
@@ -223,6 +232,10 @@ pub struct BrainStatus {
     pub total_triples: i64,
     pub total_prompt_tokens: i64,
     pub total_completion_tokens: i64,
+    /// 译名回填（五期 UX1/G3）：开关开着吗、还剩多少个名字没译、上一次停下的话。
+    pub zh_running: bool,
+    pub zh_pending: usize,
+    pub zh_note: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -314,6 +327,8 @@ pub fn brain_status(conn: &Connection) -> Result<BrainStatus, String> {
         )
         .map_err(|e| e.to_string())?;
 
+    let backfill = crate::brain::zh::backfill_status(conn)?;
+
     Ok(BrainStatus {
         pending: count("pending")?,
         running: count("running")?,
@@ -325,6 +340,9 @@ pub fn brain_status(conn: &Connection) -> Result<BrainStatus, String> {
         total_triples,
         total_prompt_tokens: total_prompt,
         total_completion_tokens: total_completion,
+        zh_running: backfill.running,
+        zh_pending: backfill.pending,
+        zh_note: backfill.note,
     })
 }
 

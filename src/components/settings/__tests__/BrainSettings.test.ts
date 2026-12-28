@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   kgSetBrainAuto: vi.fn(),
   kgSetBrainQueuePaused: vi.fn(),
   kgRetryFailedExtractions: vi.fn(),
+  kgSetBrainBackfillZh: vi.fn(),
 }));
 
 vi.mock("../../../api/brain", () => ({
@@ -15,6 +16,7 @@ vi.mock("../../../api/brain", () => ({
   kgSetBrainAuto: mocks.kgSetBrainAuto,
   kgSetBrainQueuePaused: mocks.kgSetBrainQueuePaused,
   kgRetryFailedExtractions: mocks.kgRetryFailedExtractions,
+  kgSetBrainBackfillZh: mocks.kgSetBrainBackfillZh,
   kgExtractPaperNow: vi.fn(),
   kgPaperSubgraph: vi.fn(),
   kgLibraryGraph: vi.fn(),
@@ -34,6 +36,9 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     totalTriples: 0,
     totalPromptTokens: 0,
     totalCompletionTokens: 0,
+    zhRunning: false,
+    zhPending: 0,
+    zhNote: "",
     ...partial,
   };
 }
@@ -55,6 +60,7 @@ beforeEach(() => {
   mocks.kgSetBrainAuto.mockResolvedValue(undefined);
   mocks.kgSetBrainQueuePaused.mockResolvedValue(undefined);
   mocks.kgRetryFailedExtractions.mockResolvedValue(0);
+  mocks.kgSetBrainBackfillZh.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -137,6 +143,44 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     await wrapper.find('[data-testid="brain-retry"]').trigger("click");
     await flushPromises();
     expect(mocks.kgRetryFailedExtractions).toHaveBeenCalled();
+  });
+
+  it("补中文译名（UX1/G3）：界面只发开 / 关，进度与「跑完 / 停下的话」都读状态", async () => {
+    // 名字都补齐、也没在跑：不摆这两个控件。
+    const quiet = await open();
+    expect(quiet.find('[data-testid="brain-backfill-zh"]').exists()).toBe(false);
+    expect(quiet.find('[data-testid="brain-zh-progress"]').exists()).toBe(false);
+    quiet.unmount();
+
+    // 有名字没译：按钮与进度都读自状态；点一下发「开」，worker 在 Rust 侧接手。
+    mocks.kgBrainStatus.mockResolvedValue(status({ zhPending: 1219 }));
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="brain-backfill-zh"]').text()).toBe("补中文译名");
+    expect(wrapper.find('[data-testid="brain-zh-progress"]').text()).toBe("译名剩 1219");
+
+    mocks.kgBrainStatus.mockResolvedValue(status({ zhRunning: true, zhPending: 1139 }));
+    await wrapper.find('[data-testid="brain-backfill-zh"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgSetBrainBackfillZh).toHaveBeenLastCalledWith(true);
+    expect(wrapper.find('[data-testid="brain-backfill-zh"]').text()).toBe("暂停补译名");
+    expect(wrapper.find('[data-testid="brain-zh-progress"]').text()).toBe("译名剩 1139");
+
+    // 再点：发「关」= 暂停。worker 自己收尾后留下话，轮询读到就显示出来。
+    await wrapper.find('[data-testid="brain-backfill-zh"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgSetBrainBackfillZh).toHaveBeenLastCalledWith(false);
+    const note = "剩下 5 个名字这一批没翻出译名，已停下；再点一次可重试";
+    mocks.kgBrainStatus.mockResolvedValue(status({ zhPending: 5, zhNote: note }));
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // 等轮询刷新
+    await flushPromises();
+    expect(wrapper.find('[data-testid="brain-backfill-zh"]').text()).toBe("补中文译名");
+    expect(wrapper.find('[data-testid="brain-zh-note"]').text()).toBe(`补译名：${note}`);
+
+    // 命令本身失败：错误行可见。
+    mocks.kgSetBrainBackfillZh.mockRejectedValueOnce(new Error("没有启用中的模型配置"));
+    await wrapper.find('[data-testid="brain-backfill-zh"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="brain-error"]').text()).toContain("没有启用中的模型配置");
   });
 
   it("命令不可用（浏览器调试）：显示错误、不再轮询", async () => {

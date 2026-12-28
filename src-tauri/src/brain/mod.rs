@@ -12,6 +12,7 @@ pub mod extract;
 pub mod pipeline;
 pub mod query;
 pub mod queue;
+pub mod zh;
 
 use std::collections::HashMap;
 
@@ -28,6 +29,10 @@ pub struct TripleInput {
     pub predicate: String,
     pub object: String,
     pub confidence: f64,
+    /// 主语实体的中文译名（没有为空串；已有译名的行不覆盖）。
+    pub subject_zh: String,
+    /// 宾语实体的中文译名。
+    pub object_zh: String,
     /// 全篇段号（1 起）。
     pub source_segment: i64,
     pub source_page: i64,
@@ -41,6 +46,8 @@ impl TripleInput {
             predicate: triple.predicate.clone(),
             object: triple.object.clone(),
             confidence: triple.confidence,
+            subject_zh: triple.subject_zh.clone(),
+            object_zh: triple.object_zh.clone(),
             source_segment: segment.no,
             source_page: segment.page,
         }
@@ -82,6 +89,8 @@ pub struct Subgraph {
 pub struct GraphNode {
     pub id: i64,
     pub name: String,
+    /// 中文译名（五期 UX1/G3；没有为空串）。
+    pub name_zh: String,
     pub mention_count: i64,
     pub first_seen_segment: i64,
 }
@@ -159,12 +168,16 @@ pub fn store_triples(
         let norm = normalize_entity(raw);
         folds.get(&norm).cloned().unwrap_or(norm)
     };
-    let mut entities: Vec<(String, String, i64, i64)> = Vec::new(); // (norm, display, mentions, first_segment)
+    let mut entities: Vec<(String, String, String, i64, i64)> =
+        Vec::new(); // (norm, display, zh, mentions, first_segment)
     let mut entity_index: HashMap<String, usize> = HashMap::new();
     let mut relations: Vec<(String, String, String, String, f64, i64, i64)> = Vec::new();
     let mut relation_index: HashMap<(String, String, String), usize> = HashMap::new();
     for triple in triples {
-        for raw in [&triple.subject, &triple.object] {
+        for (raw, zh) in [
+            (&triple.subject, &triple.subject_zh),
+            (&triple.object, &triple.object_zh),
+        ] {
             let norm = norm_of(raw);
             if norm.is_empty() {
                 continue;
@@ -172,11 +185,11 @@ pub fn store_triples(
             let next = entities.len();
             let entry = entity_index.entry(norm.clone()).or_insert(next);
             if *entry == next {
-                entities.push((norm.clone(), raw.clone(), 0, triple.source_segment));
+                entities.push((norm.clone(), (*raw).clone(), (*zh).clone(), 0, triple.source_segment));
             }
             let slot = &mut entities[*entry];
-            slot.2 += 1;
-            slot.3 = slot.3.min(triple.source_segment);
+            slot.3 += 1;
+            slot.4 = slot.4.min(triple.source_segment);
         }
         let subject_norm = norm_of(&triple.subject);
         let object_norm = norm_of(&triple.object);
@@ -235,14 +248,16 @@ pub fn store_triples(
     .map_err(|e| format!("记录抽取批次失败：{e}"))?;
 
     let mut entity_ids: HashMap<String, i64> = HashMap::new();
-    for (norm, display, mentions, first_segment) in &entities {
+    for (norm, display, zh, mentions, first_segment) in &entities {
         tx.execute(
-            "INSERT INTO kg_entities(paper_id, name, name_norm, mention_count, first_seen_segment)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO kg_entities(paper_id, name, name_norm, name_zh, mention_count, first_seen_segment)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(paper_id, name_norm) DO UPDATE SET
                  mention_count = kg_entities.mention_count + excluded.mention_count,
+                 name_zh = CASE WHEN kg_entities.name_zh = '' THEN excluded.name_zh
+                               ELSE kg_entities.name_zh END,
                  updated_at = datetime('now')",
-            rusqlite::params![paper_id, display, norm, mentions, first_segment],
+            rusqlite::params![paper_id, display, norm, zh, mentions, first_segment],
         )
         .map_err(|e| format!("写入实体失败：{e}"))?;
         let id: i64 = tx
@@ -291,7 +306,7 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
     {
         let mut stmt = conn
             .prepare(
-                "SELECT id, name, mention_count, first_seen_segment FROM kg_entities
+                "SELECT id, name, name_zh, mention_count, first_seen_segment FROM kg_entities
                  WHERE paper_id = ?1 ORDER BY mention_count DESC, id",
             )
             .map_err(|e| e.to_string())?;
@@ -300,8 +315,9 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
                 Ok(GraphNode {
                     id: row.get(0)?,
                     name: row.get(1)?,
-                    mention_count: row.get(2)?,
-                    first_seen_segment: row.get(3)?,
+                    name_zh: row.get(2)?,
+                    mention_count: row.get(3)?,
+                    first_seen_segment: row.get(4)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -411,6 +427,8 @@ mod tests {
             predicate: predicate.into(),
             object: object.into(),
             confidence: 0.9,
+            subject_zh: String::new(),
+            object_zh: String::new(),
             source_segment: segment,
             source_page: segment.min(1),
         }
@@ -629,6 +647,8 @@ mod tests {
                             predicate: row.get(1)?,
                             object: row.get(2)?,
                             confidence: row.get(3)?,
+                            subject_zh: String::new(),
+                            object_zh: String::new(),
                             source_segment: row.get(4)?,
                             source_page: row.get(5)?,
                         })

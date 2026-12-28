@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
  * 科研大脑的抽取产线设置（四期 M1）：说明句 + 进度（X/Y 篇）+ 暂停/继续 +
- * 自动抽取开关 + 失败重抽全部。worker 在应用启动时就跑着（Rust 侧），这里只
- * 读状态和发命令；打开设置页时拉一次状态，跑着的时候每两秒刷一次。
+ * 自动抽取开关 + 失败重抽全部 + 补中文译名（五期 UX1/G3）。worker 在应用启动时
+ * 就跑着（Rust 侧），这里只读状态和发命令；打开设置页时拉一次状态，每两秒刷一次。
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from "vue";
 import {
   kgBrainStatus,
   kgRetryFailedExtractions,
   kgSetBrainAuto,
+  kgSetBrainBackfillZh,
   kgSetBrainQueuePaused,
   type BrainStatus,
 } from "../../api/brain";
@@ -73,6 +74,26 @@ async function toggleAuto(): Promise<void> {
 async function retryFailed(): Promise<void> {
   try {
     await kgRetryFailedExtractions();
+    await refresh();
+  } catch (cause) {
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+/**
+ * 译名回填（五期 UX1/G3）：与抽取队列同一口径——worker 在 Rust 侧一批一批翻
+ * （一批 40 个名字），这里只读状态（上面的两秒轮询）、发开 / 关。关 = 暂停，
+ * 正在翻的那批跑完才停；跑完、出错 worker 自己关掉并留下话（zhNote）。
+ */
+const zhRunning = computed(() => state.status?.zhRunning ?? false);
+const zhPending = computed(() => state.status?.zhPending ?? 0);
+const zhNote = computed(() => state.status?.zhNote ?? "");
+/** 没活干（名字都补齐了）就不摆这两个控件。 */
+const zhRelevant = computed(() => zhRunning.value || zhPending.value > 0);
+
+async function toggleBackfillZh(): Promise<void> {
+  try {
+    await kgSetBrainBackfillZh(!zhRunning.value);
     await refresh();
   } catch (cause) {
     state.error = cause instanceof Error ? cause.message : String(cause);
@@ -149,6 +170,7 @@ const summaryText = computed(() => {
       <p v-if="state.error !== ''" class="meta-note is-error" data-testid="brain-error">
         {{ state.error }}
       </p>
+      <p v-if="zhNote !== ''" class="meta-note" data-testid="brain-zh-note">补译名：{{ zhNote }}</p>
     </div>
     <div class="cache-actions">
       <label class="brain-auto" data-testid="brain-auto">
@@ -172,6 +194,20 @@ const summaryText = computed(() => {
       >
         失败重抽全部
       </button>
+      <!-- 补中文译名（五期 UX1/G3）：worker 在 Rust 侧翻，这里只读状态、发开 / 关；
+           名字都补齐了就不摆这两个控件。 -->
+      <button
+        v-if="zhRelevant"
+        type="button"
+        class="btn btn-ghost btn-sm"
+        data-testid="brain-backfill-zh"
+        @click="toggleBackfillZh()"
+      >
+        {{ zhRunning ? "暂停补译名" : "补中文译名" }}
+      </button>
+      <span v-if="zhRelevant" class="mono cache-meta" data-testid="brain-zh-progress">
+        译名剩 {{ zhPending }}
+      </span>
       <span class="mono cache-meta" data-testid="brain-meta">
         {{ state.paused ? "已暂停" : `${percent}%` }}
       </span>

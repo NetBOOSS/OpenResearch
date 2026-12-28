@@ -180,7 +180,8 @@ pub struct QueueJob {
     pub title: String,
 }
 
-/// 后台 worker：认领 → 抽取 → 落库 → 更新队列；空闲时按 tick 轮询，可被唤醒。
+/// 后台 worker：认领 → 抽取 → 落库 → 更新队列，随后看一眼译名回填的开关；
+/// 空闲时按 tick 轮询，可被唤醒。
 pub struct QueueService {
     db: Arc<Db>,
     notify: Notify,
@@ -207,13 +208,45 @@ impl QueueService {
     pub async fn run(self: Arc<Self>) {
         loop {
             let acted = self.tick().await;
-            if !acted {
+            // 译名回填（五期 UX1/G3）排在抽取后面：抽取优先，轮到它才翻——同一个循环
+            // 里顺序 await，worker 不会同时打两路模型请求。
+            let backfilled = self.backfill_tick().await;
+            if !acted && !backfilled {
                 tokio::select! {
                     _ = self.notify.notified() => {}
                     _ = tokio::time::sleep(TICK) => {}
                 }
             }
         }
+    }
+
+    /// 译名回填跑一步：开关开着就翻一批（一批 40 个名字，一次调用）。
+    /// 开关关着返回 false。与抽取各管各的：抽取暂停不影响回填，回填关着也不挡抽取。
+    async fn backfill_tick(&self) -> bool {
+        let (on, provider) = {
+            let Ok(conn) = self.db.lock() else {
+                return false;
+            };
+            (
+                crate::brain::zh::backfill_on(&conn),
+                crate::provider::get_active_provider(&conn).ok().flatten(),
+            )
+        };
+        if !on {
+            return false;
+        }
+        let Some(provider) = provider else {
+            // 开关开着却没有启用中的模型配置：关掉并写明原因，别每一拍空转。
+            if let Ok(conn) = self.db.lock() {
+                crate::brain::zh::stop_backfill(
+                    &conn,
+                    "没有启用中的模型配置，先在设置里配好再补译名",
+                );
+            }
+            return false;
+        };
+        let endpoint = crate::llm::Endpoint::from(&provider);
+        crate::brain::zh::backfill_step(&self.db, &endpoint).await
     }
 
     /// 跑一步：能认领就抽一篇（返回 true 让循环立即再试）。暂停、没配置供应商、
