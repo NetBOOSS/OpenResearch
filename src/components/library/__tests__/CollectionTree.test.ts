@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import CollectionTreeNode from "../CollectionTreeNode.vue";
 import LibrarySidebar from "../../layout/LibrarySidebar.vue";
-import { buildCollectionTree, type Collection } from "../../../api/collections";
+import { buildCollectionTree, type Collection, type PaperScope } from "../../../api/collections";
+import type { PaperRecord } from "../../../api/library";
+import { attachPapers, papersByCollection } from "../tree";
 
 // 聚焦类用例会把组件挂到真实文档上（不挂在文档里 focus() 不生效），用完必须摘掉。
 enableAutoUnmount(afterEach);
@@ -75,13 +77,43 @@ describe("buildCollectionTree（纯函数）", () => {
   });
 });
 
+describe("混排树的拼装（R6-A/E2 纯函数）", () => {
+  const paper = (id: number, collectionId: number | null): PaperRecord => ({
+    id,
+    collectionId,
+    title: `文献${id}`,
+    authors: "",
+    year: 2020,
+    journal: "",
+    remarks: "",
+    filePath: `papers/${id}.pdf`,
+    currentPage: 1,
+    totalPages: null,
+    progressPercent: null,
+    createdAt: "2026-12-24 12:00:00",
+  });
+
+  it("每个目录挂上直属文献（子目录里的不算）；未分组的留在根层", () => {
+    const papers = [paper(9, 1), paper(10, 2), paper(11, 2), paper(12, null)];
+    const buckets = papersByCollection(papers);
+    const tree = attachPapers(buildCollectionTree(treeFixture), buckets);
+    expect(tree.map((node) => node.id)).toEqual([1, 4]);
+    expect(tree[0].papers.map((p) => p.id)).toEqual([9]);
+    expect(tree[0].children[0].papers.map((p) => p.id)).toEqual([10, 11]);
+    expect(tree[1].papers).toEqual([]);
+    // 未分组的不进任何桶（左栏单独排根层）。
+    expect(buckets.has(0) || buckets.keys().next().value === null).toBe(false);
+  });
+});
+
 describe("CollectionTreeNode", () => {
   const node = () => ({
     id: 1,
     name: "机器学习",
+    papers: [] as PaperRecord[],
     children: [
-      { id: 2, name: "Transformer", children: [] },
-      { id: 3, name: "GAN", children: [] },
+      { id: 2, name: "Transformer", papers: [] as PaperRecord[], children: [] },
+      { id: 3, name: "GAN", papers: [] as PaperRecord[], children: [] },
     ],
   });
 
@@ -146,12 +178,13 @@ function mountNode() {
       node: {
         id: 1,
         name: "机器学习",
+        papers: [],
         children: [
-          { id: 2, name: "Transformer", children: [] },
-          { id: 3, name: "GAN", children: [] },
+          { id: 2, name: "Transformer", papers: [], children: [] },
+          { id: 3, name: "GAN", papers: [], children: [] },
         ],
       },
-      selected: { kind: "all" },
+      selected: { kind: "all" } as PaperScope,
     },
     attachTo: document.body,
   });
@@ -359,7 +392,7 @@ describe("T3.3 拖拽移动", () => {
   }
 
   it("树节点接收 drop：读取拖拽数据并 emit drop-paper", async () => {
-    const node = { id: 5, name: "目标目录", children: [] };
+    const node = { id: 5, name: "目标目录", papers: [], children: [] };
     const wrapper = mount(CollectionTreeNode, {
       props: { node, selected: { kind: "all" } },
     });
@@ -407,8 +440,12 @@ describe("T3.3 拖拽移动", () => {
   });
 });
 
-describe("R5/C1：正在看 PDF 时点目录在栏内水平分栏展开（替代 R1/T5 的小浮层）", () => {
-  const record = (id: number, title: string, overrides = {}) => ({
+describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 的访达式分栏）", () => {
+  const record = (
+    id: number,
+    title: string,
+    overrides: Partial<PaperRecord> = {},
+  ): PaperRecord => ({
     id,
     collectionId: 1,
     title,
@@ -424,129 +461,149 @@ describe("R5/C1：正在看 PDF 时点目录在栏内水平分栏展开（替代
     ...overrides,
   });
 
-  it("阅读中点目录：不发 select（不切走），栏内展开该目录的内容列（子目录 + 文献），链头在树上亮着", async () => {
-    mocks.listPapers.mockResolvedValue([record(9, "Attention Is All You Need")]);
-    const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
-    });
+  /** 一套混排样本：机器学习直属一篇、Transformer 里两篇、根层一篇未分组。 */
+  const samplePapers = () => [
+    record(9, "Attention Is All You Need", { collectionId: 1, year: 2017 }),
+    record(10, "FlashAttention", { collectionId: 2 }),
+    record(11, "GAN 的老综述", { collectionId: 3 }),
+    record(12, "未分组的散篇", { collectionId: null }),
+  ];
+
+  it("目录行内展开：子目录在前、直属文献在后，计数是直属文献数；未分组的文献排根层", async () => {
+    mocks.listPapers.mockResolvedValue(samplePapers());
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
     await flushPromises();
 
-    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
-    expect(wrapper.emitted("select")).toBeUndefined();
-
-    await flushPromises();
-    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "collection", id: 1 });
-    const columns = wrapper.find('[data-testid="finder-columns"]');
-    expect(columns.exists()).toBe(true);
-    expect(wrapper.find('[data-testid="finder-column-0"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="finder-count-0"]').text()).toBe("3 项");
-    // 内容列里有该目录的子目录（Transformer / GAN）与文献。
-    expect(wrapper.find('[data-testid="finder-dir-2"]').text()).toContain("Transformer");
-    expect(wrapper.find('[data-testid="finder-paper-9"]').text()).toContain(
+    // 目录行带着文件夹图标与直属文献数（子目录里的不算）。
+    expect(wrapper.find('[data-testid="collection-node-1"]').text()).toContain("机器学习");
+    expect(wrapper.find('[data-testid="collection-count-1"]').text()).toBe("1");
+    expect(wrapper.find('[data-testid="collection-count-2"]').text()).toBe("1");
+    // 展开后：子目录（Transformer / GAN）在前，直属文献在后。
+    const names = wrapper.find('[data-testid="library-sidebar"]').text().replace(/\s+/g, " ");
+    expect(names.indexOf("Transformer")).toBeLessThan(names.indexOf("Attention Is All You Need"));
+    expect(wrapper.find('[data-testid="tree-paper-9"]').text()).toContain(
       "Attention Is All You Need",
     );
-    // 高亮链的第一环：树上点开的那个目录亮着。
+    expect(wrapper.find('[data-testid="tree-paper-9"]').text()).toContain("2017");
+    expect(wrapper.find('[data-testid="tree-paper-10"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tree-paper-11"]').exists()).toBe(true);
+    // 未分组的文献排根层，与根目录混排。
+    expect(wrapper.find('[data-testid="tree-paper-12"]').text()).toContain("未分组的散篇");
+    // 空目录（密码学）没有可展开的内容：不带箭头。
+    expect(wrapper.find('[data-testid="collection-chev-4"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="collection-chev-1"]').exists()).toBe(true);
+  });
+
+  it("点目录行 = 原地展开 / 收起（再点一次收起）；箭头也一样，且不发 select", async () => {
+    mocks.listPapers.mockResolvedValue(samplePapers());
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    // 箭头单独点：只收起 / 展开，不发 select。
+    await wrapper.find('[data-testid="collection-chev-1"]').trigger("click");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="collection-chev-1"]').trigger("click");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(true);
+    expect(wrapper.emitted("select")).toBeUndefined();
+    // 行点击：展开 / 收起的同时发 select（不在阅读时照旧切范围，R4 的语义）。
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(false);
+    expect(wrapper.emitted("select")).toEqual([[{ kind: "collection", id: 1 }]]);
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(true);
+    expect(wrapper.emitted("select")).toHaveLength(2);
+  });
+
+  it("点树里的一篇：发 open-paper（换文献）；正在读的那篇亮着、目录链也亮着", async () => {
+    mocks.listPapers.mockResolvedValue(samplePapers());
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true, readingPaperId: 10 },
+    });
+    await flushPromises();
+
+    const target = samplePapers()[1]!;
+    await wrapper.find('[data-testid="tree-paper-10"]').trigger("click");
+    expect(wrapper.emitted("open-paper")?.[0]).toEqual([target]);
+    expect(wrapper.emitted("select")).toBeUndefined();
+
+    // 正在读的那篇亮着；它在 Transformer（2）里，链 = 机器学习（1）→ Transformer（2）。
+    expect(wrapper.find('[data-testid="tree-paper-10"]').classes()).toContain("selected");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').classes()).not.toContain("selected");
     expect(wrapper.find('[data-testid="collection-node-1"]').classes()).toContain("highlighted");
-    // 左栏整条随之变宽（每列 180px，封顶不超过半个窗口）。
-    expect(wrapper.find('[data-testid="library-sidebar"]').attributes("style")).toContain(
-      "min(440px, 50vw)",
+    expect(wrapper.find('[data-testid="collection-node-2"]').classes()).toContain("highlighted");
+    expect(wrapper.find('[data-testid="collection-node-3"]').classes()).not.toContain(
+      "highlighted",
     );
   });
 
-  it("点内容列里的子目录：继续往右展开一列，链上的那一项亮着", async () => {
-    mocks.listPapers.mockResolvedValue([]);
+  it("阅读中点目录：不发 select（不切走），只是原地展开 / 收起；点固定项也什么都不切", async () => {
+    mocks.listPapers.mockResolvedValue(samplePapers());
     const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
+      props: { selected: { kind: "all" }, reading: true, readingPaperId: 9 },
     });
     await flushPromises();
 
+    await wrapper.find('[data-testid="collection-chev-1"]').trigger("click");
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(false);
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
-    await flushPromises();
-    await wrapper.find('[data-testid="finder-dir-2"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="finder-column-1"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="finder-column-1"]').text()).toContain("Transformer");
-    // 链上那一项（第一列里的 Transformer）亮着。
-    expect(wrapper.find('[data-testid="finder-dir-2"]').classes()).toContain("finder-active");
-    // 再点同一层的另一个子目录：第二列换内容，不叠第三列。
-    await wrapper.find('[data-testid="finder-dir-3"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.findAll('[data-testid^="finder-column-"]')).toHaveLength(2);
-    expect(wrapper.find('[data-testid="finder-column-1"]').text()).toContain("GAN");
-  });
-
-  it("点内容列里的一篇：发 open-paper（换文献），分栏还开着可以继续翻", async () => {
-    const target = record(9, "Attention Is All You Need");
-    mocks.listPapers.mockResolvedValue([target]);
-    const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
-    });
-    await flushPromises();
-    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
-    await flushPromises();
-
-    await wrapper.find('[data-testid="finder-paper-9"]').trigger("click");
-    expect(wrapper.emitted("open-paper")?.[0]).toEqual([target]);
     expect(wrapper.emitted("select")).toBeUndefined();
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
-  });
+    expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(true);
 
-  it("Esc / ✕ / 再点一次链头目录收起分栏；空目录给占位提示", async () => {
-    mocks.listPapers.mockResolvedValue([]);
-    const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
-    });
-    await flushPromises();
-    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.find('[data-testid="finder-empty-0"]').text()).toContain("还没有内容");
-
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    await flushPromises();
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
-
-    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
-    await flushPromises();
-    await wrapper.find('[data-testid="finder-close"]').trigger("click");
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
-
-    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
-    await flushPromises();
-    await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
-    // 收起后左栏回到 260px。
-    expect(wrapper.find('[data-testid="library-sidebar"]').attributes("style")).toContain("260px");
-  });
-
-  it("阅读中点固定项（全部文献 / 未分组）同样展开内容列，按对应范围读", async () => {
-    mocks.listPapers.mockResolvedValue([]);
-    const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
-    });
-    await flushPromises();
-
+    // 固定项（全部文献 / 未分组）在阅读时也一样：不切范围（阅读器不动）。
+    await wrapper.find('[data-testid="scope-all"]').trigger("click");
     await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
-    await flushPromises();
-    expect(mocks.listPapers).toHaveBeenCalledWith({ kind: "unassigned" });
-    // 未分组没有子目录：内容列是空的占位。
-    expect(wrapper.find('[data-testid="finder-empty-0"]').exists()).toBe(true);
-  });
-
-  it("不在阅读状态时点目录照旧切范围；停止阅读时分栏自己收起", async () => {
-    mocks.listPapers.mockResolvedValue([record(9, "有的一篇")]);
-    const wrapper = mount(LibrarySidebar, {
-      props: { selected: { kind: "all" }, reading: true },
-    });
-    await flushPromises();
-    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
+    expect(wrapper.emitted("select")).toBeUndefined();
 
     // 不在阅读状态：行为回到原来的切范围。
     await wrapper.setProps({ reading: false });
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
     await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
     expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
+    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
+    expect(wrapper.emitted("select")?.[1]).toEqual([{ kind: "unassigned" }]);
+  });
+
+  it("超长的文献名截断显示，悬停有全名（title）", async () => {
+    const longTitle =
+      "这是一篇名字特别长的文献：副标题也很长，长到在两百六十像素的左栏里肯定放不下";
+    mocks.listPapers.mockResolvedValue([record(21, longTitle, { collectionId: null })]);
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    const row = wrapper.find('[data-testid="tree-paper-21"]');
+    expect(row.text()).toContain("名字特别长");
+    expect(row.attributes("title")).toBe(longTitle);
+    // CSS 的截断（ellipsis）由溢出护栏在真浏览器里量，这里只钉住有 title。
+    expect(row.classes()).not.toContain("selected");
+  });
+
+  it("文献行也能被正在读的那篇高亮：未分组的那篇在读时，根层行亮、目录都不亮", async () => {
+    mocks.listPapers.mockResolvedValue(samplePapers());
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, reading: true, readingPaperId: 12 },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="tree-paper-12"]').classes()).toContain("selected");
+    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).not.toContain(
+      "highlighted",
+    );
+  });
+
+  it("目录或文献增删后 App 调 refresh 重读（defineExpose），未分组那篇换目录会挪位置", async () => {
+    mocks.listPapers
+      .mockResolvedValueOnce(samplePapers())
+      .mockResolvedValueOnce(
+        samplePapers().map((paper) => (paper.id === 12 ? { ...paper, collectionId: 4 } : paper)),
+      );
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="tree-paper-12"]').exists()).toBe(true);
+
+    expect(typeof wrapper.vm.refresh).toBe("function");
+    await wrapper.vm.refresh();
+    await flushPromises();
+    // 未分组的那篇进了「密码学」（4）：根层没有了，密码学下面有了。
+    expect(wrapper.find('[data-testid="tree-paper-12"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="collection-count-4"]').text()).toBe("1");
   });
 });

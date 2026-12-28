@@ -1,24 +1,32 @@
 <script setup lang="ts">
 /**
- * 目录树节点：选中、新建子目录、重命名（内联输入）、删除（向上请求二次确认）、
- * 接收文献拖放（T3.3）。递归渲染子节点。
+ * 目录树节点（R6-A/E2 起：目录与文献同层混排的展开列表，owner 意见 6）：目录行 = 展开箭头 +
+ * 文件夹图标 + 名字 + 直属文献数，行内展开 / 收起，子目录在前、直属文献在后（TreePaperRow）；
+ * 文献是叶子行。点目录行 = 原地展开 / 收起，并向上发 select——阅读时 App 那头不切范围（不动
+ * 阅读器），不在阅读时照旧切中间列表的范围（R4 的语义）。新建子目录、重命名（内联输入）、
+ * 删除（向上请求二次确认）、接收文献拖放（T3.3）都还在。
  *
  * 内联输入框的交互（聚焦、回车确认、Esc / × 取消、失焦）在 InlineNameInput 里。
  */
-import { ref } from "vue";
-import type { CollectionTreeNodeData, PaperScope } from "../../api/collections";
+import { computed, ref } from "vue";
+import type { PaperScope } from "../../api/collections";
+import type { PaperRecord } from "../../api/library";
 import AppIcon from "../common/AppIcon.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
+import TreePaperRow from "./TreePaperRow.vue";
+import type { LibraryTreeNode } from "./tree";
 
 const props = withDefaults(
   defineProps<{
-    node: CollectionTreeNodeData;
+    node: LibraryTreeNode;
     /** 当前选中的范围（高亮） */
     selected: PaperScope;
-    /** 目录分栏的链头目录（R5/C1）：阅读时点开的那个目录在树上亮着（高亮链的第一环）。 */
-    highlightId?: number | null;
+    /** 正在读的这一篇（文献行高亮）。 */
+    readingPaperId?: number | null;
+    /** 正在读的文献所在的目录链（R6-A/E2）：链上的目录行亮着（从根到它）。 */
+    pathIds?: number[];
   }>(),
-  { highlightId: null },
+  { readingPaperId: null, pathIds: () => [] },
 );
 
 const emit = defineEmits<{
@@ -28,15 +36,20 @@ const emit = defineEmits<{
   "delete-request": [id: number];
   /** 有文献被拖放到本目录 */
   "drop-paper": [collectionId: number, paperId: number];
+  /** 点了树里的一篇文献（R6-A/E2）：换文献。 */
+  "open-paper": [paper: PaperRecord];
 }>();
 
 /** 本节点的内联输入状态：null=空闲，"create"=新建子目录，"rename"=重命名 */
 const editing = ref<null | "create" | "rename">(null);
 const draft = ref("");
-/** 子目录展开 / 收起（三期 R4/T1 起有子目录的节点带箭头；默认展开） */
+/** 展开 / 收起（子目录 + 直属文献一起）；默认展开。 */
 const expanded = ref(true);
 /** 拖拽悬停高亮 */
 const dropHover = ref(false);
+
+/** 行内有没有可展开的东西（子目录或直属文献）。 */
+const hasContent = computed(() => props.node.children.length > 0 || props.node.papers.length > 0);
 
 /** 与 PaperLibrary 约定的拖拽数据类型 */
 const PAPER_DRAG_TYPE = "application/x-paper-id";
@@ -85,42 +98,46 @@ function isSelected(): boolean {
   return props.selected.kind === "collection" && props.selected.id === props.node.id;
 }
 
-/** 阅读时的目录分栏链头（R5/C1）：树上那一项也亮着。 */
-function isHighlighted(): boolean {
-  return props.highlightId !== null && props.highlightId === props.node.id;
+/** 正在读的文献的目录链经过这里（R6-A/E2）：亮着，指路用。 */
+function isOnPath(): boolean {
+  return props.pathIds.includes(props.node.id);
+}
+
+/** 点目录行：原地展开 / 收起（owner 意见 6），再向上发 select（要不要切范围由 App 定）。 */
+function onRowClick() {
+  expanded.value = !expanded.value;
+  emit("select", { kind: "collection", id: props.node.id });
 }
 </script>
 
 <template>
-  <li class="tree-node" :class="{ 'is-open': expanded }">
+  <li class="tree-node" :class="{ 'is-open': expanded && hasContent }">
     <div
       class="node-row"
-      :class="{ selected: isSelected(), highlighted: isHighlighted(), 'drop-hover': dropHover }"
+      :class="{ selected: isSelected(), highlighted: isOnPath(), 'drop-hover': dropHover }"
       :data-testid="`collection-node-${node.id}`"
-      @click="emit('select', { kind: 'collection', id: node.id })"
+      @click="onRowClick"
       @dragover.prevent="dropHover = true"
       @dragleave="dropHover = false"
       @drop.prevent="onDrop"
     >
       <button
-        v-if="node.children.length > 0"
+        v-if="hasContent"
         type="button"
         class="node-chev"
         :data-testid="`collection-chev-${node.id}`"
-        :title="expanded ? '收起子目录' : '展开子目录'"
-        aria-label="展开或收起子目录"
+        :title="expanded ? '收起' : '展开'"
+        aria-label="展开或收起"
         @click.stop="expanded = !expanded"
       >
         <AppIcon name="chevron-right" :size="12" />
       </button>
       <span v-else class="node-chev-spacer"></span>
+      <span class="node-icon"><AppIcon name="folder" :size="13" /></span>
       <span class="node-name" :title="node.name">{{ node.name }}</span>
-      <span
-        v-if="node.paperCount !== undefined"
-        class="node-count mono"
-        :data-testid="`collection-count-${node.id}`"
-        >{{ node.paperCount }}</span
-      >
+      <span class="node-count mono" :data-testid="`collection-count-${node.id}`">{{
+        node.papers.length
+      }}</span>
       <span class="node-actions" @click.stop>
         <button
           type="button"
@@ -166,25 +183,38 @@ function isHighlighted(): boolean {
       @cancel="cancel"
     />
 
-    <ul v-if="node.children.length > 0 && expanded" class="tree-children">
-      <CollectionTreeNode
-        v-for="child in node.children"
-        :key="child.id"
-        :node="child"
-        :selected="selected"
-        :highlight-id="highlightId"
-        @select="(scope) => emit('select', scope)"
-        @create-child="(parentId, name) => emit('create-child', parentId, name)"
-        @rename="(id, name) => emit('rename', id, name)"
-        @delete-request="(id) => emit('delete-request', id)"
-        @drop-paper="(collectionId, paperId) => emit('drop-paper', collectionId, paperId)"
-      />
-    </ul>
+    <template v-if="expanded && hasContent">
+      <ul v-if="node.children.length > 0" class="tree-children">
+        <CollectionTreeNode
+          v-for="child in node.children"
+          :key="child.id"
+          :node="child"
+          :selected="selected"
+          :reading-paper-id="readingPaperId"
+          :path-ids="pathIds"
+          @select="(scope) => emit('select', scope)"
+          @create-child="(parentId, name) => emit('create-child', parentId, name)"
+          @rename="(id, name) => emit('rename', id, name)"
+          @delete-request="(id) => emit('delete-request', id)"
+          @drop-paper="(collectionId, paperId) => emit('drop-paper', collectionId, paperId)"
+          @open-paper="(paper) => emit('open-paper', paper)"
+        />
+      </ul>
+      <ul v-if="node.papers.length > 0" class="tree-papers">
+        <li v-for="paper in node.papers" :key="paper.id">
+          <TreePaperRow
+            :paper="paper"
+            :selected="paper.id === readingPaperId"
+            @open-paper="(target) => emit('open-paper', target)"
+          />
+        </li>
+      </ul>
+    </template>
   </li>
 </template>
 
 <style scoped>
-/* 原型 01 页左栏的树：行 = 箭头 + 名称 + 计数，悬停出操作；直角、浮面高亮。 */
+/* 原型 01 页左栏的树：行 = 箭头 + 图标 + 名称 + 计数，悬停出操作；直角、浮面高亮。 */
 .tree-node {
   list-style: none;
 }
@@ -192,8 +222,8 @@ function isHighlighted(): boolean {
 .node-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+  gap: 7px;
+  padding: 6px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
@@ -208,7 +238,7 @@ function isHighlighted(): boolean {
   background-color: var(--surface-warm);
 }
 
-/* 分栏链头（R5/C1）：与选中同一副面孔，但要能和「当前列表范围」并存（selected 优先）。 */
+/* 正在读的文献的目录链（R6-A/E2）：与选中同一副面孔，但要能和「当前列表范围」并存。 */
 .node-row.highlighted:not(.selected) {
   background-color: color-mix(in srgb, var(--surface-warm) 70%, transparent);
   outline: 1px solid var(--border-strong);
@@ -242,6 +272,12 @@ function isHighlighted(): boolean {
   width: 14px;
 }
 
+.node-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+
 .node-name {
   flex: 1 1 0;
   min-width: 0;
@@ -250,10 +286,15 @@ function isHighlighted(): boolean {
   white-space: nowrap;
 }
 
+/* 目录行的计数 = 直属文献数（R6-A/E2；子目录里的不算，行内展开看得见它们）。 */
 .node-count {
   flex: none;
   font-size: 11px;
   color: var(--meta);
+}
+
+.node-count:empty {
+  display: none;
 }
 
 .node-actions {
@@ -279,5 +320,12 @@ function isHighlighted(): boolean {
 .tree-children {
   margin: 0;
   padding-left: 16px;
+}
+
+/* 直属文献行：排在子目录后面，同层混排（R6-A/E2）。 */
+.tree-papers {
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
 }
 </style>

@@ -76,9 +76,19 @@ if (devPdfUrl) {
 
 /** 列表组件引用（目录树增删改后强制刷新） */
 const paperLibrary = ref<InstanceType<typeof PaperLibrary> | null>(null);
+/** 左栏（R6-A/E2：树里有文献行，列表增删后刷新它）。 */
+const librarySidebar = ref<InstanceType<typeof LibrarySidebar> | null>(null);
 
 function onTreeChanged() {
   void paperLibrary.value?.refresh();
+}
+
+/**
+ * 文献列表那头增删 / 移动了文献（R6-A/E2）：左栏的混排树里也有文献行，跟着重读一遍。
+ * 列表自己已经在各操作后刷新过，这里只刷左栏。
+ */
+function onLibraryChanged() {
+  void librarySidebar.value?.refresh();
 }
 
 /**
@@ -245,9 +255,11 @@ function syncToolboxToWidth() {
 <template>
   <div class="app-shell">
     <LibrarySidebar
+      ref="librarySidebar"
       v-model:collapsed="sidebarCollapsed"
       :selected="selectedScope"
       :reading="readingPaper !== null"
+      :reading-paper-id="readingPaper?.id ?? null"
       @select="
         selectedScope = $event;
         activeView = 'library';
@@ -287,6 +299,7 @@ function syncToolboxToWidth() {
         ref="paperLibrary"
         :scope="selectedScope"
         @open="openPaper"
+        @changed="onLibraryChanged"
       />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；

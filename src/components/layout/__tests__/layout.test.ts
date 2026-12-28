@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { type DOMWrapper, enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import App from "../../../App.vue";
 import ToolDock from "../ToolDock.vue";
@@ -135,10 +136,14 @@ describe("App 三栏布局壳", () => {
     expect(wrapper.find('[data-testid="update-toast"]').text()).toContain("发现新版本 0.2.0");
   });
 
-  it("侧栏固定 260px，阅读区占剩余宽度", () => {
+  it("侧栏固定 260px（宽度回到静态 CSS，不再随分栏变宽），阅读区占剩余宽度", () => {
     const wrapper = mount(App);
     const sidebar = wrapper.find('[data-testid="library-sidebar"]');
-    expect(sidebar.attributes("style")).toContain("260px");
+    // R6-A/E2 撤掉分栏后宽度不再动态：没有内联宽度，260px 写在组件样式里。
+    expect(sidebar.attributes("style")).toBeUndefined();
+    const source = readFileSync("src/components/layout/LibrarySidebar.vue", "utf8");
+    expect(source).toContain("flex: 0 0 260px");
+    expect(source).not.toContain("50vw");
     const reader = wrapper.find('[data-testid="reader-pane"]');
     expect(reader.attributes("style")).toContain("flex: 1 1 auto");
     expect(reader.attributes("style")).toContain("min-width: 0");
@@ -299,8 +304,8 @@ describe("App 三栏布局壳", () => {
   });
 });
 
-describe("App：阅读时点目录在栏内分栏展开（R5/C1，替代 R1/T5 小浮层）", () => {
-  it("阅读器开着时点目录树：不切回文献列表，栏内水平分栏展开；点列里的文献换过去", async () => {
+describe("App：阅读时点目录在树里原地展开（R6-A/E2，替代 R5/C1 分栏）", () => {
+  it("阅读器开着时点目录树：不切回文献列表，树里原地展开 / 收起；点树里的文献换过去", async () => {
     const first = {
       id: 1,
       collectionId: 1,
@@ -316,9 +321,7 @@ describe("App：阅读时点目录在栏内分栏展开（R5/C1，替代 R1/T5 �
       createdAt: "2026-12-24 12:00:00",
     };
     const second = { ...first, id: 2, collectionId: 1, title: "第二篇", filePath: "papers/b.pdf" };
-    mocks.listPapers.mockImplementation(async (scope: { kind: string }) =>
-      scope.kind === "all" ? [first, second] : [second],
-    );
+    mocks.listPapers.mockResolvedValue([first, second]);
     const wrapper = mount(App);
     await flushPromises();
     // R4/T3 起应用默认落在首页；进文献库要先点一次「全部文献」。
@@ -328,20 +331,25 @@ describe("App：阅读时点目录在栏内分栏展开（R5/C1，替代 R1/T5 �
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(1);
 
-    // 阅读中点目录：不出列表、不出设置页，阅读器还在；栏内分栏展开（不再有小浮层）。
+    // 阅读中点目录：不出列表、不出设置页，阅读器还在；正在读的那篇在树里亮着、
+    // 它所在的目录链也亮着；点目录行 = 树里原地收起（不再有分栏 / 小浮层）。
+    expect(wrapper.find('[data-testid="tree-paper-1"]').classes()).toContain("selected");
+    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).toContain("highlighted");
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(true);
     expect(wrapper.find('[data-testid="collection-popover"]').exists()).toBe(false);
-    const columns = wrapper.find('[data-testid="finder-columns"]');
-    expect(columns.exists()).toBe(true);
-    expect(wrapper.find('[data-testid="finder-paper-2"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="tree-paper-2"]').exists()).toBe(false);
 
-    // 点列里的另一篇：阅读器整篇换掉（不回列表），分栏还开着。
-    await columns.find('[data-testid="finder-paper-2"]').trigger("click");
+    // 再点一次：树里展开回来；点树里的另一篇：阅读器整篇换掉（不回列表）。
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
-    expect(wrapper.find('[data-testid="finder-columns"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="tree-paper-2"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="tree-paper-2"]').trigger("click");
+    await flushPromises();
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(2);
+    expect(wrapper.find('[data-testid="tree-paper-2"]').classes()).toContain("selected");
   });
 });
 
@@ -510,14 +518,13 @@ describe("App 设置页（R1/T4）", () => {
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
     select.mockRestore();
 
-    // 回到文献的路：阅读中（哪怕被聊天视图盖着）点目录树只是栏内分栏（R5/C1），不揭盖；
-    // 点分栏里那篇才揭盖——聊天视图退掉，阅读器露出来。
-    await wrapper.find('[data-testid="scope-all"]').trigger("click");
+    // 回到文献的路：阅读中（哪怕被聊天视图盖着）点目录树只是原地展开 / 收起（R6-A/E2），
+    // 不揭盖、不发范围切换；点树里那一篇才揭盖——聊天视图退掉，阅读器露出来。
+    await wrapper.find('[data-testid="collection-node-2"]').trigger("click");
     await flushPromises();
+    expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(true);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(true);
-    const columns = wrapper.find('[data-testid="finder-columns"]');
-    expect(columns.exists()).toBe(true);
-    await columns.find('[data-testid="finder-paper-1"]').trigger("click");
+    await wrapper.find('[data-testid="tree-paper-1"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="chat-view"]').exists()).toBe(false);
     expect(wrapper.findComponent(PdfReader).props("covered")).toBe(false);

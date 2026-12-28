@@ -95,7 +95,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   home: "首页",
   library: "文献库列表",
   reader: "主界面 · 阅读态",
-  finder: "阅读态 · 目录分栏（访达式）",
+  tree: "阅读态 · 树形展开列表（目录与文献混排）",
   assistant: "科研助手 · 对话",
   chat: "聊天视图（整页会话）",
   "chat-images": "聊天视图 · 带图片（缩略图与 chips）",

@@ -14,7 +14,7 @@ export type ViewName =
   | "home"
   | "library"
   | "reader"
-  | "finder"
+  | "tree"
   | "assistant"
   | "chat"
   | "chat-images"
@@ -32,7 +32,7 @@ export const VIEWS: ViewName[] = [
   "home",
   "library",
   "reader",
-  "finder",
+  "tree",
   "assistant",
   "chat",
   "chat-images",
@@ -545,23 +545,20 @@ export async function openView(
       await goHome(page);
       await openPaper(page, index, options.paperKeyword);
       return;
-    case "finder":
-      // R5/C1：阅读中点目录在栏内水平分栏展开（访达 Columns）：目录列 → 内容列 → 子目录列。
+    case "tree":
+      // R6-A/E2：阅读态的左栏混排树——目录与文献同层（目录行内展开、文献是叶子行，未分组的
+      // 排根层）。开着文献点目录不再弹分栏，只是原地展开 / 收起。这里把一个根目录收起，
+      // 量「半展开」的树。样本树：注意力机制（1）→ 注意力变体与效率优化（3）→ FlashAttention
+      // （长标题），图神经网络（2）→ BERT，根层还有一篇未分组的 GAN。
       await goHome(page);
       await openPaper(page, index, options.paperKeyword);
-      await page.locator(tid("collection-node-1")).click();
       await waitFor(
         page,
-        "目录分栏第一列",
-        () => !!document.querySelector('[data-testid="finder-column-0"]'),
+        "树里的文献行",
+        () => !!document.querySelector('[data-testid="tree-paper-1"]'),
       );
-      // 展开子目录（第二列）：样本树里 collection 1 下有子目录 collection 3。
-      await page.locator(tid("finder-dir-3")).click();
-      await waitFor(
-        page,
-        "目录分栏第二列",
-        () => !!document.querySelector('[data-testid="finder-column-1"]'),
-      );
+      // 正在读的那篇（Attention）亮着、目录链亮着；收起另一个根目录（BERT 藏进去）。
+      await page.locator(tid("collection-node-2")).click();
       await page.waitForTimeout(400);
       return;
     case "assistant":

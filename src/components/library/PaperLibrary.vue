@@ -47,6 +47,8 @@ const deleting = ref<PaperRecord | null>(null);
 const emit = defineEmits<{
   /** 点击行：打开阅读；options.translate = 进阅读器就直接开始整篇翻译（行尾菜单的「全文翻译」） */
   open: [paper: PaperRecord, options?: { translate?: boolean }];
+  /** 列表里的文献有增删（R6-A/E2）：左栏的混排树里有文献行，App 据此刷新左栏。 */
+  changed: [];
 }>();
 
 /** 行尾「…」菜单里的操作（三期 R4/T1 起并入编辑 / 删除，原型 02 页的行操作形态）。 */
@@ -335,6 +337,7 @@ async function runImport(paths: string[]) {
     const outcomes = await importPdfs(pdfs, importTargetCollectionId.value);
     notices.value = outcomes.map(describeOutcome);
     await refresh();
+    emit("changed");
     // 字号线索的标题修正（开关式增强，后台跑不阻塞导入完成）。
     void refineTitlesAfterImport(outcomes);
   } catch (e) {
@@ -396,6 +399,7 @@ async function confirmDelete() {
     await deletePaper(target.id);
     deleting.value = null;
     await refresh();
+    emit("changed");
   } catch (e) {
     notices.value = [{ kind: "error", text: `删除失败：${String(e)}` }];
     deleting.value = null;

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * 左栏：文献库目录树（T3.1）。
- * 固定项「全部文献」「未分组」+ 用户目录树；支持新建/重命名/删除（二次确认+级联提示）、
- * 接收文献拖放移动（T3.3，拖到「未分组」= 移出目录）。
+ * 左栏（T3.1；R6-A/E2 起是目录与文献同层混排的展开列表，owner 意见 6）：固定项「全部文献」
+ * 「未分组」+ 混排树（目录行内展开，文献是叶子行；未分组的文献排根层与根目录混排）。
+ * 支持新建/重命名/删除（二次确认+级联提示）、接收文献拖放移动（T3.3，拖到「未分组」= 移出
+ * 目录）。点目录 = 原地展开 / 收起；不在阅读时同时切中间列表的范围，阅读时不动阅读器
+ * （R5/C1 的访达式分栏撤掉了，「点目录不切走阅读」并进了树本身）。
  *
  * 根级新建的内联输入框：回车才建目录，Esc / × / 点外面都是取消（见 InlineNameInput）。
  *
  * 可以收起成一条窄栏（collapsed），把宽度让给阅读区；收起只是换一副模板，目录树、
  * 新建输入框这些状态都还在，展开即恢复。收不收起由 App 记在本地。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
-  type CollectionTreeNodeData,
   type DeletePreview,
   type PaperScope,
   buildCollectionTree,
@@ -27,6 +28,8 @@ import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
+import TreePaperRow from "../library/TreePaperRow.vue";
+import { type LibraryTreeNode, attachPapers, papersByCollection } from "../library/tree";
 
 const props = withDefaults(
   defineProps<{
@@ -34,10 +37,12 @@ const props = withDefaults(
     selected: PaperScope;
     /** 收起成窄栏 */
     collapsed?: boolean;
-    /** 正在看 PDF（R5/C1）：点目录不再切走阅读，改为栏内水平分栏展开该目录的内容 */
+    /** 正在看 PDF（R6-A/E2）：点目录只展开，不切范围（阅读器不动）。 */
     reading?: boolean;
+    /** 正在读的这一篇（R6-A/E2）：文献行亮着，它所在的目录链也亮着。 */
+    readingPaperId?: number | null;
   }>(),
-  { collapsed: false, reading: false },
+  { collapsed: false, reading: false, readingPaperId: null },
 );
 
 const emit = defineEmits<{
@@ -49,11 +54,15 @@ const emit = defineEmits<{
   "update:collapsed": [value: boolean];
   /** 左下角的设置按钮（R1/T4：与工具箱齿轮打开同一个设置页） */
   "open-settings": [];
-  /** 小列表里点了一篇（R5/C1 起是分栏内容列里点了一篇）：阅读器换到这一篇 */
+  /** 点了树里的一篇（R6-A/E2）：打开那一篇。 */
   "open-paper": [paper: PaperRecord];
 }>();
 
-const tree = ref<CollectionTreeNodeData[]>([]);
+const tree = ref<LibraryTreeNode[]>([]);
+/** 未分组的文献：排根层，与根目录混排（R6-A/E2 拍板）。 */
+const rootPapers = ref<PaperRecord[]>([]);
+/** 全部文献（找「正在读的那篇在哪个目录」用）。 */
+const allPapers = ref<PaperRecord[]>([]);
 const errorMessage = ref("");
 /** 根级新建输入 */
 const creatingAtRoot = ref(false);
@@ -67,11 +76,18 @@ const isUnassigned = computed(() => props.selected.kind === "unassigned");
 
 onMounted(refresh);
 
+/** 目录树这头的刷新入口（App 在文献列表增删 / 移动后会调）。 */
+defineExpose({ refresh });
+
 async function refresh() {
   try {
-    const collections = await listCollections();
-    tree.value = buildCollectionTree(collections);
-    pruneFinderColumns();
+    const [collections, papers] = await Promise.all([
+      listCollections(),
+      listPapers({ kind: "all" }),
+    ]);
+    allPapers.value = papers;
+    tree.value = attachPapers(buildCollectionTree(collections), papersByCollection(papers));
+    rootPapers.value = papers.filter((paper) => paper.collectionId === null);
   } catch (e) {
     errorMessage.value = `加载目录失败：${String(e)}`;
   }
@@ -127,6 +143,7 @@ const unassignedDropHover = ref(false);
 async function handleDropPaper(targetCollection: number | null, paperId: number) {
   try {
     await movePaper(paperId, targetCollection);
+    await refresh();
     emit("changed");
   } catch (e) {
     errorMessage.value = `移动文献失败：${String(e)}`;
@@ -153,7 +170,7 @@ async function requestDelete(id: number) {
   }
 }
 
-function findNode(nodes: CollectionTreeNodeData[], id: number): CollectionTreeNodeData | null {
+function findNode(nodes: LibraryTreeNode[], id: number): LibraryTreeNode | null {
   for (const node of nodes) {
     if (node.id === id) {
       return node;
@@ -222,161 +239,42 @@ function currentTheme(): ThemeName {
   return theme.current;
 }
 
-// ---------- 阅读时的目录分栏（R5/C1，owner 意见 2；替代 R1/T5 的小浮层弹窗） ----------
 /**
- * 正在看 PDF 时点目录：不切走阅读视图，在左栏里向右水平分栏展开（访达 Columns 的样子）：
- * 目录列 | 该目录内容列（子目录 + 文献），点子目录继续往右展开，当前路径高亮成一条链。
- * 点内容列里的文献才换文献。分栏宽度受控：每列 180px、左栏最多并排两列、且不超过半个窗口，
- * 放不下的列靠分栏区自己的横向滚动看到。不在阅读状态时点目录照旧切文献列表范围。
+ * 正在读的那一篇在哪个目录链上（R6-A/E2）：从根到它所在目录的 id 列表，链上的目录行亮着，
+ * 指路用。未分组（或找不到）时空列表。
  */
-interface FinderColumn {
-  /** 这一列对应的范围（"all" / "unassigned" / "c<id>"） */
-  key: string;
-  title: string;
-  /** 子目录（只有目录范围有；全部 / 未分组没有） */
-  dirs: CollectionTreeNodeData[];
-  papers: PaperRecord[];
-  loading: boolean;
-}
-
-const finderColumns = ref<FinderColumn[]>([]);
-/** 分栏开着时听 Esc（收起分栏）；开着才挂，收起即摘。 */
-let finderListening = false;
-
-function scopeKey(scope: PaperScope): string {
-  return scope.kind === "collection" ? `c${scope.id}` : scope.kind;
-}
-
-function scopeTitle(scope: PaperScope): string {
-  if (scope.kind === "all") {
-    return "全部文献";
+const readingPathIds = computed<number[]>(() => {
+  const paperId = props.readingPaperId;
+  if (paperId === null) {
+    return [];
   }
-  if (scope.kind === "unassigned") {
-    return "未分组";
+  const collectionId = allPapers.value.find((paper) => paper.id === paperId)?.collectionId ?? null;
+  if (collectionId === null) {
+    return [];
   }
-  return findNode(tree.value, scope.id)?.name ?? "目录";
-}
-
-/** 树上亮着的那一列（高亮链的头）：目录范围才有。 */
-const finderHeadId = computed(() => {
-  const key = finderColumns.value[0]?.key ?? "";
-  return key.startsWith("c") ? Number(key.slice(1)) : null;
+  const path: number[] = [];
+  const walk = (nodes: LibraryTreeNode[]): boolean => {
+    for (const node of nodes) {
+      path.push(node.id);
+      if (node.id === collectionId || walk(node.children)) {
+        return true;
+      }
+      path.pop();
+    }
+    return false;
+  };
+  return walk(tree.value) ? path : [];
 });
 
-function makeColumn(scope: PaperScope): FinderColumn {
-  const dirs = scope.kind === "collection" ? (findNode(tree.value, scope.id)?.children ?? []) : [];
-  return { key: scopeKey(scope), title: scopeTitle(scope), dirs, papers: [], loading: true };
-}
-
-/** 列读完文献后还挂在分栏里才落结果：中途被换掉 / 收起的列丢弃。 */
-async function fillColumn(column: FinderColumn, scope: PaperScope) {
-  try {
-    const papers = await listPapers(scope);
-    if (!finderColumns.value.includes(column)) {
-      return;
-    }
-    column.papers = papers;
-    column.loading = false;
-  } catch (e) {
-    if (!finderColumns.value.includes(column)) {
-      return;
-    }
-    errorMessage.value = `读取目录下的文献失败：${String(e)}`;
-    closeFinder();
-  }
-}
-
 /**
- * 开出 scope 那一列（depth = 它在分栏里的下标）：更深的旧列收掉，再深的（点子目录）接着排。
- * 在树里再点一次链头那一列的目录 = 收起整个分栏。
- *
- * 填文献那一步拿到的是分栏数组里的响应式代理（不是 makeColumn 造出来的裸对象）——
- * 改裸对象不会触发界面更新。
+ * 范围点击的统一入口（R6-A/E2）：不在阅读时照旧切中间列表的范围（固定项与目录都一样）；
+ * 阅读时什么都不切——目录行的展开 / 收起在节点组件里已经做掉了，阅读器不动。
  */
-function openFinderColumn(scope: PaperScope, depth: number) {
-  if (depth === 0 && finderColumns.value[0]?.key === scopeKey(scope)) {
-    closeFinder();
-    return;
-  }
-  finderColumns.value = [...finderColumns.value.slice(0, depth), makeColumn(scope)];
-  void fillColumn(finderColumns.value[depth]!, scope);
-}
-
-function closeFinder() {
-  finderColumns.value = [];
-}
-
-/** 目录树增删后：分栏里指向已删目录的列收掉（不然留着一列打不开的死目录）。 */
-function pruneFinderColumns() {
-  if (finderColumns.value.length === 0) {
-    return;
-  }
-  const alive = finderColumns.value.filter((column) => {
-    if (!column.key.startsWith("c")) {
-      return true;
-    }
-    return findNode(tree.value, Number(column.key.slice(1))) !== null;
-  });
-  if (alive.length !== finderColumns.value.length) {
-    finderColumns.value = alive;
-  }
-}
-
-function onFinderKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    closeFinder();
-  }
-}
-
-watch(
-  () => finderColumns.value.length > 0,
-  (open) => {
-    if (open && !finderListening) {
-      finderListening = true;
-      document.addEventListener("keydown", onFinderKeydown, true);
-    } else if (!open && finderListening) {
-      finderListening = false;
-      document.removeEventListener("keydown", onFinderKeydown, true);
-    }
-  },
-);
-
-// 侧栏收起、或不再阅读：分栏没有意义了，收掉。
-watch(
-  () => [props.collapsed, props.reading] as const,
-  ([collapsed, reading]) => {
-    if (collapsed || !reading) {
-      closeFinder();
-    }
-  },
-);
-
-onBeforeUnmount(() => {
-  if (finderListening) {
-    finderListening = false;
-    document.removeEventListener("keydown", onFinderKeydown, true);
-  }
-});
-
-/** 范围点击的统一入口：平时切换列表范围；阅读中在栏内分栏展开。 */
 function onSelect(scope: PaperScope) {
-  if (props.reading) {
-    openFinderColumn(scope, 0);
-    return;
+  if (!props.reading) {
+    emit("select", scope);
   }
-  emit("select", scope);
 }
-
-/** 左栏整条多宽：分栏每列 180px，最多并排两列（更深的列靠横向内滚看到），不超过半个窗口。 */
-const FINDER_COLUMN_WIDTH = 180;
-const sidebarStyle = computed(() => {
-  const columns = Math.min(finderColumns.value.length, 2);
-  if (columns === 0) {
-    return { width: "260px", flex: "0 0 260px" };
-  }
-  const width = `min(${260 + columns * FINDER_COLUMN_WIDTH}px, 50vw)`;
-  return { width, flex: `0 0 ${width}` };
-});
 </script>
 
 <template>
@@ -421,7 +319,7 @@ const sidebarStyle = computed(() => {
     </div>
   </div>
 
-  <aside v-else class="library-sidebar" data-testid="library-sidebar" :style="sidebarStyle">
+  <aside v-else class="library-sidebar" data-testid="library-sidebar">
     <div class="sidebar-main">
       <header class="pane-header">
         <h2>文献库</h2>
@@ -485,16 +383,28 @@ const sidebarStyle = computed(() => {
             :key="node.id"
             :node="node"
             :selected="selected"
-            :highlight-id="finderHeadId"
+            :reading-paper-id="readingPaperId"
+            :path-ids="readingPathIds"
             @select="onSelect"
             @create-child="handleCreateChild"
             @rename="handleRename"
             @delete-request="requestDelete"
             @drop-paper="(collectionId, paperId) => handleDropPaper(collectionId, paperId)"
+            @open-paper="(paper) => emit('open-paper', paper)"
           />
+          <!-- 未分组的文献（R6-A/E2 拍板）：排根层，与根目录混排。 -->
+          <li v-for="paper in rootPapers" :key="`root-p${paper.id}`">
+            <TreePaperRow
+              :paper="paper"
+              :selected="paper.id === readingPaperId"
+              @open-paper="(target) => emit('open-paper', target)"
+            />
+          </li>
         </ul>
 
-        <p v-if="tree.length === 0" class="placeholder-hint tree-empty">还没有目录，点 + 新建</p>
+        <p v-if="tree.length === 0 && rootPapers.length === 0" class="placeholder-hint tree-empty">
+          还没有目录，点 + 新建
+        </p>
         <p v-if="errorMessage !== ''" class="error-text" data-testid="sidebar-error">
           {{ errorMessage }}
         </p>
@@ -539,76 +449,6 @@ const sidebarStyle = computed(() => {
       </div>
     </div>
 
-    <!-- 阅读时点目录的水平分栏（R5/C1）：目录列 | 内容列（子目录 + 文献），可继续往右展开；
-         每列 180px，左栏最多并排两列，放不下靠这里的横向滚动。 -->
-    <div
-      v-if="finderColumns.length > 0"
-      class="finder-columns"
-      data-testid="finder-columns"
-      data-overflow-x
-    >
-      <section
-        v-for="(column, index) in finderColumns"
-        :key="column.key"
-        class="finder-col"
-        :data-testid="`finder-column-${index}`"
-      >
-        <header class="finder-head">
-          <span class="finder-title" :title="column.title">{{ column.title }}</span>
-          <span class="finder-count mono" :data-testid="`finder-count-${index}`">
-            {{ column.loading ? "读取中…" : `${column.dirs.length + column.papers.length} 项` }}
-          </span>
-          <button
-            v-if="index === 0"
-            type="button"
-            class="icon-btn finder-close"
-            data-testid="finder-close"
-            title="收起分栏"
-            aria-label="收起分栏"
-            @click="closeFinder"
-          >
-            <AppIcon name="x" :size="12" />
-          </button>
-        </header>
-        <p
-          v-if="!column.loading && column.dirs.length === 0 && column.papers.length === 0"
-          class="placeholder-hint finder-empty"
-          :data-testid="`finder-empty-${index}`"
-        >
-          这里还没有内容
-        </p>
-        <ul v-else class="finder-list">
-          <li v-for="dir in column.dirs" :key="`d${dir.id}`">
-            <button
-              type="button"
-              class="finder-item"
-              :class="{ 'finder-active': finderColumns[index + 1]?.key === `c${dir.id}` }"
-              :data-testid="`finder-dir-${dir.id}`"
-              :title="dir.name"
-              @click="openFinderColumn({ kind: 'collection', id: dir.id }, index + 1)"
-            >
-              <span class="finder-item-name">{{ dir.name }}</span>
-              <AppIcon name="chevron-right" :size="12" class="finder-chev" />
-            </button>
-          </li>
-          <li v-for="target in column.papers" :key="`p${target.id}`">
-            <button
-              type="button"
-              class="finder-item finder-paper"
-              :data-testid="`finder-paper-${target.id}`"
-              :title="target.title.trim() === '' ? '（未命名）' : target.title"
-              @click="emit('open-paper', target)"
-            >
-              <span class="finder-item-name">{{
-                target.title.trim() === "" ? "（未命名）" : target.title
-              }}</span>
-              <span class="finder-year mono">{{ target.year ?? "" }}</span>
-            </button>
-          </li>
-        </ul>
-      </section>
-    </div>
-
     <ConfirmDialog
       :open="deleteTarget !== null"
       title="删除目录"
@@ -625,23 +465,15 @@ const sidebarStyle = computed(() => {
 </template>
 
 <style scoped>
-/* 分栏开着时左栏是横向排：目录列（260px）+ 内容列；分栏收起时只有目录列。 */
 .library-sidebar {
-  display: flex;
-  flex-direction: row;
-  overflow: hidden;
-  background-color: var(--bg);
-  border-right: 1px solid var(--border);
-}
-
-/* 原来的整条左栏（头部 / 树 / 底部）：分栏开不开都是这 260px。 */
-.sidebar-main {
   display: flex;
   flex-direction: column;
   width: 260px;
   flex: 0 0 260px;
   min-height: 0;
   overflow: hidden;
+  background-color: var(--bg);
+  border-right: 1px solid var(--border);
 }
 
 .library-rail {
@@ -669,10 +501,12 @@ const sidebarStyle = computed(() => {
   align-items: center;
 }
 
+/* 树长了自己滚（R6-A/E2：文献也在树里，行数比只有目录时多）。 */
 .tree-body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
 }
 
 .fixed-item {
@@ -699,6 +533,11 @@ const sidebarStyle = computed(() => {
 .tree-root {
   margin: 4px 0 0;
   padding: 0;
+}
+
+/* 根层的未分组文献（R6-A/E2）：与根目录混排。 */
+.tree-root > li {
+  list-style: none;
 }
 
 .tree-empty {
@@ -772,113 +611,5 @@ const sidebarStyle = computed(() => {
 .rail-settings:hover {
   background-color: var(--surface);
   color: var(--fg);
-}
-
-/* 阅读时的目录水平分栏（R5/C1，访达 Columns）：每列 180px，列多了一律横向内滚。 */
-.finder-columns {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-left: 1px solid var(--border);
-  background-color: var(--bg);
-}
-
-.finder-col {
-  flex: 0 0 180px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 6px 4px;
-}
-
-.finder-col + .finder-col {
-  border-left: 1px solid var(--border-soft);
-}
-
-.finder-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 6px 6px;
-}
-
-.finder-title {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: 11px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.finder-count {
-  flex: none;
-  font-size: 10.5px;
-  color: var(--meta);
-}
-
-.finder-close {
-  flex: none;
-}
-
-.finder-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.finder-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 5px 6px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.finder-item:hover {
-  background: var(--surface-hover);
-}
-
-/* 高亮链：这一列往右还开着哪一列，链上的那一项亮着。 */
-.finder-item.finder-active {
-  background: var(--surface-warm);
-}
-
-.finder-item-name {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.finder-chev {
-  flex: none;
-  color: var(--muted);
-}
-
-.finder-year {
-  flex: none;
-  font-size: 10.5px;
-  color: var(--meta);
-}
-
-.finder-empty {
-  margin: 4px 8px;
 }
 </style>
