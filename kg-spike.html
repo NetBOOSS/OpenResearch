@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>科研大脑 · 3D 图谱 spike</title>
+    <!--
+      四期「科研大脑」S2 spike 页（技术验证用，不是应用的一部分）。
+
+      验证 3d-force-graph（vasturiano，MIT，three.js/WebGL）在 WebKit 真窗口的
+      交互帧率与三个必备交互：节点按文献来源着色、悬停卡片（实体名 + 来源文献 +
+      相关边）、点节点聚焦邻域。深浅双主题，背景透明用应用底色。
+
+      用法：
+        1. pnpm dev
+        2. 浏览器或 Tauri 真窗口打开 http://localhost:1420/kg-spike.html
+      参数：?data=stress|real（压测 500 节点 1500 边 / S1 真实抽取子图）
+            ?theme=dark|light　?autobench=1（载入并等布局稳定后自动跑一轮基准）
+      代码在 src/spike/kg/；vite build 不打包本页（与 smoke-bridge.html 同待遇）。
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1f2228;
+        --fg: #ffffff;
+        --fg-2: rgba(255, 255, 255, 0.7);
+        --muted: rgba(255, 255, 255, 0.5);
+        --border: rgba(255, 255, 255, 0.1);
+        --surface: rgba(255, 255, 255, 0.05);
+        --danger: #e06666;
+        --ok: #4ade80;
+      }
+      [data-theme="light"] {
+        color-scheme: light;
+        --bg: #ffffff;
+        --fg: #1f2228;
+        --fg-2: rgba(31, 34, 40, 0.7);
+        --muted: rgba(31, 34, 40, 0.5);
+        --border: rgba(31, 34, 40, 0.12);
+        --surface: rgba(31, 34, 40, 0.04);
+        --danger: #b91c1c;
+        --ok: #16a34a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family:
+          "PingFang SC",
+          "Hiragino Sans GB",
+          "Microsoft YaHei",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      #app {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+        font-size: 13px;
+      }
+      header h1 {
+        font-size: 14px;
+        margin: 0 12px 0 0;
+        font-weight: 600;
+      }
+      #status {
+        color: var(--fg-2);
+        font-variant-numeric: tabular-nums;
+        flex: 1;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        color: var(--fg);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: rgba(128, 128, 128, 0.18);
+      }
+      #stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+      }
+      #graph {
+        position: absolute;
+        inset: 0;
+        cursor: grab;
+      }
+      #card {
+        position: absolute;
+        z-index: 10;
+        width: 240px;
+        max-width: 90%;
+        padding: 10px 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #card h3 {
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+      .card-meta {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .card-more {
+        margin: 6px 0 0;
+        color: var(--muted);
+      }
+      #card table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      #card th,
+      #card td {
+        text-align: left;
+        padding: 2px 4px 2px 0;
+        border-bottom: 1px solid var(--border);
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #card th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      #banner {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9;
+        padding: 6px 14px;
+        font-size: 13px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+      #results {
+        padding: 10px 12px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        min-height: 42px;
+      }
+      #results table {
+        border-collapse: collapse;
+      }
+      #results th,
+      #results td {
+        text-align: right;
+        padding: 3px 14px 3px 0;
+        font-variant-numeric: tabular-nums;
+      }
+      #results th:first-child,
+      #results td:first-child {
+        text-align: left;
+      }
+      #results th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .bad {
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1>科研大脑 · 3D 图谱 spike</h1>
+        <span id="status">初始化…</span>
+        <button id="theme-toggle" type="button">切换深浅主题</button>
+        <button id="bench" type="button">跑一轮基准</button>
+        <button id="reset" type="button">复位视图</button>
+      </header>
+      <div id="stage">
+        <div id="graph"></div>
+        <div id="card" hidden></div>
+        <div id="banner" hidden></div>
+      </div>
+      <div id="results">基准结果会出现在这里（每阶段 5 秒，判定看最低 fps ≥ 30）。</div>
+    </div>
+    <script type="module" src="/src/spike/kg/main.ts"></script>
+  </body>
+</html>
