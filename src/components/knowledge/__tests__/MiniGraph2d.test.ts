@@ -24,6 +24,7 @@ function graph(): Subgraph {
         confidence: 0.92,
         sourceSegment: 2,
         sourcePage: 1,
+        edited: false,
       },
       {
         id: 12,
@@ -34,6 +35,7 @@ function graph(): Subgraph {
         confidence: 0.81,
         sourceSegment: 3,
         sourcePage: 5,
+        edited: false,
       },
       {
         id: 13,
@@ -44,6 +46,7 @@ function graph(): Subgraph {
         confidence: 0.5,
         sourceSegment: 4,
         sourcePage: 6,
+        edited: false,
       },
     ],
   };

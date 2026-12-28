@@ -620,6 +620,7 @@ function installFakeBackend(data: {
           confidence: 0.92,
           sourceSegment: 2,
           sourcePage: 1,
+          edited: false,
         },
         {
           id: 12,
@@ -630,6 +631,7 @@ function installFakeBackend(data: {
           confidence: 0.81,
           sourceSegment: 3,
           sourcePage: 2,
+          edited: false,
         },
       ],
     }),

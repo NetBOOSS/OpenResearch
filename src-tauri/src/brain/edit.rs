@@ -2,7 +2,9 @@
 //!
 //! 编辑语义：改主/宾语 = 换挂到（必要时新建）归一后的实体行；改谓词 = 重算归一。
 //! 撞上同篇已有的同键三元组时报错拒绝（不悄悄合并），前端原样展示原因。
-//! 删除 = 删 `kg_relations` 一行（实体行留着：提及计数不回收，重抽时自然刷新）。
+//! 编辑过的行带人工编辑标记（`edited = 1`）：重抽按篇替换上一轮时留着，不被模型的新结果顶掉。
+//! 删除 = 删 `kg_relations` 一行（实体行当时留着；下次重抽替换时，不再被任何三元组引用的
+//! 实体行会被回收）。删除不留墓碑——重抽时模型又抽到的那条会回来。
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -105,7 +107,7 @@ pub fn update_triple(
 
     tx.execute(
         "UPDATE kg_relations SET subject_id = ?2, object_id = ?3, predicate = ?4,
-             predicate_norm = ?5, confidence = 1.0
+             predicate_norm = ?5, confidence = 1.0, edited = 1
          WHERE id = ?1",
         rusqlite::params![
             relation_id,
@@ -232,6 +234,8 @@ pub fn paper_extraction(conn: &Connection, paper_id: i64) -> Result<PaperExtract
 /// 强制重抽一篇：把当前内容指纹对应的完整批次顶掉（状态改 failed、错误注明
 /// 「已顶替」——指纹去重只认 done，下一次抽取就会真跑），再手动入队置顶。
 /// 历史批次的成本读数留在行里；重抽完成后同一行被新结果覆盖。
+/// 这篇上一轮的三元组在新批次落库的同一个事务里被替换掉（人工编辑过的保留），
+/// 见 [`crate::brain::store_triples`]；抽取没跑成时上一轮原样留着。
 pub fn reextract_paper(conn: &Connection, paper_id: i64) -> Result<(), String> {
     let pages = crate::paper::pages::page_texts_in_range(conn, paper_id, 1, 1_000_000)?;
     if pages.is_empty() {
@@ -329,6 +333,15 @@ mod tests {
         assert_eq!(graph.edges.len(), 2, "还是两条（撞键的是别的键）");
         let edited = graph.edges.iter().find(|e| e.id == id).expect("edited");
         assert_eq!(edited.predicate, "使用");
+        assert!(edited.edited, "编辑过的行带人工编辑标记");
+        let untouched: i64 = conn
+            .query_row(
+                "SELECT edited FROM kg_relations WHERE paper_id = 1 AND id != ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .expect("untouched");
+        assert_eq!(untouched, 0, "没碰过的行不带标记");
         let fb_id: i64 = conn
             .query_row(
                 "SELECT id FROM kg_entities WHERE paper_id = 1 AND name_norm = 'fb15k237'",

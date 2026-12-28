@@ -172,7 +172,27 @@ pub async fn extract_paper(
         .map_err(|e| format!("更新进度失败：{e}"))?;
     }
 
-    // ── 落库：去重合并 + 批次置 done ──
+    // 重抽一轮下来一条都没抽到：不清上一轮。落库是按篇替换（见 store_triples），
+    // 照常落库会把好端端的图谱清空，所以按失败处理——上一轮的结果原样留着，
+    // 状态条上能看到原因，读者可以再试。这篇本来就没有三元组（第一次抽）时照常落空批次。
+    if triples.is_empty() {
+        let had_some = {
+            let conn = db.lock().map_err(|e| e.to_string())?;
+            conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM kg_relations WHERE paper_id = ?1)",
+                [paper_id],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(|e| e.to_string())?
+        };
+        if had_some {
+            let message = "这一轮一条三元组都没抽到，上一轮的结果保留；可稍后重抽".to_string();
+            mark_run_failed(db, run_id, &message)?;
+            return Err(message);
+        }
+    }
+
+    // ── 落库：清旧轮 + 写新批次 + 批次置 done ──
     let meta = RunMeta {
         fingerprint: fingerprint.clone(),
         provider_name: provider_name.to_string(),
@@ -326,6 +346,56 @@ mod tests {
         assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 1, "不该再调模型");
     }
 
+    /// 强制重抽后这一轮一条都没抽到：不清上一轮（按失败处理，原因写进批次行）；
+    /// 这篇本来就没有三元组时，空结果照常落一个空批次。
+    #[tokio::test]
+    async fn a_round_that_extracts_nothing_keeps_the_previous_round() {
+        let db = setup_db();
+        seed_paper_with_cache(&db, 1, "有图谱的论文", "一点正文。");
+        seed_paper_with_cache(&db, 2, "本来就没抽到的论文", "另一点正文。");
+        // 实体名用多字母的：单字母会被引用噪声规则（裸单字母）拦掉，第一轮就成空的了。
+        let something = MockServer::start(move |_| {
+            reply(r#"{"t":[{"s":"Graph-RAG","p":"使用","o":"Beam search","c":0.9}]}"#)
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", something.base_url), "test-key", "test-model");
+        extract_paper(&db, &endpoint, "mock", 1).await.expect("first");
+
+        let nothing = MockServer::start(move |_| reply(r#"{"t":[]}"#));
+        let nothing = Endpoint::new(format!("{}/v1", nothing.base_url), "test-key", "test-model");
+        // 第一次抽就抽到空：不算失败，照常落一个空批次。
+        let empty = extract_paper(&db, &nothing, "mock", 2).await.expect("empty first");
+        assert_eq!(empty.triples, 0);
+
+        // 读者点了「重抽」：这一轮模型每段都回空结果。（空数组回复在管线里按「像 JSON 却
+        // 解析不出」处理——重试一次、计一次解析失败段，这是 M1 的既有口径；这里只看最终
+        // 一条都没抽到时的落库行为。）
+        {
+            let conn = db.lock().expect("lock");
+            crate::brain::edit::reextract_paper(&conn, 1).expect("reextract");
+        }
+        let error = extract_paper(&db, &nothing, "mock", 1)
+            .await
+            .expect_err("空的一轮不该替换上一轮");
+        assert!(error.contains("上一轮的结果保留"), "{error}");
+
+        let conn = db.lock().expect("lock");
+        let graph = paper_subgraph(&conn, 1).expect("subgraph");
+        assert_eq!(graph.edges.len(), 1, "上一轮的那条还在");
+        let run: (String, String) = conn
+            .query_row(
+                "SELECT status, error FROM kg_runs WHERE paper_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("run");
+        assert_eq!(run.0, "failed");
+        assert!(run.1.contains("上一轮的结果保留"), "{}", run.1);
+        let empty_run: String = conn
+            .query_row("SELECT status FROM kg_runs WHERE paper_id = 2", [], |r| r.get(0))
+            .expect("empty run");
+        assert_eq!(empty_run, "done", "本来就没有三元组的篇抽到空结果不算失败");
+    }
+
     #[tokio::test]
     async fn a_segment_failing_twice_fails_the_paper_with_reason_recorded() {
         let db = setup_db();
@@ -390,7 +460,7 @@ mod tests {
             .and_then(|raw| raw.parse().ok())
             .unwrap_or(8);
         let conn = crate::db::open(std::path::Path::new(&db_path)).expect("open copy");
-        crate::db::migrations::run_migrations(&conn).expect("migrate to 0018");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
         let db = std::sync::Arc::new(Db::new(conn));
         let (provider, baseline) = {
             let conn = db.lock().expect("lock");
@@ -423,13 +493,8 @@ mod tests {
         {
             let conn = db.lock().expect("lock");
             crate::brain::edit::reextract_paper(&conn, paper_id).expect("顶掉旧批次");
-            // 清掉这篇旧批次的实体与三元组：重抽不删旧行，留着会把两轮并在一起
-            // （同指纹还复用同一批次行，run_id 也分不开），读数就不纯了。隔离副本，随便删。
-            conn.execute("DELETE FROM kg_relations WHERE paper_id = ?1", [paper_id])
-                .expect("purge relations");
-            conn.execute("DELETE FROM kg_entities WHERE paper_id = ?1", [paper_id])
-                .expect("purge entities");
         }
+        // 落库按篇替换上一轮（0019 起），读数天然只反映新批次，不用手动清。
         let endpoint = Endpoint::from(&provider);
         let outcome = extract_paper(&db, &endpoint, &provider.name, paper_id)
             .await
@@ -521,6 +586,217 @@ mod tests {
                 "entities": {"total": entities, "englishNamed": english, "withZh": with_zh, "identityZh": identity},
                 "relations": {"total": relations, "bothEndsZh": both_zh, "anyEndZh": any_zh},
                 "sample": samples,
+            }))
+            .expect("serialize"),
+        )
+        .expect("write evidence");
+        println!("证据已写入 {}", out.display());
+    }
+
+    /// 五期返修的真实复测（会计费）：真实库隔离副本上走一遍「强制重抽」，量重抽前后这篇的
+    /// 图谱是不是只剩新一轮（不再并集），以及人工编辑过的那一条有没有留着。读数落
+    /// p5r1-reextract.json：
+    ///
+    /// ```sh
+    /// sqlite3 -readonly "$HOME/Library/Application Support/com.netboss.paper-reader/library.db" \
+    ///   ".backup /tmp/p5r1/lib.db"
+    /// P5R1_DB=/tmp/p5r1/lib.db cargo test --manifest-path src-tauri/Cargo.toml \
+    ///   real_reextract_replaces -- --ignored --nocapture
+    /// ```
+    #[tokio::test]
+    #[ignore = "真实供应商调用（计费）：需先备好库副本并设 P5R1_DB"]
+    async fn real_reextract_replaces_the_previous_round() {
+        let db_path =
+            std::env::var("P5R1_DB").unwrap_or_else(|_| "/tmp/p5r1/lib.db".to_string());
+        let paper_id: i64 = std::env::var("P5R1_PAPER")
+            .ok()
+            .and_then(|raw| raw.parse().ok())
+            .unwrap_or(8);
+        let conn = crate::db::open(std::path::Path::new(&db_path)).expect("open copy");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
+        let db = std::sync::Arc::new(Db::new(conn));
+
+        // 一篇图谱的读数：三元组、实体、其中人工编辑过的、不在指定批次里的机器行、提及数合计。
+        let count = |conn: &Connection, sql: &str| -> i64 {
+            conn.query_row(sql, [paper_id], |r| r.get(0)).expect("count")
+        };
+        let snapshot = |conn: &Connection, run: i64| -> serde_json::Value {
+            let in_run: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM kg_relations WHERE paper_id = ?1 AND run_id = ?2",
+                    rusqlite::params![paper_id, run],
+                    |r| r.get(0),
+                )
+                .expect("in run");
+            let stale: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM kg_relations
+                     WHERE paper_id = ?1 AND edited = 0 AND (run_id IS NULL OR run_id != ?2)",
+                    rusqlite::params![paper_id, run],
+                    |r| r.get(0),
+                )
+                .expect("stale");
+            serde_json::json!({
+                "relations": count(conn, "SELECT COUNT(*) FROM kg_relations WHERE paper_id = ?1"),
+                "entities": count(conn, "SELECT COUNT(*) FROM kg_entities WHERE paper_id = ?1"),
+                "editedRelations": count(
+                    conn,
+                    "SELECT COUNT(*) FROM kg_relations WHERE paper_id = ?1 AND edited = 1"
+                ),
+                "relationsInRun": in_run,
+                "staleMachineRows": stale,
+                "mentionSum": count(
+                    conn,
+                    "SELECT COALESCE(SUM(mention_count), 0) FROM kg_entities WHERE paper_id = ?1"
+                ),
+            })
+        };
+
+        let (provider, run_id) = {
+            let conn = db.lock().expect("lock");
+            crate::settings::set_setting(&conn, "brain.auto_extract", "off").expect("auto off");
+            let provider = crate::provider::get_active_provider(&conn)
+                .expect("providers")
+                .expect("没有启用中的模型配置");
+            // 同指纹重抽复用同一批次行：run_id 重抽前后是同一个。
+            let pages = crate::paper::pages::page_texts_in_range(&conn, paper_id, 1, 1_000_000)
+                .expect("pages");
+            assert!(!pages.is_empty(), "这篇没有页缓存");
+            let fingerprint = extract::content_fingerprint(&pages);
+            let run_id: i64 = conn
+                .query_row(
+                    "SELECT id FROM kg_runs WHERE paper_id = ?1 AND fingerprint = ?2",
+                    rusqlite::params![paper_id, fingerprint],
+                    |r| r.get(0),
+                )
+                .expect("这篇在库里还没有抽过");
+            (provider, run_id)
+        };
+        println!("供应商：{}　模型：{}（Key 不打印）", provider.name, provider.model);
+
+        // 重抽之前替读者改一条三元组：谓词改成它的归一形式——归一键不变，所以还是「同一条」；
+        // 新一轮很可能又抽到同一条，正好验「不顶掉读者的改法」。优先挑显示写法与归一形式不同的。
+        let edit = {
+            let conn = db.lock().expect("lock");
+            let (relation_id, subject, predicate, norm, object): (i64, String, String, String, String) = conn
+                .query_row(
+                    "SELECT r.id, s.name, r.predicate, r.predicate_norm, o.name
+                     FROM kg_relations r
+                     JOIN kg_entities s ON s.id = r.subject_id
+                     JOIN kg_entities o ON o.id = r.object_id
+                     WHERE r.paper_id = ?1 ORDER BY (r.predicate = r.predicate_norm), r.id LIMIT 1",
+                    [paper_id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                )
+                .expect("这篇还没有三元组");
+            crate::brain::edit::update_triple(
+                &conn,
+                relation_id,
+                &crate::brain::edit::TripleEdit {
+                    subject: subject.clone(),
+                    predicate: norm.clone(),
+                    object: object.clone(),
+                },
+            )
+            .expect("edit");
+            let key: String = conn
+                .query_row(
+                    "SELECT predicate_norm FROM kg_relations WHERE id = ?1",
+                    [relation_id],
+                    |r| r.get(0),
+                )
+                .expect("key");
+            assert_eq!(key, norm, "编辑后归一键必须不变（否则就不是同一条）");
+            println!("人工编辑：#{relation_id} {subject} —{predicate}→ {object}，谓词改成「{norm}」");
+            serde_json::json!({
+                "relationId": relation_id,
+                "subject": subject,
+                "predicateBefore": predicate,
+                "predicateAfter": norm,
+                "object": object,
+            })
+        };
+        let before = {
+            let conn = db.lock().expect("lock");
+            let before = snapshot(&conn, run_id);
+            println!("重抽前：{before}");
+            assert_eq!(before["editedRelations"].as_i64(), Some(1), "改了一条就该有一条带标记");
+            before
+        };
+
+        {
+            let conn = db.lock().expect("lock");
+            crate::brain::edit::reextract_paper(&conn, paper_id).expect("顶掉旧批次");
+        }
+        let endpoint = Endpoint::from(&provider);
+        let outcome = extract_paper(&db, &endpoint, &provider.name, paper_id)
+            .await
+            .expect("reextract");
+        assert!(!outcome.skipped_same_fingerprint, "必须真调模型");
+        assert!(outcome.stored.relations > 0);
+        println!(
+            "重抽：{} 段 / {} 条 / prompt {} / completion {} / 落库 {} 实体 {} 关系",
+            outcome.segments_total,
+            outcome.triples,
+            outcome.prompt_tokens,
+            outcome.completion_tokens,
+            outcome.stored.entities,
+            outcome.stored.relations,
+        );
+
+        let (after, kept) = {
+            let conn = db.lock().expect("lock");
+            let after = snapshot(&conn, run_id);
+            let kept: Option<(String, f64, i64)> = conn
+                .query_row(
+                    "SELECT predicate, confidence, edited FROM kg_relations WHERE id = ?1",
+                    [edit["relationId"].as_i64().unwrap_or(0)],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .ok();
+            (after, kept)
+        };
+        println!("重抽后：{after}");
+        // 不再并集：上一轮的机器行一条不剩；留下的只有这一轮的 + 人工编辑过的那一条。
+        assert_eq!(
+            after["staleMachineRows"].as_i64(),
+            Some(0),
+            "上一轮的机器行还在：{after}"
+        );
+        let relations = after["relations"].as_i64().unwrap_or(0);
+        let edited = after["editedRelations"].as_i64().unwrap_or(0);
+        let stored = outcome.stored.relations as i64;
+        assert!(
+            relations >= stored && relations <= stored + edited,
+            "relations={relations} 这一轮落库={stored} 人工编辑={edited}"
+        );
+        let (predicate, confidence, flag) = kept.expect("人工编辑过的三元组被删了");
+        assert_eq!(flag, 1, "人工编辑标记丢了");
+        assert_eq!(predicate, edit["predicateAfter"].as_str().unwrap_or(""), "读者的写法被顶掉了");
+        assert_eq!(confidence, 1.0);
+
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/reports/assets/p5r1-reextract.json");
+        std::fs::write(
+            &out,
+            serde_json::to_string_pretty(&serde_json::json!({
+                "provider": provider.name,
+                "model": provider.model,
+                "paperId": paper_id,
+                "before": before,
+                "edit": edit,
+                "round": {
+                    "segmentsTotal": outcome.segments_total,
+                    "triples": outcome.triples,
+                    "promptTokens": outcome.prompt_tokens,
+                    "completionTokens": outcome.completion_tokens,
+                    "noiseFiltered": outcome.noise_filtered,
+                    "parseFailedSegments": outcome.parse_failed_segments,
+                    "storedEntities": outcome.stored.entities,
+                    "storedRelations": outcome.stored.relations,
+                },
+                "after": after,
+                "editedRowKept": {"predicate": predicate, "confidence": confidence, "edited": flag == 1},
             }))
             .expect("serialize"),
         )

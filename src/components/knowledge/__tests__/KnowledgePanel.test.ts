@@ -74,6 +74,7 @@ function subgraph(): Subgraph {
         confidence: 0.92,
         sourceSegment: 2,
         sourcePage: 1,
+        edited: false,
       },
       {
         id: 12,
@@ -84,6 +85,7 @@ function subgraph(): Subgraph {
         confidence: 0.81,
         sourceSegment: 3,
         sourcePage: 5,
+        edited: false,
       },
       {
         id: 13,
@@ -94,6 +96,7 @@ function subgraph(): Subgraph {
         confidence: 0.5,
         sourceSegment: 4,
         sourcePage: 6,
+        edited: true,
       },
     ],
   };
@@ -149,6 +152,9 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     // 第三行：身翻译不拼双名（不会出现「PubHealth · PubHealth」）。
     expect(rows[2].text()).toContain("PubHealth");
     expect(rows[2].text()).not.toContain("PubHealth · PubHealth");
+    // 第三行是人工编辑过的：标「已编辑」，不再显示置信度（重新抽取时它会保留）。
+    expect(rows[2].text()).toContain("P6 · 段4 · 已编辑");
+    expect(rows[2].text()).not.toContain("0.50");
     expect(rows[0].text()).toContain("—采用→");
     expect(rows[0].text()).toContain("message passing");
     expect(rows[0].text()).toContain("P1 · 段2 · 0.92");

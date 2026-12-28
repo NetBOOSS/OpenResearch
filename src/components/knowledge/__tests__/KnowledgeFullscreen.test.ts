@@ -36,6 +36,7 @@ function subgraph(): Subgraph {
         confidence: 0.92,
         sourceSegment: 2,
         sourcePage: 1,
+        edited: false,
       },
     ],
   };

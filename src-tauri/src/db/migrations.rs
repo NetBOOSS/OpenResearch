@@ -35,6 +35,10 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         18,
         include_str!("migrations/0018_p5ux1_name_zh.sql"),
     ),
+    (
+        19,
+        include_str!("migrations/0019_p5_reextract_replace.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -1128,6 +1132,12 @@ mod tests {
             )
             .expect("name_zh");
         assert_eq!(zh.0, "");
+
+        // 0019 的列在：已有三元组默认没有人工编辑标记（不按置信度回填；五期返修）。
+        let edited: (i64,) = conn
+            .query_row("SELECT edited FROM kg_relations WHERE id = 1", [], |r| Ok((r.get(0)?,)))
+            .expect("edited");
+        assert_eq!(edited.0, 0, "历史行不带人工编辑标记");
 
         // 删文献：队列随行级联清空。
         conn.execute("DELETE FROM papers WHERE id = 1", [])

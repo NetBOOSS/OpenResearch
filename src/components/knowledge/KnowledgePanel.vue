@@ -279,6 +279,7 @@ async function confirmDelete(relationId: number) {
               type="button"
               class="kp-menu-item"
               data-testid="knowledge-reextract"
+              title="按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）"
               @click="reextract()"
             >
               重新抽取本文
@@ -400,8 +401,10 @@ async function confirmDelete(relationId: number) {
               >
               <span class="kp-entity" :title="object">{{ object }}</span>
             </p>
+            <!-- 行尾：出处 + 置信度；人工编辑过的标「已编辑」（重新抽取时它会保留）。 -->
             <p class="kp-row-meta mono">
-              P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} · {{ edge.confidence.toFixed(2) }}
+              P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} ·
+              {{ edge.edited ? "已编辑" : edge.confidence.toFixed(2) }}
             </p>
             <span class="kp-row-actions">
               <button

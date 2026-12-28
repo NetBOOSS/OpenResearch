@@ -106,6 +106,8 @@ pub struct GraphEdge {
     pub confidence: f64,
     pub source_segment: i64,
     pub source_page: i64,
+    /// 人工编辑过（五期返修）：重抽替换上一轮时保留，界面标「已编辑」。
+    pub edited: bool,
 }
 
 /// 全库抽取总览（一篇一行，没抽过的是 `status: None`）。
@@ -125,8 +127,14 @@ pub struct RunStatus {
 }
 
 /// 抽取结果落库。同一内容指纹的完整批次已存在时整批跳过（重复抽取=按指纹增量）；
-/// 实体按归一名合并计数，关系按归一谓词去重（置信度取最大）。
+/// 批内实体按归一名合并计数，关系按归一谓词去重（置信度取最大）。
 /// `run_id` 把三元组指回它的抽取批次（M1 起记录；spike 时期的旧行是 NULL）。
+///
+/// **一篇的图谱以最新一轮为准**（五期返修）：新批次落库时，这篇上一轮的三元组被替换掉，
+/// 不再并集——以前旧行从不删，重抽一次知识页就多出一轮的内容，实体的提及数也跟着
+/// 一轮轮累加、同键关系的出处停在最早那一轮。带人工编辑标记的三元组（`edited = 1`）
+/// 例外：留着，新批次即使抽到同一条也不顶掉读者的改法。清旧行与写新批次在同一个
+/// 事务里，落库失败时上一轮原样留着。
 pub fn store_triples(
     conn: &Connection,
     paper_id: i64,
@@ -247,6 +255,19 @@ pub fn store_triples(
     )
     .map_err(|e| format!("记录抽取批次失败：{e}"))?;
 
+    // 清旧轮：没有人工编辑标记的旧三元组删掉（人工编辑过的留着）。
+    tx.execute(
+        "DELETE FROM kg_relations WHERE paper_id = ?1 AND edited = 0",
+        [paper_id],
+    )
+    .map_err(|e| format!("清理上一轮三元组失败：{e}"))?;
+    // 这篇实体的提及计数归零：上一轮的关系已经删了，计数不带进新一轮，随后由新批次重新累加。
+    tx.execute(
+        "UPDATE kg_entities SET mention_count = 0 WHERE paper_id = ?1",
+        [paper_id],
+    )
+    .map_err(|e| format!("清零提及计数失败：{e}"))?;
+
     let mut entity_ids: HashMap<String, i64> = HashMap::new();
     for (norm, display, zh, mentions, first_segment) in &entities {
         tx.execute(
@@ -254,6 +275,7 @@ pub fn store_triples(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(paper_id, name_norm) DO UPDATE SET
                  mention_count = kg_entities.mention_count + excluded.mention_count,
+                 first_seen_segment = excluded.first_seen_segment,
                  name_zh = CASE WHEN kg_entities.name_zh = '' THEN excluded.name_zh
                                ELSE kg_entities.name_zh END,
                  updated_at = datetime('now')",
@@ -292,6 +314,23 @@ pub fn store_triples(
         )
         .map_err(|e| format!("写入关系失败：{e}"))?;
     }
+    // 只被人工编辑三元组引用的实体：新批次没提到它，计数记 1（与手动编辑引入实体时同一口径）。
+    tx.execute(
+        "UPDATE kg_entities SET mention_count = 1
+         WHERE paper_id = ?1 AND mention_count = 0
+           AND (EXISTS (SELECT 1 FROM kg_relations r WHERE r.subject_id = kg_entities.id)
+             OR EXISTS (SELECT 1 FROM kg_relations r WHERE r.object_id = kg_entities.id))",
+        [paper_id],
+    )
+    .map_err(|e| format!("修正提及计数失败：{e}"))?;
+    // 回收孤儿实体：上一轮有、这一轮没有，也没有任何三元组在引用（译名随行一起走）。
+    tx.execute(
+        "DELETE FROM kg_entities WHERE paper_id = ?1
+           AND NOT EXISTS (SELECT 1 FROM kg_relations r WHERE r.subject_id = kg_entities.id)
+           AND NOT EXISTS (SELECT 1 FROM kg_relations r WHERE r.object_id = kg_entities.id)",
+        [paper_id],
+    )
+    .map_err(|e| format!("回收孤儿实体失败：{e}"))?;
     tx.commit().map_err(|e| format!("提交事务失败：{e}"))?;
     Ok(StoreOutcome {
         entities: entities.len(),
@@ -330,7 +369,7 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
         let mut stmt = conn
             .prepare(
                 "SELECT id, subject_id, object_id, predicate, predicate_norm, confidence,
-                        source_segment, source_page
+                        source_segment, source_page, edited
                  FROM kg_relations WHERE paper_id = ?1 ORDER BY id",
             )
             .map_err(|e| e.to_string())?;
@@ -345,6 +384,7 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
                     confidence: row.get(5)?,
                     source_segment: row.get(6)?,
                     source_page: row.get(7)?,
+                    edited: row.get::<_, i64>(8)? != 0,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -445,8 +485,10 @@ mod tests {
         }
     }
 
+    /// 一篇的图谱以最新一轮为准（五期返修）：新批次落库时上一轮被替换掉，不再并集。
+    /// 批内的折并 / 归一照旧；上一轮独有的三元组与实体不留下；实体行复用时译名留住。
     #[test]
-    fn store_merges_entities_and_synonym_predicates_across_batches() {
+    fn a_new_batch_replaces_the_previous_round() {
         let conn = setup();
         seed_paper(&conn, 1, "论文一");
 
@@ -468,8 +510,14 @@ mod tests {
                 skipped_same_fingerprint: false
             }
         );
+        // 上一轮留下的译名（回填或当时的抽取给的）：实体还被新一轮提到时要留住。
+        conn.execute(
+            "UPDATE kg_entities SET name_zh = '图卷积网络' WHERE paper_id = 1 AND name_norm = 'rgcn'",
+            [],
+        )
+        .expect("zh");
 
-        // 第二批（内容变了）：同实体不同大小写、同义谓词，都该并进既有行。
+        // 下一轮（内容变了）：同实体不同写法折并进既有行、同义谓词归一、英文谓词也归一。
         let second = store(
             &conn,
             1,
@@ -481,31 +529,194 @@ mod tests {
         )
         .expect("store");
         assert_eq!(second.entities, 3, "本批涉及 3 个实体，其中 2 个并入既有行");
-        assert_eq!(second.relations, 2, "采用/使用 合成一条，outperforms 归一为优于");
+        assert_eq!(second.relations, 2, "采用/使用 是同一条，outperforms 归一为优于");
 
         let graph = paper_subgraph(&conn, 1).expect("subgraph");
-        assert_eq!(graph.nodes.len(), 4);
+        let mut names: Vec<&str> = graph.nodes.iter().map(|n| n.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["R-GCN", "TransE", "message passing"], "上一轮独有的 FB15k-237 回收");
         let rgcn = graph.nodes.iter().find(|n| n.name == "R-GCN").expect("R-GCN");
-        assert_eq!(rgcn.mention_count, 4, "两批共提到 4 次");
-        assert_eq!(rgcn.first_seen_segment, 1);
-        // 谓词显示保留第一次的写法，归一键合并。
+        assert_eq!(rgcn.mention_count, 2, "只算这一轮提到的次数，不跨轮累加");
+        assert_eq!(rgcn.first_seen_segment, 3, "首次出现跟着这一轮走");
+        assert_eq!(rgcn.name_zh, "图卷积网络", "实体行复用，已有译名不丢");
+        assert_eq!(graph.edges.len(), 2, "上一轮的「评估于」不在了");
         let merged = graph
             .edges
             .iter()
             .find(|e| e.predicate_norm == "使用")
-            .expect("合并后的使用边");
-        assert_eq!(merged.predicate, "采用");
+            .expect("归一后的使用边");
+        assert_eq!(merged.predicate, "使用", "谓词写法跟这一轮");
+        assert_eq!(merged.source_segment, 3, "出处跟这一轮");
         assert_eq!(merged.subject_id, rgcn.id);
+        assert!(!merged.edited);
         let outperforms = graph
             .edges
             .iter()
             .find(|e| e.predicate_norm == "优于")
             .expect("英文谓词也归一");
         assert_eq!(outperforms.source_segment, 4);
+        let runs: i64 = conn
+            .query_row("SELECT COUNT(*) FROM kg_runs", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(runs, 2, "两轮的批次行都留着（成本读数）");
+    }
+
+    /// 同一条三元组这一轮又抽到了：行是新一轮的（出处、批次指向都跟这一轮），不是旧行改个置信度。
+    #[test]
+    fn a_repeated_triple_takes_this_rounds_provenance() {
+        let conn = setup();
+        seed_paper(&conn, 1, "论文一");
+        let first_id = next_run_id(&conn);
+        store_triples(&conn, 1, &meta("fp-a"), &[triple("A", "使用", "B", 1)], Some(first_id))
+            .expect("store");
+        let second_id = first_id + 1;
+        store_triples(&conn, 1, &meta("fp-b"), &[triple("A", "使用", "B", 9)], Some(second_id))
+            .expect("store");
+        let (segment, run, edited): (i64, i64, i64) = conn
+            .query_row(
+                "SELECT source_segment, run_id, edited FROM kg_relations WHERE paper_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .expect("row");
+        assert_eq!((segment, run, edited), (9, second_id, 0));
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM kg_relations WHERE paper_id = 1", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(total, 1, "同一条还是一行");
+    }
+
+    fn next_run_id(conn: &Connection) -> i64 {
+        conn.query_row("SELECT COALESCE(MAX(id), 0) + 1 FROM kg_runs", [], |r| r.get(0))
+            .expect("next id")
+    }
+
+    /// 人工编辑过的三元组在下一轮替换时留着：新批次抽到同一条也不顶掉读者的改法；
+    /// 只被它们引用的实体也留着（计数记 1）。没编辑过的照常被替换。
+    #[test]
+    fn manually_edited_triples_survive_the_next_round() {
+        let conn = setup();
+        seed_paper(&conn, 1, "论文一");
+        store(
+            &conn,
+            1,
+            &meta("fp-a"),
+            &[
+                triple("R-GCN", "采用", "message passing", 1),
+                triple("R-GCN", "评估于", "FB15k-237", 2),
+            ],
+        )
+        .expect("store");
+        // 读者改了两条：一条只换了谓词的写法（归一键不变），一条把宾语换成手动输入的实体。
+        let graph = paper_subgraph(&conn, 1).expect("subgraph");
+        let adopted = graph
+            .edges
+            .iter()
+            .find(|e| e.predicate_norm == "使用")
+            .expect("采用边");
+        let evaluated = graph
+            .edges
+            .iter()
+            .find(|e| e.predicate_norm == "评估于")
+            .expect("评估边");
+        crate::brain::edit::update_triple(
+            &conn,
+            adopted.id,
+            &crate::brain::edit::TripleEdit {
+                subject: "R-GCN".into(),
+                predicate: "使用".into(),
+                object: "message passing".into(),
+            },
+        )
+        .expect("edit 1");
+        crate::brain::edit::update_triple(
+            &conn,
+            evaluated.id,
+            &crate::brain::edit::TripleEdit {
+                subject: "R-GCN".into(),
+                predicate: "评估于".into(),
+                object: "Cora".into(),
+            },
+        )
+        .expect("edit 2");
+
+        // 下一轮：抽到了与第一条同键的三元组（出处不同），另带一条新的；没抽到第二条。
+        store(
+            &conn,
+            1,
+            &meta("fp-b"),
+            &[
+                triple("R-GCN", "使用", "message passing", 7),
+                triple("R-GCN", "基于", "GraphSAGE", 8),
+            ],
+        )
+        .expect("store");
+
+        let graph = paper_subgraph(&conn, 1).expect("subgraph");
+        assert_eq!(graph.edges.len(), 3, "两条编辑过的 + 一条新的");
+        let kept = graph.edges.iter().find(|e| e.id == adopted.id).expect("编辑过的第一条还在");
+        assert!(kept.edited);
+        assert_eq!((kept.predicate.as_str(), kept.confidence), ("使用", 1.0));
+        assert_eq!(kept.source_segment, 1, "读者的版本原样，不被新批次的出处顶掉");
+        let repositioned = graph
+            .edges
+            .iter()
+            .find(|e| e.id == evaluated.id)
+            .expect("编辑过的第二条还在");
+        assert!(repositioned.edited);
+        let cora = graph
+            .nodes
+            .iter()
+            .find(|n| n.name == "Cora")
+            .expect("只被编辑过的三元组引用的实体留着");
+        assert_eq!(cora.mention_count, 1, "新批次没提到它，计数记 1");
+        assert_eq!(repositioned.object_id, cora.id);
+        let fresh = graph
+            .edges
+            .iter()
+            .find(|e| e.predicate_norm == "基于")
+            .expect("新的一条");
+        assert!(!fresh.edited);
+        assert_eq!(fresh.source_segment, 8);
+        assert!(
+            graph.nodes.iter().all(|n| n.name != "FB15k-237"),
+            "宾语被换掉后没人引用的旧实体回收"
+        );
+        let rgcn = graph.nodes.iter().find(|n| n.name == "R-GCN").expect("R-GCN");
+        assert_eq!(rgcn.mention_count, 2, "这一轮提到 2 次");
+    }
+
+    /// 清旧轮与写新批次在同一个事务里：写新批次失败时，上一轮一条不少。
+    #[test]
+    fn a_failed_store_leaves_the_previous_round_untouched() {
+        let conn = setup();
+        seed_paper(&conn, 1, "论文一");
+        store(
+            &conn,
+            1,
+            &meta("fp-a"),
+            &[triple("A", "使用", "B", 1), triple("A", "属于", "C", 2)],
+        )
+        .expect("store");
+        // 批次指向一个不存在的批次行：写关系时外键失败，事务整体回滚。
+        let error = store_triples(&conn, 1, &meta("fp-b"), &[triple("A", "基于", "D", 3)], Some(9999))
+            .expect_err("应当失败");
+        assert!(error.contains("写入关系失败"), "{error}");
+        let graph = paper_subgraph(&conn, 1).expect("subgraph");
+        assert_eq!(graph.edges.len(), 2, "上一轮的两条都在");
+        assert_eq!(graph.nodes.len(), 3, "实体也都在");
+        let done: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM kg_runs WHERE paper_id = 1 AND status = 'done'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("count");
+        assert_eq!(done, 1, "没写成的新批次不留 done 行");
     }
 
     #[test]
-    fn same_fingerprint_is_skipped_but_different_one_merges() {
+    fn same_fingerprint_round_is_skipped_entirely() {
         let conn = setup();
         seed_paper(&conn, 1, "论文一");
         store(&conn, 1, &meta("fp-a"), &[triple("A", "使用", "B", 1)])

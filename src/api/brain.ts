@@ -49,6 +49,8 @@ export interface Subgraph {
     confidence: number;
     sourceSegment: number;
     sourcePage: number;
+    /** 人工编辑过：重新抽取按篇替换上一轮时保留。 */
+    edited: boolean;
   }[];
 }
 
