@@ -874,7 +874,8 @@ fn scope_note(
     const AUDIT_TAIL: &str = "工具会强制拒绝作用域之外的文献（越权会被拒绝并记录审计）。";
     Ok(match session.scope.as_str() {
         "document" => format!(
-            "本轮会话的作用域是「文档级 · 本文件」：检索与读取仅限当前这篇文献，{AUDIT_TAIL}"
+            "本轮会话的作用域是「文档级 · 本文件」：检索与读取仅限当前这篇文献，{AUDIT_TAIL}\
+             可以用 get_knowledge_graph 查这篇文献的知识图谱（实体关系三元组，带出处页码）。"
         ),
         "directory" => {
             let Some(collection_id) = session.collection_id else {
@@ -920,9 +921,14 @@ fn scope_note(
                     "\n（只列前 {SCOPE_LIST_CAP} 篇，其余可用 search_library 找。）"
                 ));
             }
+            note.push_str(
+                "\n可以用 get_knowledge_graph 查这个目录内文献的知识图谱（实体关系三元组，带出处页码）。",
+            );
             note
         }
-        _ => "本轮会话的作用域是「软件级 · 全部文献」：可检索整个文献库与全部笔记。".to_string(),
+        _ => "本轮会话的作用域是「软件级 · 全部文献」：可检索整个文献库与全部笔记，\
+             可以用 get_knowledge_graph 查全库的知识图谱（摘要或按实体查关系）。"
+            .to_string(),
     })
 }
 

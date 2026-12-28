@@ -31,7 +31,7 @@ use crate::chat::PermissionLevel;
 
 /// 设计点名的八个只读工具：不要读者确认，执行上限也短。二期外部 Agent 经 `mcp-serve`
 /// 只拿得到这八个（mcp-serve 已在三期 R2/T1 退役，「只读」的口径照旧保留）。
-pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
+pub const READ_ONLY_TOOL_NAMES: [&str; 9] = [
     "search_library",
     "list_collections",
     "get_paper_meta",
@@ -40,6 +40,7 @@ pub const READ_ONLY_TOOL_NAMES: [&str; 8] = [
     "read_translation",
     "get_reading_status",
     "get_session_context",
+    "get_knowledge_graph",
 ];
 
 /// 联动与写工具（二期 E2/E3/E5）：要读者确认，外部接入曾不给（外部接入已退役）。
@@ -52,8 +53,8 @@ pub const INTERACTIVE_TOOL_NAMES: [&str; 4] =
 /// 「直接放行」还是「先问读者」，应答里用 `granted` 明说。
 pub const EXTERNAL_SEARCH_GATE: &str = "external_search";
 
-/// 桥认识的所有工具（12 个给模型的 + 内部闸）。
-pub const TOOL_NAMES: [&str; 13] = [
+/// 桥认识的所有工具（13 个给模型的 + 内部闸）。
+pub const TOOL_NAMES: [&str; 14] = [
     READ_ONLY_TOOL_NAMES[0],
     READ_ONLY_TOOL_NAMES[1],
     READ_ONLY_TOOL_NAMES[2],
@@ -62,6 +63,7 @@ pub const TOOL_NAMES: [&str; 13] = [
     READ_ONLY_TOOL_NAMES[5],
     READ_ONLY_TOOL_NAMES[6],
     READ_ONLY_TOOL_NAMES[7],
+    READ_ONLY_TOOL_NAMES[8],
     INTERACTIVE_TOOL_NAMES[0],
     INTERACTIVE_TOOL_NAMES[1],
     INTERACTIVE_TOOL_NAMES[2],
@@ -280,6 +282,7 @@ pub fn dispatch(context: &ToolContext<'_>, tool: &str, args: &Value) -> Result<S
         "read_translation",
         "get_reading_status",
         "get_session_context",
+        "get_knowledge_graph",
         "open_paper",
     ];
     if reads.contains(&tool) {
@@ -292,6 +295,7 @@ pub fn dispatch(context: &ToolContext<'_>, tool: &str, args: &Value) -> Result<S
             "read_translation" => read_translation(conn, args, &context.scope),
             "get_reading_status" => reading_status(conn),
             "get_session_context" => session_context(conn, context.ui),
+            "get_knowledge_graph" => knowledge_graph(conn, args, &context.scope, context.ui),
             "open_paper" => open_paper(conn, args, &context.scope),
             other => Err(format!("未知的工具：{other}")),
         });
@@ -1148,6 +1152,356 @@ fn session_context(conn: &Connection, ui: &UiContext) -> Result<String, String> 
     Ok(out)
 }
 
+/// get_knowledge_graph（四期 M4）：按作用域读科研大脑的知识图谱。
+///
+/// 参数：`scope` 可省（默认会话作用域；document 取会话绑定的文献，软件级会话退到
+/// 阅读器正开着的那篇）；`query` 给了就查实体（名子串命中 + 相邻三元组带出处），
+/// 空则给摘要（篇数 / 实体数 / 关系数 / 高频实体 top10）；`limit` 是三元组条数上限
+/// （默认 30，封顶 100）。**作用域在桥层强制**：请求的作用域必须 ⊆ 会话作用域，
+/// 越权的整单拒绝（Err 落审计，与 R4 口径一致）。
+fn knowledge_graph(
+    conn: &Connection,
+    args: &Value,
+    scope: &SessionScope,
+    ui: &UiContext,
+) -> Result<String, String> {
+    let query = args
+        .get("query")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    let limit = args
+        .get("limit")
+        .and_then(Value::as_u64)
+        .filter(|limit| *limit > 0)
+        .unwrap_or(30)
+        .min(100) as usize;
+    let requested = args.get("scope").and_then(Value::as_str);
+
+    // 解析请求的作用域；越权（请求面比会话大）在这里拒绝。
+    let effective: SessionScope = match requested {
+        None => scope.clone(),
+        Some("document") => match scope {
+            SessionScope::Document(paper_id) => SessionScope::Document(*paper_id),
+            _ => {
+                // 软件级 / 目录级会话没绑定单篇：退到阅读器正开着的那篇（要在会话作用域里）。
+                let paper_id = ui.snapshot().paper_id.ok_or_else(|| {
+                    "文档级图谱需要文档级会话，或先打开一篇文献（当前两者都没有）。".to_string()
+                })?;
+                ensure_paper_allowed(conn, scope, paper_id)?;
+                SessionScope::Document(paper_id)
+            }
+        },
+        Some("directory") => match scope {
+            SessionScope::Directory(collection_id) => SessionScope::Directory(*collection_id),
+            _ => {
+                return Err(format!(
+                    "越权：目录级图谱只在目录级会话里可用，当前会话的作用域是 {}。已拒绝并记录审计。",
+                    scope.describe()
+                ))
+            }
+        },
+        Some("software") => match scope {
+            SessionScope::Software => SessionScope::Software,
+            _ => {
+                return Err(format!(
+                    "越权：当前会话的作用域是 {}，看不到全库图谱。已拒绝并记录审计。",
+                    scope.describe()
+                ))
+            }
+        },
+        Some(other) => {
+            return Err(format!(
+                "scope 参数只认 document / directory / software，收到「{other}」。"
+            ))
+        }
+    };
+
+    let paper_ids = allowed_paper_ids(conn, &effective)?;
+    let scope_label = match &effective {
+        SessionScope::Software => "全库".to_string(),
+        SessionScope::Document(paper_id) => format!("《{}》", paper_title(conn, *paper_id)?),
+        SessionScope::Directory(collection_id) => {
+            format!("目录 id={collection_id}")
+        }
+    };
+
+    if query.is_empty() {
+        knowledge_graph_summary(conn, &paper_ids, &scope_label)
+    } else {
+        knowledge_graph_query(conn, &paper_ids, &scope_label, &query, limit)
+    }
+}
+
+/** 一篇文献的标题（引用标记用）。 */
+fn paper_title(conn: &Connection, paper_id: i64) -> Result<String, String> {
+    conn.query_row("SELECT title FROM papers WHERE id = ?1", [paper_id], |row| {
+        row.get::<_, String>(0)
+    })
+    .map(|title| title.trim().to_string())
+    .map_err(|_| format!("文献 id={paper_id} 不在库里了"))
+}
+
+/** 作用域内的文献 id 列表（None = 全库，换成显式列表好拼 SQL）。 */
+fn scope_paper_ids(conn: &Connection, ids: &Option<Vec<i64>>) -> Result<Vec<i64>, String> {
+    match ids {
+        Some(list) => Ok(list.clone()),
+        None => {
+            let mut stmt = conn
+                .prepare("SELECT id FROM papers ORDER BY id")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, i64>(0))
+                .map_err(|e| e.to_string())?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+        }
+    }
+}
+
+/** 空查询：图谱摘要（首行是卡片标题）。 */
+fn knowledge_graph_summary(
+    conn: &Connection,
+    ids: &Option<Vec<i64>>,
+    scope_label: &str,
+) -> Result<String, String> {
+    let papers = scope_paper_ids(conn, ids)?;
+    if papers.is_empty() {
+        return Ok(format!(
+            "知识图谱摘要 · {scope_label}：作用域里还没有文献，没有图谱。"
+        ));
+    }
+    let placeholders = vec!["?"; papers.len()].join(",");
+
+    // 逐篇的抽取覆盖（哪篇有图谱、哪篇还没抽）。
+    let mut per_paper: Vec<(i64, String, i64, i64)> = Vec::new(); // (id, title, entities, relations)
+    {
+        let sql = format!(
+            "SELECT p.id, p.title,
+                    (SELECT COUNT(*) FROM kg_entities e WHERE e.paper_id = p.id),
+                    (SELECT COUNT(*) FROM kg_relations r WHERE r.paper_id = p.id)
+             FROM papers p WHERE p.id IN ({placeholders}) ORDER BY p.id"
+        );
+        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(papers.iter().copied()), |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            per_paper.push(row.map_err(|e| e.to_string())?);
+        }
+    }
+    let extracted: Vec<&(i64, String, i64, i64)> =
+        per_paper.iter().filter(|(_, _, e, r)| e + r > 0).collect();
+    let missing: Vec<&(i64, String, i64, i64)> =
+        per_paper.iter().filter(|(_, _, e, r)| e + r == 0).collect();
+
+    let mut out = format!(
+        "知识图谱摘要 · {scope_label}：{} 篇文献，已抽取图谱 {} 篇、{} 个实体、{} 条关系。",
+        per_paper.len(),
+        extracted.len(),
+        extracted.iter().map(|(_, _, e, _)| e).sum::<i64>(),
+        extracted.iter().map(|(_, _, _, r)| r).sum::<i64>()
+    );
+    out.push_str("\n已抽取的文献：");
+    for (id, title, entities, relations) in extracted.iter().take(10) {
+        out.push_str(&format!(
+            "\n- ref:{id}《{}》：{entities} 个实体 · {relations} 条关系",
+            title.trim()
+        ));
+    }
+    if !missing.is_empty() {
+        out.push_str(&format!(
+            "\n还没抽取图谱的 {} 篇：{}（可让读者在「知识」标签页里点「立即抽取」。）",
+            missing.len(),
+            missing
+                .iter()
+                .take(5)
+                .map(|(id, title, _, _)| format!("id={id}《{}》", title.trim()))
+                .collect::<Vec<_>>()
+                .join("、")
+        ));
+    }
+
+    // 高频实体 top10（归一名合并，提及数求和；名称取提及最多的写法）。
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT e.name, e.name_norm, SUM(e.mention_count) AS mentions,
+                    COUNT(DISTINCT e.paper_id) AS papers
+             FROM kg_entities e WHERE e.paper_id IN ({placeholders})
+             GROUP BY e.name_norm
+             ORDER BY mentions DESC, e.name_norm LIMIT 10"
+        ))
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(papers.iter().copied()), |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut top: Vec<(String, String, i64, i64)> = Vec::new();
+    for row in rows {
+        top.push(row.map_err(|e| e.to_string())?);
+    }
+    if !top.is_empty() {
+        out.push_str("\n高频实体（top 10）：");
+        for (index, (name, _, mentions, papers)) in top.iter().enumerate() {
+            out.push_str(&format!(
+                "\n{}. {}（提及 {mentions} 次{}）",
+                index + 1,
+                name,
+                if *papers > 1 {
+                    format!("，{papers} 篇共有")
+                } else {
+                    String::new()
+                }
+            ));
+        }
+        out.push_str("\n（要看某个实体的关系用 query 参数查，例如 query=\"Graph-RAG\"。）");
+    }
+    Ok(out)
+}
+
+/** 带查询：命中实体 + 相邻三元组（带出处 ref）。 */
+fn knowledge_graph_query(
+    conn: &Connection,
+    ids: &Option<Vec<i64>>,
+    scope_label: &str,
+    query: &str,
+    limit: usize,
+) -> Result<String, String> {
+    let papers = scope_paper_ids(conn, ids)?;
+    let placeholders = vec!["?"; papers.len()].join(",");
+    let pattern = format!("%{}%", escape_like(query));
+
+    // 命中实体：名字子串（LIKE，ASCII 不分大小写）或归一名精确等值（大小写 / 标点变体）。
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT e.id, e.paper_id, e.name, e.name_norm, e.mention_count
+             FROM kg_entities e
+             WHERE e.paper_id IN ({placeholders})
+               AND (e.name LIKE ? COLLATE NOCASE OR e.name_norm = ? COLLATE NOCASE)
+             ORDER BY e.mention_count DESC LIMIT 5"
+        ))
+        .map_err(|e| e.to_string())?;
+    let needle = crate::brain::extract::normalize_entity(query);
+    // 占位参数：先 papers（i64），再 LIKE 模式与归一名（String）——混型经 rusqlite 的 Value 传。
+    let bind: Vec<rusqlite::types::Value> = papers
+        .iter()
+        .copied()
+        .map(rusqlite::types::Value::from)
+        .chain([
+            rusqlite::types::Value::from(pattern.clone()),
+            rusqlite::types::Value::from(needle),
+        ])
+        .collect();
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(bind), |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(4)?,
+                ))
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    let mut hits: Vec<(i64, i64, String, i64)> = Vec::new();
+    for row in rows {
+        hits.push(row.map_err(|e| e.to_string())?);
+    }
+    if hits.is_empty() {
+        return Ok(format!(
+            "知识图谱查询 · {scope_label}：没有名字包含「{query}」的实体。（换个写法试试，或省略 query 看摘要。）"
+        ));
+    }
+
+    let mut out = format!(
+        "知识图谱查询 · {scope_label}：命中 {} 个实体，相邻三元组如下（上限 {limit} 条）。",
+        hits.len()
+    );
+    let mut used = 0usize;
+    for (entity_id, paper_id, name, mentions) in &hits {
+        if used >= limit {
+            break;
+        }
+        let title = paper_title(conn, *paper_id)?;
+        out.push_str(&format!(
+            "\n【{name}】（提及 {mentions} 次；ref:{paper_id}《{}》）",
+            title
+        ));
+        // 相邻三元组：作为主语与作为宾语各查一遍（避免混用编号 / 裸占位符）。
+        for as_subject in [true, false] {
+            if used >= limit {
+                break;
+            }
+            let (join, filter) = if as_subject {
+                ("JOIN kg_entities o ON o.id = r.object_id", "r.subject_id = ?")
+            } else {
+                ("JOIN kg_entities o ON o.id = r.subject_id", "r.object_id = ?")
+            };
+            let mut stmt = conn
+                .prepare(&format!(
+                    "SELECT r.predicate, o.name, r.source_page, r.source_segment, r.paper_id
+                     FROM kg_relations r {join}
+                     WHERE {filter} AND r.paper_id IN ({placeholders})
+                     LIMIT ?"
+                ))
+                .map_err(|e| e.to_string())?;
+            let bind: Vec<rusqlite::types::Value> =
+                std::iter::once(rusqlite::types::Value::from(*entity_id))
+                    .chain(papers.iter().copied().map(rusqlite::types::Value::from))
+                    .chain(std::iter::once(rusqlite::types::Value::from(
+                        (limit - used) as i64,
+                    )))
+                    .collect();
+            let rows = stmt
+                .query_map(rusqlite::params_from_iter(bind), |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, i64>(4)?,
+                    ))
+                })
+                .map_err(|e| e.to_string())?;
+            for row in rows {
+                let (predicate, other, page, segment, row_paper) = row.map_err(|e| e.to_string())?;
+            if used >= limit {
+                break;
+            }
+            let row_title = if row_paper == *paper_id {
+                String::new()
+            } else {
+                format!(" · 《{}》", paper_title(conn, row_paper)?)
+            };
+                out.push_str(&format!(
+                    "\n- {name} —{predicate}→ {other}（ref:{row_paper}#p{page} 段{segment}{row_title}）"
+                ));
+                used += 1;
+                if used >= limit {
+                    break;
+                }
+            }
+        }
+    }
+    if used >= limit {
+        out.push_str("\n（达到 limit 上限，只列了这些；调大 limit 或换更具体的 query。）");
+    }
+    Ok(out)
+}
+
 /// open_paper（E2）：请界面跳到某篇某页。跳转本身由前端拿工具调用的参数执行
 /// （事件流里就有），桥这里校验文献在不在、页码合不合理，给模型一句回话。
 fn open_paper(conn: &Connection, args: &Value, scope: &SessionScope) -> Result<String, String> {
@@ -1797,6 +2151,11 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::super::permissions::PermissionRequest;
+
+    fn migrated_with_ui() -> (Connection, tempfile::TempDir, UiContext) {
+        let (conn, dir) = migrated();
+        (conn, dir, UiContext::new())
+    }
 
     fn migrated() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -3055,6 +3414,177 @@ mod tests {
                  (300, NULL, 'workspace', '头脑风暴', 'software', NULL);",
         )
         .expect("seed scoped");
+    }
+
+    /** 科研大脑图谱的种子：paper 1 两实体一关系，paper 2（越权侧）一实体。 */
+    fn seed_graph(conn: &Connection) {
+        conn.execute_batch(
+            "INSERT INTO kg_entities(id, paper_id, name, name_norm, mention_count, first_seen_segment)
+             VALUES (1, 1, 'Self-Attention', 'selfattention', 9, 1),
+                    (2, 1, 'Transformer', 'transformer', 6, 2),
+                    (3, 2, 'BERT', 'bert', 4, 1);
+             INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                      confidence, source_segment, source_page)
+             VALUES (1, 1, 2, '基于', '基于', 0.9, 2, 3);",
+        )
+        .expect("seed graph");
+    }
+
+    fn graph_args(scope: Option<&str>, query: &str, limit: Option<u64>) -> Value {
+        let mut args = serde_json::Map::new();
+        if let Some(scope) = scope {
+            args.insert("scope".into(), Value::String(scope.into()));
+        }
+        if !query.is_empty() {
+            args.insert("query".into(), Value::String(query.into()));
+        }
+        if let Some(limit) = limit {
+            args.insert("limit".into(), Value::from(limit));
+        }
+        Value::Object(args)
+    }
+
+    /// 四期 M4 验收口径：三作用域 × 越权（R4 同款）。请求面比会话大的整单拒绝，
+    /// 错误文案带「越权」与「审计」；请求面 ≤ 会话的放行。
+    #[test]
+    fn knowledge_graph_enforces_scope_on_all_three_levels() {
+        let (conn, _dir, ui) = migrated_with_ui();
+        seed_scoped(&conn);
+        seed_graph(&conn);
+        let paper_ui = UiContext::new();
+        paper_ui.update(Some(1), 1, "");
+
+        // 文档级会话：默认（= 本篇）可以；要 software 越权。
+        let doc = SessionScope::Document(1);
+        let ok = knowledge_graph(&conn, &graph_args(None, "", None), &doc, &paper_ui)
+            .expect("默认作用域放行");
+        assert!(ok.contains("《基于深度学习的文本检索》"), "{ok}");
+        let err = knowledge_graph(
+            &conn,
+            &graph_args(Some("software"), "", None),
+            &doc,
+            &paper_ui,
+        )
+        .expect_err("文档级要全库：越权");
+        assert!(err.contains("越权") && err.contains("审计"), "{err}");
+        let err = knowledge_graph(
+            &conn,
+            &graph_args(Some("directory"), "", None),
+            &doc,
+            &paper_ui,
+        )
+        .expect_err("文档级要目录级：越权");
+        assert!(err.contains("越权"), "{err}");
+
+        // 目录级会话（目录 1，含 paper 1、3）：默认放行；要 software 越权；
+        // 要 document 退到阅读器正开的文献——开的是目录内的 paper 1，放行。
+        let dir_scope = SessionScope::Directory(1);
+        assert!(knowledge_graph(&conn, &graph_args(None, "", None), &dir_scope, &paper_ui)
+            .expect("目录级默认放行")
+            .contains("2 篇文献"));
+        let err = knowledge_graph(
+            &conn,
+            &graph_args(Some("software"), "", None),
+            &dir_scope,
+            &paper_ui,
+        )
+        .expect_err("目录级要全库：越权");
+        assert!(err.contains("越权"), "{err}");
+        assert!(knowledge_graph(
+            &conn,
+            &graph_args(Some("document"), "", None),
+            &dir_scope,
+            &paper_ui,
+        )
+        .expect("目录级退到阅读器开的目录内文献")
+        .contains("《基于深度学习的文本检索》"));
+
+        // 目录级会话、阅读器开着目录外的 paper 2：要 document 越权拒绝。
+        let outside_ui = UiContext::new();
+        outside_ui.update(Some(2), 1, "");
+        let err = knowledge_graph(
+            &conn,
+            &graph_args(Some("document"), "", None),
+            &dir_scope,
+            &outside_ui,
+        )
+        .expect_err("阅读器开着目录外的文献：越权");
+        assert!(err.contains("越权"), "{err}");
+
+        // 软件级会话：三档随便挑；没开文献时 document 报可读的错误（不是越权）。
+        let soft = SessionScope::Software;
+        let ok = knowledge_graph(&conn, &graph_args(None, "", None), &soft, &ui)
+            .expect("软件级默认放行");
+        assert!(ok.contains("3 篇文献"), "{ok}");
+        let err = knowledge_graph(&conn, &graph_args(Some("document"), "", None), &soft, &ui)
+            .expect_err("软件级要 document 但没开文献");
+        assert!(err.contains("先打开一篇文献"), "{err}");
+        assert!(knowledge_graph(
+            &conn,
+            &graph_args(Some("document"), "", None),
+            &soft,
+            &paper_ui,
+        )
+        .expect("软件级退到阅读器开的文献")
+        .contains("1 篇文献"));
+    }
+
+    /// 空查询 = 摘要：覆盖（已抽 / 未抽）、合计、高频实体 top10、下一步提示。
+    #[test]
+    fn knowledge_graph_summary_reports_coverage_and_top_entities() {
+        let (conn, _dir, ui) = migrated_with_ui();
+        seed_scoped(&conn);
+        seed_graph(&conn);
+        let text = knowledge_graph(&conn, &graph_args(None, "", None), &SessionScope::Software, &ui)
+            .expect("summary");
+        assert!(
+            text.starts_with("知识图谱摘要 · 全库：3 篇文献，已抽取图谱 2 篇、3 个实体、1 条关系。"),
+            "{text}"
+        );
+        assert!(text.contains("ref:1《基于深度学习的文本检索》：2 个实体 · 1 条关系"), "{text}");
+        assert!(text.contains("还没抽取图谱的 1 篇：id=3"), "{text}");
+        assert!(text.contains("1. Self-Attention（提及 9 次）"), "{text}");
+        assert!(text.contains("3. BERT（提及 4 次）"), "{text}");
+        assert!(text.contains("query="), "{text}");
+    }
+
+    /// 带查询 = 命中实体 + 相邻三元组（ref 标记带页码与段号）；limit 封顶有提示。
+    #[test]
+    fn knowledge_graph_query_hits_entities_with_refs_and_limit() {
+        let (conn, _dir, ui) = migrated_with_ui();
+        seed_scoped(&conn);
+        seed_graph(&conn);
+
+        // 大小写变体也要能命中（归一名等值）。
+        let text = knowledge_graph(
+            &conn,
+            &graph_args(None, "self attention", None),
+            &SessionScope::Software,
+            &ui,
+        )
+        .expect("query");
+        assert!(text.contains("命中 1 个实体"), "{text}");
+        assert!(text.contains("【Self-Attention】（提及 9 次；ref:1"), "{text}");
+        assert!(
+            text.contains("Self-Attention —基于→ Transformer（ref:1#p3 段2）"),
+            "{text}"
+        );
+
+        // 命不中：可读的空结果，不报错。
+        let miss = knowledge_graph(&conn, &graph_args(None, "不存在的实体", None), &SessionScope::Software, &ui)
+            .expect("miss");
+        assert!(miss.contains("没有名字包含"), "{miss}");
+
+        // limit=0 视为缺省 30（>0 才认）；这里验证 limit 正常收紧并提示。
+        let capped = knowledge_graph(
+            &conn,
+            &graph_args(None, "self", Some(1)),
+            &SessionScope::Software,
+            &ui,
+        )
+        .expect("capped");
+        assert!(capped.contains("上限 1 条"), "{capped}");
+        assert!(capped.contains("达到 limit 上限"), "{capped}");
     }
 
     #[test]

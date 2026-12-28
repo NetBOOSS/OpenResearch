@@ -110,7 +110,7 @@ test("bridgeTools 带上会话 id（R4/T4：桥按会话作用域把关）", asy
   }
 });
 
-test("bridgeTools 给出面板 Agent 的 12 个工具，schema 与名字对得上", async () => {
+test("bridgeTools 给出面板 Agent 的 13 个工具，schema 与名字对得上", async () => {
   const bridge = await fakeBridge();
   try {
     const tools = bridgeTools(bridge.runtimePath, "pi:7");
@@ -197,7 +197,7 @@ test("令牌不符与运行时文件缺失都有明确的报错", async () => {
   }
 });
 
-test("白名单：面板 Agent 的 12 个工具放行（含联动 / 写），别的拦下并说明", async () => {
+test("白名单：面板 Agent 的 13 个工具放行（含联动 / 写），别的拦下并说明", async () => {
   for (const name of AGENT_TOOLS) {
     assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
   }

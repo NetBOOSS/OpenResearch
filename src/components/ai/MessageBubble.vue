@@ -93,6 +93,7 @@ const TOOL_LABELS: Record<string, string> = {
   read_translation: "读取译文",
   get_reading_status: "查看阅读状态",
   get_session_context: "查看当前上下文",
+  get_knowledge_graph: "查知识图谱",
   // 二期 E 新增的五个：卡片标题同样用直白的说法，不露英文工具名（点开后「工具」一栏仍是原名）。
   search_academic: "检索学术源",
   open_paper: "跳到文献",

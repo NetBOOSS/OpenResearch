@@ -19,6 +19,7 @@ export const READ_ONLY_TOOLS = [
   "read_translation",
   "get_reading_status",
   "get_session_context",
+  "get_knowledge_graph",
 ];
 
 /** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写 + 学术检索（E2/E3/E4/E5）。
@@ -133,6 +134,27 @@ const definitions = [
       "看读者此刻的状态：打开的是哪篇文献、在第几页、划选了什么文字。" +
       "回答「当前这篇」「我选中的这段」相关的问题前先看它。",
     parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "get_knowledge_graph",
+    label: "查知识图谱",
+    description:
+      "查科研大脑抽取出的知识图谱（实体关系三元组，带出处文献与页码）。" +
+      "空 query 给图谱摘要（实体数 / 关系数 / 高频实体）；给了 query 查命中的实体和它的相邻关系。" +
+      "作用域默认跟会话走（文档级 = 当前这篇，目录级 = 目录内，软件级 = 全库）。",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "实体名（子串匹配；空 = 摘要）" },
+        limit: { type: "integer", description: "三元组条数上限（默认 30，最大 100）" },
+        scope: {
+          type: "string",
+          enum: ["document", "directory", "software"],
+          description: "图谱范围；缺省 = 会话作用域（桥会强制越权拒绝）",
+        },
+      },
+      required: [],
+    },
   },
   {
     name: "search_academic",

@@ -180,6 +180,12 @@ pub fn is_reference_noise(entity: &str) -> bool {
     if compact.chars().all(|c| c.is_ascii_digit()) {
         return true; // 42 / 2014
     }
+    // 单个 ASCII 字母（M4 收官轮）：全库已抽数据里 top 实体还有 R（13 次）、M（5 次）
+    // 这类「裸单字母符号」——在正文里是数学记号，当图节点没有辨识度。
+    // 多字母缩写（H-GBF、GBF）不受影响。
+    if compact.chars().count() == 1 && compact.chars().all(|c| c.is_ascii_alphabetic()) {
+        return true;
+    }
     // 头词 + 号码：按第一处空白切开（保留内部空白，"Appendix A" 才切得开）。
     let normalized: String = entity.split_whitespace().collect::<Vec<_>>().join(" ");
     let lower = normalized.to_lowercase();
@@ -626,7 +632,7 @@ mod tests {
 
     #[test]
     fn parses_bare_array_reply() {
-        let reply = r#"[{"subject":"A","predicate":"proposes","object":"B","confidence":1.7}]"#;
+        let reply = r#"[{"subject":"ARG","predicate":"proposes","object":"Beam search","confidence":1.7}]"#;
         let (triples, report) = parse_triples(reply);
         assert_eq!(report.parsed, 1);
         assert_eq!(triples[0].confidence, 1.0, "越界置信度夹回 1");
@@ -787,6 +793,8 @@ mod tests {
     fn reference_noise_rules() {
         for noise in [
             "Table 4",
+            "R", // M4 收官轮：裸单字母符号（正文的数学记号）不当实体
+            "m",
             "table4",
             "Table 4a",
             "Fig. 3a",
