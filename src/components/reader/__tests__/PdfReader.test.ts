@@ -2133,6 +2133,38 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
   });
 
+  it("R7/F3：文字备注的浮层默认往右伸；行尾离页右缘不到 320px 时右缘对齐、往左伸（不出页）", async () => {
+    const wrapper = await openReader();
+    const placeholder = wrapper.find('[data-testid="pdf-page-2"] .page-placeholder')
+      .element as HTMLElement;
+    const setPageWidth = (width: number) =>
+      Object.defineProperty(placeholder, "clientWidth", { value: width, configurable: true });
+    const openTextDraft = async () => {
+      selectInLayer(wrapper, 2, 3, 15);
+      await rightClick(wrapper, 2);
+      await wrapper.find('[data-testid="ctx-note"]').trigger("click");
+      await nextTick();
+    };
+
+    // 行尾（x = 500）离页右缘（560）只有 60：320 宽的浮层往右伸就出页——右缘对齐行尾、往左伸。
+    // 修前是反的（左缘挂在行尾上、往右伸）：真窗口里浮层伸进右边的译文栏 260px。
+    setPageWidth(560);
+    await openTextDraft();
+    expect(
+      wrapper
+        .find('[data-testid="annotation-layer-2"] [data-testid="note-editor-anchor"]')
+        .attributes("style"),
+    ).toContain("left: 500px");
+    expect(editor(wrapper, 2).classes()).toContain("is-right");
+    await editor(wrapper, 2).find('[data-testid="note-cancel"]').trigger("click");
+    await nextTick();
+
+    // 页够宽（900）：左缘对齐行尾、往右伸。
+    setPageWidth(900);
+    await openTextDraft();
+    expect(editor(wrapper, 2).classes()).toContain("is-left");
+  });
+
   it("添加备注：选区行尾打开输入浮层；保存后建文字锚备注，出行尾角标", async () => {
     const wrapper = await openReader();
     selectInLayer(wrapper, 2, 3, 15);
@@ -3948,5 +3980,157 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
     await flushPromises();
     expect(highlightMocks.deleteHighlight).toHaveBeenCalled();
     expect(wrapper.find('[data-testid="pdf-page-1"] .textLayer .hl-blue').exists()).toBe(false);
+  });
+
+  it("R7/F3：多行段落也锚得到原文（文本层里行尾没空格）；备注浮层开在右键的那一块上", async () => {
+    // owner 的 Grounding 论文第 2 页的样子：段落两行，文本层是 pdf.js 片段的原样拼接——
+    // 上一行行尾没有空格，和下一行粘在一起（"…retain" + "every…"）；段落原文（拼行）中间有空格。
+    const first = "Our main contributions are as follows.";
+    const line1 =
+      "the observed evidence must make the same decision in both worlds. It cannot simultaneously retain";
+    const line2 = "every false unsupported trajectory.";
+    const paragraph = `${line1} ${line2}`;
+    const pageText = `${first}${line1}${line2}`;
+    mocks.textLayerHtml.mockReturnValue(
+      `<span>${first}</span><br><span>${line1}</span><br><span>${line2}</span>`,
+    );
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          { str: first, transform: [10, 0, 0, 10, 108, 600], width: 190, height: 10, hasEOL: true },
+          { str: line1, transform: [10, 0, 0, 10, 108, 572], width: 396, height: 10, hasEOL: true },
+          { str: line2, transform: [10, 0, 0, 10, 108, 560], width: 190, height: 10, hasEOL: true },
+        ],
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({ segmentIndex: 0, sourceText: first, translatedText: "我们的主要贡献如下。" }),
+      row({
+        segmentIndex: 1,
+        sourceText: paragraph,
+        translatedText: "观察到的证据必须在两个世界中做出相同的判定。",
+      }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    const block = pane.find('.translate-block[data-block="1-1-0"]');
+    expect(block.exists()).toBe(true);
+    expect(pane.find('.translate-block[data-block="1-0-0"]').exists()).toBe(true);
+    // jsdom 没有排版：给两块各报一个页内横坐标，看浮层挂在哪一块上。
+    Object.defineProperty(pane.find('.translate-block[data-block="1-0-0"]').element, "offsetLeft", {
+      value: 111,
+      configurable: true,
+    });
+    Object.defineProperty(block.element, "offsetLeft", { value: 222, configurable: true });
+
+    const selectBlock = () => {
+      const selection = realGetSelection()!;
+      const range = document.createRange();
+      range.selectNodeContents(block.element);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    const rightClick = () => {
+      pane.element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 300,
+        }),
+      );
+      return nextTick();
+    };
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+
+    // 修前：这一块锚不到原文，菜单里只有「问 AI / 复制」。
+    selectBlock();
+    await rightClick();
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toEqual(["问 AI", "复制", "添加备注", "添加底色"]);
+
+    // 添加备注：浮层在译文栏里，挂在右键的这一块（第二块）上，不是这一页的第一块；
+    // 页够宽：左缘对齐块左缘、往右伸（修前左右反了，浮层伸到译文页外面）。
+    Object.defineProperty(block.element, "offsetWidth", { value: 120, configurable: true });
+    const panePage = pane.find('[data-testid="pdf-page-1"] .page-placeholder').element;
+    Object.defineProperty(panePage, "clientWidth", { value: 900, configurable: true });
+    await menu().find('[data-testid="ctx-note"]').trigger("click");
+    await nextTick();
+    const anchor = pane.find('[data-testid="note-editor-anchor"]');
+    expect(anchor.exists()).toBe(true);
+    expect(anchor.attributes("style")).toContain("left: 222px");
+    expect(pane.find('[data-testid="note-input-pop"]').classes()).toContain("is-left");
+    await pane.find('[data-testid="note-cancel"]').trigger("click");
+    await nextTick();
+    // 这一块离译文页右缘不到 320px：右缘对齐块的右缘、往左伸，浮层不出页。
+    Object.defineProperty(panePage, "clientWidth", { value: 400, configurable: true });
+    selectBlock();
+    await rightClick();
+    await menu().find('[data-testid="ctx-note"]').trigger("click");
+    await nextTick();
+    expect(pane.find('[data-testid="note-editor-anchor"]').attributes("style")).toContain(
+      "left: 342px",
+    );
+    expect(pane.find('[data-testid="note-input-pop"]').classes()).toContain("is-right");
+    const editorPop = pane.find('[data-testid="note-input-pop"]');
+    await editorPop.find('[data-testid="note-text"]').setValue("多行段落的备注。");
+    await editorPop.find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+    // 存的锚是文本层里的原样：两行粘在一起，落点盖住整段。
+    const start = pageText.indexOf(line1);
+    expect(annotationMocks.createNote).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: start,
+        textEnd: pageText.length,
+        textQuote: pageText.slice(start),
+        content: "多行段落的备注。",
+      }),
+    );
+    // 高亮跨两个文本节点（两行各包一段），合起来是整段。
+    const marked = (selector: string) =>
+      wrapper
+        .findAll(`[data-testid="pdf-page-1"] .textLayer ${selector}`)
+        .map((node) => node.text())
+        .join("");
+    expect(marked(".note-hl")).toBe(`${line1}${line2}`);
+    await flushPromises();
+    expect(pane.find('[data-testid="translate-note-1-1-0"]').exists()).toBe(true);
+
+    // 添加底色：同样落在这一段原文上。
+    selectBlock();
+    await rightClick();
+    await menu().find('[data-testid="ctx-color"]').trigger("click");
+    await nextTick();
+    await wrapper.find('[data-testid="hl-yellow"]').trigger("click");
+    await flushPromises();
+    expect(highlightMocks.createHighlight).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: start,
+        textEnd: pageText.length,
+        color: "yellow",
+      }),
+    );
+    expect(marked(".hl-yellow")).toBe(`${line1}${line2}`);
+    expect(block.classes()).toContain("tint-yellow");
   });
 });

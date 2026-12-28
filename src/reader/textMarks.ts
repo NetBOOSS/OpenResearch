@@ -150,7 +150,9 @@ export function rectOf(range: Range): DOMRect | null {
  * 返回 null = 这条标记在当前文本层里找不到落点（不画）。
  *
  * 引文按原样对（首尾的空白也是选区的一部分）；原样对不上再按文字找——同一句话在页里
- * 出现好几次时取离存下来的偏移最近的那一处；最后忽略空白连写的差异再找一次。
+ * 出现好几次时取离存下来的偏移最近的那一处；再忽略空白连写的差异找一次；最后两边都去掉
+ * 全部空白与连字符再对一次（R7/F3，见 skeletonMatch：拼行的段落原文对 pdf.js 片段的拼接）。
+ * 每一步取到的落点都离存下来的偏移最近。
  */
 export function resolveMarkOffsets(
   pageText: string,
@@ -188,11 +190,77 @@ export function resolveMarkOffsets(
     return loose.exec(pageText)?.index ?? -1;
   });
   if (index < 0) {
+    return skeletonMatch(pageText, quote, start);
+  }
+  const matchedAt = index;
+  loose.lastIndex = matchedAt;
+  const matched = loose.exec(pageText)?.[0] ?? "";
+  return rangeAt(matchedAt, matchedAt + matched.length);
+}
+
+/** 对骨架时不算的字符：全部空白、软连字符、各种连字符（- ‐ ‑ ‒ – —）。 */
+function isFiller(ch: string): boolean {
+  return /\s/.test(ch) || ch === "\u00ad" || /\p{Pd}/u.test(ch);
+}
+
+/** 一段文字去掉空白与连字符之后的骨架，以及骨架里每个字在原文里的下标。 */
+interface Skeleton {
+  text: string;
+  offsets: number[];
+}
+
+function skeletonOf(text: string): Skeleton {
+  let compact = "";
+  const offsets: number[] = [];
+  for (let index = 0; index < text.length; index += 1) {
+    const ch = text[index]!;
+    if (isFiller(ch)) {
+      continue;
+    }
+    compact += ch;
+    offsets.push(index);
+  }
+  return { text: compact, offsets };
+}
+
+/** 上一份页文本的骨架：同一页的文本会连着对好多条引文（每个译文块、每条底色各对一次）。 */
+let lastPageSkeleton: { source: string; skeleton: Skeleton } | null = null;
+
+function pageSkeletonOf(pageText: string): Skeleton {
+  if (lastPageSkeleton?.source === pageText) {
+    return lastPageSkeleton.skeleton;
+  }
+  const skeleton = skeletonOf(pageText);
+  lastPageSkeleton = { source: pageText, skeleton };
+  return skeleton;
+}
+
+/**
+ * 最后的兜底（R7/F3）：引文与页文本都去掉全部空白和连字符再对，取离 `near` 最近的一处。
+ *
+ * 段落原文是拼行之后的文字（行与行之间补了空格，行尾的断词连字符去掉了），文本层却是 pdf.js
+ * 片段的原样拼接：行尾没有空格的行和下一行是粘在一起的（"…retain" + "every…" → "retainevery"），
+ * 行尾的断词连字符也还在（"evi-" + "dence"）。上面的宽松匹配要求引文里的空白对上页文本里
+ * 至少一个空白，这种行永远对不上——owner 的 Grounding 论文第 2 页十个译文块有九个锚不到原文，
+ * 译文侧右键就只剩「问 AI / 复制」。
+ *
+ * 落点仍然报页文本的原偏移；被去掉的首尾空白与连字符不算在落点里。骨架太短（不到 4 个字）
+ * 的引文到处都能对上（"ab" 能对上 "table"），宁可认对不上。
+ */
+function skeletonMatch(pageText: string, quote: string, near: number): TextRange | null {
+  const needle = skeletonOf(quote).text;
+  if (needle.length < 4) {
     return null;
   }
-  loose.lastIndex = index;
-  const matched = loose.exec(pageText)?.[0] ?? "";
-  return rangeAt(index, index + matched.length);
+  const { text, offsets } = pageSkeletonOf(pageText);
+  const target = near > 0 ? skeletonOf(pageText.slice(0, near)).text.length : 0;
+  const at = nearestTo(target, (from) => text.indexOf(needle, from));
+  if (at < 0) {
+    return null;
+  }
+  const first = offsets[at]!;
+  const last = offsets[at + needle.length - 1]!;
+  return { start: first, end: last + 1, text: pageText.slice(first, last + 1) };
 }
 
 /** 从 `from` 起反复调用 `find`，返回离 `target` 最近的一处位置（找不到返回 -1）。 */

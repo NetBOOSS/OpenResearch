@@ -1111,19 +1111,25 @@ const draftEditorSide = computed(() => {
   return editorPlacement(draft.page, draft.x * size.width, draft.y * size.height, true);
 });
 
+/** 备注输入浮层的宽度与高度（贴边规则用，见 annotations.css 的 .note-input-pop）。 */
+const NOTE_POP_WIDTH = 320;
+const NOTE_POP_HEIGHT = 190;
+
 /**
  * 输入浮层摆在锚点的哪一侧：贴着页顶的放下面，贴着左右边缘的换一侧对齐
  * （内容不伸出显示范围）。`pin`：锚点是图钉（默认右缘对齐，原型的 is-above is-right）。
+ *
+ * align 说的是浮层的哪条缘对齐锚点（NoteEditor 把它换成 is-left / is-right）：left = 左缘对齐、
+ * 往右伸；right = 右缘对齐、往左伸。图钉默认浮层在图钉左边，太靠左才伸到右边；文字备注
+ * 默认在选区行尾的右边，伸到页外才换到左边（R7/F3 修正：这两条以前写反了，选区行尾离页右缘
+ * 不到 320px 时浮层往右伸到页外，真窗口里被栏边裁得只剩一条）。
  */
 function editorPlacement(page: number, x: number, y: number, pin: boolean) {
-  const POP_WIDTH = 320;
-  const POP_HEIGHT = 190;
   const width = pageSizeOf(page).width;
-  // 图钉：默认右缘对齐，太靠左才换左缘；文字备注：默认左缘对齐，伸出去才换右缘。
-  const toLeft = pin ? x < POP_WIDTH + 20 : width > 0 && x + POP_WIDTH > width;
+  const extendsRight = pin ? x < NOTE_POP_WIDTH + 20 : !(width > 0 && x + NOTE_POP_WIDTH > width);
   return {
-    placement: y < POP_HEIGHT ? ("below" as const) : ("above" as const),
-    align: toLeft ? ("left" as const) : ("right" as const),
+    placement: y < NOTE_POP_HEIGHT ? ("below" as const) : ("above" as const),
+    align: extendsRight ? ("left" as const) : ("right" as const),
   };
 }
 
@@ -1540,6 +1546,8 @@ interface ContextMenuState {
   translated: {
     text: string;
     page: number | null;
+    /** 选区所在的译文块（R7/F3）：备注输入浮层开在这一块上，不是这一页的第一块。 */
+    blockKey: string | null;
     /** 锚得到的原文落点；null = 对不上（块已不在 / 原文层没画），备注与底色不出现在菜单里。 */
     source: SelectionTarget | null;
   } | null;
@@ -1559,8 +1567,8 @@ function onReaderContextMenu(event: MouseEvent) {
 
 /**
  * 译文块 → 它盖住的原文段在原文文本层里的落点（R6-B/D3）。按原文照抄找（块的
- * sourceText 是拼行后的原文，空白与文本层略有出入——resolveMarkOffsets 的宽松匹配
- * 兜得住）；找不到返回 null，译文侧的备注 / 底色就不给（复制 / 问 AI 照常）。
+ * sourceText 是拼行后的原文，空白、行尾连字符与文本层有出入——resolveMarkOffsets 的
+ * 宽松匹配与去空白兜底接得住）；找不到返回 null，译文侧的备注 / 底色就不给（复制 / 问 AI 照常）。
  */
 function translatedSourceTarget(page: number, blockKey: string): SelectionTarget | null {
   const block = pageLayoutOf(page)?.blocks.find((item) => item.key === blockKey);
@@ -1568,7 +1576,8 @@ function translatedSourceTarget(page: number, blockKey: string): SelectionTarget
   if (!block || !layer) {
     return null;
   }
-  const range = resolveMarkOffsets(layerTextOf(layer), 0, 0, block.sourceText);
+  const pageText = layerTextOf(layer);
+  const range = resolveMarkOffsets(pageText, 0, 0, block.sourceText);
   if (!range) {
     return null;
   }
@@ -1577,7 +1586,9 @@ function translatedSourceTarget(page: number, blockKey: string): SelectionTarget
     start: range.start,
     end: range.end,
     text: block.sourceText,
-    quote: block.sourceText.slice(0, 2000),
+    // 引文存文本层里的原样（与原文侧划选存的是同一种）：存下来的偏移对得上时第一步就命中，
+    // 不必每次都走拼行原文的那几步回退。
+    quote: pageText.slice(range.start, range.end),
     endX: 0,
     endY: 0,
     left: 0,
@@ -1634,6 +1645,7 @@ function onTranslatedContextMenu(event: MouseEvent) {
     translated: {
       text,
       page: pageNumber > 0 ? pageNumber : null,
+      blockKey,
       source,
     },
   };
@@ -1725,7 +1737,7 @@ function onContextNote() {
   const translated = contextMenu.value?.translated ?? null;
   const target = contextTarget();
   if (translated?.source && target) {
-    openTranslatedDraft(translated.source);
+    openTranslatedDraft(translated.source, translated.blockKey);
     return;
   }
   if (target && !translated) {
@@ -1786,33 +1798,68 @@ interface TranslatedNoteDraft {
   start: number;
   end: number;
   quote: string;
+  /** 浮层锚点在译文页里的像素位置（右键的那一块的上沿附近）。 */
   x: number;
   y: number;
+  /** true = 浮层伸到左边（右缘对齐块右缘）；false = 往右伸（左缘对齐块左缘）。 */
+  toLeft: boolean;
   saving: boolean;
 }
 
 const translatedDraft = ref<TranslatedNoteDraft | null>(null);
 
-/** 译文块上右键「添加备注」：锚到这个块盖住的原文段，浮层开在译文栏里。 */
-function openTranslatedDraft(source: SelectionTarget) {
+/**
+ * 译文块上右键「添加备注」：锚到这个块盖住的原文段，浮层开在译文栏里。
+ * 浮层开在右键的那一块上（R7/F3）：早先取的是这一页的第一块，页面往下滚过之后第一块
+ * 已经滚出译文栏，浮层开在看不见的地方——点了「添加备注」像什么都没发生。
+ */
+function openTranslatedDraft(source: SelectionTarget, blockKey: string | null) {
   closeNoteEditing();
   textDraft.value = null;
   const pane = translateScrollEl.value;
   const block =
+    (blockKey !== null
+      ? pane?.querySelector<HTMLElement>(
+          `[data-page-number="${source.page}"] .translate-block[data-block="${blockKey}"]`,
+        )
+      : null) ??
     pane?.querySelector<HTMLElement>(`[data-page-number="${source.page}"] .translate-block`) ??
     null;
-  // 浮层挂在译文块的右下角（块的定位是译文层里的绝对坐标，正好当页内像素用）。
-  const x = block ? block.offsetLeft + block.offsetWidth : 16;
+  // 块的定位是译文层里的绝对坐标，正好当页内像素用。
+  const left = block?.offsetLeft ?? 16;
+  const right = block ? block.offsetLeft + block.offsetWidth : 336;
   const y = block ? block.offsetTop + Math.min(block.offsetHeight, 18) : 16;
+  // 横向与原文侧文字备注同一套边缘规则（锚点取块的左缘）：默认左缘对齐、往右伸，
+  // 伸出到译文页外面才换成右缘对齐块的右缘、往左伸——浮层整个落在译文页里。
+  // （R6-B/D3 时反了：左缘挂在块的右缘上，整块宽的段浮层全伸到译文页右边的外面。）
+  const width = translatedPageSizeOf(source.page).width;
+  const toLeft = width > 0 && left + NOTE_POP_WIDTH > width;
   translatedDraft.value = {
     page: source.page,
     start: source.start,
     end: source.end,
     quote: source.quote,
-    x,
+    x: toLeft ? right : left,
     y,
+    toLeft,
     saving: false,
   };
+  // 浮层往上伸约 190px：块贴着译文栏上沿时它整个在栏外，滚一下让它露出来。
+  void nextTick(() => {
+    const pop = pane?.querySelector<HTMLElement>(
+      `[data-page-number="${source.page}"] [data-testid="note-input-pop"]`,
+    );
+    const paneRect = pane?.getBoundingClientRect();
+    const rect = pop?.getBoundingClientRect();
+    if (!pane || !paneRect || !rect) {
+      return;
+    }
+    if (rect.top < paneRect.top) {
+      pane.scrollTop -= paneRect.top - rect.top + 8;
+    } else if (rect.bottom > paneRect.bottom) {
+      pane.scrollTop += rect.bottom - paneRect.bottom + 8;
+    }
+  });
 }
 
 function discardTranslatedDraft() {
@@ -1857,18 +1904,15 @@ function translatedPageSizeOf(page: number): { width: number; height: number } {
   return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0 };
 }
 
-/** 译文侧备注浮层的朝向：与原文侧文字备注同一套边缘规则，按译文页自己的宽度算。 */
+/** 译文侧备注浮层的朝向：左右在 openTranslatedDraft 里按译文页的宽度定好了；贴着页顶放下面。 */
 const translatedDraftSide = computed(() => {
   const draft = translatedDraft.value;
   if (!draft) {
-    return { placement: "above" as const, align: "right" as const };
+    return { placement: "above" as const, align: "left" as const };
   }
-  const width = translatedPageSizeOf(draft.page).width;
-  // 文字备注：默认左缘对齐，伸出去才换右缘；贴着页顶放下面。
-  const toLeft = width > 0 && draft.x + 320 > width;
   return {
-    placement: draft.y < 190 ? ("below" as const) : ("above" as const),
-    align: toLeft ? ("left" as const) : ("right" as const),
+    placement: draft.y < NOTE_POP_HEIGHT ? ("below" as const) : ("above" as const),
+    align: draft.toLeft ? ("right" as const) : ("left" as const),
   };
 });
 

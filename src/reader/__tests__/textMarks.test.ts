@@ -118,6 +118,67 @@ describe("textMarks：页文本层的偏移口径", () => {
     });
   });
 
+  it("R7/F3：拼行后的段落原文对上 pdf.js 片段的原样拼接（行尾没空格、断词连字符还在）", () => {
+    // 文本层（片段原样拼接）：行尾没有空格的行和下一行是粘在一起的（owner 的 Grounding 论文第 2 页）。
+    const page =
+      "relationalenergies that deform.the observed evidence must make the same decision in both worlds." +
+      "It cannot simultaneously retainevery true-but-unobserved trajectory and reject every false unsupported trajectory." +
+      "stronger search cannot recover a distin-ction erased by the observation process.";
+    // 段落原文（拼行：行间补空格、行尾断词连字符去掉）。
+    const paragraph =
+      "the observed evidence must make the same decision in both worlds. " +
+      "It cannot simultaneously retain every true-but-unobserved trajectory and reject every false unsupported trajectory.";
+    const resolved = resolveMarkOffsets(page, 0, 0, paragraph);
+    const from = page.indexOf("the observed evidence");
+    const to = page.indexOf("stronger search");
+    expect(resolved).toEqual({ start: from, end: to, text: page.slice(from, to) });
+    // 两处行尾都没有空格：页文本比段落原文正好少拼行时补的那两个空格。
+    expect(page.slice(from, to).length).toBe(paragraph.length - 2);
+    expect(page.slice(from, to)).toBe(
+      paragraph.replace("worlds. It", "worlds.It").replace("retain every", "retainevery"),
+    );
+    // 落点是页文本的原偏移：再按「原样」对一次，第一步就命中。
+    expect(resolveMarkOffsets(page, resolved!.start, resolved!.end, resolved!.text)).toEqual(
+      resolved,
+    );
+    // 块里的连字符（true-but-unobserved）两边都有，照常对得上；行尾的断词连字符只在页文本里。
+    expect(resolved!.text).toContain("retainevery true-but-unobserved");
+    const hyphenated = resolveMarkOffsets(
+      page,
+      0,
+      0,
+      "stronger search cannot recover a distinction erased",
+    );
+    expect(hyphenated).toEqual({
+      start: to,
+      end: page.indexOf("distin-ction erased") + "distin-ction erased".length,
+      text: "stronger search cannot recover a distin-ction erased",
+    });
+    // 引文首尾多出的空白不算在落点里。
+    const gluedText = "retainevery true-but";
+    const glued = page.indexOf(gluedText);
+    expect(glued).toBeGreaterThan(0);
+    expect(resolveMarkOffsets(page, 0, 0, " retain every true-but ")).toEqual({
+      start: glued,
+      end: glued + gluedText.length,
+      text: gluedText,
+    });
+    // 同一段在页里出现两次：取离存下来的偏移最近的那一处。
+    const twice = "retainevery onetrain and retainevery twotrain";
+    const second = twice.lastIndexOf("retainevery");
+    expect(second).toBeGreaterThan(0);
+    expect(resolveMarkOffsets(twice, second, second, "retain every")?.start).toBe(second);
+    expect(resolveMarkOffsets(twice, 0, 0, "retain every")?.start).toBe(0);
+    expect(resolveMarkOffsets(twice, 10, 10, "retain every")?.start).toBe(0);
+    // 骨架不到 4 个字的引文到处都能对上（"a t" 的骨架 "at" 就在 "at the table" 开头）：认对不上，不乱画。
+    expect(resolveMarkOffsets("at the table", 0, 0, "a t")).toBeNull();
+    expect(resolveMarkOffsets("x-ray at bedrock", 0, 0, "a -")).toBeNull();
+    // 真的对不上（少了字）还是不画。
+    expect(
+      resolveMarkOffsets(page, 0, 0, "It cannot simultaneously retain every imaginary trajectory"),
+    ).toBeNull();
+  });
+
   it("页文本里的一段按版面断行的样子（跨过 <br> 补换行）：划选翻译靠它把行尾接回去", () => {
     // 真 Chromium 里 Range.toString() 不给 <br> 补换行，直接拿去翻译会把两行行尾 / 行首的词粘成一个。
     const root = layer(
