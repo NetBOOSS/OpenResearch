@@ -356,6 +356,7 @@ function onSelect(scope: PaperScope) {
       >
         <AppIcon name="brain" />
         <span>科研大脑</span>
+      </button>
       <header class="pane-header">
         <h2>文献库</h2>
         <div class="header-actions">
