@@ -117,3 +117,27 @@ describe("文本层里的标记盒子：行内块、不带内边距（R5-B/B5）
     expect(wrap?.get("position")).toBe("static");
   });
 });
+
+// ---------- R6-B/D2：选区右键菜单的层级 ----------
+
+describe("选区右键菜单盖在所有阅读器浮层上面（R6-B/D2）", () => {
+  const css = parseCssFile(resolve(process.cwd(), "src/annotations.css")).rules;
+  /** 单文件组件 <style> 块里的规则（译文层与展开浮层的 z 在那里）。 */
+  const stylesOf = (file: string) => {
+    const source = readFileSync(resolve(process.cwd(), file), "utf8");
+    const blocks = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]);
+    return parseRules(blocks.join("\n")).rules;
+  };
+  const layer = stylesOf("src/components/reader/TranslatedPageLayer.vue");
+
+  it("菜单比译文层 / 展开浮层 / 划线翻译卡都高，色板又比菜单高一层", () => {
+    const z = (rules: Map<string, Map<string, string>>, selector: string) =>
+      Number(rules.get(selector)?.get("z-index"));
+    const menu = z(css, ".ctx-menu");
+    const palette = z(css, ".hl-pop");
+    expect(menu).toBeGreaterThan(z(css, ".trans-card")); // 110：开着翻译卡时菜单曾被盖
+    expect(menu).toBeGreaterThan(z(layer, ".translate-page-layer")); // 译文块 / 遮白层
+    expect(menu).toBeGreaterThan(z(layer, ".translate-popover")); // 截断「展开」浮层
+    expect(palette).toBeGreaterThan(menu); // 色板贴着菜单旁边弹，别被菜单盖住
+  });
+});

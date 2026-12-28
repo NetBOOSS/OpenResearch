@@ -55,9 +55,12 @@
 }
 
 /* ── 右键上下文菜单 ── */
+/* 层级（R6-B/D2，owner 意见 3：译文栏里右键菜单会被挡住）：菜单是全应用最高的浮层——
+   译文块 / 遮白层（z 2）、展开浮层（z 10）、备注悬停卡（z 12/13）、划线翻译卡（z 110）
+   都得在它下面（此前 104 排在翻译卡之下，开着翻译卡时菜单会被盖）。 */
 .ctx-menu {
   position: fixed;
-  z-index: 104;
+  z-index: 900;
   width: 200px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
@@ -88,7 +91,8 @@
 /* ── 底色选择小弹层（右键菜单「添加底色」唤起，独立于备注）── */
 .hl-pop {
   position: fixed;
-  z-index: 105;
+  /* 比菜单再高一层：色板贴着菜单旁边弹出（R6-B/D2 与菜单一起抬到所有阅读器浮层之上）。 */
+  z-index: 901;
   display: flex;
   gap: 8px;
   background: var(--bg);
