@@ -2,12 +2,13 @@
 /**
  * 排版保真视图的单页覆盖层（三期 R3/T1）：画在原页画布上面——
  * 有译文的块逐行遮白（图表 / 公式 / 表格的行间空隙留给底图），译文按段落矩形原位覆盖，
- * 字号自适应块高，放不下的块加「展开」浮层；没有译文的块原文照常显示，只给一个微弱的
- * 「待译 / 译中」角标。译文里的行内公式（`$…$`）用 KaTeX 排。
+ * 字号按 DOM 实测自适应块高；放不下的先收字号，收到最小可读字号还放不下就把块往下加高
+ * （R7/F5 起不设上限：宁可块加高也不许断句），只有加到页底都装不下才截断 +「展开」浮层；
+ * 没有译文的块原文照常显示，只给一个微弱的「待译 / 译中」角标。译文里的行内公式（`$…$`）用 KaTeX 排。
  * 几何与译文对位是纯函数（src/reader/translateLayout.ts），这里只做渲染与交互；
  * 坐标是 PDF 用户空间（y 向上），按 scale 换算成屏幕像素。
  */
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { enhanceRendered } from "../../ai/render";
 import type { HighlightColor } from "../../api/highlights";
 import AppIcon from "../common/AppIcon.vue";
@@ -143,62 +144,230 @@ const overflow = ref<Record<string, boolean> | null>(null);
 const rootEl = ref<HTMLElement | null>(null);
 
 /**
- * 估算的字号只是初值（公式宽度、中英混排都估不准）：进 DOM 之后逐块量，放不下就往回收字号，
- * 收到最小可读字号还放不下才算截断。每次都先回到估算值，别让上一轮收过的字号留下来。
+ * 实测收下来的字号（px，按块）。渲染按它出 font-size——不能只在 DOM 上改：收完之后的重渲染
+ * 会把 :style 绑定上的估算字号原样写回去（Vue 的样式绑定每次都整份重设），手改的字号活不过
+ * 那一帧。R6-B/D5 把估算的高度预算加倍之后，估算字号就是原文字号，全靠这一步往回收——
+ * 收了又被写回去，owner 的 Grounding 论文在真窗口里 387 块有 324 块是按原文字号裁掉的
+ * （R7/F5，owner 意见 5「译文腰斩」）。
+ */
+const fittedPx = ref<Record<string, number>>({});
+
+/** 这一块被加高到多少像素（R6-B/D5 高度预算）；没加高的块不在表里。 */
+const grownPx = ref<Record<string, number>>({});
+
+/**
+ * 小幅加高的块（R7/F5）：只多出不到四分之一行——单行块的一行行高（1.5 倍字号装不进原版
+ * 1.25 倍字号的行框）、带行内公式的行。这种不缩字号（标题、短句缩到七成五比正文小一圈），
+ * 直接把块加高那两三像素；透明、不补白（多出来的那一截是行间空隙，底下没有要盖的字）。
+ */
+const stretchedKeys = ref<Set<string>>(new Set());
+
+/** 一块的实测结果。 */
+interface BlockFit {
+  /** 估算字号（块上 data-font 的值）。 */
+  estimate: number;
+  /** 实测收下来的字号。 */
+  size: number;
+  /** 加高到多少像素；不加高就没有。 */
+  height?: number;
+  /** 小幅加高（透明）；否则是加高补白。 */
+  small?: boolean;
+  /** 加到页底也放不下：截断 +「展开」。 */
+  truncated?: boolean;
+}
+
+/** 二分找「放得下的最大字号」的步数：估算 9px、最小 3.25px 的块，六步收到 0.09px 以内。 */
+const FIT_STEPS = 6;
+
+/**
+ * 逐块量、收字号（R7/F5 的口径：不许断句）：
+ * 1. 按起始字号量；放得下就完了。
+ * 2. 只差不到四分之一行：小幅加高（stretched），字号不动。
+ * 3. 否则往回收字号：在最小可读字号（R6-B/D5）与起始字号之间二分，找放得下的最大字号。
+ *    早先按「可见高 ÷ 内容高」一步收——字一小米数变少时这一步收过头（两行并成一行的块
+ *    一下收到四成字号，owner 的 Grounding 论文里有三十来块收到 3.5–4.7px，没法看）。
+ * 4. 最小字号还放不下：把块往下加高到装得下为止（不设上限——宁可块加高也不许断句），
+ *    补白底（grown）；只有加到页底都装不下才算截断。
+ *
+ * 量的时候直接往 DOM 上写候选字号；写一遍、读一遍分开做（所有块一起写、再一起读），
+ * 一轮下来浏览器只排十来次版。结果经 fittedPx / grownPx 交给渲染落到 DOM 上。
+ *
+ * `previous`：上一轮收下来的结果（复查时用它当起始字号）；第一轮传空表，从估算字号起。
+ */
+function measureBlocks(
+  blocks: HTMLElement[],
+  previous: Map<string, BlockFit>,
+): Map<string, BlockFit> {
+  interface Pending {
+    el: HTMLElement;
+    key: string;
+    estimate: number;
+    min: number;
+    client: number;
+    size: number;
+    height: number;
+    /** 已知放得下的最大字号 / 已知放不下的最小字号。 */
+    low: number;
+    high: number;
+    /** 起始字号下只差不到四分之一行：小幅加高，字号不动。 */
+    small: boolean;
+  }
+  const fits = new Map<string, BlockFit>();
+  const pending: Pending[] = [];
+  for (const el of blocks) {
+    const client = el.clientHeight;
+    if (client === 0) {
+      continue; // 没排上版（测试环境）：按估算走。
+    }
+    const key = el.dataset.block ?? "";
+    pending.push({
+      el,
+      key,
+      estimate: Number(el.dataset.font ?? "0"),
+      min: Number(el.dataset.minFont ?? "0"),
+      client,
+      size: previous.get(key)?.size ?? Number(el.dataset.font ?? "0"),
+      height: 0,
+      low: 0,
+      high: 0,
+      small: false,
+    });
+  }
+  const write = (items: Pending[], size: (item: Pending) => number) => {
+    for (const item of items) {
+      item.size = round(size(item));
+      item.el.style.fontSize = `${item.size}px`;
+    }
+  };
+  const read = (items: Pending[]) => {
+    for (const item of items) {
+      item.height = item.el.scrollHeight;
+    }
+  };
+  const fitsIn = (item: Pending) => item.height <= item.client + 1;
+
+  // 1) 起始字号：写一遍、读一遍。
+  write(pending, (item) => item.size);
+  read(pending);
+  for (const item of pending) {
+    item.small = !fitsIn(item) && item.height - item.client <= item.size * 0.25 + 2;
+  }
+  const shrink = pending.filter(
+    (item) => !fitsIn(item) && !item.small && item.size > item.min + 0.05,
+  );
+  // 2) 先试最小字号：放得下的才有得挑；放不动的就停在最小字号上（交给加高）。
+  write(shrink, (item) => item.min);
+  read(shrink);
+  const bisect = shrink.filter(fitsIn);
+  for (const item of bisect) {
+    item.low = item.min;
+    item.high = previous.get(item.key)?.size ?? item.estimate;
+  }
+  // 3) 二分：每一步所有块一起写、一起读。
+  for (let step = 0; step < FIT_STEPS; step += 1) {
+    const open = bisect.filter((item) => item.high - item.low > 0.1);
+    if (open.length === 0) {
+      break;
+    }
+    write(open, (item) => (item.low + item.high) / 2);
+    read(open);
+    for (const item of open) {
+      if (fitsIn(item)) {
+        item.low = item.size;
+      } else {
+        item.high = item.size;
+      }
+    }
+  }
+  write(bisect, (item) => item.low);
+  read(bisect);
+
+  const pageHeight = (props.layout.pageTop - props.layout.pageBottom) * props.scale;
+  for (const item of pending) {
+    const fit: BlockFit = { estimate: item.estimate, size: item.size };
+    if (item.height > item.client + 1) {
+      // 块的定位是译文层里的绝对坐标：到页底还有多少就是页高减块顶。
+      const want = Math.min(item.height + 2, pageHeight - item.el.offsetTop - 1);
+      if (want > item.client + 1) {
+        fit.height = round(want);
+        fit.small = item.small;
+      }
+      if (item.height > (fit.height ?? item.client) + 1) {
+        fit.truncated = true;
+      }
+    }
+    fits.set(item.key, fit);
+  }
+  return fits;
+}
+
+/** 把一轮实测的结果交给渲染（响应式：渲染按它出字号与高度；refit 不靠手改 DOM 留结果）。 */
+function applyFits(fits: Map<string, BlockFit>): void {
+  const fitted: Record<string, number> = {};
+  const grown: Record<string, number> = {};
+  const stretched = new Set<string>();
+  const found: Record<string, boolean> = {};
+  for (const [key, fit] of fits) {
+    if (fit.size !== fit.estimate) {
+      fitted[key] = fit.size;
+    }
+    if (fit.height !== undefined) {
+      grown[key] = fit.height;
+      if (fit.small) {
+        stretched.add(key);
+      }
+    }
+    if (fit.truncated) {
+      found[key] = true;
+    }
+  }
+  fittedPx.value = fitted;
+  grownPx.value = grown;
+  stretchedKeys.value = stretched;
+  overflow.value = fits.size > 0 ? found : null;
+}
+
+/** 最新一次 refit 的票号：过了时的那一趟在 await 之后发现票号变了就停手，别拿旧读数覆盖新的。 */
+let refitTicket = 0;
+
+/**
+ * 估算的字号只是初值（公式宽度、中英混排都估不准）：进 DOM 之后逐块量、收字号（见 measureBlocks）。
+ *
+ * 收完之后按实际渲染复查（R7/F5「按实际渲染自适应」）：结果交给渲染、等它落定，再读一遍
+ * 每一块的真实排版；还有装不下的（量完之后字体才换上来——KaTeX 的网络字体、回退字体换成
+ * 系统字体——行数就变了）就再收一轮。最多两轮，每轮只会让装不下的块更装得下。
  */
 async function refit() {
   const started = performance.now();
+  const ticket = ++refitTicket;
   await nextTick();
   const stage = rootEl.value;
-  if (!stage) {
+  if (!stage || ticket !== refitTicket) {
     return;
   }
   // 先把公式排出来再量：公式的宽高和源码长度不是一回事。
   enhanceRendered(stage);
   const blocks = [...stage.querySelectorAll<HTMLElement>("[data-block]")];
-  // 第一遍只写：字号复位到估算值（上一轮收过的不能留下来）。
-  for (const el of blocks) {
-    el.style.fontSize = `${el.dataset.font ?? "0"}px`;
+  // 第一轮从估算字号起量（上一轮收过的不能留下来）。
+  const fits = measureBlocks(blocks, new Map());
+  applyFits(fits);
+  for (let pass = 0; pass < 2; pass += 1) {
+    await nextTick();
+    if (ticket !== refitTicket) {
+      return;
+    }
+    const stale = blocks.filter(
+      (el) => fits.has(el.dataset.block ?? "") && el.scrollHeight > el.clientHeight + 1,
+    );
+    if (stale.length === 0) {
+      break;
+    }
+    // 还装不下的块从这一轮收下来的字号起再收一遍（字号只降不升），其余的块不动。
+    for (const [key, fit] of measureBlocks(stale, fits)) {
+      fits.set(key, fit);
+    }
+    applyFits(fits);
   }
-  // 第二遍只读：读与读之间没有写，浏览器只排一次版。
-  const measured = blocks.map((el) => ({ el, client: el.clientHeight, content: el.scrollHeight }));
-  const found: Record<string, boolean> = {};
-  const grown: Record<string, number> = {};
-  let measurable = false;
-  for (const { el, client, content } of measured) {
-    if (client === 0) {
-      continue;
-    }
-    measurable = true;
-    const min = Number(el.dataset.minFont ?? "0");
-    let size = Number(el.dataset.font ?? "0");
-    let height = content;
-    // 只有放不下的块才写一次、读一次：第一次按「可见高 ÷ 内容高」一步收到位，以后每次收 6%。
-    for (let attempt = 0; attempt < 4 && height > client + 1 && size > min + 0.05; attempt += 1) {
-      const ratio = attempt === 0 ? (client / height) * 1.02 : 0.94;
-      size = Math.max(min, size * ratio);
-      el.style.fontSize = `${size}px`;
-      height = el.scrollHeight;
-    }
-    // 高度预算加倍（R6-B/D5）：缩到最小字号还放不下时，把块往下加高（最多到原高的
-    // 两倍）再收一次尾——绝大多数「截断 + 展开」就是这么消掉的。加高的量记进 grownPx
-    // （响应式）：渲染按它出高度，块补白底（grown 类）盖住底下露出的原文，译文区域顺势
-    // 延长；两倍还装不下才算真截断。不直接改 DOM——refit 末尾的赋值会触发重渲染，
-    // :style 绑定会把手改的高度抹回去。
-    let budget = client;
-    if (height > budget + 1) {
-      const want = Math.min(client * 2, height + 2);
-      if (want > budget + 1) {
-        grown[el.dataset.block ?? ""] = Math.round(want * 100) / 100;
-        budget = want;
-      }
-    }
-    if (height > budget + 1) {
-      found[el.dataset.block ?? ""] = true;
-    }
-  }
-  grownPx.value = grown;
-  overflow.value = measurable ? found : null;
   overlayMs.value = Math.round((performance.now() - started) * 100) / 100;
   layoutPerf.overlayMs[props.layout.pageNumber] = overlayMs.value;
 }
@@ -208,23 +377,37 @@ watch([rows, () => props.scale], () => {
 });
 void refit();
 
+// 字体换上来之后行数会变（KaTeX 的公式字体是网络字体，没到之前先按回退字体排）：到了再量一遍。
+function onFontsLoaded() {
+  void refit();
+}
+
+onMounted(() => {
+  document.fonts?.addEventListener?.("loadingdone", onFontsLoaded);
+});
+
+onBeforeUnmount(() => {
+  refitTicket += 1;
+  document.fonts?.removeEventListener?.("loadingdone", onFontsLoaded);
+});
+
 /** 量得到 DOM 就听 DOM 的；量不到（测试环境）才用估算。 */
 const isTruncated = (row: BlockRow) =>
   overflow.value === null ? row.estimatedTruncated : overflow.value[row.key] === true;
 
-/** 这一块被加高到多少像素（R6-B/D5 高度预算加倍）；没加高的块不在表里。 */
-const grownPx = ref<Record<string, number>>({});
-
 /** 这一块被加高到多少像素（没有返回 undefined）。 */
 const grownOf = (key: string): number | undefined => grownPx.value[key];
 
-/** 块的定位样式：加高过的块用加高后的高度（渲染走响应式，refit 不直接改 DOM）。 */
+/** 小幅加高（R7/F5）：只多出不到四分之一行，不缩字号。 */
+const isStretched = (row: BlockRow): boolean => stretchedKeys.value.has(row.key);
+
+/** 块的定位样式：加高过的块用加高后的高度，字号用实测收下来的那个（渲染走响应式）。 */
 function blockStyle(row: BlockRow): Record<string, string> {
   const grown = grownOf(row.key);
   return {
     ...row.rect,
     height: grown !== undefined ? `${grown}px` : row.rect.height,
-    "font-size": `${row.fontSizePx}px`,
+    "font-size": `${fittedPx.value[row.key] ?? row.fontSizePx}px`,
   };
 }
 
@@ -304,7 +487,8 @@ const popoverStyle = computed(() => {
         :class="[
           {
             truncated: isTruncated(row),
-            grown: grownOf(row.key) !== undefined,
+            grown: grownOf(row.key) !== undefined && !isStretched(row),
+            stretched: isStretched(row),
           },
           row.mark?.color ? `tint-${row.mark.color}` : '',
         ]"
@@ -443,7 +627,9 @@ const popoverStyle = computed(() => {
   opacity: 1;
 }
 
-/* 加高过的块（R6-B/D5 高度预算加倍）：补白底盖住底下露出的原文。 */
+/* 加高过的块（R6-B/D5 高度预算）：补白底盖住底下露出的原文。
+   小幅加高的块（R7/F5，stretched）只多出行间空隙那么一截，不补白——底下没有要盖的字，
+   补了反而会盖到紧挨着的下一行原文的头顶。 */
 .translate-block.grown {
   background: #fff;
 }
