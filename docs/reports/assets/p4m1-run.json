@@ -1,0 +1,39 @@
+{
+  "model": "deepseek-flash",
+  "papers": [
+    {
+      "completionTokens": 10459,
+      "fingerprint": "cc6e18d76fdab693b97ab44269c872f57ee8b5a03edc3002cb44937ba53efd41",
+      "noiseFiltered": 4,
+      "paperId": 8,
+      "parseFailedSegments": 0,
+      "promptTokens": 23552,
+      "segmentsTotal": 37,
+      "skippedSameFingerprint": false,
+      "stored": {
+        "entities": 574,
+        "relations": 425,
+        "skipped_same_fingerprint": false
+      },
+      "triples": 449
+    },
+    {
+      "completionTokens": 11730,
+      "fingerprint": "b9300a7049544ed7b58862197dab0b2269eb6f89cd786bc0382289db6f18cc50",
+      "noiseFiltered": 7,
+      "paperId": 9,
+      "parseFailedSegments": 0,
+      "promptTokens": 29367,
+      "segmentsTotal": 41,
+      "skippedSameFingerprint": false,
+      "stored": {
+        "entities": 498,
+        "relations": 463,
+        "skipped_same_fingerprint": false
+      },
+      "triples": 483
+    }
+  ],
+  "provider": "DeepSeek",
+  "sameFingerprintShortCircuit": true
+}

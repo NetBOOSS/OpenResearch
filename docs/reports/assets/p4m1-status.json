@@ -1,0 +1,12 @@
+{
+  "pending": 3,
+  "running": 0,
+  "done": 2,
+  "failed": 0,
+  "notEnqueued": 0,
+  "current": null,
+  "failedPapers": [],
+  "totalTriples": 932,
+  "totalPromptTokens": 52919,
+  "totalCompletionTokens": 22189
+}
