@@ -735,6 +735,26 @@ describe("M7 F3：左侧目录栏可以收起", () => {
     expect(listCollections).toHaveBeenCalledTimes(1);
   });
 
+  it("科研大脑入口（四期 M3 案 A）：展开态在文献库头上方、收起态在窄栏里，点击都发 open-brain", async () => {
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, collapsed: false },
+    });
+    await flushPromises();
+    const entry = wrapper.find('[data-testid="brain-open"]');
+    expect(entry.exists()).toBe(true);
+    expect(entry.text()).toContain("科研大脑");
+    // 脑形图标在按钮里（线性描边件，svg.od-icon）。
+    expect(entry.find("svg.od-icon").exists()).toBe(true);
+    await entry.trigger("click");
+    expect(wrapper.emitted("open-brain")).toHaveLength(1);
+
+    await wrapper.setProps({ collapsed: true });
+    const rail = wrapper.find('[data-testid="brain-open-rail"]');
+    expect(rail.exists()).toBe(true);
+    await rail.trigger("click");
+    expect(wrapper.emitted("open-brain")).toHaveLength(2);
+  });
+
   it("收起态：设置 + 主题两钮还是图标态、固定在窄栏最底部（R5/C3，owner 意见 15）", async () => {
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, collapsed: true },

@@ -8,6 +8,7 @@
 
 import ForceGraph3D from "3d-force-graph";
 import type { ForceGraph3DInstance, LinkObject, NodeObject } from "3d-force-graph";
+import * as THREE from "three";
 
 /** 图数据的通用形状（S2 spike 起，M2 产品视图与 spike 基准共用）。 */
 export interface SpkNode {
@@ -42,6 +43,42 @@ export interface Palette {
   linkFocused: string;
   nodeDim: string;
   bg: string;
+}
+
+/** 分段环纹球的纹理缓存：键是颜色组合（切主题换配色时键变，自然换纹理）。 */
+const stripedTextures = new Map<string, THREE.Texture>();
+
+/** 画一张 k 段等宽竖条纹的贴图（球面上呈经线分段 = 环色）。 */
+function stripedTexture(colors: string[]): THREE.Texture {
+  const key = colors.join("|");
+  const cached = stripedTextures.get(key);
+  if (cached) {
+    return cached;
+  }
+  const width = 32 * colors.length;
+  const height = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (context) {
+    colors.forEach((color, index) => {
+      context.fillStyle = color;
+      context.fillRect((width / colors.length) * index, 0, width / colors.length + 1, height);
+    });
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  stripedTextures.set(key, texture);
+  return texture;
+}
+
+/** 分段环纹球（半径公式与 three-forcegraph 默认球一致）。 */
+function stripedSphere(colors: string[], radius: number): THREE.Mesh {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 16, 12),
+    new THREE.MeshLambertMaterial({ map: stripedTexture(colors) }),
+  );
 }
 
 export const DARK: Palette = {
@@ -104,6 +141,32 @@ export class KgGraph {
   onHover: ((node: SpkNode | null, x: number, y: number) => void) | null = null;
   /** 点节点 / 点空白（node 为 null 时）的回调。 */
   onSelect: ((node: SpkNode | null) => void) | null = null;
+  /** 多篇共现实体用「分段环纹球」替代默认球（M3：节点按来源文献着色）。 */
+  private stripedMulti = false;
+
+  /**
+   * 多篇共现实体的着色改成分段环纹球：球面按来源文献等宽分段、每段取该文献的
+   * 颜色（canvas 条纹纹理贴 MeshLambertMaterial）。单篇实体不动——返回 null 让
+   * 库走默认纯色球。半径公式与库默认一致（cbrt(val)×nodeRelSize），两种球混排
+   * 不突兀。只装一次 accessor；调第二次只是翻开关。
+   */
+  useStripedMultiNodes(on: boolean): void {
+    this.stripedMulti = on;
+    if (!on) {
+      return;
+    }
+    // 库的运行时约定：accessor 返回 falsy（这里 null）时该节点走默认球；类型上
+    // 不认 null，收窄成库要的形状。
+    this.graph.nodeThreeObject(((node: FgNode) => {
+      const papers = node.papers ?? [];
+      if (!this.stripedMulti || papers.length <= 1) {
+        return null;
+      }
+      const colors = papers.map((id: number) => this.palette.papers.get(id) ?? this.palette.multi);
+      const radius = Math.cbrt(1 + Math.sqrt(node.mentionCount ?? 1)) * 4;
+      return stripedSphere(colors, radius);
+    }) as unknown as (node: FgNode) => THREE.Object3D);
+  }
 
   constructor(container: HTMLElement, graph: SpkGraph) {
     this.container = container;

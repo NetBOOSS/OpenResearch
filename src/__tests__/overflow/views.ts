@@ -27,6 +27,7 @@ export type ViewName =
   | "notes"
   | "knowledge"
   | "knowledge-fullscreen"
+  | "brain"
   | "assistant-permission";
 
 /** 全部关键视图（与原型 8 页的对应关系见 overflow.test.ts 的 VIEW_TITLES）。 */
@@ -47,6 +48,7 @@ export const VIEWS: ViewName[] = [
   "notes",
   "knowledge",
   "knowledge-fullscreen",
+  "brain",
   "assistant-permission",
 ];
 
@@ -732,6 +734,21 @@ export async function openView(
           ),
       );
       await page.waitForTimeout(400);
+      return;
+    case "brain":
+      // 科研大脑全库视图（四期 M3）：左栏按钮打开盖住式整页视图，量头部 + 总览条 + 画布。
+      await goHome(page);
+      await page.locator(tid("brain-open")).click();
+      await waitFor(
+        page,
+        "科研大脑视图",
+        () =>
+          !!document.querySelector('[data-testid="brain-view"]') &&
+          !!document
+            .querySelector('[data-testid="brain-status-text"]')
+            ?.textContent?.includes("已抽"),
+      );
+      await page.waitForTimeout(800);
       return;
     case "knowledge-fullscreen":
       // 「知识」标签的 3D 全屏（四期 M2）：整页盖住阅读器，量的是头部（标题 + 搜索框 + ✕）

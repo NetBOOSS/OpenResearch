@@ -31,12 +31,14 @@
     "katex": "^0.19.1",
     "marked": "^18.4.4",
     "pdfjs-dist": "^6.5.438",
+    "three": "0.188.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
     "@types/d3-force": "^3.0.10",
     "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-vue": "^6.0.7",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",

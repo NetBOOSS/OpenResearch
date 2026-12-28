@@ -56,6 +56,8 @@ const emit = defineEmits<{
   "open-settings": [];
   /** 点了树里的一篇（R6-A/E2）：打开那一篇。 */
   "open-paper": [paper: PaperRecord];
+  /** 「科研大脑」按钮（四期 M3，设计案 A）：打开全库 3D 图谱视图。 */
+  "open-brain": [];
 }>();
 
 const tree = ref<LibraryTreeNode[]>([]);
@@ -295,6 +297,17 @@ function onSelect(scope: PaperScope) {
     >
       »
     </button>
+    <!-- 收起态的科研大脑入口（四期 M3）：窄栏里也要能一键进去。 -->
+    <button
+      type="button"
+      class="pane-toggle rail-brain"
+      data-testid="brain-open-rail"
+      title="科研大脑"
+      aria-label="科研大脑"
+      @click="emit('open-brain')"
+    >
+      <AppIcon name="brain" />
+    </button>
     <div class="rail-foot" data-testid="library-rail-foot">
       <button
         type="button"
@@ -321,6 +334,17 @@ function onSelect(scope: PaperScope) {
 
   <aside v-else class="library-sidebar" data-testid="library-sidebar">
     <div class="sidebar-main">
+      <!-- 科研大脑入口（四期 M3，设计案 A）：左栏顶部。「一起科研吧」按钮（R7）落地后
+           与它同区块并排——这里先按同规格占位，方向不冲突。 -->
+      <button
+        type="button"
+        class="brain-entry"
+        data-testid="brain-open"
+        @click="emit('open-brain')"
+      >
+        <AppIcon name="brain" />
+        <span>科研大脑</span>
+      </button>
       <header class="pane-header">
         <h2>文献库</h2>
         <div class="header-actions">
@@ -494,6 +518,31 @@ function onSelect(scope: PaperScope) {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+}
+
+/* 科研大脑入口（四期 M3，设计案 A）：展开态在文献库头上方一条通栏钮。 */
+.brain-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 0;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  color: var(--fg);
+  background: var(--surface-warm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 4px);
+  cursor: pointer;
+}
+
+.brain-entry:hover {
+  background: var(--surface-hover);
+}
+
+.brain-entry svg {
+  flex: 0 0 auto;
+  color: var(--fg-2);
 }
 
 .header-actions {

@@ -108,6 +108,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   notes: "备注工具箱",
   knowledge: "知识工具箱（三元组列表与 2D 小图）",
   "knowledge-fullscreen": "知识 · 3D 全屏",
+  brain: "科研大脑 · 全库 3D 图谱",
   "assistant-permission": "科研助手 · 写操作确认",
 };
 

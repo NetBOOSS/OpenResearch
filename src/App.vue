@@ -11,6 +11,7 @@ import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
 import KnowledgeFullscreen from "./components/knowledge/KnowledgeFullscreen.vue";
+import BrainView from "./components/knowledge/BrainView.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import PermissionDialog from "./components/ai/PermissionDialog.vue";
 import { panelOpen } from "./ai/store";
@@ -152,7 +153,7 @@ function closePaper() {
 // ---------- 主区域视图（三期 R4/T3 起三个；R5-A/A1 加聊天视图）：首页 / 文献库 / 设置页 / 聊天 ----------
 
 /** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
-const activeView = ref<"home" | "library" | "settings" | "chat" | "knowledge">("home");
+const activeView = ref<"home" | "library" | "settings" | "chat" | "knowledge" | "brain">("home");
 
 /** 设置页里改了配置就加一：工具箱的模型状态据此重读（发送键偏好在 sendKey.ts 里是响应式的，不用经这里）。 */
 const settingsVersion = ref(0);
@@ -161,8 +162,9 @@ const settingsVersion = ref(0);
 let settingsReturnView: "home" | "library" | "chat" = "home";
 
 function openSettings() {
-  settingsReturnView =
-    activeView.value === "settings" || activeView.value === "knowledge" ? "home" : activeView.value;
+  const current: "home" | "library" | "chat" =
+    activeView.value === "library" || activeView.value === "chat" ? activeView.value : "home";
+  settingsReturnView = current;
   activeView.value = "settings";
 }
 
@@ -216,6 +218,16 @@ function enterKnowledge() {
 
 /** 退出知识全屏：回到阅读器那页（进来时一定开着文献）。 */
 function exitKnowledge() {
+  activeView.value = readingPaper.value !== null ? "library" : "home";
+}
+
+/** 进「科研大脑」全库视图（四期 M3，设计案 A）：左栏按钮打开，盖住式铺满中间区。 */
+function enterBrain() {
+  activeView.value = "brain";
+}
+
+/** 退出科研大脑：开着文献回阅读器那页，否则回首页。 */
+function exitBrain() {
   activeView.value = readingPaper.value !== null ? "library" : "home";
 }
 
@@ -281,6 +293,7 @@ function syncToolboxToWidth() {
       @changed="onTreeChanged"
       @open-settings="openSettings"
       @open-paper="openPaper($event)"
+      @open-brain="enterBrain"
     />
     <ReaderPane>
       <!-- 设置页与首页都是中间区的整页视图：铺满中间区、盖住下面的内容（不是弹窗），
@@ -303,6 +316,9 @@ function syncToolboxToWidth() {
         :paper-title="readingPaper.title"
         @close="exitKnowledge"
       />
+      <!-- 科研大脑全库视图（四期 M3，设计案 A）：同一待遇的盖住式整页视图；不依赖
+           开着文献（全库图），开着时阅读器在底下不卸载。 -->
+      <BrainView v-if="activeView === 'brain'" @close="exitBrain" />
       <!-- 阅读中切到首页 / 设置页 / 聊天视图：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、
            把译文面板和缩放清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页
            回来变成 3/9）。 -->
