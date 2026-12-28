@@ -11,7 +11,7 @@
  * 帧率用页面自己的 rAF 计数（与库内部渲染共用主线程，量到的是用户实际拿到的帧率）。
  */
 
-import type { KgGraph } from "./graph";
+import type { KgGraph } from "../../components/knowledge/graph3d";
 
 export interface PhaseResult {
   phase: string;

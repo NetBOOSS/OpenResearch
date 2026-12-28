@@ -8,31 +8,7 @@
  *   文献标题从 p4s-triples-*.json 补。文件没生成时返回 null，界面提示先跑 S1。
  */
 
-/** 节点（key 是归一实体名；真实数据里跨文献同名实体会带多个 paper）。 */
-export interface SpkNode {
-  key: string;
-  name: string;
-  papers: number[];
-  mentionCount: number;
-}
-
-/** 边（真实数据来自三元组；压测数据是采样的中文谓词）。 */
-export interface SpkLink {
-  source: string;
-  target: string;
-  predicate: string;
-  confidence: number;
-  paperId: number;
-  sourceSegment: number;
-  sourcePage: number;
-}
-
-export interface SpkGraph {
-  nodes: SpkNode[];
-  links: SpkLink[];
-  /** paper id → 标题（真实数据用；压测数据里也有假标题）。 */
-  titles: Map<number, string>;
-}
+import type { SpkGraph, SpkLink, SpkNode } from "../../components/knowledge/graph3d";
 
 /** mulberry32：确定性伪随机（同一个种子永远出同一份数据，便于复测）。 */
 function prng(seed: number): () => number {

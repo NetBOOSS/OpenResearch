@@ -45,6 +45,7 @@ import {
   lineTextOf,
   pageTextOf as layerTextOf,
   placeAnchor,
+  pointOfOffset,
   rangeOffsets,
   rectOf,
   resolveMarkOffsets,
@@ -91,6 +92,7 @@ import {
   requestNoteFocus,
   saveNoteContent,
 } from "../../reader/annotationStore";
+import { knowledgeJump } from "../../reader/knowledgeStore";
 import {
   addHighlight,
   highlightsOf,
@@ -692,6 +694,71 @@ watch(
     }
   },
 );
+
+// 「知识」标签点「跳到出处」（四期 M2）：翻页由 openRequest 总线负责，这里只负责
+// 在落定后的那一页上把出处实体闪一下——在文本层里找实体文本的首个落点，画一个
+// 短暂的高亮浮层（不碰备注 / 底色的标记，纯视觉提示）。找不到就不闪（页已翻到位）。
+watch(knowledgeJump, (request) => {
+  if (request !== null && request.paperId === props.paper.id) {
+    flashKnowledgeText(request.page, request.text, 0);
+  }
+});
+
+function flashKnowledgeText(page: number, text: string, attempt: number) {
+  const layer = textLayers.get(page);
+  const host = pageElementOf(page);
+  const needle = text.trim();
+  if (!layer || !host) {
+    // 页还没渲染（翻页途中）：等一等再试，最多 ~5 秒。
+    if (attempt < 20) {
+      setTimeout(() => flashKnowledgeText(page, text, attempt + 1), 250);
+    }
+    return;
+  }
+  if (needle === "") {
+    return;
+  }
+  const pageText = layerTextOf(layer).toLowerCase();
+  const index = pageText.indexOf(needle.toLowerCase());
+  if (index < 0) {
+    return;
+  }
+  const start = pointOfOffset(layer, index);
+  const end = pointOfOffset(layer, index + needle.length);
+  if (!start || !end) {
+    return;
+  }
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  const rect = rectOf(range);
+  const hostRect = host.getBoundingClientRect();
+  if (!rect || rect.width === 0) {
+    return;
+  }
+  // 同页旧闪浮层先拿掉。
+  host.querySelectorAll(".kg-flash").forEach((element) => element.remove());
+  const flash = document.createElement("div");
+  flash.className = "kg-flash";
+  flash.dataset.testid = "kg-flash";
+  flash.style.cssText = [
+    "position:absolute",
+    `left:${rect.left - hostRect.left - 4}px`,
+    `top:${rect.top - hostRect.top - 2}px`,
+    `width:${rect.width + 8}px`,
+    `height:${rect.height + 4}px`,
+    "border-radius:3px",
+    "background:var(--hl-blue, rgba(96,165,250,0.35))",
+    "pointer-events:none",
+    "z-index:6",
+    "transition:opacity 500ms ease 900ms",
+  ].join(";");
+  host.appendChild(flash);
+  requestAnimationFrame(() => {
+    flash.style.opacity = "0";
+  });
+  setTimeout(() => flash.remove(), 1500);
+}
 
 const notesByPage = computed(() => {
   const groups = new Map<number, NoteRecord[]>();

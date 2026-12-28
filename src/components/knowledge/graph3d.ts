@@ -1,5 +1,5 @@
 /**
- * 四期「科研大脑」S2 spike：3d-force-graph 的封装。
+ * 四期「科研大脑」：3d-force-graph 的封装（S2 spike 起家，M2 起产品全屏视图与 spike 基准共用）。
  *
  * 负责：建图与主题上色（背景透明用应用底色）、按文献来源着色、悬停卡片、
  * 点节点聚焦邻域（非邻域淡出）、相机工具（自动环绕 / 变焦脉冲 / 屏幕坐标换算）。
@@ -8,7 +8,31 @@
 
 import ForceGraph3D from "3d-force-graph";
 import type { ForceGraph3DInstance, LinkObject, NodeObject } from "3d-force-graph";
-import type { SpkGraph, SpkLink, SpkNode } from "./data";
+
+/** 图数据的通用形状（S2 spike 起，M2 产品视图与 spike 基准共用）。 */
+export interface SpkNode {
+  key: string;
+  name: string;
+  papers: number[];
+  mentionCount: number;
+}
+
+export interface SpkLink {
+  source: string;
+  target: string;
+  predicate: string;
+  confidence: number;
+  paperId: number;
+  sourceSegment: number;
+  sourcePage: number;
+}
+
+export interface SpkGraph {
+  nodes: SpkNode[];
+  links: SpkLink[];
+  /** paper id → 标题（展示用）。 */
+  titles: Map<number, string>;
+}
 
 /** 深浅两套配色：节点按文献来源着色，深色主题亮一点、浅色主题沉一点。 */
 export interface Palette {

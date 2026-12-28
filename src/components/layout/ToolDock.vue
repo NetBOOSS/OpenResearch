@@ -22,6 +22,7 @@ import {
 } from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
+import KnowledgePanel from "../knowledge/KnowledgePanel.vue";
 import AppIcon from "../common/AppIcon.vue";
 
 const props = defineProps<{
@@ -36,6 +37,8 @@ const emit = defineEmits<{
   "open-settings": [];
   /** 点了历史会话里的一条（R5-A/A1）：App 进主区的聊天视图。 */
   "open-chat": [];
+  /** 「知识」标签点了「3D 全屏」（四期 M2）：App 进主区的知识全屏视图。 */
+  "open-knowledge": [];
 }>();
 
 function toggle() {
@@ -129,6 +132,20 @@ onBeforeUnmount(() => {
         >
           备注
         </button>
+        <!-- 知识（四期 M2，owner 指定放备注右边）：只对打开的文献有意义，没开文献时置灰。 -->
+        <button
+          type="button"
+          role="tab"
+          class="seg-btn"
+          :class="{ 'is-active': toolbox.tab === 'knowledge' }"
+          :aria-selected="toolbox.tab === 'knowledge'"
+          :disabled="props.paper == null"
+          :title="props.paper == null ? '打开一篇文献后可用' : undefined"
+          data-testid="toolbox-tab-knowledge"
+          @click="selectTab('knowledge')"
+        >
+          知识
+        </button>
       </div>
       <div class="header-actions">
         <button
@@ -144,7 +161,8 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <!-- 两个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）。 -->
+    <!-- 三个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）；
+         「知识」标签没开文献时渲染占位说明（按钮已置灰，这里是兜底）。 -->
     <!-- 工具的确认框（R5-A/A1 起）挂在 App 顶层：聊天视图模式下整个工具箱都藏着，它得
          独立于工具箱存在——工具在主应用那头阻塞等着，读者不答它就按超时拒绝。 -->
     <AiPanel
@@ -154,7 +172,15 @@ onBeforeUnmount(() => {
       @open-settings="emit('open-settings')"
       @open-chat="emit('open-chat')"
     />
-    <NotesPanel v-else :paper="props.paper" />
+    <NotesPanel v-else-if="toolbox.tab === 'notes'" :paper="props.paper" />
+    <KnowledgePanel
+      v-else-if="toolbox.tab === 'knowledge' && props.paper != null"
+      :paper="props.paper"
+      @expand="emit('open-knowledge')"
+    />
+    <div v-else class="knowledge-placeholder" data-testid="knowledge-placeholder">
+      <p class="meta-note">打开一篇文献后，这里显示它的知识图谱。</p>
+    </div>
   </aside>
 
   <div
@@ -229,5 +255,15 @@ onBeforeUnmount(() => {
   padding-top: 8px;
   background-color: var(--bg);
   border-left: 1px solid var(--border);
+}
+
+.knowledge-placeholder {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--space-3, 12px);
+}
+
+.knowledge-placeholder p {
+  margin: 0;
 }
 </style>

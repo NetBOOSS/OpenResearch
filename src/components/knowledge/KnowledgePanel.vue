@@ -1,0 +1,632 @@
+<script setup lang="ts">
+/**
+ * 「知识」标签页（四期 M2，owner 原话：备注右边放一个「知识」的标签页）。
+ * 三块内容：本文子图（2D 小图 + 「3D 全屏」按钮）、三元组列表（按谓词筛选、
+ * 按置信度排序；行操作：跳出处 / 就地编辑 / 删除二次确认）、抽取状态条
+ * （未抽取 → 立即抽取；抽取中 → 段进度；完成 → 菜单里的重抽）。
+ * 编辑 / 删除写回 M1 的表（kg_update_triple / kg_delete_triple）后整块刷新。
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import {
+  kgDeleteTriple,
+  kgExtractPaperNow,
+  kgPaperExtraction,
+  kgPaperSubgraph,
+  kgReextractPaper,
+  kgUpdateTriple,
+  type PaperExtraction,
+  type Subgraph,
+} from "../../api/brain";
+import type { PaperRecord } from "../../api/library";
+import { requestKnowledgeJump } from "../../reader/knowledgeStore";
+import { requestOpenPaper } from "../../ai/refs";
+import MiniGraph2d from "./MiniGraph2d.vue";
+import AppIcon from "../common/AppIcon.vue";
+
+const props = defineProps<{ paper: PaperRecord }>();
+const emit = defineEmits<{ expand: [] }>();
+
+const state = reactive({
+  loading: true,
+  graph: null as Subgraph | null,
+  extraction: null as PaperExtraction | null,
+  error: "",
+});
+
+const filterPredicate = ref("");
+const sortBy = ref<"confidence" | "subject">("confidence");
+const editing = ref<number | null>(null);
+const editDraft = reactive({ subject: "", predicate: "", object: "" });
+const deleting = ref<number | null>(null);
+const menuOpen = ref(false);
+
+let timer: ReturnType<typeof setInterval> | null = null;
+
+async function refresh(): Promise<void> {
+  try {
+    const [graph, extraction] = await Promise.all([
+      kgPaperSubgraph(props.paper.id),
+      kgPaperExtraction(props.paper.id),
+    ]);
+    state.graph = graph;
+    state.extraction = extraction;
+    state.loading = false;
+    state.error = "";
+  } catch (cause) {
+    state.loading = false;
+    state.error = cause instanceof Error ? cause.message : String(cause);
+    stopPolling();
+  }
+}
+
+function startPolling() {
+  if (timer === null) {
+    timer = setInterval(() => void refresh(), 2000);
+  }
+}
+
+function stopPolling() {
+  if (timer !== null) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+onMounted(() => {
+  void refresh();
+  startPolling();
+});
+
+onBeforeUnmount(stopPolling);
+
+watch(
+  () => props.paper.id,
+  () => {
+    state.loading = true;
+    state.graph = null;
+    state.extraction = null;
+    filterPredicate.value = "";
+    editing.value = null;
+    deleting.value = null;
+    void refresh();
+    startPolling();
+  },
+);
+
+/** 抽取中 / 排队中才轮询，其他状态停在 2 秒一拍的第一拍之后停表（省 invoke）。 */
+watch(
+  () => state.extraction?.status,
+  (status, previous) => {
+    if (previous === "running" || previous === "pending") {
+      void refresh();
+    }
+    if (status !== "running" && status !== "pending") {
+      stopPolling();
+    }
+  },
+);
+
+const nodeNames = computed(() => {
+  const map = new Map<number, string>();
+  for (const node of state.graph?.nodes ?? []) {
+    map.set(node.id, node.name);
+  }
+  return map;
+});
+
+const predicates = computed(() => {
+  const counts = new Map<string, number>();
+  for (const edge of state.graph?.edges ?? []) {
+    counts.set(edge.predicateNorm, (counts.get(edge.predicateNorm) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+});
+
+const rows = computed(() => {
+  const edges = state.graph?.edges ?? [];
+  const filtered = filterPredicate.value
+    ? edges.filter((edge) => edge.predicateNorm === filterPredicate.value)
+    : edges;
+  const withNames = filtered.map((edge) => ({
+    edge,
+    subject: nodeNames.value.get(edge.subjectId) ?? `#${edge.subjectId}`,
+    object: nodeNames.value.get(edge.objectId) ?? `#${edge.objectId}`,
+  }));
+  if (sortBy.value === "confidence") {
+    withNames.sort(
+      (a, b) => b.edge.confidence - a.edge.confidence || a.subject.localeCompare(b.subject),
+    );
+  } else {
+    withNames.sort(
+      (a, b) => a.subject.localeCompare(b.subject) || a.object.localeCompare(b.object),
+    );
+  }
+  return withNames;
+});
+
+/** 状态条的文案。 */
+const statusText = computed(() => {
+  const extraction = state.extraction;
+  if (!extraction || extraction.status === null) {
+    return "这篇还没抽取过知识图谱。";
+  }
+  switch (extraction.status) {
+    case "pending":
+      return "排队中，等前面的文献抽完。";
+    case "running":
+      return `抽取中：第 ${extraction.segmentsDone}/${extraction.segmentsTotal} 段…`;
+    case "failed":
+      return `抽取失败：${extraction.lastError || "原因未知"}`;
+    default: {
+      const tokens = extraction.promptTokens + extraction.completionTokens;
+      const cost = tokens > 0 ? ` · ${tokens.toLocaleString("zh-Hans-CN")} tokens` : "";
+      return `已抽取 ${extraction.triples} 条三元组（${extraction.providerName} / ${extraction.model}${cost}）。`;
+    }
+  }
+});
+
+const canExtractNow = computed(() => {
+  const status = state.extraction?.status;
+  return status === null || status === "pending" || status === "failed";
+});
+
+async function extractNow() {
+  try {
+    await kgExtractPaperNow(props.paper.id);
+    await refresh();
+    startPolling();
+  } catch (cause) {
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+async function reextract() {
+  menuOpen.value = false;
+  try {
+    await kgReextractPaper(props.paper.id);
+    await refresh();
+    startPolling();
+  } catch (cause) {
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+/** 跳到出处：翻页走 openRequest 总线（芯片 / open_paper 同一条路），
+ * 高亮请求走 knowledgeStore（PdfReader 在当前页文本层里闪实体）。 */
+function jumpToSource(edge: Subgraph["edges"][number], subject: string, object: string) {
+  requestKnowledgeJump(props.paper.id, edge.sourcePage, subject || object);
+  requestOpenPaper(props.paper.id, edge.sourcePage);
+}
+
+function startEdit(
+  edge: Subgraph["edges"][number],
+  subject: string,
+  predicate: string,
+  object: string,
+) {
+  editing.value = edge.id;
+  editDraft.subject = subject;
+  editDraft.predicate = predicate;
+  editDraft.object = object;
+  deleting.value = null;
+}
+
+async function saveEdit(relationId: number) {
+  try {
+    await kgUpdateTriple(relationId, editDraft.subject, editDraft.predicate, editDraft.object);
+    editing.value = null;
+    await refresh();
+  } catch (cause) {
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+async function confirmDelete(relationId: number) {
+  try {
+    await kgDeleteTriple(relationId);
+    deleting.value = null;
+    await refresh();
+  } catch (cause) {
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+</script>
+
+<template>
+  <section class="knowledge-pane" data-testid="knowledge-pane">
+    <!-- 状态条 -->
+    <div class="kp-status" data-testid="knowledge-status">
+      <p class="meta-note kp-status-text" data-testid="knowledge-status-text">{{ statusText }}</p>
+      <div class="kp-status-actions">
+        <button
+          v-if="canExtractNow"
+          type="button"
+          class="btn btn-primary btn-sm"
+          data-testid="knowledge-extract-now"
+          @click="extractNow()"
+        >
+          {{ state.extraction?.status === "failed" ? "重试抽取" : "立即抽取" }}
+        </button>
+        <div v-if="state.extraction?.status === 'done'" class="kp-menu">
+          <button
+            type="button"
+            class="icon-btn"
+            data-testid="knowledge-menu"
+            title="更多操作"
+            aria-label="更多操作"
+            @click="menuOpen = !menuOpen"
+          >
+            <AppIcon name="dots" />
+          </button>
+          <div v-if="menuOpen" class="kp-menu-list" data-testid="knowledge-menu-list">
+            <button
+              type="button"
+              class="kp-menu-item"
+              data-testid="knowledge-reextract"
+              @click="reextract()"
+            >
+              重新抽取本文
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 子图 + 全屏入口 -->
+    <div class="kp-graph-block">
+      <div class="kp-graph-head">
+        <span class="kp-block-title">本文子图</span>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          data-testid="knowledge-expand"
+          :disabled="(state.graph?.nodes.length ?? 0) === 0"
+          @click="emit('expand')"
+        >
+          3D 全屏
+        </button>
+      </div>
+      <MiniGraph2d v-if="(state.graph?.nodes.length ?? 0) > 0" :graph="state.graph!" />
+      <p v-else-if="!state.loading" class="meta-note kp-empty" data-testid="knowledge-graph-empty">
+        还没有可展示的子图{{ canExtractNow ? "，先抽取一次" : "" }}。
+      </p>
+    </div>
+
+    <!-- 三元组列表 -->
+    <div class="kp-list-block">
+      <div class="kp-list-toolbar">
+        <span class="kp-block-title">三元组（{{ rows.length }}）</span>
+        <select
+          v-model="filterPredicate"
+          class="kp-filter"
+          aria-label="按谓词筛选"
+          data-testid="knowledge-filter"
+        >
+          <option value="">全部谓词</option>
+          <option v-for="[norm, count] in predicates" :key="norm" :value="norm">
+            {{ norm }}（{{ count }}）
+          </option>
+        </select>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          data-testid="knowledge-sort"
+          @click="sortBy = sortBy === 'confidence' ? 'subject' : 'confidence'"
+        >
+          {{ sortBy === "confidence" ? "按置信度" : "按主语" }}
+        </button>
+      </div>
+
+      <ul class="kp-list" data-testid="knowledge-list">
+        <li
+          v-for="{ edge, subject, object } in rows"
+          :key="edge.id"
+          class="kp-row"
+          :data-testid="`knowledge-row-${edge.id}`"
+        >
+          <template v-if="editing === edge.id">
+            <div class="kp-edit" :data-testid="`knowledge-edit-${edge.id}`">
+              <input v-model="editDraft.subject" class="kp-edit-input" aria-label="主语" />
+              <input
+                v-model="editDraft.predicate"
+                class="kp-edit-input kp-edit-mid"
+                aria-label="谓词"
+              />
+              <input v-model="editDraft.object" class="kp-edit-input" aria-label="宾语" />
+              <span class="kp-edit-actions">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  :data-testid="`knowledge-save-${edge.id}`"
+                  @click="saveEdit(edge.id)"
+                >
+                  保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  :data-testid="`knowledge-cancel-${edge.id}`"
+                  @click="editing = null"
+                >
+                  取消
+                </button>
+              </span>
+            </div>
+          </template>
+          <template v-else-if="deleting === edge.id">
+            <div class="kp-delete" :data-testid="`knowledge-confirm-${edge.id}`">
+              <span class="kp-delete-text">删除这条三元组？</span>
+              <span class="kp-edit-actions">
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  :data-testid="`knowledge-delete-yes-${edge.id}`"
+                  @click="confirmDelete(edge.id)"
+                >
+                  删除
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  :data-testid="`knowledge-delete-no-${edge.id}`"
+                  @click="deleting = null"
+                >
+                  取消
+                </button>
+              </span>
+            </div>
+          </template>
+          <template v-else>
+            <p class="kp-triple">
+              <span class="kp-entity" :title="subject">{{ subject }}</span>
+              <span class="kp-predicate mono" :title="edge.predicateNorm"
+                >—{{ edge.predicate }}→</span
+              >
+              <span class="kp-entity" :title="object">{{ object }}</span>
+            </p>
+            <p class="kp-row-meta mono">
+              P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} · {{ edge.confidence.toFixed(2) }}
+            </p>
+            <span class="kp-row-actions">
+              <button
+                type="button"
+                class="icon-btn kp-action"
+                :data-testid="`knowledge-jump-${edge.id}`"
+                title="跳到出处"
+                aria-label="跳到出处"
+                @click="jumpToSource(edge, subject, object)"
+              >
+                <AppIcon name="crosshair" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn kp-action"
+                :data-testid="`knowledge-edit-btn-${edge.id}`"
+                title="编辑"
+                aria-label="编辑"
+                @click="startEdit(edge, subject, edge.predicate, object)"
+              >
+                <AppIcon name="pencil" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn kp-action"
+                :data-testid="`knowledge-delete-btn-${edge.id}`"
+                title="删除"
+                aria-label="删除"
+                @click="deleting = edge.id"
+              >
+                <AppIcon name="trash" />
+              </button>
+            </span>
+          </template>
+        </li>
+      </ul>
+      <p
+        v-if="!state.loading && rows.length === 0"
+        class="meta-note kp-empty"
+        data-testid="knowledge-list-empty"
+      >
+        没有三元组{{ filterPredicate !== "" ? "（换个谓词筛选）" : "" }}。
+      </p>
+    </div>
+
+    <p v-if="state.error !== ''" class="meta-note is-error" data-testid="knowledge-error">
+      {{ state.error }}
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.knowledge-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3, 12px);
+}
+
+.kp-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
+}
+
+.kp-status-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.kp-status-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 4px);
+}
+
+.kp-menu {
+  position: relative;
+}
+
+.kp-menu-list {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  margin-top: 4px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 4px);
+}
+
+.kp-menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: var(--text-sm, 13px);
+  color: var(--fg);
+  background: none;
+  border: none;
+  border-radius: var(--radius-lg, 4px);
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.kp-menu-item:hover {
+  background: var(--surface-hover);
+}
+
+.kp-block-title {
+  font-size: var(--text-sm, 13px);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.kp-graph-head,
+.kp-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-2, 8px);
+}
+
+.kp-graph-head .kp-block-title,
+.kp-list-toolbar .kp-block-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kp-filter {
+  max-width: 130px;
+}
+
+.kp-empty {
+  margin: 0;
+}
+
+.kp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kp-row {
+  position: relative;
+  padding: 6px 88px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg, 4px);
+}
+
+.kp-row:hover {
+  background: var(--surface);
+  border-color: var(--border-soft);
+}
+
+.kp-triple {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-sm, 13px);
+  line-height: 1.5;
+}
+
+.kp-entity {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kp-predicate {
+  flex: 0 0 auto;
+  color: var(--fg-2);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kp-row-meta {
+  margin: 2px 0 0;
+  font-size: var(--text-xs, 12px);
+  color: var(--muted);
+}
+
+.kp-row-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: none;
+  gap: 2px;
+}
+
+.kp-row:hover .kp-row-actions {
+  display: inline-flex;
+}
+
+.kp-action {
+  padding: 2px;
+}
+
+.kp-edit,
+.kp-delete {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kp-edit-input {
+  min-width: 0;
+  flex: 1 1 60px;
+}
+
+.kp-edit-mid {
+  flex: 0 1 84px;
+}
+
+.kp-edit-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.kp-delete-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm, 13px);
+  color: var(--fg-2);
+}
+</style>

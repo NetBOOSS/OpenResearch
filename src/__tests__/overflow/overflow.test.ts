@@ -106,6 +106,8 @@ const VIEW_TITLES: Record<ViewName, string> = {
   settings: "设置",
   "settings-modal": "设置 · 添加供应商",
   notes: "备注工具箱",
+  knowledge: "知识工具箱（三元组列表与 2D 小图）",
+  "knowledge-fullscreen": "知识 · 3D 全屏",
   "assistant-permission": "科研助手 · 写操作确认",
 };
 

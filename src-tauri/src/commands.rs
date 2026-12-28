@@ -1171,6 +1171,55 @@ pub fn kg_paper_subgraph(
     crate::brain::paper_subgraph(&conn, paper_id)
 }
 
+/// M2「知识」标签页：这篇的抽取状态（未抽取 / 排队 / 抽取中进度 / 完成 / 失败）。
+#[tauri::command]
+pub fn kg_paper_extraction(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<crate::brain::edit::PaperExtraction, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::edit::paper_extraction(&conn, paper_id)
+}
+
+/// M2：就地编辑一条三元组（主/谓/宾写回 M1 表并重算归一）。
+#[tauri::command]
+pub fn kg_update_triple(
+    state: State<'_, AppState>,
+    relation_id: i64,
+    subject: String,
+    predicate: String,
+    object: String,
+) -> Result<crate::brain::edit::TripleEditOutcome, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::edit::update_triple(
+        &conn,
+        relation_id,
+        &crate::brain::edit::TripleEdit {
+            subject,
+            predicate,
+            object,
+        },
+    )
+}
+
+/// M2：删除一条三元组（前端先二次确认）。
+#[tauri::command]
+pub fn kg_delete_triple(state: State<'_, AppState>, relation_id: i64) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::edit::delete_triple(&conn, relation_id)
+}
+
+/// M2：强制重抽本文（顶掉当前内容指纹的完整批次并手动入队置顶）。
+#[tauri::command]
+pub fn kg_reextract_paper(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::edit::reextract_paper(&conn, paper_id)?;
+    }
+    state.brain.wake();
+    Ok(())
+}
+
 /// 全库合并图（M3 软件级 3D 视图的数据源）。`max_nodes` 缺省 2000，超出按度数裁剪。
 #[tauri::command]
 pub fn kg_library_graph(

@@ -12,8 +12,9 @@
  */
 
 import { Bench, type PhaseResult } from "./bench";
-import { loadReal, stressLoad, type SpkGraph, type SpkNode } from "./data";
-import { DARK, KgGraph, LIGHT, type Palette } from "./graph";
+import { loadReal, stressLoad } from "./data";
+import type { SpkGraph, SpkNode } from "../../components/knowledge/graph3d";
+import { DARK, KgGraph, LIGHT, type Palette } from "../../components/knowledge/graph3d";
 
 const params = new URLSearchParams(location.search);
 
@@ -181,7 +182,7 @@ async function main(): Promise<void> {
         );
       }
       await sleep(1200);
-      const node = data.nodes.find((n) => n.key === key);
+      const node = data.nodes.find((n: { key: string }) => n.key === key);
       if (node) graph.onSelect?.(node);
       setStatus(`演示：悬停「${node?.name ?? key}」出卡片 + 点击聚焦邻域`);
     }

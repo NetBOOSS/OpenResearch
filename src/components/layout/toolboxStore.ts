@@ -1,5 +1,6 @@
 /**
- * 右侧工具箱的跨组件状态（三期 R1/T2；R5/C2 加宽度）：收起状态、当前标签与展开宽度。
+ * 右侧工具箱的跨组件状态（三期 R1/T2；R5/C2 加宽度；四期 M2 加「知识」标签）：
+ * 收起状态、当前标签与展开宽度。
  *
  * 收起是 T1 的骨架（App 也参与自动收起）；标签放在这里是因为「阅读器工具栏的备注按钮
  * 要能把工具箱切到备注标签」（T3），状态放组件 prop 里要穿过两层。宽度（260–560，默认
@@ -7,7 +8,7 @@
  */
 import { reactive, watch } from "vue";
 
-export type ToolboxTab = "ai" | "notes";
+export type ToolboxTab = "ai" | "notes" | "knowledge";
 
 /** 工具箱宽度（R5/C2，owner 意见 14）：拖左缘调节，下限 260 / 上限 560，默认 340。 */
 export const TOOLBOX_MIN_WIDTH = 260;
@@ -28,7 +29,12 @@ function readCollapsed(): boolean {
 
 function readTab(): ToolboxTab {
   try {
-    return localStorage.getItem(TAB_KEY) === "notes" ? "notes" : "ai";
+    const raw = localStorage.getItem(TAB_KEY);
+    // 「知识」标签只在开着文献时有意义；没开文献时读到它也回 AI（Dock 上另有置灰保护）。
+    if (raw === "notes" || raw === "knowledge") {
+      return raw;
+    }
+    return "ai";
   } catch {
     return "ai";
   }

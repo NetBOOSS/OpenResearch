@@ -10,6 +10,7 @@ import ChatView from "./components/layout/ChatView.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
+import KnowledgeFullscreen from "./components/knowledge/KnowledgeFullscreen.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import PermissionDialog from "./components/ai/PermissionDialog.vue";
 import { panelOpen } from "./ai/store";
@@ -151,7 +152,7 @@ function closePaper() {
 // ---------- 主区域视图（三期 R4/T3 起三个；R5-A/A1 加聊天视图）：首页 / 文献库 / 设置页 / 聊天 ----------
 
 /** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
-const activeView = ref<"home" | "library" | "settings" | "chat">("home");
+const activeView = ref<"home" | "library" | "settings" | "chat" | "knowledge">("home");
 
 /** 设置页里改了配置就加一：工具箱的模型状态据此重读（发送键偏好在 sendKey.ts 里是响应式的，不用经这里）。 */
 const settingsVersion = ref(0);
@@ -160,7 +161,8 @@ const settingsVersion = ref(0);
 let settingsReturnView: "home" | "library" | "chat" = "home";
 
 function openSettings() {
-  settingsReturnView = activeView.value === "settings" ? "home" : activeView.value;
+  settingsReturnView =
+    activeView.value === "settings" || activeView.value === "knowledge" ? "home" : activeView.value;
   activeView.value = "settings";
 }
 
@@ -203,6 +205,18 @@ function exitChat() {
   activeView.value =
     chatReturnView.value === "library" && readingPaper.value !== null ? "library" : "home";
   chatNotice.value = null;
+}
+
+/** 进「知识」3D 全屏（四期 M2）：只对打开的文献有意义（按钮在没开文献时置灰，这里兜底）。 */
+function enterKnowledge() {
+  if (readingPaper.value !== null) {
+    activeView.value = "knowledge";
+  }
+}
+
+/** 退出知识全屏：回到阅读器那页（进来时一定开着文献）。 */
+function exitKnowledge() {
+  activeView.value = readingPaper.value !== null ? "library" : "home";
 }
 
 /** 左栏收不收起：记在本地，下次打开应用还是这个状态。 */
@@ -281,6 +295,14 @@ function syncToolboxToWidth() {
       <!-- 聊天视图（三期 R5-A/A1，owner 意见 1b/8/10a）：整页会话视图。开着的时候右侧
            工具箱整体隐藏；退出（返回文献库 / 阅读）恢复原来的布局。 -->
       <ChatView v-if="activeView === 'chat'" :notice="chatNotice" @exit="exitChat" />
+      <!-- 知识 3D 全屏（四期 M2）：与设置页同一待遇——铺满中间区盖住阅读器（不卸载），
+           Esc / ✕ 回阅读器。只从「知识」标签的「3D 全屏」进来，一定开着文献。 -->
+      <KnowledgeFullscreen
+        v-if="activeView === 'knowledge' && readingPaper !== null"
+        :paper-id="readingPaper.id"
+        :paper-title="readingPaper.title"
+        @close="exitKnowledge"
+      />
       <!-- 阅读中切到首页 / 设置页 / 聊天视图：阅读器只是被盖住、不卸载——卸载重建会重载 PDF、
            把译文面板和缩放清掉，还会落回文献列表加载时记着的页码（实测读到 7/9，从设置页
            回来变成 3/9）。 -->
@@ -311,6 +333,7 @@ function syncToolboxToWidth() {
       :settings-version="settingsVersion"
       @open-settings="openSettings"
       @open-chat="enterChat()"
+      @open-knowledge="enterKnowledge"
     />
     <!-- 工具的确认框挂在应用顶层（R5-A/A1 从工具箱挪出来）：聊天视图模式下工具箱藏着，
          它也得在——工具在主应用那头阻塞等着，读者不答就按超时拒绝。固定在右上角。 -->

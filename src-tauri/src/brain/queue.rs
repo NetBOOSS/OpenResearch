@@ -39,8 +39,9 @@ pub fn queue_paused(conn: &Connection) -> bool {
         == Some("on")
 }
 
-/// 入队一篇（已有队列行的：failed → pending 视为重抽；done 的除非内容变了否则
-/// 由批次指纹在抽取时短路，这里不动它）。`manual` 的篇排在自动篇前面。
+/// 入队一篇（已有队列行的：failed → pending 视为重抽；done 的**只在手动入队时**
+/// 回到 pending——自动路径不动已完成篇，指纹去重本来就挡着，别把队列状态翻花）。
+/// `manual` 的篇排在自动篇前面。
 pub fn enqueue(conn: &Connection, paper_id: i64, manual: bool) -> Result<bool, String> {
     if conn
         .query_row("SELECT 1 FROM papers WHERE id = ?1", [paper_id], |_| Ok(()))
@@ -52,7 +53,10 @@ pub fn enqueue(conn: &Connection, paper_id: i64, manual: bool) -> Result<bool, S
         .execute(
             "INSERT INTO kg_queue(paper_id, status, manual) VALUES (?1, 'pending', ?2)
              ON CONFLICT(paper_id) DO UPDATE SET
-                 status = CASE WHEN kg_queue.status = 'failed' THEN 'pending' ELSE kg_queue.status END,
+                 status = CASE
+                     WHEN kg_queue.status = 'failed' THEN 'pending'
+                     WHEN kg_queue.status = 'done' AND excluded.manual = 1 THEN 'pending'
+                     ELSE kg_queue.status END,
                  manual = MAX(kg_queue.manual, excluded.manual)",
             rusqlite::params![paper_id, manual as i64],
         )

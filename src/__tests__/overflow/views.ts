@@ -25,6 +25,8 @@ export type ViewName =
   | "settings"
   | "settings-modal"
   | "notes"
+  | "knowledge"
+  | "knowledge-fullscreen"
   | "assistant-permission";
 
 /** 全部关键视图（与原型 8 页的对应关系见 overflow.test.ts 的 VIEW_TITLES）。 */
@@ -43,6 +45,8 @@ export const VIEWS: ViewName[] = [
   "settings",
   "settings-modal",
   "notes",
+  "knowledge",
+  "knowledge-fullscreen",
   "assistant-permission",
 ];
 
@@ -179,7 +183,10 @@ export async function openPaper(page: Page, index = 0, keyword?: string): Promis
 }
 
 /** 在工具箱里选标签。 */
-export async function selectToolboxTab(page: Page, tab: "ai" | "notes"): Promise<void> {
+export async function selectToolboxTab(
+  page: Page,
+  tab: "ai" | "notes" | "knowledge",
+): Promise<void> {
   if ((await page.locator(tid("tool-dock-expand")).count()) > 0) {
     await page.locator(tid("tool-dock-expand")).click();
   }
@@ -709,6 +716,34 @@ export async function openView(
           !!document.querySelector('[data-testid="notes-list"] [data-testid^="annotation-item-"]'),
       );
       await page.waitForTimeout(300);
+      return;
+    case "knowledge":
+      // 「知识」标签（四期 M2）：开着文献切到第三枚标签，等子图与三元组列表都画出来。
+      await goHome(page);
+      await openPaper(page, index, options.paperKeyword);
+      await selectToolboxTab(page, "knowledge");
+      await waitFor(
+        page,
+        "知识面板与三元组列表",
+        () =>
+          !!document.querySelector('[data-testid="knowledge-pane"]') &&
+          !!document.querySelector(
+            '[data-testid="knowledge-list"] [data-testid^="knowledge-row-"]',
+          ),
+      );
+      await page.waitForTimeout(400);
+      return;
+    case "knowledge-fullscreen":
+      // 「知识」标签的 3D 全屏（四期 M2）：整页盖住阅读器，量的是头部（标题 + 搜索框 + ✕）
+      // 与画布容器——WebGL 在无头环境起不来时组件显示错误行，照样量得出溢出。
+      await openView(page, "knowledge");
+      await page.locator(tid("knowledge-expand")).click();
+      await waitFor(
+        page,
+        "知识全屏视图",
+        () => !!document.querySelector('[data-testid="knowledge-fullscreen"]'),
+      );
+      await page.waitForTimeout(600);
       return;
   }
 }

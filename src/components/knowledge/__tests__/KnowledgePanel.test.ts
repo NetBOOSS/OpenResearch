@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import KnowledgePanel from "../KnowledgePanel.vue";
+import type { PaperExtraction, Subgraph } from "../../../api/brain";
+import type { PaperRecord } from "../../../api/library";
+
+const mocks = vi.hoisted(() => ({
+  kgPaperSubgraph: vi.fn(),
+  kgPaperExtraction: vi.fn(),
+  kgUpdateTriple: vi.fn(),
+  kgDeleteTriple: vi.fn(),
+  kgExtractPaperNow: vi.fn(),
+  kgReextractPaper: vi.fn(),
+  requestKnowledgeJump: vi.fn(),
+  requestOpenPaper: vi.fn(),
+}));
+
+vi.mock("../../../api/brain", () => ({
+  kgPaperSubgraph: mocks.kgPaperSubgraph,
+  kgPaperExtraction: mocks.kgPaperExtraction,
+  kgUpdateTriple: mocks.kgUpdateTriple,
+  kgDeleteTriple: mocks.kgDeleteTriple,
+  kgExtractPaperNow: mocks.kgExtractPaperNow,
+  kgReextractPaper: mocks.kgReextractPaper,
+}));
+
+vi.mock("../../../reader/knowledgeStore", () => ({
+  requestKnowledgeJump: mocks.requestKnowledgeJump,
+  knowledgeJump: { value: null },
+}));
+
+vi.mock("../../../ai/refs", () => ({
+  requestOpenPaper: mocks.requestOpenPaper,
+  openRequest: { value: null },
+  paperTitles: { value: new Map() },
+  titleVersion: { value: 0 },
+}));
+
+enableAutoUnmount(afterEach);
+
+const paper: PaperRecord = {
+  id: 8,
+  collectionId: 3,
+  title: "Grounding LLM Reasoning",
+  authors: "",
+  year: null,
+  journal: "",
+  remarks: "",
+  createdAt: "2026-12-27 10:00:00",
+  updatedAt: "2026-12-27 10:00:00",
+  currentPage: 1,
+  totalPages: 26,
+  filePath: "papers/8.pdf",
+  fileSize: 1,
+} as unknown as PaperRecord;
+
+function subgraph(): Subgraph {
+  return {
+    paperId: 8,
+    nodes: [
+      { id: 1, name: "R-GCN", mentionCount: 9, firstSeenSegment: 1 },
+      { id: 2, name: "message passing", mentionCount: 5, firstSeenSegment: 2 },
+      { id: 3, name: "FB15k-237", mentionCount: 3, firstSeenSegment: 3 },
+    ],
+    edges: [
+      {
+        id: 11,
+        subjectId: 1,
+        objectId: 2,
+        predicate: "采用",
+        predicateNorm: "使用",
+        confidence: 0.92,
+        sourceSegment: 2,
+        sourcePage: 1,
+      },
+      {
+        id: 12,
+        subjectId: 1,
+        objectId: 3,
+        predicate: "评估于",
+        predicateNorm: "评估于",
+        confidence: 0.81,
+        sourceSegment: 3,
+        sourcePage: 5,
+      },
+    ],
+  };
+}
+
+function extraction(partial: Partial<PaperExtraction>): PaperExtraction {
+  return {
+    paperId: 8,
+    status: "done",
+    segmentsDone: 3,
+    segmentsTotal: 3,
+    triples: 2,
+    promptTokens: 1200,
+    completionTokens: 300,
+    model: "deepseek-flash",
+    providerName: "DeepSeek",
+    finishedAt: "2026-12-27 04:51:30",
+    lastError: "",
+    ...partial,
+  };
+}
+
+async function open(state: Partial<PaperExtraction> = {}, graph: Subgraph | null = null) {
+  mocks.kgPaperSubgraph.mockResolvedValue(graph ?? subgraph());
+  mocks.kgPaperExtraction.mockResolvedValue(extraction(state));
+  const wrapper = mount(KnowledgePanel, { props: { paper }, attachTo: document.body });
+  await flushPromises();
+  return wrapper;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.kgUpdateTriple.mockResolvedValue(undefined);
+  mocks.kgDeleteTriple.mockResolvedValue(undefined);
+  mocks.kgExtractPaperNow.mockResolvedValue(undefined);
+  mocks.kgReextractPaper.mockResolvedValue(undefined);
+});
+
+describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
+  it("已完成态：状态条带摘要读数、子图与三元组列表都渲染，行内容对得上", async () => {
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="knowledge-status-text"]').text()).toContain(
+      "已抽取 2 条三元组（DeepSeek / deepseek-flash · 1,500 tokens）",
+    );
+    expect(wrapper.find('[data-testid="kg-mini-graph"]').exists()).toBe(true);
+    const rows = wrapper.findAll('[data-testid^="knowledge-row-"]');
+    expect(rows.length).toBe(2);
+    // 默认按置信度排序：0.92 的「采用」在前。
+    expect(rows[0].text()).toContain("R-GCN");
+    expect(rows[0].text()).toContain("—采用→");
+    expect(rows[0].text()).toContain("message passing");
+    expect(rows[0].text()).toContain("P1 · 段2 · 0.92");
+  });
+
+  it("谓词筛选与排序切换", async () => {
+    const wrapper = await open();
+    await wrapper.find('[data-testid="knowledge-filter"]').setValue("评估于");
+    expect(wrapper.findAll('[data-testid^="knowledge-row-"]').length).toBe(1);
+    expect(wrapper.find('[data-testid="knowledge-row-12"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="knowledge-filter"]').setValue("");
+    await wrapper.find('[data-testid="knowledge-sort"]').trigger("click");
+    expect(wrapper.find('[data-testid="knowledge-sort"]').text()).toBe("按主语");
+  });
+
+  it("未抽取态：状态条引导、立即抽取走 M1 队列；抽取中显示段进度", async () => {
+    // 这一篇还没有子图：抽取状态与子图是两回事，空图时给「先抽取一次」的引导。
+    const wrapper = await open({ status: null, triples: 0 }, { paperId: 8, nodes: [], edges: [] });
+    expect(wrapper.find('[data-testid="knowledge-status-text"]').text()).toContain("还没抽取过");
+    expect(wrapper.find('[data-testid="knowledge-graph-empty"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-expand"]').attributes("disabled")).toBeDefined();
+
+    await wrapper.find('[data-testid="knowledge-extract-now"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgExtractPaperNow).toHaveBeenCalledWith(8);
+
+    const running = await open({
+      status: "running",
+      segmentsDone: 12,
+      segmentsTotal: 37,
+    });
+    expect(running.find('[data-testid="knowledge-status-text"]').text()).toContain(
+      "抽取中：第 12/37 段",
+    );
+  });
+
+  it("失败态：错误可见、按钮文案变「重试抽取」；完成态的重抽在菜单里", async () => {
+    const failed = await open({ status: "failed", lastError: "段 3 两次调用都失败：超时" });
+    expect(failed.find('[data-testid="knowledge-status-text"]').text()).toContain("抽取失败");
+    expect(failed.find('[data-testid="knowledge-extract-now"]').text()).toBe("重试抽取");
+
+    const done = await open();
+    expect(done.find('[data-testid="knowledge-extract-now"]').exists()).toBe(false);
+    await done.find('[data-testid="knowledge-menu"]').trigger("click");
+    await done.find('[data-testid="knowledge-reextract"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgReextractPaper).toHaveBeenCalledWith(8);
+  });
+
+  it("跳到出处：翻页走 openRequest 总线，高亮请求带主语实体", async () => {
+    const wrapper = await open();
+    await wrapper.find('[data-testid="knowledge-jump-12"]').trigger("click");
+    expect(mocks.requestKnowledgeJump).toHaveBeenCalledWith(8, 5, "R-GCN");
+    expect(mocks.requestOpenPaper).toHaveBeenCalledWith(8, 5);
+  });
+
+  it("编辑：就地三格改完保存走 kg_update_triple，之后整块刷新", async () => {
+    const wrapper = await open();
+    await wrapper.find('[data-testid="knowledge-edit-btn-11"]').trigger("click");
+    const edit = wrapper.find('[data-testid="knowledge-edit-11"]');
+    expect(edit.exists()).toBe(true);
+    const inputs = edit.findAll("input");
+    expect(inputs.length).toBe(3);
+    await inputs[1].setValue("使用");
+    await inputs[2].setValue("FB15k-237");
+    await wrapper.find('[data-testid="knowledge-save-11"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgUpdateTriple).toHaveBeenCalledWith(11, "R-GCN", "使用", "FB15k-237");
+    expect(mocks.kgPaperSubgraph.mock.calls.length).toBeGreaterThanOrEqual(2);
+    // 出错（撞键）原样展示，编辑框不消失。
+    mocks.kgUpdateTriple.mockRejectedValue(
+      new Error("库里已有同一条（主语·谓词·宾语都相同）的三元组"),
+    );
+    await wrapper.find('[data-testid="knowledge-edit-btn-11"]').trigger("click");
+    await wrapper.find('[data-testid="knowledge-save-11"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="knowledge-error"]').text()).toContain("已有同一条");
+  });
+
+  it("删除：二次确认后才发命令，取消不发", async () => {
+    const wrapper = await open();
+    await wrapper.find('[data-testid="knowledge-delete-btn-11"]').trigger("click");
+    expect(mocks.kgDeleteTriple).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="knowledge-confirm-11"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="knowledge-delete-no-11"]').trigger("click");
+    expect(mocks.kgDeleteTriple).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-testid="knowledge-delete-btn-11"]').trigger("click");
+    await wrapper.find('[data-testid="knowledge-delete-yes-11"]').trigger("click");
+    await flushPromises();
+    expect(mocks.kgDeleteTriple).toHaveBeenCalledWith(11);
+  });
+
+  it("「3D 全屏」按钮：有子图时可点并向上发 expand", async () => {
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="knowledge-expand"]').attributes("disabled")).toBeUndefined();
+    await wrapper.find('[data-testid="knowledge-expand"]').trigger("click");
+    expect(wrapper.emitted("expand")).toHaveLength(1);
+  });
+
+  it("命令不可用：错误行展示且不再轮询", async () => {
+    mocks.kgPaperSubgraph.mockRejectedValue(new Error("invoke 只在应用里可用"));
+    mocks.kgPaperExtraction.mockRejectedValue(new Error("invoke 只在应用里可用"));
+    const wrapper = mount(KnowledgePanel, { props: { paper } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="knowledge-error"]').text()).toContain(
+      "invoke 只在应用里可用",
+    );
+  });
+});

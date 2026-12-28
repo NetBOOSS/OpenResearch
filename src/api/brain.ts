@@ -25,7 +25,7 @@ export interface BrainStatus {
   totalCompletionTokens: number;
 }
 
-/** 一篇文献的子图（M2「知识」标签页的数据源；M1 只做命令级验证）。 */
+/** 一篇文献的子图（M2「知识」标签页的数据源）。 */
 export interface Subgraph {
   paperId: number;
   nodes: {
@@ -44,6 +44,22 @@ export interface Subgraph {
     sourceSegment: number;
     sourcePage: number;
   }[];
+}
+
+/** 「知识」标签页状态条：这篇的抽取进度与摘要。 */
+export interface PaperExtraction {
+  paperId: number;
+  /** 队列状态：pending / running / done / failed；null = 还没进过队列。 */
+  status: string | null;
+  segmentsDone: number;
+  segmentsTotal: number;
+  triples: number;
+  promptTokens: number;
+  completionTokens: number;
+  model: string;
+  providerName: string;
+  finishedAt: string | null;
+  lastError: string;
 }
 
 /** 全库合并图（M3 软件级 3D 视图的数据源）。 */
@@ -101,4 +117,29 @@ export function kgPaperSubgraph(paperId: number): Promise<Subgraph> {
 /** `maxNodes` 缺省 2000，超出按度数裁剪并报省略数。 */
 export function kgLibraryGraph(maxNodes?: number): Promise<LibraryGraph> {
   return invoke<LibraryGraph>("kg_library_graph", { maxNodes: maxNodes ?? null });
+}
+
+/** M2：这篇的抽取状态（状态条数据源）。 */
+export function kgPaperExtraction(paperId: number): Promise<PaperExtraction> {
+  return invoke<PaperExtraction>("kg_paper_extraction", { paperId });
+}
+
+/** M2：就地编辑一条三元组（主/谓/宾写回 M1 表并重算归一）。 */
+export function kgUpdateTriple(
+  relationId: number,
+  subject: string,
+  predicate: string,
+  object: string,
+): Promise<void> {
+  return invoke("kg_update_triple", { relationId, subject, predicate, object });
+}
+
+/** M2：删除一条三元组（前端先二次确认）。 */
+export function kgDeleteTriple(relationId: number): Promise<void> {
+  return invoke("kg_delete_triple", { relationId });
+}
+
+/** M2：强制重抽本文（顶掉当前指纹的完整批次并手动入队置顶）。 */
+export function kgReextractPaper(paperId: number): Promise<void> {
+  return invoke("kg_reextract_paper", { paperId });
 }
