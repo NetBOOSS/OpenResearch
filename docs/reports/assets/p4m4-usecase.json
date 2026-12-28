@@ -1,0 +1,265 @@
+{
+ "documentSession": {
+  "id": 8,
+  "paperId": 8,
+  "question": "这篇文章的核心方法涉及哪些实体关系？用知识图谱工具查一下，回答时给出处。",
+  "answerHead": "我这次实际用知识图谱工具查一下，不凭标题推测。图谱已抽取完成（574 个实体、425 条关系）。我再查看几个核心实体的相邻关系。再补查两个高频实体，并核对关键页码的原文。知识图谱里确实有内容：这篇文献（ref:8）已抽取 **574 个实体、425 条关系**。我做了摘要查询，并进行了几轮实体查询，核心方法涉及的实体关系大致可归纳为下面五组。**注意：图谱三元组是自动抽取的，我逐条核对了原文，其中有两处需要以原文为准（见最后）。**\n\n## 一、证据状态 R：能量从哪里来\n\n- `observed evidence state` —包含→ entity anchors / typed relation residuals / path composition / reliability costs / support regions（ref:8#p2）\n- `observed evidence state` —诱导→ energy（ref:8#p2）\n- `observed evidence state and its retrieved KG snapshot` —表示→ R, G_R（ref:8#p5）\n- `query-dependent evidence state` —基于→ retrieval、graph traversal、tool calls（ref:8#p18）\n"
+ },
+ "softwareSession": {
+  "id": 9,
+  "question": "我全库里关于 knowledge graph 的知识图谱长什么样？给我摘要和高频实体，说出处。",
+  "answerHead": "## 一、全库知识图谱摘要\n\n- 全库共 5 篇文献，其中**已有 2 篇抽取出了图谱**，合计 **1072 个实体、888 条关系**：\n  - ref:8《Grounding LLM Reasoning under Incomplete Graph Evidence》— 574 个实体、425 条关系\n  - ref:9《Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples》— 498 个实体、463 条关系\n- 还有 3 篇尚未抽取图谱：id=2《Neural Architectures for Named Entity Recognition》、id=6《Modeling Relational Data with Graph Convolutional Networks》、id=7《Meta Relational Learning for Few-Shot Link Prediction in Knowledge Graphs》。这三篇要在「知识」标签页里点「立即抽取」。第三篇按题目就是讲 KG 的，抽取之后与 knowledge graph 相关的实体应该会明显增多；因此，目前的图谱是“两篇论文的图谱”，还不能代表全库。\n\n## 二、高频实"
+ },
+ "toolCalls": [
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "{}",
+   "brief": "知识图谱摘要 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：1 篇文献，已抽取图谱 1…"
+  },
+  {
+   "session": 8,
+   "name": "get_session_context",
+   "ok": true,
+   "summary": "{}",
+   "brief": "现在没有打开任何文献（工作台状态）。"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=soft grounding",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 1 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=evidence state",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 5 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=declared energy model",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 1 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=taxonomy of grounding regimes",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 1 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=LLM prior",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 2 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=30 query=unsupported",
+   "brief": "知识图谱查询 · 《Grounding LLM Reasoning under Incomplete Graph Evidence》：命中 3 个实体，相邻三元…"
+  },
+  {
+   "session": 8,
+   "name": "read_paper_text",
+   "ok": true,
+   "summary": "from_page=2 paper_id=8 to_page=5",
+   "brief": "《Grounding LLM Reasoning under Incomplete Graph Evidence》（id=8）第 2–5 页（缓存到第 5 页，…"
+  },
+  {
+   "session": 8,
+   "name": "read_paper_text",
+   "ok": true,
+   "summary": "from_page=18 paper_id=8 to_page=20",
+   "brief": "《Grounding LLM Reasoning under Incomplete Graph Evidence》（id=8）第 18–20 页（缓存到第 20…"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=100 scope=software",
+   "brief": "知识图谱摘要 · 全库：5 篇文献，已抽取图谱 2 篇、1072 个实体、888 条关系。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=60 query=knowledge graph scope=software",
+   "brief": "知识图谱查询 · 全库：命中 5 个实体，相邻三元组如下（上限 60 条）。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=60 query=知识图谱 scope=software",
+   "brief": "知识图谱查询 · 全库：命中 5 个实体，相邻三元组如下（上限 60 条）。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=8 query=H-GBF scope=software",
+   "brief": "知识图谱查询 · 全库：命中 5 个实体，相邻三元组如下（上限 8 条）。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=6 query=AVeriTeC scope=software",
+   "brief": "知识图谱查询 · 全库：命中 2 个实体，相邻三元组如下（上限 6 条）。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=6 query=PubHealth scope=software",
+   "brief": "知识图谱查询 · 全库：命中 1 个实体，相邻三元组如下（上限 6 条）。"
+  },
+  {
+   "session": 9,
+   "name": "get_knowledge_graph",
+   "ok": true,
+   "summary": "limit=6 query=soft grounding scope=software",
+   "brief": "知识图谱查询 · 全库：命中 1 个实体，相邻三元组如下（上限 6 条）。"
+  }
+ ],
+ "knowledgeGraphAudit": [
+  {
+   "tool": "get_knowledge_graph",
+   "args": {},
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "declared energy model"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "taxonomy of grounding regimes"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "soft grounding"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "evidence state"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "LLM prior"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 30,
+    "query": "unsupported"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 100,
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 60,
+    "query": "知识图谱",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 60,
+    "query": "knowledge graph",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 6,
+    "query": "soft grounding",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 6,
+    "query": "PubHealth",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 6,
+    "query": "AVeriTeC",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  },
+  {
+   "tool": "get_knowledge_graph",
+   "args": {
+    "limit": 8,
+    "query": "H-GBF",
+    "scope": "software"
+   },
+   "ok": true,
+   "error": ""
+  }
+ ]
+}
