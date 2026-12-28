@@ -3663,8 +3663,15 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
 
     // 开「包含表格翻译」：表格行也出块，设置写进设置表。
-    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
+    // 开关态一眼可辨（R6-B/D4，owner 意见 8）：开着打勾着色、关着空框。
+    const toggle = wrapper.find('[data-testid="translate-tables-toggle"]');
+    expect(toggle.text()).toContain("包含表格翻译");
+    expect(toggle.classes()).not.toContain("on");
+    expect(toggle.find(".box").text()).toBe("");
+    await toggle.trigger("click");
     await flushPromises();
+    expect(toggle.classes()).toContain("on");
+    expect(toggle.find(".box").text()).toBe("✓");
     expect(blocks()).toEqual([
       "这一块的译文。",
       "实体数 8,285 52,269 45,055 12,905",

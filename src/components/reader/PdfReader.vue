@@ -2473,19 +2473,24 @@ async function flushProgress() {
       <span class="presentation-label" title="排版保真：左原文右译文并排，图表公式在原位"
         >排版保真：左原文右译文并排，图表公式在原位</span
       >
+      <!-- 「包含表格翻译」开关（R6-B/D4，owner 意见 8：原来的按钮看不出选没选上）：
+           复选框样式，勾上打勾着色，一眼可辨。 -->
       <button
         type="button"
-        class="switch"
-        :class="{ active: includeTables }"
+        class="table-toggle"
+        role="switch"
+        :class="{ on: includeTables }"
+        :aria-checked="includeTables"
         data-testid="translate-tables-toggle"
         :title="
           includeTables
-            ? '正在翻译表格：表格区域也会覆盖译文。点一下回到默认——表格原样保留原文'
-            : '默认表格不翻译（原样保留原文）。点一下把表格也译了（逐格摊回原位可能对不齐列）'
+            ? '正在翻译表格：表格区域也会覆盖译文，开关已打开。点一下回到默认——表格原样保留原文'
+            : '默认表格不翻译（原样保留原文），开关关着。点一下把表格也译了（逐格摊回原位可能对不齐列）'
         "
         @click="toggleIncludeTables"
       >
-        包含表格
+        <span class="box" aria-hidden="true">{{ includeTables ? "✓" : "" }}</span>
+        包含表格翻译
       </button>
       <span class="progress-text" data-testid="translate-progress-text">
         {{ inplaceProgress.text }}
@@ -3056,6 +3061,53 @@ async function flushProgress() {
 
 .translate-inplace-bar .switch:hover {
   background-color: var(--surface-hover);
+}
+
+/* 「包含表格翻译」开关（R6-B/D4）：复选框样式——框 + 勾，开着的时候框线、勾和文字
+   都用强调色，关着的时候灰。两套主题里勾与未勾一眼分得开。 */
+.table-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.table-toggle:hover {
+  background-color: var(--surface-hover);
+}
+
+.table-toggle .box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1;
+  color: transparent;
+}
+
+.table-toggle.on {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.table-toggle.on .box {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--accent-on);
 }
 
 .presentation-label {

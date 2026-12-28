@@ -432,8 +432,8 @@ const popoverStyle = computed(() => {
    原文栏有角标 / 悬停卡，这里只提示「这一段有备注」。 */
 .translate-note-badge {
   position: absolute;
-  top: 1px;
-  left: -1px;
+  top: 0;
+  left: 0;
   display: inline-flex;
   padding: 1px 2px;
   border-radius: var(--radius-sm);
