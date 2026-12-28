@@ -566,7 +566,7 @@ export async function openView(
         "树里的文献行",
         () => !!document.querySelector('[data-testid="tree-paper-1"]'),
       );
-      // 正在读的那篇（Attention）亮着、目录链亮着；收起另一个根目录（BERT 藏进去）。
+      // 正在读的那篇（Attention）亮着（目录链不再亮，UX1/G2）；收起另一个根目录（BERT 藏进去）。
       await page.locator(tid("collection-node-2")).click();
       await page.waitForTimeout(400);
       return;

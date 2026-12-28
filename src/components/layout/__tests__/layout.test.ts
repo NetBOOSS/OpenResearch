@@ -401,10 +401,12 @@ describe("App：阅读时点目录在树里原地展开（R6-A/E2，替代 R5/C1
     await wrapper.find('[data-testid="paper-row-1"]').trigger("click");
     expect(wrapper.findComponent(PdfReader).props("paper").id).toBe(1);
 
-    // 阅读中点目录：不出列表、不出设置页，阅读器还在；正在读的那篇在树里亮着、
-    // 它所在的目录链也亮着；点目录行 = 树里原地收起（不再有分栏 / 小浮层）。
+    // 阅读中点目录：不出列表、不出设置页，阅读器还在；正在读的那篇在树里亮着
+    // （目录链高亮已按 owner 意见 7 删掉，UX1/G2）；点目录行 = 树里原地收起（不再有分栏 / 小浮层）。
     expect(wrapper.find('[data-testid="tree-paper-1"]').classes()).toContain("selected");
-    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).toContain("highlighted");
+    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).not.toContain(
+      "highlighted",
+    );
     await wrapper.find('[data-testid="collection-node-1"]').trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(PdfReader).exists()).toBe(true);

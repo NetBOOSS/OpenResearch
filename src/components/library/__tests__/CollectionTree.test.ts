@@ -514,7 +514,7 @@ describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 �
     expect(wrapper.emitted("select")).toHaveLength(2);
   });
 
-  it("点树里的一篇：发 open-paper（换文献）；正在读的那篇亮着、目录链也亮着", async () => {
+  it("点树里的一篇：发 open-paper（换文献）；正在读的那篇亮着，所在目录不再跟着亮", async () => {
     mocks.listPapers.mockResolvedValue(samplePapers());
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, reading: true, readingPaperId: 10 },
@@ -526,12 +526,13 @@ describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 �
     expect(wrapper.emitted("open-paper")?.[0]).toEqual([target]);
     expect(wrapper.emitted("select")).toBeUndefined();
 
-    // 正在读的那篇亮着；它在 Transformer（2）里，链 = 机器学习（1）→ Transformer（2）。
+    // 正在读的那篇亮着（选中态保留，UX1/G2）；所在目录链不再高亮（owner 意见 7：丑，已删）。
     expect(wrapper.find('[data-testid="tree-paper-10"]').classes()).toContain("selected");
     expect(wrapper.find('[data-testid="tree-paper-9"]').classes()).not.toContain("selected");
-    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).toContain("highlighted");
-    expect(wrapper.find('[data-testid="collection-node-2"]').classes()).toContain("highlighted");
-    expect(wrapper.find('[data-testid="collection-node-3"]').classes()).not.toContain(
+    expect(wrapper.find('[data-testid="collection-node-1"]').classes()).not.toContain(
+      "highlighted",
+    );
+    expect(wrapper.find('[data-testid="collection-node-2"]').classes()).not.toContain(
       "highlighted",
     );
   });
@@ -576,7 +577,7 @@ describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 �
     expect(row.classes()).not.toContain("selected");
   });
 
-  it("文献行也能被正在读的那篇高亮：未分组的那篇在读时，根层行亮、目录都不亮", async () => {
+  it("正在读的那篇亮（选中态）：未分组的那篇在读时，根层行亮、目录都不亮", async () => {
     mocks.listPapers.mockResolvedValue(samplePapers());
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, reading: true, readingPaperId: 12 },

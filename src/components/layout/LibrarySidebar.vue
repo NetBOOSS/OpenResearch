@@ -39,7 +39,7 @@ const props = withDefaults(
     collapsed?: boolean;
     /** 正在看 PDF（R6-A/E2）：点目录只展开，不切范围（阅读器不动）。 */
     reading?: boolean;
-    /** 正在读的这一篇（R6-A/E2）：文献行亮着，它所在的目录链也亮着。 */
+    /** 正在读的这一篇（R6-A/E2）：文献行亮着。所在的目录不再跟着亮（UX1/G2，owner 意见 7）。 */
     readingPaperId?: number | null;
   }>(),
   { collapsed: false, reading: false, readingPaperId: null },
@@ -244,33 +244,6 @@ function currentTheme(): ThemeName {
 }
 
 /**
- * 正在读的那一篇在哪个目录链上（R6-A/E2）：从根到它所在目录的 id 列表，链上的目录行亮着，
- * 指路用。未分组（或找不到）时空列表。
- */
-const readingPathIds = computed<number[]>(() => {
-  const paperId = props.readingPaperId;
-  if (paperId === null) {
-    return [];
-  }
-  const collectionId = allPapers.value.find((paper) => paper.id === paperId)?.collectionId ?? null;
-  if (collectionId === null) {
-    return [];
-  }
-  const path: number[] = [];
-  const walk = (nodes: LibraryTreeNode[]): boolean => {
-    for (const node of nodes) {
-      path.push(node.id);
-      if (node.id === collectionId || walk(node.children)) {
-        return true;
-      }
-      path.pop();
-    }
-    return false;
-  };
-  return walk(tree.value) ? path : [];
-});
-
-/**
  * 范围点击的统一入口（R6-A/E2）：不在阅读时照旧切中间列表的范围（固定项与目录都一样）；
  * 阅读时什么都不切——目录行的展开 / 收起在节点组件里已经做掉了，阅读器不动。
  */
@@ -420,7 +393,6 @@ function onSelect(scope: PaperScope) {
             :node="node"
             :selected="selected"
             :reading-paper-id="readingPaperId"
-            :path-ids="readingPathIds"
             @select="onSelect"
             @create-child="handleCreateChild"
             @rename="handleRename"

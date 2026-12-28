@@ -23,10 +23,8 @@ const props = withDefaults(
     selected: PaperScope;
     /** 正在读的这一篇（文献行高亮）。 */
     readingPaperId?: number | null;
-    /** 正在读的文献所在的目录链（R6-A/E2）：链上的目录行亮着（从根到它）。 */
-    pathIds?: number[];
   }>(),
-  { readingPaperId: null, pathIds: () => [] },
+  { readingPaperId: null },
 );
 
 const emit = defineEmits<{
@@ -98,11 +96,6 @@ function isSelected(): boolean {
   return props.selected.kind === "collection" && props.selected.id === props.node.id;
 }
 
-/** 正在读的文献的目录链经过这里（R6-A/E2）：亮着，指路用。 */
-function isOnPath(): boolean {
-  return props.pathIds.includes(props.node.id);
-}
-
 /** 点目录行：原地展开 / 收起（owner 意见 6），再向上发 select（要不要切范围由 App 定）。 */
 function onRowClick() {
   expanded.value = !expanded.value;
@@ -114,7 +107,7 @@ function onRowClick() {
   <li class="tree-node" :class="{ 'is-open': expanded && hasContent }">
     <div
       class="node-row"
-      :class="{ selected: isSelected(), highlighted: isOnPath(), 'drop-hover': dropHover }"
+      :class="{ selected: isSelected(), 'drop-hover': dropHover }"
       :data-testid="`collection-node-${node.id}`"
       @click="onRowClick"
       @dragover.prevent="dropHover = true"
@@ -191,7 +184,6 @@ function onRowClick() {
           :node="child"
           :selected="selected"
           :reading-paper-id="readingPaperId"
-          :path-ids="pathIds"
           @select="(scope) => emit('select', scope)"
           @create-child="(parentId, name) => emit('create-child', parentId, name)"
           @rename="(id, name) => emit('rename', id, name)"
@@ -236,13 +228,6 @@ function onRowClick() {
 
 .node-row.selected {
   background-color: var(--surface-warm);
-}
-
-/* 正在读的文献的目录链（R6-A/E2）：与选中同一副面孔，但要能和「当前列表范围」并存。 */
-.node-row.highlighted:not(.selected) {
-  background-color: color-mix(in srgb, var(--surface-warm) 70%, transparent);
-  outline: 1px solid var(--border-strong);
-  outline-offset: -1px;
 }
 
 .node-row.drop-hover {
