@@ -1,0 +1,43 @@
+{
+  "after": {
+    "editedRelations": 1,
+    "entities": 548,
+    "mentionSum": 855,
+    "relations": 426,
+    "relationsInRun": 426,
+    "staleMachineRows": 0
+  },
+  "before": {
+    "editedRelations": 1,
+    "entities": 559,
+    "mentionSum": 827,
+    "relations": 403,
+    "relationsInRun": 403,
+    "staleMachineRows": 0
+  },
+  "edit": {
+    "object": "GraphRAG",
+    "predicateAfter": "用于",
+    "predicateBefore": "适用于",
+    "relationId": 626,
+    "subject": "框架"
+  },
+  "editedRowKept": {
+    "confidence": 1.0,
+    "edited": true,
+    "predicate": "用于"
+  },
+  "model": "deepseek-flash",
+  "paperId": 8,
+  "provider": "DeepSeek",
+  "round": {
+    "completionTokens": 15318,
+    "noiseFiltered": 5,
+    "parseFailedSegments": 0,
+    "promptTokens": 24995,
+    "segmentsTotal": 37,
+    "storedEntities": 550,
+    "storedRelations": 425,
+    "triples": 431
+  }
+}
