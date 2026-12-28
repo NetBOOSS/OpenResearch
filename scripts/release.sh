@@ -149,16 +149,9 @@ if [ -z "$DMG" ] || [[ "$DMG" == *$'\n'* ]] || [ ! "$DMG" -nt "$MARK" ]; then
   die "这次构建没有生成唯一的 dmg（$BUNDLE/dmg/${PRODUCT}_${VERSION}_*.dmg）"
 fi
 
-# 更新包是 build 时打的，里面装的是补签名之前的 app——重建 tar.gz 并重签。
-say "重建更新包（装补签后的 app）"
-rm -f "$APP_TAR" "$APP_SIG"
-( cd "$BUNDLE/macos" && tar -czf "${PRODUCT}.app.tar.gz" "${PRODUCT}.app" )
-# tauri signer sign 只认密钥内容（传路径会被当 base64 解码而报错）；这里读文件内容注入，不落日志。
-SIGNER_KEY_CONTENT="$(cat "$HOME/.paper_reader/updater.key")"
-TAURI_SIGNING_PRIVATE_KEY="$SIGNER_KEY_CONTENT" pnpm exec tauri signer sign "$APP_TAR" >/dev/null
-[ -f "$APP_SIG" ] || die "更新包重签失败（没生成 .sig）"
-
-# DMG 同理是补签前打的：用补签后的 app 直接重压一个压缩 DMG。
+# 更新包（tar.gz + tauri 版本戳签名）保持 build 原样：软件内更新不走浏览器、
+# 不触发 Gatekeeper，无需封口；tauri signer sign 也不支持自定义版本戳注释，重签反而丢版本信息。
+# DMG 是浏览器下载通道，必须装补签后的 app——用补签后的 app 直接重压一个压缩 DMG。
 say "重建 DMG（装补签后的 app）"
 rm -f "$DMG"
 hdiutil create -volname "$PRODUCT" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG" >/dev/null
