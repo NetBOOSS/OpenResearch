@@ -1,0 +1,56 @@
+{
+  "d1": {
+    "afterLeftScroll": {
+      "left": {
+        "top": 3386,
+        "max": 8464,
+        "ratio": 0.40004725897920607
+      },
+      "right": {
+        "top": 3321,
+        "max": 8302,
+        "ratio": 0.40002409058058297
+      }
+    },
+    "afterRightScroll": {
+      "left": {
+        "top": 6349,
+        "max": 8464,
+        "ratio": 0.7501181474480151
+      },
+      "right": {
+        "top": 6227,
+        "max": 8302,
+        "ratio": 0.7500602264514575
+      }
+    }
+  },
+  "d4": {
+    "className": "table-toggle on",
+    "checked": "true"
+  },
+  "d2": {
+    "items": [
+      "问 AI",
+      "复制",
+      "添加备注",
+      "添加底色"
+    ],
+    "insideViewport": true,
+    "topElementIsMenu": true,
+    "hitChain": "button.ctx-item(z=auto,pos=static) < div.ctx-menu(z=900,pos=fixed) < div.ctx-root(z=899,pos=fixed) < section.pdf-reader(z=auto,pos=relative) < main.reader-pane(z=auto,pos=relative) < div.app-shell(z=auto,pos=static) < div.(z=auto,pos=static)"
+  },
+  "d2overCard": {
+    "topElementIsMenu": true,
+    "hit": "ctx-item"
+  },
+  "d3note": {
+    "originalPainted": 6,
+    "translatedBadges": 1,
+    "flagOnOriginal": 2
+  },
+  "d3highlight": {
+    "originalPainted": 6,
+    "tintedBlocks": 1
+  }
+}

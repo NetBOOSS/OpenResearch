@@ -581,6 +581,26 @@ function installFakeBackend(data: {
     update_reading_progress: () => null,
     list_notes: (args) => data.notes.filter((note) => note.paperId === args.paperId),
     list_highlights: (args) => data.highlights.filter((item) => item.paperId === args.paperId),
+    // 加文字备注（R6-B/D3 起译文侧也能加，浏览器里的用例走这条路）：照前端送来的锚落库。
+    create_note: (args) => {
+      const input = args.input as Record<string, unknown>;
+      const record = {
+        id: Math.max(0, ...data.notes.map((item) => Number(item.id))) + 1,
+        paperId: Number(args.paperId),
+        page: Number(input.page ?? 1),
+        anchorType: "text",
+        posX: 0,
+        posY: 0,
+        color: "",
+        textStart: input.textStart ?? null,
+        textEnd: input.textEnd ?? null,
+        textQuote: String(input.textQuote ?? ""),
+        content: String(input.content ?? ""),
+        createdAt: "2026-12-28 05:00:00",
+      };
+      data.notes.push(record);
+      return record;
+    },
     // 加底色（R5-B/B5 起浏览器里的交互用例也走这条路）：照前端送来的落点落库，回一条记录。
     create_highlight: (args) => {
       const input = args.input as Record<string, unknown>;

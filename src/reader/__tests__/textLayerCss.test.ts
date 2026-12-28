@@ -140,4 +140,18 @@ describe("选区右键菜单盖在所有阅读器浮层上面（R6-B/D2）", () 
     expect(menu).toBeGreaterThan(z(layer, ".translate-popover")); // 截断「展开」浮层
     expect(palette).toBeGreaterThan(menu); // 色板贴着菜单旁边弹，别被菜单盖住
   });
+
+  it("菜单的 fixed 根自己带高 z-index（R6-B/D2 真因）", () => {
+    // Chromium / WebKit 里 position: fixed 即使 z-index: auto 也自成一个层叠上下文：
+    // 根不设 z 的话整个菜单跟着阅读器的 DOM 顺序走，会被排在后面的 AI 栏盖住
+    // （真浏览器里实测过：菜单 z 900 全压在会话列表下面）。
+    const source = readFileSync(
+      resolve(process.cwd(), "src/components/reader/SelectionContextMenu.vue"),
+      "utf8",
+    );
+    const root = parseRules(
+      [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n"),
+    ).rules.get(".ctx-root");
+    expect(Number(root?.get("z-index"))).toBeGreaterThanOrEqual(800);
+  });
 });

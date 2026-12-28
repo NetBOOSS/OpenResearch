@@ -243,12 +243,16 @@ const paletteStyle = computed(() => ({
 </template>
 
 <style scoped>
-/* 根元素不占地方：菜单与色板各自按视口坐标固定定位（规则在 annotations.css）。 */
+/* 根元素不占地方：菜单与色板各自按视口坐标固定定位（规则在 annotations.css）。
+   根自己必须带高 z-index（R6-B/D2）：Chromium / WebKit 里 position: fixed 即使
+   z-index: auto 也会自成一个层叠上下文——根不设 z 的话，整个菜单跟着阅读器的
+   DOM 顺序走，会被排在后面的 AI 栏盖住（owner 意见 3 的「菜单被挡住」就是它）。 */
 .ctx-root {
   position: fixed;
   left: 0;
   top: 0;
   width: 0;
   height: 0;
+  z-index: 899;
 }
 </style>
