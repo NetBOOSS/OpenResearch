@@ -153,7 +153,9 @@ fi
 say "重建更新包（装补签后的 app）"
 rm -f "$APP_TAR" "$APP_SIG"
 ( cd "$BUNDLE/macos" && tar -czf "${PRODUCT}.app.tar.gz" "${PRODUCT}.app" )
-pnpm exec tauri signer sign -k "$TAURI_SIGNING_PRIVATE_KEY" "$APP_TAR" >/dev/null
+# tauri signer sign 只认密钥内容（传路径会被当 base64 解码而报错）；这里读文件内容注入，不落日志。
+SIGNER_KEY_CONTENT="$(cat "$HOME/.paper_reader/updater.key")"
+TAURI_SIGNING_PRIVATE_KEY="$SIGNER_KEY_CONTENT" pnpm exec tauri signer sign "$APP_TAR" >/dev/null
 [ -f "$APP_SIG" ] || die "更新包重签失败（没生成 .sig）"
 
 # DMG 同理是补签前打的：用补签后的 app 直接重压一个压缩 DMG。
