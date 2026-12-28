@@ -3659,8 +3659,8 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
         .find('[data-testid="translate-pane"]')
         .findAll(".translate-block")
         .map((block) => block.text());
-    // 默认：只有表题与正文有译文块，表格区域原样保留。
-    expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
+    // 默认：只有正文有译文块——表格区域原样保留，表题（R7/F6）与表格同口径也不译。
+    expect(blocks()).toEqual(["这一块的译文。"]);
 
     // 开「包含表格翻译」：表格行也出块，设置写进设置表。
     // 开关态一眼可辨（R6-B/D4，owner 意见 8）：开着打勾着色、关着空框。
@@ -3683,7 +3683,7 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     // 再点一下关回去。
     await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
     await flushPromises();
-    expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
+    expect(blocks()).toEqual(["这一块的译文。"]);
     expect(mocks.setTranslationIncludeTables).toHaveBeenLastCalledWith(false);
   });
 

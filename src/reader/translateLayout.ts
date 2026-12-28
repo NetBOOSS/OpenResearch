@@ -416,18 +416,24 @@ function tableParagraphs(paragraphs: PlacedParagraphBox[]): Set<PlacedParagraphB
 /** buildPageLayouts 的选项。 */
 export interface LayoutOptions {
   /**
-   * 表格段落也出译文块（R5-B/B2 的「包含表格翻译」开关，默认关）：表格逐格摊回原位对不齐
-   * 列，默认原样保留原文；开了才按正文同样的规则覆盖。图表里的文字（keepsOriginal）不受
-   * 这个开关影响，一律留在原位。
+   * 表格段与图表标题也出译文块（R5-B/B2 的「包含表格翻译」开关，默认关）：表格逐格摊回
+   * 原位对不齐列、图表标题（Figure X / Table X / 图 / 表 起头的 caption）默认同样不译
+   * （R7/F6，owner 意见 6「把附录的图的标题翻译了」——是让它默认不译），原文侧原样保留；
+   * 开了才按正文同样的规则覆盖。图表里的文字（keepsOriginal）不受这个开关影响，一律留在原位。
    */
   includeTables?: boolean;
 }
 
+/** 图表标题段（Figure X … / Table X … / 图 X / 表 X 起头；含附录的）：R7/F6 与表格同口径。 */
+function isCaptionParagraph(box: PlacedParagraphBox): boolean {
+  return CAPTION_START.test(box.paragraph.text.trim());
+}
+
 /**
- * 送译的全文：表格不译（默认）时把表格段整段剔掉——表格区域不产生翻译请求（省 token），
- * 译文页保持原文。用的是同一套 R3 表格种子 / 几何规则（tableParagraphs），
- * 与 buildPageLayouts 认的表格完全一致：开关关闭时两边都不含表格段，开关打开时
- * 调用方直接送全文，两边又都含——段落对位（locateSpans 按段原文找位置）在两种
+ * 送译的全文：表格与图表标题不译（默认）时整段剔掉——这些区域不产生翻译请求（省 token），
+ * 译文页保持原文。表格用的是同一套 R3 表格种子 / 几何规则（tableParagraphs），图表标题按
+ * CAPTION_START 认段，与 buildPageLayouts 认的完全一致：开关关闭时两边都不含这些段，
+ * 开关打开时调用方直接送全文，两边又都含——段落对位（locateSpans 按段原文找位置）在两种
  * 情形下都对得上。页与页的拼接、空页跳过与 joinPages 相同。
  */
 export function translationTextWithoutTables(sources: PageTextSource[]): string {
@@ -435,7 +441,7 @@ export function translationTextWithoutTables(sources: PageTextSource[]): string 
   const pageTexts = boxed.map((paragraphs) => {
     const table = tableParagraphs(paragraphs);
     return paragraphs
-      .filter((item) => !table.has(item))
+      .filter((item) => !table.has(item) && !isCaptionParagraph(item))
       .map((item) => item.paragraph.text)
       .join("\n\n");
   });
@@ -492,7 +498,7 @@ export function buildPageLayouts(
     const table = tableParagraphs(paragraphs);
     paragraphs.forEach((item) => {
       if (
-        (!options.includeTables && table.has(item)) ||
+        (!options.includeTables && (table.has(item) || isCaptionParagraph(item))) ||
         keepsOriginal(item.paragraph, bodySize, fonts)
       ) {
         return;

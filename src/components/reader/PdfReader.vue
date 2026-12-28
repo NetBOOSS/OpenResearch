@@ -528,7 +528,7 @@ function pageLayoutOf(pageNumber: number): PageLayout | undefined {
   return translateLayouts.value.get(pageNumber);
 }
 
-// 「包含表格翻译」开关（R5-B/B2）：开了之后表格段落也出译文块——版面要按它重建。
+// 「包含表格翻译」开关（R5-B/B2；R7/F6 起也管图表标题）：开了之后表格段与图表题也出译文块——版面要按它重建。
 watch(includeTables, () => rebuildTranslateLayouts());
 
 function toggleTranslateView() {
@@ -2551,8 +2551,8 @@ async function flushProgress() {
         data-testid="translate-tables-toggle"
         :title="
           includeTables
-            ? '正在翻译表格：表格区域也会覆盖译文，开关已打开。点一下回到默认——表格原样保留原文'
-            : '默认表格不翻译（原样保留原文），开关关着。点一下把表格也译了（逐格摊回原位可能对不齐列）'
+            ? '正在翻译表格与图表标题（Figure/Table 题）：这些区域也会覆盖译文，开关已打开。点一下回到默认——原样保留原文'
+            : '默认表格与图表标题（Figure/Table 题）不翻译（原样保留原文），开关关着。点一下把它们也译了（表格逐格摊回原位可能对不齐列）'
         "
         @click="toggleIncludeTables"
       >

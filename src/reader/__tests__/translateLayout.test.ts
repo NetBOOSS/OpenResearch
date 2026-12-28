@@ -344,7 +344,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       wideLine("We use the datasets listed above for all of the following experiments.", 604),
       wideLine("Each model is trained for at most 200 epochs on every dataset.", 592),
     ]);
-    expect(topsOf(page)).toEqual([750, 702, 634, 614]);
+    // R7/F6 起图表标题默认不译（与表格同一开关）：表题块也不出了。
+    expect(topsOf(page)).toEqual([702, 634, 614]);
   });
 
   it("并排的两半是一张表：左半的格子没有数、与右半的数据行也不在同一条基线上（综述第 9 页的形状）", () => {
@@ -412,7 +413,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
         543,
       ),
     ]);
-    expect(topsOf(page)).toEqual([717, 587, 565]);
+    // R7/F6：表题（Table 1. …）默认不译，不出块。
+    expect(topsOf(page)).toEqual([717, 565]);
   });
 
   it("同一栏里一上一下两张表：各扩各的，夹在中间的正文和表下的正文照常译（R-GCN 第 4 页的形状）", () => {
@@ -445,7 +447,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       // 数字占了一半，但带着小写的词：是一句话，不是表格。
       { text: "batch sizes 32 64 128", y: 600, x: 54, width: 100 },
     ]);
-    expect(topsOf(page)).toEqual([730, 710, 690, 650, 630, 610]);
+    // R7/F6：表题（Table 2: …）默认不译，不出块（650 那一块没了）。
+    expect(topsOf(page)).toEqual([730, 710, 690, 630, 610]);
   });
 
   it("正文里堆引用号的行不是表格：一行里全是「[43,」「91,」这样的引用号，没有一个真正的数（综述第 2、16 页的形状）", () => {
@@ -488,7 +491,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       },
       { text: "and another one.", y: 590, x: 54, size: 7.75, width: 60 },
     ]);
-    expect(topsOf(page)).toEqual([750, 667.5, 650, 628.25, 609]);
+    // R7/F6：图表题（Figure 1: …）默认不译，不出块（667.5 那一块没了）。
+    expect(topsOf(page)).toEqual([750, 650, 628.25, 609]);
   });
 
   it("用的不是论文自己的字体的段落（图里的栏头、类别名，只比正文小一号）不覆盖；与正文同一行出现过的字体、不小于正文字号的照常译", () => {
@@ -553,7 +557,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       item("A bold note line", 54, 578, { size: 9, width: 60, font: "bold" }),
       item("Figure 2: Details.", 54, 558, { size: 9, width: 60, font: "fig" }),
     ]);
-    expect(topsOf(page)).toEqual([750, 722, 640, 628, 607, 587, 567]);
+    // R7/F6：图表题（Figure 2: …）默认不译，不出块（567 那一块没了）。
+    expect(topsOf(page)).toEqual([750, 722, 640, 628, 607, 587]);
   });
 
   it("正文行旁边散落的上下标（脚注记号、被拆成独立小行的指数）跟着这一行一起遮白；离基线远的、横向上离得远的、字数多的不碰", () => {
@@ -896,33 +901,34 @@ describe("表格翻译开关（R5-B/B2）", () => {
       wideLine("We use the datasets listed above for all of the following experiments.", 690),
     ]);
 
-  it("默认表格不译：表格区域不出块（原样保留原文），表题与表下的正文照常译", () => {
+  it("默认表格不译：表格区域不出块（原样保留原文）；表题（R7/F6）与表格同口径也不出块，表下的正文照常译", () => {
     const blocks = buildPageLayouts([tablePage()], [])[0]!.blocks;
-    expect(blocks.map((block) => block.rect.top)).toEqual([750, 700]);
+    expect(blocks.map((block) => block.rect.top)).toEqual([700]);
   });
 
-  it("开了「包含表格翻译」：表格行也出块，按正文同样的规则对到翻译段", () => {
+  it("开了「包含表格翻译」：表格行与图表标题也出块，按正文同样的规则对到翻译段", () => {
     const blocks = buildPageLayouts([tablePage()], [], { includeTables: true })[0]!.blocks;
     // 表题 + 三行表格 + 正文：都出了块，纵向顺序与版面一致。
     expect(blocks.map((block) => block.rect.top)).toEqual([750, 738, 726, 714, 700]);
   });
 
-  it("送译的全文（R5-B 验收修正）：表格不译时表格段整段剔掉、不产生翻译请求；表题与正文照旧", () => {
-    // 默认（关）：全文里没有表格数据行——这些段不会送模型（省 token），译文页保持原文。
+  it("送译的全文（R5-B 验收修正 + R7/F6）：表格与图表标题不译时整段剔掉、不产生翻译请求", () => {
+    // 默认（关）：全文里没有表格数据行、也没有图表标题——这些段不会送模型（省 token），
+    // 译文页保持原文。
     const filtered = translationTextWithoutTables([tablePage()]);
     expect(filtered).not.toContain("Entities 8,285 52,269 45,055 12,905");
     expect(filtered).not.toContain("Relations 45 23 103 133");
+    expect(filtered).not.toContain("Table 1: Dataset Statistics");
     expect(filtered.split("\n\n")).toEqual([
-      "Table 1: Dataset Statistics",
       "We use the datasets listed above for all of the following experiments.",
     ]);
-    // 开（调用方直接送全文）：表格段回到送译文本里。
+    // 开（调用方直接送全文）：表格段与图表标题回到送译文本里。
     expect(pageTextIndex([tablePage()])[0]!.text).toContain("Entities 8,285 52,269 45,055 12,905");
+    expect(pageTextIndex([tablePage()])[0]!.text).toContain("Table 1: Dataset Statistics");
     // 跨页：每页各剔各的，页间照旧空一行；没有表格的页原样。
     const secondPage = srcPage([wideLine("Second page prose paragraph about benchmarks.", 700)]);
     const across = translationTextWithoutTables([tablePage(), secondPage]);
     expect(across.split("\n\n")).toEqual([
-      "Table 1: Dataset Statistics",
       "We use the datasets listed above for all of the following experiments.",
       "Second page prose paragraph about benchmarks.",
     ]);
