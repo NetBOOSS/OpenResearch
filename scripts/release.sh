@@ -133,10 +133,34 @@ for file in "$APP_TAR" "$APP_SIG"; do
     die "这次构建没有生成 $file"
   fi
 done
+# 无 Apple 开发者证书时，tauri 不做 bundle 签名；macOS 对「仅链接器签名、资源未封」的包
+# 一旦带下载隔离标记就直接报「已损坏，无法打开」。这里从内到外补 ad-hoc 签名
+# （嵌套二进制 → 主程序 → 外层 bundle），然后重建更新包并重签，让 DMG 与更新链路的包都是封好的。
+say "补 ad-hoc 签名（无开发者证书）"
+APP_DIR="$BUNDLE/macos/$PRODUCT.app"
+for exe in "$APP_DIR/Contents/MacOS/"*; do
+  codesign --force --sign - "$exe"
+done
+codesign --force --sign - "$APP_DIR"
+codesign --verify --deep --strict "$APP_DIR" || die "ad-hoc 签名后 codesign 校验失败"
+
 DMG=$(ls "$BUNDLE"/dmg/"$PRODUCT"_"$VERSION"_*.dmg 2>/dev/null || true)
 if [ -z "$DMG" ] || [[ "$DMG" == *$'\n'* ]] || [ ! "$DMG" -nt "$MARK" ]; then
   die "这次构建没有生成唯一的 dmg（$BUNDLE/dmg/${PRODUCT}_${VERSION}_*.dmg）"
 fi
+
+# 更新包是 build 时打的，里面装的是补签名之前的 app——重建 tar.gz 并重签。
+say "重建更新包（装补签后的 app）"
+rm -f "$APP_TAR" "$APP_SIG"
+( cd "$BUNDLE/macos" && tar -czf "${PRODUCT}.app.tar.gz" "${PRODUCT}.app" )
+pnpm exec tauri signer sign "$APP_TAR" >/dev/null
+[ -f "$APP_SIG" ] || die "更新包重签失败（没生成 .sig）"
+
+# DMG 同理是补签前打的：用补签后的 app 直接重压一个压缩 DMG。
+say "重建 DMG（装补签后的 app）"
+rm -f "$DMG"
+hdiutil create -volname "$PRODUCT" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG" >/dev/null
+[ -f "$DMG" ] || die "重建 DMG 失败"
 
 # 更新说明：上个标签以来的 feat / fix / perf 提交标题，同时用作 Release 正文和应用里的更新说明。
 PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
