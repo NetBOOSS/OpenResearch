@@ -374,7 +374,7 @@ fn clamp_confidence(value: Option<&Value>) -> f64 {
 /// 匹配前先做基础归一（去空白、ASCII 小写），表里只写精确同义词。
 const PREDICATE_SYNONYMS: &[(&str, &[&str])] = &[
     ("使用", &["采用", "利用", "应用", "运用", "借助", "uses", "used"]),
-    ("提出", &["介绍", "呈现", "给出", "proposes", "proposed", "introduces", "presents"]),
+    ("提出", &["介绍", "呈现", "给出", "提议", "proposes", "proposed", "introduces", "presents"]),
     ("基于", &["建立在", "构建于", "依赖于", "based on", "builds on"]),
     ("属于", &["是", "为", "是一种", "is a", "is an"]),
     ("包含", &["包括", "含有", "组成", "includes", "consists of"]),
@@ -384,8 +384,103 @@ const PREDICATE_SYNONYMS: &[(&str, &[&str])] = &[
     ("解决", &["处理", "应对", "缓解", "addresses", "solves"]),
     ("扩展", &["推广", "泛化", "extends", "generalizes"]),
     ("训练于", &["trained on"]),
-    ("评估于", &["tested on"]),
+    ("评估于", &["tested on", "评分于", "scored on"]),
+    // M2 扩充（依据 M1 两篇实际输出的谓词全表，见 P4M2 报告）：只收语义同义的。
+    ("用于", &["适用", "适用于", "used for", "applied to"]),
+    ("需要", &["要求", "requires"]),
+    ("表示", &["表达", "表征为", "denotes"]),
+    ("产生", &["生成", "generates"]),
+    ("构建", &["构造", "constructs"]),
+    ("提供", &["给予", "provides"]),
+    ("表明", &["指出", "indicates"]),
+    ("移除", &["丢弃", "去除", "removes"]),
+    ("转换", &["转化为", "转换为"]),
 ];
+
+/// 同一批实体内的轻量归并表（M2 T2，规则 + 单测，不改语义）：
+///
+/// 1. **单复数**：`xs` 与 `x` 同时在批内、`x` ≥4 字符 → `xs` 折到 `x`。
+///    存在性护栏保证 `boxes` 不会折成不存在的 `boxe`。
+/// 2. **抄写缺字**：短名是长名的子序列、长名只多 ≤2 字符、短名 ≥10 字符 →
+///    短名折到长名（长名多半是拼写完整的那个）。长度护栏挡住 `facts ⊂ facts-core`、
+///    `posterior ⊂ posterior-π-r` 一类短名假阳性。实测抓到
+///    「Dempster–Shaf(eration) valuation network」这种抄掉两个字母的变体。
+///
+/// 规则 1 先跑，折过的名字不再进规则 2（`supportregions` 已折走，不会再反向
+/// 把 `supportregion` 折回去）。返回 norm → 归并目标 的映射（不含自身映射）。
+pub fn entity_fold_map(norms: &[String]) -> std::collections::HashMap<String, String> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut folds: HashMap<String, String> = HashMap::new();
+    let mut live: HashSet<&String> = norms.iter().collect();
+
+    // 规则 1：单复数。
+    for norm in norms {
+        let count = norm.chars().count();
+        if norm.ends_with('s') && count >= 5 {
+            let stripped: String = norm.chars().take(count - 1).collect();
+            if stripped.chars().count() >= 4 && live.contains(&stripped) {
+                folds.insert(norm.clone(), stripped);
+            }
+        }
+    }
+    for folded in folds.keys() {
+        live.remove(folded);
+    }
+
+    // 规则 2：抄写缺字（按前 6 字符分桶，桶内两两比）。
+    let mut buckets: HashMap<String, Vec<&String>> = HashMap::new();
+    for norm in &live {
+        if norm.chars().count() >= 10 {
+            let prefix: String = norm.chars().take(6).collect();
+            buckets.entry(prefix).or_default().push(norm);
+        }
+    }
+    for mut bucket in buckets.into_values() {
+        bucket.sort(); // 决定论：同样的输入永远得到同样的归并表。
+        for short in &bucket {
+            for long in &bucket {
+                if short == long {
+                    continue;
+                }
+                let (ls, ll) = (short.chars().count(), long.chars().count());
+                if ls < ll && ll - ls <= 2 && is_subsequence(short, long) {
+                    folds
+                        .entry((*short).clone())
+                        .or_insert_with(|| (*long).clone());
+                }
+            }
+        }
+    }
+
+    // 路径压缩：a→b、b→c 时 a 直接折到 c。
+    let resolve = |start: &str| -> String {
+        let mut current = start.to_string();
+        let mut hops = 0;
+        while let Some(next) = folds.get(&current) {
+            current = next.clone();
+            hops += 1;
+            if hops > 8 {
+                break; // 规则上构不成环，防御性兜底。
+            }
+        }
+        current
+    };
+    folds
+        .keys()
+        .cloned()
+        .map(|key| {
+            let target = resolve(&key);
+            (key, target)
+        })
+        .collect()
+}
+
+/// `short` 的字符按顺序都出现在 `long` 里（子序列）。
+fn is_subsequence(short: &str, long: &str) -> bool {
+    let mut rest = long.chars();
+    short.chars().all(|c| rest.any(|l| l == c))
+}
 
 /// 谓词归一：去首尾空白、ASCII 转小写、空白折叠；含中日韩字符时去净空白
 ///（中文谓词不该有空格），纯 ASCII 保留单词间单空格。再查同义表，表外原样返回。
@@ -405,11 +500,17 @@ pub fn normalize_predicate(predicate: &str) -> String {
     base
 }
 
-/// 实体归一名（去重键）：小写、只留字母数字与中日韩字符、去空白。
-/// 例：「R-GCN」「RGCN」「r-gcn」都归到 `rgcn`。
+/// 实体归一名（去重键）：全角折半角、小写、只留字母数字与中日韩字符、去空白。
+/// 例：「R-GCN」「RGCN」「ｒ－ｇｃｎ」（全角）都归到 `rgcn`。
 pub fn normalize_entity(name: &str) -> String {
     name.chars()
         .filter_map(|c| {
+            // 全角 ASCII（Ｕ+FF01..=FF5E）折成半角：常见于模型抄写实体时混入全角字符。
+            let c = if ('\u{ff01}'..='\u{ff5e}').contains(&c) {
+                char::from_u32(c as u32 - 0xfee0).unwrap_or(c)
+            } else {
+                c
+            };
             let lower = c.to_lowercase().next().unwrap_or(c);
             if lower.is_ascii_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(&lower) {
                 Some(lower)
@@ -556,6 +657,20 @@ mod tests {
         assert_eq!(normalize_predicate("outperforms"), "优于");
         assert_eq!(normalize_predicate("based on"), "基于");
         assert_eq!(normalize_predicate("提出 "), "提出");
+        // M2 扩充的组（依据 M1 两篇的实际谓词全表）。
+        assert_eq!(normalize_predicate("适用于"), "用于");
+        assert_eq!(normalize_predicate("适用"), "用于");
+        assert_eq!(normalize_predicate("要求"), "需要");
+        assert_eq!(normalize_predicate("表征为"), "表示");
+        assert_eq!(normalize_predicate("生成"), "产生");
+        assert_eq!(normalize_predicate("构造"), "构建");
+        assert_eq!(normalize_predicate("评分于"), "评估于");
+        assert_eq!(normalize_predicate("提议"), "提出");
+        assert_eq!(normalize_predicate("丢弃"), "移除");
+        assert_eq!(normalize_predicate("转化为"), "转换");
+        // 语义不同的近邻不并：「评估」与「评估于」是两行。
+        assert_eq!(normalize_predicate("评估"), "评估");
+        assert_eq!(normalize_predicate("评估于"), "评估于");
         // 表外谓词：基础归一后原样保留。
         assert_eq!(normalize_predicate(" 引 用 "), "引用");
         assert_eq!(normalize_predicate("Fails On"), "fails on");
@@ -568,6 +683,74 @@ mod tests {
         assert_eq!(normalize_entity("Knowledge Graph"), "knowledgegraph");
         assert_eq!(normalize_entity("知识图谱"), "知识图谱");
         assert_eq!(normalize_entity("Qwen2.5-72B"), "qwen2572b");
+        // M2：全角字母数字折半角（模型抄写实体时混入全角字符）。
+        assert_eq!(normalize_entity("Ｒ－ＧＣＮ"), "rgcn");
+        assert_eq!(normalize_entity("ＦＢ15ｋ－237"), "fb15k237");
+    }
+
+    #[test]
+    fn entity_fold_merges_plural_and_transcription_drops() {
+        // 单复数：xs 与 x 并存 → 折到 x。
+        let norms: Vec<String> = ["supportregion", "supportregions", "claim", "claims"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let folds = entity_fold_map(&norms);
+        assert_eq!(folds.get("supportregions").map(String::as_str), Some("supportregion"));
+        assert_eq!(folds.get("claims").map(String::as_str), Some("claim"));
+        assert!(!folds.contains_key("supportregion"), "单数不该被折走");
+
+        // 抄写缺字：短名是长名子序列、只差 ≤2 字、短名 ≥10 → 折到长名。
+        let norms: Vec<String> = [
+            "dempstershafvaluationnetwork",
+            "dempstershafervaluationnetwork",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let folds = entity_fold_map(&norms);
+        assert_eq!(
+            folds.get("dempstershafvaluationnetwork").map(String::as_str),
+            Some("dempstershafervaluationnetwork"),
+            "抄掉 er 的变体要并回完整拼写"
+        );
+    }
+
+    #[test]
+    fn entity_fold_does_not_merge_distinct_concepts() {
+        // 前缀关系但长度差大：不同概念（prior / prior mass、facts / FActScore）。
+        let norms: Vec<String> = [
+            "prior",
+            "priormass",
+            "facts",
+            "factscore",
+            "conflict",
+            "conflictmass",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let folds = entity_fold_map(&norms);
+        assert!(folds.is_empty(), "这六个都是各自成立的概念：{folds:?}");
+
+        // 子序列差 ≤2 但短名 <10：不并（posterior-π-r、temporal-μ0 一类）。
+        let norms: Vec<String> = ["posterior", "posteriorπr", "temporal", "temporalμ0"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert!(entity_fold_map(&norms).is_empty());
+
+        // 复数折走后不进规则 2：supportregions → supportregion，单数本身不动。
+        let norms: Vec<String> = ["supportregion", "supportregions"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let folds = entity_fold_map(&norms);
+        assert_eq!(
+            folds.get("supportregions").map(String::as_str),
+            Some("supportregion")
+        );
+        assert!(!folds.contains_key("supportregion"));
     }
 
     #[test]

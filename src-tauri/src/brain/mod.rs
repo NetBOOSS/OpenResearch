@@ -7,6 +7,7 @@
 //! - [`query`]：图谱查询（全库合并图 + 裁剪、抽取总览）。
 //! - 本文件：共享类型与落库去重（[`store_triples`]）、按篇子图回读。
 
+pub mod edit;
 pub mod extract;
 pub mod pipeline;
 pub mod query;
@@ -146,13 +147,25 @@ pub fn store_triples(
     }
 
     // 批内先合并：实体归一后计数；关系按 (subject, predicate_norm, object) 去重取最大置信度。
+    // 归一之前先算这一批的轻量归并表（单复数 / 抄写缺字，M2 T2）——两条规则都
+    // 不改语义，护栏（存在性 / 最短长度）保证不误伤。
+    let raw_norms: Vec<String> = triples
+        .iter()
+        .flat_map(|triple| [normalize_entity(&triple.subject), normalize_entity(&triple.object)])
+        .filter(|norm| !norm.is_empty())
+        .collect();
+    let folds = extract::entity_fold_map(&raw_norms);
+    let norm_of = |raw: &str| -> String {
+        let norm = normalize_entity(raw);
+        folds.get(&norm).cloned().unwrap_or(norm)
+    };
     let mut entities: Vec<(String, String, i64, i64)> = Vec::new(); // (norm, display, mentions, first_segment)
     let mut entity_index: HashMap<String, usize> = HashMap::new();
     let mut relations: Vec<(String, String, String, String, f64, i64, i64)> = Vec::new();
     let mut relation_index: HashMap<(String, String, String), usize> = HashMap::new();
     for triple in triples {
         for raw in [&triple.subject, &triple.object] {
-            let norm = normalize_entity(raw);
+            let norm = norm_of(raw);
             if norm.is_empty() {
                 continue;
             }
@@ -165,8 +178,8 @@ pub fn store_triples(
             slot.2 += 1;
             slot.3 = slot.3.min(triple.source_segment);
         }
-        let subject_norm = normalize_entity(&triple.subject);
-        let object_norm = normalize_entity(&triple.object);
+        let subject_norm = norm_of(&triple.subject);
+        let object_norm = norm_of(&triple.object);
         if subject_norm.is_empty() || object_norm.is_empty() {
             continue;
         }
@@ -243,10 +256,7 @@ pub fn store_triples(
     }
 
     for (subject, predicate, object, predicate_norm, confidence, segment, page) in &relations {
-        let (subject_id, object_id) = (
-            entity_ids[&normalize_entity(subject)],
-            entity_ids[&normalize_entity(object)],
-        );
+        let (subject_id, object_id) = (entity_ids[&norm_of(subject)], entity_ids[&norm_of(object)]);
         tx.execute(
             "INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
                                      confidence, source_segment, source_page, run_id)
@@ -551,4 +561,164 @@ mod tests {
         assert_eq!(a.mention_count, 2, "批内两次提到都计数");
     }
 
+    /// M2 T2 回放：把 M1 已抽取的两篇关系行按新归一重放进干净库，
+    /// 量实体数下降并列出全部归并对（人工抽检 20 条用）。不计费（只读副本）。
+    ///
+    /// ```sh
+    /// P4M2_DB=/tmp/p4m1/library.db cargo test --manifest-path src-tauri/Cargo.toml \
+    ///   replay_m1 -- --ignored --nocapture
+    /// ```
+    #[test]
+    #[ignore = "读 M1 库副本：设 P4M2_DB 指向副本（缺省 /tmp/p4m1/library.db）"]
+    fn replay_m1_extraction_with_m2_normalization() {
+        let db_path =
+            std::env::var("P4M2_DB").unwrap_or_else(|_| "/tmp/p4m1/library.db".to_string());
+        let source = Connection::open(&db_path).expect("open copy");
+        let target = Connection::open_in_memory().expect("open target");
+        target
+            .execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+        crate::db::migrations::run_migrations(&target).expect("migrate");
+
+        let mut evidence: Vec<serde_json::Value> = Vec::new();
+        for paper_id in [8i64, 9] {
+            let (old_count,): (i64,) = source
+                .query_row(
+                    "SELECT COUNT(*) FROM kg_entities WHERE paper_id = ?1",
+                    [paper_id],
+                    |r| Ok((r.get(0)?,)),
+                )
+                .expect("old count");
+            // 对照口径：老归一（无折并）在这同一批关系行上会得到多少个实体。
+            // 直接比 kg_entities 行数不公平——那里面还有只出现在「另一端归一为空」
+            // 的关系里的实体，回放输入（去重后的关系行）天然不含它们。
+            let display_of: HashMap<String, String> = {
+                let mut stmt = source
+                    .prepare(
+                        "SELECT name_norm, name FROM kg_entities WHERE paper_id = ?1
+                         ORDER BY mention_count DESC",
+                    )
+                    .expect("prepare");
+                let rows = stmt
+                    .query_map([paper_id], |row| {
+                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                    })
+                    .expect("query");
+                let mut map = HashMap::new();
+                for row in rows {
+                    let (norm, name) = row.expect("row");
+                    map.entry(norm).or_insert(name);
+                }
+                map
+            };
+            let mut triples = Vec::new();
+            {
+                let mut stmt = source
+                    .prepare(
+                        "SELECT s.name, r.predicate, o.name, r.confidence, r.source_segment, r.source_page
+                         FROM kg_relations r
+                         JOIN kg_entities s ON s.id = r.subject_id
+                         JOIN kg_entities o ON o.id = r.object_id
+                         WHERE r.paper_id = ?1 ORDER BY r.id",
+                    )
+                    .expect("prepare");
+                let rows = stmt
+                    .query_map([paper_id], |row| {
+                        Ok(TripleInput {
+                            subject: row.get(0)?,
+                            predicate: row.get(1)?,
+                            object: row.get(2)?,
+                            confidence: row.get(3)?,
+                            source_segment: row.get(4)?,
+                            source_page: row.get(5)?,
+                        })
+                    })
+                    .expect("query");
+                for row in rows {
+                    triples.push(row.expect("row"));
+                }
+            }
+            // 这一批的归并对（证据用：短名 → 长名，都带显示名）。
+            let norms: Vec<String> = triples
+                .iter()
+                .flat_map(|t| {
+                    [
+                        extract::normalize_entity(&t.subject),
+                        extract::normalize_entity(&t.object),
+                    ]
+                })
+                .filter(|n| !n.is_empty())
+                .collect();
+            let folds = extract::entity_fold_map(&norms);
+            let comparable_before = norms
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len();
+            let pairs: Vec<serde_json::Value> = folds
+                .iter()
+                .map(|(from, to)| {
+                    serde_json::json!({
+                        "from": display_of.get(from).cloned().unwrap_or_else(|| from.clone()),
+                        "to": display_of.get(to).cloned().unwrap_or_else(|| to.clone()),
+                    })
+                })
+                .collect();
+
+            target
+                .execute(
+                    "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+                     VALUES (?1, ?2, ?3, ?4, 1)",
+                    rusqlite::params![
+                        paper_id,
+                        format!("论文{paper_id}"),
+                        format!("x{paper_id}.pdf"),
+                        format!("h{paper_id}")
+                    ],
+                )
+                .expect("seed");
+            let outcome = store_triples(
+                &target,
+                paper_id,
+                &RunMeta {
+                    fingerprint: format!("replay-{paper_id}"),
+                    provider_name: "replay".into(),
+                    model: "replay".into(),
+                    segments_total: 0,
+                    prompt_tokens: 0,
+                    completion_tokens: 0,
+                },
+                &triples,
+                None,
+            )
+            .expect("replay store");
+            println!(
+                "paper {paper_id}：同批实体 {comparable_before} → {}（归并 {} 对，kg_entities 全表 {old_count} 行）；关系 {} → {}",
+                outcome.entities,
+                pairs.len(),
+                triples.len(),
+                outcome.relations
+            );
+            for pair in &pairs {
+                println!("  {}  ⊂  {}", pair["from"], pair["to"]);
+            }
+            evidence.push(serde_json::json!({
+                "paperId": paper_id,
+                "entitiesBefore": comparable_before,
+                "entitiesAfter": outcome.entities,
+                "kgEntitiesRows": old_count,
+                "relationsReplayed": triples.len(),
+                "relationsStored": outcome.relations,
+                "mergedPairs": pairs,
+            }));
+        }
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/reports/assets/p4m2-normalize.json");
+        std::fs::write(
+            &out,
+            serde_json::to_string_pretty(&serde_json::json!({ "papers": evidence }))
+                .expect("serialize"),
+        )
+        .expect("write evidence");
+        println!("证据已写入 {}", out.display());
+    }
 }

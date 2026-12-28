@@ -1,0 +1,48 @@
+{
+  "papers": [
+    {
+      "entitiesAfter": 559,
+      "entitiesBefore": 560,
+      "kgEntitiesRows": 574,
+      "mergedPairs": [
+        {
+          "from": "support regions",
+          "to": "support region"
+        }
+      ],
+      "paperId": 8,
+      "relationsReplayed": 425,
+      "relationsStored": 425
+    },
+    {
+      "entitiesAfter": 491,
+      "entitiesBefore": 496,
+      "kgEntitiesRows": 498,
+      "mergedPairs": [
+        {
+          "from": "Graph-RAGS",
+          "to": "Graph-RAG"
+        },
+        {
+          "from": "claims",
+          "to": "claim"
+        },
+        {
+          "from": "knowledge graphs",
+          "to": "knowledge graph"
+        },
+        {
+          "from": "Dempster–Shaf valuation network",
+          "to": "Dempster–Shafer valuation network"
+        },
+        {
+          "from": "parametric baselines",
+          "to": "parametric baseline"
+        }
+      ],
+      "paperId": 9,
+      "relationsReplayed": 463,
+      "relationsStored": 463
+    }
+  ]
+}
