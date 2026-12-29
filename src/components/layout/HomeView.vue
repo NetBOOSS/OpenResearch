@@ -8,11 +8,20 @@
  * （R5-A/A1：对话在聊天视图里继续，导入结果那句话在视图顶部显示一次）。
  * 不带附件发送：直接开软件级头脑风暴会话，同样进聊天视图。
  */
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { createCollection, suggestCollectionName } from "../../api/collections";
 import { filterPdfPaths, importPdfs, pickPdfFiles, type ImportOutcome } from "../../api/library";
-import { chat, sendFromHome } from "../../ai/store";
+import {
+  chat,
+  createSession,
+  deleteSession,
+  openConversation,
+  renameSession,
+  selectSession,
+  sendFromHome,
+} from "../../ai/store";
 import AppIcon from "../common/AppIcon.vue";
+import SessionHistoryList from "../ai/SessionHistoryList.vue";
 
 const emit = defineEmits<{
   /**
@@ -25,6 +34,12 @@ const emit = defineEmits<{
 
 /** 输入框里的研究意图。 */
 const prompt = ref("");
+
+// 历史会话区的数据（v0.4 R1/T5）：右栏面板没挂载（收起 / 不在工具箱）时也要有。
+// openConversation(null) 只刷工作台会话列表，不挑开任何一个（中间区还停在首页）。
+onMounted(() => {
+  void openConversation(null);
+});
 
 /** 已选的附件（绝对路径）；chips 显示文件名、可移除。 */
 const attachments = ref<string[]>([]);
@@ -241,6 +256,24 @@ async function confirmNameConfirm() {
         {{ status }}
       </p>
 
+      <!-- 历史会话区（v0.4 R1/T5）：输入框下方，与右栏 AI 助手同数据同交互——今天/昨天/更早
+           分组、作用域徽标、相对时间、悬停重命名/删除；点一条只在右栏加载（R6-A/E1 的语义，
+           中间区不动）；限高内滚。 -->
+      <section class="home-hist" data-testid="home-history">
+        <p class="home-hist-title">历史会话</p>
+        <div class="home-hist-body">
+          <SessionHistoryList
+            :sessions="chat.sessions"
+            :current-id="chat.session?.id ?? null"
+            empty-text="还没有会话；发一句话或丢几篇文献进来就会新建。"
+            @select="selectSession"
+            @rename="renameSession"
+            @delete="(session) => deleteSession(session.id)"
+            @new="createSession()"
+          />
+        </div>
+      </section>
+
       <!-- 目录名确认框（带附件发送时弹，取消则整单取消） -->
       <div
         v-if="nameConfirm !== null"
@@ -427,6 +460,29 @@ async function confirmNameConfirm() {
 
 .home-status {
   margin-top: 12px;
+}
+
+/* 历史会话区（v0.4 R1/T5）：输入框下面一块，限高内滚——会话再多不把首页撑长。 */
+.home-hist {
+  margin-top: 18px;
+  width: 100%;
+  max-width: 640px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 8px 10px;
+}
+
+.home-hist-title {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.home-hist-body {
+  max-height: 240px;
+  overflow-y: auto;
 }
 
 /* 目录名确认框：贴在 composer 下面的浮层。 */

@@ -8,8 +8,15 @@ const mocks = vi.hoisted(() => ({
   pickPdfFiles: vi.fn(),
   importPdfs: vi.fn(),
   sendFromHome: vi.fn(),
+  openConversation: vi.fn(),
+  selectSession: vi.fn(),
+  renameSession: vi.fn(),
+  deleteSession: vi.fn(),
+  createSession: vi.fn(),
   chatState: {
     error: "",
+    sessions: [] as unknown[],
+    session: null as unknown,
   },
 }));
 
@@ -27,6 +34,11 @@ vi.mock("../../../api/library", () => ({
 vi.mock("../../../ai/store", () => ({
   sendFromHome: mocks.sendFromHome,
   chat: mocks.chatState,
+  openConversation: mocks.openConversation,
+  selectSession: mocks.selectSession,
+  renameSession: mocks.renameSession,
+  deleteSession: mocks.deleteSession,
+  createSession: mocks.createSession,
 }));
 
 beforeEach(() => {
@@ -41,6 +53,8 @@ beforeEach(() => {
   ]);
   mocks.pickPdfFiles.mockResolvedValue(null);
   mocks.chatState.error = "";
+  mocks.chatState.sessions = [];
+  mocks.chatState.session = null;
 });
 
 afterEach(() => {
@@ -54,6 +68,37 @@ async function mounted() {
 }
 
 describe("HomeView 首页（三期 R4/T3）", () => {
+  it("输入框下方有历史会话区（v0.4 R1/T5）：挂载时刷一次会话列表，点一条只在右栏切过去；限高内滚", async () => {
+    mocks.chatState.sessions = [
+      {
+        id: 7,
+        paperId: null,
+        kind: "workspace",
+        title: "上一轮的头脑风暴",
+        backend: "auto",
+        agentSessionId: "",
+        scope: "software",
+        collectionId: null,
+        createdAt: "2026-12-28 10:00:00",
+        updatedAt: "2026-12-28 10:00:00",
+      },
+    ];
+    const wrapper = await mounted();
+
+    const block = wrapper.find('[data-testid="home-history"]');
+    expect(block.exists()).toBe(true);
+    expect(block.text()).toContain("上一轮的头脑风暴");
+    // 挂载时刷了会话列表（工作台口径，不挑开任何一个）。
+    expect(mocks.openConversation).toHaveBeenCalledWith(null);
+    // 点一条：只在右栏切过去（R6-A/E1 的语义），不发任何视图切换。
+    await wrapper.find('[data-testid="session-select"]').trigger("click");
+    expect(mocks.selectSession).toHaveBeenCalledWith(7);
+    // 限高内滚的壳子。
+    expect(wrapper.find('[data-testid="home-history"] .home-hist-body').classes()).toContain(
+      "home-hist-body",
+    );
+  });
+
   it("空输入、无附件时发送不发起任何流程", async () => {
     const wrapper = await mounted();
     await wrapper.find('[data-testid="home-send"]').trigger("click");
