@@ -1,227 +1,802 @@
 <script setup lang="ts">
 /**
- * 「脉络」一侧：节目录（五期第 3 批 E 线，P5B3/E1、E3；owner 反馈 6 的底座）。
+ * 「脉络」一侧：节目录 + 每一节的内容（五期第 3 批 E 线底座 P5B3/E1、E3；五期 E-2 按产品
+ * 经理的定稿说明做成伴读形态，P5E2/F0、F2）。
  *
- * 「一边读一边看」：右栏列出这篇分几节、每节从第几页起，当前读到哪一节就高亮哪一节，
- * 点一节翻到那一页并落到那一节的开头（落点到段，P5B3/E2）。
+ * 「一边读一边看」：右栏列出这篇分几节，读到哪里哪一节亮起并展开——这节讲什么（小结、
+ * 要点）、有哪些术语、自己标过什么、关系有几条；点了就落到正文那一段。
  *
- * - 节的来源：有 PDF 书签用书签（阅读器经 readerNav 报上来）；没有的从页文本缓存里认
- *   「像小节标题的短段落」（outlineSections 的 recognizeHeadings）。
- * - 页文本缓存：没有书签时用来认标题；有书签时也读，给节标题配中文名用。
- * - 当前节：阅读器报的当前页落在哪一节的页码范围里（第一版按页码判定；定稿说明若有更细
- *   口径到时再改）。祖先节标成「在读的这一路」。
- * - 每节下面留一个内容槽位，空态写「内容整理中」——每节里具体放什么等产品经理的定稿
- *   说明，这里不自己发挥；三元组归节的纯函数（groupBySection）已经备好。
- * - 节标题的中文名：与书签栏同一个匹配（D 线的 outlineTitleZh，P5E2/F0 接线），配不上显英文。
+ * 数据都是别人算好的，这里只读、只画：
+ * - 节范围、当前节、节标题的中文名、要点：阅读器经 readerNav 报上来（useSectionOutline）。
+ *   当前节按阅读线判（视口顶往下三分之一那条线上方最近的节标题）。
+ * - 术语、标记、关系怎么归到节里：sectionContent 的纯函数，在这里现算（图谱、底色、备注
+ *   哪个变了都即时刷新；重抽之后术语和关系跟着变，要点不重算）。
+ * - 页码、要点、术语、标记、关系点了往哪落：knowledgeJump 总线（落点到段）与备注的跳转。
+ *
+ * 展开和收起：当前节自动展开；不再是当前节的那一节自动收起，除非读者手动点开过（手动状态
+ * 保持到自己收起或换文献）。点行是展开收起，不跳走；点页码、要点才是跳转，跳转后面板不收。
+ * 当前节变了把它那一行滚进可见范围——只滚自己这个列表，不动页面、不抢键盘焦点；
+ * 读者正在这个列表里滚动时不抢。
+ *
+ * 状态行（P5E2/F0）：抽取状态在脉络一侧也能看、能用（节内的术语和关系靠它）；
+ * 要点生成的进度、没配模型时去设置的入口（P5E2/F3）。
  */
-import { computed, nextTick, ref, watch } from "vue";
-import { getPageTexts, type PaperRecord, type PageTextRecord } from "../../api/library";
-import { jobOf, openTranslation } from "../../ai/translationStore";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import {
+  kgExtractPaperNow,
+  kgPaperExtraction,
+  kgPaperSubgraph,
+  kgReextractPaper,
+  type PaperExtraction,
+  type Subgraph,
+} from "../../api/brain";
+import {
+  kgSegmentSpans,
+  outlineDigestRetry,
+  type DigestPoint,
+  type DigestState,
+  type SegmentSpan,
+} from "../../api/digest";
+import type { PaperRecord } from "../../api/library";
 import { requestOpenPaper } from "../../ai/refs";
+import { notesOf, requestNoteJump } from "../../reader/annotationStore";
+import { highlightsOf } from "../../reader/highlightStore";
 import { requestKnowledgeJump } from "../../reader/knowledgeStore";
 import {
-  ancestorsOf,
-  flattenOutline,
-  recognizeHeadings,
-  sectionAtPage,
-  sectionTitleZh,
-  type OutlineSection,
-} from "../../reader/outlineSections";
-import { readerNav } from "../../reader/readerNav";
+  buildContentIndex,
+  groupRelations,
+  sectionJumpOf,
+  termJumpOf,
+  type SectionMark,
+  type SectionRelation,
+  type Term,
+} from "../../reader/sectionContent";
+import {
+  digestRefreshRequest,
+  readerAnchors,
+  readerBlocks,
+  readerNav,
+  readerPageTextOf,
+} from "../../reader/readerNav";
+import type { SectionSpan } from "../../reader/sectionMap";
 
-const props = defineProps<{ paper: PaperRecord }>();
+const props = defineProps<{
+  paper: PaperRecord;
+  /** 设置页里改动了配置（App 递增）：要点那一块据此重新读一次状态。 */
+  settingsVersion?: number;
+}>();
 
-/** 页文本缓存（没有书签时用来认标题；有书签时给节标题配中文名用）。 */
-const pageTexts = ref<PageTextRecord[]>([]);
-const readingPages = ref(false);
-const pageTextError = ref("");
-const listEl = ref<HTMLElement | null>(null);
-/** 页文本请求的序号：换篇 / 书签到了之后，上一轮的请求作废。 */
-let pageRequest = 0;
+const emit = defineEmits<{
+  /** 状态行「配置模型后生成要点」：App 打开独立设置页。 */
+  "open-settings": [];
+}>();
+
+/** 显示层级：超过 3 级的并到第 3 级。 */
+const MAX_INDENT_LEVEL = 3;
+const INDENT_PX = 12;
+/** 读者在这个列表里滚动之后这么久之内，不跟着当前节滚。 */
+const USER_SCROLL_HOLD_MS = 1200;
+/** 抽取排队中 / 进行中多久看一次进度。 */
+const EXTRACTION_POLL_MS = 2000;
+
+// ── 节目录与当前节（阅读器报上来的）────────────────────────────
 
 /** 阅读器报上来的读数是不是这篇的（换篇的瞬间会差一拍）。 */
 const synced = computed(() => readerNav.paperId === props.paper.id);
+const spans = computed<SectionSpan[]>(() => (synced.value ? readerNav.spans : []));
+const currentKey = computed(() => (synced.value ? readerNav.currentKey : null));
 const hasBookmarks = computed(() => readerNav.outline.length > 0);
-
-const sections = computed<OutlineSection[]>(() => {
-  if (!synced.value) {
-    return [];
-  }
-  return hasBookmarks.value
-    ? flattenOutline(readerNav.outline, readerNav.pageCount)
-    : recognizeHeadings(pageTexts.value);
-});
-
-/** 当前节：当前页落在哪一节里（最深的那一节）。 */
-const current = computed<OutlineSection | null>(() =>
-  sections.value.length > 0 ? sectionAtPage(sections.value, readerNav.page) : null,
-);
-
-/** 当前节往上的各级祖先：列表里标成「在读的这一路」。 */
-const pathKeys = computed(
-  () => new Set(current.value ? ancestorsOf(sections.value, current.value).map((s) => s.key) : []),
-);
-
 const sourceText = computed(() => (hasBookmarks.value ? "PDF 书签" : "从页文本认出的标题"));
 
-/** 状态行的一句话（加载中 / 出错）；没有要说的就是空。 */
+/** 节名：中文优先，没有中文名显英文（与书签栏同一条解析链，阅读器报上来的）。 */
+const labelOf = (span: SectionSpan): string => readerNav.titleZh[span.key] ?? span.title;
+
+/** 状态行下面的一句话（加载中 / 出错）；没有要说的就是空。 */
 const noteText = computed(() => {
   if (!synced.value) {
     return "正在读目录…";
   }
-  if (pageTextError.value !== "") {
-    return `页文本没读出来：${pageTextError.value}`;
+  if (!readerNav.spansReady) {
+    return "正在读版面…";
   }
-  if (!hasBookmarks.value && readingPages.value) {
-    return "正在读页文本…";
+  if (loadError.value !== "") {
+    return `图谱没读出来：${loadError.value}`;
   }
   return "";
 });
 
-async function loadPageTexts(): Promise<void> {
-  const token = ++pageRequest;
-  readingPages.value = true;
-  pageTextError.value = "";
-  try {
-    const pages = await getPageTexts(props.paper.id, 1, Math.max(readerNav.pageCount, 1));
-    if (token === pageRequest) {
-      pageTexts.value = pages;
+// ── 展开和收起 ─────────────────────────────────────────────────
+
+/** 读者手动点开的节（不再是当前节时也保持展开）。 */
+const pinned = ref<ReadonlySet<string>>(new Set());
+/** 当前节被读者手动收起（下一次滚进这一节时照常自动展开）。 */
+const dismissed = ref<ReadonlySet<string>>(new Set());
+/** 展开了「全部关系」的节。 */
+const relationsOpen = ref<ReadonlySet<string>>(new Set());
+
+const isOpen = (key: string): boolean =>
+  key === currentKey.value ? !dismissed.value.has(key) : pinned.value.has(key);
+
+/** 点行：展开收起，看内容，不跳走。 */
+function toggleRow(key: string): void {
+  if (isOpen(key)) {
+    if (key === currentKey.value) {
+      dismissed.value = new Set(dismissed.value).add(key);
+    } else {
+      const next = new Set(pinned.value);
+      next.delete(key);
+      pinned.value = next;
     }
-  } catch (cause) {
-    if (token !== pageRequest) {
-      return;
-    }
-    pageTexts.value = [];
-    pageTextError.value = cause instanceof Error ? cause.message : String(cause);
-  } finally {
-    if (token === pageRequest) {
-      readingPages.value = false;
-    }
+    return;
+  }
+  if (key === currentKey.value) {
+    const next = new Set(dismissed.value);
+    next.delete(key);
+    dismissed.value = next;
+  } else {
+    pinned.value = new Set(pinned.value).add(key);
   }
 }
 
-// 阅读器的读数到位（文档加载完、书签解析完）才读页文本：没有书签的篇用来认标题；
-// 有书签的篇也要读——节标题配中文名时要拿这一页的页文本判「同一页」（P5E2/F0）。
-// 源用签名字符串：阅读器会连着报好几次（页码、书签各一次），值没变就不重读。
-watch(
-  () => `${props.paper.id}|${readerNav.paperId}|${readerNav.outline.length}|${readerNav.pageCount}`,
-  () => {
-    pageRequest += 1;
-    pageTexts.value = [];
-    pageTextError.value = "";
-    readingPages.value = false;
-    if (!synced.value || readerNav.pageCount === 0) {
-      return;
-    }
-    void loadPageTexts();
-  },
-  { immediate: true },
-);
+function toggleRelations(key: string): void {
+  const next = new Set(relationsOpen.value);
+  if (next.has(key)) {
+    next.delete(key);
+  } else {
+    next.add(key);
+  }
+  relationsOpen.value = next;
+}
 
-// 翻译段缓存只是读出来（不发起翻译）：节标题的中文名靠它配（P5E2/F0）。
-// 已经读出过、正在读、或正在译的篇不重复读——译文的进度事件会自己落到缓存里。
-watch(
-  () => props.paper.id,
-  () => {
-    const job = jobOf(props.paper.id);
-    if (job.segments.length > 0 || job.loading || job.translating) {
-      return;
-    }
-    void openTranslation(props.paper.id);
-  },
-  { immediate: true },
-);
+const listEl = ref<HTMLElement | null>(null);
+/** 读者在这个列表里滚动过的时间戳 + 缓冲：这之前不跟着当前节滚。 */
+let holdUntil = 0;
 
-// 当前节变了（读者滚到别的节）：把它那一行滚进目录的可视范围——目录比面板长时，
-// 高亮的那一行不能留在看不见的地方。
-watch(current, async (section, before) => {
-  if (!section || section.key === before?.key) {
+function noteUserScroll(): void {
+  holdUntil = performance.now() + USER_SCROLL_HOLD_MS;
+}
+
+/**
+ * 把某一节的那一行滚进列表的可见范围。只改这个列表自己的 scrollTop：不动页面、不抢键盘
+ * 焦点，连续翻页时也不抖。`toTop`（刚换到这一节）把它那一行滚到列表顶上——展开的内容
+ * 跟在下面；否则只在不完全露出来的时候挪最短的一段。
+ */
+async function revealRow(key: string, toTop: boolean): Promise<void> {
+  const list = listEl.value;
+  if (list === null) {
     return;
   }
   await nextTick();
-  listEl.value
-    ?.querySelector<HTMLElement>(".op-item.is-current .op-row")
-    ?.scrollIntoView?.({ block: "nearest" });
-});
-
-const pageTextByNo = computed(
-  () => new Map(pageTexts.value.map((page) => [page.pageNo, page.text])),
-);
-
-/**
- * 节标题的中文名（P5E2/F0 接线）：与书签栏同一个匹配（D 线的 outlineTitleZh）——同一页上
- * 去编号后逐字相等的那一段的译文；配不上显英文。
- */
-const labelOf = (section: OutlineSection): string =>
-  sectionTitleZh(section, {
-    segments: jobOf(props.paper.id).segments,
-    pageTextOf: (page) => pageTextByNo.value.get(page),
-  }) ?? section.title;
-
-/** 点一节：翻到那一页（openRequest 总线），并落到这一节开头的那一段（knowledgeJump）。 */
-function jumpTo(section: OutlineSection): void {
-  if (section.page === null) {
+  if (performance.now() < holdUntil) {
     return;
   }
-  requestOpenPaper(props.paper.id, section.page);
-  // 拿原文标题去正文里找（中文名在 PDF 里搜不到）。
-  requestKnowledgeJump(props.paper.id, section.page, section.title);
+  const row = Array.from(list.children).find((child) => (child as HTMLElement).dataset.key === key);
+  const box = list.getBoundingClientRect();
+  const rect = (row as HTMLElement | undefined)?.getBoundingClientRect();
+  if (!row || !rect || box.height === 0) {
+    return;
+  }
+  if (toTop) {
+    list.scrollTop += rect.top - box.top - 2;
+    return;
+  }
+  if (rect.top < box.top) {
+    list.scrollTop += rect.top - box.top - 2;
+  } else if (rect.bottom > box.bottom) {
+    list.scrollTop += rect.bottom - box.bottom + 2;
+  }
 }
 
-const INDENT_PX = 12;
+// 当前节变了：不再是当前节的那一节自动收起（手动点开过的保持）；它被手动收起的记录也清掉。
+watch(currentKey, async (key, before) => {
+  if (before !== null && before !== key && dismissed.value.has(before)) {
+    const next = new Set(dismissed.value);
+    next.delete(before);
+    dismissed.value = next;
+  }
+  if (key !== null) {
+    await revealRow(key, key !== before);
+  }
+});
+
+// ── 图谱、抽取状态（术语和关系靠它）────────────────────────────
+
+const graph = shallowRef<Subgraph | null>(null);
+const extraction = ref<PaperExtraction | null>(null);
+/** 抽取段的页文本范围：把关系按来源段归到节里用。 */
+const segmentSpans = shallowRef<SegmentSpan[]>([]);
+const loadError = ref("");
+const actionError = ref("");
+/** 换篇 / 重来之后，上一轮的请求回来作废。 */
+let requestToken = 0;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 读图谱、抽取状态、分段范围。抽取排队中 / 进行中时过一会儿再看（抽完这一次也就刷新了术语和关系）。 */
+async function loadGraph(): Promise<void> {
+  const token = ++requestToken;
+  const paperId = props.paper.id;
+  try {
+    const [subgraph, status, ranges] = await Promise.all([
+      kgPaperSubgraph(paperId),
+      kgPaperExtraction(paperId),
+      kgSegmentSpans(paperId),
+    ]);
+    if (token !== requestToken) {
+      return;
+    }
+    graph.value = subgraph;
+    extraction.value = status;
+    segmentSpans.value = ranges;
+    loadError.value = "";
+  } catch (cause) {
+    if (token !== requestToken) {
+      return;
+    }
+    graph.value = null;
+    extraction.value = null;
+    segmentSpans.value = [];
+    loadError.value = cause instanceof Error ? cause.message : String(cause);
+  }
+  schedulePoll();
+}
+
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function schedulePoll(): void {
+  stopPolling();
+  const status = extraction.value?.status;
+  if (status === "pending" || status === "running") {
+    pollTimer = setTimeout(() => void loadGraph(), EXTRACTION_POLL_MS);
+  }
+}
+
+const runAction = async (action: () => Promise<void>): Promise<void> => {
+  actionError.value = "";
+  try {
+    await action();
+  } catch (cause) {
+    actionError.value = cause instanceof Error ? cause.message : String(cause);
+  }
+  await loadGraph();
+};
+
+/** 没抽取（或抽取失败）时的「立即抽取本文」：入队并唤醒后台。 */
+function extractNow(): void {
+  void runAction(() => kgExtractPaperNow(props.paper.id));
+}
+
+/** 抽过之后的「重新抽取」：按当前内容重抽，人工编辑过的三元组保留。 */
+function reextract(): void {
+  void runAction(() => kgReextractPaper(props.paper.id));
+}
+
+/** 要点生成失败的节，读者点了「重试」。 */
+function retryDigest(key: string): void {
+  void runAction(async () => {
+    await outlineDigestRetry(props.paper.id, key);
+    digestRefreshRequest.value += 1;
+  });
+}
+
+/** 状态行「配置模型后生成要点」：去设置页；回来之后设置一变，这里让阅读器重读一次状态。 */
+function openSettings(): void {
+  emit("open-settings");
+}
+
+watch(
+  () => props.settingsVersion,
+  () => {
+    digestRefreshRequest.value += 1;
+  },
+);
+
+onMounted(() => {
+  void loadGraph();
+  // 面板打开时阅读器已经在某一节里：把它那一行滚到可见范围。
+  const key = currentKey.value;
+  if (key !== null) {
+    void revealRow(key, true);
+  }
+});
+
+onBeforeUnmount(() => {
+  requestToken += 1;
+  stopPolling();
+});
+
+watch(
+  () => props.paper.id,
+  () => {
+    // 换文献：手动点开的状态不带走。
+    pinned.value = new Set();
+    dismissed.value = new Set();
+    relationsOpen.value = new Set();
+    actionError.value = "";
+    graph.value = null;
+    extraction.value = null;
+    segmentSpans.value = [];
+    void loadGraph();
+  },
+);
+
+// ── 节内内容：术语、标记、关系（现算；哪个变了都即时刷新）────────
+
+const content = computed(() =>
+  buildContentIndex(spans.value, [...readerBlocks.value], readerPageTextOf.value, {
+    nodes: graph.value?.nodes ?? [],
+    edges: graph.value?.edges ?? [],
+    segmentSpans: segmentSpans.value,
+    highlights: highlightsOf(props.paper.id),
+    notes: notesOf(props.paper.id),
+  }),
+);
+
+interface Row {
+  key: string;
+  span: SectionSpan;
+  label: string;
+  /** 显示层级（超过 3 级的并到第 3 级）。 */
+  level: number;
+  current: boolean;
+  open: boolean;
+  /** 要点生成的状态；这一节不生成（参考文献、没有自己的正文）时没有。 */
+  state: DigestState | undefined;
+  summary: string;
+  points: DigestPoint[];
+  terms: Term[];
+  marks: SectionMark[];
+  relationGroups: Array<{ predicate: string; rows: SectionRelation[] }>;
+  relationCount: number;
+}
+
+const rows = computed<Row[]>(() =>
+  spans.value.map((span) => {
+    const key = span.key;
+    const item = content.value.bySection.get(key);
+    const state = synced.value ? readerNav.digest.byKey[key] : undefined;
+    return {
+      key,
+      span,
+      label: labelOf(span),
+      level: Math.min(span.level, MAX_INDENT_LEVEL),
+      current: key === currentKey.value,
+      open: isOpen(key),
+      state,
+      summary: state?.status === "done" ? state.summary : "",
+      points: state?.status === "done" ? state.points : [],
+      terms: item?.terms ?? [],
+      marks: item?.marks ?? [],
+      relationGroups: item ? groupRelations(item.relations) : [],
+      relationCount: item?.relations.length ?? 0,
+    };
+  }),
+);
+
+// ── 跳转（落点到段；面板不收起）────────────────────────────────
+
+/** 每节正文各段的锚（阅读器报上来的）：要点标了来源段号，点击时靠它落到出处。 */
+const anchors = computed(() => readerAnchors.value);
+
+function jumpTo(page: number, text: string): void {
+  requestOpenPaper(props.paper.id, page);
+  requestKnowledgeJump(props.paper.id, page, text);
+}
+
+/** 点页码：落到这一节开头（标题所在的块）。 */
+function jumpToSection(span: SectionSpan): void {
+  const target = sectionJumpOf(span);
+  if (target) {
+    jumpTo(target.page, target.text);
+  }
+}
+
+/** 点要点：落到来源段（这一节输入里第 n 段所在的版面块）；锚还没报上来就落到节开头。 */
+function jumpToPoint(row: Row, point: DigestPoint): void {
+  const anchor = anchors.value.get(row.key)?.[point.source - 1];
+  if (anchor) {
+    jumpTo(anchor.page, anchor.needle);
+    return;
+  }
+  jumpToSection(row.span);
+}
+
+/** 要点来源段所在的页（行尾的页码）；锚还没报上来是空串。 */
+function pointPage(row: Row, point: DigestPoint): string {
+  const page = anchors.value.get(row.key)?.[point.source - 1]?.page;
+  return page === undefined ? "" : `p${page}`;
+}
+
+/** 点术语：落到它在本节里的第一处出处。 */
+function jumpToTerm(row: Row, term: Term): void {
+  const target = termJumpOf(term, readerBlocks.value, row.span);
+  if (target) {
+    jumpTo(target.page, target.text);
+  }
+}
+
+/** 点标记：备注走备注的跳转（翻页并高亮这一条）；底色拿引文去页面上闪。 */
+function jumpToMark(mark: SectionMark): void {
+  if (mark.note) {
+    requestNoteJump(mark.note);
+    return;
+  }
+  if (mark.highlight) {
+    jumpTo(mark.page, mark.highlight.textQuote);
+  }
+}
+
+/** 点关系：落到出处（在文本层里闪主语原名，找不到闪宾语）。 */
+function jumpToRelation(relation: SectionRelation): void {
+  jumpTo(relation.sourcePage, relation.subject || relation.object);
+}
+
+/** 关系里的一端：中文优先，没有译名显原名。 */
+const endOf = (name: string, nameZh: string): string => nameZh || name;
+
+/** 术语的双语写法：译名为空、或与原名相同（音译不了的缩写）就只写原名。 */
+const termLabel = (term: Term): string =>
+  term.nameZh && term.nameZh !== term.name ? `${term.nameZh} · ${term.name}` : term.name;
+
+/** 标记的色点：底色用它自己的颜色，备注用备注的颜色，没有颜色是灰的。 */
+function markColor(mark: SectionMark): string {
+  if (mark.highlight) {
+    return `var(--hl-${mark.highlight.color}, var(--muted))`;
+  }
+  return mark.note?.color || "var(--muted)";
+}
+
+const markKind = (mark: SectionMark): string => (mark.kind === "highlight" ? "底色" : "备注");
+
+// ── 状态行 ─────────────────────────────────────────────────────
+
+const extractionStatus = computed(() => extraction.value?.status ?? null);
+
+/** 状态条的彩色状态点（与图谱一侧同一副面孔）。 */
+const extractionDot = computed<{ cls: string; title: string }>(() => {
+  switch (extractionStatus.value) {
+    case "done":
+      return { cls: "dot dot-green", title: "抽取完成" };
+    case "running":
+      return { cls: "dot dot-yellow", title: "抽取中" };
+    case "pending":
+      return { cls: "dot dot-yellow", title: "排队中" };
+    case "failed":
+      return { cls: "dot dot-red", title: "抽取失败" };
+    default:
+      return { cls: "dot dot-grey", title: "还没抽取" };
+  }
+});
+
+/** 抽取状态的一句话（比图谱一侧的短：这一行还要放要点的进度）。 */
+const extractionText = computed(() => {
+  const status = extraction.value;
+  switch (extractionStatus.value) {
+    case "pending":
+      return "抽取排队中";
+    case "running":
+      return `抽取中 ${status!.segmentsDone}/${status!.segmentsTotal}`;
+    case "failed":
+      return "抽取失败";
+    case "done":
+      return `已抽取 ${status!.triples} 条`;
+    default:
+      return "未抽取";
+  }
+});
+
+/** 抽取这一块的动作：没抽取 → 立即抽取本文；抽过 → 重新抽取；失败 → 重试抽取。 */
+const extractionAction = computed<{ act: "extract" | "reextract" | "retry"; label: string } | null>(
+  () => {
+    switch (extractionStatus.value) {
+      case null:
+        return { act: "extract", label: "立即抽取本文" };
+      case "failed":
+        return { act: "retry", label: "重试抽取" };
+      case "done":
+        return { act: "reextract", label: "重新抽取" };
+      default:
+        return null;
+    }
+  },
+);
+
+function onExtractionAction(): void {
+  const act = extractionAction.value?.act;
+  if (act === "extract" || act === "retry") {
+    extractNow();
+  } else if (act === "reextract") {
+    reextract();
+  }
+}
+
+const digest = computed(() => (synced.value ? readerNav.digest : null));
+
+/** 要点这一块还没有可生成的节（目录没就绪、或这篇没有要生成的节）。 */
+const digestIdle = computed(() => digest.value === null || digest.value.total === 0);
+
+/** 没配模型、还有节没生成：状态行给去设置的入口（术语、标记、关系照常）。 */
+const needsModel = computed(() => {
+  const readout = digest.value;
+  return readout !== null && !readout.modelConfigured && readout.done < readout.total;
+});
+
+const digestText = computed(() => {
+  const readout = digest.value;
+  if (readout === null || digestIdle.value || readout.done >= readout.total) {
+    return "";
+  }
+  if (readout.failed > 0) {
+    return `${readout.failed} 节要点生成失败`;
+  }
+  if (readout.pending > 0) {
+    return `要点生成 ${readout.done}/${readout.total}`;
+  }
+  return "";
+});
 </script>
 
 <template>
   <div class="outline-pane" data-testid="outline-pane">
-    <div class="op-head">
-      <span class="op-title">节目录</span>
-      <span class="op-source mono" data-testid="outline-source">{{ sourceText }}</span>
+    <!-- 状态行：抽取状态（能用）· 要点生成的进度 / 去设置 -->
+    <div class="op-status" data-testid="outline-status">
+      <span
+        class="op-dot"
+        :class="extractionDot.cls"
+        data-testid="outline-extraction-dot"
+        :title="extractionDot.title"
+      ></span>
+      <span class="op-status-text" data-testid="outline-extraction-text">{{ extractionText }}</span>
+      <button
+        v-if="extractionAction"
+        type="button"
+        class="btn btn-ghost btn-sm op-action"
+        :data-testid="`outline-${extractionAction.act}`"
+        :title="
+          extractionAction.act === 'reextract'
+            ? '按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）'
+            : undefined
+        "
+        @click="onExtractionAction"
+      >
+        {{ extractionAction.label }}
+      </button>
+      <template v-if="digestText !== '' || needsModel">
+        <span class="op-status-sep">·</span>
+        <span v-if="digestText !== ''" class="op-status-text" data-testid="outline-digest-text">
+          {{ digestText }}
+        </span>
+        <button
+          v-if="needsModel"
+          type="button"
+          class="btn btn-ghost btn-sm op-action"
+          data-testid="outline-digest-settings"
+          @click="openSettings"
+        >
+          配置模型后生成要点
+        </button>
+      </template>
     </div>
+    <p v-if="actionError !== ''" class="meta-note op-note" data-testid="outline-action-error">
+      {{ actionError }}
+    </p>
     <p v-if="noteText !== ''" class="meta-note op-note" data-testid="outline-note">
       {{ noteText }}
     </p>
+    <p v-else class="op-source mono" data-testid="outline-source">
+      {{ sourceText }} · {{ spans.length }} 节
+    </p>
 
-    <ul v-if="sections.length > 0" ref="listEl" class="op-list" data-testid="outline-list">
+    <ul
+      v-if="spans.length > 0"
+      ref="listEl"
+      class="op-list"
+      data-testid="outline-list"
+      @wheel="noteUserScroll"
+      @touchmove="noteUserScroll"
+      @pointerdown="noteUserScroll"
+    >
       <li
-        v-for="section in sections"
-        :key="section.key"
+        v-for="row in rows"
+        :key="row.key"
         class="op-item"
-        :class="{
-          'is-current': current?.key === section.key,
-          'is-path': pathKeys.has(section.key),
-        }"
-        :data-level="section.level"
+        :class="{ 'is-current': row.current, 'is-open': row.open }"
+        :data-key="row.key"
+        :data-level="row.level"
+        :data-located="row.span.located"
       >
-        <button
-          type="button"
-          class="op-row"
-          :style="{ paddingLeft: `${8 + Math.min(section.level, 4) * INDENT_PX}px` }"
-          :disabled="section.page === null"
-          :data-testid="`outline-item-${section.key}`"
-          :data-page="section.page ?? undefined"
-          :aria-current="current?.key === section.key ? 'true' : undefined"
-          :title="
-            section.page === null
-              ? '目标页解析不出来'
-              : `跳到第 ${section.page} 页 · ${labelOf(section)}`
-          "
-          @click="jumpTo(section)"
-        >
-          <span class="op-label">{{ labelOf(section) }}</span>
-          <span class="op-page mono">{{ section.page === null ? "—" : `p.${section.page}` }}</span>
-        </button>
-        <!-- 每节的内容槽位：每节里放什么等定稿说明，空态先写「内容整理中」；只在读的这一节下面展开。 -->
+        <!-- 折叠行：节名（中文优先）+ 页码。点行展开收起，不跳走；页码是按钮，点了落到这一节开头。 -->
         <div
-          v-show="current?.key === section.key"
-          class="op-slot"
-          :data-testid="`outline-slot-${section.key}`"
+          class="op-row"
+          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          role="button"
+          tabindex="-1"
+          :aria-expanded="row.open"
+          :data-testid="`outline-item-${row.key}`"
+          :data-page="row.span.page ?? undefined"
+          @click="toggleRow(row.key)"
         >
-          内容整理中
+          <span class="op-bar" aria-hidden="true"></span>
+          <span class="op-label" :title="row.label">{{ row.label }}</span>
+          <button
+            type="button"
+            class="op-page mono"
+            tabindex="-1"
+            :disabled="row.span.page === null"
+            :data-testid="`outline-page-${row.key}`"
+            :title="
+              row.span.page === null
+                ? '目标页解析不出来'
+                : `跳到第 ${row.span.page} 页 · ${row.label} 的开头`
+            "
+            @click.stop="jumpToSection(row.span)"
+          >
+            {{ row.span.page === null ? "—" : `p.${row.span.page}` }}
+          </button>
+        </div>
+        <!-- 一级节折叠时也显示一句话小结，最多两行；小节折叠时只有节名和页码。 -->
+        <div
+          v-if="!row.open && row.level === 0 && row.summary !== ''"
+          class="op-summary op-summary-clamp"
+          role="button"
+          tabindex="-1"
+          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          :data-testid="`outline-summary-${row.key}`"
+          :aria-expanded="false"
+          @click="toggleRow(row.key)"
+        >
+          {{ row.summary }}
+        </div>
+
+        <!-- 展开块（当前节，或读者手动点开的节）：小结 → 要点 → 术语 → 我的标记 → 全部关系 -->
+        <div
+          v-if="row.open"
+          class="op-detail"
+          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          :data-testid="`outline-slot-${row.key}`"
+        >
+          <p
+            v-if="row.summary !== ''"
+            class="op-summary"
+            :data-testid="`outline-summary-full-${row.key}`"
+          >
+            {{ row.summary }}
+          </p>
+          <p
+            v-else-if="row.state && row.state.status !== 'done' && row.state.status !== 'failed'"
+            class="meta-note op-pending"
+            :data-testid="`outline-digest-pending-${row.key}`"
+          >
+            要点生成中…
+          </p>
+
+          <section v-if="row.points.length > 0" class="op-block" data-testid="outline-points">
+            <h4 class="op-block-title">要点</h4>
+            <button
+              v-for="(point, at) in row.points"
+              :key="at"
+              type="button"
+              class="op-point"
+              tabindex="-1"
+              :data-testid="`outline-point-${row.key}-${at}`"
+              :title="
+                pointPage(row, point) === ''
+                  ? undefined
+                  : `落到来源段（第 ${pointPage(row, point)} 页）`
+              "
+              @click="jumpToPoint(row, point)"
+            >
+              <span class="op-point-text">{{ point.text }}</span>
+              <span class="op-point-page mono" data-testid="outline-point-page">
+                {{ pointPage(row, point) || "…" }}
+              </span>
+            </button>
+          </section>
+
+          <section v-if="row.terms.length > 0" class="op-block" data-testid="outline-terms">
+            <h4 class="op-block-title">术语</h4>
+            <div class="op-terms">
+              <button
+                v-for="term in row.terms"
+                :key="term.id"
+                type="button"
+                class="op-term"
+                tabindex="-1"
+                :title="`${termLabel(term)} · 落到它在本节的第一处出处`"
+                @click="jumpToTerm(row, term)"
+              >
+                {{ termLabel(term) }}
+              </button>
+            </div>
+          </section>
+
+          <!-- 本节没有标记时这一块不出现。 -->
+          <section v-if="row.marks.length > 0" class="op-block" data-testid="outline-marks">
+            <h4 class="op-block-title">我的标记</h4>
+            <button
+              v-for="mark in row.marks"
+              :key="`${mark.kind}-${mark.id}`"
+              type="button"
+              class="op-mark"
+              tabindex="-1"
+              :data-testid="`outline-mark-${mark.kind}-${mark.id}`"
+              :title="`${markKind(mark)}：落到标记处`"
+              @click="jumpToMark(mark)"
+            >
+              <span
+                class="op-mark-dot"
+                :style="{ background: markColor(mark) }"
+                aria-hidden="true"
+              ></span>
+              <span class="op-mark-text">{{ mark.excerpt || "（空备注）" }}</span>
+            </button>
+          </section>
+
+          <!-- 关系默认折叠；展开后按谓词分组，每条可跳出处。只读：编辑、删除在「图谱」一侧。 -->
+          <section v-if="row.relationCount > 0" class="op-block" data-testid="outline-relations">
+            <button
+              type="button"
+              class="op-relations-toggle"
+              tabindex="-1"
+              :aria-expanded="relationsOpen.has(row.key)"
+              :data-testid="`outline-relations-toggle-${row.key}`"
+              @click="toggleRelations(row.key)"
+            >
+              全部关系 {{ row.relationCount }} 条
+              <span class="op-chevron" aria-hidden="true">{{
+                relationsOpen.has(row.key) ? "⌄" : "›"
+              }}</span>
+            </button>
+            <div
+              v-if="relationsOpen.has(row.key)"
+              class="op-relations"
+              data-testid="outline-relations-open"
+            >
+              <div v-for="group in row.relationGroups" :key="group.predicate" class="op-rel-group">
+                <span class="op-rel-predicate">{{ group.predicate }}</span>
+                <button
+                  v-for="relation in group.rows"
+                  :key="relation.id"
+                  type="button"
+                  class="op-rel-row"
+                  tabindex="-1"
+                  :title="`${relation.subject} ${relation.predicate} ${relation.object} · 跳到出处`"
+                  @click="jumpToRelation(relation)"
+                >
+                  <span class="op-rel-text">{{ endOf(relation.subject, relation.subjectZh) }}</span>
+                  <span class="op-rel-end">{{ endOf(relation.object, relation.objectZh) }}</span>
+                  <span class="op-rel-page mono">p{{ relation.sourcePage }} ↗</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <p
+            v-if="row.state?.status === 'failed'"
+            class="op-failed"
+            data-testid="outline-digest-failed"
+          >
+            要点生成失败
+            <span class="op-failed-sep">·</span>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm op-action"
+              tabindex="-1"
+              :data-testid="`outline-digest-retry-${row.key}`"
+              @click="retryDigest(row.key)"
+            >
+              重试
+            </button>
+          </p>
         </div>
       </li>
     </ul>
-    <template v-else-if="synced && pageTextError === '' && !readingPages">
-      <!-- 没有书签，页文本里也没认出标题（或页缓存还没写好：刚导入的文献打开一会儿才有）。 -->
+    <template v-else-if="synced && readerNav.spansReady && loadError === ''">
+      <!-- 没有书签，页文本里也没认出标题（或版面还没建好：刚导入的文献打开一会儿才有）。 -->
       <p class="meta-note" data-testid="outline-empty">
         {{
           hasBookmarks
@@ -229,15 +804,6 @@ const INDENT_PX = 12;
             : "这篇没有 PDF 书签，也没从页文本里认出小节标题。"
         }}
       </p>
-      <button
-        v-if="!hasBookmarks"
-        type="button"
-        class="btn btn-ghost btn-sm op-retry"
-        data-testid="outline-retry"
-        @click="loadPageTexts()"
-      >
-        重新读页文本
-      </button>
     </template>
   </div>
 </template>
@@ -246,53 +812,89 @@ const INDENT_PX = 12;
 .outline-pane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--space-1, 4px);
   min-height: 0;
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-3, 12px);
-}
-
-.op-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2, 8px);
-}
-
-.op-title {
-  flex: 1 1 0;
   min-width: 0;
-  font-size: var(--text-sm, 13px);
-  font-weight: 600;
+  flex: 1;
+  overflow: hidden;
+  padding: var(--space-2, 8px) var(--space-2, 8px) var(--space-3, 12px);
+}
+
+/* 状态行：放不下就换行，不横向溢出。 */
+.op-status {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  font-size: var(--text-xs, 12px);
   color: var(--fg-2);
+}
+
+.op-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+.op-status-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.op-status-sep {
+  color: var(--muted);
+}
+
+.op-action {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 
 .op-source {
   flex: none;
+  margin: 0;
+  padding: 0 4px;
   font-size: var(--text-xs, 12px);
   color: var(--muted);
-  white-space: nowrap;
 }
 
 .op-note {
   margin: 0;
+  padding: 0 4px;
 }
 
+/* 列表自己滚：状态行压在上面不跟着滚；跟随当前节时只改它的 scrollTop。 */
 .op-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 2px 0 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
 }
 
+.op-item {
+  min-width: 0;
+  border-radius: var(--radius-lg, 4px);
+}
+
+/* 折叠行 */
 .op-row {
   display: flex;
   align-items: baseline;
   gap: var(--space-2, 8px);
+  min-width: 0;
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px 8px 5px 8px;
   border: none;
   border-radius: var(--radius-lg, 4px);
   background: transparent;
@@ -301,27 +903,39 @@ const INDENT_PX = 12;
   font-size: var(--text-sm, 13px);
   text-align: left;
   cursor: pointer;
+  user-select: none;
   transition:
     color var(--motion-fast, 120ms) var(--ease-standard, ease),
     background-color var(--motion-fast, 120ms) var(--ease-standard, ease);
 }
 
-.op-row:hover:not(:disabled),
-.op-item.is-path .op-row {
-  color: var(--fg);
+.op-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-.op-row:hover:not(:disabled) {
+.op-row:hover {
+  color: var(--fg);
   background: var(--surface);
 }
 
-.op-row:disabled {
-  color: var(--muted);
-  cursor: default;
+/* 行首强调条：只有当前节有（与正文上当前节标题的强调条同一个意思）。 */
+.op-bar {
+  flex: none;
+  align-self: center;
+  width: 3px;
+  height: 14px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: transparent;
 }
 
-/* 当前节（跟着阅读滚动切换）：与工具箱标签选中同一副面孔。 */
-.op-item.is-current .op-row {
+.op-item.is-current > .op-row .op-bar {
+  background: rgba(96, 165, 250, 0.95);
+}
+
+/* 当前节（跟着阅读滚动切换）：与工具箱标签选中同一副面孔，节名加粗；其余节不变淡。 */
+.op-item.is-current > .op-row {
   background: var(--surface-warm);
   color: var(--fg);
   font-weight: 600;
@@ -337,21 +951,278 @@ const INDENT_PX = 12;
 
 .op-page {
   flex: none;
-  font-size: var(--text-xs, 12px);
-  color: var(--muted);
-}
-
-/* 内容槽位：虚线框 + 灰字，一看就是「还没填」。 */
-.op-slot {
-  margin: 0 8px 6px 20px;
-  padding: 7px 10px;
-  border: 1px dashed var(--border);
+  padding: 1px 5px;
+  border: 1px solid transparent;
   border-radius: var(--radius-lg, 4px);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  cursor: pointer;
+}
+
+.op-page:hover:not(:disabled) {
+  color: var(--fg);
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.op-page:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* 一句话小结 */
+.op-summary {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px 6px;
+  border: none;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* 折叠时最多两行，超出省略。 */
+.op-summary-clamp {
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* 展开块 */
+.op-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+  padding: 0 8px 8px;
+}
+
+.op-detail > :last-child {
+  margin-bottom: 0;
+}
+
+.op-pending {
+  margin: 0;
+}
+
+.op-block-title {
+  margin: 0 0 3px;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* 要点：一条一行，行尾页码；整条可点，落到来源段。 */
+.op-point {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-lg, 4px);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.op-point:hover {
+  background: var(--surface);
+}
+
+.op-point-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.op-point-text::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--muted);
+}
+
+.op-point-page {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs, 12px);
+  white-space: nowrap;
+}
+
+/* 术语：排不下就折行 */
+.op-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.op-term {
+  max-width: 100%;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.op-term:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+/* 我的标记：色点 + 摘录前 20 字 */
+.op-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-lg, 4px);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.op-mark:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.op-mark-dot {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.op-mark-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 关系：默认折叠，展开后按谓词分组 */
+.op-relations-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-lg, 4px);
+  background: transparent;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.op-relations-toggle:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.op-chevron {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.op-relations {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 4px;
+}
+
+.op-rel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.op-rel-predicate {
   font-size: var(--text-xs, 12px);
   color: var(--muted);
 }
 
-.op-retry {
-  align-self: flex-start;
+.op-rel-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px;
+  width: 100%;
+  padding: 1px 4px;
+  border: none;
+  border-radius: var(--radius-lg, 4px);
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--text-xs, 12px);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.op-rel-row:hover {
+  background: var(--surface);
+}
+
+.op-rel-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.op-rel-end {
+  min-width: 0;
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.op-rel-end::before {
+  content: "→ ";
+  color: var(--muted);
+}
+
+.op-rel-page {
+  flex: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.op-failed {
+  margin: 0;
+  font-size: var(--text-xs, 12px);
+  color: var(--danger);
+}
+
+.op-failed-sep {
+  margin: 0 4px;
+  color: var(--muted);
 }
 </style>

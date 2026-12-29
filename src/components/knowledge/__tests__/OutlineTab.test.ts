@@ -4,7 +4,15 @@ import OutlineTab from "../OutlineTab.vue";
 import { outlineSide } from "../outlineSide";
 import type { PaperExtraction, Subgraph } from "../../../api/brain";
 import type { PaperRecord } from "../../../api/library";
-import { readerNav } from "../../../reader/readerNav";
+import { flattenOutline } from "../../../reader/outlineSections";
+import { resolveSections } from "../../../reader/sectionMap";
+import {
+  publishCurrentSection,
+  publishDigest,
+  publishReaderNav,
+  publishSectionNav,
+  readerNav,
+} from "../../../reader/readerNav";
 
 const mocks = vi.hoisted(() => ({
   kgPaperSubgraph: vi.fn(),
@@ -13,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   kgDeleteTriple: vi.fn(),
   kgExtractPaperNow: vi.fn(),
   kgReextractPaper: vi.fn(),
-  getPageTexts: vi.fn(),
+  kgSegmentSpans: vi.fn(),
 }));
 
 vi.mock("../../../api/brain", () => ({
@@ -25,8 +33,9 @@ vi.mock("../../../api/brain", () => ({
   kgReextractPaper: mocks.kgReextractPaper,
 }));
 
-vi.mock("../../../api/library", () => ({
-  getPageTexts: mocks.getPageTexts,
+vi.mock("../../../api/digest", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/digest")>()),
+  kgSegmentSpans: mocks.kgSegmentSpans,
 }));
 
 enableAutoUnmount(afterEach);
@@ -92,10 +101,22 @@ const extraction = (): PaperExtraction => ({
   lastError: "",
 });
 
+/** 阅读器报了这一篇的读数：书签树 + 节目录落到块上的范围（脉络侧列的是后者）。 */
+function publishFor(paperId: number, outline: Parameters<typeof flattenOutline>[0]): void {
+  publishReaderNav({ paperId, outline, pageCount: 26, page: 1 });
+  publishSectionNav({
+    spans: resolveSections(flattenOutline(outline, 26), []).spans,
+    ready: true,
+    located: { title: 0, dest: 0, page: 0, none: outline.length },
+    titleZh: {},
+  });
+  publishCurrentSection(null);
+}
+
 async function open() {
   mocks.kgPaperSubgraph.mockResolvedValue(subgraph());
   mocks.kgPaperExtraction.mockResolvedValue(extraction());
-  mocks.getPageTexts.mockResolvedValue([]);
+  mocks.kgSegmentSpans.mockResolvedValue([]);
   const wrapper = mount(OutlineTab, { props: { paper } });
   await flushPromises();
   return wrapper;
@@ -108,6 +129,7 @@ beforeEach(() => {
   readerNav.outline = [];
   readerNav.pageCount = 0;
   readerNav.page = 1;
+  publishDigest({ modelConfigured: true, done: 0, total: 0, pending: 0, failed: 0, byKey: {} });
 });
 
 afterEach(() => {
@@ -117,18 +139,18 @@ afterEach(() => {
 
 describe("OutlineTab：右栏「知识」标签的壳（P5B3/E4；口径修正 P5E2/F0）", () => {
   it("默认落在脉络一侧：是节目录，图谱那一侧的东西不在", async () => {
-    readerNav.paperId = 8;
-    readerNav.outline = [{ title: "Introduction", pageNumber: 1, children: [] }];
-    readerNav.pageCount = 26;
+    publishFor(8, [{ title: "Introduction", pageNumber: 1, children: [] }]);
     const wrapper = await open();
     expect(wrapper.find('[data-testid="outline-side-outline"]').attributes("aria-selected")).toBe(
       "true",
     );
     expect(wrapper.find('[data-testid="outline-pane"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="outline-item-0"]').exists()).toBe(true);
-    // 图谱侧的知识面板没挂：不去读子图。
+    // 图谱侧的知识面板没挂：三元组列表、编辑 / 删除都不在（脉络侧只读地列关系，P5E2/F2）。
     expect(wrapper.find('[data-testid="knowledge-pane"]').exists()).toBe(false);
-    expect(mocks.kgPaperSubgraph).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="knowledge-row-11"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="knowledge-edit-btn-11"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="knowledge-status"]').exists()).toBe(false);
   });
 
   it("切到图谱一侧：原知识面板原样在（2D 小图、三元组列表、编辑 / 删除 / 跳出处入口）", async () => {
@@ -199,12 +221,19 @@ describe("OutlineTab：右栏「知识」标签的壳（P5B3/E4；口径修正 P
   });
 
   it("两侧都只对这一篇：换篇后脉络侧等新阅读器的读数", async () => {
-    readerNav.paperId = 8;
-    readerNav.outline = [{ title: "Introduction", pageNumber: 1, children: [] }];
-    readerNav.pageCount = 26;
+    publishFor(8, [{ title: "Introduction", pageNumber: 1, children: [] }]);
     const wrapper = await open();
     expect(wrapper.find('[data-testid="outline-item-0"]').exists()).toBe(true);
     await wrapper.setProps({ paper: { ...paper, id: 9 } as PaperRecord });
     expect(wrapper.find('[data-testid="outline-list"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-note"]').text()).toBe("正在读目录…");
+  });
+
+  it("脉络侧状态行的「配置模型后生成要点」原路向上发 open-settings（P5E2/F3）", async () => {
+    publishFor(8, [{ title: "Introduction", pageNumber: 1, children: [] }]);
+    publishDigest({ modelConfigured: false, done: 0, total: 3, pending: 3, failed: 0, byKey: {} });
+    const wrapper = await open();
+    await wrapper.find('[data-testid="outline-digest-settings"]').trigger("click");
+    expect(wrapper.emitted("open-settings")).toHaveLength(1);
   });
 });

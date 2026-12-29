@@ -184,7 +184,9 @@ onBeforeUnmount(() => {
     <OutlineTab
       v-else-if="toolbox.tab === 'knowledge' && props.paper != null"
       :paper="props.paper"
+      :settings-version="props.settingsVersion"
       @expand="emit('open-knowledge')"
+      @open-settings="emit('open-settings')"
     />
     <div v-else class="knowledge-placeholder" data-testid="knowledge-placeholder">
       <p class="meta-note">打开一篇文献后，这里显示它的脉络（节目录）与知识图谱。</p>

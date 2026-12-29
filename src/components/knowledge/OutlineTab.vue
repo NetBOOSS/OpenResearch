@@ -18,11 +18,15 @@ import KnowledgePanel from "./KnowledgePanel.vue";
 
 defineProps<{
   paper: PaperRecord;
+  /** 设置页里改动了配置（App 递增）：脉络侧的状态行据此重新读一次要点状态。 */
+  settingsVersion?: number;
 }>();
 
 const emit = defineEmits<{
   /** 图谱侧点了「3D 全屏」：App 进主区的知识全屏视图（与原「知识」标签同一条路）。 */
   expand: [];
+  /** 脉络侧状态行的「配置模型后生成要点」：App 打开独立设置页（P5E2/F3）。 */
+  "open-settings": [];
 }>();
 
 /** 停在哪一侧：模块级状态（本次运行内记住；默认脉络，不写本地存储）。 */
@@ -57,7 +61,12 @@ const side = outlineSide;
     </div>
     <!-- 两侧用 v-if 互斥渲染：图谱侧的知识面板卸载后状态都在它自己的模块里，切回来即恢复。 -->
     <div class="ot-body">
-      <OutlinePane v-if="side === 'outline'" :paper="paper" />
+      <OutlinePane
+        v-if="side === 'outline'"
+        :paper="paper"
+        :settings-version="settingsVersion"
+        @open-settings="emit('open-settings')"
+      />
       <KnowledgePanel v-else :paper="paper" @expand="emit('expand')" />
     </div>
   </div>

@@ -761,8 +761,9 @@ export async function openView(
         page,
         "从真实页文本认出的 BERT 节目录",
         () =>
-          document.querySelector('[data-testid="outline-source"]')?.textContent ===
-            "从页文本认出的标题" &&
+          document
+            .querySelector('[data-testid="outline-source"]')
+            ?.textContent?.startsWith("从页文本认出的标题") === true &&
           document.querySelectorAll('[data-testid="outline-list"] [data-testid^="outline-item-"]')
             .length > 0,
       );
