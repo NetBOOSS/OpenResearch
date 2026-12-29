@@ -4,6 +4,7 @@
 
 use crate::llm::ChatMessage;
 use crate::paper::pages::PageTextRecord;
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 /// 一段抽取输入。`no` 是全篇统一编号（1 起），`page` 是它所属的页码。
@@ -29,45 +30,111 @@ pub const SEGMENT_MAX_CHARS: usize = 4200;
 pub fn segment_pages(pages: &[PageTextRecord], target_chars: usize) -> Vec<Segment> {
     let mut segments = Vec::new();
     let mut no: i64 = 0;
+    walk_segments(pages, target_chars, |page, _start, _end, text| {
+        push_segment(&mut segments, &mut no, page, text)
+    });
+    segments
+}
+
+/// 一个抽取段在页文本里的范围（五期 E-2，P5E2/F1 的归节要用）：偏移是这一页规整页文本里的
+/// 字节下标（`page.text` 的切片下标），`end` 不含。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SegmentSpan {
+    pub no: i64,
+    pub page: i64,
+    pub start: usize,
+    pub end: usize,
+}
+
+/// 与 [`segment_pages`] 同一次切分，只是报出每段在页文本里的范围（段号一一对应）。
+/// 脉络页把关系按「来源段所在的块」归到节里，要的就是这个范围（命令 kg_segment_spans）。
+pub fn segment_spans(pages: &[PageTextRecord], target_chars: usize) -> Vec<SegmentSpan> {
+    let mut spans = Vec::new();
+    let mut no: i64 = 0;
+    walk_segments(pages, target_chars, |page, start, end, _text| {
+        no += 1;
+        spans.push(SegmentSpan {
+            no,
+            page,
+            start,
+            end,
+        })
+    });
+    spans
+}
+
+/// 切分的本体：对每个切出来的段回调一次（页码、它在页文本里的起止、段的文本）。
+/// [`segment_pages`] 与 [`segment_spans`] 都从它走，两边的段号与切法不会各走各的。
+///
+/// 凑段的代码与改造前（只有 `segment_pages` 的那一版）逐行相同，只是多记了每个段的范围；
+/// 测试里 `segment_pages_matches_the_pre_refactor_cut` 拿旧实现做差分。
+fn walk_segments(
+    pages: &[PageTextRecord],
+    target_chars: usize,
+    mut emit: impl FnMut(i64, usize, usize, &str),
+) {
     for page in pages {
-        let blocks = paragraph_blocks(&page.text);
+        let text = page.text.as_str();
+        // 当前正在凑的那一段落在页文本里的 [from, to)：第一块的开头到最后一块的结尾。
+        let (mut from, mut to) = (0usize, 0usize);
+        // 一段凑完了：报出它的范围（两头去掉空白）和文本。
+        let mut flush = |current: &str, from: usize, to: usize| {
+            let raw = &text[from..to];
+            let start = from + raw.len() - raw.trim_start().len();
+            let end = from + raw.trim_end().len();
+            emit(page.page_no, start, end, current);
+        };
         let mut current = String::new();
-        for block in blocks {
+        for (start, end, block) in paragraph_blocks_with_offsets(text) {
             if !current.is_empty() && current.chars().count() + block.chars().count() > target_chars
             {
-                push_segment(&mut segments, &mut no, page.page_no, &current);
+                flush(&current, from, to);
                 current.clear();
             }
             if block.chars().count() > SEGMENT_MAX_CHARS {
                 // 超长块（如整页表格被抽成一段）：按句子硬切后逐片入段。
-                for piece in hard_split(&block, target_chars) {
+                let mut piece_start = start;
+                for piece in hard_split(block, target_chars) {
                     if !current.is_empty() {
-                        push_segment(&mut segments, &mut no, page.page_no, &current);
+                        flush(&current, from, to);
                         current.clear();
                     }
+                    from = piece_start;
+                    to = piece_start + piece.len();
                     current.push_str(&piece);
+                    piece_start = to;
                 }
                 continue;
             }
-            if !current.is_empty() {
+            if current.is_empty() {
+                from = start;
+            } else {
                 current.push_str("\n\n");
             }
-            current.push_str(&block);
+            current.push_str(block);
+            to = end;
         }
         if !current.is_empty() {
-            push_segment(&mut segments, &mut no, page.page_no, &current);
+            flush(&current, from, to);
         }
     }
-    segments
 }
 
-/// 按空行切块，去掉首尾空白；空块丢弃。
-fn paragraph_blocks(text: &str) -> Vec<String> {
-    text.split("\n\n")
-        .map(str::trim)
-        .filter(|block| !block.is_empty())
-        .map(str::to_string)
-        .collect()
+/// 按空行切块，去掉首尾空白，空块丢弃；连同每块在原文里的起止下标（去首尾空白后的范围）。
+fn paragraph_blocks_with_offsets(text: &str) -> Vec<(usize, usize, &str)> {
+    let mut blocks = Vec::new();
+    let mut at = 0;
+    for part in text.split("\n\n") {
+        let start = at + part.len() - part.trim_start().len();
+        let end = at + part.trim_end().len();
+        let block = &text[start..end];
+        if !block.is_empty() {
+            blocks.push((start, end, block));
+        }
+        at += part.len() + 2;
+    }
+    blocks
 }
 
 /// 在句子边界把超长块切成不超过 `limit` 字符的片段；单句仍超限（无标点长串）时按字符硬切。
@@ -632,6 +699,145 @@ mod tests {
                 segment.text.chars().count()
             );
         }
+    }
+
+    /// 改造前的 `segment_pages`（main 上那一版，语句逐行照抄；`hard_split`、`split_sentences`、
+    /// `push_segment` 三个帮手没改过，直接用）：拿它给共享切分做差分。
+    fn legacy_segment_pages(pages: &[PageTextRecord], target_chars: usize) -> Vec<Segment> {
+        let mut segments = Vec::new();
+        let mut no: i64 = 0;
+        for page in pages {
+            let blocks: Vec<String> = page
+                .text
+                .split("\n\n")
+                .map(str::trim)
+                .filter(|block| !block.is_empty())
+                .map(str::to_string)
+                .collect();
+            let mut current = String::new();
+            for block in blocks {
+                if !current.is_empty() && current.chars().count() + block.chars().count() > target_chars
+                {
+                    push_segment(&mut segments, &mut no, page.page_no, &current);
+                    current.clear();
+                }
+                if block.chars().count() > SEGMENT_MAX_CHARS {
+                    for piece in hard_split(&block, target_chars) {
+                        if !current.is_empty() {
+                            push_segment(&mut segments, &mut no, page.page_no, &current);
+                            current.clear();
+                        }
+                        current.push_str(&piece);
+                    }
+                    continue;
+                }
+                if !current.is_empty() {
+                    current.push_str("\n\n");
+                }
+                current.push_str(&block);
+            }
+            if !current.is_empty() {
+                push_segment(&mut segments, &mut no, page.page_no, &current);
+            }
+        }
+        segments
+    }
+
+    /// 差分（P5E2/F1）：抽取分段改走共享切分之后，切出来的段与改造前逐字相同——
+    /// 抽取的输入一个字都不能变，变的只有「顺便记下每段的范围」。
+    #[test]
+    fn segment_pages_matches_the_pre_refactor_cut() {
+        let para = |n: usize| format!("段落{n}。{}", "内容".repeat(40));
+        let pages = vec![
+            page(1, &format!("  {}\n\n{}\n\n{}  ", para(1), para(2), para(3))),
+            page(2, &"This is one sentence about X. ".repeat(400)),
+            page(3, &format!("{}\n\n\n\n{}\n\n \n{}\n\n", para(11), para(12), para(13))),
+            page(4, &format!("{}\n\n{}", para(21), "很".repeat(5000))),
+            page(5, ""),
+            page(6, "短页。"),
+            page(7, &format!("{}\n\n{}", para(31), para(32))),
+        ];
+        // 目标长度凑着「刚好卡在把块间空行算进去 / 不算进去会切得不一样」的边界（270、271）。
+        let mut compared = 0;
+        for target in [1usize, 50, 150, 180, 270, 271, 1000, 2800, usize::MAX] {
+            let actual = segment_pages(&pages, target);
+            assert_eq!(
+                actual,
+                legacy_segment_pages(&pages, target),
+                "目标长度 {target}"
+            );
+            compared += actual.len();
+        }
+        assert!(compared > 300, "夹具要切出足够多的段：{compared}");
+    }
+
+    /// 五期 E-2（P5E2/F1）：segment_spans 与 segment_pages 是同一次切分——段号、页码一一对应；
+    /// 每个范围盖住那一段的文本（块之间多出来的空行不算），两头落在段落自己的头尾上；
+    /// 同一页的范围按顺序排、互不重叠。
+    #[test]
+    fn segment_spans_match_the_segments() {
+        let para = |n: usize| format!("段落{n}。{}", "内容".repeat(40));
+        let text1 = format!("  {}\n\n{}\n\n{}  ", para(1), para(2), para(3));
+        let text2 = "This is one sentence about X. ".repeat(400);
+        let text3 = format!("{}\n\n\n\n{}\n\n \n{}\n\n", para(11), para(12), para(13));
+        let pages = vec![
+            page(1, &text1),
+            page(2, &text2),
+            page(3, &text3),
+            page(4, &format!("{}\n\n{}", para(21), "很".repeat(5000))),
+            page(5, "短页。"),
+        ];
+        let segments = segment_pages(&pages, 150);
+        let spans = segment_spans(&pages, 150);
+        assert_eq!(segments.len(), spans.len(), "{segments:?} 对 {spans:?}");
+        assert!(spans.len() > 80, "夹具要切出足够多的段：{}", spans.len());
+        let without_space =
+            |text: &str| text.chars().filter(|ch| !ch.is_whitespace()).collect::<String>();
+        for (segment, span) in segments.iter().zip(spans.iter()) {
+            assert_eq!((segment.no, segment.page), (span.no, span.page));
+            let page_text = &pages[(span.page - 1) as usize].text;
+            let covered = &page_text[span.start..span.end];
+            assert_eq!(
+                without_space(covered),
+                without_space(&segment.text),
+                "段 {}",
+                segment.no
+            );
+            assert!(covered.starts_with(|ch: char| !ch.is_whitespace()), "段 {}", segment.no);
+            assert!(covered.ends_with(|ch: char| !ch.is_whitespace()), "段 {}", segment.no);
+        }
+        for pair in spans.windows(2) {
+            if pair[0].page == pair[1].page {
+                assert!(pair[0].end <= pair[1].start, "{pair:?}");
+            } else {
+                assert!(pair[0].page < pair[1].page, "{pair:?}");
+            }
+        }
+        // 每一页的范围首尾相接（中间只隔着段与段之间的空行），盖住这一页去掉首尾空白后的内容。
+        let covered_on = |page_no: i64| -> usize {
+            spans
+                .iter()
+                .filter(|span| span.page == page_no)
+                .map(|span| span.end - span.start)
+                .sum()
+        };
+        assert_eq!(
+            covered_on(1),
+            text1.trim().len() - 4,
+            "第 1 页：只少了两处分段的空行"
+        );
+        assert_eq!(
+            covered_on(3),
+            text3.trim().len() - 4 - 4,
+            "第 3 页：只少了两处分段的空行（四个换行；换行、换行、空格、换行）"
+        );
+        // 第 2 页硬切成多片：片与片之间只少句间的空格（每段至多少自己起头的那一个）。
+        let pieces = spans.iter().filter(|span| span.page == 2).count();
+        let dropped = text2.trim().len() - covered_on(2);
+        assert!(
+            dropped < pieces,
+            "少掉的只是 {dropped} 个句间空格（{pieces} 片）"
+        );
     }
 
     #[test]
