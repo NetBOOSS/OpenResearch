@@ -23,6 +23,8 @@ import { SEARCH_DEBOUNCE_MS } from "../../../reader/useTextSearch";
 import { pointOfOffset } from "../../../reader/textMarks";
 // 知识跳转的总线（P5B3/E2 落点的用例直接往总线上发请求）。
 import { knowledgeJump, requestKnowledgeJump } from "../../../reader/knowledgeStore";
+// 阅读器报给「脉络」的读数（P5B3/E1、E3）。
+import { readerNav } from "../../../reader/readerNav";
 import type { HighlightRecord } from "../../../api/highlights";
 
 // 上面 M5 的用例会把 document.getSelection 换成假的（不还原）；R4/T5 的用例要在真的
@@ -4537,5 +4539,48 @@ describe("PdfReader 知识跳转的落点（P5B3/E2）", () => {
     expect(knowledgeJump.value?.paperId).toBe(8);
     expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
     knowledgeJump.value = null;
+  });
+});
+
+// ── 阅读器报给「脉络」的读数（P5B3/E1、E3）：书签树、总页数、当前页 ──────────────
+describe("PdfReader 把书签树、总页数、当前页报给「脉络」（P5B3/E1、E3）", () => {
+  function docWithOutline() {
+    return {
+      ...fakeDoc(3),
+      getOutline: async () => [{ title: "Method", dest: "method-dest", items: [] }],
+      getDestination: async () => [{ ref: "page-2" }, { name: "XYZ" }],
+      getPageIndex: async () => 1,
+    };
+  }
+
+  it("挂载即报一次（文档还没加载完）；加载完报总页数；没有书签报空树；卸载时收走", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    expect(readerNav).toMatchObject({ paperId: 7, pageCount: 0, page: 1, outline: [] });
+    await flushPromises();
+    expect(readerNav).toMatchObject({ paperId: 7, pageCount: 3, page: 1 });
+    expect(readerNav.outline).toEqual([]);
+    wrapper.unmount();
+    expect(readerNav).toMatchObject({ paperId: null, pageCount: 0 });
+  });
+
+  it("有书签的文档：解析好的书签树（带页码）原样报出去", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithOutline(),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    expect(readerNav).toMatchObject({ paperId: 7, pageCount: 3 });
+    expect(readerNav.outline).toEqual([{ title: "Method", pageNumber: 2, children: [] }]);
+    wrapper.unmount();
+    expect(readerNav.outline).toEqual([]);
+  });
+
+  it("翻页后当前页跟着报（脉络一侧的当前节高亮靠它）", async () => {
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="next-page"]').trigger("click");
+    await nextTick();
+    expect(readerNav.page).toBe(2);
   });
 });

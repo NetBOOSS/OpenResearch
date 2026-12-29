@@ -102,6 +102,7 @@ import {
   saveNoteContent,
 } from "../../reader/annotationStore";
 import { knowledgeJump } from "../../reader/knowledgeStore";
+import { clearReaderNav, publishReaderNav } from "../../reader/readerNav";
 // 知识跳转的落点（P5B3/E2）：在文本层 / 缓存页文本 / 版面里找命中与它所在的段落。
 import {
   blockRectPx,
@@ -853,6 +854,8 @@ function clearKnowledgeLanding() {
 // 缩放后页面重画，浮层的像素位置就对不上了：直接收掉。
 watch(effectiveScale, clearKnowledgeLanding);
 onBeforeUnmount(clearKnowledgeLanding);
+// 卸载时把报给「脉络」的读数收走（P5B3/E3）：挂在 自己的区域里，不并进下面共用的卸载钩子。
+onBeforeUnmount(() => clearReaderNav(props.paper.id));
 
 /** 这一页现挂着的文本层（单页模式下换页会留下上一层：已从文档里摘掉的不算）。 */
 function liveLayerOf(page: number): HTMLElement | null {
@@ -2536,6 +2539,21 @@ function onOutlineNavigate(pageNumber: number) {
 }
 
 // ---------- 翻页 / 跳页 ----------
+// 「脉络」当前节高亮跟随：阅读器是 currentPageNumber 的唯一权威；挂载 / 页码变化时单向发出去，
+// 右栏的脉络目录按这页的节范围高亮。阅读器不反向读取 readerNav.page（避免总线回环）。
+watch(
+  [pageCount, currentPageNumber, outlineItems],
+  () => {
+    publishReaderNav({
+      paperId: props.paper.id,
+      outline: outlineItems.value,
+      pageCount: pageCount.value,
+      page: currentPageNumber.value,
+    });
+  },
+  { immediate: true },
+);
+
 function clampPage(n: number): number {
   return Math.min(Math.max(n, 1), Math.max(pageCount.value, 1));
 }
