@@ -41,8 +41,10 @@ const props = withDefaults(
     reading?: boolean;
     /** 正在读的这一篇（R6-A/E2）：文献行亮着。所在的目录不再跟着亮（UX1/G2，owner 意见 7）。 */
     readingPaperId?: number | null;
+    /** 当前打开的一级视图（v0.4 R1/T2）：对应的两枚入口按钮亮边框，别的视图两枚都不亮。 */
+    activeEntry?: "home" | "brain" | null;
   }>(),
-  { collapsed: false, reading: false, readingPaperId: null },
+  { collapsed: false, reading: false, readingPaperId: null, activeEntry: null },
 );
 
 const emit = defineEmits<{
@@ -309,27 +311,32 @@ function onSelect(scope: PaperScope) {
 
   <aside v-else class="library-sidebar" data-testid="library-sidebar">
     <div class="sidebar-main">
-      <!-- 左栏顶部两枚主线按钮并排：「一起科研吧」（R7/F7，回首页）+「科研大脑」（四期 M3 案 A，全库图谱）。 -->
-      <button
-        type="button"
-        class="home-entry"
-        data-testid="sidebar-home-entry"
-        title="回到「一起科研吧」首页"
-        @click="emit('open-home')"
-      >
-        <AppIcon name="spark" :size="14" />
-        <span>一起科研吧</span>
-      </button>
-      <button
-        type="button"
-        class="brain-entry"
-        data-testid="brain-open"
-        title="打开科研大脑（全库知识图谱）"
-        @click="emit('open-brain')"
-      >
-        <AppIcon name="brain" />
-        <span>科研大脑</span>
-      </button>
+      <!-- 左栏顶部两枚一级入口并排一对（v0.4 R1/T2，owner 意见 1，原型 .twin-actions）：
+           同宽同高同底色同圆角同图标风格，完全无差别；当前打开的视图对应按钮亮边框。 -->
+      <div class="twin-actions">
+        <button
+          type="button"
+          class="twin-btn"
+          :class="{ 'is-active': activeEntry === 'home' }"
+          data-testid="sidebar-home-entry"
+          title="回「一起科研吧」首页"
+          @click="emit('open-home')"
+        >
+          <AppIcon name="spark" :size="14" />
+          <span>一起科研吧</span>
+        </button>
+        <button
+          type="button"
+          class="twin-btn"
+          :class="{ 'is-active': activeEntry === 'brain' }"
+          data-testid="brain-open"
+          title="打开科研大脑（全库知识图谱）"
+          @click="emit('open-brain')"
+        >
+          <AppIcon name="brain" />
+          <span>科研大脑</span>
+        </button>
+      </div>
       <header class="pane-header">
         <h2>文献库</h2>
         <div class="header-actions">
@@ -480,32 +487,60 @@ function onSelect(scope: PaperScope) {
   flex: 0 0 260px;
   min-height: 0;
   overflow: hidden;
-  background-color: var(--bg);
+  /* 三明治层次（v0.4 R1/T1）：左栏是操作面板，压深一档；画布（阅读器 / 首页）铺 --bg。 */
+  background-color: var(--panel-bg);
   border-right: 1px solid var(--border);
+  box-shadow: 10px 0 30px -14px var(--panel-glow);
 }
 
-/* 「一起科研吧」入口（R7/F7）：左栏最上方的一条常驻按钮，与头部一样高、带品牌感的
-   暖底；点回首页。 */
-.home-entry {
+/* 两枚一级入口并排一对（v0.4 R1/T2，owner 意见 1，原型 .twin-actions）：
+   同宽同高同底色同圆角同图标风格，完全无差别；当前打开的视图对应按钮亮边框。 */
+.twin-actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  height: 44px;
-  margin: 0;
-  padding: 0 14px;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-warm);
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+  gap: 6px;
+  padding: 12px 12px 6px;
 }
 
-.home-entry:hover {
-  background: color-mix(in srgb, var(--fg) 8%, var(--surface-warm));
+.twin-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 42px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  background: var(--surface-warm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+
+.twin-btn :deep(svg),
+.twin-btn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.twin-btn:hover {
+  background: var(--surface-hover);
+}
+
+.twin-btn.is-active {
+  border-color: var(--fg);
+}
+
+.twin-btn.is-active svg {
+  color: var(--fg);
 }
 
 /* 头部 / 树 / 底部这一整段（R7/F2，owner 意见 2「设置怎么跑到上面去了」）：
@@ -527,7 +562,7 @@ function onSelect(scope: PaperScope) {
   gap: 8px;
   padding-top: 8px;
   padding-bottom: 10px;
-  background-color: var(--bg);
+  background-color: var(--panel-bg);
   border-right: 1px solid var(--border);
 }
 
@@ -538,31 +573,6 @@ function onSelect(scope: PaperScope) {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-}
-
-/* 科研大脑入口（四期 M3，设计案 A）：展开态在文献库头上方一条通栏钮。 */
-.brain-entry {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 8px 0;
-  padding: 7px 10px;
-  font: inherit;
-  font-size: var(--text-sm, 13px);
-  color: var(--fg);
-  background: var(--surface-warm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg, 4px);
-  cursor: pointer;
-}
-
-.brain-entry:hover {
-  background: var(--surface-hover);
-}
-
-.brain-entry svg {
-  flex: 0 0 auto;
-  color: var(--fg-2);
 }
 
 .header-actions {

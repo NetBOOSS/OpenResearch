@@ -384,7 +384,8 @@ const placeholderText = computed(() => `${props.placeholder}（${keyHint.value}�
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background-color: var(--bg);
+  /* 输入框铺浮起一档的 surface（v0.4 R1/T1：它坐在面板色上，不再铺画布色）。 */
+  background-color: var(--surface);
   color: var(--fg);
   font-family: inherit;
   font-size: 13px;

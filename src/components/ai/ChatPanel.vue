@@ -224,12 +224,13 @@ watch(
 }
 
 /* 常驻的权限提示条（PermissionBanner）：消息区最上面的一条，吸顶——往上翻历史时它留在顶上。
-   底色与面板一致，消息从它下面滚过去；没有提示条时这个壳子不占地方。 */
+   底色与面板一致（v0.4 R1/T1 三明治：面板铺 --panel-bg），消息从它下面滚过去；
+   没有提示条时这个壳子不占地方。 */
 .scroll-banner {
   position: sticky;
   top: 0;
   z-index: 1;
-  background-color: var(--bg);
+  background-color: var(--panel-bg);
   padding-bottom: 8px;
 }
 

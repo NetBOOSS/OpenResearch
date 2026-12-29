@@ -208,8 +208,10 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: var(--bg);
+  /* 三明治层次（v0.4 R1/T1）：右栏是操作面板，压深一档；画布（阅读器 / 首页）铺 --bg。 */
+  background-color: var(--panel-bg);
   border-left: 1px solid var(--border);
+  box-shadow: -10px 0 30px -14px var(--panel-glow);
 }
 
 /* 左缘拖宽把手（R5/C2）：5px 命中区，悬停 / 拖动时亮一道。 */
@@ -253,7 +255,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: center;
   padding-top: 8px;
-  background-color: var(--bg);
+  background-color: var(--panel-bg);
   border-left: 1px solid var(--border);
 }
 

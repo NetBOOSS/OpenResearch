@@ -61,10 +61,23 @@
   --mark-bg: rgba(255, 255, 255, 0.18);
   --track: rgba(255, 255, 255, 0.08);
   --scrim: rgba(31, 34, 40, 0.78);
+  /* 三明治层次（v0.4 R1/T1）：左右操作面板压深一档，中间画布最亮最纯（--bg）。
+     面板与画布 1px 边界 + 这道轻投影（只朝画布一侧）。弹层浮在画布上，铺画布色，不铺面板色。 */
+  --panel-bg: #17181c;
+  --panel-glow: rgba(0, 0, 0, 0.5);
   --scrollbar-thumb: rgba(255, 255, 255, 0.12);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.2);
   --node-edge: rgba(255, 255, 255, 0.22);
   --node-stroke: rgba(255, 255, 255, 0.6);
+  /* 状态点（v0.4 R1/T4）：绿=完成、黄=进行中、红=失败/需注意、灰=未开始/禁用。≤12px 小圆点。 */
+  --dot-green: #2fbf71;
+  --dot-yellow: #d9a406;
+  --dot-red: #e5484d;
+  --dot-grey: rgba(255, 255, 255, 0.45);
+  /* 作用域徽标的淡底色（文档 / 目录 / 软件）与中性底。 */
+  --tint-green: rgba(47, 191, 113, 0.16);
+  --tint-yellow: rgba(217, 164, 6, 0.16);
+  --tint-neutral: rgba(255, 255, 255, 0.09);
   --hl-yellow: rgba(255, 193, 7, 0.38);
   --hl-green: rgba(74, 222, 128, 0.32);
   --hl-blue: rgba(96, 165, 250, 0.35);
@@ -132,6 +145,15 @@
   --scrollbar-thumb-hover: rgba(31, 34, 40, 0.35);
   --node-edge: rgba(31, 34, 40, 0.28);
   --node-stroke: rgba(31, 34, 40, 0.55);
+  --panel-bg: #f2f2f4;
+  --panel-glow: rgba(31, 34, 40, 0.1);
+  --dot-green: #178a4c;
+  --dot-yellow: #9a6b00;
+  --dot-red: #c53030;
+  --dot-grey: rgba(31, 34, 40, 0.42);
+  --tint-green: rgba(23, 138, 76, 0.14);
+  --tint-yellow: rgba(154, 107, 0, 0.14);
+  --tint-neutral: rgba(31, 34, 40, 0.09);
 }
 
 /* ── Base ──────────────────────────────────────────────────────── */
@@ -465,6 +487,57 @@ textarea:focus {
   font-size: 11px;
   color: var(--fg);
   align-self: flex-start;
+}
+
+/* ── 状态点（v0.4 R1/T4，原型 shared.css 的 .dot 体系）：≤12px 小圆点，色看语义 ──
+   绿=完成、黄=进行中、红=失败/需注意、灰=未开始/禁用（令牌在两套主题块里，≥4.5:1）。 */
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  flex: none;
+}
+
+.dot-green {
+  background: var(--dot-green);
+}
+
+.dot-yellow {
+  background: var(--dot-yellow);
+}
+
+.dot-red {
+  background: var(--dot-red);
+}
+
+.dot-grey {
+  background: var(--dot-grey);
+}
+
+.dot-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.dot-stat .mono {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 作用域徽标的淡底色（v0.4 R1/T4，原型 page-3 的三档）：文档绿 / 目录黄 / 软件中性。 */
+.tint-doc {
+  background: var(--tint-green);
+}
+
+.tint-dir {
+  background: var(--tint-yellow);
+}
+
+.tint-app {
+  background: var(--tint-neutral);
 }
 
 /* ── 三栏布局公共样式（左目录树 / 中阅读区 / 右工具箱共用；随令牌走两套主题） ── */
