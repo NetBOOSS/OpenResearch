@@ -165,10 +165,57 @@ pub fn build_messages(paper_title: &str, segment: &Segment) -> Vec<ChatMessage> 
     ]
 }
 
+/// 引用噪声的头词（编号坐标）：表、图、节、式、附录、算法、脚注、章、页。
+const REFERENCE_HEADS: [&str; 21] = [
+    "table",
+    "tables",
+    "figure",
+    "figures",
+    "fig",
+    "figs",
+    "section",
+    "sec",
+    "eq",
+    "eqs",
+    "equation",
+    "equations",
+    "appendix",
+    "appendices",
+    "algorithm",
+    "algorithms",
+    "alg",
+    "footnote",
+    "chapter",
+    "page",
+    "pp",
+];
+
+/// 编号了的陈述（五期 B1/B2，owner 反馈 8 顺手项）：Proposition / Theorem / Lemma / Definition
+/// 加编号，同样是文献内部的引用坐标。不带编号的词组（Theorem proving）是真实体，不受影响。
+const STATEMENT_HEADS: [&str; 8] = [
+    "proposition",
+    "propositions",
+    "theorem",
+    "theorems",
+    "lemma",
+    "lemmas",
+    "definition",
+    "definitions",
+];
+
 /// 引用噪声判定（M1，spike 遗留）：Table 4、Fig. 3a、Figure 12、Section 2.1、
-/// Eq. (5)、Appendix A、Algorithm 2、页码/式号这类「文献内部坐标」不当实体。
+/// Eq. (5)、Appendix A、Algorithm 2、页码/式号这类「文献内部坐标」不当实体；
+/// Proposition 3、Theorem 1、Lemma 2.1、Definition 5 这类编号了的陈述同理。
 /// 纯数字（页码、年份单独出现）也算。单靠规则放过真实体（如 Lou Seal）。
 pub fn is_reference_noise(entity: &str) -> bool {
+    noise_rule(entity, |head, tail| {
+        is_numbered_coordinate(head, tail) || is_numbered_statement(head, tail)
+    })
+}
+
+/// 判定主体：纯数字、裸单字母直接算；否则切成「头词 + 尾巴」，是不是编号交给 `numbered`
+/// （新旧两版规则各自给，回归测试里对夹具逐条比对）。
+fn noise_rule(entity: &str, numbered: impl Fn(&str, &str) -> bool) -> bool {
     // 纯数字（页码、年份单独出现）：去掉全部空白后判断。
     let compact: String = entity
         .trim()
@@ -208,36 +255,29 @@ pub fn is_reference_noise(entity: &str) -> bool {
             )
         }
     };
-    if !matches!(
-        head.as_str(),
-        "table" | "tables"
-            | "figure"
-            | "figures"
-            | "fig"
-            | "figs"
-            | "section"
-            | "sec"
-            | "eq"
-            | "eqs"
-            | "equation"
-            | "equations"
-            | "appendix"
-            | "appendices"
-            | "algorithm"
-            | "algorithms"
-            | "alg"
-            | "footnote"
-            | "chapter"
-            | "page"
-            | "pp"
-    ) {
-        return false;
-    }
-    // 尾巴只允许 数字/小写字母/点/横线/逗号/括号，且要么带数字（4、2.1、(3)），
-    // 要么是 ≤4 个小写字母（罗马数字 IV、单字母后缀 a）。
-    let chars_ok = tail
-        .chars()
-        .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase() || matches!(c, '.' | '-' | ',' | '(' | ')'));
+    numbered(&head, &tail)
+}
+
+/// 原有的编号坐标：头词在表里，尾巴是个号码（4、2.1、(3)、IV、a）。
+fn is_numbered_coordinate(head: &str, tail: &str) -> bool {
+    REFERENCE_HEADS.contains(&head) && tail_is_number(tail, false)
+}
+
+/// 编号了的陈述：头词是 Proposition / Theorem / Lemma / Definition，尾巴以号码开头，
+/// 后面可以跟着括注里的标题（「Proposition 3 (Hard support collapse)」）。
+fn is_numbered_statement(head: &str, tail: &str) -> bool {
+    STATEMENT_HEADS.contains(&head) && tail_is_number(tail, true)
+}
+
+/// 尾巴只允许 数字/小写字母/点/横线/逗号/括号（陈述类还允许空格，留给括注里的标题），
+/// 且要么带数字（4、2.1、(3)），要么是 ≤4 个小写字母（罗马数字 IV、单字母后缀 a）。
+fn tail_is_number(tail: &str, allow_title: bool) -> bool {
+    let chars_ok = tail.chars().all(|c| {
+        c.is_ascii_digit()
+            || c.is_ascii_lowercase()
+            || matches!(c, '.' | '-' | ',' | '(' | ')')
+            || (allow_title && c == ' ')
+    });
     let has_digit = tail.chars().any(|c| c.is_ascii_digit());
     let short_letters = tail.len() <= 4 && tail.chars().all(|c| c.is_ascii_lowercase());
     chars_ok && (has_digit || short_letters)
@@ -841,6 +881,15 @@ mod tests {
             "42",
             "2014",
             "footnote 3",
+            // 五期 B1/B2：编号了的陈述也是文献内部的引用坐标。
+            "Proposition 3",
+            "Proposition 3 (Hard support collapse)",
+            "Propositions 3 and 4",
+            "Theorem 1",
+            "Theorem 2",
+            "Lemma 2.1",
+            "Lemma IV",
+            "Definition 5",
         ] {
             assert!(is_reference_noise(noise), "应当拦下：{noise}");
         }
@@ -854,8 +903,177 @@ mod tests {
             "Table Tennis",   // 头词是 Table 但尾巴是单词：放过（真实体优先）
             "Transfer-learning",
             "Qwen2.5-72B",
+            "Theorem proving", // 不带编号的词组是真实体
+            "Propositional reasoning",
+            "Definition extraction",
+            "Lemma",
         ] {
             assert!(!is_reference_noise(real), "不该拦下：{real}");
+        }
+    }
+
+    /// 回归（五期 B1/B2 白名单补充）：一条回复里真实体与新旧噪声混着。解析结果**逐条**等于
+    /// 真实体那几条（字段一个个比），少掉的恰好是引用噪声，一条不多一条不少。
+    #[test]
+    fn parse_keeps_every_real_triple_and_drops_only_reference_noise() {
+        let real: [(&str, &str, &str, f64); 5] = [
+            ("R-GCN", "采用", "message passing", 0.95),
+            ("GCN", "等价于", "1-dimensional Weisfeiler-Lehman", 0.9),
+            ("Theorem proving", "属于", "Propositional reasoning", 0.85),
+            ("Table Tennis", "评估于", "Definition extraction", 0.8),
+            ("message passing", "基于", "R-GCN", 0.7),
+        ];
+        let noise = [
+            "Proposition 3",
+            "Proposition 3 (Hard support collapse)",
+            "Theorem 1",
+            "Lemma 2.1",
+            "Lemma IV",
+            "Definition 5",
+            "Table 4",
+            "Fig. 3a",
+            "Section 2.1",
+            "Eq. (5)",
+            "Appendix D.1",
+            "Algorithm 2",
+            "Page 7",
+        ];
+        let mut items = Vec::new();
+        for (subject, predicate, object, confidence) in real {
+            items.push(format!(
+                r#"{{"s":"{subject}","zs":"主语译名","p":"{predicate}","o":"{object}","zo":"宾语译名","c":{confidence}}}"#
+            ));
+        }
+        // 每条噪声各出两条：当主语、当宾语。
+        for entity in noise {
+            items.push(format!(
+                r#"{{"s":"{entity}","p":"使用","o":"message passing","c":0.5}}"#
+            ));
+            items.push(format!(r#"{{"s":"R-GCN","p":"基于","o":"{entity}","c":0.5}}"#));
+        }
+        let reply = format!(r#"{{"t":[{}]}}"#, items.join(","));
+        let (triples, report) = parse_triples(&reply);
+        let expected: Vec<ParsedTriple> = real
+            .iter()
+            .map(|(subject, predicate, object, confidence)| ParsedTriple {
+                subject: subject.to_string(),
+                predicate: predicate.to_string(),
+                object: object.to_string(),
+                confidence: *confidence,
+                subject_zh: "主语译名".to_string(),
+                object_zh: "宾语译名".to_string(),
+            })
+            .collect();
+        assert_eq!(triples, expected, "真实体逐条原样保留");
+        assert_eq!(
+            report,
+            ParseReport {
+                parsed: real.len(),
+                skipped: noise.len() * 2,
+                noise: noise.len() * 2,
+            }
+        );
+    }
+
+    /// 回归（五期 B1/B2 白名单补充）：对现有夹具（真实抽取产出的图谱）里的每一条三元组逐条
+    /// 比对新旧判定。新规则多拦下的，恰好是碰了 Proposition / Theorem / Lemma / Definition
+    /// 实体的那几条（而且夹具里每个这样的实体都有份）；其余三元组与实体的判定一条不变。
+    #[test]
+    fn fixtures_differ_only_on_numbered_statement_entities() {
+        // 补充之前的规则：只认编号坐标那一批头词。
+        let before = |entity: &str| noise_rule(entity, is_numbered_coordinate);
+        // 「陈述类实体」的独立判法（不借用被测函数的部件）：首词是那四个词之一。
+        let statement_like = |entity: &str| {
+            entity
+                .split_whitespace()
+                .next()
+                .map(|word| {
+                    matches!(
+                        word.trim_end_matches('.').to_lowercase().as_str(),
+                        "proposition"
+                            | "propositions"
+                            | "theorem"
+                            | "theorems"
+                            | "lemma"
+                            | "lemmas"
+                            | "definition"
+                            | "definitions"
+                    )
+                })
+                .unwrap_or(false)
+        };
+        for file in ["p4s-graph-both.json", "p4m1-graph.json"] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../docs/reports/assets")
+                .join(file);
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|cause| panic!("读夹具 {file}：{cause}"));
+            let graph: Value = serde_json::from_str(&text).unwrap_or_else(|cause| panic!("夹具 {file} 不是 JSON：{cause}"));
+            let names: std::collections::HashMap<String, String> = graph["nodes"]
+                .as_array()
+                .expect("nodes")
+                .iter()
+                .map(|node| {
+                    (
+                        node["key"].as_str().expect("key").to_string(),
+                        node["name"].as_str().expect("name").to_string(),
+                    )
+                })
+                .collect();
+            let links = graph["links"].as_array().expect("links");
+            let mut kept_both = 0usize;
+            let mut dropped_both = 0usize;
+            let mut newly_dropped: Vec<String> = Vec::new();
+            let mut touched_statements: std::collections::BTreeSet<String> = Default::default();
+            let mut unexpected: Vec<String> = Vec::new();
+            for link in links {
+                let subject = &names[link["source"].as_str().expect("source")];
+                let object = &names[link["target"].as_str().expect("target")];
+                let triple = format!("{subject} —{}→ {object}", link["predicate"].as_str().unwrap_or(""));
+                let was_noise = before(subject) || before(object);
+                let is_noise = is_reference_noise(subject) || is_reference_noise(object);
+                match (was_noise, is_noise) {
+                    (true, true) => dropped_both += 1,
+                    (false, false) => kept_both += 1,
+                    (true, false) => unexpected.push(format!("新规则放过了原来拦的：{triple}")),
+                    (false, true) => {
+                        for entity in [subject, object] {
+                            if statement_like(entity) {
+                                touched_statements.insert(entity.clone());
+                            }
+                        }
+                        if statement_like(subject) || statement_like(object) {
+                            newly_dropped.push(triple);
+                        } else {
+                            unexpected.push(format!("新规则多拦了不该拦的：{triple}"));
+                        }
+                    }
+                }
+                // 实体层面：不是陈述类的实体，新旧判定必须一致。
+                for entity in [subject, object] {
+                    if !statement_like(entity) {
+                        assert_eq!(
+                            before(entity),
+                            is_reference_noise(entity),
+                            "{file}：实体「{entity}」的判定变了"
+                        );
+                    }
+                }
+            }
+            assert!(unexpected.is_empty(), "{file}：{}", unexpected.join("；"));
+            let statements_in_fixture: std::collections::BTreeSet<String> =
+                names.values().filter(|name| statement_like(name)).cloned().collect();
+            assert!(!statements_in_fixture.is_empty(), "{file} 里本该有编号了的陈述实体");
+            assert_eq!(
+                touched_statements, statements_in_fixture,
+                "{file}：多拦下的三元组恰好覆盖全部陈述类实体"
+            );
+            println!(
+                "{file}：共 {} 条三元组；新旧都留下 {kept_both} 条、新旧都拦下 {dropped_both} 条；\
+                 新规则多拦下 {} 条（{} 个陈述类实体），其余一条不变",
+                links.len(),
+                newly_dropped.len(),
+                statements_in_fixture.len()
+            );
         }
     }
 }
