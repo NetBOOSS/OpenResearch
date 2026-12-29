@@ -1,0 +1,322 @@
+[
+  {
+    "at": 1,
+    "section": "1 引言",
+    "point": "RAG将证据在生成中合并，各事实贡献不显式，弱证据或冲突时仍给判定。",
+    "source": 6,
+    "anchor": {
+      "block": 6,
+      "page": 1,
+      "needle": "In claim verification, retrieval-augmented generation (RAG) reduces"
+    },
+    "landingPage": "1",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "在声明验证中，检索增强生成（RAG）通过提供外部上下文来减少幻觉，但检索到的证据是在模型生成过程中被合并的，因此每个事实对判定结果的影响并未得到体现，而且即使证据薄弱或相互冲突，模型仍会给出判定。我们研究将证据组织为原子事实的知识图谱（KG），并显式建模每个事实的贡献，能否提升大语言模型（LLM）的事实一致性。",
+    "screenshot": "p5e2-points-01.png"
+  },
+  {
+    "at": 2,
+    "section": "1 引言",
+    "point": "方法为每个事实赋分级支持度与反驳度，用组合软逻辑算子融合，证据不足时弃权。",
+    "source": 7,
+    "anchor": {
+      "block": 7,
+      "page": 1,
+      "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+    },
+    "landingPage": "1",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们提出证据图推理（Evidential Graph Reasoning），这是一种基于知识图谱三元组的 Dempster–Shafer 推理器，它（i）为每个事实赋予分级支持度与反驳度，（ii）通过组合式软逻辑算子对其进行融合，（iii）当融合后的质量不支持任何判定时，选择弃权并推迟判断。该聚合过程是显式计算，因此每个事实对结果的贡献是可检视的，而非推断得出的。",
+    "screenshot": "p5e2-points-02.png"
+  },
+  {
+    "at": 3,
+    "section": "1 引言",
+    "point": "在AVeriTeC和PubHealth用三种模型评估，发现检索绑定边界。",
+    "source": 8,
+    "anchor": {
+      "block": 8,
+      "page": 1,
+      "needle": "Across AVeriTeC and PubHealth, with three language models, we find a"
+    },
+    "landingPage": "1",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "在 AVeriTeC 和 PubHealth 两个数据集上，使用三种语言模型，我们发现了一条检索绑定边界：只有当检索到的三元组携带方向性信号时，符号融合才能比强大的无检索基线提高准确率。高中性三元组比例，以及回溯来看符号错误的证据，解释了这一优势何时消失。",
+    "screenshot": "p5e2-points-03.png"
+  },
+  {
+    "at": 4,
+    "section": "2 相关工作",
+    "point": "FactScore 分解主张为句子级原子事实，本文还分解证据图为三元组。",
+    "source": 2,
+    "anchor": {
+      "block": 32,
+      "page": 2,
+      "needle": "Decompositional Fact Verification: FactScore (Min et al., 2023) is a"
+    },
+    "landingPage": "2",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "分解式事实核查：FactScore（Min et al., 2023）是一种事实核查验证方法，旨在提升长篇 LLM 文本生成中的事实精确度。与本研究类似，它将事实分解为原子形式；但其分解结果以句子形式呈现，而非知识图谱中的三元组。FactScore 与本研究互为补充：它分解的是主张，而我们同时分解主张与证据图。另一种分解式方法是（Kamoi et al., 2023），它将主张分解为子主张，并依据支持子主张的维基百科证据句子赋予蕴含标签。Wadden et al. (2020) 在领域知识上训练了一个基于 BERT 的模型，用于检索并推理科学陈述的事实性，其中他们利用与主张相关的背景事实来验证主张的各个部分。与本研究不同，我们不仅进行分解与标注，还通过一个显式的信念函数将分解后的证据加以融合，该函数同时量化冲突与弃权。",
+    "screenshot": "p5e2-points-04.png"
+  },
+  {
+    "at": 5,
+    "section": "2 相关工作",
+    "point": "GraphRAG 等图 RAG 将证据组合交给 LLM，非显式演算。",
+    "source": 4,
+    "anchor": {
+      "block": 34,
+      "page": 3,
+      "needle": "proaches provide factual grounding to LLMs by retrieving a related"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Medical GRAG (Wu et al., 2024) 检索源子图，并在其回答中生成医学术语的解释。KG2RAG (Zhu et al., 2025) 利用资源图对检索到的文本块之间的事实级关系进行建模。GraphRAG (Edge et al., 2024) 在抽取出的图上构建层次化社区结构，并通过对相关社区进行 LLM 摘要来回答查询。与上述方法一样，证据是由语言模型组合的，而非通过显式的演算。基于路径的方法利用实体之间的路径来构造能够为答案提供依据的子图，如 (Das et al., 2018) 所示。这些系统揭示了哪个子图或路径支持某个答案，但将证据的组合交由 LLM 完成。我们则通过显式的信念融合来计算判定结果。FLEEK (Bayat et al., 2023) 指示知识图谱是否支持陈述的某些部分，但既不识别具体的支持事实，也不量化依据程度；我们的信念质量量化了证据对主张的支持、反驳或使其保持不确定的强度。",
+    "screenshot": "p5e2-points-05.png"
+  },
+  {
+    "at": 6,
+    "section": "2 相关工作",
+    "point": "本文通过显式信念融合计算判定结果。",
+    "source": 4,
+    "anchor": {
+      "block": 34,
+      "page": 3,
+      "needle": "proaches provide factual grounding to LLMs by retrieving a related"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Medical GRAG (Wu et al., 2024) 检索源子图，并在其回答中生成医学术语的解释。KG2RAG (Zhu et al., 2025) 利用资源图对检索到的文本块之间的事实级关系进行建模。GraphRAG (Edge et al., 2024) 在抽取出的图上构建层次化社区结构，并通过对相关社区进行 LLM 摘要来回答查询。与上述方法一样，证据是由语言模型组合的，而非通过显式的演算。基于路径的方法利用实体之间的路径来构造能够为答案提供依据的子图，如 (Das et al., 2018) 所示。这些系统揭示了哪个子图或路径支持某个答案，但将证据的组合交由 LLM 完成。我们则通过显式的信念融合来计算判定结果。FLEEK (Bayat et al., 2023) 指示知识图谱是否支持陈述的某些部分，但既不识别具体的支持事实，也不量化依据程度；我们的信念质量量化了证据对主张的支持、反驳或使其保持不确定的强度。",
+    "screenshot": "p5e2-points-06.png"
+  },
+  {
+    "at": 7,
+    "section": "3 证据图推理",
+    "point": "判定由对图证据的显式信念函数融合计算，而非交给语言模型。",
+    "source": 1,
+    "anchor": {
+      "block": 38,
+      "page": 3,
+      "needle": "We present Evidential Graph Reasoning, a method for claim"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们提出证据图推理（Evidential Graph Reasoning），这是一种用于主张验证的方法，其判定结果通过对检索到的图证据进行显式的信念函数融合来计算，而非交由语言模型完成。该方法首先将证据文档和主张转换为知识图，检索与主张相关的子图，为每个三元组的证据贡献打分，并将这些贡献融合为判定结果。给定一个主张及其检索到的子图，该方法返回三种结果之一：证据证实该主张、反驳该主张，或证据不足以作出判定。",
+    "screenshot": "p5e2-points-07.png"
+  },
+  {
+    "at": 8,
+    "section": "3 证据图推理",
+    "point": "流程：证据文档和主张转知识图，检索相关子图，为每个三元组的证据贡献打分并融合。",
+    "source": 1,
+    "anchor": {
+      "block": 38,
+      "page": 3,
+      "needle": "We present Evidential Graph Reasoning, a method for claim"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们提出证据图推理（Evidential Graph Reasoning），这是一种用于主张验证的方法，其判定结果通过对检索到的图证据进行显式的信念函数融合来计算，而非交由语言模型完成。该方法首先将证据文档和主张转换为知识图，检索与主张相关的子图，为每个三元组的证据贡献打分，并将这些贡献融合为判定结果。给定一个主张及其检索到的子图，该方法返回三种结果之一：证据证实该主张、反驳该主张，或证据不足以作出判定。",
+    "screenshot": "p5e2-points-08.png"
+  },
+  {
+    "at": 9,
+    "section": "3 证据图推理",
+    "point": "输出三分类：证实、反驳、证据不足。",
+    "source": 1,
+    "anchor": {
+      "block": 38,
+      "page": 3,
+      "needle": "We present Evidential Graph Reasoning, a method for claim"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们提出证据图推理（Evidential Graph Reasoning），这是一种用于主张验证的方法，其判定结果通过对检索到的图证据进行显式的信念函数融合来计算，而非交由语言模型完成。该方法首先将证据文档和主张转换为知识图，检索与主张相关的子图，为每个三元组的证据贡献打分，并将这些贡献融合为判定结果。给定一个主张及其检索到的子图，该方法返回三种结果之一：证据证实该主张、反驳该主张，或证据不足以作出判定。",
+    "screenshot": "p5e2-points-09.png"
+  },
+  {
+    "at": 10,
+    "section": "3.1 证据上下文构建",
+    "point": "用LLM开放信息抽取+少样本思维链模板构建证据图，主张同样方式抽取。",
+    "source": 1,
+    "anchor": {
+      "block": 40,
+      "page": 3,
+      "needle": "We construct evidence graphs from raw text using LLM-based open"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们使用基于大语言模型的开放信息抽取从原始文本构建证据图，采用少样本思维链模板来约束三元组结构和输出格式（详见附录 A.2）。主张也以相同方式抽取。为识别与主张相关的子图，我们通过文本嵌入之间的余弦相似度来匹配实体，从而消解同一实体的不同变体，并结合匹配实体的邻域为其提供上下文（详见附录 A.4.1）。匹配的实体及其一跳邻居构成上下文图 Gctx = (V, E)，我们使用全斯坦纳树最小化将其剪枝为连通子图。",
+    "screenshot": "p5e2-points-10.png"
+  },
+  {
+    "at": 11,
+    "section": "3.1 证据上下文构建",
+    "point": "通过文本嵌入余弦相似度匹配实体，消解同一实体不同变体。",
+    "source": 1,
+    "anchor": {
+      "block": 40,
+      "page": 3,
+      "needle": "We construct evidence graphs from raw text using LLM-based open"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们使用基于大语言模型的开放信息抽取从原始文本构建证据图，采用少样本思维链模板来约束三元组结构和输出格式（详见附录 A.2）。主张也以相同方式抽取。为识别与主张相关的子图，我们通过文本嵌入之间的余弦相似度来匹配实体，从而消解同一实体的不同变体，并结合匹配实体的邻域为其提供上下文（详见附录 A.4.1）。匹配的实体及其一跳邻居构成上下文图 Gctx = (V, E)，我们使用全斯坦纳树最小化将其剪枝为连通子图。",
+    "screenshot": "p5e2-points-11.png"
+  },
+  {
+    "at": 12,
+    "section": "3.1 证据上下文构建",
+    "point": "结合匹配实体的邻域提供上下文，匹配实体及一跳邻居构成上下文图Gctx。",
+    "source": 1,
+    "anchor": {
+      "block": 40,
+      "page": 3,
+      "needle": "We construct evidence graphs from raw text using LLM-based open"
+    },
+    "landingPage": "3",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "我们使用基于大语言模型的开放信息抽取从原始文本构建证据图，采用少样本思维链模板来约束三元组结构和输出格式（详见附录 A.2）。主张也以相同方式抽取。为识别与主张相关的子图，我们通过文本嵌入之间的余弦相似度来匹配实体，从而消解同一实体的不同变体，并结合匹配实体的邻域为其提供上下文（详见附录 A.4.1）。匹配的实体及其一跳邻居构成上下文图 Gctx = (V, E)，我们使用全斯坦纳树最小化将其剪枝为连通子图。",
+    "screenshot": "p5e2-points-12.png"
+  },
+  {
+    "at": 13,
+    "section": "3.2 图信念函数",
+    "point": "L2构造对振幅取平方，使间接证据比直接证据弱四倍，主要用间接证据时更倾向弃权。",
+    "source": 6,
+    "anchor": {
+      "block": 47,
+      "page": 4,
+      "needle": "Graphs from noisy documents contain many weak, indirect matched"
+    },
+    "landingPage": "4",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "来自含噪文档的图包含许多弱且间接的匹配三元组（|Ei|=1，平均 Wi ∈ [0.36, 0.51]；附录 B）。在线性构造下，它们累积的质量会将融合推向某个判定。对归一化振幅取平方，使间接证据比直接证据弱四倍，而不改变 Wi，因此当证据主要为间接证据时，融合更可能弃权。我们将其称为 L2 构造。线性振幅（L1）在 Gold 和 Answer 上表现相当，但在 Docs 上使准确率和 macro-F1 分别下降 2.1 和 3.7 个百分点，在 PubHealth 上使准确率下降 1.9 个百分点，因为它使 Docs 上的独立提交率翻倍（附录 J）。",
+    "screenshot": "p5e2-points-13.png"
+  },
+  {
+    "at": 14,
+    "section": "3.2 图信念函数",
+    "point": "采用Yager规则n元批量形式，冲突质量归入无知集Θ。",
+    "source": 9,
+    "anchor": {
+      "block": 50,
+      "page": 4,
+      "needle": "Combination and verdict. We adopt Yager’s rule (Yager, 1987), which"
+    },
+    "landingPage": "4",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "组合与判定。我们采用 Yager 规则（Yager, 1987），该规则将冲突质量重新分配给无知集 Θ，而不是像 Dempster 规则那样将其归一化消除。这避免了归一化在高冲突下产生的反直觉放大，代价是在 m(Θ) 中把冲突与无知混为一谈；我们在附录 E 中考察了这一权衡。我们以 n 元批量形式应用该规则，同时对所有来源取乘积 sC、sR、sΘ，并在根节点一次性重新分配总冲突。Yager 规则的迭代两两应用满足交换律但不满足结合律，因为每一步都会发生重新分配；此处使用的批量形式对其输入顺序不变。与有符号质量求和不同——后者没有无知通道，且需要调优阈值才能弃权——Yager 规则通过 m(Θ) 实现弃权而无需阈值（附录 K）。",
+    "screenshot": "p5e2-points-14.png"
+  },
+  {
+    "at": 15,
+    "section": "3.2 图信念函数",
+    "point": "NEI由m(Θ)主导产生，无需调阈值。",
+    "source": 10,
+    "anchor": {
+      "block": 51,
+      "page": 4,
+      "needle": "i mi({C, R}), and, by inclusion–exclusion, the conflict mass K = 1 −"
+    },
+    "landingPage": "4",
+    "hasFrame": false,
+    "needleFoundInLayer": true,
+    "paragraph": "R})，并且由容斥原理，空集上的冲突质量 K = 1 − sC − sR + sΘ，融合后的意见将 sC − sΘ 分配给 {C}，将 sR − sΘ 分配给 {R}，将 sΘ + K 分配给 {C, R}。判定为 ˆy = arg max(m({C}), m({R}), m({C, R}))，因此 NEI 无需调优阈值即可产生，其来源是证据要么太弱而无法做出判定，要么相互矛盾。乘积形式假设各来源相互独立，而检索到的证据并不总是满足这一假设。我们在第 4.3 节中探讨了所测试的缓解措施的效果。",
+    "screenshot": "p5e2-points-15.png"
+  },
+  {
+    "at": 16,
+    "section": "4.1 实验设置",
+    "point": "独立融合另报 commit rate，仅在已裁决声明上计算。",
+    "source": 4,
+    "anchor": {
+      "block": 77,
+      "page": 6,
+      "needle": "per-class F1 over CONFIRMED, REJECTED, and INSUFFICIENT EVIDENCE, so"
+    },
+    "landingPage": "6",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "对 CONFIRMED、REJECTED 和 INSUFFICIENT EVIDENCE 三类分别计算 per-class F1，使少数类 INSUFFICIENT EVIDENCE 获得同等权重。对于独立融合（Table 4），我们还报告 commit rate，即获得极性裁决的 claim 所占比例，并仅在已裁决的 claim 上计算这两项指标。",
+    "screenshot": "p5e2-points-16.png"
+  },
+  {
+    "at": 17,
+    "section": "4.1 实验设置",
+    "point": "用 GPT-4.1 少样本思维链模板抽取证据图。",
+    "source": 6,
+    "anchor": {
+      "block": 79,
+      "page": 6,
+      "needle": "Implementation details. We extract evidence graphs with GPT-4.1"
+    },
+    "landingPage": "6",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "实现细节。我们使用 GPT-4.1（OpenAI, 2025）通过少样本思维链模板（详见附录 A.2）抽取证据图。在共同证据集上与 Qwen3.5-397B（Qwen Team, 2026）的比较表明，后者在六项抽取质量诊断中的五项上达到或超过 GPT-4.1。因此，我们选择 GPT-4.1 是出于 API 稳定性而非抽取质量（附录 A.3）2。在验证方面，我们比较 GPT-4.1、Gemma-4-31Bit（Google DeepMind, 2026）和 Llama-3.3-70B-Instruct（AI, 2024）。当任一端点实体与声明实体语义相似时，即检索证据三元组，使用 Qwen3-Embedding-0.6B，阈值 \\tau =0.60，该阈值从 \\{0.5, 0.6, 0.7\\} 中选出，作为覆盖率与准确率的最佳权衡；这能匹配诸如“the largest ocean”与“the Pacific”之类的表层变体。我们使用 steinernetpy（Sadeghi, 2025）的近似全 Steiner 树实现。对于基于文本的基线，我们使用 FAISS（Johnson et al., 2019），采用与实体匹配相同的嵌入模型和阈值；对于基于图的基线，我们将 GraphRAG（Edge et al., 2024）的摘要阶段适配到我们的 Steiner 剪枝子图上，使两个基线消费相同的检索证据。根级过滤按基准根据证据预算设置：在 Answer（每个声明匹配 5.3 个三元组）和池较小的 PubHealth 上，k=0（禁用），k=1",
+    "screenshot": "p5e2-points-17.png"
+  },
+  {
+    "at": 18,
+    "section": "4.1 实验设置",
+    "point": "Qwen3.5-397B 在六项抽取诊断中五项达到或超过 GPT-4.1。",
+    "source": 6,
+    "anchor": {
+      "block": 79,
+      "page": 6,
+      "needle": "Implementation details. We extract evidence graphs with GPT-4.1"
+    },
+    "landingPage": "6",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "实现细节。我们使用 GPT-4.1（OpenAI, 2025）通过少样本思维链模板（详见附录 A.2）抽取证据图。在共同证据集上与 Qwen3.5-397B（Qwen Team, 2026）的比较表明，后者在六项抽取质量诊断中的五项上达到或超过 GPT-4.1。因此，我们选择 GPT-4.1 是出于 API 稳定性而非抽取质量（附录 A.3）2。在验证方面，我们比较 GPT-4.1、Gemma-4-31Bit（Google DeepMind, 2026）和 Llama-3.3-70B-Instruct（AI, 2024）。当任一端点实体与声明实体语义相似时，即检索证据三元组，使用 Qwen3-Embedding-0.6B，阈值 \\tau =0.60，该阈值从 \\{0.5, 0.6, 0.7\\} 中选出，作为覆盖率与准确率的最佳权衡；这能匹配诸如“the largest ocean”与“the Pacific”之类的表层变体。我们使用 steinernetpy（Sadeghi, 2025）的近似全 Steiner 树实现。对于基于文本的基线，我们使用 FAISS（Johnson et al., 2019），采用与实体匹配相同的嵌入模型和阈值；对于基于图的基线，我们将 GraphRAG（Edge et al., 2024）的摘要阶段适配到我们的 Steiner 剪枝子图上，使两个基线消费相同的检索证据。根级过滤按基准根据证据预算设置：在 Answer（每个声明匹配 5.3 个三元组）和池较小的 PubHealth 上，k=0（禁用），k=1",
+    "screenshot": "p5e2-points-18.png"
+  },
+  {
+    "at": 19,
+    "section": "4.2 实验",
+    "point": "Answer被驳斥声明反对性证据占18.1%，PubHealth占49.7%。",
+    "source": 2,
+    "anchor": {
+      "block": 91,
+      "page": 7,
+      "needle": "Evidence quality and noise level. Table 2 (summarised in Figure 2)"
+    },
+    "landingPage": "7",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "证据质量与噪声水平。Table 2（在 Figure 2 中作了概括）报告了检索证据的两项性质，它们制约着任何融合方法所能恢复的信息。第一项是匹配到的检索三元组中不带极性的比例，这类三元组不提供方向性信息：Gold 上为 85.1%，Docs 上为 91.6%，而 Answer 上为 59.1%。因此，在两个证据最密集的基准上，方向性信号仅存在于不到十分之一的检索证据中。第二项是检索三元组反对金标签多于支持金标签的声明所占比例。这影响全部四个基准上的被驳斥声明，从 Answer 上的 18.1% 到 PubHealth 上的 49.7% 不等；在 PubHealth 上，近半数被驳斥声明得到其多数检索证据的支持。对于标注为 notenough-evidence 的声明，该比例更高（67–93%），这类声明按定义不应携带任何方向性证据，但检索在多数情况下仍返回带极性的三元组。中性三元组比例与极性覆盖率无需标签即可观测，而极性证据是否符号错误则只能事后从标注数据中得知。",
+    "screenshot": "p5e2-points-19.png"
+  },
+  {
+    "at": 20,
+    "section": "4.2 实验",
+    "point": "H-GBF在Gold、Answer、PubHealth上准确率最高。",
+    "source": 4,
+    "anchor": {
+      "block": 94,
+      "page": 7,
+      "needle": "The pattern across the four benchmarks is mixed and tracks retrieval"
+    },
+    "landingPage": "7",
+    "hasFrame": true,
+    "needleFoundInLayer": true,
+    "paragraph": "四个基准上的表现模式并不一致，其变化跟随检索质量而非方法本身。H-GBF（full）在 Gold、Answer 和 PubHealth 上取得最高准确率，分别比参数化基线高出 0.85、3.56 和 0.68 个百分点，并且在 Answer 上也取得了最佳的 macro-F1。在 Docs 上，它在两项指标上都低于 Vanilla-LLM（准确率 −0.48）。因此，这种收益是有选择性的：当方向性证据可用时，融合能提升准确率，而 macro-F1 仍对类别不平衡和延迟行为敏感。",
+    "screenshot": "p5e2-points-20.png"
+  }
+]

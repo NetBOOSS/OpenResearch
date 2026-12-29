@@ -1,0 +1,44 @@
+{
+  "positions": [
+    {
+      "name": "同页两节之间",
+      "line": {
+        "page": 3,
+        "ratio": 0.3454987834549878,
+        "scrollTop": 1052
+      },
+      "expected": "2",
+      "currentKey": "2",
+      "label": "3 证据图推理",
+      "match": true,
+      "translateLinePage": 3
+    },
+    {
+      "name": "同页第二个标题之下",
+      "line": {
+        "page": 3,
+        "ratio": 0.431265206812652,
+        "scrollTop": 1099
+      },
+      "expected": "2.0",
+      "currentKey": "2.0",
+      "label": "3.1 证据上下文构建",
+      "match": true,
+      "translateLinePage": 3
+    }
+  ],
+  "jump": {
+    "section": "2 相关工作",
+    "point": "FactScore 等方法分解主张为句子或子主张，而本文同时分解主张与证据图。",
+    "anchorPage": 2,
+    "leftBefore": 3,
+    "leftAfter": 2,
+    "translateAfter": 2,
+    "frameAfterMs": 499,
+    "hasFrame": true,
+    "framePage": "2",
+    "paneOpen": true,
+    "translateBlocks": 35
+  },
+  "pageErrors": []
+}

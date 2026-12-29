@@ -1,0 +1,98 @@
+        0 done    attempts=0 输入不同：原 17 段 / 现 17 段，更新于 2026-12-29 22:49:02
+      第 1 段不同：原 27 字「面向大语言模型事实性的证据图推理：一种信念函数融合方法…」
+                 现 71 字「Evidential Graph Reasoning for LLM Factuality: A Belief-Func…」
+      第 2 段不同：原 6 字「检索三元组的…」
+                 现 20 字「of Retrieved Triples…」
+        1 done    attempts=0 输入不同：原 6 段 / 现 6 段，更新于 2026-12-29 22:49:05
+      第 3 段不同：原 16 字「基于图的 RAG：若干基于图的方…」
+                 现 41 字「Graph-based RAGs: Several Graph-based ap-…」
+      第 4 段不同：原 464 字「基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Medical GRAG (…」
+                 现 1200 字「proaches provide factual grounding to LLMs by retrieving a r…」
+      第 5 段不同：原 640 字「冲突感知验证：AVeriTeC（Schlichtkrull et al., 2023）是一个基于网络证据验证真实世界主张…」
+                 现 1309 字「Conflict-aware Verification: AVeriTeC (Schlichtkrull et al.,…」
+      第 6 段不同：原 30 字「而不是通过迭代的两两组合来计算。下一节详细介绍所提出的方法。…」
+                 现 84 字「by iterated pairwise combination. The following section deta…」
+        2 done    输入相同（1 段）更新于 2026-12-29 22:45:40
+      2.0 done    输入相同（1 段）更新于 2026-12-29 22:45:42
+      2.1 done    attempts=0 输入不同：原 27 段 / 现 27 段，更新于 2026-12-29 22:49:17
+      第 7 段不同：原 60 字「无知元素 {C, R} 表示对整个辨识框架的不确定性，并捕捉那些过于微弱、间接或含糊而无法将信念归于任一裁决的证据。中性…」
+                 现 193 字「The ignorance element {C, R} represents uncertainty over the…」
+      第 8 段不同：原 63 字「三元组 (Ei=0) 给出 mi({C, R})=1，在融合中只贡献不确定性；而间接证据产生更大的无知质量，反映其信息量…」
+                 现 176 字「triples (Ei=0) yield mi({C, R})=1 and contribute only uncert…」
+      第 19 段不同：原 36 字「对于 A \in \{\{C\}, \{R\}\}。该权重是自适应的——…」
+                 现 39 字「for A ∈ {{C}, {R}}. The weight is adap-…」
+      第 20 段不同：原 156 字「对于 A ∈ {{C}, {R}}。该权重是自适应的：当子节点不提供信息（˜mφ({C, R}) → 1）时，LLM 的…」
+                 现 358 字「tive: when the children are uninformative ( ˜mφ({C, R}) → 1)…」
+      第 27 段不同：原 169 字「判定结果是三者中的 arg max；当 m(Θ) 占主导时，该主张被推迟到 Vanilla-LLM 先验 πLLM，后者…」
+                 现 390 字「verdict is arg max over the three; when m(Θ) dominates, the …」
+        3 done    输入相同（1 段）更新于 2026-12-29 22:45:48
+      3.0 done    输入相同（10 段）更新于 2026-12-29 22:45:54
+      3.1 done    attempts=0 输入不同：原 8 段 / 现 8 段，更新于 2026-12-29 22:49:25
+      第 3 段不同：原 450 字「以便在裁决机制上进行同类比较。Vanilla-LLM 是不带检索的 GPT-4.1，衡量仅凭参数化先验所能达到的效果。R…」
+                 现 1026 字「for-like on the resolution mechanism. Vanilla-LLM is GPT-4.1…」
+      3.2 running attempts=0 输入不同：原 8 段 / 现 8 段，更新于 2026-12-29 22:49:25
+      第 7 段不同：原 112 字「对底层 LLM 的依赖。保持 GPT-4.1 知识图谱固定不变，我们使用 Gemma-4-31B-it 和 Llama-…」
+                 现 218 字「Dependence on the underlying LLM. Keeping the GPT-4.1 knowle…」
+      第 8 段不同：原 271 字「四个基准测试，在 Answer 和 PubHealth 上提升显著，并在 Gold 和 Answer 上提升 macro…」
+                 现 535 字「four benchmarks, significantly on Answer and Pub- Health, an…」
+        4 queued  attempts=0 输入不同：原 7 段 / 现 7 段，更新于 2026-12-29 22:48:59
+      第 4 段不同：原 38 字「该方法有两个方面限制了其适用性。Yager 规则将冲突质量重新分配给 ig-…」
+                 现 98 字「Two aspects of the method bound its applicability. Yager’s r…」
+      第 5 段不同：原 350 字「Yager 规则将冲突质量重新分配给无知集，因此仅凭根质量，所部署的决策规则无法区分证据缺失与强矛盾证据。逐条主张重新计…」
+                 现 1024 字「norance set, so the deployed decision rule cannot distinguis…」
+      5.0 queued  attempts=0 输入不同：原 6 段 / 现 6 段，更新于 2026-12-29 22:48:59
+      第 5 段不同：原 185 字「全斯坦纳树最小化。令终端集合 T \subseteq V 为论断实体及其在证据知识图谱中匹配到的对应实体（通过余弦相似度…」
+                 现 400 字「All-Steiner-trees minimization. Let the terminal set T ⊆ V b…」
+      第 6 段不同：原 197 字「它返回一棵单一的最小代价树（一般为 NP-hard 问题，通过随机化算法和启发式算法近似求解），而这种聚合返回的是一个紧…」
+                 现 598 字「which returns a single minimum-cost tree (NP-hard in general…」
+      5.1 done    输入相同（7 段）更新于 2026-12-29 22:46:39
+      5.2 queued  attempts=0 输入不同：原 4 段 / 现 4 段，更新于 2026-12-29 22:48:59
+      第 2 段不同：原 78 字「两种抽取器都抽取高效：各类别中自环率均低于 0.7%，空宾语率均低于 0.1%，实体与三元组之比落在 0.79–1.21…」
+                 现 198 字「Both extractors extract efficiently: The Self-loop rates sta…」
+      第 3 段不同：原 46 字「这些 o-三元组比值落在 0.79–1.21 之间，因此两个模型都没有生成畸形或自指的结构。…」
+                 现 45 字「ting malformed or self-referential structure.…」
+    5.3.0 done    输入相同（8 段）更新于 2026-12-29 22:46:47
+      5.4 done    输入相同（6 段）更新于 2026-12-29 22:46:51
+      5.7 done    输入相同（4 段）更新于 2026-12-29 22:46:55
+        6 done    输入相同（4 段）更新于 2026-12-29 22:46:59
+        7 queued  attempts=0 输入不同：原 3 段 / 现 3 段，更新于 2026-12-29 22:48:59
+      第 2 段不同：原 114 字「每条主张的图提取平均发起 21 次 LLM 调用（每份证据文档 3 次调用，共纳入 4 份文档；每条主张文本 1 次调用…」
+                 现 250 字「Per claim, graph extraction issues on average 21 LLM calls (…」
+      第 3 段不同：原 319 字「（上段结尾，仅供衔接参考，不必翻译：…三元组评分，每个保留的三元组调用一次，判定生成在使用 LLM-as-judge 变…」
+                 现 565 字「eration one further call when the LLM-as-judge variant is us…」
+        8 queued  attempts=0 输入不同：原 15 段 / 现 15 段，更新于 2026-12-29 22:48:59
+      第 5 段不同：原 19 字「提示模板：你是一名事实核查员，负责评估…」
+                 现 53 字「Prompt Template: You are a fact-checker who evaluates…」
+      第 9 段不同：原 30 字「˜mφ({C}) = μ 且 ˜mφ({R}) = 0；否则…」
+                 现 44 字「˜mφ({C}) = μ and ˜mφ({R}) = 0; otherwise the…」
+      第 10 段不同：原 9 字「否则该指派被翻转。…」
+                 现 22 字「assignment is flipped.…」
+      第 12 段不同：原 102 字「聚合。当支持子节点的软阈值计数超过 \tau_a 时，复合命题成立。其中 a = \sigma(2(\sum_i m_i…」
+                 现 140 字「Aggregation. The compound holds when a softthresholded count…」
+      第 13 段不同：原 66 字「其中 m_i(\{R\})，反对证据以 (1-a) 的衰减系数通过，一旦达到阈值便消失。\tau_a 由组标识符提供，默…」
+                 现 161 字「i mi({R}), opposing evidence passes through attenuated by (1…」
+      8.0 done    输入相同（1 段）更新于 2026-12-29 22:47:12
+      9.0 queued  attempts=0 输入不同：原 8 段 / 现 9 段，更新于 2026-12-29 22:48:59
+      第 6 段不同：原 187 字「原始 m(\emptyset) 存在自冲突问题（Destercke and Burger, 2013）：它随合并来源数量…」
+                 现 324 字「Raw m(∅) suffers from auto-conflict (Destercke and Burger, 2…」
+      第 7 段不同：原 71 字「因此，我们将该组合限制在与主融合相同的 top-k 子集上，并在 retrievaldense 模式上报告 m(∅)/(…」
+                 现 6 字「recov-…」
+      第 8 段不同：原 192 字「冲突门控的类先验界。将 m(\emptyset) 转化为阻止延迟的规则后，在全部四个基准上，宏 F1 的变化均落在配对自…」
+                 现 151 字「ers d=0.19. We therefore restrict the combination to the sam…」
+      段数不同：原 8，现 9
+      多出来的段（192 字）：「冲突门控的类先验界。将 m(\emptyset) 转化为阻止延迟的规则后，在全部四个基准上，宏 F1 的变化均落在配对自助法 95% 置信区间内且为零，同时在三…」
+       10 queued  attempts=0 输入不同：原 5 段 / 现 5 段，更新于 2026-12-29 22:48:59
+      第 3 段不同：原 92 字「追求准确率而非 macro-F1，并且在三分类不平衡任务中会低估少数类。我们通过将其替换为无知加权规则 arg max …」
+                 现 264 字「mises accuracy rather than macro-F1 and, on an imbalanced th…」
+      第 4 段不同：原 155 字「以证据理论决策规则的方式（Denoœux, 2019; Smets, 2005）。\alpha > 1 的取值会增加弃权…」
+                 现 351 字「in the manner of evidence-theoretic decision rules (Denoœux,…」
+     11.0 done    输入相同（1 段）更新于 2026-12-29 22:47:26
+   11.0.0 done    输入相同（1 段）更新于 2026-12-29 22:47:43
+       12 done    输入相同（2 段）更新于 2026-12-29 22:47:48
+       14 done    输入相同（4 段）更新于 2026-12-29 22:47:52
+       15 queued  attempts=0 输入不同：原 3 段 / 现 3 段，更新于 2026-12-29 22:48:59
+      第 2 段不同：原 31 字「，在根节点用带符号和 S = 替换 Yager 规则，保持层次…」
+                 现 19 字「, keeping the hier-…」
+      第 3 段不同：原 298 字「（上段结尾，仅供衔接参考，不必翻译：…，保持层级、κ、根 top-k 与延迟判定固定（GPT-4.1）。若 S > θ …」
+                 现 484 字「archy, κ, root top-k and deferral fixed (GPT-4.1). The verdi…」
+输入变了的节： ['0', '1', '2.1', '3.1', '3.2', '4', '5.0', '5.2', '7', '8', '9.0', '10', '15']

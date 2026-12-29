@@ -1,0 +1,5 @@
+行数 407 按模型/状态 {('', 'pending'): 18, ('deepseek-flash', 'done'): 389}
+模型 '': done 0 行；updated 最早 None 最晚 None；created 最早 2026-12-29 23:00:06 最晚 2026-12-29 23:00:06
+模型 'deepseek-flash': done 389 行；updated 最早 2026-12-28 05:45:33 最晚 2026-12-28 05:47:59；created 最早 2026-12-28 05:45:32 最晚 2026-12-28 05:45:32
+没译完的: 18 [(0, 'pending', ''), (32, 'pending', ''), (33, 'pending', ''), (45, 'pending', ''), (56, 'pending', ''), (63, 'pending', ''), (86, 'pending', ''), (121, 'pending', ''), (127, 'pending', ''), (180, 'pending', ''), (205, 'pending', ''), (279, 'pending', '')]
+22 点后（UTC）动过的行，按分钟: [('2026-12-29 23:00', 18)]

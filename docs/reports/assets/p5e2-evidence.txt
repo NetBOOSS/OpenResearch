@@ -1,6 +1,6 @@
 P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
 
-最终一轮的无头取证读数（第 9 篇，最终代码；对联调桥 + 隔离副本库 + 启用中的模型）：
+一、证据轮的无头取证读数（第 9 篇，rebase 之前在最终代码上量的；对联调桥 + 隔离副本库 + 启用中的模型）：
   p5e2-f5-quality.md  (45,812 字节)
   p5e2-f5-snapshot.json  (278,803 字节)
   p5e2-snapshot.json  (185,214 字节)
@@ -28,6 +28,30 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-overflow-split-probe.txt  (3,761 字节)
   p5e2-window-dryrun.json  (21,827 字节)
   p5e2-window-dryrun.txt  (7,133 字节)
+
+二、rebase 到 main 0e54c3d 之后的读数（报告第十三节）：rb2 复核轮、rs 补充轮、rb1 撞上 C1 对账那一次、门禁与溢出矩阵的日志：
+  p5e2-rb2-quality.md  (43,638 字节)
+  p5e2-rb2-snapshot.json  (277,625 字节)
+  p5e2-rb2-positions.json  (3,886 字节)
+  p5e2-rb2-points.json  (23,270 字节)
+  p5e2-rb2-split.json  (1,002 字节)
+  p5e2-rb2-digest-rows.json  (23,363 字节)
+  p5e2-rb2-audit-points.txt  (110 字节)
+  p5e2-rb2-points-verdicts.json  (3,381 字节)
+  p5e2-rb2-digest-rows.txt  (2,386 字节)
+  p5e2-rb2-translations-after.txt  (714 字节)
+  p5e2-rb1-diff-inputs.txt  (11,004 字节)
+  p5e2-rb1-translations-before.txt  (294 字节)
+  p5e2-rb1-translations-after.txt  (937 字节)
+  p5e2-resync.json  (29,297 字节)
+  p5e2-resync-summary.txt  (9,160 字节)
+  p5e2-retranslate-rb.json  (7,056 字节)
+  p5e2-retranslate-rb-summary.txt  (2,786 字节)
+  p5e2-rs-points.json  (21,356 字节)
+  p5e2-rs-split-after-resync.json  (1,011 字节)
+  p5e2-overflow-matrix-rb.txt  (822 字节)
+  p5e2-overflow-split-probe-rb.txt  (1,011 字节)
+  p5e2-gates-rb.txt  (5,323 字节)
 
 截图：
   p5e2-f5-outline-current.png
@@ -70,5 +94,10 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-retranslate-15.png
   p5e2-reextract-before.png
   p5e2-reextract-after.png
+  p5e2-rb2-outline-current.png
+  p5e2-rb2-outline-collapsed.png
+  p5e2-rb2-outline-expanded.png
+  p5e2-resync-before.png
+  p5e2-resync-after.png
 
 文本文件拷进仓库前过了一遍「像 Key 的字符串」检查（长的随机串 / Bearer / sk- 开头），没有命中。

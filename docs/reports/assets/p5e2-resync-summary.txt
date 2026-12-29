@@ -1,0 +1,56 @@
+文献 9（Evidential Graph Reasoning）；没触发对账：False；页面报错 []
+要点行：之前 {'done': 27}；之后 {'done': 27}
+译文缓存：点开之前 {'done:deepseek-flash': 425, 'done:glm-5.3-flash': 2}
+译文缓存：走完以后 {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+补译（页面里的翻译任务 translating）：282237 毫秒
+面板上重新出现排队：True；第一次看到排队 283259 毫秒；最后一次 361371 毫秒；出完 364661 毫秒
+输入变了的节 13：['0', '1', '10', '15', '2.1', '3.1', '3.2', '4', '5.0', '5.2', '7', '8', '9.0']
+输入没变的节 14：['11.0', '11.0.0', '12', '14', '2', '2.0', '3', '3.0', '5.1', '5.3.0', '5.4', '5.7', '6', '8.0']
+输入里汉字不到一半的节：之前 ['5.0']；之后 ['5.0']
+时间线（毫秒 | 翻译任务 | 面板要点 | 库里要点行 | 译文缓存）：
+      199 | translating=True 段 427 done 427 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 425, 'done:glm-5.3-flash': 2}
+     1024 | translating=True 段 407 done 389 pending 16 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 2, 'pending:': 18}
+     8435 | translating=True 段 407 done 390 pending 15 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 3, 'pending:': 17}
+    17494 | translating=True 段 407 done 391 pending 14 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 4, 'pending:': 16}
+    27386 | translating=True 段 407 done 392 pending 13 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 5, 'pending:': 15}
+    32328 | translating=True 段 407 done 393 pending 12 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 6, 'pending:': 14}
+    50405 | translating=True 段 407 done 394 pending 11 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 7, 'pending:': 13}
+    83350 | translating=True 段 407 done 395 pending 10 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 8, 'pending:': 12}
+    92419 | translating=True 段 407 done 396 pending 9 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 9, 'pending:': 11}
+   108874 | translating=True 段 407 done 396 pending 9 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 10, 'pending:': 10}
+   109695 | translating=True 段 407 done 397 pending 8 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 10, 'pending:': 10}
+   140146 | translating=True 段 407 done 398 pending 7 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 11, 'pending:': 9}
+   150019 | translating=True 段 407 done 399 pending 6 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 12, 'pending:': 8}
+   155766 | translating=True 段 407 done 400 pending 5 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 13, 'pending:': 7}
+   170581 | translating=True 段 407 done 401 pending 4 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 14, 'pending:': 6}
+   177979 | translating=True 段 407 done 402 pending 3 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 15, 'pending:': 5}
+   182907 | translating=True 段 407 done 403 pending 2 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 16, 'pending:': 4}
+   197707 | translating=True 段 407 done 404 pending 1 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 17, 'pending:': 3}
+   211698 | translating=True 段 407 done 405 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 18, 'pending:': 2}
+   246255 | translating=True 段 407 done 406 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 19, 'pending:': 1}
+   278320 | translating=True 段 407 done 407 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 387, 'done:glm-5.3-flash': 20}
+   282436 | translating=False 段 407 done 407 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   283259 | translating=False 段 407 done 407 pending 0 error='' | done 14/27 pending 13 | {'done': 14, 'queued': 12, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   289836 | translating=False 段 407 done 407 pending 0 error='' | done 14/27 pending 13 | {'done': 15, 'queued': 11, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   290657 | translating=False 段 407 done 407 pending 0 error='' | done 15/27 pending 12 | {'done': 15, 'queued': 11, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   294761 | translating=False 段 407 done 407 pending 0 error='' | done 15/27 pending 12 | {'done': 16, 'queued': 10, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   295583 | translating=False 段 407 done 407 pending 0 error='' | done 16/27 pending 11 | {'done': 16, 'queued': 10, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   298872 | translating=False 段 407 done 407 pending 0 error='' | done 16/27 pending 11 | {'done': 17, 'queued': 9, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   299694 | translating=False 段 407 done 407 pending 0 error='' | done 17/27 pending 10 | {'done': 17, 'queued': 9, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   304626 | translating=False 段 407 done 407 pending 0 error='' | done 18/27 pending 9 | {'done': 18, 'queued': 8, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   312847 | translating=False 段 407 done 407 pending 0 error='' | done 18/27 pending 9 | {'done': 19, 'queued': 7, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   313672 | translating=False 段 407 done 407 pending 0 error='' | done 19/27 pending 8 | {'done': 19, 'queued': 7, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   318612 | translating=False 段 407 done 407 pending 0 error='' | done 19/27 pending 8 | {'done': 20, 'queued': 6, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   319434 | translating=False 段 407 done 407 pending 0 error='' | done 20/27 pending 7 | {'done': 20, 'queued': 6, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   321077 | translating=False 段 407 done 407 pending 0 error='' | done 20/27 pending 7 | {'done': 21, 'queued': 5, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   322722 | translating=False 段 407 done 407 pending 0 error='' | done 21/27 pending 6 | {'done': 21, 'queued': 5, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   339165 | translating=False 段 407 done 407 pending 0 error='' | done 21/27 pending 6 | {'done': 22, 'queued': 4, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   340812 | translating=False 段 407 done 407 pending 0 error='' | done 22/27 pending 5 | {'done': 22, 'queued': 4, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   344926 | translating=False 段 407 done 407 pending 0 error='' | done 23/27 pending 4 | {'done': 23, 'queued': 3, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   349040 | translating=False 段 407 done 407 pending 0 error='' | done 23/27 pending 4 | {'done': 24, 'queued': 2, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   349864 | translating=False 段 407 done 407 pending 0 error='' | done 24/27 pending 3 | {'done': 24, 'queued': 2, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   356443 | translating=False 段 407 done 407 pending 0 error='' | done 24/27 pending 3 | {'done': 25, 'queued': 1, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   357264 | translating=False 段 407 done 407 pending 0 error='' | done 25/27 pending 2 | {'done': 25, 'queued': 1, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   360552 | translating=False 段 407 done 407 pending 0 error='' | done 25/27 pending 2 | {'done': 26, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   361371 | translating=False 段 407 done 407 pending 0 error='' | done 26/27 pending 1 | {'done': 26, 'running': 1} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}
+   364661 | translating=False 段 407 done 407 pending 0 error='' | done 27/27 pending 0 | {'done': 27} | {'done:deepseek-flash': 386, 'done:glm-5.3-flash': 21}

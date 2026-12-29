@@ -1,0 +1,53 @@
+main: 0e54c3d | commits on top: 12 | start 07:14:22
+rb-f0a 6ff71de 07:14:22 start：feat(outline): tab back to 知识, in-run side memory, wire Chinese sectio
+rb-f0a 6ff71de 07:15:46 exit=0  Test Files 83 passed | 5 skipped (88)  Tests 1431 passed | 8 skipped (1439) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f1 3f814d1 07:15:46 start：feat(reader): section boundaries down to layout blocks, relations and 
+rb-f1 3f814d1 07:17:08 exit=0  Test Files 85 passed | 5 skipped (90)  Tests 1473 passed | 8 skipped (1481) sidecar 测试：退出码 0，用时 1.4 秒 
+test agent::normalize::tests::error_message_end_maps_to_failed_with_a_classified_kind ... ok
+test agent::tests::direct_failure_ends_with_one_failed_event ... ok
+test brain::tests::a_failed_store_leaves_the_previous_round_untouched ... ok
+test llm::tests::connection_test_reports_why_it_failed ... ok
+test translate::tests::failed_segments_are_retried_on_sync ... ok
+test result: ok. 441 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 7.06s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo exit 0
+rb-f3 93b1bc2 07:17:27 start：feat(digest): per-section summaries and points, generated in the backg
+rb-f3 93b1bc2 07:18:49 exit=0  Test Files 88 passed | 5 skipped (93)  Tests 1497 passed | 8 skipped (1505) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f2 37cfc87 07:18:50 start：feat(outline): per-section content in the outline pane — summary, poin
+rb-f2 37cfc87 07:20:12 exit=0  Test Files 88 passed | 5 skipped (93)  Tests 1512 passed | 8 skipped (1520) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f4 c17c85b 07:20:13 start：feat(reader): current section by the reading line, with title emphasis
+rb-f4 c17c85b 07:21:35 exit=0  Test Files 90 passed | 5 skipped (95)  Tests 1538 passed | 8 skipped (1546) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f5fix 212c8ff 07:21:35 start：fix(digest): rewrite an over-long point instead of cutting it; names a
+rb-f5fix 212c8ff 07:22:58 exit=0  Test Files 90 passed | 5 skipped (95)  Tests 1538 passed | 8 skipped (1546) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f5fix2 ef878d8 07:22:58 start：fix(brain): a rerun of the same fingerprint starts its progress from z
+rb-f5fix2 ef878d8 07:24:21 exit=0  Test Files 90 passed | 5 skipped (95)  Tests 1538 passed | 8 skipped (1546) sidecar 测试：退出码 0，用时 1.3 秒 
+rb-f5 f6266b2 07:24:22 start：test(outline): overflow guard for the new pane forms, bridge evidence 
+rb-f5 f6266b2 07:25:49 exit=0  Test Files 90 passed | 7 skipped (97)  Tests 1548 passed | 16 skipped (1564) sidecar 测试：退出码 0，用时 1.3 秒 
+0723141 docs-only（代码树与上一枚相同，不重跑）：docs(p5e2): acceptance report for per-section content in the outline p
+rb-f5fix3 746bf68 07:25:49 start：fix(outline): with no model configured the status row only offers the 
+rb-f5fix3 746bf68 07:27:16 exit=0  Test Files 90 passed | 7 skipped (97)  Tests 1548 passed | 16 skipped (1564) sidecar 测试：退出码 0，用时 1.3 秒 
+3a23223 docs-only（代码树与上一枚相同，不重跑）：docs(p5e2): record the no-model fix and the dry run of the window scen
+rb-f5fix4 cf16aab 07:27:17 start：test(outline): the evidence waits for the landing frame instead of rea
+rb-f5fix4 cf16aab 07:28:43 exit=0  Test Files 90 passed | 7 skipped (97)  Tests 1548 passed | 16 skipped (1564) sidecar 测试：退出码 0，用时 1.3 秒 
+test agent::normalize::tests::error_message_end_maps_to_failed_with_a_classified_kind ... ok
+test agent::tests::direct_failure_ends_with_one_failed_event ... ok
+test brain::digest::tests::focus_and_retry_only_touch_waiting_or_failed_rows ... ok
+test brain::tests::a_failed_store_leaves_the_previous_round_untouched ... ok
+test llm::tests::connection_test_reports_why_it_failed ... ok
+test translate::tests::failed_segments_are_retried_on_sync ... ok
+test result: ok. 458 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 7.46s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+cargo exit 0
+gates done：10 枚代码提交逐枚全绿，07:29:01；接着跑溢出护栏矩阵
+width=260 size=1100x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=260 size=1280x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=260 size=1440x900 exit=0  Test Files 1 passed (1)  Tests 10 passed | 10 skipped (20) 
+width=340 size=1100x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=340 size=1280x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=340 size=1440x900 exit=0  Test Files 1 passed (1)  Tests 10 passed | 10 skipped (20) 
+width=560 size=1100x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=560 size=1280x800 exit=0  Test Files 1 passed (1)  Tests 8 passed | 12 skipped (20) 
+width=560 size=1440x900 exit=0  Test Files 1 passed (1)  Tests 10 passed | 10 skipped (20) 
+chain exit 0（10 枚代码提交逐枚全绿 + 溢出矩阵九格，07:29:51）

@@ -1,0 +1,256 @@
+{
+  "paperId": 9,
+  "retranslated": [
+    {
+      "section": "1",
+      "segment": 31,
+      "elapsedMs": 7639,
+      "changed": true,
+      "before": "我们的方法与三条研究脉络相关：分解式事实核查、基于图的 RAG，以及结合信念函数组合的冲突感知核查。下面我们从这三个主题的各个方面回顾相关工作。",
+      "after": "我们的方法与三方面的研究工作相关：分解式事实核查（decompositional fact verification）、基于图的 RAG（graph-based RAG），以及结合信度函数组合的冲突感知验证。下面我们围绕…",
+      "modelBefore": "deepseek-flash",
+      "modelAfter": "glm-5.3-flash"
+    },
+    {
+      "section": "15",
+      "segment": 424,
+      "elapsedMs": 1086,
+      "changed": true,
+      "before": "我们在根节点用带符号求和 $S =$ 替换 Yager 规则",
+      "after": "我们用带符号求和 $S =",
+      "modelBefore": "deepseek-flash",
+      "modelAfter": "glm-5.3-flash"
+    }
+  ],
+  "movedSegments": [
+    31,
+    424
+  ],
+  "timeline": [
+    {
+      "ms": 1206,
+      "extraction": "已抽取 466 条",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 1637,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 25/27",
+      "pending": [
+        "1",
+        "15"
+      ],
+      "generating": 0
+    },
+    {
+      "ms": 5915,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 26/27",
+      "pending": [
+        "15"
+      ],
+      "generating": 0
+    },
+    {
+      "ms": 9335,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 26/27",
+      "pending": [],
+      "generating": 0
+    }
+  ],
+  "digest": {
+    "rowsBefore": 27,
+    "rowsAfter": 27,
+    "changed": [
+      {
+        "key": "1",
+        "fields": [
+          "fingerprint",
+          "summary",
+          "points",
+          "paragraphs",
+          "promptTokens",
+          "completionTokens",
+          "elapsedMs",
+          "updatedAt"
+        ],
+        "paragraphsChanged": [
+          1
+        ],
+        "summaryBefore": "本节回顾分解式事实核查、图 RAG 与冲突感知验证三条相关工作脉络，并指出现有方法缺少显式信念融合。",
+        "summaryAfter": "综述了分解式事实核查、基于图的 RAG 与冲突感知验证三方面相关工作，并指出本文显式信念融合的差异化贡献。",
+        "pointsBefore": [
+          {
+            "text": "FactScore 将主张分解为句子而非三元组，本研究同时分解主张与证据图。",
+            "source": 2
+          },
+          {
+            "text": "图 RAG 方法将证据组合交给 LLM，而本研究用显式信念融合计算判定。",
+            "source": 4
+          },
+          {
+            "text": "FLEEK 不识别具体支持事实，也不量化依据程度。",
+            "source": 4
+          },
+          {
+            "text": "信念质量量化支持、反驳或使主张不确定的强度。",
+            "source": 4
+          },
+          {
+            "text": "AVeriTeC 有四种判定，冲突与证据不足两类最难，基线 F1 低甚至为零。",
+            "source": 5
+          }
+        ],
+        "pointsAfter": [
+          {
+            "text": "分解式工作如 FactScore 只分解主张，本文同时分解主张与证据图。",
+            "source": 2
+          },
+          {
+            "text": "本文用显式信念函数融合分解证据，量化冲突与弃权。",
+            "source": 2
+          },
+          {
+            "text": "GraphRAG 等方法把证据组合交给 LLM 完成。",
+            "source": 4
+          },
+          {
+            "text": "本文则通过显式信念融合计算判定结果。",
+            "source": 4
+          },
+          {
+            "text": "FLEEK 不识别具体支持事实，信念质量可量化支持、反驳或不确定的强度。",
+            "source": 4
+          }
+        ],
+        "tokensBefore": [
+          2699,
+          224
+        ],
+        "tokensAfter": [
+          2756,
+          252
+        ],
+        "elapsedBefore": 4214,
+        "elapsedAfter": 4165,
+        "updatedAtBefore": "2026-12-29 23:03:11",
+        "updatedAtAfter": "2026-12-29 23:06:42"
+      },
+      {
+        "key": "15",
+        "fields": [
+          "fingerprint",
+          "summary",
+          "points",
+          "paragraphs",
+          "promptTokens",
+          "completionTokens",
+          "elapsedMs",
+          "updatedAt"
+        ],
+        "paragraphsChanged": [
+          1
+        ],
+        "summaryBefore": "本节比较用带符号求和替换根节点 Yager 融合的效果。",
+        "summaryAfter": "用带符号求和 S 替换 Yager 融合规则，比较两者判定效果。",
+        "pointsBefore": [
+          {
+            "text": "θ=0 时求和几乎对每条主张都判定，七/八单元格显著劣于 Yager。",
+            "source": 3
+          },
+          {
+            "text": "调优 θ 后与 Yager 相当，但靠延迟判定 95–96% 主张。",
+            "source": 3
+          },
+          {
+            "text": "此时求和基本复现 Vanilla-LLM 基线。",
+            "source": 3
+          }
+        ],
+        "pointsAfter": [
+          {
+            "text": "S>θ 判 CONFIRMED，S<−θ 判 REJECTED，否则延迟判定。",
+            "source": 3
+          },
+          {
+            "text": "θ=0 时求和几乎对每条主张都作出判定，七/八单元格显著劣于 Yager。",
+            "source": 3
+          },
+          {
+            "text": "调优 θ 后表现与 Yager 相当。",
+            "source": 3
+          },
+          {
+            "text": "Docs 和 PubHealth 上靠延迟判定达 95–96% 主张。",
+            "source": 3
+          },
+          {
+            "text": "调优后基本复现 Vanilla-LLM 基线。",
+            "source": 3
+          }
+        ],
+        "tokensBefore": [
+          553,
+          109
+        ],
+        "tokensAfter": [
+          1342,
+          192
+        ],
+        "elapsedBefore": 1810,
+        "elapsedAfter": 3372,
+        "updatedAtBefore": "2026-12-29 23:06:25",
+        "updatedAtAfter": "2026-12-29 23:06:46"
+      }
+    ],
+    "untouched": [
+      "0",
+      "2",
+      "2.0",
+      "2.1",
+      "3",
+      "3.0",
+      "3.1",
+      "3.2",
+      "4",
+      "5.0",
+      "5.1",
+      "5.2",
+      "5.3.0",
+      "5.4",
+      "5.7",
+      "6",
+      "7",
+      "8",
+      "8.0",
+      "9.0",
+      "10",
+      "11.0",
+      "11.0.0",
+      "12",
+      "14"
+    ],
+    "removed": []
+  },
+  "kgUntouched": true,
+  "sections": [
+    {
+      "key": "1",
+      "label": "2 相关工作",
+      "points": 5,
+      "relations": "全部关系 21 条 ›",
+      "screenshot": "p5e2-retranslate-1.png"
+    },
+    {
+      "key": "15",
+      "label": "K 求和与 Yager 融合",
+      "points": 5,
+      "relations": "全部关系 12 条 ›",
+      "screenshot": "p5e2-retranslate-15.png"
+    }
+  ],
+  "pageErrors": []
+}

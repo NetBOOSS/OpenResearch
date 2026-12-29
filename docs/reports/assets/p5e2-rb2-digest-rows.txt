@@ -1,0 +1,30 @@
+paper 9: 27 行
+        0 L0 # 0 done    attempts=0 boost=0 7333 ms tok 3578/464 要点 5 error=''
+        1 L0 # 1 done    attempts=0 boost=0 4069 ms tok 2695/226 要点 5 error=''
+        2 L0 # 2 done    attempts=0 boost=0 2451 ms tok 447/112 要点 3 error=''
+      2.0 L1 # 3 done    attempts=0 boost=0 2434 ms tok 464/143 要点 4 error=''
+      2.1 L1 # 4 done    attempts=0 boost=0 5751 ms tok 5753/316 要点 5 error=''
+        3 L0 # 5 done    attempts=0 boost=0 1290 ms tok 357/39 要点 0 error=''
+      3.0 L1 # 6 done    attempts=0 boost=0 9696 ms tok 3465/764 要点 4 error=''
+      3.1 L1 # 7 done    attempts=0 boost=0 6075 ms tok 3383/407 要点 5 error=''
+      3.2 L1 # 8 done    attempts=0 boost=0 3071 ms tok 1327/181 要点 5 error=''
+        4 L0 # 9 done    attempts=0 boost=0 6193 ms tok 2557/412 要点 2 error=''
+      5.0 L1 #11 done    attempts=0 boost=0 4345 ms tok 2162/241 要点 5 error=''
+      5.1 L1 #12 done    attempts=0 boost=0 2493 ms tok 699/148 要点 5 error=''
+      5.2 L1 #13 done    attempts=0 boost=0 11045 ms tok 1976/741 要点 4 error=''
+    5.3.0 L2 #15 done    attempts=0 boost=0 11314 ms tok 1780/701 要点 4 error=''
+      5.4 L1 #16 done    attempts=0 boost=0 4687 ms tok 1748/213 要点 5 error=''
+      5.7 L1 #19 done    attempts=0 boost=0 4997 ms tok 1354/270 要点 3 error=''
+        6 L0 #20 done    attempts=0 boost=0 4419 ms tok 1424/280 要点 1 error=''
+        7 L0 #21 done    attempts=0 boost=0 10970 ms tok 1974/826 要点 5 error=''
+        8 L0 #22 done    attempts=0 boost=0 4271 ms tok 924/367 要点 5 error=''
+      8.0 L1 #23 done    attempts=0 boost=0 1787 ms tok 402/104 要点 3 error=''
+      9.0 L1 #25 done    attempts=0 boost=0 13010 ms tok 3040/979 要点 5 error=''
+       10 L0 #26 done    attempts=0 boost=0 4545 ms tok 1659/261 要点 5 error=''
+     11.0 L1 #28 done    attempts=1 boost=0 2080 ms tok 417/102 要点 3 error=''  <--
+   11.0.0 L2 #29 done    attempts=0 boost=0 4490 ms tok 1585/283 要点 1 error=''
+       12 L0 #30 done    attempts=0 boost=0 5271 ms tok 1839/400 要点 4 error=''
+       14 L0 #32 done    attempts=1 boost=0 3287 ms tok 1154/176 要点 3 error=''  <--
+       15 L0 #33 done    attempts=0 boost=0 4273 ms tok 1329/235 要点 4 error=''
+输入指纹（节 → 指纹前 10 位 + 段数 + 输入总字数）：
+全部输入合起来的 sha256: 4391ce457fbaa96a
