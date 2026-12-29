@@ -946,7 +946,24 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
   it("没配模型：状态行写「配置模型后生成要点」，点了往上发 open-settings；术语、关系照常", async () => {
     publishReader({
       currentKey: CONSTRUCTION,
-      digest: { modelConfigured: false, done: 0, total: 5, pending: 5, failed: 0, byKey: {} },
+      // 当前这一节在排队：配了模型的话展开块里会写「要点生成中…」。
+      digest: {
+        modelConfigured: false,
+        done: 0,
+        total: 5,
+        pending: 5,
+        failed: 0,
+        byKey: {
+          [CONSTRUCTION]: {
+            key: CONSTRUCTION,
+            status: "queued",
+            summary: "",
+            points: [],
+            attempts: 0,
+            error: "",
+          },
+        },
+      },
     });
     const wrapper = await open();
     const button = wrapper.find('[data-testid="outline-digest-settings"]');
@@ -958,6 +975,10 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
     expect(wrapper.find(`[data-testid="outline-relations-toggle-${CONSTRUCTION}"]`).exists()).toBe(
       true,
     );
+    // 没配模型时没有什么在生成：状态行不写进度、展开块里不写「要点生成中…」
+    // （真窗口预演时抓到「要点生成 0/20 · 配置模型后生成要点」并排出现）。
+    expect(wrapper.find('[data-testid="outline-digest-text"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid^="outline-digest-pending-"]').exists()).toBe(false);
   });
 
   it("设置页里改了配置回来：让阅读器重读一次要点状态", async () => {

@@ -525,6 +525,8 @@ const needsModel = computed(() => {
   return readout !== null && !readout.modelConfigured && readout.done < readout.total;
 });
 
+const digestModelConfigured = computed(() => digest.value?.modelConfigured ?? true);
+
 const digestText = computed(() => {
   const readout = digest.value;
   if (readout === null || digestIdle.value || readout.done >= readout.total) {
@@ -532,6 +534,11 @@ const digestText = computed(() => {
   }
   if (readout.failed > 0) {
     return `${readout.failed} 节要点生成失败`;
+  }
+  // 没配模型时没有什么在生成：进度那一句不出，只留去设置的入口（五期 E-2 真窗口预演时抓到
+  // 「要点生成 0/20 · 配置模型后生成要点」并排出现）。
+  if (needsModel.value) {
+    return "";
   }
   if (readout.pending > 0) {
     return `要点生成 ${readout.done}/${readout.total}`;
@@ -666,8 +673,14 @@ const digestText = computed(() => {
           >
             {{ row.summary }}
           </p>
+          <!-- 没配模型时没有什么在生成：不写「要点生成中…」（去设置的入口在状态行上）。 -->
           <p
-            v-else-if="row.state && row.state.status !== 'done' && row.state.status !== 'failed'"
+            v-else-if="
+              digestModelConfigured &&
+              row.state &&
+              row.state.status !== 'done' &&
+              row.state.status !== 'failed'
+            "
             class="meta-note op-pending"
             :data-testid="`outline-digest-pending-${row.key}`"
           >
