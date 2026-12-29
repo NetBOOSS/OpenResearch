@@ -1,17 +1,24 @@
 # P5B2D 验收报告：五期 B2 D 线（备注来源标签+搜索 / 中文书签名 / 并排长跳页修复）
 
-- 日期：2026-12-29　开发：claude worker（五期第 2 批 D 线，工位 flatback）
-- 分支：`feature/p5-b2-notes`（基于 main `c78ffb0` = v0.4.0；未推送）
-- 代码提交：
-  - `914cd9a` `feat(notes): record which side a note was added on, with search and filter (P5B2/D1)`
-  - `f207f18` `feat(reader): Chinese names for PDF bookmarks from the translated outline (P5B2/D2)`
-  - `6bdece1` 修复并排长跳页弹回（回声判定加值判据）——方案 A 裁定随本批提交
-  - `f1db842` `feat(reader): Chinese-first bookmark rows in the side-by-side floating panel (P5B2/D2b)`
+- 日期：2026-12-29（2026-12-30 追加 D2b、rebase）　开发：claude worker（五期第 2 批 D 线，工位 flatback）
+- 分支：`feature/p5-b2-notes`——**已 rebase 到 main `05ac09e`**（E 底座；协调方通知 msg_02fd5462d25c），
+  2026-12-30 00:20–00:24 完成，未推送。原基点 `c78ffb0` = v0.4.0；rebase 前的历史留在本地分支
+  `backup/p5b2d-pre-rebase`（`fda6905`），PM 合并后删。冲突与解法见第四节。
+- 代码提交（rebase 后的哈希；括号里是 rebase 前的）：
+  - `20c6819`（`914cd9a`）`feat(notes): record which side a note was added on, with search and filter (P5B2/D1)`
+  - `e67b014`（`f207f18`）`feat(reader): Chinese names for PDF bookmarks from the translated outline (P5B2/D2)`
+  - `830ed6b`（`6bdece1`）修复并排长跳页弹回（回声判定加值判据）——方案 A 裁定随本批提交
+  - `cc5a2d9`（`f1db842`）`feat(reader): Chinese-first bookmark rows in the side-by-side floating panel (P5B2/D2b)`
     ——验收口径核对后追加的小改（见第二节末「追加 D2b」）
-- 文档提交：`3b04f36`（报告、证据合订本、10 张截图）+ 本次追加的文档提交（D2b 小节、缺口记录）
-- 代码提交逐枚串「`pnpm verify` + `cargo test`」（pipefail、`&&` 接提交）；读数见第五节。
+  - `40852e6` `test(reader): cover Chinese-first bookmark rows in the floating outline (P5B2/D2b)`
+    ——rebase 后补的阅读器层用例（并排浮层要 A3 在 main 上才可达；原计划请 PM 合并时放进去）
+- 文档提交：`d59319e`（`3b04f36`，报告、证据合订本、10 张截图）+ `9f47572`（`fda6905`，D2b 小节、
+  缺口记录、门禁偶发红灯记录）+ 本次（rebase 记录与哈希更新）
+- 代码提交逐枚串「`pnpm verify` + `cargo test`」（pipefail、`&&` 接提交）；rebase 之后每一枚带冲突的
+  提交做了对应抽查、整树跑了全量门禁；读数见第五节。
 - 门禁偶发：追加文档提交的第一遍门禁撞到 `agent::pi::tests::process_death_ends_the_turn_right_away` 跑满
-  60 秒（`agent/`、`sidecar/` 本批没动）；28 遍复跑与 22000 遍进程内连跑都没再出现，根因未定，见第六节。
+  60 秒（`agent/`、`sidecar/` 本批没动）；之后 rebase 前的树又跑了 30 遍、rebase 后的树也跑了全量门禁，
+  以及 22000 遍进程内连跑，都没再出现，根因未定，见第六节。
 - 任务：D1 备注来源标签 + 搜索 + 筛选（owner 反馈 4）；D2 中文书签名（owner 反馈 5 后半）；
   D2 验收口径核对后追加 D2b：并排浮层里中文为主（幕僚长转主理人：并排时译文侧看中文，
   点击可跳页）；另：D2 真窗口取证时撞到 main 上既有的并排长跳页弹回缺陷，已定位、修复并验绿，
@@ -20,7 +27,8 @@
   `src/reader/outlineZh.ts` 的 `matchTitleZh` 供第 3 批 E 线复用；已按约定导出并把确切签名
   回给协调方（msg_9d4c211bc8cc），E 线按 `outlineTitleZh` 接线。
 - **总结论：D1、D2 验收点全部通过；长跳页修复真窗口验到「修前 3 / 21、修后 13 / 21」；
-  D2b（浮层里中文为主）代码、单测、门禁与合并态 jsdom 验证都过，只差一张真窗口截图——
+  分支已 rebase 到 main `05ac09e`，rebase 后整树全量门禁全绿；
+  D2b（浮层里中文为主）代码、单测、门禁与 jsdom 验证都过，只差一张真窗口截图——
   owner 屏幕锁定拍不了，协调方裁定（msg_cba391e04e45）先交、截图随发版前的真窗口补拍轮补（见第六节）。**
   证据：`docs/reports/assets/p5b2d-*`（10 张 WebKit 真窗口截图 + 证据合订本 `p5b2d-evidence.txt`）。
 
@@ -31,7 +39,7 @@
 - **门禁**：`pnpm verify`（prettier / eslint / vue-tsc / vitest / sidecar / clippy）+
   `cargo test`，提交前在同一命令里用 `&&`（pipefail）与 `git commit` 串联，输出落日志
   （`/tmp/p5b2d/gate-*.log`，读数见第五节）。
-- **WebKit 真窗口**：`pnpm tauri dev`（debug 版，macOS 15.3），`screencapture -x -o -l <winid>`
+- **WebKit 真窗口**：`pnpm tauri dev`（debug 版，macOS 27.3），`screencapture -x -o -l <winid>`
   按窗口号截图；窗口摆在外接屏右缘只露一条（x=4066, y=60, 1280×800, alwaysOnTop，不打扰 owner）；
   驱动走页内代理（轮询本机 hub 127.0.0.1:19927）+ 脚本文件，开发端口 1427（避开 1420）。
 - **隔离数据目录**：临时改 `tauri.conf.json` 的 identifier 为 `com.netboss.paper-reader.p5b2d`
@@ -44,12 +52,15 @@
     已知标题手写译名，其余回「（待译）…」）；**零真实模型调用、零 token**。
 - **合并预演**：并排态的真窗口证据取自临时 worktree（已删、不进任何分支）：
   `main 0c09731`（含 A 线 A3 书签浮层 `92f8639`）+ D1 + D2 的合并预演。
-  原因：并排时书签栏成浮层是 A3 的改动，不在 D 线基点 c78ffb0 上；D 分支单跑时书签栏只有
+  原因：并排时书签栏成浮层是 A3 的改动，不在 D 线当时的基点 c78ffb0 上；D 分支单跑时书签栏只有
   常驻形态。D 分支单独的真窗口对照用于长跳页修复（见第三节）。预演冲突与解法见第四节。
+- **rebase**：2026-12-30 收工时按协调方通知把分支 rebase 到 main `05ac09e`（E 底座，含 A3 与 E1–E5）。
+  rebase 之后的分支本身就带并排浮层，阅读器层的浮层用例已补进分支（`40852e6`）；
+  rebase 后的整树只有 jsdom（vitest 全量）与 Rust 测试，没有真窗口验证（锁屏）。
 
 ---
 
-## 一、D1：备注来源标签 + 搜索 + 筛选（`914cd9a`）
+## 一、D1：备注来源标签 + 搜索 + 筛选（`20c6819`）
 
 ### 做了什么
 
@@ -111,7 +122,7 @@
 
 ---
 
-## 二、D2：中文书签名（`f207f18`）
+## 二、D2：中文书签名（`e67b014`）
 
 ### 做了什么
 
@@ -190,7 +201,7 @@
 - `p5b2d-bookmark-jump-columns.png`：并排短跳后两栏都在第 2 页（原文 + 译文）
 - `p5b2d-bookmark-jump-long.png`：并排长跳（修后）→ 工具条 13 / 21，两栏都在第 13 页
 
-### 追加 D2b：并排浮层里中文为主（`f1db842`）
+### 追加 D2b：并排浮层里中文为主（`cc5a2d9`）
 
 验收口径核对后追加的小改（幕僚长转主理人：并排时「译文侧显示中文书签，点击可跳到对应页」）。
 
@@ -202,12 +213,12 @@
 - **单测**：`OutlineNode.test.ts` 5 条（常驻英文在上 / 浮层中文在上且带 `is-zh-first` /
   无中文名不换 / 子书签跟着换 / 点击与悬停提示不变）；`PdfReader.test.ts` +1 条常驻态回归
   （英文在前、不带主次互换的类）。变异 5 条（浮层不换位、无中文名也换、类不挂、
-  子书签不透传、常驻也换）**全部咬住**。
-- **合并态验证（jsdom）**：`zhFirst` 的接线只有并排浮层（A3 合入后）才可达，D 分支单独跑时
-  并排不渲染书签栏，所以在合并预演 worktree（main `aeba471` = v0.4.1 + 本分支）里临时加了一条
-  阅读器级用例：并排时点「书签」→ 浮层里中文行在前、按钮带 `is-zh-first`；收起译文回常驻 →
-  英文在前、类消失。接线变异 3 条（删 `:zh-first` / 恒真 / 恒假）**全部咬住**。
-  这条用例的代码与插入位置见证据合订本第七节，请 PM 合并时放进 T4.3 describe。
+  子书签不透传、常驻也换）**全部咬住**（rebase 之前在 D 分支上跑的）。
+- **阅读器层的浮层用例（rebase 后补，`40852e6`）**：`zhFirst` 的接线只有并排浮层（A3 合入后）才可达，
+  D 分支原来单独跑时并排不渲染书签栏。分支 rebase 到 main `05ac09e` 之后这条路径可达，用例补进了
+  `PdfReader.test.ts` 的 T4.3 describe：并排时点「书签」→ 浮层里中文行在前、按钮带 `is-zh-first`；
+  收起译文回常驻 → 英文在前、类消失。接线变异 3 条（删 `:zh-first` / 恒真 / 恒假）在 rebase 后的
+  分支上**全部咬住**（失败 1 / 2 / 1 条；此前在合并预演 worktree 上也是 1 / 2 / 1）。
 - **真窗口截图：没有拍**——取证时 owner 的屏幕锁定（`CGSSessionScreenIsLocked=1`，
   `screencapture` 报 `could not create image`，锁屏下 WebKit 页面也不渲染）。
   协调方裁定（msg_cba391e04e45）方案 B：先交，这一张图随第 2 批发版前的真窗口补拍轮补拍
@@ -215,7 +226,7 @@
 
 ---
 
-## 三、并排长跳页弹回修复（`6bdece1`，方案 A 裁定随本批）
+## 三、并排长跳页弹回修复（`830ed6b`，方案 A 裁定随本批）
 
 ### 现场（D2 验收时撞到）
 
@@ -247,11 +258,13 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
   译文栏顶第 13 页，4 秒内稳定）。
 - 真窗口（合并预演 + 修，浮层点第 13 页书签）：两栏到第 13 页（`p5b2d-bookmark-jump-long.png`）。
 - 裁定：协调方 msg_96f694384742——方案 A，滚动修随 D 批提交；C 线已通知不做这条。
-  注：`6bdece1` 的提交说明为中文、未按 conventional 格式（裁定保留原提交，不改哈希）。
+  注：滚动修的提交说明为中文、未按 conventional 格式（裁定保留原提交；rebase 后是 `830ed6b`）。
 
 ---
 
-## 四、合并预演与冲突（A→D 合并时供 PM 参考）
+## 四、合并预演、rebase 与冲突
+
+### 合并预演（2026-12-29，rebase 之前）
 
 `git merge-tree --write-tree main feature/p5-b2-notes` 报两处内容冲突，其余自动合入
 （做过两轮预演：第一轮 main = `0c09731` + D1/D2，用于真窗口取证；第二轮 main = `aeba471`
@@ -267,11 +280,33 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
 
 预演解完后：第一轮 `pnpm typecheck` 0 错、3 个测试文件 183 passed；第二轮 `pnpm typecheck`
 0 错、4 个测试文件 190 passed（PdfReader 120、OutlineNode 5、outlineZh 45、NotesPanel 20）。
-预演 worktree 都已删；按 PM 指示不自行 rebase，合并与冲突由 PM 处理。
+预演 worktree 都已删。写这一段时 PM 的指示是不自行 rebase；之后协调方通知（msg_02fd5462d25c）
+收工时 rebase 到新 main，见下。
+
+### rebase 到 main `05ac09e`（2026-12-30 00:20–00:24）
+
+E 底座合进 main 之后，按协调方通知把分支 rebase 过去（`git rebase main`；先留本地分支
+`backup/p5b2d-pre-rebase` = rebase 前的 `fda6905`）。新 main 比预演时多了 E1–E5，
+`git merge-tree` 预查是三个文件冲突；实际 rebase 停了三步，其余三枚自动合入：
+
+| 提交 | 冲突文件 | 解法 |
+| --- | --- | --- |
+| D1（`20c6819`） | `src-tauri/src/db/migrations.rs` | 两边都在注册表末尾和 tests 模块末尾追加：E 把 0020 / 0021 留给了 D 线、自己的是 0022。0020 插在 0022 前面，E 留的「reserved」注释改成只剩 0021；D1 的升级用例接在 E 的用例后面。 |
+| D2（`e67b014`） | `migrations.rs`、`PdfReader.vue`、`PdfReader.test.ts` | 注册表并回一行注释（0020、0021、0022 依次），D2 的升级用例接在末尾；`<OutlineNode>` 留 `:zh-of` + `@navigate="onOutlineNavigate"`；T4.3 describe 里 D 块在前、A3 块在后（同预演）。 |
+| D2b（`cc5a2d9`） | `PdfReader.vue` | `<OutlineNode>` 三样都留：`:zh-of` + `:zh-first` + `@navigate="onOutlineNavigate"`（同预演）。 |
+| 滚动修（`830ed6b`）、两枚文档提交 | — | 自动合入。 |
+
+rebase 时顺带改了 D1、D2 两条升级用例注释里的「升级到 0020 / 0021」——改成「升过 0020 / 0021」，
+因为 rebase 之后升级的终点是最新一版（0022），不再是它们。逻辑没动。
+
+没有遇到解不了的冲突；`onTranslatedDraftSave` 的 side 参数自动合入。每停一步解完就跑了对应检查，
+rebase 后整树跑了全量门禁，读数见第五节。
 
 ---
 
 ## 五、门禁
+
+rebase 之前的读数（哈希是 rebase 前的，对应关系见开头）：
 
 - D1 提交（`914cd9a`）：`pnpm verify` exit 0——vitest 75 文件 1200 passed（8 skipped）、
   sidecar 42 passed、clippy 干净；`cargo test` 403 passed / 0 failed / 6 ignored。
@@ -284,9 +319,22 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
   `cargo test` 415 passed / 0 failed / 6 ignored。
 - D2b 提交（`f1db842`）：`pnpm verify` exit 0——vitest 77 文件 1261 passed（8 skipped）、
   sidecar 42 passed、clippy 干净；`cargo test` 415 passed / 0 failed / 6 ignored。
-- 本次追加的文档提交：同一命令串 `pnpm verify` + `cargo test`。第一遍**红灯**：`pnpm verify` 段 exit 0，
-  `cargo test` 414 passed / 1 failed——`agent::pi::tests::process_death_ends_the_turn_right_away` 跑满 60 秒。
-  按「偶发红灯先复现」处置（第六节）后判定为与本批改动无关的偶发；重跑全绿才提交，读数记在证据合订本第七节。
+- 追加的文档提交（rebase 前 `fda6905`）：同一命令串 `pnpm verify` + `cargo test`。第一遍**红灯**：
+  `pnpm verify` 段 exit 0，`cargo test` 414 passed / 1 failed——
+  `agent::pi::tests::process_death_ends_the_turn_right_away` 跑满 60 秒。按「偶发红灯先复现」处置
+  （第六节）后判定为与本批改动无关的偶发；重跑全绿才提交，读数记在证据合订本第七节。
+
+rebase 之后（2026-12-30）：
+
+- rebase 停下的三步，每步解完就跑对应检查：D1 步（`migrations.rs` 冲突）
+  `cargo test --lib db::migrations` 17 passed、vitest PdfReader + NotesPanel 138 passed；
+  D2 步（三个文件冲突）`pnpm typecheck` 0 错、vitest PdfReader + outlineZh + NotesPanel 192 passed、
+  `cargo test --lib db::migrations outline_zh` 29 passed；D2b 步（`PdfReader.vue` 冲突）
+  `pnpm typecheck` 0 错、vitest PdfReader + OutlineNode 134 passed。滚动修与两枚文档提交自动合入、没有停。
+- 补阅读器层用例的提交（`40852e6`，这棵树 = main `05ac09e` + 本批）：`pnpm verify` exit 0——
+  vitest 82 文件 1396 passed（8 skipped）、sidecar 42 passed、clippy 干净；`cargo test`
+  426 passed / 0 failed / 6 ignored（`gate-rebase-test.log`，带采样器，没抓到卡住的桩）。
+- 本次文档提交（rebase 记录与哈希更新）：同一命令串再跑一遍，与提交 `&&` 串联；不过就没有这枚提交。
 
 ---
 
@@ -298,8 +346,9 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
   协调方裁定（msg_cba391e04e45）方案 B：先交，这张图记在批次台账、随第 2 批发版前的
   真窗口补拍轮一起补（到时下发一条补拍指令，就一张图）。
   **补拍步骤**（工具都在 `/tmp/p5b2d`，见第七节记账）：
-  1. 合并预演 worktree：`git worktree add --detach <目录> main` + 合并本分支（冲突解法见第四节），
-     或直接用合并后的 main；`python3 -I patch_preview.py <目录> 1427 <外接屏右缘−6> 19927`
+  1. 临时 worktree：`git worktree add --detach <目录> feature/p5-b2-notes`（分支已 rebase 到 main
+     `05ac09e`，并排浮层在分支上可达；PM 合并后也可以直接用 main）；
+     `python3 -I patch_preview.py <目录> 1427 <外接屏右缘−6> 19927`
      （先 `mkdir -p <目录>/public`）——隔离 identifier、端口、窗口摆位、页内代理。
   2. 隔离数据目录：`python3 -I prepare_isolated.py "<owner 数据目录>" "<隔离目录>" 24673`；
      起 `fake_upstream.py 24673` 与 `hub.mjs`（后台）。
@@ -317,28 +366,28 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
     断言位置）：60 秒这个时长对应首事件看门狗到点——轮次循环整整 60 秒没处理到桩的半句输出、也没处理到
     进程退出通知（`Ending::Stalled(false)` → Timeout 类），接着第一条断言（应为 Sidecar 类）失败。
   - **做过的，都没复现**：该用例单跑 0.03 秒通过；同一棵树连跑 28 遍 `cargo test --lib`（4 遍单跑，负载
-    10.3–13.9；12 轮两两并发 24 遍）全绿，连同红灯那遍和第 2 遍门禁共 30 遍、红 1 遍；同场景进程内
-    连跑 22000 遍（临时探针、未提交：看门狗缩到 2 秒、桩文件只写一次）0 失败、单遍最慢 241ms；读 `run()`
-    的 select 循环与监督器的退出通知，没找到会丢事件 / 丢通知的路径。
+    10.3–13.9；12 轮两两并发 24 遍）全绿，连同红灯那遍和之后 2 遍全量门禁，rebase 前的树共 31 遍、红 1 遍；
+    同场景进程内连跑 22000 遍（临时探针、未提交：看门狗缩到 2 秒、桩文件只写一次）0 失败、单遍最慢
+    241ms；读 `run()` 的 select 循环与监督器的退出通知，没找到会丢事件 / 丢通知的路径。
   - **排除掉的**：统一日志里那一分钟 Gatekeeper 对 29 次新文件 exec 的扫描都在 17–500ms 内返回
     （近 3 小时 2527 次里最慢 1.28 秒），不是「扫描卡住 exec」。
   - **结论**：没复现、根因未定。`agent/`、`sidecar/` 本批一行没动，按与本批改动无关的偶发处理，
     留给 PM 派人查。
   - **再遇到时先别清现场**：重跑门禁前起采样器 `python3 -I /tmp/p5b2d/stall-sampler.py &`——Dying 桩活过
-    8 秒就对它、它的子进程和测试进程抓 `ps` / `lsof` / `sample` 调用栈（脚本原文在证据合订本第七节
+    8 秒就对它、它的子进程和测试进程抓 `ps` / `lsof` / `sample` 调用栈（脚本原文在证据合订本
     末尾，已用假桩自测过）。
   - **两点供查的人参考**：① 桩报 ready 之后还会跑一次 `$(printf … | sed …)` 取 id，Dying 桩取到的 id
-    没用到就退出了——删掉能少一次 fork + exec，是不是病灶没有证据；② 这台 macOS 上新写 / 新编出来的
-    可执行文件首次 exec 都要过一遍 Gatekeeper 扫描（近 3 小时 2527 次，14ms–1.28 秒一次，构建脚本、
+    没用到就退出了——删掉能少一次 fork + exec，是不是病灶没有证据；② 这台 macOS（27.3）上新写 / 新编
+    出来的可执行文件首次 exec 都要过一遍 Gatekeeper 扫描（近 3 小时 2527 次，14ms–1.28 秒一次，构建脚本、
     过程宏 dylib、测试二进制都算），会摊进每次构建和测试的耗时。
 - **真实模型译名质量没验**：批量译名在真窗口里走的是本机假上游（零 token）；协议解析与缓存
   由 Rust 单测（MockServer）覆盖。真实模型对书签标题的译名质量留给真机试用。
 - **书签中文名的兜底只到「整篇一次批量调用」**：模型回空串的标题不落库、本趟不重复问，
   下次打开书签栏会再试（每趟至多一次调用）。
 - **译文侧备注的锚**：仍是原文口径（页码 + 文字偏移 + 引文），不改译文块位置。
-- **并排态证据来自合并预演**（A3 + D）：D 分支单独没有并排浮层（那是 A3 的改动）；
-  PM 按 A→D 合并后即与预演一致。
-- **`6bdece1` 提交说明格式**：中文、无 conventional 前缀与尾注（裁定保留原提交）。
+- **并排态的真窗口证据来自合并预演**（当时的 main `0c09731` + D1/D2，不含 E 底座）：rebase 后的分支
+  自带并排浮层，但只有 jsdom 验证（`40852e6` 那棵树的全量 vitest）；rebase 后的整树没有真窗口验证。
+- **滚动修的提交说明格式**（rebase 后 `830ed6b`）：中文、无 conventional 前缀与尾注（裁定保留原提交）。
 - 顺带发现（不在本批）：`/tmp/p5b2c` 与 `~/Library/Application Support/com.netboss.paper-reader.p5b2c`
   是 C 线的隔离目录，未碰。
 
@@ -346,25 +395,29 @@ R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同�
 
 ## 七、收尾记账（资源复用规矩）
 
-本轮（D2b）收尾时的状态：
+收工时（2026-12-30，D2b 与 rebase 之后）的状态：
 
 - **进程与端口**：本工位没有起真窗口、假上游、hub（锁屏下拍不了，未启动）；`1427 / 19927 / 24673`
-  无监听；没有本工位的 `paper_reader` 进程（2026-12-30 00:15 复核；机器上有 C 线工位的 `tauri dev`
-  与 hub，不是本工位的，没动）。
+  无监听；没有本工位的 `paper_reader` 进程（2026-12-30 00:30 复核；机器上有 C 线工位的 `tauri dev`、
+  vite、hub 与 `focus-guard`，不是本工位的，没动）。
+- **分支**：`feature/p5-b2-notes` 是 rebase 后的；`backup/p5b2d-pre-rebase` 是 rebase 前的历史
+  （本地、未推送，PM 合并后删）。没有留临时 worktree。
 - **清掉的**：合并预演 worktree（`/tmp/p5b2d/preview`，含 `node_modules` 软链；不进任何分支）；
   隔离数据目录上一轮已删、本轮未建；`/tmp/p5b2d/shots/` 整窗原始截图（带 owner 的会话标题与
   目录名，入仓的是裁剪图）与几份用完的中间文件；构建快照 prune 一次（删 637 份旧快照，
   `src-tauri/target/debug/build` 只留各包最新一份）；查门禁偶发红灯时的过程产物——统一日志的原始导出
   （本机日志，摘完读数即删）、加压复现的 28 份全绿测试输出、采样器自测的现场文件。
-- **留着的**（小脚本与读数，共不到 1M，在 `/tmp/p5b2d`；`/tmp` 可能被系统清，读数已摘进
+- **留着的**（小脚本与读数，共约 1M，在 `/tmp/p5b2d`；`/tmp` 可能被系统清，读数已摘进
   `p5b2d-evidence.txt`）：补拍要用的 `hub.mjs` / `ev.mjs` / `run.mjs` / `steps/` /
   `fake_upstream.py` / `prepare_isolated.py` / `patch_preview.py` / `screens.swift` /
   `winlist.swift` / `imcrop.swift`（裁剪工具的源码，`/tmp/p3r7/imcrop` 可执行文件不在时用
   `swiftc` 重编）；门禁与检查用的 `gate.sh` / `timeout.py` / `mutate.py` / `prune-build-snaps.sh`；
-  合并态临时用例 `merged-floating-test.ts` 与插入脚本 `insert-merged-test.py`；
+  rebase 用的 `resolve-migrations.py` / `resolve-test-conflict.py` / `conflicts-report.py` /
+  `floating-reader-test.ts` / `insert-merged-test.py`；
   读数 `step*.json` / `control*.json` / `trace-jump.json` / `coverage-owner-before.json` /
-  `gate-*.log` / `mutations-*.log` / `fake-upstream.jsonl`；
-  查偶发红灯用的 `stall-sampler.py`（抓卡住现场，原文在证据合订本第七节末尾）/ `gate-sampled.sh`
+  `gate-*.log` / `mutations-*.log` / `fake-upstream.jsonl` / `pre-rebase-conflicts.txt` /
+  `rebase-step-*.log` / `post-rebase-*.log`；
+  查偶发红灯用的 `stall-sampler.py`（抓卡住现场，原文在证据合订本末尾）/ `gate-sampled.sh`
   （门禁带采样）/ `stall-stress.sh` / `repro-flaky.sh` / `ulog-scans.py`，读数 `repro-flaky.out` /
   `stall-stress.out` / `stall-sampler.log` / `flaky-pi-1.log` / `tmpprobe-soak.log` /
   `tmpprobe-soak-20k.log` / `ulog-scans.txt` / `gk-scans-3h-summary.txt`。

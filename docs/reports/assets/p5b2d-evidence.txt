@@ -1,6 +1,12 @@
 P5B2-D 证据合订本（D1 备注来源标签+搜索 / D2 中文书签名 / 并排长跳页弹回修复）
-分支 feature/p5-b2-notes（基于 main c78ffb0 = v0.4.0，未推送），工位 flatback，2026-12-29
-代码提交：D1 = 914cd9a，D2 = f207f18，长跳页修复 = 6bdece1（方案 A 裁定随本批）
+分支 feature/p5-b2-notes（原基点 main c78ffb0 = v0.4.0；2026-12-30 已 rebase 到 main 05ac09e = E 底座，
+  未推送；rebase 前的历史留在本地分支 backup/p5b2d-pre-rebase = fda6905，PM 合并后删），工位 flatback
+代码提交（rebase 后 / rebase 前）：D1 = 20c6819 / 914cd9a，D2 = e67b014 / f207f18，
+  长跳页修复 = 830ed6b / 6bdece1（方案 A 裁定随本批），D2b = cc5a2d9 / f1db842，
+  阅读器层浮层用例 = 40852e6（rebase 之后新加的一枚）
+文档提交：d59319e / 3b04f36、9f47572 / fda6905（D2b 小节、缺口、门禁偶发红灯记录），
+  另有本次这一枚（rebase 记录与哈希更新，见第八节）
+下文各节是在 rebase 之前写的，读数里的哈希保留 rebase 前的（那些门禁是在 rebase 前的提交上跑的）。
 
 ================================================================
 一、素材与环境（只读声明）
@@ -214,7 +220,8 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
      （A3 两条浮层用例 + 改标题的新「无书签（并排译文开着时也一样）」；D2 九条）→ 两块都留
      （D2 块在前、A3 块在后，标题用 A3 的）。
 - 预演解完后：pnpm typecheck 0 错；3 个测试文件 183 passed（PdfReader 118、outlineZh 45、NotesPanel 20）。
-- 预演 worktree 已删（不进任何分支）；按 PM 指示不自行 rebase，合并与冲突由 PM 处理。
+- 预演 worktree 已删（不进任何分支）；写这一节时 PM 的指示是不自行 rebase、合并与冲突由 PM 处理。
+  之后（2026-12-30）协调方通知收工时 rebase 到新 main，实际做法见第八节。
 
 ================================================================
 六、纪律自查
@@ -229,7 +236,8 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
 - 权限：没有被拒的操作。
 
 ================================================================
-七、追加 D2b：并排浮层里中文为主（f1db842，尾注 P5B2/D2b）
+七、追加 D2b：并排浮层里中文为主（rebase 前 f1db842，尾注 P5B2/D2b；rebase 后是 cc5a2d9）
+（本节读数取自 rebase 之前的提交；rebase 之后的验证见第八节。）
 ================================================================
 [改动]
 - OutlineNode.vue：加可选 prop zhFirst。zhOnTop = zhFirst === true && zh !== ""；
@@ -270,7 +278,8 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
     删 :zh-first 1 failed | 120 passed
     :zh-first 恒真 2 failed | 119 passed
     :zh-first 恒假 1 failed | 120 passed
-- 请 PM 合并时把这条用例放进 T4.3 describe（「无书签：入口隐藏（并排译文开着时也一样）」之后）。
+- 这条用例原计划请 PM 合并时放进 T4.3 describe；分支 rebase 到新 main 之后路径可达，已随 40852e6
+  放进 T4.3 describe（见第八节）。
 
 [门禁]（gate-d2b.log）
 - f1db842 提交前：pnpm verify exit 0（Test Files 77 passed | 5 skipped (82)、
@@ -283,7 +292,9 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
   第 2 遍 gate-docs-d2b-pass2.log（12-30 00:13:06–00:14:34，带采样器）：pnpm verify exit 0（读数同上；
     sidecar 42 pass / 0 fail；clippy 干净）；cargo test 415 passed / 0 failed / 6 ignored（lib，6.80 秒），
     bin 0、doc-tests 0 passed / 1 ignored → GATE OK；没抓到卡住的桩。
-  回填读数后提交：提交与第 3 遍门禁（gate-docs-d2b-pass3.log）用 && 串联——门禁不过就没有这枚提交。
+  第 3 遍 gate-docs-d2b-pass3.log（12-30 00:17:14–00:18:42，带采样器）：读数与第 2 遍相同（vitest 1261
+    passed / 8 skipped、sidecar 42 pass / 0 fail、cargo 415 passed / 0 failed / 6 ignored）→ GATE OK；
+    回填读数后提交，提交与它用 && 串联（提交 = rebase 前的 fda6905）。
 
 [门禁偶发红灯 · 处置经过]（按「偶发红灯先复现」；用例与被测代码都不在本批改动范围）
 - 现场（gate-docs-d2b-pass1.log，2026-12-29）：pnpm verify 段全绿；cargo test 段
@@ -307,8 +318,8 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
   · 同场景进程内连跑（临时探针，没提交）：看门狗缩到 2 秒、桩文件只写一次（新文件第一次 exec 要过
     Gatekeeper 扫描，写一次就只扫一次）；2000 遍最慢 241ms、平均 4.9ms（tmpprobe-soak.log）；
     20000 遍最慢 28ms、平均 4.7ms（tmpprobe-soak-20k.log，95.77 秒跑完）。0 失败。
-  合计：同一棵树的 cargo test --lib 跑了 30 遍（红灯那遍 + 上面 28 遍 + 第 2 遍门禁），红 1 遍；
-  进程内 22000 遍 0 红。
+  合计：rebase 前那棵树的 cargo test --lib 跑了 31 遍（红灯那遍 + 上面 28 遍 + 第 2、3 遍门禁），
+  红 1 遍；rebase 后的树另算，见第八节；进程内 22000 遍 0 红。
 - 读代码：run() 的 select 循环（events.recv / state.changed / 四个计时器 / cancel）、监督器的退出通知
   （sidecar/mod.rs:521-567 读取任务在 EOF 时 set_state → watch 通知；pi.rs:193-201 process_alive）、
   ensure_started（mod.rs:362-450）——在单线程 tokio 运行时里没找到会丢事件 / 丢通知的交错。
@@ -328,7 +339,7 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
 - 再遇到时：重跑门禁前先起采样器（python3 -I /tmp/p5b2d/stall-sampler.py &），别清现场。
   采样器原文见本节末尾。供查的人参考的两点：① 桩报 ready 之后还会跑一次 $(printf … | sed …) 取 id，
   Dying 桩取到的 id 没用到就退出了——删掉能少一次 fork + exec，是不是病灶没有证据；
-  ② 这台 macOS 上新写 / 新编出来的可执行文件首次 exec 都要过一遍 Gatekeeper 扫描，会摊进每次构建和
+  ② 这台 macOS（27.3）上新写 / 新编出来的可执行文件首次 exec 都要过一遍 Gatekeeper 扫描，会摊进每次构建和
   测试的耗时，但不是这次红灯的原因（上面两个读数）。
 
 [已知缺口]
@@ -337,29 +348,83 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
    2026-12-29 23:29 复测仍锁），锁屏下 WebKit 页面不渲染。
 - 协调方裁定 msg_cba391e04e45：方案 B——先补文档提交发 worker_done；缺口记在批次台账，
   随第 2 批发版前的真窗口补拍轮补一张（补拍步骤见报告第六节）。
+[收尾记账] 并到第八节末尾（按 2026-12-30 收工时的状态写）。
 
-[收尾记账]
-- 本轮没有起真窗口 / 假上游 / hub；1427 / 19927 / 24673 无监听；没有本工位的 paper_reader 进程
-  （12-30 00:15 复核；机器上有 C 线工位的 tauri dev 与 hub，不是本工位的，没动）。
+================================================================
+八、rebase 到 main 05ac09e（2026-12-30 00:20–00:24）
+================================================================
+[起因] 协调方通知 msg_02fd5462d25c：E 底座已合 main（05ac09e），收工时 rebase 到新 main；预演冲突点
+  以 D 线为准，E 的知识跳转区代码不与之重叠；解不了就停下找 PM。
+[做法] 先留本地分支 backup/p5b2d-pre-rebase（= fda6905），再 git rebase main（GIT_EDITOR=true）。
+  动手前 git merge-tree --write-tree --name-only main HEAD 预查：三个文件冲突——
+  src-tauri/src/db/migrations.rs（4 块）、PdfReader.vue（1 块）、PdfReader.test.ts（1 块），
+  比预演多一个 migrations.rs（pre-rebase-conflicts.txt）。
+[逐步]
+  1/6 D1（→ 20c6819）：停，migrations.rs。两边都在注册表末尾和 tests 模块末尾追加：main 上 E 留了
+      注释「0020 / 0021 reserved for the parallel P5B2 D-line migrations」、自己的是 0022。
+      解法：0020 条目插在 0022 前，注释改成只剩 0021 reserved；D1 的升级用例接在 E 的用例后面；
+      用例注释「升级到 0020」→「升过 0020」。PdfReader.vue、PdfReader.test.ts 自动合入。
+      解完跑：cargo test --lib db::migrations → 17 passed（rebase-step-d1-cargo.log）；
+      vitest PdfReader + NotesPanel → 138 passed（rebase-step-d1-vitest.log）。
+  2/6 D2（→ e67b014）：停，三个文件。migrations.rs：注册表并回一行注释（0020、0021、0022 依次）；
+      git 把 D2 的用例自动并到了 D1 用例后面（带着原注释），脚本删掉那份、统一接到末尾（同一条用例
+      不能出现两次）；注释「升级到 0021」→「升过 0021」。PdfReader.vue：<OutlineNode> 留
+      :zh-of + @navigate="onOutlineNavigate"。PdfReader.test.ts：T4.3 describe 里 D 块在前、
+      A3 块在后，标题用 A3 的（与预演同一个解法脚本 resolve-test-conflict.py）。
+      解完跑：pnpm typecheck 0 错（rebase-step-d2-typecheck.log）；vitest PdfReader + outlineZh +
+      NotesPanel → 192 passed（rebase-step-d2-vitest.log）；
+      cargo test --lib db::migrations outline_zh → 29 passed（rebase-step-d2-cargo.log）。
+  3/6 滚动修（→ 830ed6b）、4/6 文档（→ d59319e）：自动合入，没停。
+  5/6 D2b（→ cc5a2d9）：停，PdfReader.vue。<OutlineNode> 三样都留：:zh-of + :zh-first +
+      @navigate="onOutlineNavigate"。PdfReader.test.ts 自动合入。解完跑：pnpm typecheck 0 错
+      （rebase-step-d2b-typecheck.log）；vitest PdfReader + OutlineNode → 134 passed
+      （rebase-step-d2b-vitest.log）。
+  6/6 文档（→ 9f47572）：自动合入。
+  onTranslatedDraftSave 里三处 side 实参自动合入（rebase 后 PdfReader.vue 第 769、1426 行 original，
+  第 2277 行 translated）。没有遇到解不了的冲突，没有找 PM。
+  两条升级用例的注释改动（「升过」）是 rebase 时顺手改的，逻辑没动。
+[rebase 后补的阅读器层用例] 40852e6：把下面附的那条用例放进 T4.3 describe（开头两行注释并成一行）。
+  pnpm typecheck 0 错（post-rebase-typecheck.log）；vitest PdfReader + OutlineNode → 135 passed
+  （PdfReader 130、OutlineNode 5；post-rebase-vitest.log）。
+  接线变异在 rebase 后的分支上重跑（mutations-d2b-rebased.log，3 条全部咬住）：
+    不把浮层信号传给书签行（删 :zh-first）1 failed | 129 passed
+    常驻书签栏也中文在上（:zh-first 恒真）2 failed | 128 passed
+    浮层里也不换（:zh-first 恒假）1 failed | 129 passed
+[rebase 后整树门禁]（gate-rebase-test.log，12-30 00:25:31–00:27:09，40852e6 的提交门禁，带采样器）
+  - pnpm verify exit 0：Test Files 82 passed | 5 skipped (87)、Tests 1396 passed | 8 skipped (1404)；
+    sidecar 42 pass / 0 fail；clippy 干净。
+  - cargo test exit 0：lib 426 passed / 0 failed / 6 ignored（7.23 秒；比 rebase 前多 11 条，是 E 底座的）、
+    bin 0、doc-tests 0 passed / 1 ignored → GATE OK；没抓到卡住的桩。
+  - 之后这次文档提交再跑一遍同一命令串，与提交 && 串联。
+[没做的] rebase 后的整树（含 E 底座）没有真窗口验证：owner 屏幕一直锁着；只有 jsdom 与 Rust 测试。
+[收尾记账]（2026-12-30 收工时的状态）
+- 进程与端口：本工位没有起真窗口 / 假上游 / hub；1427 / 19927 / 24673 无监听；没有本工位的 paper_reader
+  进程（12-30 00:30 复核；机器上有 C 线工位的 tauri dev、vite、hub 与 focus-guard，不是本工位的，没动）。
+- 分支：feature/p5-b2-notes 是 rebase 后的；backup/p5b2d-pre-rebase 是 rebase 前的历史（本地、未推送，
+  PM 合并后删）。没有留临时 worktree。
 - 清掉：第二轮预演 worktree（/tmp/p5b2d/preview，含 node_modules 软链）；/tmp/p5b2d/shots/
   整窗原始截图（带 owner 的会话标题与目录名）与几份中间文件；构建快照 prune 一次（删 637 份）；
   查偶发红灯的过程产物——统一日志原始导出（本机日志，摘完读数即删）、28 份全绿测试输出
   （repro-flaky.log-N.log / stall-run-*.log；逐遍的结果行留在 repro-flaky.out / stall-stress.out）、
   采样器自测的现场文件。
-- 留着（/tmp/p5b2d，不到 1M，供补拍与再查复用）：hub.mjs / ev.mjs / run.mjs / steps/
-  fake_upstream.py / prepare_isolated.py / patch_preview.py / screens.swift / winlist.swift /
-  imcrop.swift / gate.sh / timeout.py / mutate.py / prune-build-snaps.sh /
-  merged-floating-test.ts / insert-merged-test.py；读数 step*.json / control*.json /
-  trace-jump.json / coverage-owner-before.json / gate-*.log / mutations-*.log / fake-upstream.jsonl；
+- 留着（/tmp/p5b2d，约 1M，供补拍与再查复用）：补拍要用的 hub.mjs / ev.mjs / run.mjs / steps/
+  fake_upstream.py / prepare_isolated.py / patch_preview.py / screens.swift / winlist.swift / imcrop.swift；
+  门禁与检查用的 gate.sh / timeout.py / mutate.py / prune-build-snaps.sh；
+  rebase 用的 resolve-migrations.py / resolve-test-conflict.py / conflicts-report.py /
+  floating-reader-test.ts / merged-floating-test.ts / insert-merged-test.py / commit-rebase-test.sh /
+  commit-rebase-docs.sh / commit-docs-d2b.sh；
   查偶发红灯用的 stall-sampler.py / gate-sampled.sh / stall-stress.sh / sampler-selftest.sh /
-  repro-flaky.sh / ulog*.sh / ulog-scans.py，读数 repro-flaky.out / stall-stress.out /
-  stall-sampler.log / flaky-pi-1.log / tmpprobe-soak.log / tmpprobe-soak-20k.log / ulog-scans.txt /
-  gk-scans-3h-summary.txt。
+  repro-flaky.sh / ulog*.sh / ulog-scans.py；
+  读数 step*.json / control*.json / trace-jump.json / coverage-owner-before.json / gate-*.log /
+  mutations-*.log / fake-upstream.jsonl / pre-rebase-conflicts.txt / rebase-step-*.log /
+  post-rebase-*.log / repro-flaky.out / stall-stress.out / stall-sampler.log / flaky-pi-1.log /
+  tmpprobe-soak.log / tmpprobe-soak-20k.log / ulog-scans.txt / gk-scans-3h-summary.txt。
 - 临时探针已还原：查偶发红灯时在 src-tauri/src/agent/pi.rs 里加过一条连跑用例（没提交、没暂存），
   跑完 git checkout 还原，提交前 git status 里代码无改动。
 - heredoc：本轮 0 次（提交说明走文件 + git commit -F）。
+- Rust target：src-tauri/target 是本工作区（flatback）的构建缓存，保留不删，只 prune 旧快照。
 
----- 合并态临时用例（原样；插在 T4.3 describe 末尾）----
+---- 合并态临时用例（预演时的原样；rebase 后已随 40852e6 放进 T4.3 describe）----
 
   // 【合并后建议保留】P5B2/D2b 在阅读器层的用例：只在并排浮层（A3 合入之后）可达，
   // 所以在 D 分支单独跑不了；合并时请把这条用例放进 T4.3 describe。
