@@ -94,7 +94,10 @@ pub struct GraphNode {
     /// 实体类型（抽取时给的 method / dataset / metric / concept / task / other，可为空串）。
     pub entity_type: String,
     pub mention_count: i64,
+    /// 首次出现的全篇段号（1 起）。
     pub first_seen_segment: i64,
+    /// 首次出现的页码（1 起；P5B3/E5，从抽取段映射而来）。
+    pub first_seen_page: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -178,8 +181,8 @@ pub fn store_triples(
         let norm = normalize_entity(raw);
         folds.get(&norm).cloned().unwrap_or(norm)
     };
-    let mut entities: Vec<(String, String, String, i64, i64)> =
-        Vec::new(); // (norm, display, zh, mentions, first_segment)
+    let mut entities: Vec<(String, String, String, i64, i64, i64)> =
+        Vec::new(); // (norm, display, zh, mentions, first_segment, first_page)
     let mut entity_index: HashMap<String, usize> = HashMap::new();
     let mut relations: Vec<(String, String, String, String, f64, i64, i64)> = Vec::new();
     let mut relation_index: HashMap<(String, String, String), usize> = HashMap::new();
@@ -195,11 +198,22 @@ pub fn store_triples(
             let next = entities.len();
             let entry = entity_index.entry(norm.clone()).or_insert(next);
             if *entry == next {
-                entities.push((norm.clone(), (*raw).clone(), (*zh).clone(), 0, triple.source_segment));
+                entities.push((
+                    norm.clone(),
+                    (*raw).clone(),
+                    (*zh).clone(),
+                    0,
+                    triple.source_segment,
+                    triple.source_page,
+                ));
             }
             let slot = &mut entities[*entry];
             slot.3 += 1;
-            slot.4 = slot.4.min(triple.source_segment);
+            if triple.source_segment < slot.4 {
+                // 节录不跨页（extract::segment_pages），页码随该条最早段一并写入。
+                slot.4 = triple.source_segment;
+                slot.5 = triple.source_page;
+            }
         }
         let subject_norm = norm_of(&triple.subject);
         let object_norm = norm_of(&triple.object);
@@ -271,17 +285,19 @@ pub fn store_triples(
     .map_err(|e| format!("清零提及计数失败：{e}"))?;
 
     let mut entity_ids: HashMap<String, i64> = HashMap::new();
-    for (norm, display, zh, mentions, first_segment) in &entities {
+    for (norm, display, zh, mentions, first_segment, first_page) in &entities {
         tx.execute(
-            "INSERT INTO kg_entities(paper_id, name, name_norm, name_zh, mention_count, first_seen_segment)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO kg_entities(paper_id, name, name_norm, name_zh, mention_count,
+                                    first_seen_segment, first_seen_page)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(paper_id, name_norm) DO UPDATE SET
                  mention_count = kg_entities.mention_count + excluded.mention_count,
                  first_seen_segment = excluded.first_seen_segment,
+                 first_seen_page = excluded.first_seen_page,
                  name_zh = CASE WHEN kg_entities.name_zh = '' THEN excluded.name_zh
                                ELSE kg_entities.name_zh END,
                  updated_at = datetime('now')",
-            rusqlite::params![paper_id, display, norm, zh, mentions, first_segment],
+            rusqlite::params![paper_id, display, norm, zh, mentions, first_segment, first_page],
         )
         .map_err(|e| format!("写入实体失败：{e}"))?;
         let id: i64 = tx
@@ -347,7 +363,8 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
     {
         let mut stmt = conn
             .prepare(
-                "SELECT id, name, name_zh, entity_type, mention_count, first_seen_segment FROM kg_entities
+                "SELECT id, name, name_zh, entity_type, mention_count, first_seen_segment, first_seen_page
+                 FROM kg_entities
                  WHERE paper_id = ?1 ORDER BY mention_count DESC, id",
             )
             .map_err(|e| e.to_string())?;
@@ -360,6 +377,7 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
                     entity_type: row.get(3)?,
                     mention_count: row.get(4)?,
                     first_seen_segment: row.get(5)?,
+                    first_seen_page: row.get(6)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -587,6 +605,41 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM kg_relations WHERE paper_id = 1", [], |r| r.get(0))
             .expect("count");
         assert_eq!(total, 1, "同一条还是一行");
+    }
+
+    fn triple_on(subject: &str, predicate: &str, object: &str, segment: i64, page: i64) -> TripleInput {
+        TripleInput {
+            source_segment: segment,
+            source_page: page,
+            ..triple(subject, predicate, object, segment)
+        }
+    }
+
+    /// P5B3/E5：实体的首次出现页（first_seen_page）跟着最早的段一起落库，
+    /// 回读子图时带出来。
+    #[test]
+    fn first_seen_page_is_stored_with_the_earliest_segment() {
+        let conn = setup();
+        seed_paper(&conn, 1, "论文一");
+        store(
+            &conn,
+            1,
+            &meta("fp-a"),
+            &[
+                triple_on("R-GCN", "评估于", "FB15k-237", 8, 3),
+                triple_on("R-GCN", "使用", "message passing", 3, 1),
+                triple_on("R-GCN", "基于", "GraphSAGE", 5, 2),
+            ],
+        )
+        .expect("store");
+        let graph = paper_subgraph(&conn, 1).expect("subgraph");
+        let seen = |name: &str| {
+            let node = graph.nodes.iter().find(|n| n.name == name).expect("node");
+            (node.first_seen_segment, node.first_seen_page)
+        };
+        assert_eq!(seen("R-GCN"), (3, 1), "取最早的段及其所在页，不按插入顺序");
+        assert_eq!(seen("FB15k-237"), (8, 3));
+        assert_eq!(seen("GraphSAGE"), (5, 2));
     }
 
     fn next_run_id(conn: &Connection) -> i64 {

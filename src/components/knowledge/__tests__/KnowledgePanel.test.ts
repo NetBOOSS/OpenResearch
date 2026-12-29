@@ -69,6 +69,7 @@ function subgraph(): Subgraph {
         entityType: "method",
         mentionCount: 9,
         firstSeenSegment: 1,
+        firstSeenPage: 1,
       },
       {
         id: 2,
@@ -77,6 +78,7 @@ function subgraph(): Subgraph {
         entityType: "concept",
         mentionCount: 5,
         firstSeenSegment: 2,
+        firstSeenPage: 1,
       },
       {
         id: 3,
@@ -85,8 +87,9 @@ function subgraph(): Subgraph {
         entityType: "dataset",
         mentionCount: 3,
         firstSeenSegment: 3,
+        firstSeenPage: 2,
       },
-      // 身翻译（模型按原样返回的标识名）不该显示成「PubHealth · PubHealth」。
+      // 自身翻译（模型按原样返回的标识名）不该显示成「PubHealth · PubHealth」。
       {
         id: 4,
         name: "PubHealth",
@@ -94,6 +97,7 @@ function subgraph(): Subgraph {
         entityType: "",
         mentionCount: 2,
         firstSeenSegment: 4,
+        firstSeenPage: 2,
       },
     ],
     edges: [

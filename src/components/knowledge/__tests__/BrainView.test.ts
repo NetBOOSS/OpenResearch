@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import BrainView from "../BrainView.vue";
 import BrainGlobe from "../BrainGlobe.vue";
 import { openRequest } from "../../../ai/refs";
+import { knowledgeJump } from "../../../reader/knowledgeStore";
 import type { BrainStatus, LibraryGraph } from "../../../api/brain";
 
 const mocks = vi.hoisted(() => ({
@@ -33,6 +34,7 @@ function graph(): LibraryGraph {
         nameZh: "注意力",
         entityType: "method",
         papers: [1],
+        origins: [{ paperId: 1, page: 2, segment: 5, mentions: 9 }],
         mentionCount: 9,
         degree: 3,
       },
@@ -42,6 +44,7 @@ function graph(): LibraryGraph {
         nameZh: "",
         entityType: "model",
         papers: [2],
+        origins: [{ paperId: 2, page: 1, segment: 1, mentions: 6 }],
         mentionCount: 6,
         degree: 2,
       },
@@ -51,6 +54,10 @@ function graph(): LibraryGraph {
         nameZh: "变换器",
         entityType: "method",
         papers: [1, 2],
+        origins: [
+          { paperId: 1, page: 3, segment: 8, mentions: 5 },
+          { paperId: 2, page: 1, segment: 2, mentions: 7 },
+        ],
         mentionCount: 12,
         degree: 4,
       },
@@ -63,6 +70,7 @@ function graph(): LibraryGraph {
         predicateNorm: "基于",
         count: 3,
         papers: [1],
+        origins: [{ paperId: 1, page: 2, segment: 5 }],
         confidence: 0.9,
       },
     ],
@@ -268,7 +276,7 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     expect((card.element as HTMLElement).hidden).toBe(true);
   });
 
-  it("点球体节点开详情面板（v0.4 R2/T2，全库级）：分组、来源文献行；聚焦走引擎；来源行退出并开文献", async () => {
+  it("点球体节点开详情面板（v0.4 R2/T2，全库级）：分组、来源文献行带页码与跳出处；聚焦走引擎；来源行退出、开文献到页并落点", async () => {
     const wrapper = await open();
     const globe = wrapper.findComponent(BrainGlobe);
     const engine = globeEngineOf(wrapper);
@@ -294,7 +302,13 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     expect(focus).toHaveBeenCalledWith("attention");
     expect(panel.classes()).not.toContain("is-open");
 
-    // 再开一次，来源文献行：退出大脑视图并打开那篇文献。
+    // 来源文献行（P5B3/E5）：带 origins 的出处页 p.N 与「跳出处」标签。
+    const sourceRow = panel.find('[data-testid="knowledge-detail-source"]');
+    expect(sourceRow.text()).toContain("Attention Is All You Need");
+    expect(sourceRow.text()).toContain("p.2");
+    expect(sourceRow.find(".kd-src-jump").text()).toBe("跳出处");
+
+    // 再开一次，来源文献行：退出大脑视图，打开那篇文献到出处页，并请求落进正文那一段。
     globe.vm.$emit("select", {
       key: "attention",
       name: "Attention",
@@ -305,6 +319,58 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     await panel.find('[data-testid="knowledge-detail-source"]').trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
     expect(openRequest.value?.paperId).toBe(1);
+    expect(openRequest.value?.page).toBe(2);
+    expect(knowledgeJump.value).toMatchObject({
+      paperId: 1,
+      page: 2,
+      text: "Attention",
+    });
+  });
+
+  it("多篇来源按 origins 分行，各自带页码；没有 origins 时退回 papers 不带页码", async () => {
+    const multi = graph();
+    multi.links = [];
+    // Transformer 在两篇里：各一条来源行（文献 1 p.3、文献 2 p.1）。
+    multi.nodes[2]!.papers = [1, 2];
+    const wrapper = await open({}, multi);
+    const globe = wrapper.findComponent(BrainGlobe);
+    globe.vm.$emit("select", {
+      key: "transformer",
+      name: "Transformer",
+      nameZh: "变换器",
+      mentionCount: 12,
+    });
+    await flushPromises();
+    const rows = wrapper.findAll('[data-testid="knowledge-detail-source"]');
+    expect(rows.map((row) => row.text().replace(/\s+/g, " "))).toEqual([
+      expect.stringContaining("p.3"),
+      expect.stringContaining("p.1"),
+    ]);
+    expect(rows[0]!.text()).toContain("Attention Is All You Need");
+    expect(rows[1]!.text()).toContain("BERT");
+    await rows[1]!.trigger("click");
+    expect(openRequest.value).toMatchObject({ paperId: 2, page: 1 });
+    expect(knowledgeJump.value).toMatchObject({ paperId: 2, page: 1, text: "Transformer" });
+
+    // 旧后端（没有 origins）：只有文献行、没有页码与「跳出处」，点了只开文献到第 1 页。
+    knowledgeJump.value = null;
+    const legacy = graph();
+    delete legacy.nodes[0]!.origins;
+    const old = await open({}, legacy);
+    old.findComponent(BrainGlobe).vm.$emit("select", {
+      key: "attention",
+      name: "Attention",
+      nameZh: "注意力",
+      mentionCount: 9,
+    });
+    await flushPromises();
+    const legacyRow = old.find('[data-testid="knowledge-detail-source"]');
+    expect(legacyRow.text()).toContain("Attention Is All You Need");
+    expect(legacyRow.find(".kd-src-page").exists()).toBe(false);
+    expect(legacyRow.find(".kd-src-jump").exists()).toBe(false);
+    await legacyRow.trigger("click");
+    expect(openRequest.value).toMatchObject({ paperId: 1, page: 1 });
+    expect(knowledgeJump.value).toBeNull();
   });
 
   it("API 失败：错误行可见", async () => {

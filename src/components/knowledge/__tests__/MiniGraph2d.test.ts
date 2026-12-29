@@ -16,6 +16,7 @@ function graph(): Subgraph {
         entityType: "method",
         mentionCount: 9,
         firstSeenSegment: 1,
+        firstSeenPage: 1,
       },
       {
         id: 2,
@@ -24,6 +25,7 @@ function graph(): Subgraph {
         entityType: "concept",
         mentionCount: 5,
         firstSeenSegment: 2,
+        firstSeenPage: 2,
       },
       {
         id: 3,
@@ -32,6 +34,7 @@ function graph(): Subgraph {
         entityType: "dataset",
         mentionCount: 3,
         firstSeenSegment: 3,
+        firstSeenPage: 3,
       },
       {
         id: 4,
@@ -40,6 +43,7 @@ function graph(): Subgraph {
         entityType: "",
         mentionCount: 2,
         firstSeenSegment: 4,
+        firstSeenPage: 4,
       },
     ],
     edges: [

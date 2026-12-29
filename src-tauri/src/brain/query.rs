@@ -8,7 +8,20 @@ use serde::Serialize;
 
 use crate::brain::normalize_entity;
 
-/// 全库合并图的一个节点：归一名相同的实体并为一点（跨文献实体 `papers` 多于一篇）。
+/// 一个合并实体在一篇文献里的出处（P5B3/E5）：所在页、首次出现的段号、该篇提及数。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntityOrigin {
+    pub paper_id: i64,
+    /// 涉及该实体的三元组的最小 source_page；完全没有关联边时退实体自身的 first_seen_page。
+    pub page: i64,
+    /// 首次出现的段号（1 起）。
+    pub segment: i64,
+    /// 该实体在这篇文献里被三元组提到的次数。
+    pub mentions: i64,
+}
+
+/// 一个合并实体：归一名相同的跨文献实体并为一点。`origins` 按 paper_id 升序。
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MergedNode {
@@ -20,11 +33,22 @@ pub struct MergedNode {
     pub name_zh: String,
     /// 实体类型（多篇里第一个非空的；抽取时给出，可为空串）。
     pub entity_type: String,
-    /// 出现过该实体的文献 id（升序）。
+    /// 出现过该实体的文献 id（升序，旧字段保留兼容）。
     pub papers: Vec<i64>,
+    /// 各文献的出处、首次段号与提及数（P5B3/E5）。
+    pub origins: Vec<EntityOrigin>,
     pub mention_count: i64,
     /// 度数（合并后邻接边数；裁剪按它排）。
     pub degree: i64,
+}
+
+/// 一条合并边在一篇文献里的出处（P5B3/E5）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkOrigin {
+    pub paper_id: i64,
+    pub page: i64,
+    pub segment: i64,
 }
 
 /// 合并图的一条边：同 (subject, 谓词归一, object) 的三元组聚成一条，带计数。
@@ -40,6 +64,8 @@ pub struct MergedLink {
     pub count: i64,
     /// 这些三元组来自哪些文献。
     pub papers: Vec<i64>,
+    /// 各文献里这一条关系的出处页 / 段（P5B3/E5；旧 `papers` 字段保留）。
+    pub origins: Vec<LinkOrigin>,
     pub confidence: f64,
 }
 
@@ -74,11 +100,16 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
     }
     let mut names: HashMap<String, Acc> = HashMap::new();
     let mut papers: HashMap<String, Vec<i64>> = HashMap::new();
+    // 每篇实体的出处（先用 first_seen_page 兜底；扫边时换成这实体涉及的最小 source_page）。
+    let mut origins: HashMap<(String, i64), EntityOrigin> = HashMap::new();
     {
-        let mut stmt = conn.prepare(
-            "SELECT name, name_norm, paper_id, mention_count, name_zh, entity_type FROM kg_entities",
-        )
-        .map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT name, name_norm, paper_id, mention_count, name_zh, entity_type,
+                        first_seen_page, first_seen_segment
+                 FROM kg_entities",
+            )
+            .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |row| {
                 Ok((
@@ -88,11 +119,13 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                     row.get::<_, i64>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (name, norm, paper_id, mentions, zh, entity_type) =
+            let (name, norm, paper_id, mentions, zh, entity_type, first_page, first_segment) =
                 row.map_err(|e| e.to_string())?;
             let slot = names.entry(norm.clone()).or_insert(Acc {
                 display: name.clone(),
@@ -112,10 +145,16 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
             if slot.entity_type.is_empty() && !entity_type.is_empty() {
                 slot.entity_type = entity_type;
             }
-            let list = papers.entry(norm).or_default();
+            let list = papers.entry(norm.clone()).or_default();
             if !list.contains(&paper_id) {
                 list.push(paper_id);
             }
+            origins.entry((norm, paper_id)).or_insert(EntityOrigin {
+                paper_id,
+                page: first_page,
+                segment: first_segment,
+                mentions,
+            });
         }
     }
 
@@ -127,7 +166,7 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
         let mut stmt = conn
             .prepare(
                 "SELECT s.name_norm, r.predicate, r.predicate_norm, o.name_norm,
-                        r.paper_id, r.confidence, r.source_segment
+                        r.paper_id, r.confidence, r.source_segment, r.source_page
                  FROM kg_relations r
                  JOIN kg_entities s ON s.id = r.subject_id
                  JOIN kg_entities o ON o.id = r.object_id",
@@ -142,12 +181,36 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                     row.get::<_, String>(3)?,
                     row.get::<_, i64>(4)?,
                     row.get::<_, f64>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (subject, predicate, predicate_norm, object, paper_id, confidence) =
-                row.map_err(|e| e.to_string())?;
+            let (
+                subject,
+                predicate,
+                predicate_norm,
+                object,
+                paper_id,
+                confidence,
+                source_segment,
+                source_page,
+            ) = row.map_err(|e| e.to_string())?;
+            // 节点出处：该实体在这篇里涉及的三元组的最小 (source_page, source_segment)。
+            // 页与段取同一条三元组，落点才不会错页。
+            for endpoint in [&subject, &object] {
+                let origin = origins.entry((endpoint.clone(), paper_id)).or_insert(EntityOrigin {
+                    paper_id,
+                    page: source_page,
+                    segment: source_segment,
+                    mentions: 0,
+                });
+                if (source_page, source_segment) < (origin.page, origin.segment) {
+                    origin.page = source_page;
+                    origin.segment = source_segment;
+                }
+            }
             let key = (subject.clone(), predicate_norm.clone(), object.clone());
             let next = links.len();
             let entry = index.entry(key).or_insert(next);
@@ -159,6 +222,11 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                     predicate_norm,
                     count: 1,
                     papers: vec![paper_id],
+                    origins: vec![LinkOrigin {
+                        paper_id,
+                        page: source_page,
+                        segment: source_segment,
+                    }],
                     confidence,
                 });
                 // 度数按合并后的边计：新键才加分。
@@ -171,8 +239,31 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                 if !slot.papers.contains(&paper_id) {
                     slot.papers.push(paper_id);
                 }
+                match slot.origins.iter_mut().find(|origin| origin.paper_id == paper_id) {
+                    Some(origin) => {
+                        if (source_page, source_segment) < (origin.page, origin.segment) {
+                            origin.page = source_page;
+                            origin.segment = source_segment;
+                        }
+                    }
+                    None => slot.origins.push(LinkOrigin {
+                        paper_id,
+                        page: source_page,
+                        segment: source_segment,
+                    }),
+                }
             }
         }
+    }
+    for link in &mut links {
+        link.origins.sort_by_key(|origin| origin.paper_id);
+    }
+    let mut node_origins: HashMap<String, Vec<EntityOrigin>> = HashMap::new();
+    for ((norm, _), origin) in origins {
+        node_origins.entry(norm).or_default().push(origin);
+    }
+    for list in node_origins.values_mut() {
+        list.sort_by_key(|origin| origin.paper_id);
     }
     let total_nodes = names.len();
     let total_links = links.len();
@@ -201,6 +292,7 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                 name_zh: acc.zh.clone(),
                 entity_type: acc.entity_type.clone(),
                 papers: list,
+                origins: node_origins.get(norm).cloned().unwrap_or_default(),
                 mention_count: acc.mentions,
                 degree: *degree.get(norm).unwrap_or(&0),
             }
@@ -458,6 +550,117 @@ mod tests {
         assert_eq!(usage.count, 2, "跨文献同谓词聚合计数");
         assert_eq!(usage.papers, vec![1, 2]);
         assert_eq!(usage.confidence, 0.9, "置信度取最大");
+    }
+
+    fn seed_entity(
+        conn: &Connection,
+        paper_id: i64,
+        name: &str,
+        mentions: i64,
+        first_segment: i64,
+        first_page: i64,
+    ) -> i64 {
+        conn.execute(
+            "INSERT INTO kg_entities(paper_id, name, name_norm, mention_count,
+                                    first_seen_segment, first_seen_page)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                paper_id,
+                name,
+                normalize_entity(name),
+                mentions,
+                first_segment,
+                first_page
+            ],
+        )
+        .expect("entity");
+        entity_id(conn, paper_id, name)
+    }
+
+    fn seed_relation(
+        conn: &Connection,
+        paper_id: i64,
+        subject_id: i64,
+        predicate: &str,
+        object_id: i64,
+        segment: i64,
+        page: i64,
+    ) {
+        conn.execute(
+            "INSERT INTO kg_relations(paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     confidence, source_segment, source_page)
+             VALUES (?1, ?2, ?3, ?4, ?4, 0.8, ?5, ?6)",
+            rusqlite::params![paper_id, subject_id, object_id, predicate, segment, page],
+        )
+        .expect("relation");
+    }
+
+    /// P5B3/E5：节点 origins 按文献给出涉及该实体的三元组的最小 (page, segment)，
+    /// 每篇一条且带该篇提及数；MergedLink.origins 带各文献的出处页；没有关联边的
+    /// 实体退实体自身的 first_seen_page。origins 按 paperId 升序。
+    #[test]
+    fn origins_report_min_triple_page_per_paper_sorted_and_deduped() {
+        let conn = setup();
+        seed_paper(&conn, 1);
+        seed_paper(&conn, 2);
+        seed_paper(&conn, 3);
+        // 第 1 篇：R-GCN 行上写的是较晚的 (seg 9, page 2)，但有一条更早的 (seg 4, page 1)。
+        let rgcn1 = seed_entity(&conn, 1, "R-GCN", 3, 9, 2);
+        let mp1 = seed_entity(&conn, 1, "message passing", 1, 9, 2);
+        let fb1 = seed_entity(&conn, 1, "FB15k-237", 1, 4, 1);
+        seed_relation(&conn, 1, rgcn1, "使用", mp1, 9, 2);
+        seed_relation(&conn, 1, rgcn1, "评估于", fb1, 4, 1);
+        // 第 2 篇：同键三元组并入合并边；实体是另一种写法。
+        let rgcn2 = seed_entity(&conn, 2, "RGCN", 2, 2, 1);
+        let mp2 = seed_entity(&conn, 2, "Message Passing", 1, 2, 1);
+        seed_relation(&conn, 2, rgcn2, "使用", mp2, 2, 1);
+        // 第 3 篇：只有实体行、没有关联边。
+        seed_entity(&conn, 3, "Solo", 1, 7, 3);
+
+        let graph = library_graph(&conn, 0).expect("graph");
+        let rgcn = graph.nodes.iter().find(|n| n.key == "rgcn").expect("rgcn");
+        assert_eq!(rgcn.papers, vec![1, 2]);
+        assert_eq!(
+            rgcn.origins,
+            vec![
+                EntityOrigin { paper_id: 1, page: 1, segment: 4, mentions: 3 },
+                EntityOrigin { paper_id: 2, page: 1, segment: 2, mentions: 2 },
+            ],
+            "每篇取涉及实体的最小 (page, segment)，带该篇提及数，按篇升序"
+        );
+        assert_eq!(rgcn.mention_count, 5, "提及数仍是两篇之和");
+
+        let mp = graph.nodes.iter().find(|n| n.key == "messagepassing").expect("mp");
+        assert_eq!(
+            mp.origins,
+            vec![
+                EntityOrigin { paper_id: 1, page: 2, segment: 9, mentions: 1 },
+                EntityOrigin { paper_id: 2, page: 1, segment: 2, mentions: 1 },
+            ]
+        );
+
+        let solo = graph.nodes.iter().find(|n| n.key == "solo").expect("solo");
+        assert_eq!(
+            solo.origins,
+            vec![EntityOrigin { paper_id: 3, page: 3, segment: 7, mentions: 1 }],
+            "没有关联边的实体退实体自身的 first_seen_page"
+        );
+
+        let usage = graph
+            .links
+            .iter()
+            .find(|l| l.predicate_norm == "使用")
+            .expect("合并的使用边");
+        assert_eq!(usage.count, 2);
+        assert_eq!(usage.papers, vec![1, 2], "同一篇多条不重复计篇");
+        assert_eq!(
+            usage.origins,
+            vec![
+                LinkOrigin { paper_id: 1, page: 2, segment: 9 },
+                LinkOrigin { paper_id: 2, page: 1, segment: 2 },
+            ],
+            "合并边带各文献的出处页 / 段，按篇升序"
+        );
     }
 
     #[test]

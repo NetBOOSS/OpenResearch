@@ -49,6 +49,8 @@ export interface Subgraph {
     entityType: string;
     mentionCount: number;
     firstSeenSegment: number;
+    /** 首次出现的页码（1 起；P5B3/E5）。 */
+    firstSeenPage: number;
   }[];
   edges: {
     id: number;
@@ -89,6 +91,8 @@ export interface LibraryGraph {
     /** 实体类型（可为空串；多篇取第一个非空的）。 */
     entityType: string;
     papers: number[];
+    /** 各文献的出处页 / 段与提及数（P5B3/E5）。 */
+    origins?: { paperId: number; page: number; segment: number; mentions: number }[];
     mentionCount: number;
     degree: number;
   }[];
@@ -99,6 +103,8 @@ export interface LibraryGraph {
     predicateNorm: string;
     count: number;
     papers: number[];
+    /** 各文献里这条关系的出处页 / 段（P5B3/E5）。 */
+    origins?: { paperId: number; page: number; segment: number }[];
     confidence: number;
   }[];
   totalNodes: number;

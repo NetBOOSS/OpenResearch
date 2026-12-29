@@ -22,6 +22,7 @@ import {
 } from "../../api/brain";
 import { listPapers } from "../../api/library";
 import { requestOpenPaper } from "../../ai/refs";
+import { requestKnowledgeJump } from "../../reader/knowledgeStore";
 import BrainGlobe from "./BrainGlobe.vue";
 import KnowledgeDetail from "./KnowledgeDetail.vue";
 import type { DetailGroup, DetailRow, DetailSource } from "./KnowledgeDetail.vue";
@@ -229,10 +230,21 @@ function fillDetail(key: string): void {
       rows: rows.sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)),
     }))
     .sort((a, b) => b.rows.length - a.rows.length);
-  detailSources.value = (node?.papers ?? []).map((paperId) => ({
-    paperId,
-    title: titles.get(paperId) ?? `文献 ${paperId}`,
-  }));
+  // 来源文献行：每篇带出处页（P5B3/E5 的 origins：该实体在这篇里涉及的三元组的最小 source_page）。
+  // 旧后端没有 origins 时退回只有文献、不带页码。
+  detailSources.value =
+    node && node.origins && node.origins.length > 0
+      ? [...node.origins]
+          .sort((a, b) => a.paperId - b.paperId)
+          .map((origin) => ({
+            paperId: origin.paperId,
+            title: titles.get(origin.paperId) ?? `文献 ${origin.paperId}`,
+            page: origin.page,
+          }))
+      : (node?.papers ?? []).map((paperId) => ({
+          paperId,
+          title: titles.get(paperId) ?? `文献 ${paperId}`,
+        }));
 }
 
 function closeDetail(): void {
@@ -252,10 +264,13 @@ function onDetailFocus(): void {
   globe.value?.focusNode(key);
 }
 
-/** 来源文献行：退出大脑视图并打开那篇文献（示意）。 */
+/** 来源文献行：退出大脑视图、打开那篇文献并翻到出处页，落到正文里那个实体（P5B3/E5）。 */
 function onDetailOpenPaper(source: DetailSource): void {
   emit("close");
-  requestOpenPaper(source.paperId, 1);
+  requestOpenPaper(source.paperId, source.page ?? 1);
+  if (source.page != null) {
+    requestKnowledgeJump(source.paperId, source.page, detailEntity.value?.name ?? "");
+  }
 }
 
 function escapeHtml(text: string): string {
@@ -369,6 +384,7 @@ defineExpose({
           "
           :groups="detailGroups"
           :sources="detailSources"
+          :source-jump="true"
           @close="closeDetail"
           @open-paper="onDetailOpenPaper"
           @focus="onDetailFocus"

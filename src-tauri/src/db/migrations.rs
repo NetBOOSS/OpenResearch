@@ -39,6 +39,11 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         19,
         include_str!("migrations/0019_p5_reextract_replace.sql"),
     ),
+    // 0020 / 0021 reserved for the parallel P5B2 D-line migrations.
+    (
+        22,
+        include_str!("migrations/0022_p5b3_entity_first_seen_page.sql"),
+    ),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -1153,5 +1158,90 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
         assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// 五期 P5B3/E5 的验收口径：带着图谱数据的 0019 库升级到 0022。实体补
+    /// first_seen_page 列并回填：优先同段三元组的页，没有同段的退到涉及它的最小页，
+    /// 孤儿实体退默认 1；重放迁移不多不少。
+    #[test]
+    fn upgrading_a_v19_database_backfills_entity_first_seen_page() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;").expect("pragma");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v19 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 19)
+            .expect("0019 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v19) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);
+             INSERT INTO kg_entities(id, paper_id, name, name_norm, first_seen_segment)
+             VALUES (1, 1, 'R-GCN', 'rgcn', 4),
+                    (2, 1, 'message passing', 'messagepassing', 99),
+                    (3, 1, 'FB15k-237', 'fb15k237', 9),
+                    (4, 1, 'Solo', 'solo', 7);
+             INSERT INTO kg_relations(id, paper_id, subject_id, object_id, predicate, predicate_norm,
+                                     source_segment, source_page)
+             VALUES (1, 1, 1, 2, '使用', '使用', 4, 2),
+                    (2, 1, 1, 3, '评估于', '评估于', 9, 5);",
+        )
+        .expect("seed v19 data");
+        let before: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('kg_entities') WHERE name = 'first_seen_page'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("column count");
+        assert_eq!(before, 0, "0019 还没有 first_seen_page 列");
+
+        run_migrations(&conn).expect("upgrade");
+
+        let page_of = |id: i64| -> i64 {
+            conn.query_row(
+                "SELECT first_seen_page FROM kg_entities WHERE id = ?1",
+                [id],
+                |r| r.get(0),
+            )
+            .expect("first_seen_page")
+        };
+        assert_eq!(page_of(1), 2, "同段号（seg 4）三元组的页");
+        assert_eq!(page_of(2), 2, "没有同段三元组：取涉及该实体的最小 source_page");
+        assert_eq!(page_of(3), 5, "同段号（seg 9）三元组的页");
+        assert_eq!(page_of(4), 1, "孤儿实体退默认 1");
+
+        let index: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_kg_entities_paper_first_page'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("index");
+        assert_eq!(index, 1, "按篇 + 页码的索引建出来");
+
+        // 回放：版本表只记一次 22，回填值不变。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+        assert_eq!(page_of(1), 2);
     }
 }

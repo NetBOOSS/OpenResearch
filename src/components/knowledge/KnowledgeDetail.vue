@@ -45,6 +45,8 @@ defineProps<{
   sources: DetailSource[];
   /** 有出处可跳（论文级）才显示行上的「跳出处」。 */
   canJump?: boolean;
+  /** 来源行有页码时带「跳出处」标签（P5B3/E5：科研大脑详情面板用）。 */
+  sourceJump?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -114,13 +116,23 @@ const emit = defineEmits<{
           :key="source.paperId"
           class="kd-src"
           data-testid="knowledge-detail-source"
-          title="点击打开这篇文献"
+          :title="
+            sourceJump && source.page != null
+              ? '跳出处：打开这篇文献并翻到出处页、定位正文'
+              : '点击打开这篇文献'
+          "
           @click="emit('openPaper', source)"
         >
           <span class="dot dot-green" title="已入库"></span>
           <AppIcon name="file" />
           <span class="kd-src-title" :title="source.title">{{ source.title }}</span>
           <span v-if="source.page != null" class="kd-src-page mono">p.{{ source.page }}</span>
+          <span
+            v-if="sourceJump && source.page != null"
+            class="kd-src-jump"
+            :data-testid="`knowledge-detail-source-jump-${source.paperId}`"
+            >跳出处</span
+          >
         </div>
       </div>
       <p v-if="groups.length === 0" class="kd-empty mono">该实体暂无三元组</p>
@@ -285,6 +297,14 @@ const emit = defineEmits<{
   font-size: 10px;
   color: var(--muted);
   flex: none;
+}
+
+.kd-src-jump {
+  flex: none;
+  border: 1px solid var(--border);
+  color: var(--fg-2);
+  font-size: 10px;
+  padding: 2px 6px;
 }
 
 .kd-empty {
