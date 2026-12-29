@@ -62,7 +62,7 @@ else
   gh auth status >/dev/null 2>&1 || die "gh 没登录（gh auth login）"
   [ -z "$(git status --porcelain)" ] || die "工作区不干净：先提交或收起改动"
   [ "$(git branch --show-current)" = "main" ] || die "只能在 main 上发版，当前在 $(git branch --show-current)"
-  git fetch --quiet origin main
+  for i in 1 2 3; do git -c http.version=HTTP/1.1 fetch --quiet origin main && break; say "fetch 重试 $i/3"; sleep 5; done
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "本地 main 和 origin/main 不一致，先对齐"
 fi
 if git rev-parse --quiet --verify "refs/tags/v$VERSION" >/dev/null; then
