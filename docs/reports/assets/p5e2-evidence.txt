@@ -26,6 +26,8 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-reextract.json  (8,500 字节)
   p5e2-extract-probe.txt  (1,806 字节)
   p5e2-overflow-split-probe.txt  (3,761 字节)
+  p5e2-window-dryrun.json  (21,827 字节)
+  p5e2-window-dryrun.txt  (7,133 字节)
 
 截图：
   p5e2-f5-outline-current.png

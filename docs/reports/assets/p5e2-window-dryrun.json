@@ -1,0 +1,932 @@
+{
+  "open": {
+    "engine": {
+      "webkit": false,
+      "chromium": true
+    },
+    "paperId": 9,
+    "engineWebkit": false,
+    "spans": 34,
+    "located": {
+      "title": 31,
+      "dest": 3,
+      "page": 0,
+      "none": 0
+    },
+    "digest": {
+      "modelConfigured": false,
+      "done": 27,
+      "total": 27,
+      "pending": 0,
+      "failed": 0
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": null,
+      "currentLabel": null,
+      "currentPage": null,
+      "currentOpen": false,
+      "openedKeys": [],
+      "barKey": null,
+      "barPage": null,
+      "status": "已抽取 466 条重新抽取",
+      "split": false
+    },
+    "first": [
+      {
+        "key": "0",
+        "label": "1 引言",
+        "page": 1,
+        "located": "title"
+      },
+      {
+        "key": "1",
+        "label": "2 相关工作",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "2",
+        "label": "3 证据图推理",
+        "page": 3,
+        "located": "title"
+      },
+      {
+        "key": "2.0",
+        "label": "3.1 证据上下文构建",
+        "page": 3,
+        "located": "title"
+      }
+    ]
+  },
+  "belowFirst": {
+    "name": "第一个标题之下",
+    "asked": {
+      "page": 1,
+      "y": 164.1513485113835
+    },
+    "line": {
+      "page": 1,
+      "ratio": 0.8045851528384279
+    },
+    "expected": {
+      "key": "0",
+      "label": "1 引言"
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "0",
+      "currentLabel": "1 引言",
+      "currentPage": "p.1",
+      "currentOpen": true,
+      "openedKeys": [
+        "0"
+      ],
+      "barKey": "0",
+      "barPage": "1",
+      "status": "已抽取 466 条重新抽取",
+      "split": false
+    },
+    "label": "1 引言",
+    "match": true,
+    "barMatches": true,
+    "rowVisibleInList": true,
+    "pageIndicator": "1 / 21"
+  },
+  "expanded": {
+    "side": "脉络",
+    "source": "PDF 书签 · 34 节",
+    "items": 34,
+    "currentKey": "0",
+    "currentLabel": "1 引言",
+    "currentPage": "p.1",
+    "currentOpen": true,
+    "openedKeys": [
+      "0"
+    ],
+    "barKey": "0",
+    "barPage": "1",
+    "status": "已抽取 466 条重新抽取",
+    "split": false,
+    "label": "1 引言",
+    "line": {
+      "page": 1,
+      "ratio": 0.8045851528384279
+    },
+    "block": {
+      "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。",
+      "points": [
+        "RAG中证据影响不显式，证据冲突时模型仍会给判定。p1",
+        "提出Dempster–Shafer推理器：给三元组分支持/反驳度、融合并可弃权。p1",
+        "在AVeriTeC和PubHealth上发现检索绑定边界：需方向性信号才有提升。p1",
+        "59–92%匹配三元组不带极性，LLM倾向过度断言而非弃权。p2",
+        "贡献：三元组级质量分配与组合算子、判定/弃权规则及何时有效的评估。p2"
+      ],
+      "pointPages": [
+        "p1",
+        "p1",
+        "p1",
+        "p2",
+        "p2"
+      ],
+      "terms": [
+        "证据图推理 · Evidential Graph Reasoning",
+        "复合算子",
+        "知识图谱三元组 · knowledge graph triples",
+        "检索增强生成 · retrieval-augmented generation",
+        "AVeriTeC（自动验证数据集） · AVeriTeC",
+        "图检索增强生成 · Graph-RAG",
+        "符号融合 · symbolic fusion",
+        "符号层"
+      ],
+      "marks": [],
+      "relations": "全部关系 27 条 ›",
+      "generating": 0
+    },
+    "digestState": {
+      "attempts": 0,
+      "error": "",
+      "key": "0",
+      "points": [
+        {
+          "source": 6,
+          "text": "RAG中证据影响不显式，证据冲突时模型仍会给判定。"
+        },
+        {
+          "source": 7,
+          "text": "提出Dempster–Shafer推理器：给三元组分支持/反驳度、融合并可弃权。"
+        },
+        {
+          "source": 8,
+          "text": "在AVeriTeC和PubHealth上发现检索绑定边界：需方向性信号才有提升。"
+        },
+        {
+          "source": 15,
+          "text": "59–92%匹配三元组不带极性，LLM倾向过度断言而非弃权。"
+        },
+        {
+          "source": 16,
+          "text": "贡献：三元组级质量分配与组合算子、判定/弃权规则及何时有效的评估。"
+        }
+      ],
+      "status": "done",
+      "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。"
+    }
+  },
+  "collapsed": {
+    "key": "0",
+    "level": 0,
+    "open": false,
+    "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。",
+    "clamp": "2",
+    "summaryHeight": 42,
+    "lineHeight": 18,
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "0",
+      "currentLabel": "1 引言",
+      "currentPage": "p.1",
+      "currentOpen": false,
+      "openedKeys": [],
+      "barKey": "0",
+      "barPage": "1",
+      "status": "已抽取 466 条重新抽取",
+      "split": false
+    }
+  },
+  "restored": {
+    "side": "脉络",
+    "source": "PDF 书签 · 34 节",
+    "items": 34,
+    "currentKey": "0",
+    "currentLabel": "1 引言",
+    "currentPage": "p.1",
+    "currentOpen": true,
+    "openedKeys": [
+      "0"
+    ],
+    "barKey": "0",
+    "barPage": "1",
+    "status": "已抽取 466 条重新抽取",
+    "split": false
+  },
+  "splitBetween": {
+    "asked": {
+      "page": 3,
+      "y": 635.9636077057794
+    },
+    "line": {
+      "page": 3,
+      "ratio": 0.24367816091954023
+    },
+    "expected": {
+      "key": "2",
+      "label": "3 证据图推理"
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "2",
+      "currentLabel": "3 证据图推理",
+      "currentPage": "p.3",
+      "currentOpen": true,
+      "openedKeys": [
+        "2"
+      ],
+      "barKey": "2",
+      "barPage": "3",
+      "status": "已抽取 466 条重新抽取",
+      "split": true
+    },
+    "label": "3 证据图推理",
+    "match": true,
+    "barMatches": true,
+    "widths": {
+      "reader": 340,
+      "translate": 333,
+      "toolbox": 340,
+      "window": 1280
+    },
+    "translateBlocksVisible": 18,
+    "pageIndicator": "3 / 21"
+  },
+  "splitBelow": {
+    "asked": {
+      "page": 3,
+      "y": 478.9385901926445
+    },
+    "line": {
+      "page": 3,
+      "ratio": 0.432183908045977
+    },
+    "expected": {
+      "key": "2.0",
+      "label": "3.1 证据上下文构建"
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "2.0",
+      "currentLabel": "3.1 证据上下文构建",
+      "currentPage": "p.3",
+      "currentOpen": true,
+      "openedKeys": [
+        "2.0"
+      ],
+      "barKey": "2.0",
+      "barPage": "3",
+      "status": "已抽取 466 条重新抽取",
+      "split": true
+    },
+    "label": "3.1 证据上下文构建",
+    "match": true,
+    "barMatches": true,
+    "widths": {
+      "reader": 340,
+      "translate": 333,
+      "toolbox": 340,
+      "window": 1280
+    },
+    "translateBlocksVisible": 18,
+    "pageIndicator": "3 / 21"
+  },
+  "unsplit": {
+    "split": false,
+    "line": {
+      "page": 3,
+      "ratio": 0.1703056768558952
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "2",
+      "currentLabel": "3 证据图推理",
+      "currentPage": "p.3",
+      "currentOpen": true,
+      "openedKeys": [
+        "2"
+      ],
+      "barKey": "2",
+      "barPage": "3",
+      "status": "已抽取 466 条重新抽取",
+      "split": false
+    }
+  },
+  "jump": {
+    "clickedAt": 1798583335052,
+    "frameAfterMs": 366,
+    "before": {
+      "line": {
+        "page": 3,
+        "ratio": 0.1703056768558952
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2",
+        "currentLabel": "3 证据图推理",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2"
+        ],
+        "barKey": "2",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "point": "FactScore 分解主张为句子而非三元组，本文同时分解主张与证据图。",
+      "page": "p2",
+      "landing": {
+        "page": null,
+        "hasFrame": false,
+        "hasFlash": false,
+        "frame": null
+      }
+    },
+    "landedEarly": {
+      "page": "2",
+      "hasFrame": true,
+      "hasFlash": true,
+      "frame": {
+        "x": 608.9,
+        "y": 400.7,
+        "w": 240,
+        "h": 309.8,
+        "right": 848.8,
+        "bottom": 710.5
+      }
+    }
+  },
+  "jumpAfter": {
+    "line": {
+      "page": 2,
+      "ratio": 0.44541484716157204
+    },
+    "expected": {
+      "key": "0",
+      "label": "1 引言"
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 34 节",
+      "items": 34,
+      "currentKey": "0",
+      "currentLabel": "1 引言",
+      "currentPage": "p.1",
+      "currentOpen": true,
+      "openedKeys": [
+        "0",
+        "1"
+      ],
+      "barKey": "0",
+      "barPage": "1",
+      "status": "已抽取 466 条重新抽取",
+      "split": false
+    },
+    "label": "1 引言",
+    "pageIndicator": "2 / 21"
+  },
+  "positions": [
+    {
+      "at": 1,
+      "name": "文首（第一个标题之前）",
+      "asked": {
+        "page": 1,
+        "y": 643.3356742556917
+      },
+      "line": {
+        "page": 1,
+        "ratio": 0.2576419213973799
+      },
+      "expected": {
+        "key": null,
+        "label": null
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": null,
+        "currentLabel": null,
+        "currentPage": null,
+        "currentOpen": false,
+        "openedKeys": [
+          "1"
+        ],
+        "barKey": null,
+        "barPage": null,
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": null,
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": null,
+      "pageIndicator": "1 / 21"
+    },
+    {
+      "at": 2,
+      "name": "第一个标题之下",
+      "asked": {
+        "page": 1,
+        "y": 164.1513485113835
+      },
+      "line": {
+        "page": 1,
+        "ratio": 0.8045851528384279
+      },
+      "expected": {
+        "key": "0",
+        "label": "1 引言"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "0",
+        "currentLabel": "1 引言",
+        "currentPage": "p.1",
+        "currentOpen": true,
+        "openedKeys": [
+          "0",
+          "1"
+        ],
+        "barKey": "0",
+        "barPage": "1",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "1 引言",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "1 / 21"
+    },
+    {
+      "at": 3,
+      "name": "同页两节之间（p.3）",
+      "asked": {
+        "page": 3,
+        "y": 635.9636077057794
+      },
+      "line": {
+        "page": 3,
+        "ratio": 0.2445414847161572
+      },
+      "expected": {
+        "key": "2",
+        "label": "3 证据图推理"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2",
+        "currentLabel": "3 证据图推理",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2"
+        ],
+        "barKey": "2",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "3 证据图推理",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "3 / 21"
+    },
+    {
+      "at": 4,
+      "name": "同页第二个标题之下",
+      "asked": {
+        "page": 3,
+        "y": 478.9385901926445
+      },
+      "line": {
+        "page": 3,
+        "ratio": 0.43122270742358076
+      },
+      "expected": {
+        "key": "2.0",
+        "label": "3.1 证据上下文构建"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2.0",
+        "currentLabel": "3.1 证据上下文构建",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2.0"
+        ],
+        "barKey": "2.0",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "3.1 证据上下文构建",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "3 / 21"
+    },
+    {
+      "at": 5,
+      "name": "一级节与子节之间",
+      "asked": {
+        "page": 3,
+        "y": 635.9636077057794
+      },
+      "line": {
+        "page": 3,
+        "ratio": 0.2445414847161572
+      },
+      "expected": {
+        "key": "2",
+        "label": "3 证据图推理"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2",
+        "currentLabel": "3 证据图推理",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2"
+        ],
+        "barKey": "2",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "3 证据图推理",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "3 / 21"
+    },
+    {
+      "at": 6,
+      "name": "子节标题之下",
+      "asked": {
+        "page": 3,
+        "y": 478.9385901926445
+      },
+      "line": {
+        "page": 3,
+        "ratio": 0.43122270742358076
+      },
+      "expected": {
+        "key": "2.0",
+        "label": "3.1 证据上下文构建"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2.0",
+        "currentLabel": "3.1 证据上下文构建",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2.0"
+        ],
+        "barKey": "2.0",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "3.1 证据上下文构建",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "3 / 21"
+    },
+    {
+      "at": 7,
+      "name": "子节标题之上（还没到它）",
+      "asked": {
+        "page": 3,
+        "y": 550.4476357267952
+      },
+      "line": {
+        "page": 3,
+        "ratio": 0.3460698689956332
+      },
+      "expected": {
+        "key": "2",
+        "label": "3 证据图推理"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "2",
+        "currentLabel": "3 证据图推理",
+        "currentPage": "p.3",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "2"
+        ],
+        "barKey": "2",
+        "barPage": "3",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "3 证据图推理",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "3 / 21"
+    },
+    {
+      "at": 8,
+      "name": "附录标题之下",
+      "asked": {
+        "page": 13,
+        "y": 711.8958931698774
+      },
+      "line": {
+        "page": 13,
+        "ratio": 0.1539301310043668
+      },
+      "expected": {
+        "key": "5.0",
+        "label": "Evidence Context Construction Details"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "5.0",
+        "currentLabel": "Evidence Context Construction Details",
+        "currentPage": "p.13",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "5.0"
+        ],
+        "barKey": "5.0",
+        "barPage": "13",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "Evidence Context Construction Details",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "13 / 21"
+    },
+    {
+      "at": 9,
+      "name": "中间某一级节之下",
+      "asked": {
+        "page": 2,
+        "y": 397.8458581436078
+      },
+      "line": {
+        "page": 2,
+        "ratio": 0.527292576419214
+      },
+      "expected": {
+        "key": "1",
+        "label": "2 相关工作"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "1",
+        "currentLabel": "2 相关工作",
+        "currentPage": "p.2",
+        "currentOpen": true,
+        "openedKeys": [
+          "1"
+        ],
+        "barKey": "1",
+        "barPage": "2",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "2 相关工作",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "2 / 21"
+    },
+    {
+      "at": 10,
+      "name": "末节标题之下",
+      "asked": {
+        "page": 21,
+        "y": 400.05747810858145
+      },
+      "line": {
+        "page": 21,
+        "ratio": 0.48034934497816595
+      },
+      "expected": {
+        "key": "12",
+        "label": "H 跨 LLM 分析"
+      },
+      "pane": {
+        "side": "脉络",
+        "source": "PDF 书签 · 34 节",
+        "items": 34,
+        "currentKey": "12",
+        "currentLabel": "H 跨 LLM 分析",
+        "currentPage": "p.20",
+        "currentOpen": true,
+        "openedKeys": [
+          "1",
+          "12"
+        ],
+        "barKey": "12",
+        "barPage": "20",
+        "status": "已抽取 466 条重新抽取",
+        "split": false
+      },
+      "label": "H 跨 LLM 分析",
+      "match": true,
+      "barMatches": true,
+      "rowVisibleInList": true,
+      "pageIndicator": "21 / 21"
+    }
+  ],
+  "nobm": {
+    "engine": {
+      "webkit": false,
+      "chromium": true
+    },
+    "paperId": 6,
+    "engineWebkit": false,
+    "spans": 13,
+    "located": {
+      "title": 13,
+      "dest": 0,
+      "page": 0,
+      "none": 0
+    },
+    "digest": {
+      "modelConfigured": false,
+      "done": 0,
+      "total": 11,
+      "pending": 11,
+      "failed": 0
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "从页文本认出的标题 · 13 节",
+      "items": 13,
+      "currentKey": null,
+      "currentLabel": null,
+      "currentPage": null,
+      "currentOpen": false,
+      "openedKeys": [],
+      "barKey": null,
+      "barPage": null,
+      "status": "已抽取 225 条重新抽取· 配置模型后生成要点",
+      "split": false
+    },
+    "first": [
+      {
+        "key": "h1.0",
+        "label": "1 引言",
+        "page": 1,
+        "located": "title"
+      },
+      {
+        "key": "h2.0",
+        "label": "2 神经关系建模",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "h2.1",
+        "label": "2.1 关系图卷积网络",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "h2.2",
+        "label": "2.2 正则化",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "h3.0",
+        "label": "3 实体分类",
+        "page": 3,
+        "located": "title"
+      },
+      {
+        "key": "h3.1",
+        "label": "4 链接预测",
+        "page": 3,
+        "located": "title"
+      }
+    ],
+    "spansReady": true,
+    "count": 13,
+    "line": {
+      "page": 1,
+      "ratio": 0.28162291169451076
+    }
+  },
+  "unextracted": {
+    "engine": {
+      "webkit": false,
+      "chromium": true
+    },
+    "paperId": 2,
+    "engineWebkit": false,
+    "spans": 20,
+    "located": {
+      "title": 20,
+      "dest": 0,
+      "page": 0,
+      "none": 0
+    },
+    "digest": {
+      "modelConfigured": false,
+      "done": 0,
+      "total": 20,
+      "pending": 20,
+      "failed": 0
+    },
+    "pane": {
+      "side": "脉络",
+      "source": "PDF 书签 · 20 节",
+      "items": 20,
+      "currentKey": null,
+      "currentLabel": null,
+      "currentPage": null,
+      "currentOpen": false,
+      "openedKeys": [],
+      "barKey": null,
+      "barPage": null,
+      "status": "未抽取立即抽取本文· 配置模型后生成要点",
+      "split": false
+    },
+    "first": [
+      {
+        "key": "0",
+        "label": "1 Introduction",
+        "page": 1,
+        "located": "title"
+      },
+      {
+        "key": "1",
+        "label": "2 LSTM-CRF Model",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "1.0",
+        "label": "2.1 LSTM",
+        "page": 2,
+        "located": "title"
+      },
+      {
+        "key": "1.1",
+        "label": "2.2 CRF Tagging Models",
+        "page": 2,
+        "located": "title"
+      }
+    ],
+    "status": {
+      "row": "未抽取立即抽取本文· 配置模型后生成要点",
+      "extraction": "未抽取",
+      "action": "立即抽取本文",
+      "digest": "",
+      "settingsEntry": "配置模型后生成要点",
+      "dot": "op-dot dot dot-grey"
+    }
+  },
+  "pageErrors": []
+}
