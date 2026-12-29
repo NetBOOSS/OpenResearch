@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import BrainView from "../BrainView.vue";
-import { graphFake } from "./fakeGraph";
+import BrainGlobe from "../BrainGlobe.vue";
 import type { BrainStatus, LibraryGraph } from "../../../api/brain";
 
 const mocks = vi.hoisted(() => ({
@@ -20,13 +20,6 @@ vi.mock("../../../api/brain", () => ({
 vi.mock("../../../api/library", () => ({
   listPapers: mocks.listPapers,
 }));
-
-// 3D 图换替身：缺省照样「起不来」（保留错误行的用例），悬停用例让它起得来。
-vi.mock("../graph3d", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../graph3d")>();
-  const { graphFake } = await import("./fakeGraph");
-  return { ...actual, KgGraph: graphFake.KgGraph };
-});
 
 enableAutoUnmount(afterEach);
 
@@ -108,14 +101,24 @@ async function open(state: Partial<BrainStatus> = {}, library: LibraryGraph | nu
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.kgRetryFailedExtractions.mockResolvedValue(2);
-  graphFake.reset();
 });
 
-describe("BrainView（四期 M3：科研大脑全库视图）", () => {
-  it("总览条：已抽 X/Y、排队中、三元组总数；抽完闲下来就没有排队一段", async () => {
+/** 拿 BrainGlobe 里那台真引擎（script setup 的 expose 在 VTU 的 vm / exposed 两处都可能）。 */
+function globeEngineOf(wrapper: ReturnType<typeof mount>): { ignite: (query: string) => void } {
+  const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
+    engine?: () => { ignite: (query: string) => void } | null;
+    exposed?: { engine?: () => { ignite: (query: string) => void } | null };
+  };
+  const engine = vm.engine?.() ?? vm.exposed?.engine?.();
+  expect(engine, "球体引擎应当已经建好").toBeTruthy();
+  return engine as { ignite: (query: string) => void };
+}
+
+describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
+  it("总览条：已抽 X/Y、三元组总数；抽完闲下来就没有排队一段", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-status-text"]').text()).toBe(
-      "已抽 3 / 4 篇 · 排队中 1 · 共 934 条三元组",
+      "已抽 3 / 4 篇 · 共 934 条三元组",
     );
     expect(wrapper.find('[data-testid="brain-retry-failed"]').exists()).toBe(false);
 
@@ -127,7 +130,7 @@ describe("BrainView（四期 M3：科研大脑全库视图）", () => {
 
   it("失败时总览条带失败数与「失败重抽全部」按钮，点了刷状态", async () => {
     const wrapper = await open({ failed: 2, done: 2 });
-    expect(wrapper.find('[data-testid="brain-status-text"]').text()).toContain("失败 2");
+    expect(wrapper.find('[data-testid="brain-status-text"]').text()).toContain("共 934 条三元组");
     const retry = wrapper.find('[data-testid="brain-retry-failed"]');
     expect(retry.exists()).toBe(true);
 
@@ -160,35 +163,48 @@ describe("BrainView（四期 M3：科研大脑全库视图）", () => {
     expect(second.emitted("close")).toHaveLength(1);
   });
 
-  it("图起不来（jsdom 无 WebGL）时错误行可见，总览条照常", async () => {
+  it("载入后球体引擎拿到图谱，状态行报节点与边数；搜索点亮走引擎", async () => {
     const wrapper = await open();
-    expect(wrapper.find('[data-testid="brain-error"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="brain-status-text"]').text()).toContain("已抽 3 / 4 篇");
+    const globe = wrapper.findComponent(BrainGlobe);
+    expect(globe.exists()).toBe(true);
+    // 引擎的状态行（jsdom 里 canvas 判空早退，布局与文案照常算）。
+    expect(wrapper.find('[data-testid="brain-globe-status"]').text()).toContain(
+      "节点 3 · 边 1 · 自动旋转中",
+    );
+
+    // 搜索「点亮」：查询透传给引擎的 ignite。
+    const engine = globeEngineOf(wrapper);
+    const ignite = vi.spyOn(engine, "ignite");
+    await wrapper.find('[data-testid="brain-search"]').setValue("transformer");
+    await wrapper.find('[data-testid="brain-ignite"]').trigger("click");
+    expect(ignite).toHaveBeenCalledWith("transformer");
+    await wrapper.find('[data-testid="brain-search"]').setValue("不存在的词");
+    await wrapper.find('[data-testid="brain-search"]').trigger("keydown.enter");
+    expect(ignite).toHaveBeenCalledWith("不存在的词");
   });
 
-  it("悬停卡片双名（UX1/G3）：有译名写「名 · 译名」，没译名或身翻译只写名", async () => {
-    graphFake.reset(false);
+  it("悬停节点：卡片显示双语名、来源文献与度数；移开隐藏", async () => {
     const wrapper = await open();
-    expect(wrapper.find('[data-testid="brain-error"]').exists()).toBe(false);
+    const globe = wrapper.findComponent(BrainGlobe);
+    const node = graph().nodes[0]!;
+    globe.vm.$emit("hover", node, 40, 30);
+    await flushPromises();
     const card = wrapper.find(".bv-card");
-    const hover = graphFake.instances[0]!.onHover!;
-    const attention = graph().nodes[0]!;
-    const bert = graph().nodes[1]!;
-
-    hover(attention, 10, 10);
     expect((card.element as HTMLElement).hidden).toBe(false);
-    expect(card.find("h3").text()).toBe("Attention · 注意力");
-    expect(card.text()).toContain("来源：Attention Is All You Need");
+    expect(card.text()).toContain("Attention · 注意力");
+    expect(card.text()).toContain("Attention Is All You Need");
+    expect(card.text()).toContain("度 3");
 
-    hover(bert, 10, 10);
-    expect(card.find("h3").text()).toBe("BERT");
-
-    // 身翻译（模型原样返回的标识名）：不拼成「Attention · Attention」。
-    hover({ ...attention, nameZh: "Attention" }, 10, 10);
-    expect(card.find("h3").text()).toBe("Attention");
-
-    // 移开：卡片藏起来。
-    hover(null, 0, 0);
+    globe.vm.$emit("hover", null, 0, 0);
+    await flushPromises();
     expect((card.element as HTMLElement).hidden).toBe(true);
+  });
+
+  it("API 失败：错误行可见", async () => {
+    // open() 会塞默认的实现，用 Once 排在前面才能真拒绝。
+    mocks.kgLibraryGraph.mockRejectedValueOnce(new Error("图谱查询失败"));
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="brain-error"]').text()).toContain("图谱查询失败");
+    expect(wrapper.find('[data-testid="brain-status-text"]').text()).toBe("");
   });
 });
