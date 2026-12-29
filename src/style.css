@@ -668,22 +668,7 @@ textarea:focus {
   cursor: default;
 }
 
-/* ═══ 五期 v0.4 R2/T3：彩色状态小点（原型 shared.css 1169 起的令牌；v0.4 R1 若也建
-   同名令牌，合并时统一成一份）。绿 = 已完成 / 已入库，黄 = 进行中 / 排队，红 = 失败，
-   灰 = 无状态。 */
-:root {
-  --dot-green: #2fbf71;
-  --dot-yellow: #d9a406;
-  --dot-red: #e5484d;
-  --dot-grey: rgba(255, 255, 255, 0.45);
-}
-
-[data-theme="light"] {
-  --dot-green: #178a4c;
-  --dot-yellow: #9a6b00;
-  --dot-red: #c53030;
-  --dot-grey: rgba(31, 34, 40, 0.42);
-}
+/* 五期 v0.4 R2/T3 的状态点令牌与 R1/T4 合并为同一份（见上方 :root / [data-theme=light]）。 */
 
 .dot {
   display: inline-block;
