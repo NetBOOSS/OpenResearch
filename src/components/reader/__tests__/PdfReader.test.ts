@@ -889,6 +889,25 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "2 相关工作"]);
   });
 
+  it("常驻书签栏的双语行：英文在上、中文小字在下，不带浮层的主次互换（P5B2/D2b）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([segment(0, "1 Introduction", "1 引言")]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length >= 1);
+
+    // 没有并排译文：书签栏是常驻的，行的顺序照旧（英文在前），不走「中文为主」。
+    const button = wrapper.find('[data-testid="outline-item-1"]').element;
+    const spans = [...button.querySelectorAll("span")];
+    expect(spans.map((span) => span.classList.contains("outline-title-zh"))).toEqual([false, true]);
+    expect(spans.map((span) => span.textContent?.trim())).toEqual(["Introduction", "1 引言"]);
+    expect(button.classList.contains("is-zh-first")).toBe(false);
+  });
+
   it("书签全部能从译文里零成本配到：不调批量译名", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: {

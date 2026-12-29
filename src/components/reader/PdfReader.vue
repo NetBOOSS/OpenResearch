@@ -3224,6 +3224,7 @@ async function flushProgress() {
             :item="item"
             :depth="0"
             :zh-of="outlineZhOf"
+            :zh-first="translatePaneOpen"
             @navigate="onOutlineNavigate"
           />
         </ul>
