@@ -39,7 +39,12 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         19,
         include_str!("migrations/0019_p5_reextract_replace.sql"),
     ),
-    // 0020 / 0021 reserved for the parallel P5B2 D-line migrations.
+    // 五期 P5B2：备注的来源一侧（D1）。
+    (
+        20,
+        include_str!("migrations/0020_p5b2_note_side.sql"),
+    ),
+    // 0021 reserved for the parallel P5B2 D-line migrations.
     (
         22,
         include_str!("migrations/0022_p5b3_entity_first_seen_page.sql"),
@@ -1243,5 +1248,81 @@ mod tests {
             .expect("count");
         assert_eq!(versions, MIGRATIONS.len() as i64);
         assert_eq!(page_of(1), 2);
+    }
+
+    /// 五期 P5B2/D1 的验收口径：带着存量备注的 0019 库升过 0020。存量备注（位置锚、
+    /// 文字锚各一）一律按「原文」回填；新列只认 original / translated（CHECK 生效）；重放不多记。
+    #[test]
+    fn upgrading_a_v19_database_marks_existing_notes_as_original() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v19 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 19)
+            .expect("0019 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v19) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);
+             INSERT INTO notes(paper_id, page, anchor_type, content)
+                 VALUES (1, 2, 'position', '存量位置备注');
+             INSERT INTO notes(paper_id, page, anchor_type, content, text_start, text_end, text_quote)
+                 VALUES (1, 3, 'text', '存量文字备注', 4, 9, 'attention');",
+        )
+        .expect("seed v19 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        let sides: Vec<String> = conn
+            .prepare("SELECT side FROM notes ORDER BY id")
+            .expect("prepare")
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("rows");
+        assert_eq!(
+            sides,
+            ["original", "original"],
+            "存量备注一律按原文（不管锚型）"
+        );
+
+        // 新列可写 translated；CHECK 挡住两档之外的值。
+        conn.execute(
+            "INSERT INTO notes(paper_id, page, anchor_type, content, side)
+             VALUES (1, 4, 'text', '译文侧加的', 'translated')",
+            [],
+        )
+        .expect("translated side");
+        let side: String = conn
+            .query_row("SELECT side FROM notes WHERE page = 4", [], |r| r.get(0))
+            .expect("side");
+        assert_eq!(side, "translated");
+        let bad = conn.execute("UPDATE notes SET side = 'weird' WHERE id = 1", []);
+        assert!(bad.is_err(), "CHECK 生效：只认 original / translated");
+
+        // 幂等：重放一遍版本表不多记。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
     }
 }

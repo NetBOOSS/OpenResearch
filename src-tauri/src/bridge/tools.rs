@@ -1724,6 +1724,8 @@ fn append_note(context: &ToolContext<'_>, args: &Value) -> Result<String, String
                 text_start: None,
                 text_end: None,
                 text_quote: String::new(),
+                // 助手写的是页面上的位置备注：来源按原文（不给即缺省）。
+                side: None,
             };
             let note = with_conn(context.db, |conn| {
                 crate::note::create(conn, paper_id, &input)

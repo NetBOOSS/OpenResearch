@@ -26,6 +26,7 @@ function note(overrides: Partial<NoteRecord> = {}): NoteRecord {
     textStart: null,
     textEnd: null,
     textQuote: "",
+    side: "original",
     createdAt: "2025-12-24 07:02:00",
     ...overrides,
   };

@@ -7,12 +7,15 @@
  *
  * 三期 R4/T5（原型 page-7）：徽标分两种——文字备注「P4」，位置备注「P4 · ⌖位置」；
  * 阅读器里点了行尾角标时，列表里对应那一条亮着并滚到看得见的地方。
+ *
+ * 五期 P5B2/D1（owner 反馈 4）：徽标旁多一枚来源小标签（原文 / 译文）；面板里可以
+ * 搜正文与引文、按来源筛选。默认排序仍是按页码（PM 定的），排序入口写明了「排序」字样。
  */
 import { computed, nextTick, ref, watch } from "vue";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import type { PaperRecord } from "../../api/library";
-import type { NoteRecord } from "../../api/annotations";
+import type { NoteRecord, NoteSide } from "../../api/annotations";
 import {
   clearNotesOf,
   isTextNote,
@@ -45,11 +48,51 @@ watch(
 
 const notes = computed(() => (paperId.value === null ? [] : notesOf(paperId.value)));
 
+// ---------- 来源（五期 P5B2/D1）----------
+/**
+ * 这条备注是在哪一侧加的。库里只有 original / translated 两档，存量一律按原文；
+ * 别的值（老缓存、手改过的库）也按原文显示，不因为一个标签把条目滤没。
+ */
+function sideOf(note: NoteRecord): NoteSide {
+  return note.side === "translated" ? "translated" : "original";
+}
+
+/** 来源筛选：all = 全部。 */
+const sideFilter = ref<"all" | NoteSide>("all");
+
+/** 来源筛选的三档（模板里照它渲染按钮，testid 是 notes-side-<档>）。 */
+const SIDE_OPTIONS = [
+  { value: "all", label: "全部" },
+  { value: "original", label: "原文" },
+  { value: "translated", label: "译文" },
+] as const;
+
+/** 搜索词：对正文与引文做大小写不敏感的包含过滤（备注已全在内存，纯前端过滤）。 */
+const query = ref("");
+
+/** 来源筛选 + 搜索之后的备注（仍是后端的页序；排序在它之上做）。 */
+const filteredNotes = computed<NoteRecord[]>(() => {
+  const needle = query.value.trim().toLowerCase();
+  return notes.value.filter((note) => {
+    if (sideFilter.value !== "all" && sideOf(note) !== sideFilter.value) {
+      return false;
+    }
+    return (
+      needle === "" ||
+      note.content.toLowerCase().includes(needle) ||
+      note.textQuote.toLowerCase().includes(needle)
+    );
+  });
+});
+
+/** 正在筛（搜索框里有字，或来源不是「全部」）：列表上给一句匹配了几条。 */
+const filtering = computed(() => query.value.trim() !== "" || sideFilter.value !== "all");
+
 // ---------- 排序：按页码（默认，后端顺序）或按时间（新的在前） ----------
 const sortBy = ref<"page" | "time">("page");
 
 const sortedNotes = computed<NoteRecord[]>(() => {
-  const list = [...notes.value];
+  const list = [...filteredNotes.value];
   if (sortBy.value === "time") {
     list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
@@ -140,33 +183,75 @@ async function onClearConfirmed() {
           </button>
         </div>
       </div>
-      <div class="sort-row" role="group" aria-label="备注排序">
-        <button
-          type="button"
-          class="seg-btn sort-option"
-          :class="{ 'is-active': sortBy === 'page' }"
-          :aria-pressed="sortBy === 'page'"
-          data-testid="notes-sort-page"
-          title="按页码从小到大"
-          @click="selectSort('page')"
-        >
-          按页码
-        </button>
-        <button
-          type="button"
-          class="seg-btn sort-option"
-          :class="{ 'is-active': sortBy === 'time' }"
-          :aria-pressed="sortBy === 'time'"
-          data-testid="notes-sort-time"
-          title="新的备注排在前面"
-          @click="selectSort('time')"
-        >
-          按时间
-        </button>
+      <!-- 搜索（五期 P5B2/D1）：正文与引文，大小写不敏感；备注都在内存里，纯前端过滤。 -->
+      <div class="notes-search-row">
+        <AppIcon name="search" :size="13" />
+        <input
+          v-model="query"
+          type="search"
+          class="notes-search"
+          placeholder="搜索备注或引文…"
+          aria-label="搜索备注"
+          data-testid="notes-search"
+        />
       </div>
+      <div class="notes-controls">
+        <!-- 来源筛选：全部 / 原文 / 译文。 -->
+        <div class="notes-control">
+          <span class="notes-control-label">来源</span>
+          <div class="seg" role="group" aria-label="按来源筛选备注">
+            <button
+              v-for="option in SIDE_OPTIONS"
+              :key="option.value"
+              type="button"
+              class="seg-btn"
+              :class="{ 'is-active': sideFilter === option.value }"
+              :aria-pressed="sideFilter === option.value"
+              :data-testid="`notes-side-${option.value}`"
+              @click="sideFilter = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+        <!-- 排序：默认按页码；「按时间」一直都有（R1/T3），这里把入口写明白。 -->
+        <div class="notes-control">
+          <span class="notes-control-label">排序</span>
+          <div class="seg" role="group" aria-label="备注排序">
+            <button
+              type="button"
+              class="seg-btn"
+              :class="{ 'is-active': sortBy === 'page' }"
+              :aria-pressed="sortBy === 'page'"
+              data-testid="notes-sort-page"
+              title="按页码从小到大"
+              @click="selectSort('page')"
+            >
+              按页码
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              :class="{ 'is-active': sortBy === 'time' }"
+              :aria-pressed="sortBy === 'time'"
+              data-testid="notes-sort-time"
+              title="新的备注排在前面"
+              @click="selectSort('time')"
+            >
+              按时间
+            </button>
+          </div>
+        </div>
+      </div>
+      <p v-if="filtering" class="notes-match-count mono" data-testid="notes-match-count">
+        匹配 {{ filteredNotes.length }} 条 · 共 {{ notes.length }} 条
+      </p>
 
       <p v-if="notes.length === 0" class="placeholder-hint" data-testid="notes-empty">
         还没有备注。点「新增备注」，再点页面上的任意位置。
+      </p>
+      <p v-else-if="sortedNotes.length === 0" class="placeholder-hint" data-testid="notes-no-match">
+        没有匹配的备注。
       </p>
       <ul v-else ref="listEl" class="notes-list" data-testid="notes-list">
         <li v-for="note in sortedNotes" :key="note.id">
@@ -176,6 +261,7 @@ async function onClearConfirmed() {
             :class="{ 'is-active': activeNoteId === note.id }"
             :data-testid="`annotation-item-${note.id}`"
             :data-anchor-type="note.anchorType"
+            :data-side="sideOf(note)"
             :title="`跳到第 ${note.page} 页的这条备注`"
             @click="onSelectNote(note)"
           >
@@ -183,6 +269,14 @@ async function onClearConfirmed() {
             <span v-if="isTextNote(note)" class="note-badge mono">P{{ note.page }}</span>
             <span v-else class="note-badge mono note-badge-pos" data-testid="note-badge-position">
               P{{ note.page }} · <AppIcon name="crosshair" :size="10" />位置
+            </span>
+            <!-- 来源小标签（五期 P5B2/D1）：原文描边、译文实底，一眼分得出在哪一侧加的。 -->
+            <span
+              class="note-side mono"
+              :class="sideOf(note) === 'translated' ? 'is-translated' : 'is-original'"
+              :data-testid="`note-side-${sideOf(note)}`"
+            >
+              {{ sideOf(note) === "translated" ? "译文" : "原文" }}
             </span>
             <span class="note-main">
               <span class="note-sum" :title="noteSnippet(note)">{{ noteSnippet(note) }}</span>
@@ -234,10 +328,51 @@ async function onClearConfirmed() {
   cursor: default;
 }
 
-.sort-row {
-  display: inline-flex;
-  border: 1px solid var(--border);
+/* 搜索一行（五期 P5B2/D1）：放大镜 + 通栏输入框。 */
+.notes-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--meta);
+}
+
+.notes-search {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 12.5px;
+  padding: 6px 8px;
+}
+
+/* 两行控件（来源筛选、排序）：左边一个 mono 小标签说明这一行管什么，右边圆角分段按钮。 */
+.notes-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 10px 0;
+}
+
+.notes-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notes-control-label {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--meta);
+}
+
+.notes-match-count {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  color: var(--meta);
 }
 
 .notes-list {
@@ -294,6 +429,25 @@ async function onClearConfirmed() {
   align-items: center;
   gap: 3px;
   white-space: nowrap;
+}
+
+/* 来源小标签（五期 P5B2/D1）：原文描边、译文实底（主题的 accent），一眼分得出。 */
+.note-side {
+  flex: none;
+  font-size: 10.5px;
+  line-height: 1.6;
+  padding: 0 5px;
+  margin-top: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.note-side.is-translated {
+  color: var(--accent-on);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .note-main {

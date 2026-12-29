@@ -748,6 +748,7 @@ const draftNote = computed<NoteRecord | null>(() => {
     textStart: null,
     textEnd: null,
     textQuote: "",
+    side: "original",
     createdAt: "",
   };
 });
@@ -1404,6 +1405,7 @@ function onTextDraftSave(content: string) {
     textEnd: draft.end,
     textQuote: draft.quote,
     content,
+    side: "original",
   })
     .then(() => {
       if (textDraft.value === draft) {
@@ -2254,6 +2256,7 @@ function onTranslatedDraftSave(content: string) {
     textEnd: draft.end,
     textQuote: draft.quote.slice(0, 2000),
     content,
+    side: "translated",
   })
     .then(() => {
       if (translatedDraft.value === draft) {

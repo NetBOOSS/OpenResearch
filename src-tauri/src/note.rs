@@ -4,6 +4,10 @@
 //! 缩放、换窗口备注都钉在原文同一处。表是 M1 建好的 `notes`（见 0001_init.sql，
 //! 当时注释「M6 使用；先行建表」），这里第一次给它接上读写。
 //!
+//! 五期 P5B2/D1 起记来源一侧（`side`）：译文栏里加的备注存的是原文口径的锚
+//! （原文栏的角标 / 高亮照常画得出），光看锚分不出是在哪一侧加的——`translated`
+//! = 在译文栏里加的，`original` = 在原文上加的。存量备注一律按原文。
+//!
 //! 删除文献时备注随外键级联清理；本模块的删除只针对单条备注。
 
 use rusqlite::Connection;
@@ -18,6 +22,17 @@ pub const NO_COLOR: &str = "";
 
 fn color_is_allowed(color: &str) -> bool {
     color == NO_COLOR || PALETTE.contains(&color)
+}
+
+/// 备注来源一侧的两档（与迁移 0020 的 CHECK 一致）：`original` = 在原文上加的，
+/// `translated` = 在译文栏里加的。
+pub const SIDES: [&str; 2] = ["original", "translated"];
+
+/// 缺省的来源一侧：不给就是原文（位置备注只在原文上有；存量也都按原文）。
+pub const DEFAULT_SIDE: &str = "original";
+
+fn side_is_allowed(side: &str) -> bool {
+    SIDES.contains(&side)
 }
 
 /// 备注正文的长度上限（字符数）。
@@ -47,11 +62,13 @@ pub struct NoteRecord {
     pub text_end: Option<i64>,
     /// 文字锚：选区原文（偏移对不上时的兜底线索）。
     pub text_quote: String,
+    /// 来源一侧：original = 在原文上加的，translated = 在译文栏里加的（锚都是原文口径）。
+    pub side: String,
     pub created_at: String,
 }
 
 /// 插入一条备注时的输入。位置锚给 `posX` / `posY`；文字锚给 `textStart` / `textEnd`
-/// （和可选的 `textQuote`），二者恰好给一种。
+/// （和可选的 `textQuote`），二者恰好给一种。`side` 不给按原文。
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteInput {
@@ -70,6 +87,9 @@ pub struct NoteInput {
     pub text_end: Option<i64>,
     #[serde(default)]
     pub text_quote: String,
+    /// 来源一侧（见 [`SIDES`]）；不给 = 原文。
+    #[serde(default)]
+    pub side: Option<String>,
 }
 
 /// 编辑一条备注时的输入：只改给出的字段（锚本身不编辑——要换锚就删了重建）。
@@ -83,7 +103,7 @@ pub struct NoteUpdateInput {
 }
 
 const COLUMNS: &str = "id, paper_id, page, anchor_type, pos_x, pos_y, color, content, \
-     text_start, text_end, text_quote, created_at";
+     text_start, text_end, text_quote, side, created_at";
 
 fn clamp01(value: f64) -> Result<f64, String> {
     if !value.is_finite() {
@@ -115,7 +135,8 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<NoteRecord> {
         text_start: row.get(8)?,
         text_end: row.get(9)?,
         text_quote: row.get(10)?,
-        created_at: row.get(11)?,
+        side: row.get(11)?,
+        created_at: row.get(12)?,
     })
 }
 
@@ -186,10 +207,15 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
     };
 
     let quote: String = input.text_quote.chars().take(MAX_QUOTE_CHARS).collect();
+    // 来源一侧：不给按原文；给了就得是两档之一（库里还有 CHECK 兜底，这里先给一句人话）。
+    let side = input.side.as_deref().unwrap_or(DEFAULT_SIDE);
+    if !side_is_allowed(side) {
+        return Err(format!("不支持的备注来源：{side}"));
+    }
     conn.execute(
         "INSERT INTO notes(paper_id, page, anchor_type, pos_x, pos_y, color, content, \
-         text_start, text_end, text_quote)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         text_start, text_end, text_quote, side)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         rusqlite::params![
             paper_id,
             input.page,
@@ -201,6 +227,7 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
             if has_text { input.text_start } else { None },
             if has_text { input.text_end } else { None },
             quote,
+            side,
         ],
     )
     .map_err(|e| format!("保存备注失败：{e}"))?;
@@ -284,6 +311,7 @@ mod tests {
             text_start: None,
             text_end: None,
             text_quote: String::new(),
+            side: None,
         }
     }
 
@@ -297,7 +325,91 @@ mod tests {
             text_start: Some(start),
             text_end: Some(end),
             text_quote: "basis decomposition".to_string(),
+            side: None,
         }
+    }
+
+    /// 五期 P5B2/D1：来源一侧落库。不给（位置备注、原文侧的调用方）按原文；
+    /// 给了 translated（译文栏里加的）原样存；读出来的记录带着它。
+    #[test]
+    fn note_side_is_stored_and_defaults_to_original() {
+        let (conn, _dir) = setup();
+        let on_original = create(&conn, 1, &text_input(1, 12, 40)).expect("original side");
+        assert_eq!(on_original.side, "original", "不给来源 = 原文");
+
+        let on_translated = create(
+            &conn,
+            1,
+            &NoteInput {
+                side: Some("translated".to_string()),
+                ..text_input(2, 0, 30)
+            },
+        )
+        .expect("translated side");
+        assert_eq!(on_translated.side, "translated");
+        // 锚仍是原文口径：来源只多记一列，别的都不变。
+        assert_eq!(
+            (on_translated.anchor_type.as_str(), on_translated.text_start),
+            ("text", Some(0))
+        );
+
+        let explicit = create(
+            &conn,
+            1,
+            &NoteInput {
+                side: Some("original".to_string()),
+                ..input(3, 0.1, 0.1)
+            },
+        )
+        .expect("explicit original");
+        assert_eq!(explicit.side, "original");
+
+        let notes = list(&conn, 1).expect("list");
+        assert_eq!(
+            notes
+                .iter()
+                .map(|note| note.side.as_str())
+                .collect::<Vec<_>>(),
+            ["original", "translated", "original"]
+        );
+    }
+
+    /// 五期 P5B2/D1：来源两档之外的值进不来（接口先挡一句人话；库里还有 CHECK 兜底）。
+    #[test]
+    fn note_side_rejects_values_outside_the_two() {
+        let (conn, _dir) = setup();
+        let weird = NoteInput {
+            side: Some("weird".to_string()),
+            ..text_input(1, 0, 30)
+        };
+        let error = create(&conn, 1, &weird).unwrap_err();
+        assert!(error.contains("不支持的备注来源"), "{error}");
+        assert!(list(&conn, 1).expect("list").is_empty(), "非法值不落库");
+        // 空串也不算（缺省是「不给」，不是空串）。
+        let empty = NoteInput {
+            side: Some(String::new()),
+            ..text_input(1, 0, 30)
+        };
+        assert!(create(&conn, 1, &empty).is_err());
+    }
+
+    /// 五期 P5B2/D1：IPC 契约——前端不给 `side` 字段时按原文（serde 缺省），给了就用给的。
+    #[test]
+    fn note_input_deserializes_with_and_without_side() {
+        let without: NoteInput =
+            serde_json::from_str(r#"{"page":1,"posX":0.1,"posY":0.2,"content":"旧调用方"}"#)
+                .expect("deserialize without side");
+        assert_eq!(without.side, None);
+
+        let with: NoteInput = serde_json::from_str(
+            r#"{"page":1,"textStart":0,"textEnd":9,"textQuote":"attention","content":"译文栏","side":"translated"}"#,
+        )
+        .expect("deserialize with side");
+        assert_eq!(with.side.as_deref(), Some("translated"));
+
+        let (conn, _dir) = setup();
+        assert_eq!(create(&conn, 1, &without).expect("create").side, "original");
+        assert_eq!(create(&conn, 1, &with).expect("create").side, "translated");
     }
 
     #[test]

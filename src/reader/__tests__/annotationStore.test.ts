@@ -31,6 +31,7 @@ const record = (overrides: Partial<NoteRecord> = {}): NoteRecord => ({
   textStart: null,
   textEnd: null,
   textQuote: "",
+  side: "original",
   createdAt: "2026-12-25 08:00:00",
   ...overrides,
 });

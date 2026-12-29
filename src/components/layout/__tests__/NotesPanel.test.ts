@@ -54,6 +54,7 @@ function note(overrides: Partial<NoteRecord>): NoteRecord {
     textStart: null,
     textEnd: null,
     textQuote: "",
+    side: "original",
     createdAt: "2026-12-25 10:00:00",
     ...overrides,
   };
@@ -316,5 +317,198 @@ describe("NotesPanel 三期 R4/T5：徽标与选中态", () => {
     } finally {
       delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
     }
+  });
+});
+
+describe("NotesPanel 五期 P5B2/D1：来源标签、搜索、筛选（owner 反馈 4）", () => {
+  /**
+   * 三条备注，照后端的顺序给（页升序）：12 = 第 1 页、译文侧（文字锚，11:00）；
+   * 13 = 第 2 页、原文侧（12:00）；11 = 第 3 页、原文侧（10:00）。
+   * 默认的「按页码」就是沿用这个顺序。
+   */
+  function seedThree() {
+    mocks.listNotes.mockResolvedValue([
+      note({
+        id: 12,
+        page: 1,
+        anchorType: "text",
+        textStart: 3,
+        textEnd: 15,
+        textQuote: "scaled dot-product attention",
+        content: "这一段要回头看",
+        side: "translated",
+        createdAt: "2026-12-25 11:00:00",
+      }),
+      note({
+        id: 13,
+        page: 2,
+        content: "第二页的备注",
+        textQuote: "",
+        createdAt: "2026-12-25 12:00:00",
+      }),
+      note({
+        id: 11,
+        page: 3,
+        content: "第三页：Softmax 的作用",
+        textQuote: "",
+        createdAt: "2026-12-25 10:00:00",
+      }),
+    ]);
+  }
+
+  const ids = (wrapper: ReturnType<typeof mountPanel>) =>
+    wrapper.findAll('[data-testid^="annotation-item-"]').map((el) => el.attributes("data-testid"));
+
+  it("徽标旁有来源小标签：译文侧加的是实底的「译文」，原文侧是描边的「原文」", async () => {
+    seedThree();
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const translated = wrapper.find('[data-testid="annotation-item-12"]');
+    const original = wrapper.find('[data-testid="annotation-item-13"]');
+    expect(translated.find('[data-testid="note-side-translated"]').text()).toBe("译文");
+    expect(translated.find('[data-testid="note-side-translated"]').classes()).toContain(
+      "is-translated",
+    );
+    expect(translated.attributes("data-side")).toBe("translated");
+    expect(original.find('[data-testid="note-side-original"]').text()).toBe("原文");
+    expect(original.find('[data-testid="note-side-original"]').classes()).toContain("is-original");
+    expect(original.attributes("data-side")).toBe("original");
+    // 每条备注恰好一枚来源标签（两条原文、一条译文）；徽标照旧在。
+    expect(wrapper.findAll('[data-testid="note-side-original"]')).toHaveLength(2);
+    expect(wrapper.findAll('[data-testid="note-side-translated"]')).toHaveLength(1);
+    expect(translated.find(".note-badge").text()).toBe("P1");
+  });
+
+  it("存量备注（库里一律按原文）显示「原文」；来源值缺了或不认识的也按原文，不会被滤没", async () => {
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 11, side: "original" }),
+      // 老缓存 / 手改过的库：来源字段缺了，或不是两档之一。
+      note({ id: 12, side: undefined as unknown as "original" }),
+      note({ id: 13, side: "weird" as unknown as "original" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+    expect(wrapper.findAll('[data-testid="note-side-original"]')).toHaveLength(3);
+    expect(wrapper.findAll('[data-testid="note-side-translated"]')).toHaveLength(0);
+    await wrapper.find('[data-testid="notes-side-original"]').trigger("click");
+    expect(ids(wrapper)).toEqual([
+      "annotation-item-11",
+      "annotation-item-12",
+      "annotation-item-13",
+    ]);
+  });
+
+  it("搜索：对正文与引文做大小写不敏感的包含过滤；命中留下、无命中给提示；清空恢复", async () => {
+    seedThree();
+    const wrapper = mountPanel();
+    await flushPromises();
+    const search = wrapper.find('[data-testid="notes-search"]');
+    expect(search.exists()).toBe(true);
+    expect(search.attributes("type")).toBe("search");
+    // 没在筛：没有匹配计数那一行。
+    expect(wrapper.find('[data-testid="notes-match-count"]').exists()).toBe(false);
+
+    // 命中正文（大小写不敏感）：只有第 3 页那条。
+    await search.setValue("softmax");
+    expect(ids(wrapper)).toEqual(["annotation-item-11"]);
+    expect(wrapper.find('[data-testid="notes-match-count"]').text()).toBe("匹配 1 条 · 共 3 条");
+
+    // 命中引文：译文侧那条文字锚的引文里有 attention（大小写不敏感）。
+    await search.setValue("ATTENTION");
+    expect(ids(wrapper)).toEqual(["annotation-item-12"]);
+
+    // 无命中：列表收起，说明没有匹配的；计数写明 0 / 3。
+    await search.setValue("  没写过的词  ");
+    expect(wrapper.find('[data-testid="notes-list"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notes-no-match"]').text()).toContain("没有匹配");
+    expect(wrapper.find('[data-testid="notes-match-count"]').text()).toBe("匹配 0 条 · 共 3 条");
+    // 不是「还没有备注」的那种空。
+    expect(wrapper.find('[data-testid="notes-empty"]').exists()).toBe(false);
+
+    // 清空搜索词（只剩空白也算清空）：三条都回来。
+    await search.setValue("   ");
+    expect(ids(wrapper)).toEqual([
+      "annotation-item-12",
+      "annotation-item-13",
+      "annotation-item-11",
+    ]);
+    expect(wrapper.find('[data-testid="notes-no-match"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="notes-match-count"]').exists()).toBe(false);
+  });
+
+  it("筛选：全部 / 原文 / 译文；和搜索可以叠加", async () => {
+    seedThree();
+    const wrapper = mountPanel();
+    await flushPromises();
+    const pressed = (testid: string) =>
+      wrapper.find(`[data-testid="${testid}"]`).attributes("aria-pressed");
+
+    // 默认「全部」：三条都在。
+    expect(pressed("notes-side-all")).toBe("true");
+    expect(ids(wrapper)).toEqual([
+      "annotation-item-12",
+      "annotation-item-13",
+      "annotation-item-11",
+    ]);
+
+    await wrapper.find('[data-testid="notes-side-translated"]').trigger("click");
+    expect(pressed("notes-side-translated")).toBe("true");
+    expect(pressed("notes-side-all")).toBe("false");
+    expect(ids(wrapper)).toEqual(["annotation-item-12"]);
+
+    await wrapper.find('[data-testid="notes-side-original"]').trigger("click");
+    expect(ids(wrapper)).toEqual(["annotation-item-13", "annotation-item-11"]);
+    expect(wrapper.find('[data-testid="notes-match-count"]').text()).toBe("匹配 2 条 · 共 3 条");
+
+    // 叠加搜索：原文侧里正文含「第二页」的那条。
+    await wrapper.find('[data-testid="notes-search"]').setValue("第二页");
+    expect(ids(wrapper)).toEqual(["annotation-item-13"]);
+
+    // 筛选回到「全部」：搜索词还在，还是那一条。
+    await wrapper.find('[data-testid="notes-side-all"]').trigger("click");
+    expect(ids(wrapper)).toEqual(["annotation-item-13"]);
+  });
+
+  it("默认排序仍是按页码；筛过之后照样按页码；「按时间」入口一直看得见", async () => {
+    seedThree();
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    // 入口可见：两行控件各带一个说明标签，排序那行是圆角分段按钮「按页码」「按时间」。
+    expect(wrapper.findAll(".notes-control-label").map((el) => el.text())).toEqual([
+      "来源",
+      "排序",
+    ]);
+    const time = wrapper.find('[data-testid="notes-sort-time"]');
+    expect(time.text()).toBe("按时间");
+    expect(time.isVisible()).toBe(true);
+    expect(time.attributes("aria-pressed")).toBe("false");
+    expect(wrapper.find('[data-testid="notes-sort-page"]').text()).toBe("按页码");
+
+    // 默认按页码：沿用后端的页序（第 1、2、3 页）。
+    expect(wrapper.find('[data-testid="notes-sort-page"]').classes()).toContain("is-active");
+    expect(ids(wrapper)).toEqual([
+      "annotation-item-12",
+      "annotation-item-13",
+      "annotation-item-11",
+    ]);
+
+    // 按时间：新的在前（13 是 12:00，12 是 11:00，11 是 10:00）。
+    await time.trigger("click");
+    expect(time.classes()).toContain("is-active");
+    expect(time.attributes("aria-pressed")).toBe("true");
+    expect(ids(wrapper)).toEqual([
+      "annotation-item-13",
+      "annotation-item-12",
+      "annotation-item-11",
+    ]);
+
+    // 切回页码再筛原文侧：仍是页序（第 2 页、第 3 页）；叠加搜索也不改顺序。
+    await wrapper.find('[data-testid="notes-sort-page"]').trigger("click");
+    await wrapper.find('[data-testid="notes-side-original"]').trigger("click");
+    expect(ids(wrapper)).toEqual(["annotation-item-13", "annotation-item-11"]);
+    await wrapper.find('[data-testid="notes-search"]').setValue("页");
+    expect(ids(wrapper)).toEqual(["annotation-item-13", "annotation-item-11"]);
   });
 });

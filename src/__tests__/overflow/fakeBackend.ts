@@ -247,6 +247,7 @@ const DATA = {
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original",
       createdAt: AT,
     },
     {
@@ -262,6 +263,7 @@ const DATA = {
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original",
       createdAt: AT,
     },
     {
@@ -276,6 +278,8 @@ const DATA = {
       textStart: 0,
       textEnd: 12,
       textQuote: "3 Model Architecture",
+      // 五期 P5B2/D1：一条译文侧加的备注，给来源标签（实底那种）也排一次版。
+      side: "translated",
       createdAt: AT,
     },
   ],
@@ -807,6 +811,8 @@ function installFakeBackend(data: {
         textEnd: input.textEnd ?? null,
         textQuote: String(input.textQuote ?? ""),
         content: String(input.content ?? ""),
+        // 照 Rust 端：不给来源 = 原文。
+        side: input.side === "translated" ? "translated" : "original",
         createdAt: "2026-12-28 05:00:00",
       };
       data.notes.push(record);

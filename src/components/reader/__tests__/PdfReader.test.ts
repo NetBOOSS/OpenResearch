@@ -1207,7 +1207,8 @@ function resetNotes() {
       .filter((note) => note.paperId === paperId)
       .sort((a, b) => a.page - b.page || a.id - b.id),
   );
-  // 照 Rust 端 note.rs：给了文字偏移就是文字锚（不占位置），否则是位置锚；没给颜色 = 无色。
+  // 照 Rust 端 note.rs：给了文字偏移就是文字锚（不占位置），否则是位置锚；没给颜色 = 无色；
+  // 没给来源 = 原文（五期 P5B2/D1）。
   annotationMocks.createNote.mockImplementation(async (paperId: number, input) => {
     const created: NoteRecord = {
       id: nextNoteId++,
@@ -1219,6 +1220,7 @@ function resetNotes() {
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original",
       createdAt: "2026-12-25 08:00:00",
       ...input,
     };
@@ -1250,6 +1252,7 @@ function seedNotes(...notes: Array<Pick<NoteRecord, "id" | "page"> & Partial<Not
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original",
       createdAt: "2026-12-25 08:00:00",
       ...note,
     })),
@@ -1427,6 +1430,7 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original" as const,
       posX: 0.5,
       posY: 0.5,
       color: "",
@@ -1480,6 +1484,7 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original" as const,
       posX: 0.5,
       posY: 0.5,
       color: "",
@@ -1527,6 +1532,7 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original" as const,
       posX: 0.5,
       posY: 0.5,
       color: "",
@@ -1859,6 +1865,7 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
       textStart: null,
       textEnd: null,
       textQuote: "",
+      side: "original" as const,
       posX: 0.5,
       posY: 0.5,
       color: "",
@@ -1993,6 +2000,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       textStart: 3,
       textEnd: 15,
       textQuote: "apply R-GCNs",
+      side: "original",
       content: "这两个任务的定义",
     });
     const wrapper = await openReader();
@@ -2040,6 +2048,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       textStart: 1,
       textEnd: 5,
       textQuote: "tasks",
+      side: "original",
       content: "按引文找到",
     });
     const wrapper = await openReader();
@@ -2263,13 +2272,14 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     await editor(wrapper, 2).find('[data-testid="note-save"]').trigger("click");
     await flushPromises();
 
-    // 存的是文字锚：偏移 + 引文，不带位置。
+    // 存的是文字锚：偏移 + 引文，不带位置；来源记「原文」（五期 P5B2/D1）。
     expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
       page: 2,
       textStart: 3,
       textEnd: 15,
       textQuote: "apply R-GCNs",
       content: "这两个任务的定义",
+      side: "original",
     });
     expect(editor(wrapper, 2).exists()).toBe(false);
     expect(wrapped(wrapper, 2, '.note-hl[data-note-id="100"]').map(textOf)).toEqual([
@@ -4146,7 +4156,7 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
     await editorPop.find('[data-testid="note-text"]').setValue("这一段的中文备注。");
     await editorPop.find('[data-testid="note-save"]').trigger("click");
     await flushPromises();
-    // 存的是原文锚：这一段原文在原文文本层里的偏移与引文。
+    // 存的是原文锚：这一段原文在原文文本层里的偏移与引文；来源记「译文」（五期 P5B2/D1）。
     expect(annotationMocks.createNote).toHaveBeenCalledWith(
       7,
       expect.objectContaining({
@@ -4155,6 +4165,7 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
         textEnd: "We apply R-GCNs to two tasks.".length,
         textQuote: "We apply R-GCNs to two tasks.",
         content: "这一段的中文备注。",
+        side: "translated",
       }),
     );
     // 原文栏画出了备注高亮；译文块的角标也挂上了。
@@ -4317,6 +4328,7 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
         textEnd: pageText.length,
         textQuote: pageText.slice(start),
         content: "多行段落的备注。",
+        side: "translated",
       }),
     );
     // 高亮跨两个文本节点（两行各包一段），合起来是整段。

@@ -7,6 +7,7 @@
 import { reactive } from "vue";
 import {
   type NoteRecord,
+  type NoteSide,
   type NoteUpdateInput,
   createNote,
   deleteNote,
@@ -179,6 +180,8 @@ export async function setNoteColor(id: number, color: string): Promise<void> {
 /**
  * 在一段选区上放一条文字锚备注（三期 R4/T5）：偏移是该页文本层的字符偏移
  * （见 reader/textMarks.ts），`quote` 是选区原文、偏移对不上时的兜底线索。
+ * `side`（五期 P5B2/D1）记是在哪一侧加的：译文栏里加的传 "translated"；不给 = 原文。
+ * 两种情形存的锚都是原文口径（原文栏的角标 / 高亮照常画得出）。
  */
 export async function createTextNote(
   paperId: number,
@@ -188,6 +191,7 @@ export async function createTextNote(
     textEnd: number;
     textQuote: string;
     content: string;
+    side?: NoteSide;
   },
 ): Promise<NoteRecord> {
   try {
