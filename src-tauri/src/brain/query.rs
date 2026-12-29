@@ -247,6 +247,11 @@ pub struct BrainStatus {
     pub zh_running: bool,
     pub zh_pending: usize,
     pub zh_note: String,
+    /// 译名回填这一轮的进度（五期 B1/B2）：总数、已完成数、批数（一批 40 个）、已经开翻到第几批。
+    pub zh_total: usize,
+    pub zh_done: usize,
+    pub zh_batches: usize,
+    pub zh_batch: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -354,6 +359,10 @@ pub fn brain_status(conn: &Connection) -> Result<BrainStatus, String> {
         zh_running: backfill.running,
         zh_pending: backfill.pending,
         zh_note: backfill.note,
+        zh_total: backfill.total,
+        zh_done: backfill.done,
+        zh_batches: backfill.batches,
+        zh_batch: backfill.batch,
     })
 }
 

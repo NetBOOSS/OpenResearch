@@ -3,6 +3,9 @@
  * 科研大脑的抽取产线设置（四期 M1）：说明句 + 进度（X/Y 篇）+ 暂停/继续 +
  * 自动抽取开关 + 失败重抽全部 + 补中文译名（五期 UX1/G3）。worker 在应用启动时
  * 就跑着（Rust 侧），这里只读状态和发命令；打开设置页时拉一次状态，每两秒刷一次。
+ *
+ * 补译名的进度条（五期 B1/B2，owner 反馈 8）：抽取那根下面第二根，读「已完成 / 总数」，
+ * 运行中报「正在翻第 k / n 批」；总数是开关打开那一刻记下的，暂停续跑比例不回退。
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from "vue";
 import {
@@ -90,6 +93,23 @@ const zhPending = computed(() => state.status?.zhPending ?? 0);
 const zhNote = computed(() => state.status?.zhNote ?? "");
 /** 没活干（名字都补齐了）就不摆这两个控件。 */
 const zhRelevant = computed(() => zhRunning.value || zhPending.value > 0);
+
+/** 这轮补译名的进度：总数是开关打开那一刻记下的（没跑过是 0），已完成数另存。 */
+const zhTotal = computed(() => state.status?.zhTotal ?? 0);
+const zhDone = computed(() => state.status?.zhDone ?? 0);
+const zhBatches = computed(() => state.status?.zhBatches ?? 0);
+/** 跑过一轮就常显进度条，跑完停在 100%；从没跑过不摆。 */
+const zhProgressRelevant = computed(() => zhTotal.value > 0);
+const zhPercent = computed(() =>
+  zhTotal.value > 0 ? Math.min(100, Math.round((zhDone.value / zhTotal.value) * 100)) : 100,
+);
+/**
+ * 正在翻第几批：后端每开翻一批记一步（重试那一批不超出批数），这里只兜一下底。
+ * 不拿已完成数折算——前一批有名字没翻出来时已完成数不足一批，「第 k 批」会落后一拍。
+ */
+const zhBatchIndex = computed(() =>
+  Math.min(zhBatches.value, Math.max(1, state.status?.zhBatch ?? 1)),
+);
 
 async function toggleBackfillZh(): Promise<void> {
   try {
@@ -192,6 +212,26 @@ const dotLabel = computed(
       >
         <div class="progress-fill" :style="{ width: `${percent}%` }"></div>
       </div>
+      <!-- 补译名的进度（五期 B1/B2）：第二根进度条，已完成 / 总数；运行中报第几批。 -->
+      <template v-if="zhProgressRelevant">
+        <div class="cache-line zh-progress-line" data-testid="brain-zh-summary">
+          译名 已完成 {{ zhDone }} / {{ zhTotal }}
+          <span v-if="zhRunning" class="mono" data-testid="brain-zh-batch">
+            正在翻第 {{ zhBatchIndex }} / {{ zhBatches }} 批
+          </span>
+        </div>
+        <div
+          class="progress zh-progress"
+          role="progressbar"
+          aria-label="译名进度"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="zhPercent"
+          data-testid="brain-zh-bar"
+        >
+          <div class="progress-fill" :style="{ width: `${zhPercent}%` }"></div>
+        </div>
+      </template>
       <p
         v-for="paper in state.status?.failedPapers ?? []"
         :key="paper.paperId"
@@ -256,6 +296,19 @@ const dotLabel = computed(
   gap: 6px;
   font-size: var(--text-sm, 13px);
   color: var(--fg-2);
+  white-space: nowrap;
+}
+
+/* 补译名进度：与抽取进度同一套读数行 + 进度条，只是紧挨着上面那根。 */
+.zh-progress-line {
+  margin-top: 12px;
+  margin-bottom: 6px;
+}
+
+.zh-progress-line .mono {
+  margin-left: 8px;
+  color: var(--fg);
+  /* 右栏工具箱展开时这一栏很窄：批次标签整段换行，别从「第 2 / 3 批」中间折断。 */
   white-space: nowrap;
 }
 </style>

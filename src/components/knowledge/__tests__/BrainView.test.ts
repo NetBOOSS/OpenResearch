@@ -89,6 +89,10 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     zhRunning: false,
     zhPending: 0,
     zhNote: "",
+    zhTotal: 0,
+    zhDone: 0,
+    zhBatches: 0,
+    zhBatch: 0,
     ...partial,
   };
 }

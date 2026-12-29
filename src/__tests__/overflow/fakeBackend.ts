@@ -580,10 +580,15 @@ function installFakeBackend(data: {
       totalTriples: 934,
       totalPromptTokens: 52919,
       totalCompletionTokens: 22189,
-      // 译名回填（五期 UX1/G3）：给一点没译完的，设置页上「补中文译名」与进度才露出来。
+      // 译名回填（五期 UX1/G3）：给一点没译完的，设置页上「补中文译名」与进度才露出来；
+      // 进度底数（五期 B1/B2）给一轮翻到一半的，第二根进度条才露出来。
       zhRunning: false,
       zhPending: 12,
       zhNote: "",
+      zhTotal: 52,
+      zhDone: 40,
+      zhBatches: 2,
+      zhBatch: 2,
     }),
     kg_set_brain_auto: () => null,
     kg_set_brain_queue_paused: () => null,

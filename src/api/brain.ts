@@ -27,6 +27,14 @@ export interface BrainStatus {
   zhRunning: boolean;
   zhPending: number;
   zhNote: string;
+  /**
+   * 译名回填这一轮的进度（五期 B1/B2）：总数、已完成数、批数，以及已经开翻到第几批
+   * （后端每取一批记一步；前一批有名字没翻出来时，拿已完成数折算会落后一拍）。
+   */
+  zhTotal: number;
+  zhDone: number;
+  zhBatches: number;
+  zhBatch: number;
 }
 
 /** 一篇文献的子图（M2「知识」标签页的数据源）。 */

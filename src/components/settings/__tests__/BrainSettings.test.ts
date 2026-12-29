@@ -39,6 +39,10 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     zhRunning: false,
     zhPending: 0,
     zhNote: "",
+    zhTotal: 0,
+    zhDone: 0,
+    zhBatches: 0,
+    zhBatch: 0,
     ...partial,
   };
 }
@@ -182,6 +186,69 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     await flushPromises();
     expect(wrapper.find('[data-testid="brain-error"]').text()).toContain("没有启用中的模型配置");
   });
+
+  it("补译名进度条（五期 B1/B2）：已完成 / 总数、正在翻第 k 批；跑完停在 100%", async () => {
+    // 从没跑过（没有底数）：不摆进度条。
+    const fresh = await open();
+    expect(fresh.find('[data-testid="brain-zh-bar"]').exists()).toBe(false);
+    fresh.unmount();
+
+    // 起始：总数是开关打开那一刻记下的 94（3 批），一个还没翻。
+    mocks.kgBrainStatus.mockResolvedValue(
+      status({ zhRunning: true, zhPending: 94, zhTotal: 94, zhDone: 0, zhBatches: 3, zhBatch: 1 }),
+    );
+    const wrapper = await open();
+    const summary = () => wrapper.find('[data-testid="brain-zh-summary"]');
+    const batch = () => wrapper.find('[data-testid="brain-zh-batch"]');
+    const bar = () => wrapper.find('[data-testid="brain-zh-bar"]');
+    const fill = () => bar().find(".progress-fill").attributes("style") ?? "";
+    expect(summary().text()).toContain("译名 已完成 0 / 94");
+    expect(batch().text()).toBe("正在翻第 1 / 3 批");
+    expect(bar().attributes("aria-valuenow")).toBe("0");
+    expect(fill()).toContain("width: 0%");
+
+    // 中途：头一批有两个名字没翻出来，已完成 38（不足一批），第二批已经在翻。
+    // 批次序号是后端记的（每开翻一批加一），不是拿 38 ÷ 40 折算出来的「第 1 批」。
+    mocks.kgBrainStatus.mockResolvedValue(
+      status({ zhRunning: true, zhPending: 56, zhTotal: 94, zhDone: 38, zhBatches: 3, zhBatch: 2 }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // 等轮询刷新
+    await flushPromises();
+    expect(summary().text()).toContain("译名 已完成 38 / 94");
+    expect(batch().text()).toBe("正在翻第 2 / 3 批");
+    expect(bar().attributes("aria-valuenow")).toBe("40");
+    expect(fill()).toContain("width: 40%");
+
+    // 后端还没报批次序号（0）时兜底报第 1 批，不出现「第 0 批」。
+    mocks.kgBrainStatus.mockResolvedValue(
+      status({ zhRunning: true, zhPending: 94, zhTotal: 94, zhDone: 0, zhBatches: 3, zhBatch: 0 }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // 等轮询刷新
+    await flushPromises();
+    expect(batch().text()).toBe("正在翻第 1 / 3 批");
+
+    // 完成：94 / 94，停在 100%，不再报批次；按钮与「译名剩」收起，话留下。
+    const note = "译名已补齐；14 个名字没有通行译名，保留原文";
+    mocks.kgBrainStatus.mockResolvedValue(
+      status({
+        zhRunning: false,
+        zhPending: 0,
+        zhTotal: 94,
+        zhDone: 94,
+        zhBatches: 3,
+        zhNote: note,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 2100)); // 等轮询刷新
+    await flushPromises();
+    expect(summary().text()).toContain("译名 已完成 94 / 94");
+    expect(batch().exists()).toBe(false);
+    expect(bar().attributes("aria-valuenow")).toBe("100");
+    expect(fill()).toContain("width: 100%");
+    expect(wrapper.find('[data-testid="brain-backfill-zh"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="brain-zh-progress"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="brain-zh-note"]').text()).toBe(`补译名：${note}`);
+  }, 15_000); // 三次等轮询刷新（每次 2.1s）超过默认的 5s
 
   it("命令不可用（浏览器调试）：显示错误、不再轮询", async () => {
     mocks.kgBrainStatus.mockRejectedValue(new Error("invoke 只在应用里可用"));
