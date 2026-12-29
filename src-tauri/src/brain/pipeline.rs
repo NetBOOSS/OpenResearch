@@ -84,12 +84,16 @@ pub async fn extract_paper(
                 },
             });
         }
+        // 重抽同一个指纹时这一行是上一轮留下的（被「重新抽取」顶成 failed）：进度从头算，
+        // 不然第一段做完之前状态行先亮出上一轮的「x/x」（五期 E-2 取证时抓到「抽取中 41/41」）。
+        // 用量、三元组数不动：抽没成的时候上一轮的读数还留在行里。
         conn.execute(
             "INSERT INTO kg_runs(paper_id, fingerprint, provider_name, model, status)
              VALUES (?1, ?2, ?3, ?4, 'running')
              ON CONFLICT(paper_id, fingerprint) DO UPDATE SET
                  status = 'running', provider_name = excluded.provider_name,
-                 model = excluded.model, error = '', started_at = datetime('now')",
+                 model = excluded.model, error = '', started_at = datetime('now'),
+                 segments_done = 0",
             rusqlite::params![paper_id, fingerprint, provider_name, endpoint.model],
         )
         .map_err(|e| format!("记录抽取批次失败：{e}"))?;
@@ -344,6 +348,49 @@ mod tests {
         let second = extract_paper(&db, &endpoint, "mock", 1).await.expect("second");
         assert!(second.skipped_same_fingerprint);
         assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 1, "不该再调模型");
+    }
+
+    /// 强制重抽（旧批次被顶成 failed）再跑同一个指纹：批次行的进度在跑起来那一刻就归零，
+    /// 不等第一段做完——不然状态行会先亮出上一轮的「x/x」（五期 E-2 取证时抓到「抽取中 41/41」）。
+    #[tokio::test]
+    async fn a_rerun_of_the_same_fingerprint_starts_its_progress_from_zero() {
+        let db = std::sync::Arc::new(setup_db());
+        seed_paper_with_cache(&db, 1, "测试论文", "内容不变。");
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(None::<i64>));
+        let seen_in_server = std::sync::Arc::clone(&seen);
+        let db_in_server = std::sync::Arc::clone(&db);
+        let server = MockServer::start(move |_| {
+            // 模型正被等着的时候看一眼批次行：进度是 0，不是上一轮做完时的 1。
+            let conn = db_in_server.lock().expect("lock");
+            let done: i64 = conn
+                .query_row(
+                    "SELECT segments_done FROM kg_runs WHERE paper_id = 1",
+                    [],
+                    |r| r.get(0),
+                )
+                .expect("run");
+            *seen_in_server.lock().expect("seen") = Some(done);
+            reply(r#"{"t":[{"s":"R-GCN","p":"采用","o":"message passing","c":0.9}]}"#)
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "test-key", "test-model");
+        extract_paper(&db, &endpoint, "mock", 1).await.expect("first");
+        {
+            // 读者点了「重新抽取」：旧批次顶掉、重新入队。
+            let conn = db.lock().expect("lock");
+            crate::brain::edit::reextract_paper(&conn, 1).expect("reextract");
+        }
+        extract_paper(&db, &endpoint, "mock", 1).await.expect("second");
+        assert_eq!(*seen.lock().expect("seen"), Some(0));
+        let conn = db.lock().expect("lock");
+        let run: (String, i64, i64) = conn
+            .query_row(
+                "SELECT status, segments_done, triples_found FROM kg_runs WHERE paper_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .expect("run");
+        // 跑完以后读数是这一轮的：一段做完、一条三元组。
+        assert_eq!(run, ("done".to_string(), 1, 1));
     }
 
     /// 强制重抽后这一轮一条都没抽到：不清上一轮（按失败处理，原因写进批次行）；
