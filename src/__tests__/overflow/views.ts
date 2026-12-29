@@ -28,6 +28,8 @@ export type ViewName =
   | "knowledge"
   | "knowledge-fullscreen"
   | "brain"
+  | "brain-detail"
+  | "knowledge-detail"
   | "assistant-permission";
 
 /** 全部关键视图（与原型 8 页的对应关系见 overflow.test.ts 的 VIEW_TITLES）。 */
@@ -49,6 +51,8 @@ export const VIEWS: ViewName[] = [
   "knowledge",
   "knowledge-fullscreen",
   "brain",
+  "brain-detail",
+  "knowledge-detail",
   "assistant-permission",
 ];
 
@@ -749,6 +753,37 @@ export async function openView(
             ?.textContent?.includes("已抽"),
       );
       await page.waitForTimeout(800);
+      return;
+    case "brain-detail":
+      // 科研大脑 + 知识详情面板（v0.4 R2/T2）：组件暴露的 API 打开面板（画布上的
+      // 节点位置随布局漂移，坐标点不准），量面板展开态。
+      await openView(page, "brain", options);
+      await page.evaluate(() => {
+        const view = document.querySelector('[data-testid="brain-view"]');
+        const exposed = (
+          view as unknown as {
+            __vueParentComponent?: { exposed?: Record<string, (arg: unknown) => unknown> };
+          }
+        ).__vueParentComponent?.exposed;
+        exposed?.openDetailByKey?.("attention");
+      });
+      await waitFor(
+        page,
+        "知识详情面板",
+        () => !!document.querySelector('[data-testid="knowledge-detail"].is-open'),
+      );
+      await page.waitForTimeout(400);
+      return;
+    case "knowledge-detail":
+      // 知识工具箱 + 知识详情面板（v0.4 R2/T2）：点三元组行的主语开面板，量展开态。
+      await openView(page, "knowledge", options);
+      await page.locator(tid("triple-subject")).first().click();
+      await waitFor(
+        page,
+        "知识详情面板",
+        () => !!document.querySelector('[data-testid="knowledge-detail"].is-open'),
+      );
+      await page.waitForTimeout(400);
       return;
     case "knowledge-fullscreen":
       // 「知识」标签的 3D 全屏（四期 M2）：整页盖住阅读器，量的是头部（标题 + 搜索框 + ✕）

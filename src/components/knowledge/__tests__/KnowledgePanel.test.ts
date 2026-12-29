@@ -174,6 +174,8 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
       "已抽取 2 条三元组（DeepSeek / deepseek-flash · 1,500 tokens）",
     );
     expect(wrapper.find('[data-testid="kg-mini-graph"]').exists()).toBe(true);
+    // 彩色状态点（v0.4 R2/T3）：抽取完成是绿的。
+    expect(wrapper.find('[data-testid="knowledge-status-dot"]').classes()).toContain("dot-green");
     const rows = wrapper.findAll('[data-testid^="knowledge-row-"]');
     expect(rows.length).toBe(3);
     // 默认按置信度排序：0.92 的「采用」在前；实体显示双名（UX1/G3）。
@@ -262,6 +264,8 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     // 这一篇还没有子图：抽取状态与子图是两回事，空图时给「先抽取一次」的引导。
     const wrapper = await open({ status: null, triples: 0 }, { paperId: 8, nodes: [], edges: [] });
     expect(wrapper.find('[data-testid="knowledge-status-text"]').text()).toContain("还没抽取过");
+    // 还没抽取：灰点。
+    expect(wrapper.find('[data-testid="knowledge-status-dot"]').classes()).toContain("dot-grey");
     expect(wrapper.find('[data-testid="knowledge-graph-empty"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="knowledge-expand"]').attributes("disabled")).toBeDefined();
 
@@ -282,6 +286,8 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
   it("失败态：错误可见、按钮文案变「重试抽取」；完成态的重抽在菜单里", async () => {
     const failed = await open({ status: "failed", lastError: "段 3 两次调用都失败：超时" });
     expect(failed.find('[data-testid="knowledge-status-text"]').text()).toContain("抽取失败");
+    // 抽取失败：红点。
+    expect(failed.find('[data-testid="knowledge-status-dot"]').classes()).toContain("dot-red");
     expect(failed.find('[data-testid="knowledge-extract-now"]').text()).toBe("重试抽取");
 
     const done = await open();

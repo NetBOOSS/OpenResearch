@@ -129,11 +129,14 @@ function globeEngineOf(wrapper: ReturnType<typeof mount>): {
 }
 
 describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
-  it("总览条：已抽 X/Y、三元组总数；抽完闲下来就没有排队一段", async () => {
+  it("总览条：已抽 X/Y、三元组总数；排队 / 失败走彩色状态点", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-status-text"]').text()).toBe(
       "已抽 3 / 4 篇 · 共 934 条三元组",
     );
+    // 彩色状态点（v0.4 R2/T3）：绿 = 已抽，黄 = 排队，红 = 失败。
+    const chips = wrapper.findAll(".dot-stat");
+    expect(chips.map((chip) => chip.text())).toEqual(["3", "1", "0"]);
     expect(wrapper.find('[data-testid="brain-retry-failed"]').exists()).toBe(false);
 
     const idle = await open({ pending: 0, done: 4 });
@@ -142,9 +145,10 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     );
   });
 
-  it("失败时总览条带失败数与「失败重抽全部」按钮，点了刷状态", async () => {
-    const wrapper = await open({ failed: 2, done: 2 });
-    expect(wrapper.find('[data-testid="brain-status-text"]').text()).toContain("共 934 条三元组");
+  it("失败时总览条带红色计数与「失败重抽全部」按钮，点了刷状态", async () => {
+    const wrapper = await open({ failed: 2, done: 2, pending: 0 });
+    const chips = wrapper.findAll(".dot-stat");
+    expect(chips.map((chip) => chip.text())).toEqual(["2", "0", "2"]);
     const retry = wrapper.find('[data-testid="brain-retry-failed"]');
     expect(retry.exists()).toBe(true);
 

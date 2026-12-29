@@ -278,6 +278,22 @@ const canExtractNow = computed(() => {
   return status === null || status === "pending" || status === "failed";
 });
 
+/** 状态条的彩色状态点（v0.4 R2/T3）。 */
+const statusDot = computed<{ cls: string; title: string }>(() => {
+  switch (state.extraction?.status ?? null) {
+    case "done":
+      return { cls: "dot-green", title: "抽取完成" };
+    case "running":
+      return { cls: "dot-yellow", title: "抽取中" };
+    case "pending":
+      return { cls: "dot-yellow", title: "排队中" };
+    case "failed":
+      return { cls: "dot-red", title: "抽取失败" };
+    default:
+      return { cls: "dot-grey", title: "还没抽取" };
+  }
+});
+
 async function extractNow() {
   try {
     await kgExtractPaperNow(props.paper.id);
@@ -347,6 +363,13 @@ async function confirmDelete(relationId: number) {
     <section class="knowledge-pane">
       <!-- 状态条 -->
       <div class="kp-status" data-testid="knowledge-status">
+        <!-- 彩色状态点（v0.4 R2/T3）：绿=完成，黄=抽取中 / 排队，红=失败，灰=还没抽取。 -->
+        <span
+          class="dot"
+          :class="statusDot.cls"
+          data-testid="knowledge-status-dot"
+          :title="statusDot.title"
+        ></span>
         <p class="meta-note kp-status-text" data-testid="knowledge-status-text">{{ statusText }}</p>
         <div class="kp-status-actions">
           <button
@@ -611,6 +634,7 @@ async function confirmDelete(relationId: number) {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .kp-status {

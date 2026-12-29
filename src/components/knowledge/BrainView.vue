@@ -255,6 +255,11 @@ function onDetailOpenPaper(source: DetailSource): void {
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
+
+/** 溢出护栏 / 驱动脚本用：按 key 直接打开知识详情面板（画布上节点的位置会漂移，点不准）。 */
+defineExpose({
+  openDetailByKey: (key: string) => fillDetail(key),
+});
 </script>
 
 <template>
@@ -289,7 +294,9 @@ function escapeHtml(text: string): string {
           重置
         </button>
       </div>
-      <span class="mono bv-globe-status" data-testid="brain-globe-status">{{ globeStatus }}</span>
+      <span class="mono bv-globe-status" data-testid="brain-globe-status" :title="globeStatus">{{
+        globeStatus
+      }}</span>
       <button
         type="button"
         class="icon-btn"
@@ -302,6 +309,19 @@ function escapeHtml(text: string): string {
       </button>
     </header>
     <div class="bv-status" data-testid="brain-status">
+      <template v-if="state.status !== null">
+        <!-- 彩色状态点（v0.4 R2/T3）：绿 = 已抽完，黄 = 排队 / 正在抽，红 = 失败。 -->
+        <span class="dot-stat" title="已抽完的篇">
+          <span class="dot dot-green"></span><span class="mono">{{ state.status.done }}</span>
+        </span>
+        <span class="dot-stat" title="排队中 / 正在抽">
+          <span class="dot dot-yellow"></span>
+          <span class="mono">{{ state.status.pending + state.status.running }}</span>
+        </span>
+        <span class="dot-stat" title="失败的篇">
+          <span class="dot dot-red"></span><span class="mono">{{ state.status.failed }}</span>
+        </span>
+      </template>
       <span class="bv-status-text" data-testid="brain-status-text">{{ statusText }}</span>
       <span
         v-if="(state.graph?.omittedNodes ?? 0) > 0"
@@ -435,6 +455,7 @@ function escapeHtml(text: string): string {
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 /* 详情面板浮层（右栏宽度）：kd-panel 在层里 inset 0，球体留在层外左侧可见。 */

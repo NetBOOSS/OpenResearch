@@ -148,13 +148,21 @@ const emit = defineEmits<{
   border-left: 1px solid var(--border);
   box-shadow: -10px 0 30px -14px var(--panel-glow, rgba(0, 0, 0, 0.35));
   transform: translateX(100%);
-  transition: transform 260ms var(--ease-standard, ease);
+  /* 收起态对量尺与命中完全隐形（visibility 延迟到滑出结束再翻，保住滑出动画）。 */
+  visibility: hidden;
+  transition:
+    transform 260ms var(--ease-standard, ease),
+    visibility 0s linear 260ms;
   display: flex;
   flex-direction: column;
 }
 
 .kd-panel.is-open {
   transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform 260ms var(--ease-standard, ease),
+    visibility 0s;
 }
 
 .kd-head {
