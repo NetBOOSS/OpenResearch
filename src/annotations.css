@@ -199,6 +199,13 @@
   opacity: 1;
   visibility: visible;
 }
+/* 没显示的预览卡不进版面。它 230px 宽、居中在角标 / 图钉上：阅读器那一栏窄的时候
+   （右栏拉到 560、窗口 1100，原栏只剩 280px），光靠 visibility 藏着的卡照样把滚动区
+   撑出一条横向滚动（五期 E-2 的溢出护栏量的，P5E2）。悬停 / 聚焦时才排它。 */
+.note-flag-wrap:not(:hover):not(:focus-within) .note-pop,
+.note-pin-wrap:not(:hover):not(:focus-within) .note-pop {
+  display: none;
+}
 .note-pop-text {
   display: block;
   white-space: pre-wrap;

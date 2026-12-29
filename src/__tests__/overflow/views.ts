@@ -32,6 +32,9 @@ export type ViewName =
   | "knowledge-detail"
   | "outline"
   | "outline-headings"
+  | "outline-content"
+  | "outline-no-model"
+  | "outline-split"
   | "assistant-permission";
 
 /** 全部关键视图（与原型 8 页的对应关系见 overflow.test.ts 的 VIEW_TITLES）。 */
@@ -55,14 +58,21 @@ export const VIEWS: ViewName[] = [
   "brain",
   "brain-detail",
   "knowledge-detail",
-  // 「脉络」标签的两侧（五期第 3 批 E 线，P5B3/E4）：节目录走书签 / 走页文本各一个。
+  // 「脉络」标签的两侧（五期第 3 批 E 线，P5B3/E4）：节目录走书签 / 走页文本各一个；
+  // 每节内容的展开态、没配模型的状态行、并排译文下的脉络栏（五期 E-2，P5E2）。
   "outline",
   "outline-headings",
+  "outline-content",
+  "outline-no-model",
+  "outline-split",
   "assistant-permission",
 ];
 
 /** 只有联调桥跑得了的视图（要真的 sidecar 去调写工具）；假后端那组不跑。 */
 export const BRIDGE_ONLY_VIEWS: ViewName[] = ["assistant-permission"];
+
+/** 只有假后端跑得了的视图（要拨样本里的开关）；联调桥那一组不跑。 */
+export const FAKE_ONLY_VIEWS: ViewName[] = ["outline-no-model"];
 
 const tid = (id: string) => `[data-testid="${id}"]`;
 
@@ -202,6 +212,32 @@ export async function selectToolboxTab(
     await page.locator(tid("tool-dock-expand")).click();
   }
   await page.locator(tid(`toolbox-tab-${tab}`)).click();
+}
+
+/**
+ * 打开一篇文献，右栏很宽、窗口又窄时也打得开（五期 E-2：右栏 560 × 窗口 1100）。
+ * 那个组合下首页列表把标题格藏了（中间区只剩两三百像素）：先把工具箱收起来再点，
+ * 点完再选标签会把工具箱重新展开（selectToolboxTab），宽度还是取证要的那一档。
+ */
+export async function openPaperBesideToolbox(
+  page: Page,
+  index: number,
+  keyword?: string,
+): Promise<void> {
+  if (keyword) {
+    const title = page
+      .locator('[data-testid^="paper-row-"]')
+      .filter({ has: page.locator(".lib-title", { hasText: keyword }) })
+      .first()
+      .locator(".cell-title");
+    if (!(await title.isVisible()) && (await page.locator(tid("tool-dock-collapse")).count()) > 0) {
+      await page.locator(tid("tool-dock-collapse")).click();
+    }
+  }
+  await openPaper(page, index, keyword);
+  // 鼠标别停在页面上：样本第 1 页有位置备注的图钉，光标恰好压着它时会弹出悬停预览卡，
+  // 窄栏里那张卡伸出栏外——那是在量阅读器既有的悬停卡，不是这个视图要量的东西。
+  await page.mouse.move(1, 1);
 }
 
 /**
@@ -728,11 +764,11 @@ export async function openView(
       );
       await page.waitForTimeout(300);
       return;
-    case "outline":
+    case "outline": {
       // 「脉络」标签默认的脉络一侧（P5B3/E4）：开着文献切到第三枚标签，等节目录出来
       // （样本 PDF 自带书签，走的是书签那一路）。
       await goHome(page);
-      await openPaper(page, index, options.paperKeyword);
+      await openPaperBesideToolbox(page, index, options.paperKeyword);
       await selectToolboxTab(page, "knowledge");
       await waitFor(
         page,
@@ -743,14 +779,15 @@ export async function openView(
       );
       await page.waitForTimeout(300);
       return;
-    case "outline-headings":
-      // 没有 PDF 书签的文献：节目录从真实样本 PDF 的页文本缓存里认标题（P5B3/E1）。
-      // 等阅读器走真实 PDF.js 抽取并写好假后端缓存，面板挂载后再读（不靠手工塞标题清单）。
+    }
+    case "outline-headings": {
+      // 没有 PDF 书签的文献：节目录从真实样本 PDF 抽出来的页文本里认标题（P5B3/E1；五期 E-2
+      // 起是阅读器现抽的那一份，不用等页级缓存落库）。等阅读器走真实 PDF.js 抽取。
       await goHome(page);
-      await openPaper(page, index, "BERT: Pre-training");
+      await openPaperBesideToolbox(page, index, "BERT: Pre-training");
       await waitFor(
         page,
-        "BERT 页文本写入假后端缓存",
+        "BERT 页文本写好缓存",
         () =>
           (
             window as unknown as { __FAKE__?: { pageTextPapers?: number[] } }
@@ -769,6 +806,84 @@ export async function openView(
       );
       await page.waitForTimeout(400);
       return;
+    }
+    case "outline-content": {
+      // 每节内容的展开态（五期 E-2，P5E2/F2）：逐节点开目录最前面的几节，停在有「全部关系」的那一节
+      // ——小结、要点、术语、我的标记都在，关系默认折叠，这里也点开。假后端给每个节回一条小结、两条要点。
+      await openView(page, "outline", options);
+      let found = false;
+      for (let at = 0; at < 8 && !found; at += 1) {
+        await page.locator('[data-testid="outline-list"] .op-row').nth(at).click();
+        await waitFor(
+          page,
+          "脉络的展开块",
+          () => !!document.querySelector(".op-item.is-open .op-detail"),
+        );
+        const toggle = page.locator('.op-item.is-open [data-testid^="outline-relations-toggle-"]');
+        if ((await toggle.count()) > 0) {
+          await toggle.first().click();
+          found = true;
+        } else {
+          await page.locator('[data-testid="outline-list"] .op-row').nth(at).click();
+        }
+      }
+      if (!found) {
+        throw new Error("目录最前面的 8 节里没有带关系的节：假样本的图谱没落到任何一节");
+      }
+      await waitFor(
+        page,
+        "要点与关系都画出来",
+        () =>
+          document.querySelectorAll('.op-item.is-open [data-testid="outline-points"] .op-point')
+            .length > 0 &&
+          !!document.querySelector('.op-item.is-open [data-testid="outline-relations-open"]'),
+      );
+      await page.waitForTimeout(400);
+      return;
+    }
+    case "outline-no-model": {
+      // 没配模型（五期 E-2，P5E2/F3）：术语、标记、关系照常，状态行有「配置模型后生成要点」。
+      // 样本里的开关由 overflow.test.ts 按视图名拨下去。
+      await openView(page, "outline", options);
+      await waitFor(
+        page,
+        "去设置的入口",
+        () => !!document.querySelector('[data-testid="outline-digest-settings"]'),
+      );
+      await page.locator('[data-testid="outline-list"] .op-row').first().click();
+      await waitFor(
+        page,
+        "骨架内容照常",
+        () => !!document.querySelector(".op-item.is-open .op-detail"),
+      );
+      await page.waitForTimeout(400);
+      return;
+    }
+    case "outline-split": {
+      // 并排译文开着（整篇译完）：工具箱照常在，脉络栏可见；原文滚到中间，当前节照常跟着亮。
+      await openView(page, "outline", options);
+      await translateWholePaper(page);
+      await waitFor(
+        page,
+        "并排下脉络栏还在",
+        () =>
+          document.querySelectorAll('[data-testid="outline-list"] [data-testid^="outline-item-"]')
+            .length > 0,
+      );
+      await page.evaluate(() => {
+        const scroller = document.querySelector<HTMLElement>('[data-testid="reader-scroll"]');
+        if (scroller) {
+          scroller.scrollTo({ top: scroller.scrollHeight / 2 });
+        }
+      });
+      await waitFor(
+        page,
+        "并排下当前节跟着亮",
+        () => !!document.querySelector('[data-testid="outline-list"] .op-item.is-current'),
+      );
+      await page.waitForTimeout(600);
+      return;
+    }
     case "knowledge":
       // 「脉络」标签的图谱一侧（四期 M2 的「知识」标签，P5B3/E4 起挪到这一侧）：切到图谱，
       // 等子图与三元组列表都画出来。

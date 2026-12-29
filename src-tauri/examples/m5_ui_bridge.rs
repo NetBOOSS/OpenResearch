@@ -427,6 +427,18 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
             arg("apiKey").as_str(),
             arg("providerId").as_i64(),
         ))),
+        // 五期 E-2 取证（P5E2/F5）：替后台 worker 把页面点了「重新抽取」的那篇抽掉（真实模型），
+        // 见 [`debug_reextract_paper`]。放到异步运行时上，立刻回「已开始」：进度页面自己两秒一读。
+        "debug_reextract_paper" => {
+            let app = Arc::clone(app);
+            let paper_id = num("paperId");
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = debug_reextract_paper(app, paper_id).await {
+                    eprintln!("debug_reextract_paper 没跑完：{error}");
+                }
+            });
+            Ok(Delivered::Value(json!({ "started": true, "paperId": paper_id })))
+        }
 
         // ---------- 同步命令 ----------
         "read_paper" => {
@@ -935,6 +947,13 @@ fn sync_command(
             conn,
             num("paperId"),
         )),
+        // 脉络一侧状态行的「重新抽取」（P5E2/F0）：与 commands.rs 的 kg_reextract_paper 相同——
+        // 顶掉当前指纹的完整批次、手动入队。真去抽的是上面的 debug_reextract_paper（桥例不跑产线）。
+        "kg_reextract_paper" => {
+            let done = paper_reader_lib::brain::edit::reextract_paper(conn, num("paperId"));
+            app.brain.wake();
+            json_of(done)
+        }
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }
 }
@@ -1106,6 +1125,81 @@ async fn test_model_provider_connection(
         Ok(endpoint) => llm::test_connection(&endpoint).await,
         Err(error) => llm::ConnectionTestResult::failed(std::time::Duration::ZERO, error),
     })
+}
+
+/// 取证（五期 E-2，P5E2/F5）：替后台 worker 把排着队的一篇抽掉——认领、产线、收尾，与
+/// [`paper_reader_lib::brain::queue::QueueService::tick`] 认领之后那几步相同。桥例不跑抽取产线，
+/// 页面上点「重新抽取」（`kg_reextract_paper`）入了队也没有人在做。
+///
+/// 入队不在这里：页面点按钮走的是真命令。放在异步运行时上跑、立刻返回——启用中的模型思考得久时
+/// 一篇要抽几十分钟，连接等不了（页面那头本来就是两秒一读地看进度）。
+async fn debug_reextract_paper(app: Arc<AppState>, paper_id: i64) -> Result<(), String> {
+    let (job, provider) = {
+        let conn = app
+            .db
+            .lock()
+            .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+        // 认领挑的是排最前的手动篇：排在那儿的不是这一篇就不认领（认领了就得替它做完）。
+        let next: Option<i64> = rusqlite::OptionalExtension::optional(conn.query_row(
+            "SELECT paper_id FROM kg_queue WHERE status = 'pending' AND manual = 1 ORDER BY id LIMIT 1",
+            [],
+            |row| row.get(0),
+        ))
+        .map_err(|e| e.to_string())?;
+        match next {
+            Some(next) if next == paper_id => {}
+            Some(other) => return Err(format!("排在最前的手动篇是第 {other} 篇，不是第 {paper_id} 篇")),
+            None => return Err(format!("第 {paper_id} 篇没有在排队（先在页面上点「重新抽取」）")),
+        }
+        let job = paper_reader_lib::brain::queue::claim_next(&conn, true)?
+            .ok_or_else(|| "没有认领到活：这篇还没有页文本缓存".to_string())?;
+        let provider = paper_reader_lib::provider::get_active_provider(&conn)?
+            .ok_or_else(|| "没有启用中的模型配置".to_string())?;
+        (job, provider)
+    };
+    // 与 worker 相同：不带「关思考」的写法，等模型的时候不占着数据库锁。
+    let endpoint = llm::Endpoint::from(&provider);
+    let started = std::time::Instant::now();
+    let outcome = paper_reader_lib::brain::pipeline::extract_paper(
+        app.db.as_ref(),
+        &endpoint,
+        &provider.name,
+        job.paper_id,
+    )
+    .await;
+    let brief = match &outcome {
+        Ok(summary) => format!(
+            "{} 段，{} 条三元组，按指纹跳过={}，噪声过滤 {}，解析失败 {}，落库 {} 个实体 / {} 条关系，token 提示 {} / 补全 {}",
+            summary.segments_total,
+            summary.triples,
+            summary.skipped_same_fingerprint,
+            summary.noise_filtered,
+            summary.parse_failed_segments,
+            summary.stored.entities,
+            summary.stored.relations,
+            summary.prompt_tokens,
+            summary.completion_tokens,
+        ),
+        Err(message) => format!("失败：{message}"),
+    };
+    let (fingerprint, error) = match &outcome {
+        Ok(summary) => (summary.fingerprint.clone(), String::new()),
+        Err(message) => (String::new(), message.clone()),
+    };
+    {
+        let conn = app
+            .db
+            .lock()
+            .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+        paper_reader_lib::brain::queue::finish(&conn, job.paper_id, &fingerprint, &error)?;
+    }
+    println!(
+        "debug_reextract_paper：第 {} 篇，模型 {}，用时 {:.1} 秒；{brief}",
+        job.paper_id,
+        provider.model,
+        started.elapsed().as_secs_f64()
+    );
+    outcome.map(|_| ())
 }
 
 /// 见 `commands::submitted_api_key`（私有）：表单提交的 Key → 实际使用的 Key。

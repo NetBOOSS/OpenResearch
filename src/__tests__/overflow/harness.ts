@@ -40,6 +40,12 @@ if (OUT_DIR) {
   mkdirSync(OUT_DIR, { recursive: true });
 }
 
+/**
+ * 右栏工具箱的宽度（px）：设了就先写进本地存储再打开应用。五期 E-2 的验收要右栏 260 / 340 / 560
+ * 三档宽度各量一遍（P5E2），每跑一遍换一个值；不设就是应用平时的宽度（340）。
+ */
+export const TOOLBOX_WIDTH = process.env.OVERFLOW_TOOLBOX_WIDTH ?? "";
+
 export interface Harness {
   browser: Browser;
   context: BrowserContext;
@@ -94,6 +100,11 @@ export async function openApp(
     locale: "zh-CN",
   });
   const page = await context.newPage();
+  if (TOOLBOX_WIDTH) {
+    await page.addInitScript({
+      content: `localStorage.setItem("paper-reader.toolbox-width", ${JSON.stringify(TOOLBOX_WIDTH)});`,
+    });
+  }
   if (initScript) {
     await page.addInitScript(initScript);
   }

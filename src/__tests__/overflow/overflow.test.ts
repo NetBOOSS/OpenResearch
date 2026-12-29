@@ -46,6 +46,7 @@ import {
 import { formatFindings, measureOverflow, type OverflowReport } from "./measure";
 import {
   BRIDGE_ONLY_VIEWS,
+  FAKE_ONLY_VIEWS,
   VIEWS,
   openConversation,
   openPaper,
@@ -109,6 +110,10 @@ const VIEW_TITLES: Record<ViewName, string> = {
   // 「脉络」标签的两侧（P5B3/E4）：脉络 = 节目录（书签 / 页文本认出的标题），图谱 = 原「知识」标签的内容。
   outline: "脉络一侧 · 节目录（PDF 书签）",
   "outline-headings": "脉络一侧 · 节目录（页文本认出的标题）",
+  // 每一节的内容（五期 E-2，P5E2）：展开态、没配模型的状态行、并排译文下的脉络栏。
+  "outline-content": "脉络一侧 · 每节内容的展开态",
+  "outline-no-model": "脉络一侧 · 没配模型（状态行去设置）",
+  "outline-split": "脉络一侧 · 并排译文开着",
   knowledge: "图谱一侧（三元组列表与 2D 小图）",
   "knowledge-fullscreen": "知识 · 3D 全屏",
   brain: "科研大脑 · 全库 3D 图谱",
@@ -117,9 +122,23 @@ const VIEW_TITLES: Record<ViewName, string> = {
   "assistant-permission": "科研助手 · 写操作确认",
 };
 
+/**
+ * 「并排译文开着」那个视图只在窗口不窄于原型的设计宽度（1440）时量（五期 E-2）。
+ * 更窄的窗口里，工具箱开着再并排，阅读器自己那一摊会溢出：译文条上的按钮伸出工具条、原栏 /
+ * 译文栏撞到适宽的下限（0.3 倍）出横向滚动——右栏 340 × 1100、右栏 560 × 1100 / 1280、
+ * 960 × 340 / 560 都量到过（P5E2 验收报告列了读数）。那是阅读器既有的极限布局，不是脉络栏的事；
+ * 脉络栏自己不溢出的是另外四个视图（三档宽度 × 三档窗口九格全量）。这个视图在这里只管
+ * 「并排时脉络栏可见、照常跟随、自己不溢出」。
+ */
+function splitViewRunsHere(size: Size): boolean {
+  return size.width >= VIEWPORT.width;
+}
 const BACKEND: Backend = BRIDGE ? "bridge" : "fake";
 const ONLY = (process.env.OVERFLOW_VIEWS ?? "").split(",").filter(Boolean) as ViewName[];
-const RUNNABLE = BRIDGE ? VIEWS : VIEWS.filter((view) => !BRIDGE_ONLY_VIEWS.includes(view));
+// 两头各有只在一种后端上跑得了的视图：要真 sidecar 的只有联调桥跑，要拨样本开关的只有假后端跑。
+const RUNNABLE = BRIDGE
+  ? VIEWS.filter((view) => !FAKE_ONLY_VIEWS.includes(view))
+  : VIEWS.filter((view) => !BRIDGE_ONLY_VIEWS.includes(view));
 const VIEWS_TO_RUN = ONLY.length > 0 ? RUNNABLE.filter((view) => ONLY.includes(view)) : RUNNABLE;
 
 /** 各后端的样本数据入口（fake 的在 fakeBackend.ts，bridge 的从环境变量读）。 */
@@ -303,7 +322,7 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
       for (const theme of THEMES) {
         const name = `${VIEW_TITLES[view]}（${view}）· ${theme === "dark" ? "深色" : "浅色"} · ${sizeLabel}`;
         const fileStem = `${view}-${theme}${sizeSuffix(size)}`;
-        it.concurrent(
+        it.skipIf(view === "outline-split" && !splitViewRunsHere(size)).concurrent(
           name,
           async () => {
             const release = await take();
@@ -314,7 +333,11 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
                 vite.base,
                 BACKEND,
                 BACKEND === "fake"
-                  ? fakeInitScript(theme)
+                  ? fakeInitScript(
+                      theme,
+                      // 「没配模型」那个视图：拨样本里的开关，脉络状态行才露出「配置模型后生成要点」。
+                      view === "outline-no-model" ? { digestModelConfigured: false } : {},
+                    )
                   : OUT_DIR
                     ? (await import("./recorder")).RECORDER_INIT
                     : undefined,
