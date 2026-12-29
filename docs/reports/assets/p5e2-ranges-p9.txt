@@ -1,0 +1,35 @@
+{"pdf":"paper-reader-import-55192-1798373241411016000-1.pdf","pages":21,"blocks":426,"bookmarks":34,"counts":{"title":31,"dest":3,"page":0,"none":0},"headingsRecognized":10,"destSample":[["0",{"page":1,"x":70.866,"y":223.922,"raw":"[{\"name\":\"XYZ\"},70.866,223.922,null]"}],["1",{"page":2,"x":306.142,"y":460.895,"raw":"[{\"name\":\"XYZ\"},306.142,460.895,null]"}],["2",{"page":3,"x":306.142,"y":733.668,"raw":"[{\"name\":\"XYZ\"},306.142,733.668,null]"}]]}
+0        L0 p1   title 块x30   6113字 | Introduction                                 | Evidential Graph Reasoning for LLM Factuality: A Belief-Function  ⟶  Reasoning on AVeriTeC and PubHealth with
+1        L0 p2   title 块x7    3904字 | Related Work                                 | 2 Related Work  ⟶  by iterated pairwise combination. The fo
+2        L0 p3   title 块x2     615字 | Evidential Graph Reasoning                   | 3 Evidential Graph Reasoning  ⟶  We present Evidential Graph Reasoning, a
+2.0      L1 p3   title 块x2     671字 | Evidence Context Construction                | 3.1 Evidence Context Construction  ⟶  We construct evidence graphs from raw te
+2.1      L1 p3   title 块x30   8978字 | Graph Belief Function                        | 3.2 Graph Belief Function  ⟶  verdict is arg max over the three; when 
+3        L0 p6   title 块x2     137字 | Evaluation                                   | 4 Evaluation  ⟶  We first describe the experimental setup
+3.0      L1 p6   title 块x16   5154字 | Experimental Setup                           | 4.1 Experimental Setup  ⟶  on Gold, and k=4 on Docs (92.2), matchin
+3.1      L1 p7   title 块x16   6002字 | Experiments                                  | 4.2 Experiments  ⟶  The comparison of Belief fusion against 
+3.2      L1 p8   title 块x25   5201字 | Analysis                                     | 4.3 Analysis  ⟶  four benchmarks, significantly on Answer
+4        L0 p9   title 块x54  13204字 | Conclusion                                   | 5 Conclusion  ⟶  Xiangrong Zhu, Yuexiang Xie, Yi Liu, Yal
+5        L0 p13  title 块x1      10字 | Appendix                                     | A Appendix  ⟶  A Appendix
+5.0      L1 p13  title 块x6    2877字 | Evidence Context Construction Details        | A.1 Evidence Context Construction Details Claims and evidential   ⟶  which returns a single minimum-cost tree
+5.1      L1 p13  title 块x22   3864字 | LLM-guided Graph Extraction                  | A.2 LLM-guided Graph Extraction  ⟶  In addition to graph construction, we ap
+5.2      L1 p14  title 块x5    1910字 | Graph Extractions Analyses                   | A.3 Graph Extractions Analyses  ⟶  Duplicate rates are low for Answer, Docs
+5.3      L1 p15  title 块x1      37字 | Details of Graph Reasoning Method            | A.4 Details of Graph Reasoning Method  ⟶  A.4 Details of Graph Reasoning Method
+5.3.0    L2 p15  title 块x25   3440字 | Indirect Entity Identification               | A.4.1 Indirect Entity Identification  ⟶  Figure 5 shows the prompt to generate di
+5.4      L1 p15  title 块x11   2868字 | Entity Contextualization:                    | A.5 Entity Contextualization:  ⟶  In addition, we provide a link to the ex
+5.5      L1 p16  title 块x2     119字 | Details of Triple Scorer Template            | A.6 Details of Triple Scorer Template  ⟶  Figure 7 details the template used to sc
+5.6      L1 p16  title 块x2     143字 | Compound-pattern (group) Identifier          | A.7 Compound-pattern (group) Identifier  ⟶  Figure 8 shows the details the template 
+5.7      L1 p16  dest  块x5    1229字 | Details of Validation and Score Generation   | A.8 Details of Validation and Score  ⟶  The final output is constrained to one o
+6        L0 p16  title 块x24   2426字 | Triple Extraction Statistics                 | B Triple Extraction Statistics  ⟶  Beyond count, the matched triples also d
+7        L0 p17  title 块x4    1324字 | Computational cost                           | C Computational cost  ⟶  eration one further call when the LLM-as
+8        L0 p17  title 块x64   5218字 | Compositional Operator Definitions           | D Compositional Operator Definitions  ⟶  In each case ˜mφ({C, R}) = 1 − ˜mφ({C}) 
+8.0      L1 p18  title 块x5     804字 | Effect of root-level top-k filtering         | D.1 Effect of root-level top-k filtering  ⟶  evaluated on the deployed configuration 
+9        L0 p19  title 块x1      28字 | Conflict-preserving fusion                   | E Conflict-preserving fusion  ⟶  E Conflict-preserving fusion
+9.0      L1 p19  title 块x15   3311字 | Yager conflict mass                          | E.1 Yager conflict mass  ⟶  Class-prior bound on conflict gating. Co
+10       L0 p19  title 块x18   2430字 | Cost-sensitive Verdict Rule                  | F Cost-sensitive Verdict Rule  ⟶  Table 11: Largest change in Hybrid macro
+11       L0 p20  title 块x1      53字 | Additional analyses                          | G Additional analyses G.1 The Confidence Parameter γφ  ⟶  G Additional analyses G.1 The Confidence
+11.0     L1 p20  dest  块x1     372字 | The Confidence Parameter                     | The confidence γφ is supplied by the group identifier rather tha  ⟶  The confidence γφ is supplied by the gro
+11.0.0   L2 p20  dest  块x1    1092字 | Sensitivity to and                           | Both parameters scale the polar mass reaching the root, so their  ⟶  Both parameters scale the polar mass rea
+12       L0 p20  title 块x11   2946字 | Cross-LLM analysis                           | H Cross-LLM analysis  ⟶  In addition, Per-class inspection shows 
+13       L0 p21  title 块x2     221字 | Paired bootstrap confidence intervals        | I Paired bootstrap confidence intervals  ⟶  Table 12 reports the differences between
+14       L0 p21  title 块x11   1365字 | L1 versus L2 BBA construction                | J L1 versus L2 BBA construction  ⟶  benchmark root top-k, Hybrid deferral). 
+15       L0 p21  title 块x4     589字 | Summation versus Yager fusion                | K Summation versus Yager fusion  ⟶  archy, κ, root top-k and deferral fixed 

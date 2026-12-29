@@ -1,0 +1,924 @@
+[
+ {
+  "key": "0",
+  "title": "Introduction",
+  "level": 0,
+  "position": 0,
+  "status": "done",
+  "summary": "介绍RAG证据不透明问题，提出基于Dempster–Shafer的证据图推理方法及检索绑定边界发现。",
+  "points": [
+   {
+    "text": "RAG中各事实对判定的影响未显式建模，证据弱或冲突仍会给出判定。",
+    "source": 6
+   },
+   {
+    "text": "59–92%匹配三元组无极性，18–50%被驳斥主张的大多数证据反而支持它。",
+    "source": 15
+   },
+   {
+    "text": "贡献：证据图融合方法、多模型评估、识别检索绑定边界及中性三元率等无标签筛选手段。",
+    "source": 17
+   }
+  ],
+  "paragraph_count": 17,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 3527,
+  "completion_tokens": 347,
+  "elapsed_ms": 5816,
+  "updated_at": "2026-12-29 21:57:21"
+ },
+ {
+  "key": "1",
+  "title": "Related Work",
+  "level": 0,
+  "position": 1,
+  "status": "done",
+  "summary": "本节回顾分解式事实核查、图 RAG 与冲突感知验证三条相关研究脉络并对比差异。",
+  "points": [
+   {
+    "text": "FactScore 分解主张为句子级原子事实，本研究还分解证据图为三元组。",
+    "source": 2
+   },
+   {
+    "text": "区别于分解标注类方法，本文用显式信念函数融合证据并量化冲突与弃权。",
+    "source": 2
+   },
+   {
+    "text": "GraphRAG 等图 RAG 将证据组合交给 LLM 完成。",
+    "source": 4
+   },
+   {
+    "text": "本文则通过显式信念融合计算判定结果。",
+    "source": 4
+   },
+   {
+    "text": "FLEEK 不识别具体支持事实也不量化依据程度，信念质量可量化支持强度。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 6,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2734,
+  "completion_tokens": 250,
+  "elapsed_ms": 4638,
+  "updated_at": "2026-12-29 21:57:26"
+ },
+ {
+  "key": "2",
+  "title": "Evidential Graph Reasoning",
+  "level": 0,
+  "position": 2,
+  "status": "done",
+  "summary": "提出证据图推理方法，通过对检索图证据的信念函数融合输出三种判定结果。",
+  "points": [
+   {
+    "text": "判定由信念函数融合证据图算出，而非交给语言模型。",
+    "source": 1
+   },
+   {
+    "text": "流程：文档与主张转知识图，检索子图，为三元组证据打分后融合。",
+    "source": 1
+   },
+   {
+    "text": "输出三种结果：证实、反驳、证据不足。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 447,
+  "completion_tokens": 97,
+  "elapsed_ms": 1848,
+  "updated_at": "2026-12-29 21:57:32"
+ },
+ {
+  "key": "2.0",
+  "title": "Evidence Context Construction",
+  "level": 1,
+  "position": 3,
+  "status": "done",
+  "summary": "本节介绍用 LLM 开放信息抽取构建证据图并用斯坦纳树剪枝得到上下文子图。",
+  "points": [
+   {
+    "text": "用少样本思维链模板从原文抽三元组构建证据图，主张同法抽取。",
+    "source": 1
+   },
+   {
+    "text": "用文本嵌入余弦相似度匹配实体以消解同一实体的不同变体。",
+    "source": 1
+   },
+   {
+    "text": "结合匹配实体邻域提供上下文，构成 Gctx=(V,E)。",
+    "source": 1
+   },
+   {
+    "text": "用全斯坦树最小化将 Gctx 剪枝为连通子图。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 464,
+  "completion_tokens": 135,
+  "elapsed_ms": 2490,
+  "updated_at": "2026-12-29 21:57:35"
+ },
+ {
+  "key": "2.1",
+  "title": "Graph Belief Function",
+  "level": 1,
+  "position": 4,
+  "status": "done",
+  "summary": "介绍基于 Dempster–Shafer 理论的图信念函数（GBF）及其层次化扩展 H-GBF，用于从三元组证据估计声明可信度。",
+  "points": [
+   {
+    "text": "证据极性：五点量表 −2 到 +2；权重 Wi 只反映证据关系强度。",
+    "source": 3
+   },
+   {
+    "text": "Wi 是证据关系属性，非语言模型对自身标注的置信度。",
+    "source": 3
+   },
+   {
+    "text": "间接证据振幅平方即 L2 构造，使间接证据弱四倍。",
+    "source": 6
+   },
+   {
+    "text": "采用 Yager 规则 n 元批量组合，冲突重分配给无知集，弃权无需调阈值。",
+    "source": 9
+   },
+   {
+    "text": "H-GBF 将 BBA 组织成有根 DAG，扁平 GBF 是退化情形。",
+    "source": 16
+   }
+  ],
+  "paragraph_count": 27,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 5853,
+  "completion_tokens": 440,
+  "elapsed_ms": 6812,
+  "updated_at": "2026-12-29 21:57:42"
+ },
+ {
+  "key": "3",
+  "title": "Evaluation",
+  "level": 0,
+  "position": 5,
+  "status": "done",
+  "summary": "本节先介绍实验设置，再报告四个基准的结果，并分析符号融合的帮助。",
+  "points": [
+   {
+    "text": "实验设置之后报告四个基准上的结果。",
+    "source": 1
+   },
+   {
+    "text": "分析符号融合在哪些方面有帮助。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 357,
+  "completion_tokens": 59,
+  "elapsed_ms": 1422,
+  "updated_at": "2026-12-29 21:57:43"
+ },
+ {
+  "key": "3.0",
+  "title": "Experimental Setup",
+  "level": 1,
+  "position": 6,
+  "status": "done",
+  "summary": "介绍实验设置：AVeriTeC 数据集与三个难度递增基准、准确率与宏 F1 指标、抽取匹配统计及实现细节。",
+  "points": [
+   {
+    "text": "使用 AVeriTeC 共享任务知识库，4,568 条声明，四类标注映射为三类。",
+    "source": 1
+   },
+   {
+    "text": "τ=0.60 在 Gold/Docs 剔除 87–88% 三元组。",
+    "source": 5
+   },
+   {
+    "text": "Answer 上仅剔除 13%，因其证据直接针对声明撰写。",
+    "source": 5
+   },
+   {
+    "text": "抽取用 GPT-4.1 少样本思维链模板。",
+    "source": 6
+   },
+   {
+    "text": "检索用 Qwen3-Embedding-0.6B，阈值 τ=0.60。",
+    "source": 6
+   }
+  ],
+  "paragraph_count": 10,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 3360,
+  "completion_tokens": 379,
+  "elapsed_ms": 5943,
+  "updated_at": "2026-12-29 21:57:49"
+ },
+ {
+  "key": "3.1",
+  "title": "Experiments",
+  "level": 1,
+  "position": 7,
+  "status": "done",
+  "summary": "本节通过证据质量分析和四基准实验，展示 H-GBF 融合方法相对基线的表现及其对检索质量的依赖。",
+  "points": [
+   {
+    "text": "PubHealth 上分层使已判定准确率从 69.03 降至 63.27。",
+    "source": 8
+   }
+  ],
+  "paragraph_count": 8,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 3463,
+  "completion_tokens": 462,
+  "elapsed_ms": 6451,
+  "updated_at": "2026-12-29 21:57:56"
+ },
+ {
+  "key": "3.2",
+  "title": "Analysis",
+  "level": 1,
+  "position": 8,
+  "status": "done",
+  "summary": "通过诊断实验分析各组件与失败模式：来源计数控制、弃权规则、误导与稀疏证据影响及底层 LLM 依赖。",
+  "points": [
+   {
+    "text": "余弦折扣与去重未提升宏F1，按极性根过滤有效，计数膨胀应限制来源数。",
+    "source": 1
+   },
+   {
+    "text": "缩放 m(Θ) 恢复 F1 主要靠增加弃权，故保留未加权规则。",
+    "source": 2
+   },
+   {
+    "text": "无知驱动弃权是冲突驱动的 3–6 倍，πLLM 解决其中 72–79%。",
+    "source": 3
+   },
+   {
+    "text": "冲突触发门控的覆盖精度上限低于 50%。",
+    "source": 3
+   },
+   {
+    "text": "但宏F1 54.03 低于 56.45，因融合放大误导证据。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 8,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 3318,
+  "completion_tokens": 683,
+  "elapsed_ms": 8954,
+  "updated_at": "2026-12-29 21:58:05"
+ },
+ {
+  "key": "4",
+  "title": "Conclusion",
+  "level": 0,
+  "position": 9,
+  "status": "done",
+  "summary": "总结证据图推理方法：训练-free符号化融合KG三元组信念，实验显示低噪声下优于RAG与GraphRAG，但存在Yager规则与校准限制。",
+  "points": [
+   {
+    "text": "无需训练，用信念函数融合三元组判定，证据不定则弃权交LLM。",
+    "source": 1
+   },
+   {
+    "text": "H-GBF比GraphRAG准确率高20–23个百分点。",
+    "source": 2
+   },
+   {
+    "text": "Docs级92%噪声时增益消失，一半证据有符号错误时macro-F1低于基线。",
+    "source": 2
+   },
+   {
+    "text": "未来工作：用高无知质量m(Θ)触发进一步检索或工具调用。",
+    "source": 3
+   },
+   {
+    "text": "局限：Yager规则无法区分证据缺失与强矛盾，且极性得分未校准可靠性。",
+    "source": 5
+   }
+  ],
+  "paragraph_count": 7,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2486,
+  "completion_tokens": 256,
+  "elapsed_ms": 4708,
+  "updated_at": "2026-12-29 21:57:31"
+ },
+ {
+  "key": "5.0",
+  "title": "Evidence Context Construction Details",
+  "level": 1,
+  "position": 11,
+  "status": "done",
+  "summary": "介绍用LLM构建知识图谱并通过全斯坦纳树提取主张相关证据上下文。",
+  "points": [
+   {
+    "text": "选择LLM少样本来做OIE，实验显示其优于Rule-based等方法。",
+    "source": 1
+   },
+   {
+    "text": "设计基于LLM的抽取流程，含一句多宾语示例，主张也做图抽取。",
+    "source": 2
+   },
+   {
+    "text": "用文本嵌入余弦相似度匹配实体，上下文化两跳邻居并用Wikidata三元组丰富。",
+    "source": 3
+   },
+   {
+    "text": "匹配实体及其一跳邻居构成断言的上下文图Gctx=(V,E)。",
+    "source": 4
+   },
+   {
+    "text": "终端集为论断实体及余弦相似度≥τ_match匹配的实体。",
+    "source": 5
+   }
+  ],
+  "paragraph_count": 6,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2177,
+  "completion_tokens": 259,
+  "elapsed_ms": 5586,
+  "updated_at": "2026-12-29 21:58:10"
+ },
+ {
+  "key": "5.1",
+  "title": "LLM-guided Graph Extraction",
+  "level": 1,
+  "position": 12,
+  "status": "done",
+  "summary": "本节介绍用 LLM 提示模板从文本抽取三元组构建知识图谱及后处理。",
+  "points": [
+   {
+    "text": "先做 NER，主宾语限定为命名实体以减少歧义。",
+    "source": 2
+   },
+   {
+    "text": "多词实体用下划线规范化，输出为 N-Triples 格式。",
+    "source": 2
+   },
+   {
+    "text": "模板含正反示例引导模型，复杂句分解为多个相关三元组。",
+    "source": 3
+   },
+   {
+    "text": "输出约束：仅返回三元组，输入不完整时输出空字符串。",
+    "source": 4
+   },
+   {
+    "text": "后处理保证 N-Triples 结构一致并给主题实体唯一标识符。",
+    "source": 7
+   }
+  ],
+  "paragraph_count": 7,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 699,
+  "completion_tokens": 151,
+  "elapsed_ms": 2518,
+  "updated_at": "2026-12-29 21:58:13"
+ },
+ {
+  "key": "5.2",
+  "title": "Graph Extractions Analyses",
+  "level": 1,
+  "position": 13,
+  "status": "done",
+  "summary": "本节用六项诊断指标比较 GPT-4.1 与 Qwen3.5-397B 的图抽取质量。",
+  "points": [
+   {
+    "text": "自环率低于 0.7%，空宾语率低于 0.1%。",
+    "source": 2
+   },
+   {
+    "text": "Ent/Triple 低于约 0.9 表示实体复用、图不碎片化，利于化合物识别。",
+    "source": 1
+   },
+   {
+    "text": "Qwen3.5-397B 在五项诊断上不劣于 GPT-4.1，抽取质量难以区分。",
+    "source": 4
+   },
+   {
+    "text": "主实验选用 GPT-4.1 以保证 API 稳定性与工具链可复现。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 4,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2051,
+  "completion_tokens": 354,
+  "elapsed_ms": 5237,
+  "updated_at": "2026-12-29 21:58:18"
+ },
+ {
+  "key": "5.3.0",
+  "title": "Indirect Entity Identification",
+  "level": 2,
+  "position": 15,
+  "status": "done",
+  "summary": "针对实体间接提及导致匹配召回率低的问题，提出间接实体识别，生成实体的显著 (relation_type, property_value) 对辅助识别。",
+  "points": [
+   {
+    "text": "名称变体与未明确命名导致精确字符串匹配召回率偏低。",
+    "source": 3
+   },
+   {
+    "text": "示例为 Donald Trump 生成 spouse 等显著属性。",
+    "source": 5
+   },
+   {
+    "text": "所得属性作为额外 KG 三元组纳入查询表示。",
+    "source": 8
+   }
+  ],
+  "paragraph_count": 8,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1736,
+  "completion_tokens": 204,
+  "elapsed_ms": 3904,
+  "updated_at": "2026-12-29 21:58:22"
+ },
+ {
+  "key": "5.4",
+  "title": "Entity Contextualization:",
+  "level": 1,
+  "position": 16,
+  "status": "done",
+  "summary": "本节介绍实体语境化步骤，通过子图、标签编号、限定短语和 Wikidata 链接消歧实体。",
+  "points": [
+   {
+    "text": "KGQA 与 Graph-RAG 通常用实体至多 2 跳邻域作上下文。",
+    "source": 1
+   },
+   {
+    "text": "大规模 KG 抽取中资源文档大，同一实体会以多种形式出现。",
+    "source": 1
+   },
+   {
+    "text": "实体多形式出现时只采用最完整形式，并对不唯一的实体和谓词添加标签编号。",
+    "source": 3
+   },
+   {
+    "text": "例如给 tax_provisions 加 ti 标签，形成唯一上下文的三元组。",
+    "source": 3
+   },
+   {
+    "text": "对一般名称拼接限定性短语消歧，短语由源材料上下文推断。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 6,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1763,
+  "completion_tokens": 238,
+  "elapsed_ms": 4407,
+  "updated_at": "2026-12-29 21:58:26"
+ },
+ {
+  "key": "5.7",
+  "title": "Details of Validation and Score Generation",
+  "level": 1,
+  "position": 19,
+  "status": "done",
+  "summary": "介绍 LLM-as-Judge 评估论断的提示设计与输出标签设定。",
+  "points": [
+   {
+    "text": "输入为论断与证据图谱三元组，要求生成解释支持或反驳的理由。",
+    "source": 2
+   },
+   {
+    "text": "提示要求先逐个三元组分析关系，再给出最终判定，确保推理基于图证据。",
+    "source": 3
+   },
+   {
+    "text": "提示模板见 Figure 9。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 4,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1361,
+  "completion_tokens": 162,
+  "elapsed_ms": 3263,
+  "updated_at": "2026-12-29 21:58:29"
+ },
+ {
+  "key": "6",
+  "title": "Triple Extraction Statistics",
+  "level": 0,
+  "position": 20,
+  "status": "done",
+  "summary": "本节统计各基准三元组抽取的剪枝比例与质量差异。",
+  "points": [
+   {
+    "text": "Gold 和 Docs 在门控丢弃 87–88% 三元组。",
+    "source": 3
+   },
+   {
+    "text": "Answer 因证据聚焦仅丢弃 13%。",
+    "source": 3
+   },
+   {
+    "text": "证据预算差超一个数量级：Answer 5.3 个/论断，Docs 92.2 个。",
+    "source": 3
+   },
+   {
+    "text": "|E|=1 时每个极性叶节点贡献约 ¯mC≈0.1。",
+    "source": 4
+   },
+   {
+    "text": "直接极性三元组（|E|=2）质量达 ¯mC≈0.95。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 4,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1491,
+  "completion_tokens": 305,
+  "elapsed_ms": 6422,
+  "updated_at": "2026-12-29 21:58:36"
+ },
+ {
+  "key": "7",
+  "title": "Computational cost",
+  "level": 0,
+  "position": 21,
+  "status": "done",
+  "summary": "统计两数据集的 token 量与 LLM 调用次数，并给出离线图谱构建成本。",
+  "points": [
+   {
+    "text": "AVeriTeC 1,200 条声明共约 95M token。",
+    "source": 1
+   },
+   {
+    "text": "PubHealth 1,230 条声明共约 32M token。",
+    "source": 1
+   },
+   {
+    "text": "图提取每条主张平均发起 21 次 LLM 调用。",
+    "source": 2
+   },
+   {
+    "text": "三元组评分每个保留三元组调用一次，GBF 本身不增加调用。",
+    "source": 3
+   },
+   {
+    "text": "图谱构建成本 AVeriTeC 约 602、PubHealth 约 221。",
+    "source": 3
+   }
+  ],
+  "paragraph_count": 3,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1864,
+  "completion_tokens": 288,
+  "elapsed_ms": 4449,
+  "updated_at": "2026-12-29 21:58:40"
+ },
+ {
+  "key": "8",
+  "title": "Compositional Operator Definitions",
+  "level": 0,
+  "position": 22,
+  "status": "done",
+  "summary": "定义复合节点各类算子如何由子节点 BBA 计算一致性界。",
+  "points": [
+   {
+    "text": "复合节点由类型特定算子根据子节点 BBA 算一致性界（Table 1）。",
+    "source": 1
+   },
+   {
+    "text": "合取：支持度用 noisy-AND，反驳度用 noisy-OR。",
+    "source": 2
+   },
+   {
+    "text": "链式：强度取决于最弱肯定环节，最强反驳传播。",
+    "source": 3
+   },
+   {
+    "text": "时间：顺序关系由组标识符评估，μ 为跨子节点最小组合极性质量。",
+    "source": 4
+   },
+   {
+    "text": "聚合：软阈值计数超过 τ_a 时复合命题成立，τ_a 默认为 1。",
+    "source": 12
+   }
+  ],
+  "paragraph_count": 15,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2137,
+  "completion_tokens": 230,
+  "elapsed_ms": 4177,
+  "updated_at": "2026-12-29 21:58:44"
+ },
+ {
+  "key": "8.0",
+  "title": "Effect of root-level top-k filtering",
+  "level": 1,
+  "position": 23,
+  "status": "done",
+  "summary": "根级 top-k 过滤在 κrefute 配置下提升 Gold 和 Docs，且不损害任何基准。",
+  "points": [
+   {
+    "text": "过滤使 Gold 提升 +0.70 mF1，Docs 提升 +1.49 mF1。",
+    "source": 1
+   },
+   {
+    "text": "Answer 与 PubHealth 用 k=0，两行按构造相同。",
+    "source": 1
+   },
+   {
+    "text": "预测的 k 未使任何基准性能下降。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 402,
+  "completion_tokens": 101,
+  "elapsed_ms": 1833,
+  "updated_at": "2026-12-29 21:58:46"
+ },
+ {
+  "key": "9.0",
+  "title": "Yager conflict mass",
+  "level": 1,
+  "position": 25,
+  "status": "done",
+  "summary": "量化 Yager 规则吸收的冲突质量 K，指出其将分歧与无知混同，并提出 m(∅) 表述区分二者。",
+  "points": [
+   {
+    "text": "用缓存的逐三元组 L2 BBA 重算各主张的冲突量 K。",
+    "source": 1
+   },
+   {
+    "text": "分歧子集上 K 均超 0.6，约 80% 被 argmax 判为 NEI。",
+    "source": 1
+   },
+   {
+    "text": "冲突门控覆盖规则精度受类先验限制低于 50%，故无条件延迟是合理默认。",
+    "source": 8
+   }
+  ],
+  "paragraph_count": 8,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 2824,
+  "completion_tokens": 304,
+  "elapsed_ms": 4673,
+  "updated_at": "2026-12-29 21:58:51"
+ },
+ {
+  "key": "10",
+  "title": "Cost-sensitive Verdict Rule",
+  "level": 0,
+  "position": 26,
+  "status": "done",
+  "summary": "用代价敏感加权裁决规则检验 macro-F1 差距是否源于决策规则而非融合。",
+  "points": [
+   {
+    "text": "原规则是无权重 arg max，偏准确率且低估少数类。",
+    "source": 1
+   },
+   {
+    "text": "按证据理论加权规则替换，α>1 增加弃权、推迟到基线。",
+    "source": 4
+   },
+   {
+    "text": "α 在 50/50 开发集上调优，在留出一半上配对评估。",
+    "source": 4
+   },
+   {
+    "text": "79–86% 判定为延迟决策，差距是决策规则产物，部署保留未加权规则。",
+    "source": 5
+   }
+  ],
+  "paragraph_count": 5,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1609,
+  "completion_tokens": 219,
+  "elapsed_ms": 3976,
+  "updated_at": "2026-12-29 21:58:55"
+ },
+ {
+  "key": "11.0",
+  "title": "The Confidence Parameter",
+  "level": 1,
+  "position": 28,
+  "status": "done",
+  "summary": "本节说明置信度参数由组标识符给出、不经证据计算，并需检验结果对其取值的依赖性。",
+  "points": [
+   {
+    "text": "置信度γ_φ由组标识符提供，非由证据计算。",
+    "source": 1
+   },
+   {
+    "text": "γ_φ表示标识符对化合物正确形成的确定程度。",
+    "source": 1
+   },
+   {
+    "text": "γ_φ出现两次：混合权重λ_φ和Shafer折扣中。",
+    "source": 1
+   },
+   {
+    "text": "因无外部标准度量，需报告结果对其取值的依赖程度。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 417,
+  "completion_tokens": 124,
+  "elapsed_ms": 2327,
+  "updated_at": "2026-12-29 21:58:57"
+ },
+ {
+  "key": "11.0.0",
+  "title": "Sensitivity to  and",
+  "level": 2,
+  "position": 29,
+  "status": "done",
+  "summary": "通过参数扰动实验说明 Hybrid 对 κ 和 γφ 的敏感性来自弃权率变化而非融合质量。",
+  "points": [
+   {
+    "text": "Docs 和 PubHealth 变化更大，达 5.70 和 3.63 点。",
+    "source": 1
+   },
+   {
+    "text": "两参数影响单调：减小会增弃权、更多推迟到基线。",
+    "source": 1
+   },
+   {
+    "text": "这两基准基线优于融合，故敏感性反映弃权率而非融合质量。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 1,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1573,
+  "completion_tokens": 272,
+  "elapsed_ms": 4387,
+  "updated_at": "2026-12-29 21:59:02"
+ },
+ {
+  "key": "12",
+  "title": "Cross-LLM analysis",
+  "level": 0,
+  "position": 30,
+  "status": "done",
+  "summary": "跨模型对比表明 H-GBF 的效果依赖组标识符的组合能力，弱模型层级退化时性能与 Vanilla 相当。",
+  "points": [
+   {
+    "text": "Llama-3.3-70B 下 H-GBF 退化为扁平融合，准确率下降。",
+    "source": 1
+   },
+   {
+    "text": "Llama 复合体发射率 Gold 7.3%、Answer 19.2%。",
+    "source": 1
+   },
+   {
+    "text": "Docs 上 Llama 仅 2.0%，GPT-4.1 约 96%。",
+    "source": 1
+   },
+   {
+    "text": "层级为空时大多数声明归为 NEI。",
+    "source": 1
+   },
+   {
+    "text": "Docs 上与 Vanilla 无差异（66.83 对 67.03）。",
+    "source": 1
+   }
+  ],
+  "paragraph_count": 2,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1832,
+  "completion_tokens": 2001,
+  "elapsed_ms": 24701,
+  "updated_at": "2026-12-29 21:59:26"
+ },
+ {
+  "key": "14",
+  "title": "L1 versus L2 BBA construction",
+  "level": 0,
+  "position": 32,
+  "status": "done",
+  "summary": "",
+  "points": [
+   {
+    "text": "用线性振幅 m_i({C})=max(E_i,0) 替换平方振幅。",
+    "source": 1
+   },
+   {
+    "text": "其余组件固定：GPT-4.1、缓存三元组、κrefute。",
+    "source": 3
+   },
+   {
+    "text": "还固定 per-基准根 top-k 与 Hybrid 延迟。",
+    "source": 4
+   },
+   {
+    "text": "结果报告在 Table 13。",
+    "source": 4
+   }
+  ],
+  "paragraph_count": 4,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1153,
+  "completion_tokens": 202,
+  "elapsed_ms": 3565,
+  "updated_at": "2026-12-29 21:59:30"
+ },
+ {
+  "key": "15",
+  "title": "Summation versus Yager fusion",
+  "level": 0,
+  "position": 33,
+  "status": "done",
+  "summary": "本节将根节点融合从 Yager 规则换成带符号求和 S，并比较两者表现。",
+  "points": [
+   {
+    "text": "根节点用带符号和 S 替换 Yager 规则。",
+    "source": 2
+   },
+   {
+    "text": "层级、κ、根 top-k 与延迟判定固定（GPT-4.1）。",
+    "source": 3
+   },
+   {
+    "text": "S>θ 判 CONFIRMED，S<−θ 判 REJECTED，否则延迟判定。",
+    "source": 3
+   },
+   {
+    "text": "留出数据上调优 θ 后与 Yager 相当。",
+    "source": 3
+   },
+   {
+    "text": "Docs 和 PubHealth 上靠延迟判定 95–96% 的主张。",
+    "source": 3
+   }
+  ],
+  "paragraph_count": 3,
+  "attempts": 0,
+  "error": "",
+  "model": "glm-5.3-flash",
+  "prompt_tokens": 1504,
+  "completion_tokens": 866,
+  "elapsed_ms": 13294,
+  "updated_at": "2026-12-29 21:59:43"
+ }
+]

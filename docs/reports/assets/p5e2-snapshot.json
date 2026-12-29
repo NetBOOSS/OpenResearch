@@ -1,0 +1,7725 @@
+{
+  "paperId": 9,
+  "spansReady": true,
+  "located": {
+    "title": 31,
+    "dest": 3,
+    "page": 0,
+    "none": 0
+  },
+  "currentKey": "4",
+  "spans": [
+    {
+      "key": "0",
+      "title": "Introduction",
+      "titleZh": null,
+      "page": 1,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 2,
+      "titleBlock": 9,
+      "startBlock": 0,
+      "endBlock": 30,
+      "located": "title",
+      "anchorText": "1 Introduction"
+    },
+    {
+      "key": "1",
+      "title": "Related Work",
+      "titleZh": null,
+      "page": 2,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 3,
+      "titleBlock": 30,
+      "startBlock": 30,
+      "endBlock": 37,
+      "located": "title",
+      "anchorText": "2 Related Work"
+    },
+    {
+      "key": "2",
+      "title": "Evidential Graph Reasoning",
+      "titleZh": null,
+      "page": 3,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 3,
+      "titleBlock": 37,
+      "startBlock": 37,
+      "endBlock": 39,
+      "located": "title",
+      "anchorText": "3 Evidential Graph Reasoning"
+    },
+    {
+      "key": "2.0",
+      "title": "Evidence Context Construction",
+      "titleZh": null,
+      "page": 3,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 3,
+      "titleBlock": 39,
+      "startBlock": 39,
+      "endBlock": 41,
+      "located": "title",
+      "anchorText": "3.1 Evidence Context Construction"
+    },
+    {
+      "key": "2.1",
+      "title": "Graph Belief Function",
+      "titleZh": null,
+      "page": 3,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 5,
+      "titleBlock": 41,
+      "startBlock": 41,
+      "endBlock": 71,
+      "located": "title",
+      "anchorText": "3.2 Graph Belief Function"
+    },
+    {
+      "key": "3",
+      "title": "Evaluation",
+      "titleZh": null,
+      "page": 6,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 6,
+      "titleBlock": 71,
+      "startBlock": 71,
+      "endBlock": 73,
+      "located": "title",
+      "anchorText": "4 Evaluation"
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "titleZh": null,
+      "page": 6,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 7,
+      "titleBlock": 73,
+      "startBlock": 73,
+      "endBlock": 89,
+      "located": "title",
+      "anchorText": "4.1 Experimental Setup"
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "titleZh": null,
+      "page": 7,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 8,
+      "titleBlock": 89,
+      "startBlock": 89,
+      "endBlock": 105,
+      "located": "title",
+      "anchorText": "4.2 Experiments"
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "titleZh": null,
+      "page": 8,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 9,
+      "titleBlock": 105,
+      "startBlock": 105,
+      "endBlock": 130,
+      "located": "title",
+      "anchorText": "4.3 Analysis"
+    },
+    {
+      "key": "4",
+      "title": "Conclusion",
+      "titleZh": null,
+      "page": 9,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 12,
+      "titleBlock": 130,
+      "startBlock": 130,
+      "endBlock": 184,
+      "located": "title",
+      "anchorText": "5 Conclusion"
+    },
+    {
+      "key": "5",
+      "title": "Appendix",
+      "titleZh": null,
+      "page": 13,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 13,
+      "titleBlock": 184,
+      "startBlock": 184,
+      "endBlock": 185,
+      "located": "title",
+      "anchorText": "A Appendix"
+    },
+    {
+      "key": "5.0",
+      "title": "Evidence Context Construction Details",
+      "titleZh": null,
+      "page": 13,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 13,
+      "titleBlock": 185,
+      "startBlock": 185,
+      "endBlock": 191,
+      "located": "title",
+      "anchorText": "A.1 Evidence Context Construction Details Claims and evidential datasets are often in raw text format; therefore, knowledge graph construction is a basic processing step. This task is usually referred to as Open Information Extraction (OIE) (Liu et al., 2024b). Neural OIE methods, particularly when trained on test-set data, are more effective than unsupervised OIE methods. However, they are less practical due to their training requirements. We favor using LLMs with few-shot samples, which are more effective than supervised OpenIE methods and are typically trained on a more diverse training set. In experiments of (Ling et al., 2023), language models outperformed Rule-based and generationbased methods on OIE2016."
+    },
+    {
+      "key": "5.1",
+      "title": "LLM-guided Graph Extraction",
+      "titleZh": null,
+      "page": 13,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 14,
+      "titleBlock": 191,
+      "startBlock": 191,
+      "endBlock": 213,
+      "located": "title",
+      "anchorText": "A.2 LLM-guided Graph Extraction"
+    },
+    {
+      "key": "5.2",
+      "title": "Graph Extractions Analyses",
+      "titleZh": null,
+      "page": 14,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 15,
+      "titleBlock": 213,
+      "startBlock": 213,
+      "endBlock": 218,
+      "located": "title",
+      "anchorText": "A.3 Graph Extractions Analyses"
+    },
+    {
+      "key": "5.3",
+      "title": "Details of Graph Reasoning Method",
+      "titleZh": null,
+      "page": 15,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 15,
+      "titleBlock": 218,
+      "startBlock": 218,
+      "endBlock": 219,
+      "located": "title",
+      "anchorText": "A.4 Details of Graph Reasoning Method"
+    },
+    {
+      "key": "5.3.0",
+      "title": "Indirect Entity Identification",
+      "titleZh": null,
+      "page": 15,
+      "level": 2,
+      "source": "bookmark",
+      "endPage": 15,
+      "titleBlock": 219,
+      "startBlock": 219,
+      "endBlock": 244,
+      "located": "title",
+      "anchorText": "A.4.1 Indirect Entity Identification"
+    },
+    {
+      "key": "5.4",
+      "title": "Entity Contextualization:",
+      "titleZh": null,
+      "page": 15,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 16,
+      "titleBlock": 244,
+      "startBlock": 244,
+      "endBlock": 255,
+      "located": "title",
+      "anchorText": "A.5 Entity Contextualization:"
+    },
+    {
+      "key": "5.5",
+      "title": "Details of Triple Scorer Template",
+      "titleZh": null,
+      "page": 16,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 16,
+      "titleBlock": 255,
+      "startBlock": 255,
+      "endBlock": 257,
+      "located": "title",
+      "anchorText": "A.6 Details of Triple Scorer Template"
+    },
+    {
+      "key": "5.6",
+      "title": "Compound-pattern (group) Identifier",
+      "titleZh": null,
+      "page": 16,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 16,
+      "titleBlock": 257,
+      "startBlock": 257,
+      "endBlock": 259,
+      "located": "title",
+      "anchorText": "A.7 Compound-pattern (group) Identifier"
+    },
+    {
+      "key": "5.7",
+      "title": "Details of Validation and Score Generation",
+      "titleZh": null,
+      "page": 16,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 16,
+      "titleBlock": 259,
+      "startBlock": 259,
+      "endBlock": 264,
+      "located": "dest",
+      "anchorText": "Details of Validation and Score Generation"
+    },
+    {
+      "key": "6",
+      "title": "Triple Extraction Statistics",
+      "titleZh": null,
+      "page": 16,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 17,
+      "titleBlock": 264,
+      "startBlock": 264,
+      "endBlock": 288,
+      "located": "title",
+      "anchorText": "B Triple Extraction Statistics"
+    },
+    {
+      "key": "7",
+      "title": "Computational cost",
+      "titleZh": null,
+      "page": 17,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 17,
+      "titleBlock": 288,
+      "startBlock": 288,
+      "endBlock": 292,
+      "located": "title",
+      "anchorText": "C Computational cost"
+    },
+    {
+      "key": "8",
+      "title": "Compositional Operator Definitions",
+      "titleZh": null,
+      "page": 17,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 18,
+      "titleBlock": 292,
+      "startBlock": 292,
+      "endBlock": 356,
+      "located": "title",
+      "anchorText": "D Compositional Operator Definitions"
+    },
+    {
+      "key": "8.0",
+      "title": "Effect of root-level top-k filtering",
+      "titleZh": null,
+      "page": 18,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 19,
+      "titleBlock": 356,
+      "startBlock": 356,
+      "endBlock": 361,
+      "located": "title",
+      "anchorText": "D.1 Effect of root-level top-k filtering"
+    },
+    {
+      "key": "9",
+      "title": "Conflict-preserving fusion",
+      "titleZh": null,
+      "page": 19,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 19,
+      "titleBlock": 361,
+      "startBlock": 361,
+      "endBlock": 362,
+      "located": "title",
+      "anchorText": "E Conflict-preserving fusion"
+    },
+    {
+      "key": "9.0",
+      "title": "Yager conflict mass",
+      "titleZh": null,
+      "page": 19,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 19,
+      "titleBlock": 362,
+      "startBlock": 362,
+      "endBlock": 377,
+      "located": "title",
+      "anchorText": "E.1 Yager conflict mass"
+    },
+    {
+      "key": "10",
+      "title": "Cost-sensitive Verdict Rule",
+      "titleZh": null,
+      "page": 19,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 20,
+      "titleBlock": 377,
+      "startBlock": 377,
+      "endBlock": 395,
+      "located": "title",
+      "anchorText": "F Cost-sensitive Verdict Rule"
+    },
+    {
+      "key": "11",
+      "title": "Additional analyses",
+      "titleZh": null,
+      "page": 20,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 20,
+      "titleBlock": 395,
+      "startBlock": 395,
+      "endBlock": 396,
+      "located": "title",
+      "anchorText": "G Additional analyses G.1 The Confidence Parameter γφ"
+    },
+    {
+      "key": "11.0",
+      "title": "The Confidence Parameter",
+      "titleZh": null,
+      "page": 20,
+      "level": 1,
+      "source": "bookmark",
+      "endPage": 20,
+      "titleBlock": 396,
+      "startBlock": 396,
+      "endBlock": 397,
+      "located": "dest",
+      "anchorText": "The Confidence Parameter"
+    },
+    {
+      "key": "11.0.0",
+      "title": "Sensitivity to  and",
+      "titleZh": null,
+      "page": 20,
+      "level": 2,
+      "source": "bookmark",
+      "endPage": 20,
+      "titleBlock": 397,
+      "startBlock": 397,
+      "endBlock": 398,
+      "located": "dest",
+      "anchorText": "Sensitivity to  and"
+    },
+    {
+      "key": "12",
+      "title": "Cross-LLM analysis",
+      "titleZh": null,
+      "page": 20,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 21,
+      "titleBlock": 398,
+      "startBlock": 398,
+      "endBlock": 409,
+      "located": "title",
+      "anchorText": "H Cross-LLM analysis"
+    },
+    {
+      "key": "13",
+      "title": "Paired bootstrap confidence intervals",
+      "titleZh": null,
+      "page": 21,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 21,
+      "titleBlock": 409,
+      "startBlock": 409,
+      "endBlock": 411,
+      "located": "title",
+      "anchorText": "I Paired bootstrap confidence intervals"
+    },
+    {
+      "key": "14",
+      "title": "L1 versus L2 BBA construction",
+      "titleZh": null,
+      "page": 21,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 21,
+      "titleBlock": 411,
+      "startBlock": 411,
+      "endBlock": 422,
+      "located": "title",
+      "anchorText": "J L1 versus L2 BBA construction"
+    },
+    {
+      "key": "15",
+      "title": "Summation versus Yager fusion",
+      "titleZh": null,
+      "page": 21,
+      "level": 0,
+      "source": "bookmark",
+      "endPage": 21,
+      "titleBlock": 422,
+      "startBlock": 422,
+      "endBlock": 426,
+      "located": "title",
+      "anchorText": "K Summation versus Yager fusion"
+    }
+  ],
+  "titleZh": {
+    "0": "1 引言",
+    "1": "2 相关工作",
+    "2": "3 证据图推理",
+    "3": "4 评估",
+    "4": "5 结论",
+    "5": "A 附录",
+    "6": "B 三元组抽取统计",
+    "7": "C 计算成本",
+    "8": "D 组合算子定义",
+    "9": "E 保持冲突的融合",
+    "10": "F 成本敏感的裁决规则",
+    "12": "H 跨 LLM 分析",
+    "13": "I 配对自助法置信区间",
+    "14": "J L1 与 L2 BBA 构造",
+    "15": "K 求和与 Yager 融合",
+    "2.0": "3.1 证据上下文构建",
+    "2.1": "3.2 图信念函数",
+    "3.0": "4.1 实验设置",
+    "3.1": "4.2 实验",
+    "3.2": "4.3 分析",
+    "5.1": "A.2 LLM 引导的图抽取",
+    "5.2": "A.3 图抽取分析",
+    "5.3": "A.4 图推理方法的细节",
+    "5.3.0": "A.4.1 间接实体识别",
+    "5.4": "A.5 实体语境化：",
+    "5.5": "A.6 三元组评分器模板的细节",
+    "5.6": "A.7 复合模式（组）标识符",
+    "8.0": "D.1 根层级 top-k 过滤的影响",
+    "9.0": "E.1 Yager 冲突质量"
+  },
+  "blocks": [
+    {
+      "index": 0,
+      "page": 1,
+      "position": 0,
+      "top": 766.2413146,
+      "bottom": 748.61342135,
+      "left": 70.891,
+      "right": 524.3791305921995,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 1,
+      "page": 1,
+      "position": 1,
+      "top": 750.5451999999999,
+      "bottom": 732.61245,
+      "left": 236.99,
+      "right": 358.28712099999996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 2,
+      "page": 1,
+      "position": 2,
+      "top": 713.9921999999999,
+      "bottom": 699.0482,
+      "left": 77.68300000000002,
+      "right": 517.0946250000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 3,
+      "page": 1,
+      "position": 3,
+      "top": 704.3821999999999,
+      "bottom": 689.4381999999999,
+      "left": 134.30200000000008,
+      "right": 460.97764000000024,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 4,
+      "page": 1,
+      "position": 4,
+      "top": 690.4351999999999,
+      "bottom": 657.2051999999999,
+      "left": 181.0750000000001,
+      "right": 414.2014,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 5,
+      "page": 1,
+      "position": 5,
+      "top": 622.9791999999999,
+      "bottom": 608.0351999999999,
+      "left": 157.7580000000001,
+      "right": 202.24329920000008,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 6,
+      "page": 1,
+      "position": 6,
+      "top": 600.1895252,
+      "bottom": 456.20935,
+      "left": 87.516,
+      "right": 273.7827471600001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 7,
+      "page": 1,
+      "position": 7,
+      "top": 452.623852,
+      "bottom": 332.37435,
+      "left": 87.406,
+      "right": 273.77539869279997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 8,
+      "page": 1,
+      "position": 8,
+      "top": 328.788852,
+      "bottom": 232.45035000000001,
+      "left": 87.516,
+      "right": 273.78065894560007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 9,
+      "page": 1,
+      "position": 9,
+      "top": 224.0862,
+      "bottom": 209.1422,
+      "left": 70.866,
+      "right": 153.6796704,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 10,
+      "page": 1,
+      "position": 10,
+      "top": 202.543282,
+      "bottom": 93.84372499999999,
+      "left": 70.506,
+      "right": 290.94991431219995,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 11,
+      "page": 1,
+      "position": 11,
+      "top": 90.651728,
+      "bottom": 79.219568,
+      "left": 83.519,
+      "right": 292.2726,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 12,
+      "page": 1,
+      "position": 12,
+      "top": 78.0224,
+      "bottom": 66.81439999999999,
+      "left": 70.86599999999999,
+      "right": 251.1892704000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 13,
+      "page": 1,
+      "position": 13,
+      "top": 373.58178699999996,
+      "bottom": 331.5394,
+      "left": 306.142,
+      "right": 524.4139444479999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 14,
+      "page": 1,
+      "position": 14,
+      "top": 310.25491800000003,
+      "bottom": 161.344725,
+      "left": 305.869,
+      "right": 526.2225654460002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 15,
+      "page": 1,
+      "position": 15,
+      "top": 161.39100919999998,
+      "bottom": 66.358725025,
+      "left": 306.142,
+      "right": 526.2173833960001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 16,
+      "page": 2,
+      "position": 0,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 89.04911095932974,
+      "right": 104.12651095932974,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 17,
+      "page": 2,
+      "position": 1,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 137.8976456682371,
+      "right": 161.3430026682371,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 18,
+      "page": 2,
+      "position": 2,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 194.9131053770439,
+      "right": 210.4051338770439,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 19,
+      "page": 2,
+      "position": 3,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 239.77241133595123,
+      "right": 271.6083414359512,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 20,
+      "page": 2,
+      "position": 4,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 332.03984794154877,
+      "right": 347.1172479415488,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 21,
+      "page": 2,
+      "position": 5,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 380.88838265045615,
+      "right": 404.33373965045615,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 22,
+      "page": 2,
+      "position": 6,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 437.9038423592629,
+      "right": 453.3958708592629,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 23,
+      "page": 2,
+      "position": 7,
+      "top": 704.5235971749998,
+      "bottom": 695.1002221749999,
+      "left": 482.7631483181703,
+      "right": 514.5990784181703,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 24,
+      "page": 2,
+      "position": 8,
+      "top": 772.3021078367586,
+      "bottom": 761.6222828367586,
+      "left": 136.0346231788402,
+      "right": 463.73352295365976,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 25,
+      "page": 2,
+      "position": 9,
+      "top": 685.9270764,
+      "bottom": 653.6584,
+      "left": 70.866,
+      "right": 525.8976366803993,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 26,
+      "page": 2,
+      "position": 10,
+      "top": 632.8924636,
+      "bottom": 551.553725,
+      "left": 70.866,
+      "right": 290.9499143122,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 27,
+      "page": 2,
+      "position": 11,
+      "top": 547.754918,
+      "bottom": 303.99972499999996,
+      "left": 70.866,
+      "right": 290.9499143122,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 28,
+      "page": 2,
+      "position": 12,
+      "top": 300.63728199999997,
+      "bottom": 66.2741795,
+      "left": 70.593,
+      "right": 290.9494015845,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 29,
+      "page": 2,
+      "position": 13,
+      "top": 632.9033727000001,
+      "bottom": 470.257725,
+      "left": 305.749,
+      "right": 526.2249655480003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 30,
+      "page": 2,
+      "position": 14,
+      "top": 458.1342,
+      "bottom": 443.1902,
+      "left": 306.142,
+      "right": 395.2321504,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 31,
+      "page": 2,
+      "position": 15,
+      "top": 434.218282,
+      "bottom": 366.166725,
+      "left": 306.142,
+      "right": 526.2173833960002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 32,
+      "page": 2,
+      "position": 16,
+      "top": 365.3761,
+      "bottom": 80.755725,
+      "left": 305.782,
+      "right": 526.2246815839,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 33,
+      "page": 2,
+      "position": 17,
+      "top": 80.16146379999999,
+      "bottom": 66.27963405,
+      "left": 317.051,
+      "right": 526.222410673,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 34,
+      "page": 3,
+      "position": 0,
+      "top": 771.1922820000001,
+      "bottom": 432.156725,
+      "left": 70.506,
+      "right": 291.04152893400004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 35,
+      "page": 3,
+      "position": 1,
+      "top": 432.46228199999996,
+      "bottom": 66.2741795,
+      "left": 70.473,
+      "right": 291.048435906,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 36,
+      "page": 3,
+      "position": 2,
+      "top": 771.1922820000001,
+      "bottom": 743.788725,
+      "left": 306.142,
+      "right": 524.4147637120002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 37,
+      "page": 3,
+      "position": 3,
+      "top": 733.7661999999999,
+      "bottom": 718.8222,
+      "left": 306.142,
+      "right": 469.55762880000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 38,
+      "page": 3,
+      "position": 4,
+      "top": 711.0369181,
+      "bottom": 548.457725,
+      "left": 305.629,
+      "right": 526.2189761246,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 39,
+      "page": 3,
+      "position": 5,
+      "top": 538.7701,
+      "bottom": 525.133725,
+      "left": 306.142,
+      "right": 476.7385058000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 40,
+      "page": 3,
+      "position": 6,
+      "top": 520.7878273,
+      "bottom": 344.52872499999995,
+      "left": 305.629,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 41,
+      "page": 3,
+      "position": 7,
+      "top": 334.8411,
+      "bottom": 321.20472499999994,
+      "left": 306.142,
+      "right": 435.54574420000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 42,
+      "page": 3,
+      "position": 8,
+      "top": 316.6951908,
+      "bottom": 181.246725,
+      "left": 305.804,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 43,
+      "page": 3,
+      "position": 9,
+      "top": 172.813918,
+      "bottom": 91.64972499999999,
+      "left": 306.142,
+      "right": 526.2252379480001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 44,
+      "page": 4,
+      "position": 0,
+      "top": 771.0395546000001,
+      "bottom": 626.3276341,
+      "left": 70.473,
+      "right": 290.95008597419996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 45,
+      "page": 4,
+      "position": 1,
+      "top": 619.7235547,
+      "bottom": 497.507725,
+      "left": 70.048,
+      "right": 290.7744741660001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 46,
+      "page": 4,
+      "position": 2,
+      "top": 490.948282,
+      "bottom": 382.248725,
+      "left": 70.441,
+      "right": 289.52087915000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 47,
+      "page": 4,
+      "position": 3,
+      "top": 310.519282,
+      "bottom": 120.52472499999999,
+      "left": 70.473,
+      "right": 290.949237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 48,
+      "page": 4,
+      "position": 4,
+      "top": 120.83028200000001,
+      "bottom": 66.3505432,
+      "left": 70.866,
+      "right": 290.94858340200005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 49,
+      "page": 4,
+      "position": 5,
+      "top": 770.9741,
+      "bottom": 716.6897250000001,
+      "left": 306.142,
+      "right": 526.217383396,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 50,
+      "page": 4,
+      "position": 6,
+      "top": 707.542282,
+      "bottom": 463.351725,
+      "left": 305.749,
+      "right": 526.2245834020001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 51,
+      "page": 4,
+      "position": 7,
+      "top": 382.79409999999996,
+      "bottom": 197.723725,
+      "left": 306.1382721,
+      "right": 526.2152561215,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 52,
+      "page": 4,
+      "position": 8,
+      "top": 188.57628200000002,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 526.2252379480002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 53,
+      "page": 5,
+      "position": 0,
+      "top": 743.3274,
+      "bottom": 732.1194,
+      "left": 74.72000000000003,
+      "right": 263.00944352000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 54,
+      "page": 5,
+      "position": 1,
+      "top": 733.3644,
+      "bottom": 712.1944000000001,
+      "left": 74.72000000000006,
+      "right": 249.7539910400001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 55,
+      "page": 5,
+      "position": 2,
+      "top": 713.4394000000001,
+      "bottom": 702.2314000000001,
+      "left": 74.72000000000006,
+      "right": 241.20864160000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 56,
+      "page": 5,
+      "position": 3,
+      "top": 690.478852,
+      "bottom": 668.1124000000001,
+      "left": 70.557,
+      "right": 289.13333984,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 57,
+      "page": 5,
+      "position": 4,
+      "top": 634.7606454,
+      "bottom": 580.541725,
+      "left": 70.866,
+      "right": 290.9486270384001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 58,
+      "page": 5,
+      "position": 5,
+      "top": 580.2222820000001,
+      "bottom": 403.777725,
+      "left": 70.801,
+      "right": 290.946320458,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 59,
+      "page": 5,
+      "position": 6,
+      "top": 394.55628199999995,
+      "bottom": 136.19172500000002,
+      "left": 70.866,
+      "right": 290.945055498,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 60,
+      "page": 5,
+      "position": 7,
+      "top": 124.15310000000001,
+      "bottom": 92.51672500000001,
+      "left": 77.90499999999997,
+      "right": 282.09547096,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 61,
+      "page": 5,
+      "position": 8,
+      "top": 80.18328199999999,
+      "bottom": 66.2741795,
+      "left": 70.866,
+      "right": 290.94985804199996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 62,
+      "page": 5,
+      "position": 9,
+      "top": 771.1922820000001,
+      "bottom": 662.4927250000001,
+      "left": 305.782,
+      "right": 526.3214562099998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 63,
+      "page": 5,
+      "position": 10,
+      "top": 654.508282,
+      "bottom": 600.0067250000001,
+      "left": 306.142,
+      "right": 526.2173833960001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 64,
+      "page": 5,
+      "position": 11,
+      "top": 604.8611000000001,
+      "bottom": 579.1157250000001,
+      "left": 386.73299999999995,
+      "right": 483.47706306000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 65,
+      "page": 5,
+      "position": 12,
+      "top": 565.725282,
+      "bottom": 497.67472499999997,
+      "left": 306.142,
+      "right": 526.2206530519999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 66,
+      "page": 5,
+      "position": 13,
+      "top": 489.6674638,
+      "bottom": 380.990725,
+      "left": 305.749,
+      "right": 526.2251070388002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 67,
+      "page": 5,
+      "position": 14,
+      "top": 373.006282,
+      "bottom": 264.3612705,
+      "left": 305.749,
+      "right": 526.3214562100002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 68,
+      "page": 5,
+      "position": 15,
+      "top": 256.322282,
+      "bottom": 174.7762705,
+      "left": 305.509,
+      "right": 526.2202651015,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 69,
+      "page": 5,
+      "position": 16,
+      "top": 188.13991800000002,
+      "bottom": 174.7762705,
+      "left": 501.737,
+      "right": 524.412437078,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 70,
+      "page": 5,
+      "position": 17,
+      "top": 174.8091,
+      "bottom": 66.32872499999999,
+      "left": 305.869,
+      "right": 526.220527898,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 71,
+      "page": 6,
+      "position": 0,
+      "top": 772.0202,
+      "bottom": 757.0762000000001,
+      "left": 70.866,
+      "right": 144.4861216,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 72,
+      "page": 6,
+      "position": 1,
+      "top": 750.7652820000001,
+      "bottom": 709.812725,
+      "left": 70.353,
+      "right": 290.94023836800005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 73,
+      "page": 6,
+      "position": 2,
+      "top": 701.5500999999999,
+      "bottom": 687.913725,
+      "left": 70.866,
+      "right": 188.4442798,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 74,
+      "page": 6,
+      "position": 3,
+      "top": 684.291282,
+      "bottom": 142.01872500000002,
+      "left": 70.321,
+      "right": 291.0483907579,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 75,
+      "page": 6,
+      "position": 4,
+      "top": 135.446282,
+      "bottom": 94.512815925,
+      "left": 70.866,
+      "right": 290.94138339600005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 76,
+      "page": 6,
+      "position": 5,
+      "top": 91.972728,
+      "bottom": 66.81439999999999,
+      "left": 70.866,
+      "right": 289.287184,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 77,
+      "page": 6,
+      "position": 6,
+      "top": 771.1922820000001,
+      "bottom": 676.042725,
+      "left": 305.869,
+      "right": 526.3237141720003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 78,
+      "page": 6,
+      "position": 7,
+      "top": 665.4623727000001,
+      "bottom": 502.817725,
+      "left": 305.749,
+      "right": 526.3236489390999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 79,
+      "page": 6,
+      "position": 8,
+      "top": 492.489282,
+      "bottom": 99.257725,
+      "left": 305.629,
+      "right": 526.31987716,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 80,
+      "page": 6,
+      "position": 9,
+      "top": 91.6230384,
+      "bottom": 66.81439999999999,
+      "left": 306.142,
+      "right": 525.9017027648002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 81,
+      "page": 7,
+      "position": 0,
+      "top": 768.9524,
+      "bottom": 757.7444,
+      "left": 150.739,
+      "right": 278.2501744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 82,
+      "page": 7,
+      "position": 1,
+      "top": 753.5084,
+      "bottom": 742.3004000000001,
+      "left": 81.749,
+      "right": 278.247656,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 83,
+      "page": 7,
+      "position": 2,
+      "top": 737.8454,
+      "bottom": 726.6374000000001,
+      "left": 81.749,
+      "right": 278.24765600000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 84,
+      "page": 7,
+      "position": 3,
+      "top": 727.8834,
+      "bottom": 716.6754000000001,
+      "left": 81.749,
+      "right": 278.24765600000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 85,
+      "page": 7,
+      "position": 4,
+      "top": 717.9204000000001,
+      "bottom": 706.7124000000001,
+      "left": 81.749,
+      "right": 278.24765600000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 86,
+      "page": 7,
+      "position": 5,
+      "top": 707.9574000000001,
+      "bottom": 696.7494000000002,
+      "left": 81.749,
+      "right": 278.24765600000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 87,
+      "page": 7,
+      "position": 6,
+      "top": 684.996852,
+      "bottom": 632.7424000000001,
+      "left": 70.557,
+      "right": 290.621883648,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 88,
+      "page": 7,
+      "position": 7,
+      "top": 619.8082820000001,
+      "bottom": 538.207725,
+      "left": 70.866,
+      "right": 290.949237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 89,
+      "page": 7,
+      "position": 8,
+      "top": 527.8410999999999,
+      "bottom": 514.2047249999999,
+      "left": 70.866,
+      "right": 154.8006154,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 90,
+      "page": 7,
+      "position": 9,
+      "top": 509.656282,
+      "bottom": 441.604725,
+      "left": 70.528,
+      "right": 290.94910703880004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 91,
+      "page": 7,
+      "position": 10,
+      "top": 432.5910999,
+      "bottom": 107.442725,
+      "left": 70.473,
+      "right": 290.948352138,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 92,
+      "page": 7,
+      "position": 11,
+      "top": 107.281282,
+      "bottom": 66.34508865,
+      "left": 70.593,
+      "right": 290.9467181734001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 93,
+      "page": 7,
+      "position": 12,
+      "top": 770.7559180000001,
+      "bottom": 472.80472499999996,
+      "left": 305.804,
+      "right": 526.2252379480001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 94,
+      "page": 7,
+      "position": 13,
+      "top": 471.54091800000003,
+      "bottom": 322.630725,
+      "left": 305.749,
+      "right": 526.2257179484002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 95,
+      "page": 7,
+      "position": 14,
+      "top": 321.804282,
+      "bottom": 213.105725,
+      "left": 305.749,
+      "right": 524.4147637120002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 96,
+      "page": 7,
+      "position": 15,
+      "top": 201.72164529999998,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 526.2250743115,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 97,
+      "page": 8,
+      "position": 0,
+      "top": 751.8204006169999,
+      "bottom": 739.7362541832499,
+      "left": 76.16352426,
+      "right": 499.78536164154013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 98,
+      "page": 8,
+      "position": 1,
+      "top": 734.7625142869998,
+      "bottom": 722.6783678532498,
+      "left": 76.16352426,
+      "right": 501.7961636081157,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 99,
+      "page": 8,
+      "position": 2,
+      "top": 722.7557969569999,
+      "bottom": 710.6716505232499,
+      "left": 76.16352426,
+      "right": 501.79616360811576,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 100,
+      "page": 8,
+      "position": 3,
+      "top": 710.7490796269999,
+      "bottom": 698.6649331932499,
+      "left": 76.16352426,
+      "right": 501.79616360811576,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 101,
+      "page": 8,
+      "position": 4,
+      "top": 693.6823315969999,
+      "bottom": 681.5981851632499,
+      "left": 76.16352426,
+      "right": 503.2420619927275,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 102,
+      "page": 8,
+      "position": 5,
+      "top": 664.3708519999999,
+      "bottom": 602.1534,
+      "left": 70.557,
+      "right": 524.412801024,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 103,
+      "page": 8,
+      "position": 6,
+      "top": 581.4965546000001,
+      "bottom": 472.950725,
+      "left": 70.473,
+      "right": 290.94138339600005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 104,
+      "page": 8,
+      "position": 7,
+      "top": 473.11128199999996,
+      "bottom": 256.01872499999996,
+      "left": 70.473,
+      "right": 291.03743802150007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 105,
+      "page": 8,
+      "position": 8,
+      "top": 246.76909999999998,
+      "bottom": 233.132725,
+      "left": 70.866,
+      "right": 134.8151442,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 106,
+      "page": 8,
+      "position": 9,
+      "top": 229.22428200000002,
+      "bottom": 66.3178159,
+      "left": 70.473,
+      "right": 290.94138339600005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 107,
+      "page": 8,
+      "position": 10,
+      "top": 579.994724864,
+      "bottom": 571.950070784,
+      "left": 310.43205152,
+      "right": 504.74584402995197,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 108,
+      "page": 8,
+      "position": 11,
+      "top": 568.7531677439999,
+      "bottom": 539.2561027840001,
+      "left": 310.43205152,
+      "right": 520.1207869076482,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 109,
+      "page": 8,
+      "position": 12,
+      "top": 528.5148519999999,
+      "bottom": 486.22339999999997,
+      "left": 305.819,
+      "right": 525.9811994367999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 110,
+      "page": 8,
+      "position": 13,
+      "top": 464.603282,
+      "bottom": 315.25672499999996,
+      "left": 305.749,
+      "right": 526.2200670346001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 111,
+      "page": 8,
+      "position": 14,
+      "top": 306.1462819,
+      "bottom": 184.017725,
+      "left": 305.869,
+      "right": 526.224442026,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 112,
+      "page": 8,
+      "position": 15,
+      "top": 175.027282,
+      "bottom": 66.2741795,
+      "left": 305.749,
+      "right": 526.3175289339998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 113,
+      "page": 9,
+      "position": 0,
+      "top": 768.915801125,
+      "bottom": 758.02374659375,
+      "left": 181.7085375,
+      "right": 280.6606745055,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 114,
+      "page": 9,
+      "position": 1,
+      "top": 753.7147898750001,
+      "bottom": 742.8227353437501,
+      "left": 75.6409275,
+      "right": 280.84723486875004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 115,
+      "page": 9,
+      "position": 2,
+      "top": 727.1307923749999,
+      "bottom": 716.23873784375,
+      "left": 75.6409275,
+      "right": 113.3884316835,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 116,
+      "page": 9,
+      "position": 3,
+      "top": 738.339651125,
+      "bottom": 727.4475965937501,
+      "left": 124.14821624999999,
+      "right": 282.666821076,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 117,
+      "page": 9,
+      "position": 4,
+      "top": 727.509399875,
+      "bottom": 716.61734534375,
+      "left": 124.14821624999999,
+      "right": 283.9664943744749,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 118,
+      "page": 9,
+      "position": 5,
+      "top": 716.6871361249999,
+      "bottom": 705.79508159375,
+      "left": 124.14821624999993,
+      "right": 282.66682107599996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 119,
+      "page": 9,
+      "position": 6,
+      "top": 705.8576836249999,
+      "bottom": 694.96562909375,
+      "left": 124.14821624999993,
+      "right": 282.66213065625,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 120,
+      "page": 9,
+      "position": 7,
+      "top": 679.266497375,
+      "bottom": 668.37444284375,
+      "left": 75.6409275,
+      "right": 114.59962814737501,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 121,
+      "page": 9,
+      "position": 8,
+      "top": 690.4753561250001,
+      "bottom": 679.5833015937501,
+      "left": 124.14821624999999,
+      "right": 283.9664943744749,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 122,
+      "page": 9,
+      "position": 9,
+      "top": 679.652293625,
+      "bottom": 668.76023909375,
+      "left": 124.14821624999993,
+      "right": 282.66682107599996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 123,
+      "page": 9,
+      "position": 10,
+      "top": 668.830029875,
+      "bottom": 657.93797534375,
+      "left": 124.14821624999993,
+      "right": 282.66682107599996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 124,
+      "page": 9,
+      "position": 11,
+      "top": 658.0005773749999,
+      "bottom": 647.1085228437499,
+      "left": 124.14821624999993,
+      "right": 283.9664943744749,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 125,
+      "page": 9,
+      "position": 12,
+      "top": 635.6048519999999,
+      "bottom": 573.3884,
+      "left": 70.543,
+      "right": 290.625361408,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 126,
+      "page": 9,
+      "position": 13,
+      "top": 550.2787364000001,
+      "bottom": 455.303725,
+      "left": 70.866,
+      "right": 290.9486270384,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 127,
+      "page": 9,
+      "position": 14,
+      "top": 443.96982740000004,
+      "bottom": 145.647725,
+      "left": 70.473,
+      "right": 291.04449620919996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 128,
+      "page": 9,
+      "position": 15,
+      "top": 134.379282,
+      "bottom": 66.2741795,
+      "left": 70.353,
+      "right": 291.041528934,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 129,
+      "page": 9,
+      "position": 16,
+      "top": 770.7559180000001,
+      "bottom": 621.9002705,
+      "left": 306.142,
+      "right": 526.3214562100001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 130,
+      "page": 9,
+      "position": 17,
+      "top": 611.4852,
+      "bottom": 596.5412,
+      "left": 306.142,
+      "right": 381.2087008,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 131,
+      "page": 9,
+      "position": 18,
+      "top": 588.831282,
+      "bottom": 412.385725,
+      "left": 305.629,
+      "right": 526.2233724919001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 132,
+      "page": 9,
+      "position": 19,
+      "top": 412.322282,
+      "bottom": 195.229725,
+      "left": 305.749,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 133,
+      "page": 9,
+      "position": 20,
+      "top": 194.730918,
+      "bottom": 127.11572499999998,
+      "left": 306.142,
+      "right": 524.4147637120001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 134,
+      "page": 9,
+      "position": 21,
+      "top": 116.75519999999999,
+      "bottom": 101.81119999999999,
+      "left": 306.142,
+      "right": 365.260464,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 135,
+      "page": 9,
+      "position": 22,
+      "top": 93.88309999999998,
+      "bottom": 66.2741795,
+      "left": 305.804,
+      "right": 526.2216470359999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 136,
+      "page": 10,
+      "position": 0,
+      "top": 771.1922820000001,
+      "bottom": 485.584725,
+      "left": 70.866,
+      "right": 290.950219767,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 137,
+      "page": 10,
+      "position": 1,
+      "top": 473.8372,
+      "bottom": 458.8932,
+      "left": 70.866,
+      "right": 187.44115520000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 138,
+      "page": 10,
+      "position": 2,
+      "top": 450.19028199999997,
+      "bottom": 314.392725,
+      "left": 70.473,
+      "right": 290.949237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 139,
+      "page": 10,
+      "position": 3,
+      "top": 302.6452,
+      "bottom": 287.7012,
+      "left": 70.866,
+      "right": 169.6996384,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 140,
+      "page": 10,
+      "position": 4,
+      "top": 278.99828199999996,
+      "bottom": 224.496725,
+      "left": 70.353,
+      "right": 290.4972412077001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 141,
+      "page": 10,
+      "position": 5,
+      "top": 200.2162,
+      "bottom": 185.2722,
+      "left": 70.866,
+      "right": 126.40985919999999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 142,
+      "page": 10,
+      "position": 6,
+      "top": 178.93185200000002,
+      "bottom": 155.32035000000002,
+      "left": 70.866,
+      "right": 289.132419108,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 143,
+      "page": 10,
+      "position": 7,
+      "top": 144.9409642,
+      "bottom": 66.56535,
+      "left": 70.866,
+      "right": 290.87542860400015,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 144,
+      "page": 10,
+      "position": 8,
+      "top": 770.226852,
+      "bottom": 735.6563500000001,
+      "left": 306.142,
+      "right": 526.156257652,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 145,
+      "page": 10,
+      "position": 9,
+      "top": 728.3613479999999,
+      "bottom": 628.4363500000001,
+      "left": 306.142,
+      "right": 526.066313052,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 146,
+      "page": 10,
+      "position": 10,
+      "top": 621.539852,
+      "bottom": 521.21635,
+      "left": 306.142,
+      "right": 526.1564749039995,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 147,
+      "page": 10,
+      "position": 11,
+      "top": 514.319852,
+      "bottom": 413.99535,
+      "left": 306.142,
+      "right": 526.1513593519993,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 148,
+      "page": 10,
+      "position": 12,
+      "top": 407.098852,
+      "bottom": 372.52934999999997,
+      "left": 306.142,
+      "right": 526.0648009839998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 149,
+      "page": 10,
+      "position": 13,
+      "top": 365.5431886,
+      "bottom": 331.06235,
+      "left": 306.142,
+      "right": 526.0599719359997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 150,
+      "page": 10,
+      "position": 14,
+      "top": 324.16585200000003,
+      "bottom": 278.63635,
+      "left": 306.142,
+      "right": 526.0648009839994,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 151,
+      "page": 10,
+      "position": 15,
+      "top": 271.739852,
+      "bottom": 193.33435,
+      "left": 306.142,
+      "right": 526.1516427210001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 152,
+      "page": 10,
+      "position": 16,
+      "top": 186.43785200000002,
+      "bottom": 129.94935,
+      "left": 306.142,
+      "right": 526.059971936,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 153,
+      "page": 10,
+      "position": 17,
+      "top": 123.052852,
+      "bottom": 66.5753126,
+      "left": 306.142,
+      "right": 526.0648009840002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 154,
+      "page": 11,
+      "position": 0,
+      "top": 770.226852,
+      "bottom": 746.61535,
+      "left": 81.606,
+      "right": 290.5133534160001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 155,
+      "page": 11,
+      "position": 1,
+      "top": 739.481852,
+      "bottom": 704.9113500000001,
+      "left": 70.866,
+      "right": 290.88025765200007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 156,
+      "page": 11,
+      "position": 2,
+      "top": 697.7778519999999,
+      "bottom": 652.24935,
+      "left": 70.866,
+      "right": 290.88025765200007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 157,
+      "page": 11,
+      "position": 3,
+      "top": 645.1158519999999,
+      "bottom": 610.54535,
+      "left": 70.866,
+      "right": 290.88025765200007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 158,
+      "page": 11,
+      "position": 4,
+      "top": 603.411852,
+      "bottom": 568.84135,
+      "left": 70.866,
+      "right": 290.7888009840001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 159,
+      "page": 11,
+      "position": 5,
+      "top": 561.6690016,
+      "bottom": 483.30235,
+      "left": 70.866,
+      "right": 290.7914239608001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 160,
+      "page": 11,
+      "position": 6,
+      "top": 475.770348,
+      "bottom": 408.72235,
+      "left": 70.866,
+      "right": 290.62642860400007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 161,
+      "page": 11,
+      "position": 7,
+      "top": 401.58885200000003,
+      "bottom": 301.26534999999996,
+      "left": 70.866,
+      "right": 290.87662411600013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 162,
+      "page": 11,
+      "position": 8,
+      "top": 294.01230080000005,
+      "bottom": 226.68435000000002,
+      "left": 70.866,
+      "right": 290.7867674950001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 163,
+      "page": 11,
+      "position": 9,
+      "top": 219.50103900000002,
+      "bottom": 163.06335,
+      "left": 70.866,
+      "right": 290.7917128762001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 164,
+      "page": 11,
+      "position": 10,
+      "top": 155.929852,
+      "bottom": 66.56535,
+      "left": 70.866,
+      "right": 290.87662411600013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 165,
+      "page": 11,
+      "position": 11,
+      "top": 770.1969642,
+      "bottom": 724.69735,
+      "left": 306.142,
+      "right": 526.0640765272002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 166,
+      "page": 11,
+      "position": 12,
+      "top": 717.0793382,
+      "bottom": 638.80235,
+      "left": 306.142,
+      "right": 526.0594171280002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 167,
+      "page": 11,
+      "position": 13,
+      "top": 630.9551984000001,
+      "bottom": 607.70235,
+      "left": 306.142,
+      "right": 524.4102123760001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 168,
+      "page": 11,
+      "position": 14,
+      "top": 600.213852,
+      "bottom": 576.60235,
+      "left": 306.142,
+      "right": 526.0648009839998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 169,
+      "page": 11,
+      "position": 15,
+      "top": 569.113852,
+      "bottom": 512.6253500000001,
+      "left": 306.142,
+      "right": 526.0648009839997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 170,
+      "page": 11,
+      "position": 16,
+      "top": 504.7781984,
+      "bottom": 470.56735,
+      "left": 306.142,
+      "right": 524.4137519120001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 171,
+      "page": 11,
+      "position": 17,
+      "top": 463.077852,
+      "bottom": 362.75435,
+      "left": 306.142,
+      "right": 526.151428604,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 172,
+      "page": 11,
+      "position": 18,
+      "top": 355.0466748,
+      "bottom": 298.80474714999997,
+      "left": 306.142,
+      "right": 526.0987862272001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 173,
+      "page": 11,
+      "position": 19,
+      "top": 291.288852,
+      "bottom": 267.67735,
+      "left": 306.142,
+      "right": 526.0648009839997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 174,
+      "page": 11,
+      "position": 20,
+      "top": 260.188852,
+      "bottom": 225.61835000000002,
+      "left": 306.142,
+      "right": 526.0608486448001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 175,
+      "page": 11,
+      "position": 21,
+      "top": 217.8409366,
+      "bottom": 172.60035000000002,
+      "left": 306.142,
+      "right": 526.0632894818,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 176,
+      "page": 11,
+      "position": 22,
+      "top": 164.95245039999998,
+      "bottom": 119.58335,
+      "left": 306.142,
+      "right": 525.9085404159997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 177,
+      "page": 11,
+      "position": 23,
+      "top": 111.8148992,
+      "bottom": 66.56535,
+      "left": 306.142,
+      "right": 526.0599719359993,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 178,
+      "page": 12,
+      "position": 0,
+      "top": 770.226852,
+      "bottom": 680.86135,
+      "left": 70.866,
+      "right": 290.87861663760003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 179,
+      "page": 12,
+      "position": 1,
+      "top": 673.2401610000001,
+      "bottom": 617.10035,
+      "left": 70.866,
+      "right": 290.87466164800003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 180,
+      "page": 12,
+      "position": 2,
+      "top": 609.827852,
+      "bottom": 564.29935,
+      "left": 70.866,
+      "right": 290.788800984,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 181,
+      "page": 12,
+      "position": 3,
+      "top": 556.9959642,
+      "bottom": 522.4553500000001,
+      "left": 70.866,
+      "right": 290.791798608,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 182,
+      "page": 12,
+      "position": 4,
+      "top": 515.182852,
+      "bottom": 447.73634999999996,
+      "left": 70.866,
+      "right": 290.88124676240017,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 183,
+      "page": 12,
+      "position": 5,
+      "top": 440.3034504,
+      "bottom": 340.13935,
+      "left": 70.866,
+      "right": 290.8804056520001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 184,
+      "page": 13,
+      "position": 0,
+      "top": 772.0202,
+      "bottom": 757.0762000000001,
+      "left": 70.866,
+      "right": 140.983248,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 185,
+      "page": 13,
+      "position": 1,
+      "top": 748.1461,
+      "bottom": 539.359725,
+      "left": 70.866,
+      "right": 290.9429761246001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 186,
+      "page": 13,
+      "position": 2,
+      "top": 538.7941001,
+      "bottom": 416.64372499999996,
+      "left": 70.473,
+      "right": 290.9491070388,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 187,
+      "page": 13,
+      "position": 3,
+      "top": 415.739918,
+      "bottom": 266.829725,
+      "left": 70.866,
+      "right": 290.95028522160004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 188,
+      "page": 13,
+      "position": 4,
+      "top": 266.1877364,
+      "bottom": 184.761725,
+      "left": 70.866,
+      "right": 290.94923794800013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 189,
+      "page": 13,
+      "position": 5,
+      "top": 174.59091800000002,
+      "bottom": 66.2741795,
+      "left": 70.593,
+      "right": 290.949237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 190,
+      "page": 13,
+      "position": 6,
+      "top": 770.7559180000001,
+      "bottom": 594.7467250000001,
+      "left": 305.749,
+      "right": 526.2233724919001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 191,
+      "page": 13,
+      "position": 7,
+      "top": 585.6761,
+      "bottom": 572.0397250000001,
+      "left": 306.142,
+      "right": 479.18214420000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 192,
+      "page": 13,
+      "position": 8,
+      "top": 567.796918,
+      "bottom": 500.181725,
+      "left": 305.804,
+      "right": 526.2257179484002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 193,
+      "page": 13,
+      "position": 9,
+      "top": 499.957918,
+      "bottom": 323.94872499999997,
+      "left": 305.749,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 194,
+      "page": 13,
+      "position": 10,
+      "top": 324.16128199999997,
+      "bottom": 174.814725,
+      "left": 305.749,
+      "right": 526.3198852995998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 195,
+      "page": 13,
+      "position": 11,
+      "top": 174.7218272,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 526.2252379480003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 196,
+      "page": 14,
+      "position": 0,
+      "top": 535.1225999999999,
+      "bottom": 522.66935,
+      "left": 113.319,
+      "right": 481.9573494,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 197,
+      "page": 14,
+      "position": 1,
+      "top": 490.35110000000003,
+      "bottom": 476.714725,
+      "left": 80.176,
+      "right": 165.3215255,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 198,
+      "page": 14,
+      "position": 2,
+      "top": 478.584276,
+      "bottom": 429.87755,
+      "left": 79.925,
+      "right": 279.82540540479994,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 199,
+      "page": 14,
+      "position": 3,
+      "top": 430.62479999999994,
+      "bottom": 421.90754999999996,
+      "left": 80.176,
+      "right": 202.90790620000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 200,
+      "page": 14,
+      "position": 4,
+      "top": 422.51532399999996,
+      "bottom": 374.08655,
+      "left": 79.849,
+      "right": 281.0452555270001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 201,
+      "page": 14,
+      "position": 5,
+      "top": 374.83379999999994,
+      "bottom": 366.11654999999996,
+      "left": 80.176,
+      "right": 162.013543,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 202,
+      "page": 14,
+      "position": 6,
+      "top": 366.8637999999999,
+      "bottom": 358.14654999999993,
+      "left": 79.925,
+      "right": 258.4682275999999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 203,
+      "page": 14,
+      "position": 7,
+      "top": 358.8937999999999,
+      "bottom": 350.1765499999999,
+      "left": 80.176,
+      "right": 233.45315019999998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 204,
+      "page": 14,
+      "position": 8,
+      "top": 351.063276,
+      "bottom": 326.26555,
+      "left": 79.925,
+      "right": 279.8260121254001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 205,
+      "page": 14,
+      "position": 9,
+      "top": 327.01279999999997,
+      "bottom": 318.29555,
+      "left": 80.176,
+      "right": 180.60569380000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 206,
+      "page": 14,
+      "position": 10,
+      "top": 319.04279999999994,
+      "bottom": 286.41555,
+      "left": 79.925,
+      "right": 279.820272688,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 207,
+      "page": 14,
+      "position": 11,
+      "top": 287.16279999999995,
+      "bottom": 278.44554999999997,
+      "left": 80.176,
+      "right": 182.96283820000002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 208,
+      "page": 14,
+      "position": 12,
+      "top": 279.1927999999999,
+      "bottom": 270.47554999999994,
+      "left": 80.176,
+      "right": 199.5395608,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 209,
+      "page": 14,
+      "position": 13,
+      "top": 246.1702732,
+      "bottom": 224.1824,
+      "left": 70.866,
+      "right": 290.6200929040001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 210,
+      "page": 14,
+      "position": 14,
+      "top": 195.8872818,
+      "bottom": 168.723725,
+      "left": 70.866,
+      "right": 290.9415143052,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 211,
+      "page": 14,
+      "position": 15,
+      "top": 165.253282,
+      "bottom": 137.849725,
+      "left": 70.866,
+      "right": 290.94564703599997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 212,
+      "page": 14,
+      "position": 16,
+      "top": 134.379282,
+      "bottom": 66.32872499999999,
+      "left": 70.866,
+      "right": 290.941383396,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 213,
+      "page": 14,
+      "position": 17,
+      "top": 502.1961,
+      "bottom": 488.55972499999996,
+      "left": 306.142,
+      "right": 464.6294048000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 214,
+      "page": 14,
+      "position": 18,
+      "top": 477.071282,
+      "bottom": 124.48672499999999,
+      "left": 305.749,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 215,
+      "page": 14,
+      "position": 19,
+      "top": 120.393918,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 526.2247348400001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 216,
+      "page": 15,
+      "position": 0,
+      "top": 770.9741,
+      "bottom": 757.3377250000001,
+      "left": 70.866,
+      "right": 260.8152492,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 217,
+      "page": 15,
+      "position": 1,
+      "top": 756.758282,
+      "bottom": 634.5107250000001,
+      "left": 70.866,
+      "right": 290.9492379480001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 218,
+      "page": 15,
+      "position": 2,
+      "top": 622.6981000000001,
+      "bottom": 609.0617250000001,
+      "left": 70.866,
+      "right": 265.71343509999997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 219,
+      "page": 15,
+      "position": 3,
+      "top": 603.4661000000001,
+      "bottom": 589.8297250000002,
+      "left": 70.866,
+      "right": 240.37159579999997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 220,
+      "page": 15,
+      "position": 4,
+      "top": 585.7388273,
+      "bottom": 450.127725,
+      "left": 70.473,
+      "right": 290.94438372600007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 221,
+      "page": 15,
+      "position": 5,
+      "top": 449.548282,
+      "bottom": 367.947725,
+      "left": 70.473,
+      "right": 290.94923794800013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 222,
+      "page": 15,
+      "position": 6,
+      "top": 367.08564540000003,
+      "bottom": 285.76872499999996,
+      "left": 70.681,
+      "right": 290.95028522160004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 223,
+      "page": 15,
+      "position": 7,
+      "top": 285.080191,
+      "bottom": 203.588725,
+      "left": 70.866,
+      "right": 290.9493871062,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 224,
+      "page": 15,
+      "position": 8,
+      "top": 203.01028200000002,
+      "bottom": 66.2741795,
+      "left": 70.255,
+      "right": 290.94762027400003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 225,
+      "page": 15,
+      "position": 9,
+      "top": 759.1281,
+      "bottom": 745.4917250000001,
+      "left": 315.452,
+      "right": 400.5975255000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 226,
+      "page": 15,
+      "position": 10,
+      "top": 747.1809572,
+      "bottom": 666.77455,
+      "left": 315.452,
+      "right": 516.3168690068,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 227,
+      "page": 15,
+      "position": 11,
+      "top": 667.5218,
+      "bottom": 658.80455,
+      "left": 314.113,
+      "right": 346.9665718,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 228,
+      "page": 15,
+      "position": 12,
+      "top": 634.4550862,
+      "bottom": 602.4554,
+      "left": 306.142,
+      "right": 524.5606492222,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 229,
+      "page": 15,
+      "position": 13,
+      "top": 583.7390999999999,
+      "bottom": 570.102725,
+      "left": 313.187,
+      "right": 374.70341490000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 230,
+      "page": 15,
+      "position": 14,
+      "top": 549.9158,
+      "bottom": 541.19855,
+      "left": 320.434,
+      "right": 355.303,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 231,
+      "page": 15,
+      "position": 15,
+      "top": 541.9458,
+      "bottom": 533.2285499999999,
+      "left": 327.40700000000004,
+      "right": 400.63190000000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 232,
+      "page": 15,
+      "position": 16,
+      "top": 533.9757999999999,
+      "bottom": 525.2585499999999,
+      "left": 327.40700000000004,
+      "right": 414.57950000000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 233,
+      "page": 15,
+      "position": 17,
+      "top": 526.0057999999999,
+      "bottom": 517.2885499999999,
+      "left": 327.40700000000004,
+      "right": 418.06640000000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 234,
+      "page": 15,
+      "position": 18,
+      "top": 518.0357999999999,
+      "bottom": 509.31854999999985,
+      "left": 327.40700000000004,
+      "right": 428.5271000000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 235,
+      "page": 15,
+      "position": 19,
+      "top": 510.0647999999998,
+      "bottom": 501.34754999999984,
+      "left": 327.40700000000004,
+      "right": 407.60570000000007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 236,
+      "page": 15,
+      "position": 20,
+      "top": 502.0947999999998,
+      "bottom": 493.3775499999998,
+      "left": 327.40700000000004,
+      "right": 435.5009000000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 237,
+      "page": 15,
+      "position": 21,
+      "top": 494.12479999999977,
+      "bottom": 485.4075499999998,
+      "left": 327.40700000000004,
+      "right": 425.0402000000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 238,
+      "page": 15,
+      "position": 22,
+      "top": 486.15479999999974,
+      "bottom": 477.43754999999976,
+      "left": 327.40700000000004,
+      "right": 414.57950000000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 239,
+      "page": 15,
+      "position": 23,
+      "top": 478.1847999999997,
+      "bottom": 469.46754999999973,
+      "left": 327.40700000000004,
+      "right": 397.14500000000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 240,
+      "page": 15,
+      "position": 24,
+      "top": 470.2147999999997,
+      "bottom": 461.4975499999997,
+      "left": 327.40700000000004,
+      "right": 442.4747000000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 241,
+      "page": 15,
+      "position": 25,
+      "top": 416.4606374,
+      "bottom": 394.3044,
+      "left": 306.142,
+      "right": 524.4115231887997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 242,
+      "page": 15,
+      "position": 26,
+      "top": 371.5585546,
+      "bottom": 317.20872499999996,
+      "left": 306.142,
+      "right": 524.4149164394001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 243,
+      "page": 15,
+      "position": 27,
+      "top": 316.24019089999996,
+      "bottom": 275.516725,
+      "left": 306.142,
+      "right": 524.4147637120001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 244,
+      "page": 15,
+      "position": 28,
+      "top": 263.15010000000007,
+      "bottom": 249.51372500000005,
+      "left": 306.142,
+      "right": 451.5930303,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 245,
+      "page": 15,
+      "position": 29,
+      "top": 243.818282,
+      "bottom": 108.020725,
+      "left": 306.142,
+      "right": 526.2259143121998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 246,
+      "page": 15,
+      "position": 30,
+      "top": 107.281282,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 524.4147637120002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 247,
+      "page": 16,
+      "position": 0,
+      "top": 768.96846579,
+      "bottom": 758.3470933025,
+      "left": 75.5222642,
+      "right": 519.2917038257401,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 248,
+      "page": 16,
+      "position": 1,
+      "top": 758.41437079,
+      "bottom": 747.7929983025,
+      "left": 203.9060145,
+      "right": 519.76014098428,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 249,
+      "page": 16,
+      "position": 2,
+      "top": 743.42132469,
+      "bottom": 690.5866878025,
+      "left": 75.5222642,
+      "right": 517.8811855594001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 250,
+      "page": 16,
+      "position": 3,
+      "top": 678.8370862,
+      "bottom": 656.8004000000001,
+      "left": 70.557,
+      "right": 524.4127020160001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 251,
+      "page": 16,
+      "position": 4,
+      "top": 631.5613725999999,
+      "bottom": 360.642725,
+      "left": 70.506,
+      "right": 290.4978205,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 252,
+      "page": 16,
+      "position": 5,
+      "top": 360.131282,
+      "bottom": 292.079725,
+      "left": 70.866,
+      "right": 291.04545621000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 253,
+      "page": 16,
+      "position": 6,
+      "top": 291.56828199999995,
+      "bottom": 237.06672500000002,
+      "left": 70.321,
+      "right": 289.1347350719001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 254,
+      "page": 16,
+      "position": 7,
+      "top": 236.555282,
+      "bottom": 195.60172500000002,
+      "left": 70.866,
+      "right": 289.51709130000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 255,
+      "page": 16,
+      "position": 8,
+      "top": 184.0241,
+      "bottom": 170.38772500000002,
+      "left": 70.866,
+      "right": 252.16433289999992,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 256,
+      "page": 16,
+      "position": 9,
+      "top": 165.143282,
+      "bottom": 137.73972500000002,
+      "left": 70.866,
+      "right": 289.13876371200007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 257,
+      "page": 16,
+      "position": 10,
+      "top": 126.1611,
+      "bottom": 112.524725,
+      "left": 70.866,
+      "right": 272.01889489999996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 258,
+      "page": 16,
+      "position": 11,
+      "top": 107.281282,
+      "bottom": 66.32872499999999,
+      "left": 70.866,
+      "right": 289.13876371200007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 259,
+      "page": 16,
+      "position": 12,
+      "top": 631.7141,
+      "bottom": 618.0777250000001,
+      "left": 306.142,
+      "right": 476.7603240000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 260,
+      "page": 16,
+      "position": 13,
+      "top": 618.1651,
+      "bottom": 604.5287250000001,
+      "left": 333.109,
+      "right": 385.8326803,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 261,
+      "page": 16,
+      "position": 14,
+      "top": 600.3025544999999,
+      "bottom": 478.32672499999995,
+      "left": 305.629,
+      "right": 526.224965548,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 262,
+      "page": 16,
+      "position": 15,
+      "top": 478.465282,
+      "bottom": 342.668725,
+      "left": 305.804,
+      "right": 526.317528934,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 263,
+      "page": 16,
+      "position": 16,
+      "top": 342.807282,
+      "bottom": 247.656725,
+      "left": 305.782,
+      "right": 526.225237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 264,
+      "page": 16,
+      "position": 17,
+      "top": 237.9962,
+      "bottom": 223.0522,
+      "left": 306.142,
+      "right": 463.32896960000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 265,
+      "page": 16,
+      "position": 18,
+      "top": 215.6231,
+      "bottom": 80.044725,
+      "left": 305.804,
+      "right": 526.220922084,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 266,
+      "page": 16,
+      "position": 19,
+      "top": 80.1505547,
+      "bottom": 66.282361325,
+      "left": 317.051,
+      "right": 526.3164907514001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 267,
+      "page": 17,
+      "position": 0,
+      "top": 759.1281,
+      "bottom": 745.4917250000001,
+      "left": 80.176,
+      "right": 165.3215255,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 268,
+      "page": 17,
+      "position": 1,
+      "top": 747.2228,
+      "bottom": 738.50555,
+      "left": 79.772,
+      "right": 442.7373685999997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 269,
+      "page": 17,
+      "position": 2,
+      "top": 739.2528,
+      "bottom": 730.53555,
+      "left": 80.176,
+      "right": 123.518167,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 270,
+      "page": 17,
+      "position": 3,
+      "top": 731.2828,
+      "bottom": 722.5655499999999,
+      "left": 80.176,
+      "right": 217.0647202,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 271,
+      "page": 17,
+      "position": 4,
+      "top": 723.3127999999999,
+      "bottom": 714.5955499999999,
+      "left": 80.176,
+      "right": 343.1161552,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 272,
+      "page": 17,
+      "position": 5,
+      "top": 714.3467999999999,
+      "bottom": 705.6295499999999,
+      "left": 80.426,
+      "right": 309.66526669999985,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 273,
+      "page": 17,
+      "position": 6,
+      "top": 701.8928,
+      "bottom": 693.1755499999999,
+      "left": 80.426,
+      "right": 333.1599988999998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 274,
+      "page": 17,
+      "position": 7,
+      "top": 689.4398,
+      "bottom": 680.72255,
+      "left": 80.426,
+      "right": 227.38837429999992,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 275,
+      "page": 17,
+      "position": 8,
+      "top": 676.9868,
+      "bottom": 668.26955,
+      "left": 80.426,
+      "right": 321.6664791199998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 276,
+      "page": 17,
+      "position": 9,
+      "top": 664.5328000000001,
+      "bottom": 655.81555,
+      "left": 80.426,
+      "right": 298.1717469199999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 277,
+      "page": 17,
+      "position": 10,
+      "top": 655.6156166,
+      "bottom": 638.87955,
+      "left": 80.176,
+      "right": 515.0955396614002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 278,
+      "page": 17,
+      "position": 11,
+      "top": 639.6268,
+      "bottom": 630.90955,
+      "left": 80.176,
+      "right": 150.3812446,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 279,
+      "page": 17,
+      "position": 12,
+      "top": 631.6568,
+      "bottom": 622.9395499999999,
+      "left": 79.925,
+      "right": 106.2720164,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 280,
+      "page": 17,
+      "position": 13,
+      "top": 623.6868,
+      "bottom": 614.9695499999999,
+      "left": 80.176,
+      "right": 214.0241434,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 281,
+      "page": 17,
+      "position": 14,
+      "top": 615.7158,
+      "bottom": 606.9985499999999,
+      "left": 79.96000000000001,
+      "right": 98.6986006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 282,
+      "page": 17,
+      "position": 15,
+      "top": 607.7457999999999,
+      "bottom": 599.0285499999999,
+      "left": 80.176,
+      "right": 182.68388619999996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 283,
+      "page": 17,
+      "position": 16,
+      "top": 599.7757999999999,
+      "bottom": 591.0585499999999,
+      "left": 80.176,
+      "right": 127.2770452,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 284,
+      "page": 17,
+      "position": 17,
+      "top": 591.8057999999999,
+      "bottom": 583.0885499999998,
+      "left": 80.176,
+      "right": 148.972537,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 285,
+      "page": 17,
+      "position": 18,
+      "top": 558.6693479999999,
+      "bottom": 536.7024,
+      "left": 70.866,
+      "right": 524.4076647039999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 286,
+      "page": 17,
+      "position": 19,
+      "top": 515.9791,
+      "bottom": 393.949725,
+      "left": 70.321,
+      "right": 290.9429761246001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 287,
+      "page": 17,
+      "position": 20,
+      "top": 394.25528199999997,
+      "bottom": 312.654725,
+      "left": 70.866,
+      "right": 289.8648720758,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 288,
+      "page": 17,
+      "position": 21,
+      "top": 304.3662,
+      "bottom": 289.4222,
+      "left": 70.86599999999999,
+      "right": 191.4102816,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 289,
+      "page": 17,
+      "position": 22,
+      "top": 283.2031,
+      "bottom": 134.074725,
+      "left": 69.59,
+      "right": 290.94138339600005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 290,
+      "page": 17,
+      "position": 23,
+      "top": 134.379282,
+      "bottom": 66.3832705,
+      "left": 70.593,
+      "right": 290.949237948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 291,
+      "page": 17,
+      "position": 24,
+      "top": 516.197282,
+      "bottom": 353.301725,
+      "left": 305.76,
+      "right": 526.2259143121998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 292,
+      "page": 17,
+      "position": 25,
+      "top": 343.4942,
+      "bottom": 328.55019999999996,
+      "left": 306.142,
+      "right": 510.04989120000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 293,
+      "page": 17,
+      "position": 26,
+      "top": 321.235282,
+      "bottom": 266.73272499999996,
+      "left": 306.142,
+      "right": 524.7930913000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 294,
+      "page": 17,
+      "position": 27,
+      "top": 258.92846380000003,
+      "bottom": 204.44772500000002,
+      "left": 306.142,
+      "right": 526.2198706708,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 295,
+      "page": 17,
+      "position": 28,
+      "top": 196.66528200000002,
+      "bottom": 155.711725,
+      "left": 306.142,
+      "right": 524.4147637120001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 296,
+      "page": 17,
+      "position": 29,
+      "top": 147.929282,
+      "bottom": 66.2741795,
+      "left": 306.142,
+      "right": 526.222546358,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 297,
+      "page": 18,
+      "position": 0,
+      "top": 768.544835564,
+      "bottom": 755.737006709,
+      "left": 76.48077672,
+      "right": 518.8119540562801,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 298,
+      "page": 18,
+      "position": 1,
+      "top": 750.465404804,
+      "bottom": 699.4802876690001,
+      "left": 76.48077672,
+      "right": 518.8119540562798,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 299,
+      "page": 18,
+      "position": 2,
+      "top": 687.1905999999999,
+      "bottom": 674.73735,
+      "left": 137.6,
+      "right": 457.37149699999986,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 300,
+      "page": 18,
+      "position": 3,
+      "top": 642.637282,
+      "bottom": 628.7281795,
+      "left": 80.176,
+      "right": 279.8239263220001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 301,
+      "page": 18,
+      "position": 4,
+      "top": 630.374324,
+      "bottom": 597.8865499999999,
+      "left": 79.925,
+      "right": 279.82283904639996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 302,
+      "page": 18,
+      "position": 5,
+      "top": 598.6338,
+      "bottom": 589.9165499999999,
+      "left": 80.176,
+      "right": 104.5843,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 303,
+      "page": 18,
+      "position": 6,
+      "top": 590.6628,
+      "bottom": 581.9455499999999,
+      "left": 78.837,
+      "right": 101.0276316,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 304,
+      "page": 18,
+      "position": 7,
+      "top": 582.6927999999999,
+      "bottom": 573.9755499999999,
+      "left": 80.176,
+      "right": 258.23106160000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 305,
+      "page": 18,
+      "position": 8,
+      "top": 573.7267999999999,
+      "bottom": 565.0095499999999,
+      "left": 80.426,
+      "right": 279.942121876,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 306,
+      "page": 18,
+      "position": 9,
+      "top": 561.2737999999999,
+      "bottom": 552.5565499999999,
+      "left": 80.426,
+      "right": 243.14567540000002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 307,
+      "page": 18,
+      "position": 10,
+      "top": 548.8198,
+      "bottom": 540.10255,
+      "left": 80.426,
+      "right": 223.72433977999998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 308,
+      "page": 18,
+      "position": 11,
+      "top": 536.3668,
+      "bottom": 527.64955,
+      "left": 80.426,
+      "right": 280.289053912,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 309,
+      "page": 18,
+      "position": 12,
+      "top": 523.9138,
+      "bottom": 515.19655,
+      "left": 80.426,
+      "right": 230.66884982,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 310,
+      "page": 18,
+      "position": 13,
+      "top": 515.086276,
+      "bottom": 482.31955,
+      "left": 80.176,
+      "right": 281.3560226,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 311,
+      "page": 18,
+      "position": 14,
+      "top": 483.06679999999994,
+      "bottom": 474.34954999999997,
+      "left": 78.837,
+      "right": 121.94903160000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 312,
+      "page": 18,
+      "position": 15,
+      "top": 475.0967999999999,
+      "bottom": 466.37954999999994,
+      "left": 80.176,
+      "right": 190.28532820000004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 313,
+      "page": 18,
+      "position": 16,
+      "top": 466.26927599999993,
+      "bottom": 449.44255,
+      "left": 80.426,
+      "right": 280.978320476,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 314,
+      "page": 18,
+      "position": 17,
+      "top": 445.7068,
+      "bottom": 436.98955,
+      "left": 80.426,
+      "right": 194.09894,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 315,
+      "page": 18,
+      "position": 18,
+      "top": 433.2538,
+      "bottom": 424.53655000000003,
+      "left": 80.426,
+      "right": 190.92795314,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 316,
+      "page": 18,
+      "position": 19,
+      "top": 420.7998,
+      "bottom": 412.08255,
+      "left": 80.426,
+      "right": 190.27032380000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 317,
+      "page": 18,
+      "position": 20,
+      "top": 408.34680000000003,
+      "bottom": 399.62955000000005,
+      "left": 80.426,
+      "right": 189.55271978000002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 318,
+      "page": 18,
+      "position": 21,
+      "top": 395.89380000000006,
+      "bottom": 387.1765500000001,
+      "left": 80.426,
+      "right": 156.44042000000005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 319,
+      "page": 18,
+      "position": 22,
+      "top": 383.5802760000001,
+      "bottom": 366.75255,
+      "left": 80.426,
+      "right": 279.82615827200004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 320,
+      "page": 18,
+      "position": 23,
+      "top": 366.50379999999996,
+      "bottom": 357.78655,
+      "left": 79.96,
+      "right": 98.3847796,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 321,
+      "page": 18,
+      "position": 24,
+      "top": 357.53779999999995,
+      "bottom": 348.82054999999997,
+      "left": 80.42599999999999,
+      "right": 223.6050878,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 322,
+      "page": 18,
+      "position": 25,
+      "top": 345.08379999999994,
+      "bottom": 336.36654999999996,
+      "left": 80.42599999999999,
+      "right": 262.4003372,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 323,
+      "page": 18,
+      "position": 26,
+      "top": 332.77027599999997,
+      "bottom": 315.94355,
+      "left": 80.42599999999999,
+      "right": 280.98055667599994,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 324,
+      "page": 18,
+      "position": 27,
+      "top": 312.2078,
+      "bottom": 303.49055000000004,
+      "left": 80.426,
+      "right": 280.2028594214,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 325,
+      "page": 18,
+      "position": 28,
+      "top": 299.78169519999994,
+      "bottom": 283.06655,
+      "left": 80.426,
+      "right": 279.8204789935999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 326,
+      "page": 18,
+      "position": 29,
+      "top": 282.8178,
+      "bottom": 274.10055,
+      "left": 79.925,
+      "right": 256.82241080000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 327,
+      "page": 18,
+      "position": 30,
+      "top": 274.708324,
+      "bottom": 250.19055,
+      "left": 80.176,
+      "right": 279.82027268800016,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 328,
+      "page": 18,
+      "position": 31,
+      "top": 250.9368,
+      "bottom": 242.21955,
+      "left": 80.176,
+      "right": 223.9199656,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 329,
+      "page": 18,
+      "position": 32,
+      "top": 242.9179834,
+      "bottom": 218.30955,
+      "left": 78.837,
+      "right": 280.9837814800001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 330,
+      "page": 18,
+      "position": 33,
+      "top": 194.28885200000002,
+      "bottom": 181.58653700000002,
+      "left": 70.866,
+      "right": 289.13241910800014,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 331,
+      "page": 18,
+      "position": 34,
+      "top": 182.333852,
+      "bottom": 169.631537,
+      "left": 70.537,
+      "right": 289.12859837200017,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 332,
+      "page": 18,
+      "position": 35,
+      "top": 170.17960000000002,
+      "bottom": 157.72635000000002,
+      "left": 69.7,
+      "right": 289.44612643540006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 333,
+      "page": 18,
+      "position": 36,
+      "top": 158.2246,
+      "bottom": 145.77135,
+      "left": 70.866,
+      "right": 110.2780456,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 334,
+      "page": 18,
+      "position": 37,
+      "top": 93.732282,
+      "bottom": 79.82317950000001,
+      "left": 70.8661801,
+      "right": 289.13005508,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 335,
+      "page": 18,
+      "position": 38,
+      "top": 79.96509999999999,
+      "bottom": 66.32872499999999,
+      "left": 70.866,
+      "right": 165.72062449999999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 336,
+      "page": 18,
+      "position": 39,
+      "top": 648.3971,
+      "bottom": 634.7607250000001,
+      "left": 315.452,
+      "right": 396.9647952,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 337,
+      "page": 18,
+      "position": 40,
+      "top": 636.6312760000001,
+      "bottom": 611.83355,
+      "left": 315.048,
+      "right": 515.1017742240005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 338,
+      "page": 18,
+      "position": 41,
+      "top": 612.5808,
+      "bottom": 603.8635499999999,
+      "left": 315.452,
+      "right": 373.9900772,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 339,
+      "page": 18,
+      "position": 42,
+      "top": 604.6107999999999,
+      "bottom": 595.8935499999999,
+      "left": 315.452,
+      "right": 455.62537999999984,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 340,
+      "page": 18,
+      "position": 43,
+      "top": 596.7314594,
+      "bottom": 571.9835499999998,
+      "left": 315.452,
+      "right": 515.1006871034001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 341,
+      "page": 18,
+      "position": 44,
+      "top": 572.8702759999999,
+      "bottom": 556.04355,
+      "left": 315.452,
+      "right": 515.1003174920002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 342,
+      "page": 18,
+      "position": 45,
+      "top": 556.7898,
+      "bottom": 548.07255,
+      "left": 315.452,
+      "right": 356.5207082,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 343,
+      "page": 18,
+      "position": 46,
+      "top": 548.8198,
+      "bottom": 540.10255,
+      "left": 315.236,
+      "right": 427.0050926,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 344,
+      "page": 18,
+      "position": 47,
+      "top": 540.8498,
+      "bottom": 532.1325499999999,
+      "left": 315.452,
+      "right": 349.5469082,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 345,
+      "page": 18,
+      "position": 48,
+      "top": 532.8797999999999,
+      "bottom": 524.1625499999999,
+      "left": 315.236,
+      "right": 429.25763000000006,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 346,
+      "page": 18,
+      "position": 49,
+      "top": 524.9097999999999,
+      "bottom": 516.1925499999999,
+      "left": 315.452,
+      "right": 400.6788098,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 347,
+      "page": 18,
+      "position": 50,
+      "top": 517.0583545999999,
+      "bottom": 500.2525499999999,
+      "left": 315.236,
+      "right": 515.2191226562002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 348,
+      "page": 18,
+      "position": 51,
+      "top": 500.9997999999999,
+      "bottom": 492.2825499999999,
+      "left": 315.452,
+      "right": 408.1477496,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 349,
+      "page": 18,
+      "position": 52,
+      "top": 485.05879999999985,
+      "bottom": 476.34154999999987,
+      "left": 315.201,
+      "right": 339.28850520000003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 350,
+      "page": 18,
+      "position": 53,
+      "top": 477.0887999999998,
+      "bottom": 468.37154999999984,
+      "left": 315.452,
+      "right": 491.33820979999996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 351,
+      "page": 18,
+      "position": 54,
+      "top": 444.741852,
+      "bottom": 420.13435,
+      "left": 306.142,
+      "right": 524.408419108,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 352,
+      "page": 18,
+      "position": 55,
+      "top": 398.9359182,
+      "bottom": 341.602475,
+      "left": 306.142,
+      "right": 526.2251070387999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 353,
+      "page": 18,
+      "position": 56,
+      "top": 355.0411000000001,
+      "bottom": 303.98272499999996,
+      "left": 305.749,
+      "right": 526.219086304,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 354,
+      "page": 18,
+      "position": 57,
+      "top": 296.665282,
+      "bottom": 228.61472500000002,
+      "left": 306.142,
+      "right": 526.2173833960003,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 355,
+      "page": 18,
+      "position": 58,
+      "top": 228.845282,
+      "bottom": 120.145725,
+      "left": 306.142,
+      "right": 526.2214927240001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 356,
+      "page": 18,
+      "position": 59,
+      "top": 111.13810000000001,
+      "bottom": 97.50172500000001,
+      "left": 306.142,
+      "right": 486.27960466000013,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 357,
+      "page": 18,
+      "position": 60,
+      "top": 93.732282,
+      "bottom": 66.2741795,
+      "left": 305.804,
+      "right": 524.409666906,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 358,
+      "page": 19,
+      "position": 0,
+      "top": 768.9524,
+      "bottom": 712.1944000000001,
+      "left": 79.741,
+      "right": 280.25660320000014,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 359,
+      "page": 19,
+      "position": 1,
+      "top": 700.440852,
+      "bottom": 639.96835,
+      "left": 70.507,
+      "right": 290.38232690400014,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 360,
+      "page": 19,
+      "position": 2,
+      "top": 617.6821,
+      "bottom": 549.8487250000001,
+      "left": 70.866,
+      "right": 291.0427295,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 361,
+      "page": 19,
+      "position": 3,
+      "top": 538.6622,
+      "bottom": 523.7182,
+      "left": 70.866,
+      "right": 223.62954559999997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 362,
+      "page": 19,
+      "position": 4,
+      "top": 515.1981,
+      "bottom": 501.56172499999997,
+      "left": 70.866,
+      "right": 187.20064240000002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 363,
+      "page": 19,
+      "position": 5,
+      "top": 496.5151,
+      "bottom": 170.639725,
+      "left": 70.233,
+      "right": 291.04152893400004,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 364,
+      "page": 19,
+      "position": 6,
+      "top": 161.478282,
+      "bottom": 66.2741795,
+      "left": 70.866,
+      "right": 290.941383396,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 365,
+      "page": 19,
+      "position": 7,
+      "top": 768.9524,
+      "bottom": 741.8904,
+      "left": 317.895,
+      "right": 512.65630976,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 366,
+      "page": 19,
+      "position": 8,
+      "top": 737.4364,
+      "bottom": 726.2284000000001,
+      "left": 317.895,
+      "right": 512.6541744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 367,
+      "page": 19,
+      "position": 9,
+      "top": 727.4734000000001,
+      "bottom": 716.2654000000001,
+      "left": 317.895,
+      "right": 512.6541744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 368,
+      "page": 19,
+      "position": 10,
+      "top": 717.5104000000001,
+      "bottom": 706.3024000000001,
+      "left": 317.895,
+      "right": 512.6541744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 369,
+      "page": 19,
+      "position": 11,
+      "top": 707.5484000000001,
+      "bottom": 696.3404000000002,
+      "left": 317.895,
+      "right": 512.6541744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 370,
+      "page": 19,
+      "position": 12,
+      "top": 684.5868519999999,
+      "bottom": 624.1143500000001,
+      "left": 305.833,
+      "right": 526.0642032280002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 371,
+      "page": 19,
+      "position": 13,
+      "top": 604.732282,
+      "bottom": 491.863725,
+      "left": 305.629,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 372,
+      "page": 19,
+      "position": 14,
+      "top": 483.417282,
+      "bottom": 428.914725,
+      "left": 305.509,
+      "right": 525.926384396,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 373,
+      "page": 19,
+      "position": 15,
+      "top": 429.00210000000004,
+      "bottom": 334.0161795,
+      "left": 306.142,
+      "right": 526.2173833960001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 374,
+      "page": 19,
+      "position": 16,
+      "top": 347.925282,
+      "bottom": 334.0161795,
+      "left": 497.965,
+      "right": 526.217168998,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 375,
+      "page": 19,
+      "position": 17,
+      "top": 334.376282,
+      "bottom": 279.873725,
+      "left": 306.142,
+      "right": 526.2248442714999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 376,
+      "page": 19,
+      "position": 18,
+      "top": 272.9928273,
+      "bottom": 123.83172499999999,
+      "left": 306.142,
+      "right": 526.2259143122001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 377,
+      "page": 19,
+      "position": 19,
+      "top": 115.1102,
+      "bottom": 100.1662,
+      "left": 306.142,
+      "right": 462.7551200000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 378,
+      "page": 19,
+      "position": 20,
+      "top": 93.732282,
+      "bottom": 66.2741795,
+      "left": 305.804,
+      "right": 526.2167031160001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 379,
+      "page": 20,
+      "position": 0,
+      "top": 768.9524,
+      "bottom": 757.7444,
+      "left": 86.816,
+      "right": 273.18786080000007,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 380,
+      "page": 20,
+      "position": 1,
+      "top": 753.2904,
+      "bottom": 742.0824,
+      "left": 86.816,
+      "right": 273.1826240000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 381,
+      "page": 20,
+      "position": 2,
+      "top": 743.3274,
+      "bottom": 732.1194,
+      "left": 86.816,
+      "right": 273.1826240000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 382,
+      "page": 20,
+      "position": 3,
+      "top": 733.3644,
+      "bottom": 722.1564000000001,
+      "left": 86.816,
+      "right": 272.68608864,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 383,
+      "page": 20,
+      "position": 4,
+      "top": 723.4024000000001,
+      "bottom": 712.1944000000001,
+      "left": 86.81599999999997,
+      "right": 272.68608864,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 384,
+      "page": 20,
+      "position": 5,
+      "top": 700.440852,
+      "bottom": 648.1874,
+      "left": 70.543,
+      "right": 290.6202339720001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 385,
+      "page": 20,
+      "position": 6,
+      "top": 597.8182820000001,
+      "bottom": 516.1631795000001,
+      "left": 70.473,
+      "right": 290.94858340200005,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 386,
+      "page": 20,
+      "position": 7,
+      "top": 516.523282,
+      "bottom": 407.824725,
+      "left": 70.866,
+      "right": 290.947975522,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 387,
+      "page": 20,
+      "position": 8,
+      "top": 393.197282,
+      "bottom": 284.498725,
+      "left": 70.866,
+      "right": 290.9492379479999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 388,
+      "page": 20,
+      "position": 9,
+      "top": 269.871282,
+      "bottom": 66.32872499999999,
+      "left": 70.473,
+      "right": 290.035708622,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 389,
+      "page": 20,
+      "position": 10,
+      "top": 768.923562492,
+      "bottom": 758.072826177,
+      "left": 310.89801844000004,
+      "right": 519.6571348679934,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 390,
+      "page": 20,
+      "position": 11,
+      "top": 753.606748212,
+      "bottom": 742.756011897,
+      "left": 310.89801844000004,
+      "right": 508.63315645550784,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 391,
+      "page": 20,
+      "position": 12,
+      "top": 742.825537932,
+      "bottom": 731.974801617,
+      "left": 310.89801844000004,
+      "right": 508.63315645550784,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 392,
+      "page": 20,
+      "position": 13,
+      "top": 732.044327652,
+      "bottom": 721.193591337,
+      "left": 310.89801844000004,
+      "right": 508.63315645550784,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 393,
+      "page": 20,
+      "position": 14,
+      "top": 721.263117372,
+      "bottom": 710.4123810570001,
+      "left": 310.89801844000004,
+      "right": 508.63315645550796,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 394,
+      "page": 20,
+      "position": 15,
+      "top": 698.5233479999999,
+      "bottom": 676.5554000000001,
+      "left": 305.833,
+      "right": 524.4111725680001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 395,
+      "page": 20,
+      "position": 16,
+      "top": 655.9502,
+      "bottom": 619.2037250000001,
+      "left": 306.142,
+      "right": 472.93549724,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 396,
+      "page": 20,
+      "position": 17,
+      "top": 614.6592820000001,
+      "bottom": 505.959725,
+      "left": 305.804,
+      "right": 526.3175289339999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 397,
+      "page": 20,
+      "position": 18,
+      "top": 480.13719089999995,
+      "bottom": 167.96472500000002,
+      "left": 305.869,
+      "right": 526.2246815839001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 398,
+      "page": 20,
+      "position": 19,
+      "top": 157.2722,
+      "bottom": 142.3282,
+      "left": 306.142,
+      "right": 431.13361599999996,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 399,
+      "page": 20,
+      "position": 20,
+      "top": 133.942918,
+      "bottom": 66.3069068,
+      "left": 305.749,
+      "right": 526.2233724919,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 400,
+      "page": 21,
+      "position": 0,
+      "top": 769.494797448,
+      "bottom": 761.2185860879999,
+      "left": 244.58078184,
+      "right": 508.63827100761597,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 401,
+      "page": 21,
+      "position": 1,
+      "top": 758.0899005480001,
+      "bottom": 749.813689188,
+      "left": 75.28027476,
+      "right": 500.730506416704,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 402,
+      "page": 21,
+      "position": 2,
+      "top": 746.524766508,
+      "bottom": 730.891676688,
+      "left": 75.28027476,
+      "right": 520.0120616402108,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 403,
+      "page": 21,
+      "position": 3,
+      "top": 731.811009588,
+      "bottom": 716.178658188,
+      "left": 75.28027476,
+      "right": 518.3581745165947,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 404,
+      "page": 21,
+      "position": 4,
+      "top": 717.0979910880001,
+      "bottom": 701.465639688,
+      "left": 75.28027476,
+      "right": 518.3581745165948,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 405,
+      "page": 21,
+      "position": 5,
+      "top": 702.3849725880001,
+      "bottom": 686.7518827680001,
+      "left": 75.28027476,
+      "right": 520.0127237371197,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 406,
+      "page": 21,
+      "position": 6,
+      "top": 675.9368519999999,
+      "bottom": 643.6074000000001,
+      "left": 70.557,
+      "right": 525.0786716160001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 407,
+      "page": 21,
+      "position": 7,
+      "top": 623.103282,
+      "bottom": 338.264725,
+      "left": 70.321,
+      "right": 290.9502852216001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 408,
+      "page": 21,
+      "position": 8,
+      "top": 338.160282,
+      "bottom": 256.55972499999996,
+      "left": 70.866,
+      "right": 291.0225471,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 409,
+      "page": 21,
+      "position": 9,
+      "top": 246.05719999999997,
+      "bottom": 231.11319999999998,
+      "left": 70.866,
+      "right": 277.1768864,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 410,
+      "page": 21,
+      "position": 10,
+      "top": 223.30128200000001,
+      "bottom": 168.799725,
+      "left": 70.506,
+      "right": 290.9420924875,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 411,
+      "page": 21,
+      "position": 11,
+      "top": 158.29619999999997,
+      "bottom": 143.35219999999998,
+      "left": 70.866,
+      "right": 249.058256,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 412,
+      "page": 21,
+      "position": 12,
+      "top": 135.4639183,
+      "bottom": 106.975725,
+      "left": 70.353,
+      "right": 290.49834345429997,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 413,
+      "page": 21,
+      "position": 13,
+      "top": 117.06828200000001,
+      "bottom": 103.15917950000001,
+      "left": 146.782,
+      "right": 289.314885884,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 414,
+      "page": 21,
+      "position": 14,
+      "top": 107.06309999999999,
+      "bottom": 66.2741795,
+      "left": 70.866,
+      "right": 290.94180132799994,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 415,
+      "page": 21,
+      "position": 15,
+      "top": 620.932914847,
+      "bottom": 610.5860425882499,
+      "left": 310.67816829,
+      "right": 518.2662247926303,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 416,
+      "page": 21,
+      "position": 16,
+      "top": 606.327351117,
+      "bottom": 565.13799589825,
+      "left": 310.67816829,
+      "right": 519.8687483680656,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 417,
+      "page": 21,
+      "position": 17,
+      "top": 553.7221512,
+      "bottom": 501.5474,
+      "left": 305.833,
+      "right": 525.0857169888,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 418,
+      "page": 21,
+      "position": 18,
+      "top": 486.95319564500005,
+      "bottom": 477.17659658875004,
+      "left": 310.42721015000006,
+      "right": 507.29646813858494,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 419,
+      "page": 21,
+      "position": 19,
+      "top": 473.152625095,
+      "bottom": 434.23344243875005,
+      "left": 310.42721015000006,
+      "right": 520.1313492669399,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 420,
+      "page": 21,
+      "position": 20,
+      "top": 423.07185200000004,
+      "bottom": 370.8184,
+      "left": 305.833,
+      "right": 524.4133269119999,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 421,
+      "page": 21,
+      "position": 21,
+      "top": 350.25973650000003,
+      "bottom": 322.909725,
+      "left": 306.142,
+      "right": 524.4060470745,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 422,
+      "page": 21,
+      "position": 22,
+      "top": 313.8272,
+      "bottom": 298.8832,
+      "left": 306.142,
+      "right": 489.3195744000001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 423,
+      "page": 21,
+      "position": 23,
+      "top": 291.649918,
+      "bottom": 264.681725,
+      "left": 305.629,
+      "right": 524.4079459520002,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 424,
+      "page": 21,
+      "position": 24,
+      "top": 278.209009,
+      "bottom": 264.70899775,
+      "left": 447.886,
+      "right": 526.2184652770001,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    },
+    {
+      "index": 425,
+      "page": 21,
+      "position": 25,
+      "top": 264.987282,
+      "bottom": 129.19072500000001,
+      "left": 305.749,
+      "right": 526.315762786,
+      "pageWidth": 595.276,
+      "pageLeft": 0,
+      "pageTop": 841.89,
+      "pageHeight": 841.89
+    }
+  ],
+  "digest": {
+    "modelConfigured": true,
+    "done": 27,
+    "total": 27,
+    "pending": 0,
+    "failed": 0,
+    "byKey": {
+      "0": {
+        "attempts": 0,
+        "error": "",
+        "key": "0",
+        "points": [
+          {
+            "source": 6,
+            "text": "RAG中各事实对判定的影响未显式建模，证据弱或冲突仍会给出判定。"
+          },
+          {
+            "source": 15,
+            "text": "59–92%匹配三元组无极性，18–50%被驳斥主张的大多数证据反而支持它。"
+          },
+          {
+            "source": 17,
+            "text": "贡献：证据图融合方法、多模型评估、识别检索绑定边界及中性三元率等无标签筛选手段。"
+          }
+        ],
+        "status": "done",
+        "summary": "介绍RAG证据不透明问题，提出基于Dempster–Shafer的证据图推理方法及检索绑定边界发现。"
+      },
+      "1": {
+        "attempts": 0,
+        "error": "",
+        "key": "1",
+        "points": [
+          {
+            "source": 2,
+            "text": "FactScore 分解主张为句子级原子事实，本研究还分解证据图为三元组。"
+          },
+          {
+            "source": 2,
+            "text": "区别于分解标注类方法，本文用显式信念函数融合证据并量化冲突与弃权。"
+          },
+          {
+            "source": 4,
+            "text": "GraphRAG 等图 RAG 将证据组合交给 LLM 完成。"
+          },
+          {
+            "source": 4,
+            "text": "本文则通过显式信念融合计算判定结果。"
+          },
+          {
+            "source": 4,
+            "text": "FLEEK 不识别具体支持事实也不量化依据程度，信念质量可量化支持强度。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节回顾分解式事实核查、图 RAG 与冲突感知验证三条相关研究脉络并对比差异。"
+      },
+      "2": {
+        "attempts": 0,
+        "error": "",
+        "key": "2",
+        "points": [
+          {
+            "source": 1,
+            "text": "判定由信念函数融合证据图算出，而非交给语言模型。"
+          },
+          {
+            "source": 1,
+            "text": "流程：文档与主张转知识图，检索子图，为三元组证据打分后融合。"
+          },
+          {
+            "source": 1,
+            "text": "输出三种结果：证实、反驳、证据不足。"
+          }
+        ],
+        "status": "done",
+        "summary": "提出证据图推理方法，通过对检索图证据的信念函数融合输出三种判定结果。"
+      },
+      "3": {
+        "attempts": 0,
+        "error": "",
+        "key": "3",
+        "points": [
+          {
+            "source": 1,
+            "text": "实验设置之后报告四个基准上的结果。"
+          },
+          {
+            "source": 1,
+            "text": "分析符号融合在哪些方面有帮助。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节先介绍实验设置，再报告四个基准的结果，并分析符号融合的帮助。"
+      },
+      "4": {
+        "attempts": 0,
+        "error": "",
+        "key": "4",
+        "points": [
+          {
+            "source": 1,
+            "text": "无需训练，用信念函数融合三元组判定，证据不定则弃权交LLM。"
+          },
+          {
+            "source": 2,
+            "text": "H-GBF比GraphRAG准确率高20–23个百分点。"
+          },
+          {
+            "source": 2,
+            "text": "Docs级92%噪声时增益消失，一半证据有符号错误时macro-F1低于基线。"
+          },
+          {
+            "source": 3,
+            "text": "未来工作：用高无知质量m(Θ)触发进一步检索或工具调用。"
+          },
+          {
+            "source": 5,
+            "text": "局限：Yager规则无法区分证据缺失与强矛盾，且极性得分未校准可靠性。"
+          }
+        ],
+        "status": "done",
+        "summary": "总结证据图推理方法：训练-free符号化融合KG三元组信念，实验显示低噪声下优于RAG与GraphRAG，但存在Yager规则与校准限制。"
+      },
+      "6": {
+        "attempts": 0,
+        "error": "",
+        "key": "6",
+        "points": [
+          {
+            "source": 3,
+            "text": "Gold 和 Docs 在门控丢弃 87–88% 三元组。"
+          },
+          {
+            "source": 3,
+            "text": "Answer 因证据聚焦仅丢弃 13%。"
+          },
+          {
+            "source": 3,
+            "text": "证据预算差超一个数量级：Answer 5.3 个/论断，Docs 92.2 个。"
+          },
+          {
+            "source": 4,
+            "text": "|E|=1 时每个极性叶节点贡献约 ¯mC≈0.1。"
+          },
+          {
+            "source": 4,
+            "text": "直接极性三元组（|E|=2）质量达 ¯mC≈0.95。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节统计各基准三元组抽取的剪枝比例与质量差异。"
+      },
+      "7": {
+        "attempts": 0,
+        "error": "",
+        "key": "7",
+        "points": [
+          {
+            "source": 1,
+            "text": "AVeriTeC 1,200 条声明共约 95M token。"
+          },
+          {
+            "source": 1,
+            "text": "PubHealth 1,230 条声明共约 32M token。"
+          },
+          {
+            "source": 2,
+            "text": "图提取每条主张平均发起 21 次 LLM 调用。"
+          },
+          {
+            "source": 3,
+            "text": "三元组评分每个保留三元组调用一次，GBF 本身不增加调用。"
+          },
+          {
+            "source": 3,
+            "text": "图谱构建成本 AVeriTeC 约 602、PubHealth 约 221。"
+          }
+        ],
+        "status": "done",
+        "summary": "统计两数据集的 token 量与 LLM 调用次数，并给出离线图谱构建成本。"
+      },
+      "8": {
+        "attempts": 0,
+        "error": "",
+        "key": "8",
+        "points": [
+          {
+            "source": 1,
+            "text": "复合节点由类型特定算子根据子节点 BBA 算一致性界（Table 1）。"
+          },
+          {
+            "source": 2,
+            "text": "合取：支持度用 noisy-AND，反驳度用 noisy-OR。"
+          },
+          {
+            "source": 3,
+            "text": "链式：强度取决于最弱肯定环节，最强反驳传播。"
+          },
+          {
+            "source": 4,
+            "text": "时间：顺序关系由组标识符评估，μ 为跨子节点最小组合极性质量。"
+          },
+          {
+            "source": 12,
+            "text": "聚合：软阈值计数超过 τ_a 时复合命题成立，τ_a 默认为 1。"
+          }
+        ],
+        "status": "done",
+        "summary": "定义复合节点各类算子如何由子节点 BBA 计算一致性界。"
+      },
+      "10": {
+        "attempts": 0,
+        "error": "",
+        "key": "10",
+        "points": [
+          {
+            "source": 1,
+            "text": "原规则是无权重 arg max，偏准确率且低估少数类。"
+          },
+          {
+            "source": 4,
+            "text": "按证据理论加权规则替换，α>1 增加弃权、推迟到基线。"
+          },
+          {
+            "source": 4,
+            "text": "α 在 50/50 开发集上调优，在留出一半上配对评估。"
+          },
+          {
+            "source": 5,
+            "text": "79–86% 判定为延迟决策，差距是决策规则产物，部署保留未加权规则。"
+          }
+        ],
+        "status": "done",
+        "summary": "用代价敏感加权裁决规则检验 macro-F1 差距是否源于决策规则而非融合。"
+      },
+      "12": {
+        "attempts": 0,
+        "error": "",
+        "key": "12",
+        "points": [
+          {
+            "source": 1,
+            "text": "Llama-3.3-70B 下 H-GBF 退化为扁平融合，准确率下降。"
+          },
+          {
+            "source": 1,
+            "text": "Llama 复合体发射率 Gold 7.3%、Answer 19.2%。"
+          },
+          {
+            "source": 1,
+            "text": "Docs 上 Llama 仅 2.0%，GPT-4.1 约 96%。"
+          },
+          {
+            "source": 1,
+            "text": "层级为空时大多数声明归为 NEI。"
+          },
+          {
+            "source": 1,
+            "text": "Docs 上与 Vanilla 无差异（66.83 对 67.03）。"
+          }
+        ],
+        "status": "done",
+        "summary": "跨模型对比表明 H-GBF 的效果依赖组标识符的组合能力，弱模型层级退化时性能与 Vanilla 相当。"
+      },
+      "14": {
+        "attempts": 0,
+        "error": "",
+        "key": "14",
+        "points": [
+          {
+            "source": 1,
+            "text": "用线性振幅 m_i({C})=max(E_i,0) 替换平方振幅。"
+          },
+          {
+            "source": 3,
+            "text": "其余组件固定：GPT-4.1、缓存三元组、κrefute。"
+          },
+          {
+            "source": 4,
+            "text": "还固定 per-基准根 top-k 与 Hybrid 延迟。"
+          },
+          {
+            "source": 4,
+            "text": "结果报告在 Table 13。"
+          }
+        ],
+        "status": "done",
+        "summary": ""
+      },
+      "15": {
+        "attempts": 0,
+        "error": "",
+        "key": "15",
+        "points": [
+          {
+            "source": 2,
+            "text": "根节点用带符号和 S 替换 Yager 规则。"
+          },
+          {
+            "source": 3,
+            "text": "层级、κ、根 top-k 与延迟判定固定（GPT-4.1）。"
+          },
+          {
+            "source": 3,
+            "text": "S>θ 判 CONFIRMED，S<−θ 判 REJECTED，否则延迟判定。"
+          },
+          {
+            "source": 3,
+            "text": "留出数据上调优 θ 后与 Yager 相当。"
+          },
+          {
+            "source": 3,
+            "text": "Docs 和 PubHealth 上靠延迟判定 95–96% 的主张。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节将根节点融合从 Yager 规则换成带符号求和 S，并比较两者表现。"
+      },
+      "2.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "2.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "用少样本思维链模板从原文抽三元组构建证据图，主张同法抽取。"
+          },
+          {
+            "source": 1,
+            "text": "用文本嵌入余弦相似度匹配实体以消解同一实体的不同变体。"
+          },
+          {
+            "source": 1,
+            "text": "结合匹配实体邻域提供上下文，构成 Gctx=(V,E)。"
+          },
+          {
+            "source": 1,
+            "text": "用全斯坦树最小化将 Gctx 剪枝为连通子图。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节介绍用 LLM 开放信息抽取构建证据图并用斯坦纳树剪枝得到上下文子图。"
+      },
+      "2.1": {
+        "attempts": 0,
+        "error": "",
+        "key": "2.1",
+        "points": [
+          {
+            "source": 3,
+            "text": "证据极性：五点量表 −2 到 +2；权重 Wi 只反映证据关系强度。"
+          },
+          {
+            "source": 3,
+            "text": "Wi 是证据关系属性，非语言模型对自身标注的置信度。"
+          },
+          {
+            "source": 6,
+            "text": "间接证据振幅平方即 L2 构造，使间接证据弱四倍。"
+          },
+          {
+            "source": 9,
+            "text": "采用 Yager 规则 n 元批量组合，冲突重分配给无知集，弃权无需调阈值。"
+          },
+          {
+            "source": 16,
+            "text": "H-GBF 将 BBA 组织成有根 DAG，扁平 GBF 是退化情形。"
+          }
+        ],
+        "status": "done",
+        "summary": "介绍基于 Dempster–Shafer 理论的图信念函数（GBF）及其层次化扩展 H-GBF，用于从三元组证据估计声明可信度。"
+      },
+      "3.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "3.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "使用 AVeriTeC 共享任务知识库，4,568 条声明，四类标注映射为三类。"
+          },
+          {
+            "source": 5,
+            "text": "τ=0.60 在 Gold/Docs 剔除 87–88% 三元组。"
+          },
+          {
+            "source": 5,
+            "text": "Answer 上仅剔除 13%，因其证据直接针对声明撰写。"
+          },
+          {
+            "source": 6,
+            "text": "抽取用 GPT-4.1 少样本思维链模板。"
+          },
+          {
+            "source": 6,
+            "text": "检索用 Qwen3-Embedding-0.6B，阈值 τ=0.60。"
+          }
+        ],
+        "status": "done",
+        "summary": "介绍实验设置：AVeriTeC 数据集与三个难度递增基准、准确率与宏 F1 指标、抽取匹配统计及实现细节。"
+      },
+      "3.1": {
+        "attempts": 0,
+        "error": "",
+        "key": "3.1",
+        "points": [
+          {
+            "source": 8,
+            "text": "PubHealth 上分层使已判定准确率从 69.03 降至 63.27。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节通过证据质量分析和四基准实验，展示 H-GBF 融合方法相对基线的表现及其对检索质量的依赖。"
+      },
+      "3.2": {
+        "attempts": 0,
+        "error": "",
+        "key": "3.2",
+        "points": [
+          {
+            "source": 1,
+            "text": "余弦折扣与去重未提升宏F1，按极性根过滤有效，计数膨胀应限制来源数。"
+          },
+          {
+            "source": 2,
+            "text": "缩放 m(Θ) 恢复 F1 主要靠增加弃权，故保留未加权规则。"
+          },
+          {
+            "source": 3,
+            "text": "无知驱动弃权是冲突驱动的 3–6 倍，πLLM 解决其中 72–79%。"
+          },
+          {
+            "source": 3,
+            "text": "冲突触发门控的覆盖精度上限低于 50%。"
+          },
+          {
+            "source": 4,
+            "text": "但宏F1 54.03 低于 56.45，因融合放大误导证据。"
+          }
+        ],
+        "status": "done",
+        "summary": "通过诊断实验分析各组件与失败模式：来源计数控制、弃权规则、误导与稀疏证据影响及底层 LLM 依赖。"
+      },
+      "5.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "选择LLM少样本来做OIE，实验显示其优于Rule-based等方法。"
+          },
+          {
+            "source": 2,
+            "text": "设计基于LLM的抽取流程，含一句多宾语示例，主张也做图抽取。"
+          },
+          {
+            "source": 3,
+            "text": "用文本嵌入余弦相似度匹配实体，上下文化两跳邻居并用Wikidata三元组丰富。"
+          },
+          {
+            "source": 4,
+            "text": "匹配实体及其一跳邻居构成断言的上下文图Gctx=(V,E)。"
+          },
+          {
+            "source": 5,
+            "text": "终端集为论断实体及余弦相似度≥τ_match匹配的实体。"
+          }
+        ],
+        "status": "done",
+        "summary": "介绍用LLM构建知识图谱并通过全斯坦纳树提取主张相关证据上下文。"
+      },
+      "5.1": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.1",
+        "points": [
+          {
+            "source": 2,
+            "text": "先做 NER，主宾语限定为命名实体以减少歧义。"
+          },
+          {
+            "source": 2,
+            "text": "多词实体用下划线规范化，输出为 N-Triples 格式。"
+          },
+          {
+            "source": 3,
+            "text": "模板含正反示例引导模型，复杂句分解为多个相关三元组。"
+          },
+          {
+            "source": 4,
+            "text": "输出约束：仅返回三元组，输入不完整时输出空字符串。"
+          },
+          {
+            "source": 7,
+            "text": "后处理保证 N-Triples 结构一致并给主题实体唯一标识符。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节介绍用 LLM 提示模板从文本抽取三元组构建知识图谱及后处理。"
+      },
+      "5.2": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.2",
+        "points": [
+          {
+            "source": 2,
+            "text": "自环率低于 0.7%，空宾语率低于 0.1%。"
+          },
+          {
+            "source": 1,
+            "text": "Ent/Triple 低于约 0.9 表示实体复用、图不碎片化，利于化合物识别。"
+          },
+          {
+            "source": 4,
+            "text": "Qwen3.5-397B 在五项诊断上不劣于 GPT-4.1，抽取质量难以区分。"
+          },
+          {
+            "source": 4,
+            "text": "主实验选用 GPT-4.1 以保证 API 稳定性与工具链可复现。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节用六项诊断指标比较 GPT-4.1 与 Qwen3.5-397B 的图抽取质量。"
+      },
+      "5.3.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.3.0",
+        "points": [
+          {
+            "source": 3,
+            "text": "名称变体与未明确命名导致精确字符串匹配召回率偏低。"
+          },
+          {
+            "source": 5,
+            "text": "示例为 Donald Trump 生成 spouse 等显著属性。"
+          },
+          {
+            "source": 8,
+            "text": "所得属性作为额外 KG 三元组纳入查询表示。"
+          }
+        ],
+        "status": "done",
+        "summary": "针对实体间接提及导致匹配召回率低的问题，提出间接实体识别，生成实体的显著 (relation_type, property_value) 对辅助识别。"
+      },
+      "5.4": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.4",
+        "points": [
+          {
+            "source": 1,
+            "text": "KGQA 与 Graph-RAG 通常用实体至多 2 跳邻域作上下文。"
+          },
+          {
+            "source": 1,
+            "text": "大规模 KG 抽取中资源文档大，同一实体会以多种形式出现。"
+          },
+          {
+            "source": 3,
+            "text": "实体多形式出现时只采用最完整形式，并对不唯一的实体和谓词添加标签编号。"
+          },
+          {
+            "source": 3,
+            "text": "例如给 tax_provisions 加 ti 标签，形成唯一上下文的三元组。"
+          },
+          {
+            "source": 4,
+            "text": "对一般名称拼接限定性短语消歧，短语由源材料上下文推断。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节介绍实体语境化步骤，通过子图、标签编号、限定短语和 Wikidata 链接消歧实体。"
+      },
+      "5.7": {
+        "attempts": 0,
+        "error": "",
+        "key": "5.7",
+        "points": [
+          {
+            "source": 2,
+            "text": "输入为论断与证据图谱三元组，要求生成解释支持或反驳的理由。"
+          },
+          {
+            "source": 3,
+            "text": "提示要求先逐个三元组分析关系，再给出最终判定，确保推理基于图证据。"
+          },
+          {
+            "source": 4,
+            "text": "提示模板见 Figure 9。"
+          }
+        ],
+        "status": "done",
+        "summary": "介绍 LLM-as-Judge 评估论断的提示设计与输出标签设定。"
+      },
+      "8.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "8.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "过滤使 Gold 提升 +0.70 mF1，Docs 提升 +1.49 mF1。"
+          },
+          {
+            "source": 1,
+            "text": "Answer 与 PubHealth 用 k=0，两行按构造相同。"
+          },
+          {
+            "source": 1,
+            "text": "预测的 k 未使任何基准性能下降。"
+          }
+        ],
+        "status": "done",
+        "summary": "根级 top-k 过滤在 κrefute 配置下提升 Gold 和 Docs，且不损害任何基准。"
+      },
+      "9.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "9.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "用缓存的逐三元组 L2 BBA 重算各主张的冲突量 K。"
+          },
+          {
+            "source": 1,
+            "text": "分歧子集上 K 均超 0.6，约 80% 被 argmax 判为 NEI。"
+          },
+          {
+            "source": 8,
+            "text": "冲突门控覆盖规则精度受类先验限制低于 50%，故无条件延迟是合理默认。"
+          }
+        ],
+        "status": "done",
+        "summary": "量化 Yager 规则吸收的冲突质量 K，指出其将分歧与无知混同，并提出 m(∅) 表述区分二者。"
+      },
+      "11.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "11.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "置信度γ_φ由组标识符提供，非由证据计算。"
+          },
+          {
+            "source": 1,
+            "text": "γ_φ表示标识符对化合物正确形成的确定程度。"
+          },
+          {
+            "source": 1,
+            "text": "γ_φ出现两次：混合权重λ_φ和Shafer折扣中。"
+          },
+          {
+            "source": 1,
+            "text": "因无外部标准度量，需报告结果对其取值的依赖程度。"
+          }
+        ],
+        "status": "done",
+        "summary": "本节说明置信度参数由组标识符给出、不经证据计算，并需检验结果对其取值的依赖性。"
+      },
+      "11.0.0": {
+        "attempts": 0,
+        "error": "",
+        "key": "11.0.0",
+        "points": [
+          {
+            "source": 1,
+            "text": "Docs 和 PubHealth 变化更大，达 5.70 和 3.63 点。"
+          },
+          {
+            "source": 1,
+            "text": "两参数影响单调：减小会增弃权、更多推迟到基线。"
+          },
+          {
+            "source": 1,
+            "text": "这两基准基线优于融合，故敏感性反映弃权率而非融合质量。"
+          }
+        ],
+        "status": "done",
+        "summary": "通过参数扰动实验说明 Hybrid 对 κ 和 γφ 的敏感性来自弃权率变化而非融合质量。"
+      }
+    }
+  },
+  "anchors": [
+    [
+      "0",
+      [
+        {
+          "block": 0,
+          "page": 1,
+          "needle": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function"
+        },
+        {
+          "block": 1,
+          "page": 1,
+          "needle": "of Retrieved Triples"
+        },
+        {
+          "block": 2,
+          "page": 1,
+          "needle": "Afshin Sadeghi1* Sebastian Schmidt1 Sujan Sai Gannamaneni1 Michael"
+        },
+        {
+          "block": 3,
+          "page": 1,
+          "needle": "1 AI Assurance and Assessments (AAA), Fraunhofer IAIS, Germany"
+        },
+        {
+          "block": 4,
+          "page": 1,
+          "needle": "2 University of Bonn, Germany {firstname.lastname}@iais.fraunhofer.de"
+        },
+        {
+          "block": 6,
+          "page": 1,
+          "needle": "In claim verification, retrieval-augmented generation (RAG) reduces"
+        },
+        {
+          "block": 7,
+          "page": 1,
+          "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+        },
+        {
+          "block": 8,
+          "page": 1,
+          "needle": "Across AVeriTeC and PubHealth, with three language models, we find a"
+        },
+        {
+          "block": 10,
+          "page": 1,
+          "needle": "Large language models (LLMs) are increasingly capable text"
+        },
+        {
+          "block": 11,
+          "page": 1,
+          "needle": "*Code and interactive paper page: https://www.afshn."
+        },
+        {
+          "block": 12,
+          "page": 1,
+          "needle": "com/research/evidential-graph-reasoning/"
+        },
+        {
+          "block": 14,
+          "page": 1,
+          "needle": "Factfulness often refers to consistency with supplied background"
+        },
+        {
+          "block": 15,
+          "page": 1,
+          "needle": "Retrieval-augmented generation (RAG) (Lewis et al., 2020) addresses"
+        },
+        {
+          "block": 26,
+          "page": 2,
+          "needle": "reducing dependence on text chunks and exposing semantic links (Barry"
+        },
+        {
+          "block": 27,
+          "page": 2,
+          "needle": "We benchmark on substantially noisy real-world, uncurated data built"
+        },
+        {
+          "block": 28,
+          "page": 2,
+          "needle": "To address these challenges, we propose Evidential Graph Reasoning"
+        },
+        {
+          "block": 29,
+          "page": 2,
+          "needle": "Reasoning on AVeriTeC and PubHealth with three language models,"
+        }
+      ]
+    ],
+    [
+      "1",
+      [
+        {
+          "block": 31,
+          "page": 2,
+          "needle": "Our method relates to three lines of work: decompositional fact"
+        },
+        {
+          "block": 32,
+          "page": 2,
+          "needle": "Decompositional Fact Verification: FactScore (Min et al., 2023) is a"
+        },
+        {
+          "block": 33,
+          "page": 2,
+          "needle": "Graph-based RAGs: Several Graph-based ap-"
+        },
+        {
+          "block": 34,
+          "page": 3,
+          "needle": "proaches provide factual grounding to LLMs by retrieving a related"
+        },
+        {
+          "block": 35,
+          "page": 3,
+          "needle": "Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a"
+        },
+        {
+          "block": 36,
+          "page": 3,
+          "needle": "by iterated pairwise combination. The following section details the"
+        }
+      ]
+    ],
+    [
+      "2",
+      [
+        {
+          "block": 38,
+          "page": 3,
+          "needle": "We present Evidential Graph Reasoning, a method for claim"
+        }
+      ]
+    ],
+    [
+      "2.0",
+      [
+        {
+          "block": 40,
+          "page": 3,
+          "needle": "We construct evidence graphs from raw text using LLM-based open"
+        }
+      ]
+    ],
+    [
+      "2.1",
+      [
+        {
+          "block": 42,
+          "page": 3,
+          "needle": "This section details graph belief function (GBF), a reasoner grounded"
+        },
+        {
+          "block": 43,
+          "page": 3,
+          "needle": "Key Concept 1: Evidential Polarity Rather than treating factual"
+        },
+        {
+          "block": 44,
+          "page": 4,
+          "needle": "where +2 denotes direct support, +1 indirect support, 0 no"
+        },
+        {
+          "block": 45,
+          "page": 4,
+          "needle": "Key Concept 2: Unified Evidential Plausibility Estimation We define a"
+        },
+        {
+          "block": 46,
+          "page": 4,
+          "needle": "Evidential opinion fusion. For each graph-derived triple i with"
+        },
+        {
+          "block": 47,
+          "page": 4,
+          "needle": "Graphs from noisy documents contain many weak, indirect matched"
+        },
+        {
+          "block": 48,
+          "page": 4,
+          "needle": "The ignorance element {C, R} represents uncertainty over the full"
+        },
+        {
+          "block": 49,
+          "page": 4,
+          "needle": "triples (Ei=0) yield mi({C, R})=1 and contribute only uncertainty in"
+        },
+        {
+          "block": 50,
+          "page": 4,
+          "needle": "Combination and verdict. We adopt Yager’s rule (Yager, 1987), which"
+        },
+        {
+          "block": 51,
+          "page": 4,
+          "needle": "i mi({C, R}), and, by inclusion–exclusion, the conflict mass K = 1 −"
+        },
+        {
+          "block": 52,
+          "page": 4,
+          "needle": "Hierarchical evidential fusion (H-GBF). The flat graph belief"
+        },
+        {
+          "block": 53,
+          "page": 5,
+          "needle": "Chain mini mi({C}) / maxi mi({R})"
+        },
+        {
+          "block": 54,
+          "page": 5,
+          "needle": "Temporal μ / 0 (flipped if relation fails) Aggregation a / ¯r(1 − a)"
+        },
+        {
+          "block": 55,
+          "page": 5,
+          "needle": "Neg. by absence 0 / κ(1 − maxi mi({C}))"
+        },
+        {
+          "block": 57,
+          "page": 5,
+          "needle": "attentive to these patterns by extending it to a hierarchical"
+        },
+        {
+          "block": 58,
+          "page": 5,
+          "needle": "H-GBF arranges the BBAs into a rooted directed acyclic graph. Leaves"
+        },
+        {
+          "block": 59,
+          "page": 5,
+          "needle": "Compositional operators. Each compound φ has children {c1, . . . ,"
+        },
+        {
+          "block": 60,
+          "page": 5,
+          "needle": "λφ = γφ · ˜mφ({C, R}), mrawφ (A) = λφ mLLMφ (A) + (1 − λφ) ˜mφ(A),"
+        },
+        {
+          "block": 61,
+          "page": 5,
+          "needle": "for A ∈ {{C}, {R}}. The weight is adap-"
+        },
+        {
+          "block": 62,
+          "page": 5,
+          "needle": "tive: when the children are uninformative ( ˜mφ({C, R}) → 1) the"
+        },
+        {
+          "block": 63,
+          "page": 5,
+          "needle": "Coverage estimate κ. The coverage term in negation-by-absence is"
+        },
+        {
+          "block": 64,
+          "page": 5,
+          "needle": "\u0010 1, |{t∈Gctx(c):E(t)<0}|nref"
+        },
+        {
+          "block": 65,
+          "page": 5,
+          "needle": "the normalised count of refuting-polarity triples in the subgraph"
+        },
+        {
+          "block": 66,
+          "page": 5,
+          "needle": "Compound discounting. Each raw BBA is further attenuated by Shafer’s"
+        },
+        {
+          "block": 67,
+          "page": 5,
+          "needle": "Root-level filtering. Repeated fusion of many weak, same-direction"
+        },
+        {
+          "block": 68,
+          "page": 5,
+          "needle": "The H-GBF Verdict assignment. Given a claim’s scored triples and its"
+        },
+        {
+          "block": 70,
+          "page": 5,
+          "needle": "verdict is arg max over the three; when m(Θ) dominates, the claim is"
+        }
+      ]
+    ],
+    [
+      "3",
+      [
+        {
+          "block": 72,
+          "page": 6,
+          "needle": "We first describe the experimental setup, then report results across"
+        }
+      ]
+    ],
+    [
+      "3.0",
+      [
+        {
+          "block": 74,
+          "page": 6,
+          "needle": "Datasets. AVeriTeC (Schlichtkrull et al., 2023) is a real-world"
+        },
+        {
+          "block": 75,
+          "page": 6,
+          "needle": "Metrics. We report accuracy, the fraction of claims whose predicted"
+        },
+        {
+          "block": 76,
+          "page": 6,
+          "needle": "1 https://huggingface.co/chenxwh/AVeriTeC, folder"
+        },
+        {
+          "block": 77,
+          "page": 6,
+          "needle": "per-class F1 over CONFIRMED, REJECTED, and INSUFFICIENT EVIDENCE, so"
+        },
+        {
+          "block": 78,
+          "page": 6,
+          "needle": "Extraction and matching statistics. Claims for which retrieval"
+        },
+        {
+          "block": 79,
+          "page": 6,
+          "needle": "Implementation details. We extract evidence graphs with GPT-4.1"
+        },
+        {
+          "block": 80,
+          "page": 6,
+          "needle": "2 We release the knowledge graphs generated in our experiments."
+        },
+        {
+          "block": 81,
+          "page": 7,
+          "needle": "Neutral Misleading claims (%)"
+        },
+        {
+          "block": 82,
+          "page": 7,
+          "needle": "Benchmark triples (%) CONF REJ NEI"
+        },
+        {
+          "block": 88,
+          "page": 7,
+          "needle": "on Gold, and k=4 on Docs (92.2), matching the four documents"
+        }
+      ]
+    ],
+    [
+      "3.1",
+      [
+        {
+          "block": 90,
+          "page": 7,
+          "needle": "This section first characterizes what the retrieved evidence"
+        },
+        {
+          "block": 91,
+          "page": 7,
+          "needle": "Evidence quality and noise level. Table 2 (summarised in Figure 2)"
+        },
+        {
+          "block": 93,
+          "page": 7,
+          "needle": "for-like on the resolution mechanism. Vanilla-LLM is GPT-4.1 with no"
+        },
+        {
+          "block": 94,
+          "page": 7,
+          "needle": "The pattern across the four benchmarks is mixed and tracks retrieval"
+        },
+        {
+          "block": 95,
+          "page": 7,
+          "needle": "RAG loses accuracy to the parametric prior on every benchmark but"
+        },
+        {
+          "block": 96,
+          "page": 7,
+          "needle": "Contribution of the fusion layers. Table 4 separates what each layer"
+        },
+        {
+          "block": 103,
+          "page": 8,
+          "needle": "rule, without compound operators. The third adds the compound layer"
+        },
+        {
+          "block": 104,
+          "page": 8,
+          "needle": "The comparison of Belief fusion against the LLM judge shows the"
+        }
+      ]
+    ],
+    [
+      "3.2",
+      [
+        {
+          "block": 106,
+          "page": 8,
+          "needle": "Diagnostics. We tested whether the results are driven by source"
+        },
+        {
+          "block": 110,
+          "page": 8,
+          "needle": "variant separates them measurably on PubHealth, where conflict is"
+        },
+        {
+          "block": 111,
+          "page": 8,
+          "needle": "Choice of deferral rule. The full system defers to πLLM on every"
+        },
+        {
+          "block": 112,
+          "page": 8,
+          "needle": "The effect of misleading evidence. On Pub- Health, H-GBF slightly"
+        },
+        {
+          "block": 126,
+          "page": 9,
+          "needle": "knowledge, whereas H-GBF encodes that polarity into the BBAs and"
+        },
+        {
+          "block": 127,
+          "page": 9,
+          "needle": "The effect of absent signal. Docs poses the opposite difficulty: its"
+        },
+        {
+          "block": 128,
+          "page": 9,
+          "needle": "Dependence on the underlying LLM. Keeping the GPT-4.1 knowledge"
+        },
+        {
+          "block": 129,
+          "page": 9,
+          "needle": "four benchmarks, significantly on Answer and Pub- Health, and"
+        }
+      ]
+    ],
+    [
+      "4",
+      [
+        {
+          "block": 131,
+          "page": 9,
+          "needle": "We presented Evidential Graph Reasoning, a training-free symbolic"
+        },
+        {
+          "block": 132,
+          "page": 9,
+          "needle": "Across AVeriTeC and PubHealth, H-GBF is more accurate than raw-text"
+        },
+        {
+          "block": 133,
+          "page": 9,
+          "needle": "As future work, the fusion can be combined with agentic methods that"
+        },
+        {
+          "block": 135,
+          "page": 9,
+          "needle": "Two aspects of the method bound its applicability. Yager’s rule"
+        },
+        {
+          "block": 136,
+          "page": 10,
+          "needle": "norance set, so the deployed decision rule cannot distinguish an"
+        },
+        {
+          "block": 137,
+          "page": 10,
+          "needle": "Ethical Considerations"
+        },
+        {
+          "block": 138,
+          "page": 10,
+          "needle": "Automated fact verification can mislead if its verdicts are taken at"
+        }
+      ]
+    ],
+    [
+      "5.0",
+      [
+        {
+          "block": 185,
+          "page": 13,
+          "needle": "A.1 Evidence Context Construction Details Claims and evidential"
+        },
+        {
+          "block": 186,
+          "page": 13,
+          "needle": "We design an LLM-based extraction procedure with curated example"
+        },
+        {
+          "block": 187,
+          "page": 13,
+          "needle": "To identify subgraphs in the evidence knowledge graph that are"
+        },
+        {
+          "block": 188,
+          "page": 13,
+          "needle": "We match entities between the query graph and evidence graphs by"
+        },
+        {
+          "block": 189,
+          "page": 13,
+          "needle": "All-Steiner-trees minimization. Let the terminal set T ⊆ V be the"
+        },
+        {
+          "block": 190,
+          "page": 13,
+          "needle": "which returns a single minimum-cost tree (NP-hard in general, which"
+        }
+      ]
+    ],
+    [
+      "5.1",
+      [
+        {
+          "block": 192,
+          "page": 13,
+          "needle": "To construct knowledge graphs from textual claims and evidence"
+        },
+        {
+          "block": 193,
+          "page": 13,
+          "needle": "The extraction procedure first instructs the model to perform named"
+        },
+        {
+          "block": 194,
+          "page": 13,
+          "needle": "To improve extraction reliability, the template incorporates curated"
+        },
+        {
+          "block": 195,
+          "page": 13,
+          "needle": "Finally, the template includes output constraints requiring the model"
+        },
+        {
+          "block": 197,
+          "page": 14,
+          "needle": "Prompt Template:"
+        },
+        {
+          "block": 210,
+          "page": 14,
+          "needle": "formation extraction component suitable for largescale knowledge"
+        },
+        {
+          "block": 212,
+          "page": 14,
+          "needle": "In addition to graph construction, we apply a post-processing step to"
+        }
+      ]
+    ],
+    [
+      "5.2",
+      [
+        {
+          "block": 214,
+          "page": 14,
+          "needle": "To check whether our choice of extraction model shapes the downstream"
+        },
+        {
+          "block": 215,
+          "page": 14,
+          "needle": "Both extractors extract efficiently: The Self-loop rates stay below"
+        },
+        {
+          "block": 216,
+          "page": 15,
+          "needle": "ting malformed or self-referential structure."
+        },
+        {
+          "block": 217,
+          "page": 15,
+          "needle": "Duplicate rates are low for Answer, Docs, and claim graphs, but are"
+        }
+      ]
+    ],
+    [
+      "5.3.0",
+      [
+        {
+          "block": 220,
+          "page": 15,
+          "needle": "A challenge in graph context matching is the presence of entity name"
+        },
+        {
+          "block": 221,
+          "page": 15,
+          "needle": "Another difficulty arises when an entity is referred to through"
+        },
+        {
+          "block": 222,
+          "page": 15,
+          "needle": "These phenomena often lead to low recall when entities are matched"
+        },
+        {
+          "block": 223,
+          "page": 15,
+          "needle": "This task generates a compact set of highly distinctive"
+        },
+        {
+          "block": 224,
+          "page": 15,
+          "needle": "For example, for the entity Donald Trump, the generated list may"
+        },
+        {
+          "block": 225,
+          "page": 15,
+          "needle": "Prompt Template:"
+        },
+        {
+          "block": 229,
+          "page": 15,
+          "needle": "JSON Entry:"
+        },
+        {
+          "block": 242,
+          "page": 15,
+          "needle": "tributes for the entity. Second, we query Wikidata to retrieve"
+        }
+      ]
+    ],
+    [
+      "5.4",
+      [
+        {
+          "block": 245,
+          "page": 15,
+          "needle": "It involves providing a related information subgraph as a supportive"
+        },
+        {
+          "block": 246,
+          "page": 15,
+          "needle": "To avoid misinterpretation and mismatches of entities across the"
+        },
+        {
+          "block": 251,
+          "page": 16,
+          "needle": "extracted entities by placing them in a context-rich form, with a"
+        },
+        {
+          "block": 252,
+          "page": 16,
+          "needle": "For general names, we concatenate specifying phrases to disambiguate"
+        },
+        {
+          "block": 253,
+          "page": 16,
+          "needle": "(Kaiser_Commission_on_Medicaid_and_the _Uninsured, published,"
+        },
+        {
+          "block": 254,
+          "page": 16,
+          "needle": "In addition, we provide a link to the extracted entities to Wikidata"
+        }
+      ]
+    ],
+    [
+      "5.7",
+      [
+        {
+          "block": 259,
+          "page": 16,
+          "needle": "A.8 Details of Validation and Score"
+        },
+        {
+          "block": 261,
+          "page": 16,
+          "needle": "We use LLMs in the LLM-as-Judge settings to justify claim assessments"
+        },
+        {
+          "block": 262,
+          "page": 16,
+          "needle": "To ensure structured reasoning, the prompt requires the model to"
+        },
+        {
+          "block": 263,
+          "page": 16,
+          "needle": "The final output is constrained to one of three labels: CONFIRMED,"
+        }
+      ]
+    ],
+    [
+      "6",
+      [
+        {
+          "block": 266,
+          "page": 16,
+          "needle": "The pruning ratios differ sharply across modes."
+        },
+        {
+          "block": 267,
+          "page": 17,
+          "needle": "Prompt Template:"
+        },
+        {
+          "block": 286,
+          "page": 17,
+          "needle": "Gold and Docs discard 87–88% of extracted triples at the similarity"
+        },
+        {
+          "block": 287,
+          "page": 17,
+          "needle": "Beyond count, the matched triples also differ in per-triple mass: the"
+        }
+      ]
+    ],
+    [
+      "7",
+      [
+        {
+          "block": 289,
+          "page": 17,
+          "needle": "For AVeriTeC, the 1,200 selected claims comprise approximately 14.6M"
+        },
+        {
+          "block": 290,
+          "page": 17,
+          "needle": "Per claim, graph extraction issues on average 21 LLM calls (three"
+        },
+        {
+          "block": 291,
+          "page": 17,
+          "needle": "eration one further call when the LLM-as-judge variant is used; GBF"
+        }
+      ]
+    ],
+    [
+      "8",
+      [
+        {
+          "block": 293,
+          "page": 17,
+          "needle": "Each compound node φ has children {c1, . . . , cl} ⊆ leaves ∪"
+        },
+        {
+          "block": 294,
+          "page": 17,
+          "needle": "Conjunction. All children must jointly support the compound"
+        },
+        {
+          "block": 295,
+          "page": 17,
+          "needle": "Chain. Transitive derivation: the compound is as strong as its"
+        },
+        {
+          "block": 296,
+          "page": 17,
+          "needle": "Temporal. An ordering relation (before/after/overlaps) between"
+        },
+        {
+          "block": 300,
+          "page": 18,
+          "needle": "Prompt Template: You are a fact-checker who evaluates"
+        },
+        {
+          "block": 331,
+          "page": 18,
+          "needle": "(group) identification. Emits typed compound BBAs"
+        },
+        {
+          "block": 332,
+          "page": 18,
+          "needle": "(type, children, Eφ, Wφ, γφ) that feed the H-GBF-DST"
+        },
+        {
+          "block": 333,
+          "page": 18,
+          "needle": "hierarchy."
+        },
+        {
+          "block": 334,
+          "page": 18,
+          "needle": "˜mφ({C}) = μ and ˜mφ({R}) = 0; otherwise the"
+        },
+        {
+          "block": 335,
+          "page": 18,
+          "needle": "assignment is flipped."
+        },
+        {
+          "block": 336,
+          "page": 18,
+          "needle": "Prompt Template"
+        },
+        {
+          "block": 352,
+          "page": 18,
+          "needle": "Aggregation. The compound holds when a softthresholded count of"
+        },
+        {
+          "block": 353,
+          "page": 18,
+          "needle": "i mi({R}), opposing evidence passes through attenuated by (1 − a) and"
+        },
+        {
+          "block": 354,
+          "page": 18,
+          "needle": "Negation by absence. A local closed-world inference: the subgraph"
+        },
+        {
+          "block": 355,
+          "page": 18,
+          "needle": "In each case ˜mφ({C, R}) = 1 − ˜mφ({C}) − ˜mφ({R}), with the two"
+        }
+      ]
+    ],
+    [
+      "8.0",
+      [
+        {
+          "block": 360,
+          "page": 19,
+          "needle": "evaluated on the deployed configuration with κrefute. Filtering"
+        }
+      ]
+    ],
+    [
+      "9.0",
+      [
+        {
+          "block": 363,
+          "page": 19,
+          "needle": "Yager’s rule folds the conflict term K = 1 − sC − sR + sΘ into m(Θ),"
+        },
+        {
+          "block": 364,
+          "page": 19,
+          "needle": "Separating disagreement from ignorance. In our framing of Θ = {C, R},"
+        },
+        {
+          "block": 365,
+          "page": 19,
+          "needle": "All claims Disagreement Mode n ¯K K=0 n ¯K NEI"
+        },
+        {
+          "block": 371,
+          "page": 19,
+          "needle": "junctive rule (Smets, 1990) keeps them apart. With sC = Q"
+        },
+        {
+          "block": 372,
+          "page": 19,
+          "needle": "Yager’s rule returns mYager(Θ) = m(Θ) + m(∅): Eqs. 4 and 5 are summed"
+        },
+        {
+          "block": 373,
+          "page": 19,
+          "needle": "Raw m(∅) suffers from auto-conflict (Destercke and Burger, 2013): it"
+        },
+        {
+          "block": 375,
+          "page": 19,
+          "needle": "ers d=0.19. We therefore restrict the combination to the same top-k"
+        },
+        {
+          "block": 376,
+          "page": 19,
+          "needle": "Class-prior bound on conflict gating. Converting m(∅) into a rule"
+        }
+      ]
+    ],
+    [
+      "10",
+      [
+        {
+          "block": 378,
+          "page": 19,
+          "needle": "The verdict rule in H-GBF is an unweighted arg max over (m(C), m(R),"
+        },
+        {
+          "block": 379,
+          "page": 20,
+          "needle": "Mode α∗ argmax Vanilla weighted"
+        },
+        {
+          "block": 385,
+          "page": 20,
+          "needle": "mises accuracy rather than macro-F1 and, on an imbalanced three-class"
+        },
+        {
+          "block": 386,
+          "page": 20,
+          "needle": "in the manner of evidence-theoretic decision rules (Denoœux, 2019;"
+        },
+        {
+          "block": 388,
+          "page": 20,
+          "needle": "The mechanism is visible when the weighted column is compared with"
+        }
+      ]
+    ],
+    [
+      "11.0",
+      [
+        {
+          "block": 396,
+          "page": 20,
+          "needle": "The confidence γφ is supplied by the group identifier rather than"
+        }
+      ]
+    ],
+    [
+      "11.0.0",
+      [
+        {
+          "block": 397,
+          "page": 20,
+          "needle": "Both parameters scale the polar mass reaching the root, so their"
+        }
+      ]
+    ],
+    [
+      "12",
+      [
+        {
+          "block": 407,
+          "page": 21,
+          "needle": "how far H-GBF depends on the capability of the model driving the"
+        },
+        {
+          "block": 408,
+          "page": 21,
+          "needle": "In addition, Per-class inspection shows REJ precision on PubHealth is"
+        }
+      ]
+    ],
+    [
+      "14",
+      [
+        {
+          "block": 412,
+          "page": 21,
+          "needle": "We replace the squared amplitude by a linear one, mi({C}) = max(Ei,0)"
+        },
+        {
+          "block": 413,
+          "page": 21,
+          "needle": "2 Wi (and symmetrically for"
+        },
+        {
+          "block": 414,
+          "page": 21,
+          "needle": "{R}), for both leaf and compound BBAs, keeping all other components"
+        },
+        {
+          "block": 421,
+          "page": 21,
+          "needle": "benchmark root top-k, Hybrid deferral). Table 13 reports the result."
+        }
+      ]
+    ],
+    [
+      "15",
+      [
+        {
+          "block": 423,
+          "page": 21,
+          "needle": "We replace Yager’s rule at the root by a signed sum S ="
+        },
+        {
+          "block": 424,
+          "page": 21,
+          "needle": ", keeping the hier-"
+        },
+        {
+          "block": 425,
+          "page": 21,
+          "needle": "archy, κ, root top-k and deferral fixed (GPT-4.1). The verdict is"
+        }
+      ]
+    ]
+  ]
+}

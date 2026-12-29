@@ -1,0 +1,697 @@
+{
+ "rows": [
+  {
+   "key": "0",
+   "level": 0,
+   "title": "Introduction",
+   "page": 1,
+   "located": "title",
+   "blocks": 23,
+   "chars": 6202,
+   "firstBlock": {
+    "page": 1,
+    "position": 0,
+    "text": "Grounding LLM Reasoning under Incomplete Graph Evidence"
+   },
+   "lastBlock": {
+    "page": 2,
+    "text": "We position the paper as a theoretical p"
+   }
+  },
+  {
+   "key": "1",
+   "level": 0,
+   "title": "Background and Critical Positioning",
+   "page": 3,
+   "located": "title",
+   "blocks": 5,
+   "chars": 3194,
+   "firstBlock": {
+    "page": 3,
+    "position": 0,
+    "text": "2 Background and Critical Positioning"
+   },
+   "lastBlock": {
+    "page": 3,
+    "text": "Surveys organize KG-enhanced LLM work by"
+   }
+  },
+  {
+   "key": "2",
+   "level": 0,
+   "title": "Observable Trajectories and Evidence States",
+   "page": 3,
+   "located": "title",
+   "blocks": 1,
+   "chars": 45,
+   "firstBlock": {
+    "page": 3,
+    "position": 5,
+    "text": "3 Observable Trajectories and Evidence States"
+   },
+   "lastBlock": {
+    "page": 3,
+    "text": "3 Observable Trajectories and Evidence S"
+   }
+  },
+  {
+   "key": "2.0",
+   "level": 1,
+   "title": "Textual and semantic trajectories",
+   "page": 3,
+   "located": "title",
+   "blocks": 8,
+   "chars": 1890,
+   "firstBlock": {
+    "page": 3,
+    "position": 6,
+    "text": "3.1 Textual and semantic trajectories"
+   },
+   "lastBlock": {
+    "page": 4,
+    "text": "This template includes dynamic time warp"
+   }
+  },
+  {
+   "key": "2.1",
+   "level": 1,
+   "title": "Latent knowledge and observed evidence",
+   "page": 4,
+   "located": "title",
+   "blocks": 4,
+   "chars": 1188,
+   "firstBlock": {
+    "page": 4,
+    "position": 4,
+    "text": "3.2 Latent knowledge and observed evidence"
+   },
+   "lastBlock": {
+    "page": 4,
+    "text": "The raw path energy may be +∞ when no ad"
+   }
+  },
+  {
+   "key": "2.2",
+   "level": 1,
+   "title": "Four evidence statuses",
+   "page": 4,
+   "located": "title",
+   "blocks": 19,
+   "chars": 1156,
+   "firstBlock": {
+    "page": 4,
+    "position": 8,
+    "text": "3.3 Four evidence statuses"
+   },
+   "lastBlock": {
+    "page": 5,
+    "text": "λ, σR, τ grounding strength, finite slac"
+   }
+  },
+  {
+   "key": "2.3",
+   "level": 1,
+   "title": "Hard feasible sets and soft posteriors",
+   "page": 5,
+   "located": "title",
+   "blocks": 5,
+   "chars": 382,
+   "firstBlock": {
+    "page": 5,
+    "position": 12,
+    "text": "3.4 Hard feasible sets and soft posteriors"
+   },
+   "lastBlock": {
+    "page": 5,
+    "text": "Sections 6–8 characterize what these two"
+   }
+  },
+  {
+   "key": "3",
+   "level": 0,
+   "title": "Axioms for Evidence-Relative Grounding",
+   "page": 5,
+   "located": "title",
+   "blocks": 17,
+   "chars": 3668,
+   "firstBlock": {
+    "page": 5,
+    "position": 17,
+    "text": "4 Axioms for Evidence-Relative Grounding"
+   },
+   "lastBlock": {
+    "page": 6,
+    "text": "Taken together, the axioms explain why f"
+   }
+  },
+  {
+   "key": "4",
+   "level": 0,
+   "title": "KG-Induced Relational Geometry",
+   "page": 6,
+   "located": "title",
+   "blocks": 2,
+   "chars": 284,
+   "firstBlock": {
+    "page": 6,
+    "position": 10,
+    "text": "5 KG-Induced Relational Geometry"
+   },
+   "lastBlock": {
+    "page": 6,
+    "text": "The role of geometry is operational. It "
+   }
+  },
+  {
+   "key": "4.0",
+   "level": 1,
+   "title": "Entity anchors and typed residuals",
+   "page": 6,
+   "located": "title",
+   "blocks": 12,
+   "chars": 1811,
+   "firstBlock": {
+    "page": 6,
+    "position": 12,
+    "text": "5.1 Entity anchors and typed residuals"
+   },
+   "lastBlock": {
+    "page": 7,
+    "text": "Relevance is not support. A GraphRAG ret"
+   }
+  },
+  {
+   "key": "4.1",
+   "level": 1,
+   "title": "Support regions",
+   "page": 7,
+   "located": "title",
+   "blocks": 10,
+   "chars": 1165,
+   "firstBlock": {
+    "page": 7,
+    "position": 9,
+    "text": "5.2 Support regions"
+   },
+   "lastBlock": {
+    "page": 7,
+    "text": "The distance dist(Xρ, CR(q; ϵ)) is an ev"
+   }
+  },
+  {
+   "key": "4.2",
+   "level": 1,
+   "title": "Entropic aggregation over alternative paths",
+   "page": 8,
+   "located": "title",
+   "blocks": 7,
+   "chars": 1077,
+   "firstBlock": {
+    "page": 8,
+    "position": 0,
+    "text": "5.3 Entropic aggregation over alternative paths"
+   },
+   "lastBlock": {
+    "page": 8,
+    "text": "The temperature τ measures path uncertai"
+   }
+  },
+  {
+   "key": "4.3",
+   "level": 1,
+   "title": "Running example",
+   "page": 8,
+   "located": "title",
+   "blocks": 3,
+   "chars": 562,
+   "firstBlock": {
+    "page": 8,
+    "position": 7,
+    "text": "5.4 Running example"
+   },
+   "lastBlock": {
+    "page": 8,
+    "text": "Entity costs penalize drift to another m"
+   }
+  },
+  {
+   "key": "5",
+   "level": 0,
+   "title": "The Limits of Hard Grounding under Incomplete Evidence",
+   "page": 8,
+   "located": "title",
+   "blocks": 2,
+   "chars": 374,
+   "firstBlock": {
+    "page": 8,
+    "position": 10,
+    "text": "6 The Limits of Hard Grounding under Incomplete Evidence"
+   },
+   "lastBlock": {
+    "page": 8,
+    "text": "Hard grounding conditions the trajectory"
+   }
+  },
+  {
+   "key": "5.0",
+   "level": 1,
+   "title": "An open-world impossibility",
+   "page": 8,
+   "located": "title",
+   "blocks": 16,
+   "chars": 3317,
+   "firstBlock": {
+    "page": 8,
+    "position": 12,
+    "text": "6.1 An open-world impossibility"
+   },
+   "lastBlock": {
+    "page": 10,
+    "text": "This limitation leaves room for hard con"
+   }
+  },
+  {
+   "key": "5.1",
+   "level": 1,
+   "title": "Support collapse and coverage",
+   "page": 10,
+   "located": "title",
+   "blocks": 12,
+   "chars": 2131,
+   "firstBlock": {
+    "page": 10,
+    "position": 2,
+    "text": "6.2 Support collapse and coverage"
+   },
+   "lastBlock": {
+    "page": 10,
+    "text": "Counterexample: a correct answer with a "
+   }
+  },
+  {
+   "key": "6",
+   "level": 0,
+   "title": "Soft Grounding as Variational Posterior Deformation",
+   "page": 10,
+   "located": "title",
+   "blocks": 45,
+   "chars": 7970,
+   "firstBlock": {
+    "page": 10,
+    "position": 14,
+    "text": "7 Soft Grounding as Variational Posterior Deformation"
+   },
+   "lastBlock": {
+    "page": 13,
+    "text": "The parameters β and μ are used in the p"
+   }
+  },
+  {
+   "key": "7",
+   "level": 0,
+   "title": "Stability, Coverage, and Abstention",
+   "page": 14,
+   "located": "title",
+   "blocks": 34,
+   "chars": 3732,
+   "firstBlock": {
+    "page": 14,
+    "position": 0,
+    "text": "8 Stability, Coverage, and Abstention"
+   },
+   "lastBlock": {
+    "page": 15,
+    "text": "Together with Proposition 8, the theorem"
+   }
+  },
+  {
+   "key": "7.0",
+   "level": 1,
+   "title": "Random evidence processes",
+   "page": 16,
+   "located": "title",
+   "blocks": 4,
+   "chars": 1592,
+   "firstBlock": {
+    "page": 16,
+    "position": 0,
+    "text": "8.1 Random evidence processes"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "Consequently, unsupportedness is best re"
+   }
+  },
+  {
+   "key": "7.1",
+   "level": 1,
+   "title": "Selective grounding",
+   "page": 16,
+   "located": "title",
+   "blocks": 10,
+   "chars": 1828,
+   "firstBlock": {
+    "page": 16,
+    "position": 4,
+    "text": "8.2 Selective grounding"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "Faithful-generation implication. For fai"
+   }
+  },
+  {
+   "key": "8",
+   "level": 0,
+   "title": "Relation-Aware Regularization",
+   "page": 17,
+   "located": "title",
+   "blocks": 2,
+   "chars": 269,
+   "firstBlock": {
+    "page": 17,
+    "position": 0,
+    "text": "9 Relation-Aware Regularization"
+   },
+   "lastBlock": {
+    "page": 17,
+    "text": "Trajectory-level energy acts at inferenc"
+   }
+  },
+  {
+   "key": "8.0",
+   "level": 1,
+   "title": "Why ordinary Laplacian smoothing is insufficient",
+   "page": 17,
+   "located": "title",
+   "blocks": 10,
+   "chars": 1249,
+   "firstBlock": {
+    "page": 17,
+    "position": 2,
+    "text": "9.1 Why ordinary Laplacian smoothing is insufficient"
+   },
+   "lastBlock": {
+    "page": 17,
+    "text": "The ordered-arc convention is essential."
+   }
+  },
+  {
+   "key": "8.1",
+   "level": 1,
+   "title": "Oversmoothing counterexample",
+   "page": 17,
+   "located": "title",
+   "blocks": 5,
+   "chars": 454,
+   "firstBlock": {
+    "page": 17,
+    "position": 12,
+    "text": "9.2 Oversmoothing counterexample"
+   },
+   "lastBlock": {
+    "page": 17,
+    "text": "which is zero at hp = ha + rWRITES and p"
+   }
+  },
+  {
+   "key": "8.2",
+   "level": 1,
+   "title": "Direction and reversal",
+   "page": 17,
+   "located": "title",
+   "blocks": 18,
+   "chars": 1778,
+   "firstBlock": {
+    "page": 17,
+    "position": 17,
+    "text": "9.3 Direction and reversal"
+   },
+   "lastBlock": {
+    "page": 18,
+    "text": "For example, the observed edge FRANCE CA"
+   }
+  },
+  {
+   "key": "8.3",
+   "level": 1,
+   "title": "Connection to KG embedding objectives",
+   "page": 18,
+   "located": "title",
+   "blocks": 3,
+   "chars": 1007,
+   "firstBlock": {
+    "page": 18,
+    "position": 16,
+    "text": "9.4 Connection to KG embedding objectives"
+   },
+   "lastBlock": {
+    "page": 18,
+    "text": "Scope of representation coupling. A smal"
+   }
+  },
+  {
+   "key": "9",
+   "level": 0,
+   "title": "A Taxonomy of Constraint Regimes and Design Implications",
+   "page": 18,
+   "located": "title",
+   "blocks": 2,
+   "chars": 581,
+   "firstBlock": {
+    "page": 18,
+    "position": 19,
+    "text": "10 A Taxonomy of Constraint Regimes and Design Implications"
+   },
+   "lastBlock": {
+    "page": 18,
+    "text": "The preceding sections separate three qu"
+   }
+  },
+  {
+   "key": "9.0",
+   "level": 1,
+   "title": "Evidence construction and trajectory support",
+   "page": 18,
+   "located": "title",
+   "blocks": 4,
+   "chars": 1103,
+   "firstBlock": {
+    "page": 18,
+    "position": 21,
+    "text": "10.1 Evidence construction and trajectory support"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "This view is especially important for mu"
+   }
+  },
+  {
+   "key": "9.1",
+   "level": 1,
+   "title": "Constraint strength and communicative commitment",
+   "page": 19,
+   "located": "title",
+   "blocks": 3,
+   "chars": 1305,
+   "firstBlock": {
+    "page": 19,
+    "position": 2,
+    "text": "10.2 Constraint strength and communicative commitment"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "The communicative layer must match this "
+   }
+  },
+  {
+   "key": "9.2",
+   "level": 1,
+   "title": "Implications for system design",
+   "page": 19,
+   "located": "title",
+   "blocks": 5,
+   "chars": 2195,
+   "firstBlock": {
+    "page": 19,
+    "position": 5,
+    "text": "10.3 Implications for system design"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "This taxonomy is not intended to rank al"
+   }
+  },
+  {
+   "key": "10",
+   "level": 0,
+   "title": "Limitations and Scope",
+   "page": 20,
+   "located": "title",
+   "blocks": 4,
+   "chars": 2441,
+   "firstBlock": {
+    "page": 20,
+    "position": 0,
+    "text": "11 Limitations and Scope"
+   },
+   "lastBlock": {
+    "page": 20,
+    "text": "Finally, the paper does not make an empi"
+   }
+  },
+  {
+   "key": "11",
+   "level": 0,
+   "title": "Conclusion",
+   "page": 20,
+   "located": "title",
+   "blocks": 31,
+   "chars": 9413,
+   "firstBlock": {
+    "page": 20,
+    "position": 4,
+    "text": "12 Conclusion"
+   },
+   "lastBlock": {
+    "page": 22,
+    "text": "Michihiro Yasunaga, Hongyu Ren, Antoine "
+   }
+  },
+  {
+   "key": "12",
+   "level": 0,
+   "title": "Coverage-Limited Hard Support and Finite-Slack Preservation",
+   "page": 22,
+   "located": "title",
+   "blocks": 11,
+   "chars": 2083,
+   "firstBlock": {
+    "page": 22,
+    "position": 11,
+    "text": "A Coverage-Limited Hard Support and Finite-Slack Preservation"
+   },
+   "lastBlock": {
+    "page": 23,
+    "text": "Interpretation. The hard part isolates c"
+   }
+  },
+  {
+   "key": "13",
+   "level": 0,
+   "title": "A Hoeffding-Style Bound for Averaged Evidence States",
+   "page": 23,
+   "located": "title",
+   "blocks": 8,
+   "chars": 1868,
+   "firstBlock": {
+    "page": 23,
+    "position": 9,
+    "text": "B A Hoeffding-Style Bound for Averaged Evidence States"
+   },
+   "lastBlock": {
+    "page": 24,
+    "text": "Interpretation. The result is relevant t"
+   }
+  },
+  {
+   "key": "14",
+   "level": 0,
+   "title": "Constraint-Strength Tradeoff",
+   "page": 24,
+   "located": "title",
+   "blocks": 6,
+   "chars": 940,
+   "firstBlock": {
+    "page": 24,
+    "position": 3,
+    "text": "C Constraint-Strength Tradeoff"
+   },
+   "lastBlock": {
+    "page": 24,
+    "text": "Interpretation. When F is an LLM-prior o"
+   }
+  },
+  {
+   "key": "15",
+   "level": 0,
+   "title": "Unified Objective and Projection-Style Grounding",
+   "page": 24,
+   "located": "title",
+   "blocks": 9,
+   "chars": 1756,
+   "firstBlock": {
+    "page": 24,
+    "position": 9,
+    "text": "D Unified Objective and Projection-Style Grounding"
+   },
+   "lastBlock": {
+    "page": 25,
+    "text": "Interpretation. Projection is appropriat"
+   }
+  },
+  {
+   "key": "16",
+   "level": 0,
+   "title": "Set-Level Energy-Gap Suppression",
+   "page": 25,
+   "located": "title",
+   "blocks": 7,
+   "chars": 832,
+   "firstBlock": {
+    "page": 25,
+    "position": 3,
+    "text": "E Set-Level Energy-Gap Suppression"
+   },
+   "lastBlock": {
+    "page": 25,
+    "text": "Interpretation. When reliable counter-su"
+   }
+  },
+  {
+   "key": "17",
+   "level": 0,
+   "title": "Hard Conditioning under Complete Observed Support",
+   "page": 25,
+   "located": "title",
+   "blocks": 6,
+   "chars": 872,
+   "firstBlock": {
+    "page": 25,
+    "position": 10,
+    "text": "F Hard Conditioning under Complete Observed Support"
+   },
+   "lastBlock": {
+    "page": 25,
+    "text": "Interpretation. Hard conditioning can am"
+   }
+  },
+  {
+   "key": "18",
+   "level": 0,
+   "title": "Spectral View of Classical Laplacian Smoothing",
+   "page": 26,
+   "located": "title",
+   "blocks": 4,
+   "chars": 728,
+   "firstBlock": {
+    "page": 26,
+    "position": 0,
+    "text": "G Spectral View of Classical Laplacian Smoothing"
+   },
+   "lastBlock": {
+    "page": 26,
+    "text": "Interpretation. Classical Laplacian regu"
+   }
+  }
+ ],
+ "counts": {
+  "title": 38,
+  "dest": 0,
+  "page": 0,
+  "none": 0
+ },
+ "pages": 26,
+ "blocks": 377,
+ "bookmarks": 38
+}

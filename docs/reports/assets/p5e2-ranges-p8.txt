@@ -1,0 +1,39 @@
+{"pdf":"paper-reader-import-55192-1798373240530009000-0.pdf","pages":26,"blocks":377,"bookmarks":38,"counts":{"title":38,"dest":0,"page":0,"none":0},"headingsRecognized":30,"destSample":[["0",{"page":1,"x":108,"y":340.07,"raw":"[{\"name\":\"XYZ\"},108,340.07,null]"}],["1",{"page":3,"x":108,"y":710.138,"raw":"[{\"name\":\"XYZ\"},108,710.138,null]"}],["2",{"page":3,"x":108,"y":287.397,"raw":"[{\"name\":\"XYZ\"},108,287.397,null]"}]]}
+0        L0 p1   title 块x23   6202字 | Introduction                                 | Grounding LLM Reasoning under Incomplete Graph Evidence  ⟶  We position the paper as a theoretical p
+1        L0 p3   title 块x5    3194字 | Background and Critical Positioning          | 2 Background and Critical Positioning  ⟶  Surveys organize KG-enhanced LLM work by
+2        L0 p3   title 块x1      45字 | Observable Trajectories and Evidence States  | 3 Observable Trajectories and Evidence States  ⟶  3 Observable Trajectories and Evidence S
+2.0      L1 p3   title 块x8    1890字 | Textual and semantic trajectories            | 3.1 Textual and semantic trajectories  ⟶  This template includes dynamic time warp
+2.1      L1 p4   title 块x4    1188字 | Latent knowledge and observed evidence       | 3.2 Latent knowledge and observed evidence  ⟶  The raw path energy may be +∞ when no ad
+2.2      L1 p4   title 块x19   1156字 | Four evidence statuses                       | 3.3 Four evidence statuses  ⟶  λ, σR, τ grounding strength, finite slac
+2.3      L1 p5   title 块x5     382字 | Hard feasible sets and soft posteriors       | 3.4 Hard feasible sets and soft posteriors  ⟶  Sections 6–8 characterize what these two
+3        L0 p5   title 块x17   3668字 | Axioms for Evidence-Relative Grounding       | 4 Axioms for Evidence-Relative Grounding  ⟶  Taken together, the axioms explain why f
+4        L0 p6   title 块x2     284字 | KG-Induced Relational Geometry               | 5 KG-Induced Relational Geometry  ⟶  The role of geometry is operational. It 
+4.0      L1 p6   title 块x12   1811字 | Entity anchors and typed residuals           | 5.1 Entity anchors and typed residuals  ⟶  Relevance is not support. A GraphRAG ret
+4.1      L1 p7   title 块x10   1165字 | Support regions                              | 5.2 Support regions  ⟶  The distance dist(Xρ, CR(q; ϵ)) is an ev
+4.2      L1 p8   title 块x7    1077字 | Entropic aggregation over alternative paths  | 5.3 Entropic aggregation over alternative paths  ⟶  The temperature τ measures path uncertai
+4.3      L1 p8   title 块x3     562字 | Running example                              | 5.4 Running example  ⟶  Entity costs penalize drift to another m
+5        L0 p8   title 块x2     374字 | The Limits of Hard Grounding under Incomplet | 6 The Limits of Hard Grounding under Incomplete Evidence  ⟶  Hard grounding conditions the trajectory
+5.0      L1 p8   title 块x16   3317字 | An open-world impossibility                  | 6.1 An open-world impossibility  ⟶  This limitation leaves room for hard con
+5.1      L1 p10  title 块x12   2131字 | Support collapse and coverage                | 6.2 Support collapse and coverage  ⟶  Counterexample: a correct answer with a 
+6        L0 p10  title 块x45   7970字 | Soft Grounding as Variational Posterior Defo | 7 Soft Grounding as Variational Posterior Deformation  ⟶  The parameters β and μ are used in the p
+7        L0 p14  title 块x34   3732字 | Stability, Coverage, and Abstention          | 8 Stability, Coverage, and Abstention  ⟶  Together with Proposition 8, the theorem
+7.0      L1 p16  title 块x4    1592字 | Random evidence processes                    | 8.1 Random evidence processes  ⟶  Consequently, unsupportedness is best re
+7.1      L1 p16  title 块x10   1828字 | Selective grounding                          | 8.2 Selective grounding  ⟶  Faithful-generation implication. For fai
+8        L0 p17  title 块x2     269字 | Relation-Aware Regularization                | 9 Relation-Aware Regularization  ⟶  Trajectory-level energy acts at inferenc
+8.0      L1 p17  title 块x10   1249字 | Why ordinary Laplacian smoothing is insuffic | 9.1 Why ordinary Laplacian smoothing is insufficient  ⟶  The ordered-arc convention is essential.
+8.1      L1 p17  title 块x5     454字 | Oversmoothing counterexample                 | 9.2 Oversmoothing counterexample  ⟶  which is zero at hp = ha + rWRITES and p
+8.2      L1 p17  title 块x18   1778字 | Direction and reversal                       | 9.3 Direction and reversal  ⟶  For example, the observed edge FRANCE CA
+8.3      L1 p18  title 块x3    1007字 | Connection to KG embedding objectives        | 9.4 Connection to KG embedding objectives  ⟶  Scope of representation coupling. A smal
+9        L0 p18  title 块x2     581字 | A Taxonomy of Constraint Regimes and Design  | 10 A Taxonomy of Constraint Regimes and Design Implications  ⟶  The preceding sections separate three qu
+9.0      L1 p18  title 块x4    1103字 | Evidence construction and trajectory support | 10.1 Evidence construction and trajectory support  ⟶  This view is especially important for mu
+9.1      L1 p19  title 块x3    1305字 | Constraint strength and communicative commit | 10.2 Constraint strength and communicative commitment  ⟶  The communicative layer must match this 
+9.2      L1 p19  title 块x5    2195字 | Implications for system design               | 10.3 Implications for system design  ⟶  This taxonomy is not intended to rank al
+10       L0 p20  title 块x4    2441字 | Limitations and Scope                        | 11 Limitations and Scope  ⟶  Finally, the paper does not make an empi
+11       L0 p20  title 块x31   9413字 | Conclusion                                   | 12 Conclusion  ⟶  Michihiro Yasunaga, Hongyu Ren, Antoine 
+12       L0 p22  title 块x11   2083字 | Coverage-Limited Hard Support and Finite-Sla | A Coverage-Limited Hard Support and Finite-Slack Preservation  ⟶  Interpretation. The hard part isolates c
+13       L0 p23  title 块x8    1868字 | A Hoeffding-Style Bound for Averaged Evidenc | B A Hoeffding-Style Bound for Averaged Evidence States  ⟶  Interpretation. The result is relevant t
+14       L0 p24  title 块x6     940字 | Constraint-Strength Tradeoff                 | C Constraint-Strength Tradeoff  ⟶  Interpretation. When F is an LLM-prior o
+15       L0 p24  title 块x9    1756字 | Unified Objective and Projection-Style Groun | D Unified Objective and Projection-Style Grounding  ⟶  Interpretation. Projection is appropriat
+16       L0 p25  title 块x7     832字 | Set-Level Energy-Gap Suppression             | E Set-Level Energy-Gap Suppression  ⟶  Interpretation. When reliable counter-su
+17       L0 p25  title 块x6     872字 | Hard Conditioning under Complete Observed Su | F Hard Conditioning under Complete Observed Support  ⟶  Interpretation. Hard conditioning can am
+18       L0 p26  title 块x4     728字 | Spectral View of Classical Laplacian Smoothi | G Spectral View of Classical Laplacian Smoothing  ⟶  Interpretation. Classical Laplacian regu

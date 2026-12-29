@@ -1,0 +1,269 @@
+{
+  "paperId": 9,
+  "retranslated": [
+    {
+      "section": "1",
+      "segment": 31,
+      "elapsedMs": 9258,
+      "changed": true,
+      "before": "我们的方法与三条研究脉络相关：分解式事实核查、基于图的 RAG，以及结合信念函数组合的冲突感知核查。下面我们从这三个主题的各个方面回顾相关工作。",
+      "after": "我们的方法与三条研究脉络相关：分解式事实核查、基于图的 RAG，以及基于信度函数组合的冲突感知验证。下面我们围绕这三个主题的若干方面回顾相关工作。",
+      "modelBefore": "deepseek-flash",
+      "modelAfter": "glm-5.3-flash"
+    },
+    {
+      "section": "15",
+      "segment": 424,
+      "elapsedMs": 10816,
+      "changed": true,
+      "before": "我们在根节点用带符号求和 $S =$ 替换 Yager 规则",
+      "after": "我们将根节点处的 Yager 规则替换为带符号求和 S =",
+      "modelBefore": "deepseek-flash",
+      "modelAfter": "glm-5.3-flash"
+    }
+  ],
+  "movedSegments": [
+    31,
+    424
+  ],
+  "timeline": [
+    {
+      "ms": 1212,
+      "extraction": "已抽取 466 条",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 1640,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 25/27",
+      "pending": [
+        "1",
+        "15"
+      ],
+      "generating": 0
+    },
+    {
+      "ms": 5049,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 25/27",
+      "pending": [
+        "15"
+      ],
+      "generating": 0
+    },
+    {
+      "ms": 6324,
+      "extraction": "已抽取 466 条",
+      "digest": "要点生成 26/27",
+      "pending": [
+        "15"
+      ],
+      "generating": 0
+    },
+    {
+      "ms": 7608,
+      "extraction": "已抽取 466 条",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    }
+  ],
+  "digest": {
+    "rowsBefore": 27,
+    "rowsAfter": 27,
+    "changed": [
+      {
+        "key": "1",
+        "fields": [
+          "fingerprint",
+          "summary",
+          "points",
+          "paragraphs",
+          "promptTokens",
+          "completionTokens",
+          "elapsedMs",
+          "updatedAt"
+        ],
+        "paragraphsChanged": [
+          1
+        ],
+        "summaryBefore": "回顾分解式事实核查、基于图的 RAG 和冲突感知验证三条研究脉络，并对比本文的显式信念融合方法。",
+        "summaryAfter": "本节从分解式事实核查、图 RAG、冲突感知验证三条线回顾相关工作，并指出本文用显式信念融合的差异化贡献。",
+        "pointsBefore": [
+          {
+            "text": "FactScore 分解主张为句子而非三元组，本文同时分解主张与证据图。",
+            "source": 2
+          },
+          {
+            "text": "本文通过显式信念函数融合证据，同时量化冲突与弃权。",
+            "source": 2
+          },
+          {
+            "text": "GraphRAG 等方法由 LLM 组合证据，本文用显式信念融合计算判定。",
+            "source": 4
+          },
+          {
+            "text": "信念质量量化证据支持、反驳或使主张不确定的强度。",
+            "source": 4
+          },
+          {
+            "text": "AVeriTeC 中冲突证据类最难，本文融合对证据顺序不变，是单一 n 元乘积。",
+            "source": 5
+          }
+        ],
+        "pointsAfter": [
+          {
+            "text": "FactScore 分解主张为句子而非三元组，本研究同时分解主张与证据图。",
+            "source": 2
+          },
+          {
+            "text": "图 RAG 方法将证据组合交由 LLM，本文用显式信念融合计算判定。",
+            "source": 4
+          },
+          {
+            "text": "FLEEK 不识别具体支持事实也不量化依据程度，本文的信念质量可量化支持强度。",
+            "source": 4
+          },
+          {
+            "text": "AVeriTeC 冲突与证据不足两类最难，基线 F1 低，有系统得分为零。",
+            "source": 5
+          },
+          {
+            "text": "本文融合是所有来源的单一 n 元乘积，对证据顺序不变。",
+            "source": 5
+          }
+        ],
+        "tokensBefore": [
+          1204,
+          168
+        ],
+        "tokensAfter": [
+          1207,
+          180
+        ],
+        "elapsedBefore": 2771,
+        "elapsedAfter": 2900,
+        "updatedAtBefore": "2026-12-29 19:40:13",
+        "updatedAtAfter": "2026-12-29 20:54:43"
+      },
+      {
+        "key": "15",
+        "fields": [
+          "fingerprint",
+          "summary",
+          "points",
+          "paragraphs",
+          "promptTokens",
+          "completionTokens",
+          "elapsedMs",
+          "updatedAt"
+        ],
+        "paragraphsChanged": [
+          1
+        ],
+        "summaryBefore": "本节用带符号求和替换根节点的 Yager 融合并比较两者表现。",
+        "summaryAfter": "将根节点的 Yager 融合换成带符号求和的消融分析。",
+        "pointsBefore": [
+          {
+            "text": "在根节点用带符号求和 S 替换 Yager 规则，保持层级、κ",
+            "source": 1
+          },
+          {
+            "text": "S > θ 判 CONFIRMED，S < −θ 判 REJECTED",
+            "source": 3
+          },
+          {
+            "text": "θ=0 时求和几乎对每条主张都判定，八个单元格中七个显著劣于 Yager。",
+            "source": 3
+          },
+          {
+            "text": "在留出数据上调 θ 后与 Yager 相当",
+            "source": 3
+          }
+        ],
+        "pointsAfter": [
+          {
+            "text": "用带符号和 S 替换根节点 Yager 规则，其余设置固定。",
+            "source": 2
+          },
+          {
+            "text": "S>θ 判 CONFIRMED，S<−θ 判 REJECTED，否则延迟判定。",
+            "source": 3
+          },
+          {
+            "text": "θ=0 时求和几乎对每条主张都作判定，八个单元格中七个显著劣于 Yager。",
+            "source": 3
+          },
+          {
+            "text": "调优 θ 后与 Yager 相当",
+            "source": 3
+          },
+          {
+            "text": "因此求和基本复现 Vanilla-LLM 基线。",
+            "source": 3
+          }
+        ],
+        "tokensBefore": [
+          553,
+          179
+        ],
+        "tokensAfter": [
+          551,
+          172
+        ],
+        "elapsedBefore": 3131,
+        "elapsedAfter": 2680,
+        "updatedAtBefore": "2026-12-29 19:41:25",
+        "updatedAtAfter": "2026-12-29 20:54:45"
+      }
+    ],
+    "untouched": [
+      "0",
+      "2",
+      "2.0",
+      "2.1",
+      "3",
+      "3.0",
+      "3.1",
+      "3.2",
+      "4",
+      "5.0",
+      "5.1",
+      "5.2",
+      "5.3.0",
+      "5.4",
+      "5.7",
+      "6",
+      "7",
+      "8",
+      "8.0",
+      "9.0",
+      "10",
+      "11.0",
+      "11.0.0",
+      "12",
+      "14"
+    ],
+    "removed": []
+  },
+  "kgUntouched": true,
+  "sections": [
+    {
+      "key": "1",
+      "label": "1",
+      "points": 5,
+      "relations": "全部关系 21 条 ›",
+      "screenshot": "p5e2-retranslate-1.png"
+    },
+    {
+      "key": "15",
+      "label": "15",
+      "points": 5,
+      "relations": "全部关系 12 条 ›",
+      "screenshot": "p5e2-retranslate-15.png"
+    }
+  ],
+  "pageErrors": []
+}

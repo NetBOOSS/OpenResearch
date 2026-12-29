@@ -1,0 +1,19 @@
+{
+  "jump": {
+    "key": "4",
+    "at": 1,
+    "doneBefore": 1
+  },
+  "doneBeforeJump": [
+    "0"
+  ],
+  "rank": 1,
+  "orderAfterJump": [
+    "1",
+    "4",
+    "2",
+    "2.0",
+    "2.1",
+    "3"
+  ]
+}

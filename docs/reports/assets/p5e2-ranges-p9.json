@@ -1,0 +1,625 @@
+{
+ "rows": [
+  {
+   "key": "0",
+   "level": 0,
+   "title": "Introduction",
+   "page": 1,
+   "located": "title",
+   "blocks": 30,
+   "chars": 6113,
+   "firstBlock": {
+    "page": 1,
+    "position": 0,
+    "text": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function"
+   },
+   "lastBlock": {
+    "page": 2,
+    "text": "Reasoning on AVeriTeC and PubHealth with"
+   }
+  },
+  {
+   "key": "1",
+   "level": 0,
+   "title": "Related Work",
+   "page": 2,
+   "located": "title",
+   "blocks": 7,
+   "chars": 3904,
+   "firstBlock": {
+    "page": 2,
+    "position": 14,
+    "text": "2 Related Work"
+   },
+   "lastBlock": {
+    "page": 3,
+    "text": "by iterated pairwise combination. The fo"
+   }
+  },
+  {
+   "key": "2",
+   "level": 0,
+   "title": "Evidential Graph Reasoning",
+   "page": 3,
+   "located": "title",
+   "blocks": 2,
+   "chars": 615,
+   "firstBlock": {
+    "page": 3,
+    "position": 3,
+    "text": "3 Evidential Graph Reasoning"
+   },
+   "lastBlock": {
+    "page": 3,
+    "text": "We present Evidential Graph Reasoning, a"
+   }
+  },
+  {
+   "key": "2.0",
+   "level": 1,
+   "title": "Evidence Context Construction",
+   "page": 3,
+   "located": "title",
+   "blocks": 2,
+   "chars": 671,
+   "firstBlock": {
+    "page": 3,
+    "position": 5,
+    "text": "3.1 Evidence Context Construction"
+   },
+   "lastBlock": {
+    "page": 3,
+    "text": "We construct evidence graphs from raw te"
+   }
+  },
+  {
+   "key": "2.1",
+   "level": 1,
+   "title": "Graph Belief Function",
+   "page": 3,
+   "located": "title",
+   "blocks": 30,
+   "chars": 8978,
+   "firstBlock": {
+    "page": 3,
+    "position": 7,
+    "text": "3.2 Graph Belief Function"
+   },
+   "lastBlock": {
+    "page": 5,
+    "text": "verdict is arg max over the three; when "
+   }
+  },
+  {
+   "key": "3",
+   "level": 0,
+   "title": "Evaluation",
+   "page": 6,
+   "located": "title",
+   "blocks": 2,
+   "chars": 137,
+   "firstBlock": {
+    "page": 6,
+    "position": 0,
+    "text": "4 Evaluation"
+   },
+   "lastBlock": {
+    "page": 6,
+    "text": "We first describe the experimental setup"
+   }
+  },
+  {
+   "key": "3.0",
+   "level": 1,
+   "title": "Experimental Setup",
+   "page": 6,
+   "located": "title",
+   "blocks": 16,
+   "chars": 5154,
+   "firstBlock": {
+    "page": 6,
+    "position": 2,
+    "text": "4.1 Experimental Setup"
+   },
+   "lastBlock": {
+    "page": 7,
+    "text": "on Gold, and k=4 on Docs (92.2), matchin"
+   }
+  },
+  {
+   "key": "3.1",
+   "level": 1,
+   "title": "Experiments",
+   "page": 7,
+   "located": "title",
+   "blocks": 16,
+   "chars": 6002,
+   "firstBlock": {
+    "page": 7,
+    "position": 8,
+    "text": "4.2 Experiments"
+   },
+   "lastBlock": {
+    "page": 8,
+    "text": "The comparison of Belief fusion against "
+   }
+  },
+  {
+   "key": "3.2",
+   "level": 1,
+   "title": "Analysis",
+   "page": 8,
+   "located": "title",
+   "blocks": 25,
+   "chars": 5201,
+   "firstBlock": {
+    "page": 8,
+    "position": 8,
+    "text": "4.3 Analysis"
+   },
+   "lastBlock": {
+    "page": 9,
+    "text": "four benchmarks, significantly on Answer"
+   }
+  },
+  {
+   "key": "4",
+   "level": 0,
+   "title": "Conclusion",
+   "page": 9,
+   "located": "title",
+   "blocks": 54,
+   "chars": 13204,
+   "firstBlock": {
+    "page": 9,
+    "position": 17,
+    "text": "5 Conclusion"
+   },
+   "lastBlock": {
+    "page": 12,
+    "text": "Xiangrong Zhu, Yuexiang Xie, Yi Liu, Yal"
+   }
+  },
+  {
+   "key": "5",
+   "level": 0,
+   "title": "Appendix",
+   "page": 13,
+   "located": "title",
+   "blocks": 1,
+   "chars": 10,
+   "firstBlock": {
+    "page": 13,
+    "position": 0,
+    "text": "A Appendix"
+   },
+   "lastBlock": {
+    "page": 13,
+    "text": "A Appendix"
+   }
+  },
+  {
+   "key": "5.0",
+   "level": 1,
+   "title": "Evidence Context Construction Details",
+   "page": 13,
+   "located": "title",
+   "blocks": 6,
+   "chars": 2877,
+   "firstBlock": {
+    "page": 13,
+    "position": 1,
+    "text": "A.1 Evidence Context Construction Details Claims and evidential "
+   },
+   "lastBlock": {
+    "page": 13,
+    "text": "which returns a single minimum-cost tree"
+   }
+  },
+  {
+   "key": "5.1",
+   "level": 1,
+   "title": "LLM-guided Graph Extraction",
+   "page": 13,
+   "located": "title",
+   "blocks": 22,
+   "chars": 3864,
+   "firstBlock": {
+    "page": 13,
+    "position": 7,
+    "text": "A.2 LLM-guided Graph Extraction"
+   },
+   "lastBlock": {
+    "page": 14,
+    "text": "In addition to graph construction, we ap"
+   }
+  },
+  {
+   "key": "5.2",
+   "level": 1,
+   "title": "Graph Extractions Analyses",
+   "page": 14,
+   "located": "title",
+   "blocks": 5,
+   "chars": 1910,
+   "firstBlock": {
+    "page": 14,
+    "position": 17,
+    "text": "A.3 Graph Extractions Analyses"
+   },
+   "lastBlock": {
+    "page": 15,
+    "text": "Duplicate rates are low for Answer, Docs"
+   }
+  },
+  {
+   "key": "5.3",
+   "level": 1,
+   "title": "Details of Graph Reasoning Method",
+   "page": 15,
+   "located": "title",
+   "blocks": 1,
+   "chars": 37,
+   "firstBlock": {
+    "page": 15,
+    "position": 2,
+    "text": "A.4 Details of Graph Reasoning Method"
+   },
+   "lastBlock": {
+    "page": 15,
+    "text": "A.4 Details of Graph Reasoning Method"
+   }
+  },
+  {
+   "key": "5.3.0",
+   "level": 2,
+   "title": "Indirect Entity Identification",
+   "page": 15,
+   "located": "title",
+   "blocks": 25,
+   "chars": 3440,
+   "firstBlock": {
+    "page": 15,
+    "position": 3,
+    "text": "A.4.1 Indirect Entity Identification"
+   },
+   "lastBlock": {
+    "page": 15,
+    "text": "Figure 5 shows the prompt to generate di"
+   }
+  },
+  {
+   "key": "5.4",
+   "level": 1,
+   "title": "Entity Contextualization:",
+   "page": 15,
+   "located": "title",
+   "blocks": 11,
+   "chars": 2868,
+   "firstBlock": {
+    "page": 15,
+    "position": 28,
+    "text": "A.5 Entity Contextualization:"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "In addition, we provide a link to the ex"
+   }
+  },
+  {
+   "key": "5.5",
+   "level": 1,
+   "title": "Details of Triple Scorer Template",
+   "page": 16,
+   "located": "title",
+   "blocks": 2,
+   "chars": 119,
+   "firstBlock": {
+    "page": 16,
+    "position": 8,
+    "text": "A.6 Details of Triple Scorer Template"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "Figure 7 details the template used to sc"
+   }
+  },
+  {
+   "key": "5.6",
+   "level": 1,
+   "title": "Compound-pattern (group) Identifier",
+   "page": 16,
+   "located": "title",
+   "blocks": 2,
+   "chars": 143,
+   "firstBlock": {
+    "page": 16,
+    "position": 10,
+    "text": "A.7 Compound-pattern (group) Identifier"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "Figure 8 shows the details the template "
+   }
+  },
+  {
+   "key": "5.7",
+   "level": 1,
+   "title": "Details of Validation and Score Generation",
+   "page": 16,
+   "located": "dest",
+   "blocks": 5,
+   "chars": 1229,
+   "firstBlock": {
+    "page": 16,
+    "position": 12,
+    "text": "A.8 Details of Validation and Score"
+   },
+   "lastBlock": {
+    "page": 16,
+    "text": "The final output is constrained to one o"
+   }
+  },
+  {
+   "key": "6",
+   "level": 0,
+   "title": "Triple Extraction Statistics",
+   "page": 16,
+   "located": "title",
+   "blocks": 24,
+   "chars": 2426,
+   "firstBlock": {
+    "page": 16,
+    "position": 17,
+    "text": "B Triple Extraction Statistics"
+   },
+   "lastBlock": {
+    "page": 17,
+    "text": "Beyond count, the matched triples also d"
+   }
+  },
+  {
+   "key": "7",
+   "level": 0,
+   "title": "Computational cost",
+   "page": 17,
+   "located": "title",
+   "blocks": 4,
+   "chars": 1324,
+   "firstBlock": {
+    "page": 17,
+    "position": 21,
+    "text": "C Computational cost"
+   },
+   "lastBlock": {
+    "page": 17,
+    "text": "eration one further call when the LLM-as"
+   }
+  },
+  {
+   "key": "8",
+   "level": 0,
+   "title": "Compositional Operator Definitions",
+   "page": 17,
+   "located": "title",
+   "blocks": 64,
+   "chars": 5218,
+   "firstBlock": {
+    "page": 17,
+    "position": 25,
+    "text": "D Compositional Operator Definitions"
+   },
+   "lastBlock": {
+    "page": 18,
+    "text": "In each case ˜mφ({C, R}) = 1 − ˜mφ({C}) "
+   }
+  },
+  {
+   "key": "8.0",
+   "level": 1,
+   "title": "Effect of root-level top-k filtering",
+   "page": 18,
+   "located": "title",
+   "blocks": 5,
+   "chars": 804,
+   "firstBlock": {
+    "page": 18,
+    "position": 59,
+    "text": "D.1 Effect of root-level top-k filtering"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "evaluated on the deployed configuration "
+   }
+  },
+  {
+   "key": "9",
+   "level": 0,
+   "title": "Conflict-preserving fusion",
+   "page": 19,
+   "located": "title",
+   "blocks": 1,
+   "chars": 28,
+   "firstBlock": {
+    "page": 19,
+    "position": 3,
+    "text": "E Conflict-preserving fusion"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "E Conflict-preserving fusion"
+   }
+  },
+  {
+   "key": "9.0",
+   "level": 1,
+   "title": "Yager conflict mass",
+   "page": 19,
+   "located": "title",
+   "blocks": 15,
+   "chars": 3311,
+   "firstBlock": {
+    "page": 19,
+    "position": 4,
+    "text": "E.1 Yager conflict mass"
+   },
+   "lastBlock": {
+    "page": 19,
+    "text": "Class-prior bound on conflict gating. Co"
+   }
+  },
+  {
+   "key": "10",
+   "level": 0,
+   "title": "Cost-sensitive Verdict Rule",
+   "page": 19,
+   "located": "title",
+   "blocks": 18,
+   "chars": 2430,
+   "firstBlock": {
+    "page": 19,
+    "position": 19,
+    "text": "F Cost-sensitive Verdict Rule"
+   },
+   "lastBlock": {
+    "page": 20,
+    "text": "Table 11: Largest change in Hybrid macro"
+   }
+  },
+  {
+   "key": "11",
+   "level": 0,
+   "title": "Additional analyses",
+   "page": 20,
+   "located": "title",
+   "blocks": 1,
+   "chars": 53,
+   "firstBlock": {
+    "page": 20,
+    "position": 16,
+    "text": "G Additional analyses G.1 The Confidence Parameter γφ"
+   },
+   "lastBlock": {
+    "page": 20,
+    "text": "G Additional analyses G.1 The Confidence"
+   }
+  },
+  {
+   "key": "11.0",
+   "level": 1,
+   "title": "The Confidence Parameter",
+   "page": 20,
+   "located": "dest",
+   "blocks": 1,
+   "chars": 372,
+   "firstBlock": {
+    "page": 20,
+    "position": 17,
+    "text": "The confidence γφ is supplied by the group identifier rather tha"
+   },
+   "lastBlock": {
+    "page": 20,
+    "text": "The confidence γφ is supplied by the gro"
+   }
+  },
+  {
+   "key": "11.0.0",
+   "level": 2,
+   "title": "Sensitivity to  and",
+   "page": 20,
+   "located": "dest",
+   "blocks": 1,
+   "chars": 1092,
+   "firstBlock": {
+    "page": 20,
+    "position": 18,
+    "text": "Both parameters scale the polar mass reaching the root, so their"
+   },
+   "lastBlock": {
+    "page": 20,
+    "text": "Both parameters scale the polar mass rea"
+   }
+  },
+  {
+   "key": "12",
+   "level": 0,
+   "title": "Cross-LLM analysis",
+   "page": 20,
+   "located": "title",
+   "blocks": 11,
+   "chars": 2946,
+   "firstBlock": {
+    "page": 20,
+    "position": 19,
+    "text": "H Cross-LLM analysis"
+   },
+   "lastBlock": {
+    "page": 21,
+    "text": "In addition, Per-class inspection shows "
+   }
+  },
+  {
+   "key": "13",
+   "level": 0,
+   "title": "Paired bootstrap confidence intervals",
+   "page": 21,
+   "located": "title",
+   "blocks": 2,
+   "chars": 221,
+   "firstBlock": {
+    "page": 21,
+    "position": 9,
+    "text": "I Paired bootstrap confidence intervals"
+   },
+   "lastBlock": {
+    "page": 21,
+    "text": "Table 12 reports the differences between"
+   }
+  },
+  {
+   "key": "14",
+   "level": 0,
+   "title": "L1 versus L2 BBA construction",
+   "page": 21,
+   "located": "title",
+   "blocks": 11,
+   "chars": 1365,
+   "firstBlock": {
+    "page": 21,
+    "position": 11,
+    "text": "J L1 versus L2 BBA construction"
+   },
+   "lastBlock": {
+    "page": 21,
+    "text": "benchmark root top-k, Hybrid deferral). "
+   }
+  },
+  {
+   "key": "15",
+   "level": 0,
+   "title": "Summation versus Yager fusion",
+   "page": 21,
+   "located": "title",
+   "blocks": 4,
+   "chars": 589,
+   "firstBlock": {
+    "page": 21,
+    "position": 22,
+    "text": "K Summation versus Yager fusion"
+   },
+   "lastBlock": {
+    "page": 21,
+    "text": "archy, κ, root top-k and deferral fixed "
+   }
+  }
+ ],
+ "counts": {
+  "title": 31,
+  "dest": 3,
+  "page": 0,
+  "none": 0
+ },
+ "pages": 21,
+ "blocks": 426,
+ "bookmarks": 34
+}

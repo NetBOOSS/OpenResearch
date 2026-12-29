@@ -1,0 +1,12 @@
+   Compiling paper_reader v0.4.1 (/Users/netboss/orca/workspaces/paper_reader/snapper/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running `target/debug/examples/p5e2_scratch_extract_probe /tmp/p5e2-iso 9 2`
+第 9 篇：41 段；模型 glm-5.3-flash（zhipu）
+段 1（2801 字）| 产品现在的写法 ThinkingDisabled | 42 秒 | 结束原因 Some("stop") | 正文 1129 字、思考 9681 字 | token（提示，补全）Some((Some(813), Some(3434))) | 解析出 12 条，跳过 0，噪声 0
+    正文开头：{"t":[{"s":"Evidential Graph Reasoning","zs":"证据图推理","p":"属于","o":"Dempster–Shafer reasoner","zo":"Dempster-Sh
+段 1（2801 字）| reasoning_effort: low | 3 秒 | 结束原因 Some("stop") | 正文 880 字、思考 0 字 | token（提示，补全）Some((Some(813), Some(336))) | 解析出 9 条，跳过 0，噪声 0
+    正文开头：{"t":[{"s":"Evidential Graph Reasoning","zs":"证据图推理","p":"提出","o":"Dempster–Shafer reasoner","zo":"D-S证据推理器","
+段 2（341 字）| 产品现在的写法 ThinkingDisabled | 35 秒 | 结束原因 Some("stop") | 正文 610 字、思考 8532 字 | token（提示，补全）Some((Some(306), Some(2672))) | 解析出 7 条，跳过 0，噪声 0
+    正文开头：{"t":[{"s":"RAG","zs":"检索增强生成","p":"解决","o":"factuality challenges","zo":"事实性挑战","c":0.9},{"s":"RAG","zs":"检索增
+段 2（341 字）| reasoning_effort: low | 2 秒 | 结束原因 Some("stop") | 正文 327 字、思考 0 字 | token（提示，补全）Some((Some(306), Some(136))) | 解析出 4 条，跳过 0，噪声 0
+    正文开头：{"t":[{"s":"RAG","zs":"检索增强生成","p":"解决","o":"factuality challenges","zo":"事实性挑战","c":0.9},{"s":"RAG","zs":"检索增
