@@ -1238,6 +1238,45 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
   });
+  // 并排浮层里中文为主：要 A3 的浮层在 main 上才可达（分支 rebase 到 main 05ac09e 之后补进这里）。
+  it("浮层里中文为主（P5B2/D2b）：并排时点「书签」，行里中文在上、英文小字在下；收起译文回到常驻后英文在上", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([segment(0, "1 Introduction", "1 引言")]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length >= 1);
+
+    const spansOf = (testid: string) =>
+      [...wrapper.find(`[data-testid="${testid}"]`).element.querySelectorAll("span")].map(
+        (span) => ({
+          zh: span.classList.contains("outline-title-zh"),
+          text: span.textContent?.trim(),
+        }),
+      );
+    // 浮层：中文行在前，按钮带主次互换的类。
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).toContain("is-floating");
+    expect(spansOf("outline-item-1")).toEqual([
+      { zh: true, text: "1 引言" },
+      { zh: false, text: "Introduction" },
+    ]);
+    expect(wrapper.find('[data-testid="outline-item-1"]').classes()).toContain("is-zh-first");
+
+    // 收起译文：同一栏回到常驻，行序跟着回去。
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).not.toContain("is-floating");
+    expect(spansOf("outline-item-1")).toEqual([
+      { zh: false, text: "Introduction" },
+      { zh: true, text: "1 引言" },
+    ]);
+    expect(wrapper.find('[data-testid="outline-item-1"]').classes()).not.toContain("is-zh-first");
+  });
 });
 
 describe("PdfReader T4.4：阅读进度防抖保存", () => {
