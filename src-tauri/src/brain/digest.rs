@@ -5,9 +5,11 @@
 //!
 //! 防编造（[`validate`]）：要点落不到来源段的不显示（段号越界的丢掉；标错段号但别的段里
 //! 有依据的改挂到那一段）；要点里的数字必须出自所标的那一段；点名的事物（模型名、数据集名、
-//! 缩写）那一段里也得有；英文输入还比对该段的实词，中文输入比对字符二元组重合度——结论必须
-//! 出自输入。小结里的数字和点名的事物在整节里找不到的，小结不显示。要点超过 40 个字的在
-//! 分句处截到 40 字以内（截后的文字照样过上面的校验）。
+//! 缩写）和公式里的希腊字母那一段里也得有；英文输入还比对该段的实词，中文输入比对字符二元组
+//! 重合度——结论必须
+//! 出自输入。小结里的数字和点名的事物在整节里找不到的，小结不显示。要点超过 40 个字的先让
+//! 模型带着那几条重写一遍（[`generate`]，只重问一次），还超的整条不采用，不截断（在分句处截出来
+//! 的是半句话：第 9 篇首轮 112 条里有 8 条截成了残句）。
 //!
 //! 缓存在 `outline_digest` 表，按「文献 + 节 + 输入内容指纹」存：前端打开文献时把节目录和
 //! 指纹报上来（[`sync`]），缺输入的节补送段落（[`put_inputs`]）；后台 worker（queue.rs 的
@@ -33,37 +35,6 @@ pub const MAX_POINT_CHARS: usize = 40;
 pub const MAX_SUMMARY_CHARS: usize = 160;
 /// 失败原因留多少字。
 const MAX_ERROR_CHARS: usize = 300;
-/** 截下来的一段至少要有这么多字：再短就是半句话，不要。 */
-const MIN_POINT_CHARS: usize = 12;
-
-/// 分句的分界：逗号、分号、冒号、顿号、括号之前。半角逗号只在后面跟着空格时算
-/// （「1,200」里的那个是千分位，不是分界——第 9 篇实测把「训练集取前 1,200 条」截成了「取前 1」）。
-fn is_clause_boundary(chars: &[char], at: usize) -> bool {
-    match chars[at] {
-        '，' | '；' | '：' | '、' | '（' | ';' | ':' | '(' => true,
-        ',' => chars.get(at + 1) == Some(&' '),
-        _ => false,
-    }
-}
-
-/// 要点压到字数上限以内：没超原样要；超了在 40 字以内的最后一个分界处截，截下来不到
-/// 12 个字的不要。模型被要求写 40 字以内，偶尔会多写几个字（思考压得低的模型更常这样），
-/// 整条丢掉可惜，留它说得最完整的那一分句——留多少都照样过防编造的校验
-/// （调用方校验的是截后的文字）。
-fn shorten(text: &str) -> Option<String> {
-    let chars: Vec<char> = text.chars().collect();
-    if chars.is_empty() {
-        return None;
-    }
-    if chars.len() <= MAX_POINT_CHARS {
-        return Some(text.to_string());
-    }
-    let cut = (0..MAX_POINT_CHARS).rev().find(|at| is_clause_boundary(&chars, *at));
-    match cut {
-        Some(at) if at >= MIN_POINT_CHARS => Some(chars[..at].iter().collect()),
-        _ => None,
-    }
-}
 
 /// 前端报上来的一个节：键、标题、层级、目录顺序、输入指纹。
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -206,6 +177,11 @@ fn field<'a>(item: &'a Value, names: &[&str]) -> Option<&'a Value> {
 /// 解析模型的回复并校验（见 [`validate`]）。回复里没有 JSON 对象才是错误；要点被防编造
 /// 规则剔掉不算错误（那一节就是少几条要点）。
 pub fn parse_digest(reply: &str, paragraphs: &[String]) -> Result<ParsedDigest, String> {
+    Ok(validate(parse_reply(reply)?, paragraphs))
+}
+
+/// 从回复里取出小结和要点——没校验过的那一稿（[`generate`] 要先看它有没有超长的要点）。
+fn parse_reply(reply: &str) -> Result<ParsedDigest, String> {
     let value = json_object(reply)?;
     let summary = field(&value, &["s", "summary"])
         .and_then(Value::as_str)
@@ -237,7 +213,7 @@ pub fn parse_digest(reply: &str, paragraphs: &[String]) -> Result<ParsedDigest, 
             }
         })
         .collect();
-    Ok(validate(ParsedDigest { summary, points }, paragraphs))
+    Ok(ParsedDigest { summary, points })
 }
 
 fn squash(text: &str) -> String {
@@ -296,8 +272,10 @@ const GENERIC_ACRONYMS: [&str; 15] = [
 ];
 
 /// 一个拉丁词是不是「点名的事物」：带数字（F1、GPT-4.1）、中间有大写（AVeriTeC、GraphRAG）、
-/// 整个大写（GBF、BBA）——但只是通用缩写的（LLM、RAG）不算。普通的英文单词（句首大写的
-/// 也算）不点名，不查。
+/// 整个大写（GBF、BBA）——但只是通用缩写的（LLM、RAG）不算；首字母大写的专有名词
+/// （Yager、Wikidata、Smets）也算。第 9 篇的出处核对里有三条把别的段落里的名字写进了这一段的
+/// 要点（「…并查询 Wikidata 补充」挂在了一个只讲例子的段上）：点了名，那一段里就得有这个名字。
+/// 小写的普通英文单词不点名，不查。
 fn is_term(word: &str) -> bool {
     if GENERIC_ACRONYMS.contains(&word.to_lowercase().as_str()) {
         return false;
@@ -306,6 +284,46 @@ fn is_term(word: &str) -> bool {
     letters.iter().any(|ch| ch.is_ascii_digit())
         || letters.iter().skip(1).any(|ch| ch.is_ascii_uppercase())
         || (letters.len() >= 2 && letters.iter().all(|ch| ch.is_ascii_uppercase()))
+        || is_proper_name(word)
+}
+
+/// 首字母大写、其余都是小写的词：Yager、Wikidata。英文句子开头的普通单词（The、Table）
+/// 也是这个形状——虚词不点名，别的靠 [`leading_english_word`] 在句子开头豁免。
+fn is_proper_name(word: &str) -> bool {
+    if COMMON_WORDS.contains(&word.to_lowercase().as_str()) {
+        return false;
+    }
+    let mut letters = word.chars();
+    letters.next().is_some_and(|ch| ch.is_ascii_uppercase())
+        && letters.all(|ch| ch.is_ascii_lowercase())
+        && word.chars().count() >= 3
+}
+
+/// 英文里句首会大写的虚词：它们不是名字。
+const COMMON_WORDS: [&str; 24] = [
+    "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "by", "with", "as", "at", "is",
+    "are", "was", "were", "be", "it", "its", "we", "our", "per",
+];
+
+/// 这段文字开头的那个拉丁词，如果后面（到第一个汉字为止）还有小写字母——英文句子的开头
+/// （「Table 1 shows…」「Experiments cover…」）——就把它返回来：那个词的大写是语法要的，不算点名。
+/// 要点以中文开头、或头一个拉丁词后面直接就是汉字 / 大写字母的（「Yager 规则…」「Gold 上…」
+/// 「Vanilla LLM 基线…」）不在这个豁免里。
+fn leading_english_word(text: &str) -> Option<&str> {
+    let trimmed = text.trim_start();
+    let end = trimmed
+        .char_indices()
+        .find(|(_, ch)| !is_word_char(*ch))
+        .map_or(trimmed.len(), |(at, _)| at);
+    let word = &trimmed[..end];
+    if !word.chars().any(|ch| ch.is_ascii_alphabetic()) {
+        return None;
+    }
+    let english_tail: String = trimmed[end..]
+        .chars()
+        .take_while(|ch| !is_cjk(*ch))
+        .collect();
+    english_tail.chars().any(|ch| ch.is_ascii_lowercase()).then_some(word)
 }
 
 /// 英文实词比对时不算的词：虚词和报结论用的动词（时态、说法常和原文不一样）。
@@ -389,7 +407,7 @@ fn cjk_bigrams(text: &str) -> HashSet<(char, char)> {
         .collect()
 }
 
-/// 一段文本里可供比对的事实：数字、拉丁词、英文实词的词干、含汉字的字符二元组。
+/// 一段文本里可供比对的事实：数字、拉丁词、希腊字母、英文实词的词干、含汉字的字符二元组。
 struct Facts {
     numbers: HashSet<String>,
     lower: String,
@@ -397,6 +415,8 @@ struct Facts {
     has_cjk: bool,
     bigrams: HashSet<(char, char)>,
     stems: HashSet<String>,
+    /// 这一段里出现过的希腊字母（公式里的 λφ、γφ、κ 这类符号）。
+    greek: HashSet<char>,
 }
 
 impl Facts {
@@ -415,6 +435,7 @@ impl Facts {
                 .filter(|word| word.len() >= 3 && !is_fill_word(&word.to_lowercase()))
                 .map(stem)
                 .collect(),
+            greek: greek_in(text),
         }
     }
 
@@ -428,21 +449,127 @@ impl Facts {
         self.lower.contains(&word.to_lowercase())
     }
 
-    /// 要点里的数字和点名的事物是不是都在这段文本里。
+    /// 要点里的数字、点名的事物、希腊字母是不是都在这段文本里。
+    ///
+    /// 希腊字母算「点名的事物」：第 9 篇的出处核对里有一条「复合 BBA 按 λφ = γφ·m̃φ({C, R})
+    /// 混合…」挂在了讲组合算子的那一段——公式其实在下一小段。只比汉字的二元组，这种
+    /// 符号多、汉字少的要点重合度很容易过线，所以符号本身也得在那一段里。
     fn names_supported(&self, text: &str) -> bool {
         numbers_in(text)
             .iter()
             .all(|number| self.has_number(number))
-            && latin_words(text)
-                .iter()
-                .filter(|word| is_term(word))
-                .all(|word| self.has_word(word))
+            && terms_in(text).iter().all(|word| self.has_word(word))
+            && greek_in(text).is_subset(&self.greek)
     }
 }
 
-/// 一条要点里能拿来对原文的东西：数字、点名的事物。
+/// 希腊字母与希腊符号（λ、γ、κ、φ…）。
+fn is_greek(ch: char) -> bool {
+    matches!(ch, '\u{370}'..='\u{3FF}')
+}
+
+/// 同一个字母的几种写法并成一个（ϕ → φ、ϵ → ε、ϑ → θ、ϖ → π、ϱ → ρ、ς → σ、ϐ → β）。
+fn normalize_greek(ch: char) -> char {
+    match ch {
+        '\u{3D5}' => '\u{3C6}',
+        '\u{3F5}' => '\u{3B5}',
+        '\u{3D1}' => '\u{3B8}',
+        '\u{3D6}' => '\u{3C0}',
+        '\u{3F1}' => '\u{3C1}',
+        '\u{3C2}' => '\u{3C3}',
+        '\u{3D0}' => '\u{3B2}',
+        other => other,
+    }
+}
+
+/// LaTeX 的希腊字母命令 → 字母（`\varphi` 这类变体也认）。
+fn latex_greek(name: &str) -> Option<char> {
+    let name = name.strip_prefix("var").unwrap_or(name);
+    Some(match name {
+        "alpha" => 'α',
+        "beta" => 'β',
+        "gamma" => 'γ',
+        "delta" => 'δ',
+        "epsilon" => 'ε',
+        "zeta" => 'ζ',
+        "eta" => 'η',
+        "theta" => 'θ',
+        "iota" => 'ι',
+        "kappa" => 'κ',
+        "lambda" => 'λ',
+        "mu" => 'μ',
+        "nu" => 'ν',
+        "xi" => 'ξ',
+        "pi" => 'π',
+        "rho" => 'ρ',
+        "sigma" => 'σ',
+        "tau" => 'τ',
+        "upsilon" => 'υ',
+        "phi" => 'φ',
+        "chi" => 'χ',
+        "psi" => 'ψ',
+        "omega" => 'ω',
+        "Gamma" => 'Γ',
+        "Delta" => 'Δ',
+        "Theta" => 'Θ',
+        "Lambda" => 'Λ',
+        "Xi" => 'Ξ',
+        "Pi" => 'Π',
+        "Sigma" => 'Σ',
+        "Upsilon" => 'Υ',
+        "Phi" => 'Φ',
+        "Psi" => 'Ψ',
+        "Omega" => 'Ω',
+        _ => return None,
+    })
+}
+
+/// 文本里出现过的希腊字母：Unicode 写法的（γφ、κ、Θ），也有 LaTeX 写法的（`\gamma_\phi`）。
+/// 译文缓存里公式常被译成 LaTeX，而要点里模型写的是 Unicode 字母——两种写法认成同一个符号
+/// （第 9 篇「置信度参数」那一节：输入是 `\gamma_\phi`，要点写 γφ，四条都对得上）。
+fn greek_in(text: &str) -> HashSet<char> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut found = HashSet::new();
+    let mut at = 0;
+    while at < chars.len() {
+        let ch = chars[at];
+        if is_greek(ch) {
+            found.insert(normalize_greek(ch));
+            at += 1;
+        } else if ch == '\\' {
+            let start = at + 1;
+            let mut end = start;
+            while end < chars.len() && chars[end].is_ascii_alphabetic() {
+                end += 1;
+            }
+            if let Some(letter) = (end > start)
+                .then(|| chars[start..end].iter().collect::<String>())
+                .and_then(|name| latex_greek(&name))
+            {
+                found.insert(letter);
+            }
+            at = end.max(start);
+        } else {
+            at += 1;
+        }
+    }
+    found
+}
+
+/// 文字里点名的事物：是术语的拉丁词（英文句子开头那个词的大写是语法要的，不算）。
+fn terms_in(text: &str) -> Vec<String> {
+    // 英文句子开头那个词的大写是语法要的，不点名——只豁免「首字母大写」这一种形状的；
+    // 带数字、中间有大写的（F1、AVeriTeC）在句子开头也是术语，照查。
+    let lead = leading_english_word(text);
+    latin_words(text)
+        .into_iter()
+        .filter(|word| is_term(word) && !(Some(word.as_str()) == lead && is_proper_name(word)))
+        .collect()
+}
+
+/// 一条要点里能拿来对原文的东西：数字、点名的事物、希腊字母。
 fn has_anchor(text: &str) -> bool {
-    !numbers_in(text).is_empty() || latin_words(text).iter().any(|word| is_term(word))
+    !numbers_in(text).is_empty() || !terms_in(text).is_empty() || !greek_in(text).is_empty()
 }
 
 /// 一条要点的依据是不是都在这一段里。数字和点名的事物在任何情况下都必须出自这一段；
@@ -494,10 +621,13 @@ pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
         if points.len() >= MAX_POINTS {
             break;
         }
-        // 压到字数上限以内（超长的在分句处截）；截不出一句像话的就不要。
-        let Some(text) = shorten(&squash(&point.text)) else {
+        let text = squash(&point.text);
+        // 超过 40 个字的整条不要，不截：在分句处截出来的是半句话——第 9 篇首轮 112 条里有 8 条
+        // 截成了残句（「输出限定为 CONFIRMED、REJECTED」漏了第三种结果，「实验在 Intel(R) Xeon」
+        // 没了下半句）。到这里还超的，是 [`generate`] 让模型重写了一遍以后仍然超的那几条。
+        if text.is_empty() || over_limit(&text) {
             continue;
-        };
+        }
         if points.iter().any(|kept: &DigestPoint| kept.text == text) {
             continue;
         }
@@ -527,7 +657,13 @@ pub struct Generated {
     pub usage: Option<llm::TokenUsage>,
 }
 
-/// 一次调用：生成一个节的小结与要点。
+/// 生成一个节的小结与要点（校验过的那一稿）：一次调用；有超长的要点时，只让模型把那几条
+/// 改写一遍，再问一次。
+///
+/// 模型偶尔不守「每条不超过 40 个字」（思考压得低的模型更常这样，第 9 篇实测约四成的要点超）。
+/// 超了的不截——在分句处截出来的是半句话（截出过「输出限定为 CONFIRMED、REJECTED」，漏了第三种
+/// 结果）——而是把那几条单独拎出来让它改写到 40 个字以内，改好的放回原位；改写以后还超的、
+/// 或者改得没有依据的，整条不采用（见 [`validate`]）。别处没超的要点一个字不动。
 pub async fn generate(
     endpoint: &Endpoint,
     title: &str,
@@ -539,7 +675,86 @@ pub async fn generate(
         timeout: std::time::Duration::from_secs(600),
         ..ChatOptions::default()
     };
-    let outcome = llm::chat_once(endpoint, &build_messages(title, paragraphs), &options)
+    let messages = build_messages(title, paragraphs);
+    let first = ask(endpoint, &messages, &options).await?;
+    let draft = parse_reply(&first.content)?;
+    let mut usage = first.usage;
+    let over: Vec<usize> = draft
+        .points
+        .iter()
+        .enumerate()
+        .filter(|(_, point)| over_limit(&squash(&point.text)))
+        .map(|(index, _)| index)
+        .collect();
+    let points = if over.is_empty() {
+        draft.points
+    } else {
+        let mut again = messages;
+        again.push(ChatMessage::assistant(first.content.clone()));
+        let long: Vec<DigestPoint> = over.iter().map(|&index| draft.points[index].clone()).collect();
+        again.push(ChatMessage::user(rewrite_request(&long)));
+        // 第二回没成（调用失败、回空、不是 JSON）：就用第一稿，超长的那几条不采用。
+        let rewritten = match ask(endpoint, &again, &options).await {
+            Ok(second) => {
+                usage = add_usage(usage, second.usage);
+                parse_reply(&second.content)
+                    .map(|redone| redone.points)
+                    .unwrap_or_default()
+            }
+            Err(_) => Vec::new(),
+        };
+        splice(draft.points, &over, rewritten)
+    };
+    Ok(Generated {
+        digest: validate(
+            ParsedDigest {
+                summary: draft.summary,
+                points,
+            },
+            paragraphs,
+        ),
+        usage,
+    })
+}
+
+/// 把第一稿里超长的那几条（`over` 是它们的下标）换成改写以后的：段号跟得上的放回原条目的
+/// 位置上；段号变了的按段号插进正文顺序里。文字重复的只留第一条。
+fn splice(mut points: Vec<DigestPoint>, over: &[usize], rewritten: Vec<DigestPoint>) -> Vec<DigestPoint> {
+    let mut rest = rewritten;
+    let mut seen = HashSet::new();
+    let mut result: Vec<DigestPoint> = Vec::new();
+    for (index, point) in points.drain(..).enumerate() {
+        if over.contains(&index) {
+            // 这一条的改写：段号相同的那些。
+            let mine: Vec<DigestPoint> = rest
+                .iter()
+                .filter(|item| item.source == point.source)
+                .cloned()
+                .collect();
+            rest.retain(|item| item.source != point.source);
+            result.extend(mine);
+        } else {
+            result.push(point);
+        }
+    }
+    for point in rest {
+        let at = result
+            .iter()
+            .position(|kept| kept.source > point.source)
+            .unwrap_or(result.len());
+        result.insert(at, point);
+    }
+    result.retain(|point| seen.insert(point.text.clone()));
+    result
+}
+
+/// 发一回；回空正文（思考把输出上限花光了）按失败报。
+async fn ask(
+    endpoint: &Endpoint,
+    messages: &[ChatMessage],
+    options: &ChatOptions,
+) -> Result<llm::ChatOutcome, String> {
+    let outcome = llm::chat_once(endpoint, messages, options)
         .await
         .map_err(|e| format!("要点生成调用失败：{e}"))?;
     if outcome.content.trim().is_empty() {
@@ -552,10 +767,52 @@ pub async fn generate(
             .to_string(),
         );
     }
-    Ok(Generated {
-        digest: parse_digest(&outcome.content, paragraphs)?,
-        usage: outcome.usage,
-    })
+    Ok(outcome)
+}
+
+/// 一条要点是不是超过了字数上限（空白压平以后数）。
+fn over_limit(text: &str) -> bool {
+    text.chars().count() > MAX_POINT_CHARS
+}
+
+/// 改写那一回的追问：把超长的那几条连段号一起列出来。
+fn rewrite_request(over: &[DigestPoint]) -> String {
+    let listed = over
+        .iter()
+        .map(|point| format!("- 第 {} 段：「{}」", point.source, point.text))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "上面有 {} 条要点超过了 40 个字：\n{listed}\n把这几条各改写成不超过 40 个字的一条\
+         （放不下就拆成两条）；数字、名称、段号都不要改，不要为了凑短删掉数字和名称。\
+         照原格式只输出改写以后的这几条，小结不用再写：{{\"p\":[{{\"t\":\"…\",\"n\":1}}]}}",
+        over.len()
+    )
+}
+
+/// 两回的用量相加（服务端哪一回没报，那一回按 0 算）。
+fn add_usage(
+    first: Option<llm::TokenUsage>,
+    second: Option<llm::TokenUsage>,
+) -> Option<llm::TokenUsage> {
+    let sum = |a: Option<u64>, b: Option<u64>| Some(a.unwrap_or(0) + b.unwrap_or(0));
+    match (first, second) {
+        (None, None) => None,
+        (a, b) => Some(llm::TokenUsage {
+            prompt_tokens: sum(
+                a.as_ref().and_then(|usage| usage.prompt_tokens),
+                b.as_ref().and_then(|usage| usage.prompt_tokens),
+            ),
+            completion_tokens: sum(
+                a.as_ref().and_then(|usage| usage.completion_tokens),
+                b.as_ref().and_then(|usage| usage.completion_tokens),
+            ),
+            total_tokens: sum(
+                a.as_ref().and_then(|usage| usage.total_tokens),
+                b.as_ref().and_then(|usage| usage.total_tokens),
+            ),
+        }),
+    }
 }
 
 // ── 库表 ─────────────────────────────────────────────────────────
@@ -1017,6 +1274,10 @@ mod tests {
             "The gold labels cover 1,000 claims in total.".to_string(),
             "H-GBF achieves an F1 score of 64.46% on AVeriTeC, compared with the vanilla baseline."
                 .to_string(),
+            "复合节点的 BBA 按 λφ = γφ · m̃φ({C, R}) 混合估计与算子界。".to_string(),
+            "置信度 \\gamma_\\phi 由组标识符提供，并出现两次：一次在混合权重 \\lambda_\\phi 中。"
+                .to_string(),
+            "Yager 规则在冲突最多的基准上能区分冲突与无知。".to_string(),
         ];
         let point = |text: &str, source: usize| DigestPoint {
             text: text.to_string(),
@@ -1035,7 +1296,25 @@ mod tests {
             .map(|point| format!("{}@{}", point.text, point.source))
             .collect()
         };
+        // 正好压在上限上的一条（40 个字）：照留。
+        let exactly = "实验表明检索到的三元组质量决定融合的效果，四个基准上都是这样的实验结果也都一致的";
+        assert_eq!(exactly.chars().count(), MAX_POINT_CHARS);
         let cases: Vec<(&str, Vec<DigestPoint>, Vec<&str>)> = vec![
+            (
+                "正好 40 个字：留",
+                vec![point(exactly, 2)],
+                vec![
+                    "实验表明检索到的三元组质量决定融合的效果，四个基准上都是这样的实验结果也都一致的@2",
+                ],
+            ),
+            (
+                "超长的不截：截出来会漏掉枚举的后项（第 9 篇实测截出过「输出限定为 CONFIRMED、REJECTED」）",
+                vec![point(
+                    "输出限定为 CONFIRMED、REJECTED、INSUFFICIENT EVIDENCE 三种判定结果",
+                    1,
+                )],
+                vec![],
+            ),
             (
                 "段号 0（没给）：整节里找依据",
                 vec![point("The F1 为 64.46%", 0)],
@@ -1096,32 +1375,12 @@ mod tests {
                 vec![point("Experiments cover overall robustness", 4)],
                 vec![],
             ),
-            ("超过 40 字、40 字以内没有分句：丢", vec![point(&"很".repeat(41), 2)], vec![]),
+            ("空要点：丢", vec![point("   ", 2)], vec![]),
+            ("超过 40 字：整条不要", vec![point(&"很".repeat(41), 2)], vec![]),
             (
-                "超过 40 字：在 40 字以内的最后一个分句处截（截后的文字照样校验）",
-                vec![point(
-                    "H-GBF 在 AVeriTeC 上 F1 达 64.46%，比基线方法高出一大截而且结果非常稳定",
-                    1,
-                )],
-                vec!["H-GBF 在 AVeriTeC 上 F1 达 64.46%@1"],
-            ),
-            (
-                "截下来不到 12 个字的半句话：不要",
-                vec![point(
-                    "成立，并且在非常非常多的数据集上都稳定地提升了特别多的百分点",
-                    2,
-                )],
+                "超过 40 字：分句处截下来的那一截也不要（哪怕那一截单独看有依据）",
+                vec![point(&format!("金标覆盖 1,000 条声明，{}", "很".repeat(27)), 3)],
                 vec![],
-            ),
-            (
-                "括号之前截",
-                vec![point("H-GBF 在 AVeriTeC 上 F1 为 64.46%（四个基准上都是这样）", 1)],
-                vec!["H-GBF 在 AVeriTeC 上 F1 为 64.46%@1"],
-            ),
-            (
-                "千分位里的逗号不是分界（第 9 篇实测截出过「取前 1」）",
-                vec![point(&format!("金标覆盖 1,000 条声明，{}", "很".repeat(30)), 3)],
-                vec!["金标覆盖 1,000 条声明@3"],
             ),
             (
                 "重复的只留一条",
@@ -1132,6 +1391,46 @@ mod tests {
                 "标错了段号、别的段里有依据：改挂到那一段",
                 vec![point("金标覆盖 1,000 条声明", 1)],
                 vec!["金标覆盖 1,000 条声明@3"],
+            ),
+            (
+                "要点里的希腊字母那一段里没有：改挂到有的那一段",
+                vec![point("复合 BBA 按 λφ = γφ 混合估计", 1)],
+                vec!["复合 BBA 按 λφ = γφ 混合估计@5"],
+            ),
+            (
+                "要点里的希腊字母哪一段都没有：汉字重合得再多也丢",
+                vec![point("实验表明κ决定融合的效果", 2)],
+                vec![],
+            ),
+            (
+                "译文把公式写成 LaTeX（\\gamma_\\phi）：要点里写 γφ 也认，同一个符号",
+                vec![point("置信度γφ出现两次，混合权重λφ中也有", 6)],
+                vec!["置信度γφ出现两次，混合权重λφ中也有@6"],
+            ),
+            (
+                "首字母大写的专有名词也算点名：那一段里没有，改挂到有的那一段",
+                vec![point("Yager 规则能区分冲突与无知", 2)],
+                vec!["Yager 规则能区分冲突与无知@7"],
+            ),
+            (
+                "专有名词哪一段都没有：汉字重合得再多也丢",
+                vec![point("Smets 规则决定融合的效果", 2)],
+                vec![],
+            ),
+            (
+                "英文句子开头的普通单词不点名（Table 是句首大写；不在句首的 Table 下一格见）",
+                vec![point("Table 1 covers 1,000 gold claims", 3)],
+                vec!["Table 1 covers 1,000 gold claims@3"],
+            ),
+            (
+                "不在句子开头的大写普通单词照旧点名：那一段里没有 Table 就不挂在这一段",
+                vec![point("金标覆盖 1,000 条声明，见 Table 1", 3)],
+                vec![],
+            ),
+            (
+                "英文句子开头的术语（带数字）照查：那一段里没有就丢",
+                vec![point("GPT-4.1 achieves an F1 score of 64.46%", 4)],
+                vec![],
             ),
         ];
         for (name, points, expected) in cases {
@@ -1187,11 +1486,13 @@ mod tests {
             assert!(is_term(term), "{term}");
         }
         // 通用缩写不算点名：译文里常写成中文（大语言模型），小结里写 LLM 不算编造；
-        // 只有首字母大写的（Gctx）跟普通单词一个样子，也不点名。
-        for plain in [
-            "Vanilla", "claims", "The", "score", "a", "Gctx", "LLM", "LLMs", "RAG", "KG",
-        ] {
+        // 句首会大写的虚词也不点名。
+        for plain in ["claims", "The", "score", "a", "In", "With", "LLM", "LLMs", "RAG", "KG"] {
             assert!(!is_term(plain), "{plain}");
+        }
+        // 首字母大写的专有名词点名（Gctx、Vanilla 也是这个形状）。
+        for name in ["Yager", "Wikidata", "Smets", "Gctx", "Vanilla", "Table"] {
+            assert!(is_term(name), "{name}");
         }
     }
 
@@ -1401,6 +1702,133 @@ mod tests {
             .expect("recorded");
         // 用的哪个模型、这一回的用量都记下了。
         assert_eq!(recorded, ("m".to_string(), 120, 30));
+    }
+
+    /// 改写后的条目放回原来那条的位置上；段号变了的按段号插进正文顺序；文字重复的只留一条。
+    #[test]
+    fn rewritten_points_go_back_where_the_long_one_was() {
+        let point = |text: &str, source: usize| DigestPoint {
+            text: text.to_string(),
+            source,
+        };
+        let long = |head: &str| format!("{head}{}", "很长".repeat(20));
+        let points = vec![
+            point("甲一", 1),
+            point(&long("乙"), 3),
+            point("丙二", 5),
+            point(&long("丁"), 6),
+        ];
+        let out = splice(
+            points,
+            &[1, 3],
+            vec![
+                point("乙改一", 3),
+                point("乙改二", 3),
+                point("甲一", 1),
+                point("丁改了段号", 9),
+            ],
+        );
+        assert_eq!(
+            out,
+            vec![
+                point("甲一", 1),
+                point("乙改一", 3),
+                point("乙改二", 3),
+                point("丙二", 5),
+                point("丁改了段号", 9),
+            ]
+        );
+    }
+
+    /// 模型不守 40 个字：只让它把超长的那几条改写一遍，改好的放回原位；改写以后还超的整条不采用，
+    /// 不问第三回。
+    #[tokio::test]
+    async fn an_over_long_point_is_rewritten_once() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(&conn, 1, &[item("a", 0, "fp"), item("b", 1, "fp")], None).expect("sync");
+            put_inputs(
+                &conn,
+                1,
+                &[
+                    input("a", "fp", &["不长的要点出自这里。改短以后的第一条也出自这里。"]),
+                    input("b", "fp", &["还是很长长长长。"]),
+                ],
+            )
+            .expect("put");
+        }
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&calls);
+        let long = format!("很长{}", "长".repeat(45));
+        let server = MockServer::start(move |_request: &RecordedRequest| {
+            let long = long.clone();
+            match seen.fetch_add(1, Ordering::SeqCst) {
+                // 第一节：头一稿有一条超长，重写的那一稿合规。
+                0 => reply(&serde_json::json!(
+                    {"s": "小结甲。", "p": [{"t": long, "n": 1}, {"t": "不长的要点", "n": 1}]}
+                )),
+                1 => reply(&serde_json::json!(
+                    {"s": "小结甲。", "p": [{"t": "改短以后的第一条", "n": 1}, {"t": "不长的要点", "n": 1}]}
+                )),
+                // 第二节：两稿都超。
+                2 | 3 => reply(&serde_json::json!(
+                    {"s": "小结乙。", "p": [{"t": format!("还是很长{}", "长".repeat(45)), "n": 1}]}
+                )),
+                _ => Scripted::json(500, "不该有第三回"),
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        assert!(step(&db, &endpoint).await);
+        assert!(step(&db, &endpoint).await);
+        assert!(!step(&db, &endpoint).await);
+        assert_eq!(calls.load(Ordering::SeqCst), 4);
+        let requests = server.requests();
+        // 重写那一回：头一稿作为 assistant 消息带着，追问里连段号点名了超长的那一条，只要改写后的几条。
+        let again = requests[1].json();
+        assert_eq!(again["messages"].as_array().map(Vec::len), Some(4));
+        assert_eq!(again["messages"][2]["role"], "assistant");
+        assert!(again["messages"][2]["content"].as_str().unwrap_or("").contains("很长长"));
+        let prompt = again["messages"][3]["content"].as_str().unwrap_or("");
+        assert!(prompt.starts_with(
+            "上面有 1 条要点超过了 40 个字：\n- 第 1 段：「很长长"
+        ));
+        assert!(prompt.contains("只输出改写以后的这几条"));
+        let conn = db.lock().expect("lock");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| (item.key.as_str(), item.status.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("a", "done"), ("b", "done")]
+        );
+        // 第一节：没超的那条原样留着，超长的那条换成了改写以后的；第二节两稿都超，一条不留。
+        assert_eq!(
+            items[0].points,
+            vec![
+                DigestPoint {
+                    text: "改短以后的第一条".to_string(),
+                    source: 1
+                },
+                DigestPoint {
+                    text: "不长的要点".to_string(),
+                    source: 1
+                },
+            ]
+        );
+        assert!(items[1].points.is_empty());
+        let recorded: (i64, i64) = conn
+            .query_row(
+                "SELECT prompt_tokens, completion_tokens FROM outline_digest WHERE section_key = 'a'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("recorded");
+        // 两回的用量都记在它名下。
+        assert_eq!(recorded, (240, 60));
     }
 
     #[tokio::test]
