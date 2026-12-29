@@ -350,6 +350,8 @@ const DATA = {
   translated: TRANSLATED,
   segments: segments as FakeSegment[],
   digestModelConfigured: true,
+  /** 「自动生成要点」开关（五期 E-2/F6）：关掉时脉络状态行露出「自动生成要点已关 · 去设置」。 */
+  digestAutoDigest: true,
 };
 
 /** 首页要带的附件：只拿来显示文件名（芯片），不读盘。 */
@@ -384,6 +386,8 @@ function installFakeBackend(data: {
   segments: FakeSegment[];
   /** 要点生成有没有启用中的模型（五期 E-2）：关掉时脉络状态行露出「配置模型后生成要点」。 */
   digestModelConfigured: boolean;
+  /** 「自动生成要点」的开关（五期 E-2/F6）：关掉时脉络状态行露出「自动生成要点已关 · 去设置」。 */
+  digestAutoDigest: boolean;
 }): void {
   // 模块顶的常量进不了页面（函数体被 toString 后单独求值）：要用的字面量自己带。
   const NOW = "2026-12-27 04:51:30";
@@ -606,8 +610,15 @@ function installFakeBackend(data: {
       zhDone: 40,
       zhBatches: 2,
       zhBatch: 2,
+      // 「自动生成要点」开关（五期 E-2/F6）：设置页那个勾选框读它。
+      autoDigest: data.digestAutoDigest,
     }),
     kg_set_brain_auto: () => null,
+    // 拨了就记住：设置页的勾选框和脉络状态行读的是同一个值。
+    kg_set_brain_auto_digest: (args) => {
+      data.digestAutoDigest = args.on !== false;
+      return null;
+    },
     kg_set_brain_queue_paused: () => null,
     kg_set_brain_backfill_zh: () => null,
     kg_retry_failed_extractions: () => 0,
@@ -695,6 +706,7 @@ function installFakeBackend(data: {
       digests.set(Number(args.paperId), items);
       return {
         modelConfigured: data.digestModelConfigured,
+        autoDigest: data.digestAutoDigest,
         total: items.length,
         todo: 0,
         queued: 0,
@@ -707,8 +719,8 @@ function installFakeBackend(data: {
     outline_digest_put_inputs: (args) =>
       Array.isArray(args.inputs as unknown) ? (args.inputs as unknown[]).length : 0,
     outline_digest_status: (args) => {
-      // 没配模型时谁也生成不了：节都停在排队里（真后端一样）。
-      const generated = data.digestModelConfigured;
+      // 没配模型、或者「自动生成要点」关着时谁也生成不了：节都停在排队里（真后端一样）。
+      const generated = data.digestModelConfigured && data.digestAutoDigest;
       const items = (digests.get(Number(args.paperId)) ?? []).map((item, index) => ({
         key: item.key,
         status: generated ? "done" : "queued",
@@ -724,7 +736,11 @@ function installFakeBackend(data: {
         attempts: 0,
         error: "",
       }));
-      return { modelConfigured: data.digestModelConfigured, items };
+      return {
+        modelConfigured: data.digestModelConfigured,
+        autoDigest: data.digestAutoDigest,
+        items,
+      };
     },
     outline_digest_retry: () => null,
     outline_digest_focus: () => null,
@@ -1011,7 +1027,7 @@ function installFakeBackend(data: {
 /** 生成装进页面的那段脚本。主题跟用例走（设置表的权威值）；overrides 改样本里的个别字段。 */
 export function fakeInitScript(
   theme: ThemeName,
-  overrides: Partial<{ digestModelConfigured: boolean }> = {},
+  overrides: Partial<{ digestModelConfigured: boolean; digestAutoDigest: boolean }> = {},
 ): { content: string } {
   const data = { ...DATA, settings: { theme, translation_concurrency: "2" }, ...overrides };
   return { content: `(${installFakeBackend.toString()})(${JSON.stringify(data)});` };

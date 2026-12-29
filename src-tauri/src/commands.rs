@@ -1424,6 +1424,22 @@ pub fn outline_digest_focus(
     crate::brain::digest::focus(&conn, paper_id, &key)
 }
 
+/// 「自动生成要点」开关（五期 E-2/F6）：脉络页每一节的小结与要点要不要在后台自动生成。
+/// 关 = 后台不再认领新的节，正在生成的那一节跑完才停；已有的要点照常显示。缺省开。
+#[tauri::command]
+pub fn kg_set_brain_auto_digest(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::settings::set_setting(
+            &conn,
+            crate::brain::digest::SETTING_AUTO_DIGEST,
+            if on { "on" } else { "off" },
+        )?;
+    }
+    state.brain.wake();
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

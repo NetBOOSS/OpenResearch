@@ -76,7 +76,7 @@ export interface SectionOutlineDeps {
 
 /** 要点状态多久刷新一次（有节在排队、在生成的时候）。 */
 const DIGEST_POLL_MS = 1500;
-/** 没配模型时慢一些看一眼（配好了之后要点能接着生成）。 */
+/** 没配模型、或者「自动生成要点」关着时慢一些看一眼（配好了 / 开开了要点能接着生成）。 */
 const DIGEST_IDLE_POLL_MS = 8000;
 /** 翻译段每到一段指纹都会变：停稳这么久再算要点输入。 */
 const DIGEST_SETTLE_MS = 600;
@@ -280,8 +280,11 @@ export function useSectionOutline(deps: SectionOutlineDeps) {
       (item) => item.status === "queued" || item.status === "running",
     );
     digestQueued = queued.length;
+    // 没配模型、或者「自动生成要点」关着：没有谁在生成，慢一些看一眼（配好了 / 开开了要点能接着生成）。
+    const generating = status.modelConfigured && (status.autoDigest ?? true);
     publishDigest({
       modelConfigured: status.modelConfigured,
+      autoDigest: status.autoDigest ?? true,
       done: status.items.filter((item) => item.status === "done").length,
       total: status.items.length,
       pending: queued.length,
@@ -295,7 +298,7 @@ export function useSectionOutline(deps: SectionOutlineDeps) {
     if (queued.length > 0) {
       pollTimer = setTimeout(
         () => void refreshDigest(),
-        status.modelConfigured ? DIGEST_POLL_MS : DIGEST_IDLE_POLL_MS,
+        generating ? DIGEST_POLL_MS : DIGEST_IDLE_POLL_MS,
       );
     }
   }

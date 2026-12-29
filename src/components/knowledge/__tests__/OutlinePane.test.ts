@@ -4,6 +4,7 @@ import type { VueWrapper } from "@vue/test-utils";
 import type { ComponentPublicInstance } from "vue";
 import OutlinePane from "../OutlinePane.vue";
 import type { PaperExtraction, Subgraph } from "../../../api/brain";
+import type { DigestState } from "../../../api/digest";
 import type { PaperRecord } from "../../../api/library";
 import type { NoteRecord } from "../../../api/annotations";
 import type { HighlightRecord } from "../../../api/highlights";
@@ -979,6 +980,57 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
     // （真窗口预演时抓到「要点生成 0/20 · 配置模型后生成要点」并排出现）。
     expect(wrapper.find('[data-testid="outline-digest-text"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid^="outline-digest-pending-"]').exists()).toBe(false);
+  });
+
+  it("「自动生成要点」关着（P5E2/F6）：状态行写「自动生成要点已关 · 去设置」，没有进度、不写生成中", async () => {
+    const waiting: Record<string, DigestState> = {
+      [CONSTRUCTION]: {
+        key: CONSTRUCTION,
+        status: "queued",
+        summary: "",
+        points: [],
+        attempts: 0,
+        error: "",
+      },
+    };
+    publishReader({
+      currentKey: CONSTRUCTION,
+      digest: {
+        modelConfigured: true,
+        autoDigest: false,
+        done: 2,
+        total: 5,
+        pending: 3,
+        failed: 0,
+        byKey: waiting,
+      },
+    });
+    const wrapper = await open();
+    const button = wrapper.find('[data-testid="outline-digest-settings"]');
+    expect(button.text()).toBe("自动生成要点已关 · 去设置");
+    await button.trigger("click");
+    expect(wrapper.emitted("open-settings")).toHaveLength(1);
+    // 开关关着时没有什么在生成：状态行不写进度、展开块里不写「要点生成中…」；骨架内容照常。
+    expect(wrapper.find('[data-testid="outline-digest-text"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid^="outline-digest-pending-"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-terms"]').exists()).toBe(true);
+
+    // 设置页里打开开关回来（读数刷新）：进度那一句回来，排队的节写「要点生成中…」，入口收掉。
+    publishDigest({
+      modelConfigured: true,
+      autoDigest: true,
+      done: 2,
+      total: 5,
+      pending: 3,
+      failed: 0,
+      byKey: waiting,
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-digest-text"]').text()).toBe("要点生成 2/5");
+    expect(wrapper.find('[data-testid="outline-digest-settings"]').exists()).toBe(false);
+    expect(wrapper.find(`[data-testid="outline-digest-pending-${CONSTRUCTION}"]`).exists()).toBe(
+      true,
+    );
   });
 
   it("设置页里改了配置回来：让阅读器重读一次要点状态", async () => {

@@ -406,6 +406,47 @@ describe("useSectionOutline：要点输入的同步（P5E2/F3）", () => {
     }
   });
 
+  it("「自动生成要点」关着（P5E2/F6）：读数里报出来；有节排队也读得慢一些，开关打开了回到 1.5 秒", async () => {
+    vi.useFakeTimers();
+    try {
+      const { state, extract } = setup();
+      state.outline = BOOKMARKS;
+      const waiting = [
+        { key: "1", status: "queued", summary: "", points: [], attempts: 0, error: "" },
+      ];
+      mocks.outlineDigestStatus.mockResolvedValue({
+        modelConfigured: true,
+        autoDigest: false,
+        items: waiting,
+      });
+      await extract();
+      await vi.advanceTimersByTimeAsync(700);
+      expect(readerNav.digest).toMatchObject({
+        modelConfigured: true,
+        autoDigest: false,
+        pending: 1,
+      });
+      // 开关关着：没有谁在生成，有节排队也是 8 秒才看一眼。
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(mocks.outlineDigestStatus).toHaveBeenCalledTimes(1);
+
+      // 设置页里打开开关回来：重读一次；之后有节在排队，回到 1.5 秒一读。
+      mocks.outlineDigestStatus.mockResolvedValue({
+        modelConfigured: true,
+        autoDigest: true,
+        items: waiting,
+      });
+      digestRefreshRequest.value += 1;
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mocks.outlineDigestStatus).toHaveBeenCalledTimes(2);
+      expect(readerNav.digest).toMatchObject({ autoDigest: true, pending: 1 });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(mocks.outlineDigestStatus).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("命令没接上（联调替身）：这一趟没有要点，不抛错；卸载时计时器清掉", async () => {
     const { state, extract, wrapper } = setup();
     state.outline = BOOKMARKS;

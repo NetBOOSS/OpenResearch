@@ -15,6 +15,9 @@
 //! 指纹报上来（[`sync`]），缺输入的节补送段落（[`put_inputs`]）；后台 worker（queue.rs 的
 //! 同一个循环）一节一节地生成（[`step`]）。参考文献、致谢这类节点前端不报，不生成。
 //! 重抽知识图谱不改这里的输入，要点不重复生成；重译后输入变了的节指纹跟着变，重新生成。
+//!
+//! 设置里的「自动生成要点」开关（五期 E-2/F6，[`SETTING_AUTO_DIGEST`]，缺省开）：关掉以后
+//! [`step`] 不再认领新的节，排队的节原地等着；已经生成的要点照常显示。
 
 use std::collections::HashSet;
 
@@ -25,6 +28,8 @@ use serde_json::Value;
 use crate::db::Db;
 use crate::llm::{self, ChatMessage, ChatOptions, Endpoint};
 
+/// 设置键：「自动生成要点」（"on"/"off"，缺省 on）。关掉后后台不再生成新的要点。
+pub const SETTING_AUTO_DIGEST: &str = "brain.auto_digest";
 /// 单节最多试这么多次；都失败就标 failed，等读者点「重试」。
 pub const MAX_ATTEMPTS: i64 = 3;
 /// 要点条数上限。
@@ -93,6 +98,8 @@ pub struct DigestState {
 pub struct DigestStatus {
     /// 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。
     pub model_configured: bool,
+    /// 设置里的「自动生成要点」开着吗（五期 E-2/F6）：关着时没有节在生成，排队的节等着。
+    pub auto_digest: bool,
     pub items: Vec<DigestState>,
 }
 
@@ -824,6 +831,15 @@ fn model_configured(conn: &Connection) -> bool {
         .is_some()
 }
 
+/// 设置里的「自动生成要点」开着吗（没设过按开着算）。
+pub fn auto_digest_on(conn: &Connection) -> bool {
+    crate::settings::get_setting(conn, SETTING_AUTO_DIGEST)
+        .ok()
+        .flatten()
+        .as_deref()
+        != Some("off")
+}
+
 fn counts_of(conn: &Connection, paper_id: i64) -> Result<SyncReport, String> {
     let mut report = SyncReport {
         model_configured: model_configured(conn),
@@ -1022,6 +1038,7 @@ pub fn status(conn: &Connection, paper_id: i64) -> Result<DigestStatus, String> 
     rows.collect::<Result<Vec<_>, _>>()
         .map(|items| DigestStatus {
             model_configured: model_configured(conn),
+            auto_digest: auto_digest_on(conn),
             items,
         })
         .map_err(|e| e.to_string())
@@ -1076,12 +1093,16 @@ fn claim(conn: &Connection) -> Result<Option<Job>, String> {
 }
 
 /// 后台跑一步：有排队的节就生成一个（返回 true 让循环立即再试）；没有活返回 false。
+/// 设置里的「自动生成要点」关着时不认领（排队的节原地等着，开关再打开循环自己会接着做）。
 /// 失败的节记一次尝试：没到上限放回队列，到了标 failed。
 pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
     let job = {
         let Ok(conn) = db.lock() else {
             return false;
         };
+        if !auto_digest_on(&conn) {
+            return false;
+        }
         match claim(&conn) {
             Ok(job) => job,
             Err(_) => return false,
@@ -1976,5 +1997,35 @@ mod tests {
         )
         .expect("provider");
         assert!(status(&conn, 1).expect("status").model_configured);
+    }
+
+    /// 「自动生成要点」缺省开着。关掉以后排队的节原地等着、不调模型，状态里报出来；
+    /// 再打开，循环接着做（五期 E-2/F6）。
+    #[tokio::test]
+    async fn the_auto_digest_switch_pauses_the_queue() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            assert!(auto_digest_on(&conn), "缺省开着");
+            assert!(status(&conn, 1).expect("status").auto_digest);
+            sync(&conn, 1, &[item("a", 0, "fp")], None).expect("sync");
+            put_inputs(&conn, 1, &[input("a", "fp", &["正文。"])]).expect("put");
+            crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "off").expect("off");
+            assert!(!status(&conn, 1).expect("status").auto_digest);
+        }
+        let (server, _titles) = echo_server();
+        let endpoint = endpoint_of(&server);
+        assert!(!step(&db, &endpoint).await, "开关关着：不认领");
+        assert!(server.requests().is_empty(), "没有调模型");
+        {
+            let conn = db.lock().expect("lock");
+            assert_eq!(status_of(&conn, 1), vec!["a:queued"]);
+            crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "on").expect("on");
+        }
+        assert!(step(&db, &endpoint).await);
+        assert!(!step(&db, &endpoint).await);
+        assert_eq!(server.requests().len(), 1);
+        assert_eq!(status_of(&db.lock().expect("lock"), 1), vec!["a:done"]);
     }
 }

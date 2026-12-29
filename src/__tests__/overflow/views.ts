@@ -34,6 +34,7 @@ export type ViewName =
   | "outline-headings"
   | "outline-content"
   | "outline-no-model"
+  | "outline-auto-off"
   | "outline-split"
   | "assistant-permission";
 
@@ -59,11 +60,13 @@ export const VIEWS: ViewName[] = [
   "brain-detail",
   "knowledge-detail",
   // 「脉络」标签的两侧（五期第 3 批 E 线，P5B3/E4）：节目录走书签 / 走页文本各一个；
-  // 每节内容的展开态、没配模型的状态行、并排译文下的脉络栏（五期 E-2，P5E2）。
+  // 每节内容的展开态、没配模型的状态行、「自动生成要点」关着的状态行（P5E2/F6）、
+  // 并排译文下的脉络栏（五期 E-2，P5E2）。
   "outline",
   "outline-headings",
   "outline-content",
   "outline-no-model",
+  "outline-auto-off",
   "outline-split",
   "assistant-permission",
 ];
@@ -72,7 +75,7 @@ export const VIEWS: ViewName[] = [
 export const BRIDGE_ONLY_VIEWS: ViewName[] = ["assistant-permission"];
 
 /** 只有假后端跑得了的视图（要拨样本里的开关）；联调桥那一组不跑。 */
-export const FAKE_ONLY_VIEWS: ViewName[] = ["outline-no-model"];
+export const FAKE_ONLY_VIEWS: ViewName[] = ["outline-no-model", "outline-auto-off"];
 
 const tid = (id: string) => `[data-testid="${id}"]`;
 
@@ -849,6 +852,27 @@ export async function openView(
         page,
         "去设置的入口",
         () => !!document.querySelector('[data-testid="outline-digest-settings"]'),
+      );
+      await page.locator('[data-testid="outline-list"] .op-row').first().click();
+      await waitFor(
+        page,
+        "骨架内容照常",
+        () => !!document.querySelector(".op-item.is-open .op-detail"),
+      );
+      await page.waitForTimeout(400);
+      return;
+    }
+    case "outline-auto-off": {
+      // 设置里的「自动生成要点」关着（五期 E-2/F6）：与没配模型那一个视图同一种样子——术语、
+      // 标记、关系照常，状态行的按钮换成「自动生成要点已关 · 去设置」。开关由 overflow.test.ts 拨。
+      await openView(page, "outline", options);
+      await waitFor(
+        page,
+        "去设置的入口",
+        () =>
+          document
+            .querySelector('[data-testid="outline-digest-settings"]')
+            ?.textContent?.includes("自动生成要点已关") ?? false,
       );
       await page.locator('[data-testid="outline-list"] .op-row').first().click();
       await waitFor(

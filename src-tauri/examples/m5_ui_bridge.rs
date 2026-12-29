@@ -941,6 +941,16 @@ fn sync_command(
         "outline_digest_focus" => {
             json_of(paper_reader_lib::brain::digest::focus(conn, num("paperId"), &text("key")))
         }
+        // 「自动生成要点」开关（P5E2/F6）：与 commands.rs 的 kg_set_brain_auto_digest 相同。桥上
+        // 只做要点的循环按 tick 自己会看到开关；设置页那一区（kg_brain_status）桥上没接。
+        "kg_set_brain_auto_digest" => {
+            let on = arg("on").as_bool().unwrap_or(true);
+            json_of(settings::set_setting(
+                conn,
+                paper_reader_lib::brain::digest::SETTING_AUTO_DIGEST,
+                if on { "on" } else { "off" },
+            ))
+        }
         // 脉络一侧的术语和关系靠这两条（与图谱一侧共用）。
         "kg_paper_subgraph" => json_of(paper_reader_lib::brain::paper_subgraph(conn, num("paperId"))),
         "kg_paper_extraction" => json_of(paper_reader_lib::brain::edit::paper_extraction(

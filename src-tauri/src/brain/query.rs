@@ -353,6 +353,8 @@ pub struct BrainStatus {
     pub zh_done: usize,
     pub zh_batches: usize,
     pub zh_batch: usize,
+    /// 「自动生成要点」开关开着吗（五期 E-2/F6）：设置页上那个勾选框读它。
+    pub auto_digest: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -464,6 +466,7 @@ pub fn brain_status(conn: &Connection) -> Result<BrainStatus, String> {
         zh_done: backfill.done,
         zh_batches: backfill.batches,
         zh_batch: backfill.batch,
+        auto_digest: crate::brain::digest::auto_digest_on(conn),
     })
 }
 

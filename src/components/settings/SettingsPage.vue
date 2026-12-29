@@ -21,7 +21,7 @@ import AppIcon from "../common/AppIcon.vue";
 import "./settings.css";
 
 const emit = defineEmits<{
-  /** 配置增删改或切换了「当前使用」的配置（App 据此让工具箱的模型状态重读） */
+  /** 配置增删改或切换了「当前使用」的配置（App 据此让工具箱的模型状态重读）；或拨了「自动生成要点」（阅读器重读要点状态） */
   changed: [];
   /** 离开设置页 */
   close: [];
@@ -99,7 +99,8 @@ const emit = defineEmits<{
         <div class="set-sec-head">
           <h3 id="settings-sec-brain">科研大脑</h3>
         </div>
-        <BrainSettings />
+        <!-- 「自动生成要点」拨过了要转告 App（五期 E-2/F6）：阅读器那一侧重读要点状态。 -->
+        <BrainSettings @changed="emit('changed')" />
       </section>
 
       <section

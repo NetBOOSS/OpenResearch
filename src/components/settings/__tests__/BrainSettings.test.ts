@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   kgSetBrainQueuePaused: vi.fn(),
   kgRetryFailedExtractions: vi.fn(),
   kgSetBrainBackfillZh: vi.fn(),
+  kgSetBrainAutoDigest: vi.fn(),
 }));
 
 vi.mock("../../../api/brain", () => ({
@@ -17,6 +18,7 @@ vi.mock("../../../api/brain", () => ({
   kgSetBrainQueuePaused: mocks.kgSetBrainQueuePaused,
   kgRetryFailedExtractions: mocks.kgRetryFailedExtractions,
   kgSetBrainBackfillZh: mocks.kgSetBrainBackfillZh,
+  kgSetBrainAutoDigest: mocks.kgSetBrainAutoDigest,
   kgExtractPaperNow: vi.fn(),
   kgPaperSubgraph: vi.fn(),
   kgLibraryGraph: vi.fn(),
@@ -43,6 +45,7 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     zhDone: 0,
     zhBatches: 0,
     zhBatch: 0,
+    autoDigest: true,
     ...partial,
   };
 }
@@ -65,6 +68,7 @@ beforeEach(() => {
   mocks.kgSetBrainQueuePaused.mockResolvedValue(undefined);
   mocks.kgRetryFailedExtractions.mockResolvedValue(0);
   mocks.kgSetBrainBackfillZh.mockResolvedValue(undefined);
+  mocks.kgSetBrainAutoDigest.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -249,6 +253,49 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     expect(wrapper.find('[data-testid="brain-zh-progress"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="brain-zh-note"]').text()).toBe(`补译名：${note}`);
   }, 15_000); // 三次等轮询刷新（每次 2.1s）超过默认的 5s
+
+  it("「自动生成要点」（五期 E-2/F6）：勾选框以总览里的开关为准，缺省勾着", async () => {
+    const on = await open();
+    const box = on.find('[data-testid="brain-auto-digest"] input');
+    expect(on.find('[data-testid="brain-auto-digest"]').text()).toBe("自动生成要点");
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    on.unmount();
+
+    // 库里存的是关：重新打开设置页，勾选框是不勾的。
+    mocks.kgBrainStatus.mockResolvedValue(status({ autoDigest: false }));
+    const off = await open();
+    expect(
+      (off.find('[data-testid="brain-auto-digest"] input').element as HTMLInputElement).checked,
+    ).toBe(false);
+  });
+
+  it("拨一下「自动生成要点」：发命令、转告设置页（changed）", async () => {
+    const wrapper = await open();
+    await wrapper.find('[data-testid="brain-auto-digest"] input').setValue(false);
+    await flushPromises();
+    expect(mocks.kgSetBrainAutoDigest).toHaveBeenCalledTimes(1);
+    expect(mocks.kgSetBrainAutoDigest).toHaveBeenCalledWith(false);
+    // 脉络页的状态行据此改口：设置页要转告 App。
+    expect(wrapper.emitted("changed")).toHaveLength(1);
+
+    mocks.kgSetBrainAutoDigest.mockClear();
+    await wrapper.find('[data-testid="brain-auto-digest"] input').setValue(true);
+    await flushPromises();
+    expect(mocks.kgSetBrainAutoDigest).toHaveBeenCalledWith(true);
+    expect(wrapper.emitted("changed")).toHaveLength(2);
+  });
+
+  it("「自动生成要点」没拨成：勾回去、报错，不转告", async () => {
+    mocks.kgSetBrainAutoDigest.mockRejectedValue(new Error("库正忙"));
+    const wrapper = await open();
+    await wrapper.find('[data-testid="brain-auto-digest"] input').setValue(false);
+    await flushPromises();
+    expect(
+      (wrapper.find('[data-testid="brain-auto-digest"] input').element as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(wrapper.find('[data-testid="brain-error"]').text()).toContain("库正忙");
+    expect(wrapper.emitted("changed")).toBeUndefined();
+  });
 
   it("命令不可用（浏览器调试）：显示错误、不再轮询", async () => {
     mocks.kgBrainStatus.mockRejectedValue(new Error("invoke 只在应用里可用"));

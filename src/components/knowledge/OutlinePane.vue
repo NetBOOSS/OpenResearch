@@ -19,7 +19,7 @@
  * 读者正在这个列表里滚动时不抢。
  *
  * 状态行（P5E2/F0）：抽取状态在脉络一侧也能看、能用（节内的术语和关系靠它）；
- * 要点生成的进度、没配模型时去设置的入口（P5E2/F3）。
+ * 要点生成的进度、没配模型或「自动生成要点」关着时去设置的入口（P5E2/F3、F6）。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import {
@@ -283,7 +283,10 @@ function retryDigest(key: string): void {
   });
 }
 
-/** 状态行「配置模型后生成要点」：去设置页；回来之后设置一变，这里让阅读器重读一次状态。 */
+/**
+ * 状态行上去设置的入口（「配置模型后生成要点」「自动生成要点已关 · 去设置」）：去设置页；
+ * 回来之后设置一变（App 把 settingsVersion 加一），这里让阅读器重读一次状态。
+ */
 function openSettings(): void {
   emit("open-settings");
 }
@@ -525,7 +528,21 @@ const needsModel = computed(() => {
   return readout !== null && !readout.modelConfigured && readout.done < readout.total;
 });
 
-const digestModelConfigured = computed(() => digest.value?.modelConfigured ?? true);
+/** 设置里的「自动生成要点」关着（五期 E-2/F6）、还有节没生成：入口是同一个按钮，话不一样。 */
+const autoDigestOff = computed(() => {
+  const readout = digest.value;
+  return (
+    readout !== null &&
+    readout.modelConfigured &&
+    readout.autoDigest === false &&
+    readout.done < readout.total
+  );
+});
+
+/** 有没有谁在往后生成要点：没配模型、或者开关关着，都没有。 */
+const digestGenerating = computed(
+  () => (digest.value?.modelConfigured ?? true) && (digest.value?.autoDigest ?? true),
+);
 
 const digestText = computed(() => {
   const readout = digest.value;
@@ -535,9 +552,9 @@ const digestText = computed(() => {
   if (readout.failed > 0) {
     return `${readout.failed} 节要点生成失败`;
   }
-  // 没配模型时没有什么在生成：进度那一句不出，只留去设置的入口（五期 E-2 真窗口预演时抓到
-  // 「要点生成 0/20 · 配置模型后生成要点」并排出现）。
-  if (needsModel.value) {
+  // 没配模型、或者「自动生成要点」关着时没有什么在生成：进度那一句不出，只留去设置的入口
+  // （五期 E-2 真窗口预演时抓到「要点生成 0/20 · 配置模型后生成要点」并排出现）。
+  if (needsModel.value || autoDigestOff.value) {
     return "";
   }
   if (readout.pending > 0) {
@@ -572,19 +589,19 @@ const digestText = computed(() => {
       >
         {{ extractionAction.label }}
       </button>
-      <template v-if="digestText !== '' || needsModel">
+      <template v-if="digestText !== '' || needsModel || autoDigestOff">
         <span class="op-status-sep">·</span>
         <span v-if="digestText !== ''" class="op-status-text" data-testid="outline-digest-text">
           {{ digestText }}
         </span>
         <button
-          v-if="needsModel"
+          v-if="needsModel || autoDigestOff"
           type="button"
           class="btn btn-ghost btn-sm op-action"
           data-testid="outline-digest-settings"
           @click="openSettings"
         >
-          配置模型后生成要点
+          {{ autoDigestOff ? "自动生成要点已关 · 去设置" : "配置模型后生成要点" }}
         </button>
       </template>
     </div>
@@ -673,10 +690,10 @@ const digestText = computed(() => {
           >
             {{ row.summary }}
           </p>
-          <!-- 没配模型时没有什么在生成：不写「要点生成中…」（去设置的入口在状态行上）。 -->
+          <!-- 没配模型、或者「自动生成要点」关着时没有什么在生成：不写「要点生成中…」（去设置的入口在状态行上）。 -->
           <p
             v-else-if="
-              digestModelConfigured &&
+              digestGenerating &&
               row.state &&
               row.state.status !== 'done' &&
               row.state.status !== 'failed'

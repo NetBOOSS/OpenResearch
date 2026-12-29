@@ -23,6 +23,11 @@ import type { ParagraphAnchor } from "./sectionDigest";
 export interface DigestReadout {
   /** 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。 */
   modelConfigured: boolean;
+  /**
+   * 设置里的「自动生成要点」开着吗（五期 E-2/F6）；没给按开着算。
+   * 关着时后台不生成新的节：排队的节等着，已有的要点照常显示。
+   */
+  autoDigest?: boolean;
   /** 目录上报过的节里，已有要点的节数 / 要生成的节数。 */
   done: number;
   total: number;
@@ -34,6 +39,7 @@ export interface DigestReadout {
 
 const emptyDigest = (): DigestReadout => ({
   modelConfigured: true,
+  autoDigest: true,
   done: 0,
   total: 0,
   pending: 0,

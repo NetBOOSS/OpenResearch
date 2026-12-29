@@ -6,21 +6,31 @@
  *
  * 补译名的进度条（五期 B1/B2，owner 反馈 8）：抽取那根下面第二根，读「已完成 / 总数」，
  * 运行中报「正在翻第 k / n 批」；总数是开关打开那一刻记下的，暂停续跑比例不回退。
+ *
+ * 「自动生成要点」（五期 E-2/F6）：与自动抽取同一类的 worker 开关，缺省开，勾选框读总览里的
+ * autoDigest。拨了它要告诉阅读器一声（emit changed）：脉络页的状态行据此改口、重读要点状态。
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from "vue";
 import {
   kgBrainStatus,
   kgRetryFailedExtractions,
   kgSetBrainAuto,
+  kgSetBrainAutoDigest,
   kgSetBrainBackfillZh,
   kgSetBrainQueuePaused,
   type BrainStatus,
 } from "../../api/brain";
 
+const emit = defineEmits<{
+  /** 「自动生成要点」拨过了：设置页转告 App（settingsVersion 加一），阅读器那一侧重读状态。 */
+  changed: [];
+}>();
+
 const state = reactive({
   loaded: false,
   paused: false,
   auto: true,
+  autoDigest: true,
   error: "",
   status: null as BrainStatus | null,
 });
@@ -31,6 +41,8 @@ async function refresh(): Promise<void> {
   try {
     const status = await kgBrainStatus();
     state.status = status;
+    // 勾选框以库里存的为准（每次刷新都对一遍：拨动失败、别的入口改过，这里都跟得上）。
+    state.autoDigest = status.autoDigest;
     state.loaded = true;
   } catch (cause) {
     // 不在 Tauri 环境里（测试 / 浏览器调试）：停轮询，界面显示不可用。
@@ -70,6 +82,22 @@ async function toggleAuto(): Promise<void> {
     await kgSetBrainAuto(next);
   } catch (cause) {
     state.auto = !next;
+    state.error = cause instanceof Error ? cause.message : String(cause);
+  }
+}
+
+/**
+ * 「自动生成要点」（五期 E-2/F6）：关 = 后台不再认领新的节（正在生成的那一节跑完才停），
+ * 已有的要点照常显示。拨完告诉阅读器一声——脉络页的状态行要改口。
+ */
+async function toggleAutoDigest(): Promise<void> {
+  const next = !state.autoDigest;
+  state.autoDigest = next;
+  try {
+    await kgSetBrainAutoDigest(next);
+    emit("changed");
+  } catch (cause) {
+    state.autoDigest = !next;
     state.error = cause instanceof Error ? cause.message : String(cause);
   }
 }
@@ -251,6 +279,15 @@ const dotLabel = computed(
         <input type="checkbox" :checked="state.auto" @change="toggleAuto()" />
         自动抽取新文献
       </label>
+      <!-- 自动生成要点（五期 E-2/F6）：脉络页每一节的小结与要点；与上面那个同一类的 worker 开关。 -->
+      <label
+        class="brain-auto"
+        title="打开文献时在后台给每一节生成小结和要点（要调用模型）。关掉以后已有的要点照常显示，新的不生成。"
+        data-testid="brain-auto-digest"
+      >
+        <input type="checkbox" :checked="state.autoDigest" @change="toggleAutoDigest()" />
+        自动生成要点
+      </label>
       <button
         type="button"
         class="btn btn-ghost btn-sm"
@@ -290,6 +327,14 @@ const dotLabel = computed(
 </template>
 
 <style scoped>
+/* 这一行控件放不下时换行：窄版里（设置栏不到 520px）这一行是通栏，控件多于一行宽度时 flex 会去挤
+   带 min-width 的「译名剩 N」（实测 1100×800 下 scrollWidth 58 > clientWidth 40）。五期 E-2/F6
+   加了第二个开关以后就到了这个宽度，让它换行。 */
+.cache-actions {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
 .brain-auto {
   display: inline-flex;
   align-items: center;

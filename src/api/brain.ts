@@ -35,6 +35,8 @@ export interface BrainStatus {
   zhDone: number;
   zhBatches: number;
   zhBatch: number;
+  /** 「自动生成要点」开关开着吗（五期 E-2/F6）：设置页上那个勾选框读它。缺省开。 */
+  autoDigest: boolean;
 }
 
 /** 一篇文献的子图（M2「知识」标签页的数据源）。 */
@@ -177,4 +179,12 @@ export function kgReextractPaper(paperId: number): Promise<void> {
  */
 export function kgSetBrainBackfillZh(on: boolean): Promise<void> {
   return invoke("kg_set_brain_backfill_zh", { on });
+}
+
+/**
+ * 五期 E-2/F6：开 / 关「自动生成要点」（脉络页每一节的小结与要点）。与自动抽取同一类的
+ * worker 开关，缺省开；关 = 后台不再认领新的节，正在生成的那一节跑完才停，已有的要点照常显示。
+ */
+export function kgSetBrainAutoDigest(on: boolean): Promise<void> {
+  return invoke("kg_set_brain_auto_digest", { on });
 }

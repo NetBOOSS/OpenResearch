@@ -35,6 +35,11 @@ export interface DigestState {
 export interface DigestStatus {
   /** 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。 */
   modelConfigured: boolean;
+  /**
+   * 设置里的「自动生成要点」开着吗（五期 E-2/F6）：关着时后台不生成新的节，排队的节等着，
+   * 已有的要点照常显示。
+   */
+  autoDigest: boolean;
   items: DigestState[];
 }
 

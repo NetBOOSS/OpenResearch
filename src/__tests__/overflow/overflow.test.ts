@@ -113,6 +113,7 @@ const VIEW_TITLES: Record<ViewName, string> = {
   // 每一节的内容（五期 E-2，P5E2）：展开态、没配模型的状态行、并排译文下的脉络栏。
   "outline-content": "脉络一侧 · 每节内容的展开态",
   "outline-no-model": "脉络一侧 · 没配模型（状态行去设置）",
+  "outline-auto-off": "脉络一侧 · 自动生成要点关着（状态行去设置）",
   "outline-split": "脉络一侧 · 并排译文开着",
   knowledge: "图谱一侧（三元组列表与 2D 小图）",
   "knowledge-fullscreen": "知识 · 3D 全屏",
@@ -335,8 +336,13 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
                 BACKEND === "fake"
                   ? fakeInitScript(
                       theme,
-                      // 「没配模型」那个视图：拨样本里的开关，脉络状态行才露出「配置模型后生成要点」。
-                      view === "outline-no-model" ? { digestModelConfigured: false } : {},
+                      // 「没配模型」「自动生成要点关着」那两个视图：拨样本里的开关，脉络状态行才露出
+                      // 去设置的那个按钮（P5E2/F3、F6）。
+                      view === "outline-no-model"
+                        ? { digestModelConfigured: false }
+                        : view === "outline-auto-off"
+                          ? { digestAutoDigest: false }
+                          : {},
                     )
                   : OUT_DIR
                     ? (await import("./recorder")).RECORDER_INIT

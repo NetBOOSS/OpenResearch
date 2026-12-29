@@ -211,6 +211,7 @@ pub fn run() {
             commands::outline_digest_status,
             commands::outline_digest_retry,
             commands::outline_digest_focus,
+            commands::kg_set_brain_auto_digest,
             commands::update_ui_context,
             commands::pending_permissions,
             commands::answer_permission,
