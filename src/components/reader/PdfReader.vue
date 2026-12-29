@@ -117,6 +117,7 @@ import {
 import { knowledgeJump } from "../../reader/knowledgeStore";
 import { clearReaderNav, publishReaderNav } from "../../reader/readerNav";
 import { destPointOf, type DestPoint } from "../../reader/sectionMap";
+import { useSectionEmphasis } from "./useSectionEmphasis";
 import { useSectionOutline } from "./useSectionOutline";
 // 知识跳转的落点（P5B3/E2）：在文本层 / 缓存页文本 / 版面里找命中与它所在的段落。
 import {
@@ -1323,6 +1324,9 @@ function finishLanding() {
   if (noteId !== null) {
     flashNote(noteId);
   }
+  // 跳转途中不算当前节（上面的滚动处理直接返回），停稳了在这里重量；打开文献回到上次
+  // 那一页也走这条路（五期 E-2/F4）。
+  void nextTick(sectionEmphasis.updateCurrent);
 }
 
 /** 这一页有没有露在滚动区里。 */
@@ -1678,6 +1682,8 @@ const flagPositions = ref<Map<number, FlagPosition>>(new Map());
 
 function onTextLayer(pageNumber: number, layer: HTMLElement) {
   textLayers.set(pageNumber, layer);
+  // 当前节的标题在这一页上：它的字要加粗（五期 E-2/F4）。
+  sectionEmphasis.onTextLayer(pageNumber);
   // 这一页有底色 / 文字备注，或者有搜索命中（文档内搜索，三期 R4/T6），才要重画。
   if (
     markedPages.value.has(pageNumber) ||
@@ -2588,6 +2594,8 @@ function onReaderScroll() {
   if (page !== null) {
     currentPageNumber.value = page;
   }
+  // 当前节按阅读线判（视口顶往下三分之一那条线上方最近的节标题，五期 E-2/F4）。
+  sectionEmphasis.updateCurrent();
 }
 
 // ---------- 给 AI 用的文本（对话上下文、整篇翻译）----------
@@ -2973,7 +2981,7 @@ watch(
 
 // ---------- 脉络页的节范围与要点输入（五期 E-2，P5E2/F1、F3）----------
 // 活都在 useSectionOutline 里；阅读器只给它读数、在全文抽完时叫它一声。
-useSectionOutline({
+const sectionOutline = useSectionOutline({
   paperId: () => props.paper.id,
   outline: () => outlineItems.value,
   dests: () => outlineDests.value,
@@ -2986,9 +2994,31 @@ useSectionOutline({
   translationLoading: () => translationJob.loading,
   ensureTranslationCache: () => openTranslation(props.paper.id),
   titleFallback: () => outlineZhFallback.value,
-  // 当前所在的节：要点队列里它排最前面。现在还报不出来，先给 null。
-  currentKey: () => null,
+  // 当前所在的节（下面 useSectionEmphasis 报的）：要点队列里它排最前面。
+  currentKey: () => sectionEmphasis.currentKey.value,
 });
+
+// ---------- 当前节与标题强调（五期 E-2，P5E2/F4）----------
+// 阅读线按原文栏量；滚动、跳转到位、缩放、文本层画好时叫它一声。
+const sectionEmphasis = useSectionEmphasis(
+  {
+    spans: sectionOutline.spans,
+    blocks: sectionOutline.blocks,
+    ready: sectionOutline.ready,
+    scale: () => effectiveScale.value,
+    scrollEl: () => scrollEl.value,
+    textLayerOf: liveLayerOf,
+  },
+  { onChange: (key) => sectionOutline.focusDigest(key) },
+);
+// 当前节标题的强调条（模板里按页比）：单独拎出来，模板里的顶层 ref 才会自动解包。
+const sectionTitleMarker = sectionEmphasis.titleMarker;
+
+// 跳转到位、切换单页 / 连续、缩放之后阅读线落在别处了：当前节重量一次。
+watch(
+  [currentPageNumber, mode, effectiveScale],
+  () => void nextTick(sectionEmphasis.updateCurrent),
+);
 
 function clampPage(n: number): number {
   return Math.min(Math.max(n, 1), Math.max(pageCount.value, 1));
@@ -3658,6 +3688,15 @@ async function flushProgress() {
                 @cancel="closeNoteEditing"
               />
             </div>
+            <!-- 当前节标题行首的强调条（五期 E-2/F4）：读到哪一节，那一节标题的字加粗（文本层里的
+                 片段加类，见 useSectionEmphasis）、行首一条竖条。只看不点，不挡备注层。 -->
+            <div
+              v-if="sectionTitleMarker && sectionTitleMarker.page === pageNumber"
+              class="sec-title-bar"
+              :style="sectionTitleMarker.style"
+              :data-key="sectionTitleMarker.key"
+              data-testid="section-title-bar"
+            ></div>
           </template>
         </PdfPage>
       </div>
@@ -4178,5 +4217,25 @@ async function flushProgress() {
   font-size: 12px;
   color: var(--danger);
   overflow-wrap: anywhere;
+}
+
+/* 当前节标题行首的强调条（五期 E-2/F4）：与知识跳转的落点框同一个蓝（纸面是白的，
+   主题的强调色在纸上看不见）；只看不点，不挡下面的备注层。 */
+.sec-title-bar {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(96, 165, 250, 0.95);
+  pointer-events: none;
+  z-index: 3;
+}
+</style>
+
+<style>
+/* 当前节标题的字加粗（五期 E-2/F4）：文本层里的字本来是透明的（只供划选）。给落在标题
+   矩形上的片段描一圈边，压在纸面的字上就是加粗。类由 useSectionEmphasis 加减；片段是
+   pdf.js 现生成的，不带本组件的 scoped 标记，所以这条规则不写 scoped。 */
+.textLayer span.sec-title-emphasis {
+  -webkit-text-stroke: 0.45px rgba(96, 165, 250, 0.95);
 }
 </style>
