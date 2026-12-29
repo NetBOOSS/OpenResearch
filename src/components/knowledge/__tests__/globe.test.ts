@@ -4,6 +4,7 @@ import {
   DEGREE_STEP,
   FOCUS_ZOOM,
   GLOBE_DARK,
+  GLOBE_SQUASH,
   PAN_OVERFLOW,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -23,7 +24,8 @@ import {
  * `this.nodeAt is not a function`——悬停 / 点选 / 拖拽 / 缩放全瞎，而单测因为都走
  * 组件 emit 没经过 DOM 监听，全程绿灯。这里直接实例化引擎，用合成事件走**真实监听
  * 路径**：悬停命中、悬停期间自转停、移开恢复、点按选中；五期 B1 起再加镜头
- * （缩放上下限、以指针为锚、Shift 拖平移与夹取、聚焦居中）与节点按度数放大、命中范围。
+ * （缩放上下限、以指针为锚、左键拖平移与夹取、聚焦居中）与节点按度数放大、命中范围。
+ * 五期 PAN（主理人 v0.4.1 试用反馈）：左键拖就是平移，转球与压扁的手动入口去掉。
  */
 
 const data: GlobeData = {
@@ -283,28 +285,37 @@ describe("globe engine 指针交互（走真实 DOM 监听）", () => {
     expect(Math.abs(after.screenY - target.screenY)).toBeLessThan(0.01);
   });
 
-  it("Shift + 左键拖 = 平移：整幅画面跟着走、转角不动；拖出范围会夹住", () => {
+  it("左键拖 = 平移：整幅画面跟着走、转角不动；按不按 Shift 都一样；拖出范围会夹住", () => {
     // 先悬停住一个节点：自转停，量的只是平移（不然收尾那一帧自转会带进零点几像素）。
     const anchor = frame()[0];
     pointer("pointermove", anchor.screenX, anchor.screenY);
     expect(hover).not.toBeNull();
     const before = frame();
-    pointer("pointerdown", 300, 200, true);
-    pointer("pointermove", 330, 215, true);
-    pointer("pointermove", 350, 230, true);
+    const theta = (engine as unknown as { theta: number }).theta;
+    pointer("pointerdown", 300, 200);
     expect(host.style.cursor).toBe("move");
-    pointer("pointerup", 350, 230, true);
+    pointer("pointermove", 330, 215);
+    pointer("pointermove", 350, 230);
+    expect(host.style.cursor).toBe("move");
+    pointer("pointerup", 350, 230);
     expect(engine.view).toEqual({ zoom: 1, panX: 50, panY: 30 });
+    expect((engine as unknown as { theta: number }).theta).toBe(theta);
     const after = frame();
     for (const item of after) {
       const old = before.find((entry) => entry.key === item.key)!;
       expect(Math.abs(item.screenX - old.screenX - 50)).toBeLessThan(1e-9);
       expect(Math.abs(item.screenY - old.screenY - 30)).toBeLessThan(1e-9);
     }
-    // 夹取：球心最多越出画面 PAN_OVERFLOW 那么多。
+    // 按着 Shift 拖：还是平移，一像素不多不少（老手势照用，不用特判）。
     pointer("pointerdown", 350, 230, true);
-    pointer("pointermove", -5000, -5000, true);
-    pointer("pointerup", -5000, -5000, true);
+    expect(host.style.cursor).toBe("move");
+    pointer("pointermove", 320, 230, true);
+    pointer("pointerup", 320, 230, true);
+    expect(engine.view).toEqual({ zoom: 1, panX: 20, panY: 30 });
+    // 夹取：球心最多越出画面 PAN_OVERFLOW 那么多。
+    pointer("pointerdown", 350, 230);
+    pointer("pointermove", -5000, -5000);
+    pointer("pointerup", -5000, -5000);
     expect(engine.view).toEqual({
       zoom: 1,
       panX: -WIDTH * (0.5 + PAN_OVERFLOW),
@@ -312,31 +323,59 @@ describe("globe engine 指针交互（走真实 DOM 监听）", () => {
     });
   });
 
-  it("普通左键拖仍是转球（不平移）；拖到一半才按 Shift，从下一下开始平移", () => {
-    const before = frame();
-    const mover = before.reduce((a, b) =>
-      Math.abs(b.screenX - WIDTH / 2) > Math.abs(a.screenX - WIDTH / 2) ? b : a,
-    );
-    pointer("pointerdown", 300, 200);
-    expect(host.style.cursor).toBe("grabbing");
-    pointer("pointermove", 340, 200);
-    expect(engine.view).toEqual({ zoom: 1, panX: 0, panY: 0 });
-    const rotated = frame().find((item) => item.key === mover.key)!;
-    expect(rotated.screenX).not.toBe(mover.screenX);
-    // 这一下带 Shift：按原手势（转球）走完，下一下才换平移，画面不跳。
-    pointer("pointermove", 360, 210, true);
-    expect(engine.view.panX).toBe(0);
-    pointer("pointermove", 380, 220, true);
-    expect(engine.view).toEqual({ zoom: 1, panX: 20, panY: 10 });
-    pointer("pointerup", 380, 220, true);
+  it("左键拖不转球、不压扁：每颗节点整体平移拖动量，纵横比与半径不变；放大后拖动量与平移量仍一比一", () => {
+    // 先悬停住一个节点：自转停，量的只是拖动带来的变化。
+    const anchor = frame()[0];
+    pointer("pointermove", anchor.screenX, anchor.screenY);
+    expect(hover).not.toBeNull();
+    const thetaOf = () => (engine as unknown as { theta: number }).theta;
+    /**
+     * 每颗节点相对球心的偏移、深度与半径。纯平移的话拖动前后逐颗相同：转球会改横向偏移与深度，
+     * 压扁会改纵向偏移（半径跟着深度变）。
+     */
+    const shape = () => {
+      const { panX, panY } = engine.view;
+      return frame().map((item) => ({
+        key: item.key,
+        dx: item.screenX - (WIDTH / 2 + panX),
+        dy: item.screenY - (HEIGHT / 2 + panY),
+        depth: item.depth,
+        radius: nodeRadius(item.depth, item.degree),
+      }));
+    };
+    const drag = (dx: number, dy: number, shiftKey = false) => {
+      pointer("pointerdown", 300, 200, shiftKey);
+      pointer("pointermove", 300 + dx, 200 + dy, shiftKey);
+      pointer("pointerup", 300 + dx, 200 + dy, shiftKey);
+    };
+
+    // 1 倍：上下拖一大段——原先这一下会把球压扁，现在只是平移。
+    const wide = shape();
+    const theta = thetaOf();
+    expect(Math.max(...wide.map((item) => Math.abs(item.dy)))).toBeGreaterThan(20);
+    drag(60, 120);
+    expect(engine.view).toEqual({ zoom: 1, panX: 60, panY: 120 });
+    expect(thetaOf()).toBe(theta);
+    expect(shape()).toEqual(wide);
+
+    // 放大到 4 倍再拖：抓着的那一点还是跟着指针走，拖多少、球心挪多少。
+    // 在画面正中放大（先重置）：以指针为锚的缩放不挪球心，平移量才有干净的起点。
+    engine.reset();
+    wheel(WIDTH / 2, HEIGHT / 2, -100, 40);
+    expect(engine.view).toEqual({ zoom: 4, panX: 0, panY: 0 });
+    const deep = shape();
+    drag(-40, 25, true);
+    expect(engine.view).toEqual({ zoom: 4, panX: -40, panY: 25 });
+    expect(thetaOf()).toBe(theta);
+    expect(shape()).toEqual(deep);
   });
 
   it("重置：缩放回 1、平移回 0，点亮一并清掉", () => {
     frame();
     wheel(200, 150, -100, 6);
-    pointer("pointerdown", 200, 150, true);
-    pointer("pointermove", 260, 190, true);
-    pointer("pointerup", 260, 190, true);
+    pointer("pointerdown", 200, 150);
+    pointer("pointermove", 260, 190);
+    pointer("pointerup", 260, 190);
     expect(engine.isDefaultView()).toBe(false);
     engine.ignite("gpt");
     engine.reset();
@@ -466,9 +505,11 @@ describe("globe 纯函数（镜头与节点大小）", () => {
       x: 600 * (0.5 + PAN_OVERFLOW),
       y: -400 * (0.5 + PAN_OVERFLOW),
     });
-    // 聚焦要的纵向平移（纬度 ±1 × 半径 × 压扁上限 0.95）在夹取范围之内：聚焦总能居中。
+    // 压扁是球体的固定形状（原型同款 0.62），不随手势变。
+    expect(GLOBE_SQUASH).toBe(0.62);
+    // 聚焦要的纵向平移（纬度 ±1 × 半径 × 压扁系数）在夹取范围之内：聚焦总能居中。
     const radius = Math.min(600, 400) * 0.38 * FOCUS_ZOOM;
-    const wanted = -radius * 0.95;
+    const wanted = -radius * GLOBE_SQUASH;
     expect(clampPan(0, wanted, 600, 400).y).toBe(wanted);
   });
 

@@ -260,6 +260,11 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     expect(ignite).toHaveBeenCalledWith("不存在的词");
   });
 
+  it("手势提示（五期 PAN）：「拖动平移 · 滚轮缩放」，不再提 Shift 与旋转", async () => {
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="globe-hint"]').text()).toBe("拖动平移 · 滚轮缩放");
+  });
+
   it("悬停节点：卡片显示双语名、来源文献与度数；移开隐藏", async () => {
     const wrapper = await open();
     const globe = wrapper.findComponent(BrainGlobe);

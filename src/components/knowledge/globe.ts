@@ -7,10 +7,10 @@
  * 缩放与调透明度）。搜索命中触发**点亮涟漪**：命中节点先亮，相邻逐波点亮，无关区域
  * 暗化。悬停节点 / 拖拽 / 滚轮缩放时自转暂停，移开约一秒缓慢恢复。
  *
- * 镜头（五期 B1，owner 反馈 7 / 9）：滚轮缩放 0.65–4 倍、以指针为锚；Shift + 左键拖平移
- * （球心不出画面太多）；普通左键拖仍是转球。「在图谱中聚焦」把节点转到正面、平移到画面
- * 中心并把缩放带到 FOCUS_ZOOM。节点大小按度数放大（度数大的神经元更大），命中范围跟着
- * 半径走。
+ * 镜头（五期 B1，owner 反馈 7 / 9）：滚轮缩放 0.65–4 倍、以指针为锚；左键拖平移
+ * （球心不出画面太多；五期 PAN，主理人 v0.4.1 试用反馈：转球与压扁的手动入口去掉了，
+ * 按不按 Shift 都一样）。「在图谱中聚焦」把节点转到正面、平移到画面中心并把缩放带到
+ * FOCUS_ZOOM。节点大小按度数放大（度数大的神经元更大），命中范围跟着半径走。
  *
  * jsdom 里 canvas 没有 2d 上下文、没有真实尺寸：渲染相关全部判空早退，布局与交互
  * 逻辑照常可测（BrainView / KnowledgeFullscreen 的单测直接跑真引擎，不打桩）。
@@ -241,6 +241,9 @@ interface EngineNode extends GlobeNode {
   state: "idle" | "lit" | "dim";
 }
 
+/** 纵向压扁系数（原型同款 0.62）：球体的固定形状，投影时纬度方向按它压扁，不随手势变。 */
+export const GLOBE_SQUASH = 0.62;
+
 /** 自动自转的角速度（弧度/帧，原型同款 0.0009）——1 倍缩放时的。 */
 export const AUTO_SPEED = 0.0009;
 
@@ -368,13 +371,10 @@ export class GlobeEngine {
   private stars: { x: number; y: number; r: number }[] = [];
 
   private theta = 0.6;
-  private squash = 0.62;
   private zoom = 1;
   /** 镜头平移（CSS px，宿主坐标）：球心相对画面中心的偏移。 */
   private panX = 0;
   private panY = 0;
-  /** 当前这趟拖拽是平移（Shift + 左键拖）还是转球。 */
-  private panning = false;
   private dragging = false;
   private hoverNode: EngineNode | null = null;
   private pausedUntil = 0;
@@ -541,7 +541,7 @@ export class GlobeEngine {
             zoom: FOCUS_ZOOM,
             pan: clampPan(
               0,
-              -node.y * Math.min(width, height) * 0.38 * FOCUS_ZOOM * this.squash,
+              -node.y * Math.min(width, height) * 0.38 * FOCUS_ZOOM * GLOBE_SQUASH,
               width,
               height,
             ),
@@ -646,14 +646,13 @@ export class GlobeEngine {
   // 指针处理器一律箭头字段：addEventListener 直接收方法引用，普通方法会把 this
   // 绑到宿主元素上（真窗口里每个 pointermove 都抛 TypeError，悬停/点选/拖拽全瞎）。
   private onPointerDown = (event: PointerEvent): void => {
+    // 左键拖 = 平移，按不按 Shift 都一样（五期 PAN）：抓着的那一点跟着指针走。
     this.dragging = true;
-    // Shift + 左键拖 = 平移；普通左键拖 = 转球（带压扁）。
-    this.panning = event.shiftKey;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
     this.downX = event.clientX;
     this.downY = event.clientY;
-    this.host.style.cursor = this.panning ? "move" : "grabbing";
+    this.host.style.cursor = "move";
     try {
       this.host.setPointerCapture(event.pointerId);
     } catch {
@@ -663,30 +662,17 @@ export class GlobeEngine {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.dragging) {
-      if (this.panning) {
-        const rect = this.host.getBoundingClientRect();
-        const pan = clampPan(
-          this.panX + event.clientX - this.lastX,
-          this.panY + event.clientY - this.lastY,
-          rect.width,
-          rect.height,
-        );
-        this.panX = pan.x;
-        this.panY = pan.y;
-      } else {
-        this.theta += (event.clientX - this.lastX) * 0.006;
-        this.squash = Math.max(
-          0.22,
-          Math.min(0.95, this.squash - (event.clientY - this.lastY) * 0.004),
-        );
-      }
+      const rect = this.host.getBoundingClientRect();
+      const pan = clampPan(
+        this.panX + event.clientX - this.lastX,
+        this.panY + event.clientY - this.lastY,
+        rect.width,
+        rect.height,
+      );
+      this.panX = pan.x;
+      this.panY = pan.y;
       this.lastX = event.clientX;
       this.lastY = event.clientY;
-      // 拖到一半才按 / 松 Shift：这一下按原手势走完，下一下换手势（不跳）。
-      if (this.panning !== event.shiftKey) {
-        this.panning = event.shiftKey;
-        this.host.style.cursor = this.panning ? "move" : "grabbing";
-      }
       return;
     }
     const hit = this.nodeAt(event.clientX, event.clientY);
@@ -705,8 +691,8 @@ export class GlobeEngine {
       const hit = this.nodeAt(event.clientX, event.clientY);
       this.callbacks.onSelect?.(hit ? this.toGlobeNode(hit) : null);
     } else if (this.dragging) {
-      // 拖完就地重算悬停：转球 / 平移让画面挪了位，指针底下可能已经换了节点或是空白
-      // （平移尤其明显：抓着的那颗跟着画面走了，卡片不该留在原地）。
+      // 拖完就地重算悬停：平移让画面挪了位，指针底下可能已经换了节点或是空白
+      // （抓着的那颗跟着画面走了，卡片不该留在原地）。
       this.setHover(this.nodeAt(event.clientX, event.clientY));
     }
     this.dragging = false;
@@ -767,7 +753,7 @@ export class GlobeEngine {
   private setHover(node: EngineNode | null): void {
     if (this.hoverNode === node) return;
     this.hoverNode = node;
-    this.host.style.cursor = node ? "pointer" : this.dragging ? "grabbing" : "grab";
+    this.host.style.cursor = node ? "pointer" : "grab";
     if (node) {
       // 屏幕坐标就是相对宿主的（画布铺满宿主）。
       this.callbacks.onHover?.(this.toGlobeNode(node), node.screenX, node.screenY);
@@ -846,7 +832,7 @@ export class GlobeEngine {
     const width = rect.width;
     const height = rect.height;
     if (width <= 0 || height <= 0) return;
-    // 圆心 = 画面中心 + 平移（Shift + 拖 / 以指针为锚的缩放 / 聚焦都改它）。
+    // 圆心 = 画面中心 + 平移（左键拖 / 以指针为锚的缩放 / 聚焦都改它）。
     const cx = width / 2 + this.panX;
     const cy = height / 2 + this.panY;
     const radius = Math.min(width, height) * 0.38 * this.zoom;
@@ -857,7 +843,7 @@ export class GlobeEngine {
       const rz = -node.x * sin + node.z * cos;
       node.depth = (rz + 1) / 2;
       node.screenX = cx + rx * radius;
-      node.screenY = cy + node.y * radius * this.squash;
+      node.screenY = cy + node.y * radius * GLOBE_SQUASH;
     }
     this.draw(width, height);
   }

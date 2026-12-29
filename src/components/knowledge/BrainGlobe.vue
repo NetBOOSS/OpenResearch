@@ -74,8 +74,8 @@ defineExpose({
 <template>
   <div ref="host" class="globe-host" data-testid="brain-globe">
     <canvas ref="canvas"></canvas>
-    <!-- 手势提示（五期 B1）：平移是 Shift + 拖，不写出来没人知道。 -->
-    <p class="globe-hint mono" data-testid="globe-hint">拖动旋转 · 滚轮缩放 · Shift+拖动平移</p>
+    <!-- 手势提示（五期 B1）：拖动就是平移（五期 PAN，主理人 v0.4.1 反馈），滚轮缩放。 -->
+    <p class="globe-hint mono" data-testid="globe-hint">拖动平移 · 滚轮缩放</p>
   </div>
 </template>
 
