@@ -13,9 +13,10 @@ use crate::brain::normalize_entity;
 #[serde(rename_all = "camelCase")]
 pub struct EntityOrigin {
     pub paper_id: i64,
-    /// 涉及该实体的三元组的最小 source_page；完全没有关联边时退实体自身的 first_seen_page。
+    /// 这篇里涉及该实体的三元组的最小 source_page（与 segment 取自同一条）；没有任何关联边时
+    /// 退实体自身的 first_seen_page / first_seen_segment。
     pub page: i64,
-    /// 首次出现的段号（1 起）。
+    /// 该条三元组的出处段号（1 起）；没有边时是实体行的 first_seen_segment。
     pub segment: i64,
     /// 该实体在这篇文献里被三元组提到的次数。
     pub mentions: i64,
@@ -100,8 +101,11 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
     }
     let mut names: HashMap<String, Acc> = HashMap::new();
     let mut papers: HashMap<String, Vec<i64>> = HashMap::new();
-    // 每篇实体的出处（先用 first_seen_page 兜底；扫边时换成这实体涉及的最小 source_page）。
+    // 每篇实体的出处：先按实体行的 first_seen 兜底；这篇里有关联边的，以边里最早的那条三元组为准
+    // （见下面扫边后的覆盖）。
     let mut origins: HashMap<(String, i64), EntityOrigin> = HashMap::new();
+    // 每篇实体涉及的三元组里 (source_page, source_segment) 最小的一条。
+    let mut earliest: HashMap<(String, i64), (i64, i64)> = HashMap::new();
     {
         let mut stmt = conn
             .prepare(
@@ -197,18 +201,14 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                 source_segment,
                 source_page,
             ) = row.map_err(|e| e.to_string())?;
-            // 节点出处：该实体在这篇里涉及的三元组的最小 (source_page, source_segment)。
+            // 节点出处：记下该实体在这篇里涉及的三元组的最小 (source_page, source_segment)。
             // 页与段取同一条三元组，落点才不会错页。
             for endpoint in [&subject, &object] {
-                let origin = origins.entry((endpoint.clone(), paper_id)).or_insert(EntityOrigin {
-                    paper_id,
-                    page: source_page,
-                    segment: source_segment,
-                    mentions: 0,
-                });
-                if (source_page, source_segment) < (origin.page, origin.segment) {
-                    origin.page = source_page;
-                    origin.segment = source_segment;
+                let slot = earliest
+                    .entry((endpoint.clone(), paper_id))
+                    .or_insert((source_page, source_segment));
+                if (source_page, source_segment) < *slot {
+                    *slot = (source_page, source_segment);
                 }
             }
             let key = (subject.clone(), predicate_norm.clone(), object.clone());
@@ -257,6 +257,15 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
     }
     for link in &mut links {
         link.origins.sort_by_key(|origin| origin.paper_id);
+    }
+    // 有关联边的实体：出处以边里最早的那条三元组为准（页、段取自同一条）；没有边的留着实体行上的。
+    // 不拿实体行与边逐项取小：存量里实体行的 first_seen_segment 可能已经没有对应的三元组，
+    // 逐项取小会拼出「页来自边、段来自实体行」的对。
+    for ((norm, paper_id), (page, segment)) in earliest {
+        if let Some(origin) = origins.get_mut(&(norm, paper_id)) {
+            origin.page = page;
+            origin.segment = segment;
+        }
     }
     let mut node_origins: HashMap<String, Vec<EntityOrigin>> = HashMap::new();
     for ((norm, _), origin) in origins {
@@ -614,8 +623,12 @@ mod tests {
         let rgcn2 = seed_entity(&conn, 2, "RGCN", 2, 2, 1);
         let mp2 = seed_entity(&conn, 2, "Message Passing", 1, 2, 1);
         seed_relation(&conn, 2, rgcn2, "使用", mp2, 2, 1);
-        // 第 3 篇：只有实体行、没有关联边。
+        // 第 3 篇：只有实体行、没有关联边；外加一个实体行的 first_seen 已对不上现存三元组的
+        // （旧轮遗留）——出处以边里最早的那条为准，页与段取自同一条，不拼「页来自边、段来自实体行」。
         seed_entity(&conn, 3, "Solo", 1, 7, 3);
+        let stale = seed_entity(&conn, 3, "Stale", 1, 15, 19);
+        let partner = seed_entity(&conn, 3, "Partner", 1, 26, 19);
+        seed_relation(&conn, 3, stale, "基于", partner, 26, 19);
 
         let graph = library_graph(&conn, 0).expect("graph");
         let rgcn = graph.nodes.iter().find(|n| n.key == "rgcn").expect("rgcn");
@@ -644,6 +657,18 @@ mod tests {
             solo.origins,
             vec![EntityOrigin { paper_id: 3, page: 3, segment: 7, mentions: 1 }],
             "没有关联边的实体退实体自身的 first_seen_page"
+        );
+
+        let stale = graph.nodes.iter().find(|n| n.key == "stale").expect("stale");
+        assert_eq!(
+            stale.origins,
+            vec![EntityOrigin { paper_id: 3, page: 19, segment: 26, mentions: 1 }],
+            "实体行的 first_seen 对不上现存三元组时，出处取边里最早那条（页、段同源）"
+        );
+        let partner = graph.nodes.iter().find(|n| n.key == "partner").expect("partner");
+        assert_eq!(
+            partner.origins,
+            vec![EntityOrigin { paper_id: 3, page: 19, segment: 26, mentions: 1 }]
         );
 
         let usage = graph
