@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 科研大脑 · 3D 知识网络 — 文献阅读器</title>
+<link rel="stylesheet" href="shared.css">
+<script src="shared.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><defs>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.4 3.5h3.2l.5 2.2 1.9.8 1.9-1.1 2.3 2.3-1.1 1.9.8 1.9 2.2.5v3.2l-2.2.5-.8 1.9 1.1 1.9-2.3 2.3-1.9-1.1-1.9.8-.5 2.2h-3.2l-.5-2.2-1.9-.8-1.9 1.1-2.3-2.3 1.1-1.9-.8-1.9-2.2-.5v-3.2l2.2-.5.8-1.9-1.1-1.9 2.3-2.3 1.9 1.1 1.9-.8.5-2.2Z"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M7.6 11l8.7-4.6M7.6 13l8.7 4.6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 12.5A8 8 0 1 1 11.5 4a6.5 6.5 0 0 0 8.5 8.5Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+</defs></svg>
+
+<nav class="proto-rail" aria-label="原型页面导航">
+  <div class="rail-brand"><span class="rail-mark"></span><span class="rail-text">文献阅读器</span></div>
+  <div class="rail-eyebrow eyebrow">Prototype</div>
+  <a class="rail-link" href="index.html"><span class="rail-num">00</span><span class="rail-text">首页</span></a>
+  <a class="rail-link" href="page-1.html"><span class="rail-num">01</span><span class="rail-text">主界面 · 阅读态</span></a>
+  <a class="rail-link" href="page-2.html"><span class="rail-num">02</span><span class="rail-text">文献库列表</span></a>
+  <a class="rail-link" href="page-3.html"><span class="rail-num">03</span><span class="rail-text">研究现状扫描</span></a>
+  <a class="rail-link" href="page-4.html"><span class="rail-num">04</span><span class="rail-text">全文翻译</span></a>
+  <a class="rail-link" href="page-5.html"><span class="rail-num">05</span><span class="rail-text">划线翻译</span></a>
+  <a class="rail-link" href="page-6.html"><span class="rail-num">06</span><span class="rail-text">设置</span></a>
+  <a class="rail-link" href="page-7.html"><span class="rail-num">07</span><span class="rail-text">备注工具箱</span></a>
+  <a class="rail-link is-active" href="page-8.html"><span class="rail-num">08</span><span class="rail-text">科研大脑</span></a>
+  <div class="rail-foot">1440 × 900 · XAI DS</div>
+</nav>
+
+<main class="stage">
+  <div class="canvas-fit"><div class="canvas">
+    <div class="mac-window">
+      <header class="titlebar">
+        <div class="traffic"><span class="tl"></span><span class="tl"></span><span class="tl"></span></div>
+        <div class="titlebar-title">文献阅读器 — 科研大脑 · 3D 知识网络</div>
+        <span class="titlebar-tag">BRAIN</span>
+      </header>
+
+      <div class="window-body">
+        <aside class="side">
+          <div class="twin-actions">
+            <a class="twin-btn" href="index.html"><svg class="od-icon" aria-hidden="true"><use href="#i-spark"/></svg>一起科研吧</a>
+            <a class="twin-btn is-active" href="page-8.html"><svg class="od-icon" aria-hidden="true"><use href="#i-brain"/></svg>科研大脑</a>
+          </div>
+          <div class="side-head"><span class="eyebrow">文献库</span><span class="side-count">06 篇</span></div>
+          <nav class="tree" aria-label="文献库目录树">
+            <a class="tree-item at-root" href="page-2.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="t-label">全部文献</span></a>
+            <a class="tree-item at-root" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Attention Is All You Need</span></a>
+            <div class="tree-group is-open">
+              <button type="button" class="tree-group-row" data-tree>
+                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                知识图谱<span class="tree-count">3</span>
+              </button>
+              <div class="tree-items">
+                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">R-GCN: Relational Graph Convolutional Networks…</span></a>
+                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">TransE: Translating Embeddings for Modeling…</span></a>
+                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">CompGCN: Composition-based Multi-Relational…</span></a>
+              </div>
+            </div>
+            <div class="tree-group">
+              <button type="button" class="tree-group-row" data-tree>
+                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                综述<span class="tree-count">1</span>
+              </button>
+              <div class="tree-items">
+                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Knowledge Graph Embedding: A Survey…</span></a>
+              </div>
+            </div>
+          </nav>
+          <div class="side-foot">
+            <div class="side-foot-row">
+              <a class="side-foot-link" href="page-6.html"><svg class="od-icon" aria-hidden="true"><use href="#i-gear"/></svg>设置</a>
+              <div class="side-foot-actions">
+                <button class="icon-btn theme-set" type="button" data-theme-set="light" aria-label="切换到浅色主题" title="浅色主题"><svg class="od-icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+                <button class="icon-btn theme-set" type="button" data-theme-set="dark" aria-label="切换到深色主题" title="深色主题"><svg class="od-icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <section class="main">
+          <div class="toolbar">
+            <svg class="od-icon" style="color:var(--muted)" aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="text" id="brain-query" value="Graph-RAG" placeholder="搜索实体，如 Graph-RAG" aria-label="搜索实体">
+            <button class="btn btn-primary btn-sm" id="brain-run" type="button">点亮</button>
+            <span class="tb-divider"></span>
+            <span class="tag">命中涟漪点亮</span>
+            <span class="tb-divider"></span>
+            <span class="dot-stat" title="实体抽取：已抽取 24"><span class="dot dot-green" aria-hidden="true"></span><span class="mono">24</span></span>
+            <span class="dot-stat" title="实体抽取：排队中 6"><span class="dot dot-yellow" aria-hidden="true"></span><span class="mono">6</span></span>
+            <span class="dot-stat" title="实体抽取：失败 2"><span class="dot dot-red" aria-hidden="true"></span><span class="mono">2</span></span>
+            <div class="tb-spacer"></div>
+            <span class="brain-status" id="brain-status">加载中…</span>
+            <span class="tb-divider"></span>
+            <button class="btn btn-ghost btn-sm" id="brain-reset" type="button"><svg class="od-icon" aria-hidden="true"><use href="#i-refresh"/></svg>重置</button>
+          </div>
+
+          <div class="brain-stage" id="brain-stage">
+            <svg aria-hidden="true">
+              <defs>
+                <radialGradient id="bn-grad">
+                  <stop offset="0%" stop-color="#4cc2ff" stop-opacity="0.9"/>
+                  <stop offset="45%" stop-color="#4cc2ff" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#4cc2ff" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <g id="bn-stars"></g>
+              <g id="bn-edges"></g>
+              <g id="bn-nodes"></g>
+            </svg>
+            <div class="brain-hint"><span class="mono">拖拽旋转 · 悬停节点暂停 · 滚轮缩放 · 输入 Graph-RAG 点亮</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div></div>
+</main>
+</body>
+</html>

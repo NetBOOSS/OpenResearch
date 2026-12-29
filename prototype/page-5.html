@@ -21,6 +21,9 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 12.5A8 8 0 1 1 11.5 4a6.5 6.5 0 0 0 8.5 8.5Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M7.6 11l8.7-4.6M7.6 13l8.7 4.6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
 </defs></svg>
 
 <nav class="proto-rail" aria-label="原型页面导航">
@@ -34,6 +37,7 @@
   <a class="rail-link is-active" href="page-5.html"><span class="rail-num">05</span><span class="rail-text">划线翻译</span></a>
   <a class="rail-link" href="page-6.html"><span class="rail-num">06</span><span class="rail-text">设置</span></a>
   <a class="rail-link" href="page-7.html"><span class="rail-num">07</span><span class="rail-text">备注工具箱</span></a>
+  <a class="rail-link" href="page-8.html"><span class="rail-num">08</span><span class="rail-text">科研大脑</span></a>
   <div class="rail-foot">1440 × 900 · XAI DS</div>
 </nav>
 
@@ -48,28 +52,14 @@
 
       <div class="window-body">
         <aside class="side">
+          <div class="twin-actions">
+            <a class="twin-btn" href="index.html"><svg class="od-icon" aria-hidden="true"><use href="#i-spark"/></svg>一起科研吧</a>
+            <a class="twin-btn" href="page-8.html"><svg class="od-icon" aria-hidden="true"><use href="#i-brain"/></svg>科研大脑</a>
+          </div>
           <div class="side-head"><span class="eyebrow">文献库</span><span class="side-count">06 篇</span></div>
           <nav class="tree" aria-label="文献库目录树">
-            <div class="tree-group is-open">
-              <button type="button" class="tree-group-row" data-tree>
-                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-                科研对话<span class="tree-count">3</span>
-              </button>
-              <div class="tree-items">
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">知识图谱补全方法梳理</span></a>
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">R-GCN 公式推导疑问</span></a>
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">综述选题头脑风暴</span></a>
-              </div>
-            </div>
-            <div class="tree-group">
-              <button type="button" class="tree-group-row" data-tree>
-                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-                未分组<span class="tree-count">1</span>
-              </button>
-              <div class="tree-items">
-                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Attention Is All You Need</span></a>
-              </div>
-            </div>
+            <a class="tree-item at-root" href="page-2.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="t-label">全部文献</span></a>
+            <a class="tree-item at-root" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Attention Is All You Need</span></a>
             <div class="tree-group is-open">
               <button type="button" class="tree-group-row" data-tree>
                 <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>

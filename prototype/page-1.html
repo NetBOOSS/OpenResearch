@@ -32,6 +32,8 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 12.5A8 8 0 1 1 11.5 4a6.5 6.5 0 0 0 8.5 8.5Z"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2.2"/><circle cx="18.5" cy="5.5" r="2.2"/><circle cx="18.5" cy="18.5" r="2.2"/><path d="M7.6 11l8.7-4.6M7.6 13l8.7 4.6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
 </defs></svg>
 
 <nav class="proto-rail" aria-label="原型页面导航">
@@ -45,6 +47,7 @@
   <a class="rail-link" href="page-5.html"><span class="rail-num">05</span><span class="rail-text">划线翻译</span></a>
   <a class="rail-link" href="page-6.html"><span class="rail-num">06</span><span class="rail-text">设置</span></a>
   <a class="rail-link" href="page-7.html"><span class="rail-num">07</span><span class="rail-text">备注工具箱</span></a>
+  <a class="rail-link" href="page-8.html"><span class="rail-num">08</span><span class="rail-text">科研大脑</span></a>
   <div class="rail-foot">1440 × 900 · XAI DS</div>
 </nav>
 
@@ -59,28 +62,14 @@
 
       <div class="window-body">
         <aside class="side">
+          <div class="twin-actions">
+            <a class="twin-btn" href="index.html"><svg class="od-icon" aria-hidden="true"><use href="#i-spark"/></svg>一起科研吧</a>
+            <a class="twin-btn" href="page-8.html"><svg class="od-icon" aria-hidden="true"><use href="#i-brain"/></svg>科研大脑</a>
+          </div>
           <div class="side-head"><span class="eyebrow">文献库</span><span class="side-count">06 篇</span></div>
           <nav class="tree" aria-label="文献库目录树">
-            <div class="tree-group is-open">
-              <button type="button" class="tree-group-row" data-tree>
-                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-                科研对话<span class="tree-count">3</span>
-              </button>
-              <div class="tree-items">
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">知识图谱补全方法梳理</span></a>
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">R-GCN 公式推导疑问</span></a>
-                <a class="tree-item" href="index.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="t-label">综述选题头脑风暴</span></a>
-              </div>
-            </div>
-            <div class="tree-group">
-              <button type="button" class="tree-group-row" data-tree>
-                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
-                未分组<span class="tree-count">1</span>
-              </button>
-              <div class="tree-items">
-                <a class="tree-item" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Attention Is All You Need</span></a>
-              </div>
-            </div>
+            <a class="tree-item at-root" href="page-2.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-folder"/></svg><span class="t-label">全部文献</span></a>
+            <a class="tree-item at-root" href="page-1.html"><svg class="od-icon t-ic" aria-hidden="true"><use href="#i-file"/></svg><span class="t-label">Attention Is All You Need</span></a>
             <div class="tree-group is-open">
               <button type="button" class="tree-group-row" data-tree>
                 <svg class="od-icon chev" aria-hidden="true"><use href="#i-chevron-right"/></svg>
@@ -255,6 +244,7 @@
           <div class="tool-head">
             <div class="seg" role="tablist" aria-label="工具箱标签">
               <button type="button" class="seg-btn is-active" data-tab="ai" role="tab" aria-selected="true">AI 助手</button>
+              <button type="button" class="seg-btn" data-tab="knowledge" role="tab" aria-selected="false">知识</button>
               <button type="button" class="seg-btn" data-tab="notes" role="tab" aria-selected="false">备注</button>
             </div>
             <button class="icon-btn" type="button" data-tool-toggle aria-label="收起工具箱"><svg class="od-icon" aria-hidden="true"><use href="#i-chevrons-right"/></svg></button>
@@ -269,25 +259,25 @@
               <div class="hist-body">
                 <div class="hist-glabel">今天</div>
                 <div class="hist-row">
-                  <span class="hist-title">R-GCN 参数量与基分解</span><span class="scope-badge">文档级</span><span class="hist-time">2 小时前</span>
+                  <span class="hist-title">R-GCN 参数量与基分解</span><span class="scope-badge s-doc">文档级</span><span class="hist-time">2 小时前</span>
                   <span class="hist-actions"><button class="icon-btn" type="button" data-hist-ren aria-label="重命名会话"><svg class="od-icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" data-hist-del aria-label="删除会话"><svg class="od-icon" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
                 </div>
                 <div class="hist-row">
-                  <span class="hist-title">检索 attention 相关文献</span><span class="scope-badge">文档级</span><span class="hist-time">5 小时前</span>
+                  <span class="hist-title">检索 attention 相关文献</span><span class="scope-badge s-doc">文档级</span><span class="hist-time">5 小时前</span>
                   <span class="hist-actions"><button class="icon-btn" type="button" data-hist-ren aria-label="重命名会话"><svg class="od-icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" data-hist-del aria-label="删除会话"><svg class="od-icon" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
                 </div>
                 <div class="hist-glabel">昨天</div>
                 <div class="hist-row">
-                  <span class="hist-title">知识图谱补全方法对比</span><span class="scope-badge">目录级</span><span class="hist-time">昨天</span>
+                  <span class="hist-title">知识图谱补全方法对比</span><span class="scope-badge s-dir">目录级</span><span class="hist-time">昨天</span>
                   <span class="hist-actions"><button class="icon-btn" type="button" data-hist-ren aria-label="重命名会话"><svg class="od-icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" data-hist-del aria-label="删除会话"><svg class="od-icon" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
                 </div>
                 <div class="hist-glabel">更早</div>
                 <div class="hist-row">
-                  <span class="hist-title">综述选题头脑风暴</span><span class="scope-badge">软件级</span><span class="hist-time">12-18</span>
+                  <span class="hist-title">综述选题头脑风暴</span><span class="scope-badge s-app">软件级</span><span class="hist-time">12-18</span>
                   <span class="hist-actions"><button class="icon-btn" type="button" data-hist-ren aria-label="重命名会话"><svg class="od-icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" data-hist-del aria-label="删除会话"><svg class="od-icon" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
                 </div>
                 <div class="hist-row">
-                  <span class="hist-title">TransE 与 RotatE 对比笔记</span><span class="scope-badge">文档级</span><span class="hist-time">12-10</span>
+                  <span class="hist-title">TransE 与 RotatE 对比笔记</span><span class="scope-badge s-doc">文档级</span><span class="hist-time">12-10</span>
                   <span class="hist-actions"><button class="icon-btn" type="button" data-hist-ren aria-label="重命名会话"><svg class="od-icon" aria-hidden="true"><use href="#i-pencil"/></svg></button><button class="icon-btn" type="button" data-hist-del aria-label="删除会话"><svg class="od-icon" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
                 </div>
                 <button class="btn btn-ghost btn-sm hist-new" type="button" data-clear-msgs="msg-list">+ 新会话</button>
@@ -318,6 +308,33 @@
                   <div class="tc-result"><span>Knowledge Graph Embedding: A Survey</span><span class="tc-page">§3.1</span></div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div class="tool-body" id="panel-knowledge" data-panel="knowledge" role="tabpanel" aria-label="知识" hidden>
+            <div class="kg-head"><span class="eyebrow">知识图谱 · 当前文档</span><span class="side-count">08 节点</span></div>
+            <div class="kg-graph">
+              <svg id="kg-svg" viewBox="0 0 280 150" role="img" aria-label="知识图谱小图">
+                <g class="kg-edge">
+                  <line x1="70" y1="64" x2="30" y2="38"/><line x1="70" y1="64" x2="160" y2="36"/><line x1="70" y1="64" x2="160" y2="108"/><line x1="70" y1="64" x2="34" y2="112"/><line x1="160" y1="36" x2="244" y2="66"/><line x1="160" y1="108" x2="238" y2="122"/><line x1="244" y1="66" x2="238" y2="122"/><line x1="34" y1="112" x2="118" y2="132"/>
+                </g>
+                <g class="kg-node" data-entity="Knowledge Graph" transform="translate(30,38)"><circle r="5"/><text x="-4" y="-9">Knowledge Graph</text><text class="kg-cn" x="-4" y="-14">知识图谱</text></g>
+                <g class="kg-node" data-entity="R-GCN" transform="translate(70,64)"><circle r="6"/><text x="-8" y="-11">R-GCN</text><text class="kg-cn" x="-8" y="-16">关系图卷积网络</text></g>
+                <g class="kg-node" data-entity="Basis Decomposition" transform="translate(160,36)"><circle r="5"/><text x="-30" y="-10">Basis Decomposition</text><text class="kg-cn" x="-30" y="-15">基分解</text></g>
+                <g class="kg-node" data-entity="Link Prediction" transform="translate(244,66)"><circle r="5"/><text x="-26" y="-10">Link Prediction</text><text class="kg-cn" x="-26" y="-15">链接预测</text></g>
+                <g class="kg-node" data-entity="DistMult" transform="translate(160,108)"><circle r="5"/><text x="-12" y="16">DistMult</text><text class="kg-cn" x="-12" y="21">双线性评分</text></g>
+                <g class="kg-node" data-entity="FB15k-237" transform="translate(238,122)"><circle r="4"/><text x="-22" y="16">FB15k-237</text><text class="kg-cn" x="-22" y="21">基准数据集</text></g>
+                <g class="kg-node" data-entity="Knowledge Completion" transform="translate(34,112)"><circle r="5"/><text x="-26" y="16">Knowledge Completion</text><text class="kg-cn" x="-26" y="21">知识图谱补全</text></g>
+                <g class="kg-node" data-entity="Entity Classification" transform="translate(118,132)"><circle r="4"/><text x="-28" y="-8">Entity Classification</text><text class="kg-cn" x="-28" y="-13">实体分类</text></g>
+              </svg>
+            </div>
+            <div class="notes-top" style="padding: 2px 2px 6px;"><span class="eyebrow">相关三元组</span></div>
+            <div>
+              <button type="button" class="triple-row" data-entity="Basis Decomposition"><span class="triple-head"><span class="dot dot-green" role="img" aria-label="置信度：高" title="置信度：高"></span><span class="triple-pre">R-GCN · 使用</span></span><span class="triple-sub">基分解</span><span class="triple-obj">W_r = Σ a_rb · V_b</span></button>
+              <button type="button" class="triple-row" data-entity="DistMult"><span class="triple-head"><span class="dot dot-green" role="img" aria-label="置信度：高" title="置信度：高"></span><span class="triple-pre">R-GCN · 评分于</span></span><span class="triple-sub">DistMult</span><span class="triple-obj">E(s, r, o) = Σ s_k·r_k·o_k</span></button>
+              <button type="button" class="triple-row" data-entity="FB15k-237"><span class="triple-head"><span class="dot dot-yellow" role="img" aria-label="置信度：中" title="置信度：中"></span><span class="triple-pre">R-GCN · 评估于</span></span><span class="triple-sub">FB15k-237</span><span class="triple-obj">filtered MRR 0.696</span></button>
+              <button type="button" class="triple-row" data-entity="Link Prediction"><span class="triple-head"><span class="dot dot-green" role="img" aria-label="置信度：高" title="置信度：高"></span><span class="triple-pre">知识图谱补全 · 子任务</span></span><span class="triple-sub">链接预测</span><span class="triple-obj">预测缺失三元组</span></button>
+              <button type="button" class="triple-row" data-entity="Entity Classification"><span class="triple-head"><span class="dot dot-grey" role="img" aria-label="置信度：低" title="置信度：低"></span><span class="triple-pre">知识图谱补全 · 子任务</span></span><span class="triple-sub">实体分类</span><span class="triple-obj">预测实体类型</span></button>
             </div>
           </div>
 
@@ -370,6 +387,18 @@
             <input type="text" placeholder="向 AI 提问关于当前文献的问题…" aria-label="向 AI 提问">
             <button class="icon-btn" type="submit" aria-label="发送"><svg class="od-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
           </form>
+
+          <div class="kd-panel" id="kd-panel" aria-label="知识详情面板">
+            <div class="kd-head">
+              <div class="kd-title-block">
+                <div class="kd-title" id="kd-title">Basis Decomposition</div>
+                <div class="kd-sub" id="kd-sub">基分解</div>
+              </div>
+              <button class="icon-btn" id="kd-close" aria-label="关闭详情"><svg class="od-icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="kd-body" id="kd-body"></div>
+            <div class="kd-foot"><button class="btn btn-primary btn-sm" id="kd-focus" type="button">在图谱中聚焦</button></div>
+          </div>
         </aside>
       </div>
     </div>
