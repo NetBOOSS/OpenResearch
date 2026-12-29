@@ -479,8 +479,29 @@ describe.skipIf(!RUN)("P5E2 验收取证（联调桥 + 隔离副本 + 启用中�
             await page.waitForTimeout(250);
           }
           const anchor = snapshot.anchors.find(([key]) => key === pick.key)?.[1][pick.source - 1];
+          // 上一处的落点框要收干净：它只亮 1.5 秒，不等它收掉就点下一条，等会儿看到的是上一处。
+          await waitFor(
+            page,
+            "上一处落点框收掉",
+            () => !document.querySelector('[data-testid="kg-para-frame"]'),
+            { timeout: 5000 },
+          );
+          const clickedAt = Date.now();
           await page.locator(`[data-testid="outline-point-${pick.key}-${pick.at}"]`).click();
-          await page.waitForTimeout(1600);
+          // 落点框只亮 1.5 秒，跳转要滚、要等页面渲染才出：盯着等它出来、记下等了多久。
+          // 定死了等 1.6 秒再去读，出得早的那几条框已经收了（rebase 后重跑的那一轮读丢过一条）。
+          let frameAfterMs: number | null = null;
+          for (let waited = 0; waited < 12_000; waited += 100) {
+            if (
+              await page.evaluate(() => !!document.querySelector('[data-testid="kg-para-frame"]'))
+            ) {
+              frameAfterMs = Date.now() - clickedAt;
+              break;
+            }
+            await page.waitForTimeout(100);
+          }
+          // 框出来了再给文本层一点时间画完（框还要亮一秒多，来得及读）。
+          await page.waitForTimeout(300);
           const landing = await page.evaluate(() => {
             const frame = document.querySelector<HTMLElement>('[data-testid="kg-para-frame"]');
             const flash = document.querySelector<HTMLElement>('[data-testid="kg-flash"]');
@@ -521,6 +542,7 @@ describe.skipIf(!RUN)("P5E2 验收取证（联调桥 + 隔离副本 + 启用中�
             anchor,
             landingPage: landing.pageNumber,
             hasFrame: landing.hasFrame,
+            frameAfterMs,
             needleFoundInLayer: found,
             paragraph: inputs[pick.key]?.paragraphs[pick.source - 1] ?? null,
             screenshot: file,
