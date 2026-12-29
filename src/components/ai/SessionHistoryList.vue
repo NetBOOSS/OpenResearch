@@ -44,12 +44,19 @@ const groups = computed(() => {
   return grouped.filter((group) => group.items.length > 0);
 });
 
-/** 作用域徽标的短名（消息气泡与历史行共用）。 */
+/** 作用域徽标的短名与淡底色档（v0.4 R1/T4，原型 page-3 的 s-doc / s-dir / s-app）。 */
 function scopeBadgeOf(item: ChatSession): string {
   if (item.scope === "directory") {
     return "目录级";
   }
   return item.scope === "document" ? "文档级" : "软件级";
+}
+
+function scopeTintOf(item: ChatSession): string {
+  if (item.scope === "directory") {
+    return "tint-dir";
+  }
+  return item.scope === "document" ? "tint-doc" : "tint-app";
 }
 
 /** 正在改名的会话与输入框里的新名字（一次只改一个）。 */
@@ -120,7 +127,7 @@ async function commitRename(item: ChatSession) {
               @click="emit('select', item.id)"
             >
               <span class="session-name">{{ item.title }}</span>
-              <span class="session-tag">{{ scopeBadgeOf(item) }}</span>
+              <span class="session-tag" :class="scopeTintOf(item)">{{ scopeBadgeOf(item) }}</span>
               <span
                 v-if="item.id === chat.turnSessionId"
                 class="session-running"

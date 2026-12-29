@@ -11,6 +11,7 @@ import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
 import { listCollections } from "../../api/collections";
 import { refinePaperTitle } from "../../reader/title-refine";
+import { pageCache } from "../../reader/backfill";
 import { formatStoredTimeAsLocal } from "../../time";
 import {
   type ImportOutcome,
@@ -20,6 +21,7 @@ import {
   filterPdfPaths,
   importPdfs,
   listPapers,
+  papersMissingPageTexts,
   pickPdfFiles,
   updatePaper,
 } from "../../api/library";
@@ -308,6 +310,38 @@ async function refresh() {
     notices.value = [{ kind: "error", text: `加载文献列表失败：${String(e)}` }];
   }
   void loadCollectionNames();
+  void loadMissingPageTexts();
+}
+
+/**
+ * 页缓存状态点（v0.4 R1/T4，原型 page-2）：没有页面文字的 = 灰「未开始」；
+ * 补齐 worker 正在抽的那篇 = 黄「补齐中」；最近一次失败里点了名的 = 红「失败」；
+ * 其余 = 绿「已缓存」。缺页清单随列表一起重读。
+ */
+const missingPageTextIds = ref<Set<number>>(new Set());
+
+async function loadMissingPageTexts() {
+  try {
+    missingPageTextIds.value = new Set(
+      (await papersMissingPageTexts(500)).map((paper) => paper.id),
+    );
+  } catch {
+    // 不在应用里跑（测试 / 浏览器调试）：当作全部已缓存，不画灰点。
+    missingPageTextIds.value = new Set();
+  }
+}
+
+function cacheDotOf(paper: PaperRecord): { cls: string; label: string } {
+  if (pageCache.currentTitle !== "" && pageCache.currentTitle === paper.title) {
+    return { cls: "dot-yellow", label: "补齐中" };
+  }
+  if (pageCache.error !== "" && pageCache.error.includes(paper.title)) {
+    return { cls: "dot-red", label: "失败" };
+  }
+  if (missingPageTextIds.value.has(paper.id)) {
+    return { cls: "dot-grey", label: "未开始" };
+  }
+  return { cls: "dot-green", label: "已缓存" };
 }
 
 function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error"; text: string } {
@@ -578,6 +612,16 @@ function onRowDragStart(paperId: number, event: DragEvent) {
         @dragstart="onRowDragStart(paper.id, $event)"
       >
         <div class="cell-title">
+          <!-- 页缓存状态点（v0.4 R1/T4，原型 page-2 的 cell-title 圆点）：
+               绿=已缓存、黄=补齐中、红=失败、灰=未开始；悬停写明。 -->
+          <span
+            class="dot"
+            :class="cacheDotOf(paper).cls"
+            role="img"
+            :aria-label="`页缓存：${cacheDotOf(paper).label}`"
+            :title="`页缓存：${cacheDotOf(paper).label}`"
+            :data-testid="`cache-dot-${paper.id}`"
+          ></span>
           <span class="lib-title" :title="paper.title">
             <template v-if="paper.title.trim() !== ''">
               <template v-for="(segment, i) in segments(paper.title, paper.id)" :key="i"

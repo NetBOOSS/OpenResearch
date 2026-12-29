@@ -307,6 +307,9 @@ describe("AiPanel 会话列表（二期 C）", () => {
     const wrapper = await mountWithPaper(7, [session(1), session(2), workspace]);
     expect(items(wrapper)[2]?.find(".session-tag").text()).toBe("软件级");
     expect(items(wrapper)[0]?.find(".session-tag").text()).toBe("文档级");
+    // 徽标淡底色三档的断言在 SessionHistoryList.test.ts（挂它自己的组件）。
+    expect(items(wrapper)[0]?.find(".session-tag").classes()).toContain("tint-doc");
+    expect(items(wrapper)[2]?.find(".session-tag").classes()).toContain("tint-app");
 
     await items(wrapper)[1]?.find('[data-testid="session-select"]').trigger("click");
     await flushPromises();

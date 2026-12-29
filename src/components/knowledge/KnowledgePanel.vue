@@ -401,9 +401,24 @@ async function confirmDelete(relationId: number) {
               >
               <span class="kp-entity" :title="object">{{ object }}</span>
             </p>
-            <!-- 行尾：出处 + 置信度；人工编辑过的标「已编辑」（重新抽取时它会保留）。 -->
+            <!-- 行尾：出处 + 置信度小点 + 置信度；人工编辑过的标「已编辑」（重新抽取时它会保留）。
+                 置信度点（v0.4 R1/T4）：绿 ≥0.8、黄 ≥0.5、灰 <0.5。 -->
             <p class="kp-row-meta mono">
               P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} ·
+              <span
+                v-if="!edge.edited"
+                class="dot"
+                :class="
+                  edge.confidence >= 0.8
+                    ? 'dot-green'
+                    : edge.confidence >= 0.5
+                      ? 'dot-yellow'
+                      : 'dot-grey'
+                "
+                role="img"
+                :aria-label="`置信度 ${edge.confidence.toFixed(2)}`"
+                :title="`置信度 ${edge.confidence.toFixed(2)}`"
+              ></span>
               {{ edge.edited ? "已编辑" : edge.confidence.toFixed(2) }}
             </p>
             <span class="kp-row-actions">

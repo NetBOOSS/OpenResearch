@@ -136,6 +136,31 @@ const summaryText = computed(() => {
   }
   return parts.join("，");
 });
+
+/**
+ * 状态点（v0.4 R1/T4，原型 .dot 体系）：红=有失败、黄=进行中（正在抽 / 有排队 / 暂停）、
+ * 绿=全部抽完、灰=还没进队列。
+ */
+const dotClass = computed(() => {
+  const s = state.status;
+  if (!s) {
+    return "dot-grey";
+  }
+  if (s.failed > 0) {
+    return "dot-red";
+  }
+  if (s.current || s.pending > 0 || state.paused) {
+    return "dot-yellow";
+  }
+  return queued.value > 0 && s.done >= queued.value ? "dot-green" : "dot-grey";
+});
+
+const dotLabel = computed(
+  () =>
+    ({ "dot-red": "有失败", "dot-yellow": "进行中", "dot-green": "已完成", "dot-grey": "未开始" })[
+      dotClass.value
+    ] ?? "",
+);
 </script>
 
 <template>
@@ -145,6 +170,15 @@ const summaryText = computed(() => {
         打开过的文献会在后台自动整理成知识图谱（科研大脑的数据来源），用来回答「这几篇方法之间什么关系」这类问题。后台自动进行，可暂停。
       </p>
       <div class="cache-line" data-testid="brain-summary">
+        <span
+          v-if="state.loaded"
+          class="dot"
+          :class="dotClass"
+          role="img"
+          :aria-label="`抽取状态：${dotLabel}`"
+          :title="`抽取状态：${dotLabel}`"
+          data-testid="brain-status-dot"
+        ></span>
         {{ state.loaded ? summaryText : "读取中…" }}
       </div>
       <div
