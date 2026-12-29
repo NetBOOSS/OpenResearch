@@ -102,6 +102,14 @@ import {
   saveNoteContent,
 } from "../../reader/annotationStore";
 import { knowledgeJump } from "../../reader/knowledgeStore";
+// 知识跳转的落点（P5B3/E2）：在文本层 / 缓存页文本 / 版面里找命中与它所在的段落。
+import {
+  blockRectPx,
+  blocksForText,
+  findTextInLayer,
+  paragraphInPageText,
+} from "../../reader/knowledgeLanding";
+import type { TextRange } from "../../reader/textMarks";
 import {
   addHighlight,
   highlightsOf,
@@ -797,38 +805,152 @@ watch(
   },
 );
 
-// 「知识」标签点「跳到出处」（四期 M2）：翻页由 openRequest 总线负责，这里只负责
-// 在落定后的那一页上把出处实体闪一下——在文本层里找实体文本的首个落点，画一个
-// 短暂的高亮浮层（不碰备注 / 底色的标记，纯视觉提示）。找不到就不闪（页已翻到位）。
-watch(knowledgeJump, (request) => {
-  if (request !== null && request.paperId === props.paper.id) {
-    flashKnowledgeText(request.page, request.text, 0);
-  }
-});
-
-function flashKnowledgeText(page: number, text: string, attempt: number) {
-  const layer = textLayers.get(page);
-  const host = pageElementOf(page);
-  const needle = text.trim();
-  if (!layer || !host) {
-    // 页还没渲染（翻页途中）：等一等再试，最多 ~5 秒。
-    if (attempt < 20) {
-      setTimeout(() => flashKnowledgeText(page, text, attempt + 1), 250);
+// ---------- 知识跳转的落点（四期 M2 建；五期第 3 批 E 线 P5B3/E2 升级到段）----------
+// 「脉络」点节名、「知识」标签 / 3D 全屏点「跳出处」、科研大脑详情的来源行，都发 knowledgeJump：
+// 翻到那一页，把命中的原文滚到视口中间，闪 1.5 秒，并把包含命中的原文段落框 1.5 秒
+// （段落矩形取自排版保真的版面）。只承诺到段：文本层里找不到命中、或那一页没画出文本层时，
+// 退回按缓存页文本的段落定位；再找不到就只翻页。浮层是纯视觉提示，不碰备注 / 底色的标记。
+watch(
+  knowledgeJump,
+  (request) => {
+    if (request === null || request.paperId !== props.paper.id) {
+      return;
     }
-    return;
+    // 接下了就从总线上摘掉：换篇后阅读器重新挂载时不重放上一次的。
+    knowledgeJump.value = null;
+    // 阅读器刚挂载（下面的 immediate）时，这一段要用的东西还没初始化完：让出一拍再落地。
+    void Promise.resolve().then(() => landKnowledgeJump(request.page, request.text));
+  },
+  // immediate：从科研大脑跳到另一篇文献时，请求先于阅读器发出——App 打开那一篇、阅读器
+  // 重新挂载的那一刻请求已经在总线上，不等「变化」这一下就永远接不到。
+  { immediate: true },
+);
+
+/** 落点浮层（闪一下的命中 + 段落框）与等待用的计时器：新的一次落地先清上一次的。 */
+const landingOverlays: HTMLElement[] = [];
+let knowledgeTimer: ReturnType<typeof setTimeout> | null = null;
+let landingToken = 0;
+/** 等滚动停稳：每 60ms 量一次，至少等 180ms（给平滑滚动起步），最多 1.5 秒。 */
+const LANDING_STEP_MS = 60;
+const LANDING_MIN_MS = 180;
+const LANDING_MAX_MS = 1500;
+/** 闪烁与段落框的停留时长（视觉增强，不加码）。 */
+const LANDING_SHOW_MS = 1500;
+/** 那一页没在视口里时要等它渲染出文本层，最多等这么久。 */
+const LANDING_RENDER_MS = 5000;
+
+function clearKnowledgeLanding() {
+  if (knowledgeTimer !== null) {
+    clearTimeout(knowledgeTimer);
+    knowledgeTimer = null;
   }
-  if (needle === "") {
-    return;
+  for (const overlay of landingOverlays) {
+    overlay.remove();
   }
-  const pageText = layerTextOf(layer).toLowerCase();
-  const index = pageText.indexOf(needle.toLowerCase());
-  if (index < 0) {
-    return;
-  }
-  const start = pointOfOffset(layer, index);
-  const end = pointOfOffset(layer, index + needle.length);
+  landingOverlays.length = 0;
+}
+
+// 缩放后页面重画，浮层的像素位置就对不上了：直接收掉。
+watch(effectiveScale, clearKnowledgeLanding);
+onBeforeUnmount(clearKnowledgeLanding);
+
+/** 这一页现挂着的文本层（单页模式下换页会留下上一层：已从文档里摘掉的不算）。 */
+function liveLayerOf(page: number): HTMLElement | null {
+  const layer = textLayers.get(page);
+  return layer?.isConnected ? layer : null;
+}
+
+/** 每 LANDING_STEP_MS 问一次 condition；这次落地已被新的一次顶掉、或到时限就不再等。 */
+function landingWait(
+  alive: () => boolean,
+  condition: () => boolean,
+  timeout: number,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const startedAt = performance.now();
+    const tick = () => {
+      if (!alive()) {
+        resolve(false);
+        return;
+      }
+      if (condition()) {
+        resolve(true);
+        return;
+      }
+      if (performance.now() - startedAt >= timeout) {
+        resolve(false);
+        return;
+      }
+      knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+    };
+    tick();
+  });
+}
+
+/**
+ * 等一次平滑滚动到位：盯目标的位置，连续两拍不动、或已经落在视口中间，就算到了。
+ * 平滑滚动没有统一的「滚完」事件（scrollend 要新系统才一定有）。
+ */
+function landingSettled(alive: () => boolean, target: HTMLElement): Promise<void> {
+  return new Promise((resolve) => {
+    let last: number | null = null;
+    let still = 0;
+    let waited = 0;
+    const tick = () => {
+      if (!alive()) {
+        resolve();
+        return;
+      }
+      const rect = target.getBoundingClientRect();
+      waited += LANDING_STEP_MS;
+      still = last !== null && Math.abs(rect.top - last) < 1 ? still + 1 : 0;
+      last = rect.top;
+      const port = scrollEl.value?.getBoundingClientRect();
+      const centered =
+        !port || Math.abs((rect.top + rect.bottom) / 2 - (port.top + port.height / 2)) < 24;
+      if ((waited >= LANDING_MIN_MS && (centered || still >= 2)) || waited >= LANDING_MAX_MS) {
+        resolve();
+        return;
+      }
+      knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+    };
+    knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+  });
+}
+
+/**
+ * 在页上摆一个浮层盒（页内像素位置）。停稳之前它是隐形的（visibility，不是 opacity：
+ * 隐形也占位、也量得出位置），只当滚动目标。
+ */
+function mountLandingBox(
+  host: HTMLElement,
+  box: { left: number; top: number; width: number; height: number },
+  zIndex: number,
+): HTMLElement {
+  const element = document.createElement("div");
+  element.style.cssText =
+    `position:absolute;left:${box.left}px;top:${box.top}px;` +
+    `width:${box.width}px;height:${box.height}px;pointer-events:none;visibility:hidden;z-index:${zIndex}`;
+  host.appendChild(element);
+  landingOverlays.push(element);
+  return element;
+}
+
+/** 停稳之后才亮：亮 900ms，再用 500ms 淡出，1.5 秒整收掉（与原来的闪一样长）。 */
+function revealLandingBox(element: HTMLElement, look: string) {
+  element.style.visibility = "visible";
+  element.style.cssText += `;${look};transition:opacity 500ms ease 900ms`;
+  requestAnimationFrame(() => {
+    element.style.opacity = "0";
+  });
+}
+
+/** 命中在页面里的像素位置（按命中的文字范围量；量不出返回 null）。 */
+function hitBoxOf(layer: HTMLElement, host: HTMLElement, hit: TextRange) {
+  const start = pointOfOffset(layer, hit.start);
+  const end = pointOfOffset(layer, hit.end);
   if (!start || !end) {
-    return;
+    return null;
   }
   const range = document.createRange();
   range.setStart(start.node, start.offset);
@@ -836,30 +958,165 @@ function flashKnowledgeText(page: number, text: string, attempt: number) {
   const rect = rectOf(range);
   const hostRect = host.getBoundingClientRect();
   if (!rect || rect.width === 0) {
+    return null;
+  }
+  // 与原来的闪一样：四周各放出一点。
+  return {
+    left: rect.left - hostRect.left - 4,
+    top: rect.top - hostRect.top - 2,
+    width: rect.width + 8,
+    height: rect.height + 4,
+  };
+}
+
+/**
+ * 这一页此刻的渲染比例与页面在页盒里的偏移：量页面的实际宽度（比用 effectiveScale 稳，
+ * 适宽之后也是对的）；量不出（没排版的测试环境）就按 effectiveScale。
+ */
+function renderedScaleOf(
+  host: HTMLElement,
+  layout: PageLayout,
+): { scale: number; offsetX: number; offsetY: number } {
+  const paper = (host.querySelector(".page-placeholder") as HTMLElement | null) ?? host;
+  const paperRect = paper.getBoundingClientRect();
+  const base = host.getBoundingClientRect();
+  return {
+    scale:
+      paperRect.width > 0 && layout.pageWidth > 0
+        ? paperRect.width / layout.pageWidth
+        : effectiveScale.value,
+    offsetX: paperRect.left - base.left,
+    offsetY: paperRect.top - base.top,
+  };
+}
+
+/** 包含这段原文的块：不止一个时取离命中最近的那个（同一个名字一页里出现几次）。 */
+function paragraphBoxOf(
+  page: number,
+  host: HTMLElement,
+  text: string,
+  near: { top: number; height: number } | null,
+): { left: number; top: number; width: number; height: number } | null {
+  const layout = pageLayoutOf(page);
+  if (!layout) {
+    return null;
+  }
+  const blocks = blocksForText(layout, text);
+  if (blocks.length === 0) {
+    return null;
+  }
+  const { scale, offsetX, offsetY } = renderedScaleOf(host, layout);
+  const boxes = blocks.map((block) => blockRectPx(layout, block, scale));
+  const middle = (box: { top: number; height: number }) => box.top + box.height / 2;
+  const chosen = near
+    ? boxes.reduce((best, box) =>
+        Math.abs(middle(box) - middle(near)) < Math.abs(middle(best) - middle(near)) ? box : best,
+      )
+    : boxes[0]!;
+  return {
+    left: offsetX + chosen.left,
+    top: offsetY + chosen.top,
+    width: chosen.width,
+    height: chosen.height,
+  };
+}
+
+/** 文本层里找到了命中：先把命中滚到视口中间，停稳了再闪、再把段落框出来。 */
+async function landOnHit(
+  page: number,
+  host: HTMLElement,
+  layer: HTMLElement,
+  hit: TextRange,
+  token: number,
+): Promise<void> {
+  const alive = () => token === landingToken;
+  const box = hitBoxOf(layer, host, hit);
+  if (!box) {
     return;
   }
-  // 同页旧闪浮层先拿掉。
-  host.querySelectorAll(".kg-flash").forEach((element) => element.remove());
-  const flash = document.createElement("div");
+  const flash = mountLandingBox(host, box, 6);
+  flash.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  await landingSettled(alive, flash);
+  if (!alive()) {
+    return;
+  }
   flash.className = "kg-flash";
   flash.dataset.testid = "kg-flash";
-  flash.style.cssText = [
-    "position:absolute",
-    `left:${rect.left - hostRect.left - 4}px`,
-    `top:${rect.top - hostRect.top - 2}px`,
-    `width:${rect.width + 8}px`,
-    `height:${rect.height + 4}px`,
-    "border-radius:3px",
-    "background:var(--hl-blue, rgba(96,165,250,0.35))",
-    "pointer-events:none",
-    "z-index:6",
-    "transition:opacity 500ms ease 900ms",
-  ].join(";");
-  host.appendChild(flash);
-  requestAnimationFrame(() => {
-    flash.style.opacity = "0";
-  });
-  setTimeout(() => flash.remove(), 1500);
+  revealLandingBox(flash, "border-radius:3px;background:var(--hl-blue, rgba(96,165,250,0.35))");
+  const frameBox = paragraphBoxOf(page, host, layerTextOf(layer).slice(hit.start, hit.end), box);
+  if (frameBox) {
+    const frame = mountLandingBox(host, frameBox, 5);
+    frame.className = "kg-para-frame";
+    frame.dataset.testid = "kg-para-frame";
+    // 与 --hl-blue 同一个蓝，线要实一点才看得见是框。
+    revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
+  }
+  knowledgeTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
+}
+
+/** 文本层里找不到命中：按缓存页文本认出它在哪一段，把那一段滚到视口中间并框出来。 */
+async function landOnParagraph(page: number, needle: string, token: number): Promise<void> {
+  const alive = () => token === landingToken;
+  const host = pageElementOf(page);
+  const entry = pageIndex?.[page - 1];
+  // 空串在 paragraphInPageText 里本来就认不出（只给了页码的跳转到这一步什么都不画）。
+  const found = host && entry ? paragraphInPageText(entry, needle) : null;
+  const box = found && host ? paragraphBoxOf(page, host, found.text, null) : null;
+  if (!host || !box) {
+    return;
+  }
+  const frame = mountLandingBox(host, box, 5);
+  frame.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  await landingSettled(alive, frame);
+  if (!alive()) {
+    return;
+  }
+  frame.className = "kg-para-frame";
+  frame.dataset.testid = "kg-para-frame";
+  revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
+  knowledgeTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
+}
+
+/**
+ * 一次知识跳转的落地：等文献加载完 → 那一页不在视口里就先翻过去、等文本层画出来 →
+ * 在文本层里找命中，找到就把命中滚到视口中间再闪、再框段落；找不到退回按段落定位。
+ * 中途又来一次新的跳转，这一次就地作废（token 对不上）。
+ */
+async function landKnowledgeJump(page: number, text: string): Promise<void> {
+  const token = ++landingToken;
+  const alive = () => token === landingToken;
+  clearKnowledgeLanding();
+  // 文献还在加载（换篇后跟着 openRequest 一起进来的跳转）：等它加载完。
+  if (!(await landingWait(alive, () => !loading.value, LANDING_RENDER_MS * 4))) {
+    return;
+  }
+  const target = clampPage(page);
+  // 那一页的文本层还没画（不在视口里，按需渲染；或单页模式下还没切过去）：先翻过去。
+  // 已经有一次奔向这一页的滚动在路上（openRequest 的跳页）就不重复发起。
+  if (!liveLayerOf(target) && landingPage !== target) {
+    goToPage(target);
+  }
+  const layered = await landingWait(alive, () => liveLayerOf(target) !== null, LANDING_RENDER_MS);
+  if (!alive()) {
+    return;
+  }
+  const needle = text.trim();
+  // 段落矩形取自排版保真的版面：版面还在建（全文还在抽）就等它一下，等不到也先把页翻到位。
+  if (needle !== "" && pageLayoutOf(target) === undefined) {
+    await landingWait(alive, () => pageLayoutOf(target) !== undefined, LANDING_RENDER_MS);
+  }
+  if (!alive()) {
+    return;
+  }
+  const layer = liveLayerOf(target);
+  const host = pageElementOf(target);
+  if (layered && layer && host && needle !== "") {
+    const hit = findTextInLayer(layerTextOf(layer), needle);
+    if (hit && hitBoxOf(layer, host, hit)) {
+      return landOnHit(target, host, layer, hit, token);
+    }
+  }
+  return landOnParagraph(target, needle, token);
 }
 
 const notesByPage = computed(() => {

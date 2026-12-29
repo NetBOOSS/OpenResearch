@@ -21,6 +21,8 @@ import { noteStore, noteUi, requestNoteJump } from "../../../reader/annotationSt
 import { highlightStore } from "../../../reader/highlightStore";
 import { SEARCH_DEBOUNCE_MS } from "../../../reader/useTextSearch";
 import { pointOfOffset } from "../../../reader/textMarks";
+// 知识跳转的总线（P5B3/E2 落点的用例直接往总线上发请求）。
+import { knowledgeJump, requestKnowledgeJump } from "../../../reader/knowledgeStore";
 import type { HighlightRecord } from "../../../api/highlights";
 
 // 上面 M5 的用例会把 document.getSelection 换成假的（不还原）；R4/T5 的用例要在真的
@@ -4343,5 +4345,197 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
     );
     expect(marked(".hl-yellow")).toBe(`${line1}${line2}`);
     expect(block.classes()).toContain("tint-yellow");
+  });
+});
+
+// ── 知识跳转的落点（五期第 3 批 E 线，P5B3/E2）：只承诺到段 ──────────────────────
+describe("PdfReader 知识跳转的落点（P5B3/E2）", () => {
+  /** 第 2 页有文本层也有文字内容（版面里有一块 "We apply R-GCNs to two tasks."），其余页是空壳。 */
+  function landingDoc() {
+    return {
+      numPages: 3,
+      getPage: (n: number) =>
+        Promise.resolve(
+          n === 2
+            ? { ...textPage(2, ["We apply R-GCNs to two tasks."]), streamTextContent: () => null }
+            : fakePage(n),
+        ),
+      destroy: () => Promise.resolve(),
+    };
+  }
+
+  /** 打开一篇（挂在文档上：文本层要 isConnected 才算现挂着的），等页级缓存那趟跑完（版面建好）。 */
+  async function openForLanding() {
+    mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: landingDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    for (let round = 0; round < 40 && mocks.savePageTexts.mock.calls.length === 0; round += 1) {
+      await flushPromises();
+    }
+    expect(mocks.savePageTexts).toHaveBeenCalled();
+    return wrapper;
+  }
+
+  /** jsdom 没有 scrollIntoView：记下「滚的是哪个元素、用什么参数」。 */
+  function trackScroll() {
+    const scrolled: Element[] = [];
+    const options: unknown[] = [];
+    (Element.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = function (
+      this: Element,
+      option?: unknown,
+    ) {
+      scrolled.push(this);
+      options.push(option);
+    };
+    return { scrolled, options };
+  }
+
+  const pageOf = (wrapper: VueWrapper, page: number) =>
+    wrapper.find(`[data-testid="pdf-page-${page}"]`).element;
+
+  /** 把挂起的微任务放完（知识跳转从总线到滚动之间只隔微任务，不隔计时器）。 */
+  async function flushMicrotasks() {
+    for (let round = 0; round < 40; round += 1) {
+      await Promise.resolve();
+    }
+  }
+
+  /** 等真实时间过去（挂载那一段要用真计时器：flushPromises 自己靠计时器）。 */
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("文本层里找到命中：先把命中滚到视口中间，停稳了才闪、才把段落框出来，1.5 秒后收掉", async () => {
+    const wrapper = await openForLanding();
+    const scroll = trackScroll();
+    // jsdom 不排版（Range 连 getBoundingClientRect 都没有）：给文字范围一个固定的框。
+    const box = { left: 200, top: 300, right: 260, bottom: 314, width: 60, height: 14 } as DOMRect;
+    (Range.prototype as unknown as { getBoundingClientRect: () => DOMRect }).getBoundingClientRect =
+      () => box;
+    try {
+      vi.useFakeTimers();
+      requestKnowledgeJump(7, 2, "R-GCNs");
+      // 接下了就从总线上摘掉（换篇后阅读器重新挂载时不重放）。
+      await flushMicrotasks();
+      expect(knowledgeJump.value).toBeNull();
+
+      // 命中浮层先隐形地摆好当滚动目标：滚的是它，滚到视口中间；这时还没开始闪。
+      expect(scroll.scrolled).toHaveLength(1);
+      expect(scroll.scrolled[0]?.parentElement).toBe(pageOf(wrapper, 2));
+      expect(scroll.options[0]).toEqual({ block: "center", behavior: "smooth" });
+      expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="kg-para-frame"]').exists()).toBe(false);
+
+      // 滚动停稳（至少等 180ms）：闪亮起来，同时把包含命中的原文段落框出来。
+      await vi.advanceTimersByTimeAsync(240);
+      const flash = wrapper.find('[data-testid="pdf-page-2"] [data-testid="kg-flash"]');
+      const frame = wrapper.find('[data-testid="pdf-page-2"] [data-testid="kg-para-frame"]');
+      expect(flash.exists()).toBe(true);
+      expect((flash.element as HTMLElement).style.visibility).toBe("visible");
+      expect((flash.element as HTMLElement).style.transition).toContain("900ms");
+      // 段落框取自排版保真的版面（这一页那一块的矩形）。
+      expect(frame.exists()).toBe(true);
+      expect((frame.element as HTMLElement).style.visibility).toBe("visible");
+      expect((frame.element as HTMLElement).style.borderStyle).toBe("solid");
+      // 只滚了一次：段落框跟着命中走，不再滚第二回。
+      expect(scroll.scrolled).toHaveLength(1);
+
+      // 1.5 秒后两样都收掉。
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="kg-para-frame"]').exists()).toBe(false);
+    } finally {
+      delete (Range.prototype as unknown as { getBoundingClientRect?: unknown })
+        .getBoundingClientRect;
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("文本层里量不出命中的框：退回按缓存页文本认出段落，把那一段滚到视口中间并框出来", async () => {
+    const wrapper = await openForLanding();
+    const scroll = trackScroll();
+    try {
+      vi.useFakeTimers();
+      // 不给 Range 的框（jsdom 量出来宽是 0）：走段落兜底。
+      requestKnowledgeJump(7, 2, "R-GCNs");
+      await flushMicrotasks();
+      // 段落框先隐形地滚到视口中间，停稳了才亮。
+      expect((scroll.scrolled[0] as HTMLElement | undefined)?.dataset.testid).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(240);
+      expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
+      const frame = wrapper.find('[data-testid="pdf-page-2"] [data-testid="kg-para-frame"]');
+      expect(frame.exists()).toBe(true);
+      expect((frame.element as HTMLElement).style.visibility).toBe("visible");
+      expect(scroll.scrolled[0]).toBe(frame.element);
+      expect(scroll.options[0]).toEqual({ block: "center", behavior: "smooth" });
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("那一页还没出文本层：先翻过去再落地；只给页码不给文字就只翻页", async () => {
+    const wrapper = await openForLanding();
+    const scroll = trackScroll();
+    try {
+      vi.useFakeTimers();
+      // 第 3 页是空壳页（没有文本层）：跳过去只翻页（页顶滚到视口顶），不出任何浮层。
+      requestKnowledgeJump(7, 3, "");
+      await flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(scroll.scrolled[0]).toBe(pageOf(wrapper, 3));
+      expect(scroll.options[0]).toEqual({ block: "start", behavior: "smooth" });
+      expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+      expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="kg-para-frame"]').exists()).toBe(false);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("请求先于阅读器发出（从科研大脑跳到另一篇）：阅读器挂载那一刻接住，不丢也不重放", async () => {
+    const scroll = trackScroll();
+    // 这一条用真实计时器（挂载那一段里 flushPromises 自己靠计时器）；jsdom 量不出文字的框，
+    // 落地走的是段落兜底：段落框滚到视口中间。
+    const landed = () =>
+      scroll.scrolled.filter((el) => (el as HTMLElement).dataset.testid === "kg-para-frame");
+    try {
+      // 换篇时 App 先发请求、再挂阅读器：请求在总线上等着。
+      knowledgeJump.value = { paperId: 7, page: 2, text: "R-GCNs", nonce: 41 };
+      mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+      mocks.loadPdf.mockImplementation(async () => ({
+        doc: landingDoc(),
+        destroy: () => Promise.resolve(),
+      }));
+      const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+      await flushPromises();
+      // 挂载那一刻就接下了（不等「变化」）：总线上的请求已摘掉。
+      expect(knowledgeJump.value).toBeNull();
+      await wait(500);
+      expect(landed()).toHaveLength(1);
+      expect(landed()[0]?.parentElement).toBe(pageOf(wrapper, 2));
+      expect(wrapper.find('[data-testid="kg-para-frame"]').exists()).toBe(true);
+      wrapper.unmount();
+
+      // 收起这篇再打开：总线上已经没有请求，不再重放。
+      const before = scroll.scrolled.length;
+      const again = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+      await flushPromises();
+      await wait(300);
+      expect(scroll.scrolled.length).toBe(before);
+      expect(again.find('[data-testid="kg-para-frame"]').exists()).toBe(false);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("别的文献的请求不接；留在总线上等那篇的阅读器", async () => {
+    const wrapper = await openForLanding();
+    requestKnowledgeJump(8, 2, "R-GCNs");
+    await nextTick();
+    expect(knowledgeJump.value?.paperId).toBe(8);
+    expect(wrapper.find('[data-testid="kg-flash"]').exists()).toBe(false);
+    knowledgeJump.value = null;
   });
 });
