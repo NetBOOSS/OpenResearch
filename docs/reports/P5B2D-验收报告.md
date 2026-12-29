@@ -1,0 +1,263 @@
+# P5B2D 验收报告：五期 B2 D 线（备注来源标签+搜索 / 中文书签名 / 并排长跳页修复）
+
+- 日期：2026-12-29　开发：claude worker（五期第 2 批 D 线，工位 flatback）
+- 分支：`feature/p5-b2-notes`（基于 main `c78ffb0` = v0.4.0；未推送）
+- 代码提交：
+  - `914cd9a` `feat(notes): record which side a note was added on, with search and filter (P5B2/D1)`
+  - `f207f18` `feat(reader): Chinese names for PDF bookmarks from the translated outline (P5B2/D2)`
+  - `6bdece1` 修复并排长跳页弹回（回声判定加值判据）——方案 A 裁定随本批提交
+  - 文档提交（本报告、证据合订本、10 张截图）
+- 三枚代码提交逐枚串「`pnpm verify` + `cargo test`」（pipefail、`&&` 接提交），全绿。
+- 任务：D1 备注来源标签 + 搜索 + 筛选（owner 反馈 4）；D2 中文书签名（owner 反馈 5 后半）；
+  另：D2 真窗口取证时撞到 main 上既有的并排长跳页弹回缺陷，已定位、修复并验绿，
+  协调方裁定（msg_96f694384742）方案 A：随本批 D 分支提交。
+- 接口约定：协调方（msg_2b8cd5b40273）要求把书签中文名匹配抽成纯函数
+  `src/reader/outlineZh.ts` 的 `matchTitleZh` 供第 3 批 E 线复用；已按约定导出并把确切签名
+  回给协调方（msg_9d4c211bc8cc），E 线按 `outlineTitleZh` 接线。
+- **总结论：D1、D2 验收点全部通过；长跳页修复真窗口验到「修前 3 / 21、修后 13 / 21」。**
+  证据：`docs/reports/assets/p5b2d-*`（10 张 WebKit 真窗口截图 + 证据合订本 `p5b2d-evidence.txt`）。
+
+---
+
+## 〇、环境与测法
+
+- **门禁**：`pnpm verify`（prettier / eslint / vue-tsc / vitest / sidecar / clippy）+
+  `cargo test`，提交前在同一命令里用 `&&`（pipefail）与 `git commit` 串联，输出落日志
+  （`/tmp/p5b2d/gate-*.log`，读数见第五节）。
+- **WebKit 真窗口**：`pnpm tauri dev`（debug 版，macOS 15.3），`screencapture -x -o -l <winid>`
+  按窗口号截图；窗口摆在外接屏右缘只露一条（x=4066, y=60, 1280×800, alwaysOnTop，不打扰 owner）；
+  驱动走页内代理（轮询本机 hub 127.0.0.1:19927）+ 脚本文件，开发端口 1427（避开 1420）。
+- **隔离数据目录**：临时改 `tauri.conf.json` 的 identifier 为 `com.netboss.paper-reader.p5b2d`
+  （窗口/端口改动同样只在临时 worktree 或测完即还原的 flatback 工作区）：
+  - `library.db` 是 owner 库经 SQLite 备份接口做的一致副本，**建完立刻删光 `model_providers`
+    行并 VACUUM**，只留一条指向本机假上游的假配置（`http://127.0.0.1:24673/v1`，假 key，
+    模型名 `fake-p5b2d`）；`brain.auto_extract=off`、`brain.zh_backfill=off`；5 篇 PDF 复制进
+    隔离库。脚本不读不打印任何 Key；owner 真实库全程只读，mtime 未变。隔离目录用完已删。
+  - **假上游**（本机 24673，OpenAI 兼容）：书签标题名单请求回 `{"o":{"编号": 译名}}`（34 个
+    已知标题手写译名，其余回「（待译）…」）；**零真实模型调用、零 token**。
+- **合并预演**：并排态的真窗口证据取自临时 worktree（已删、不进任何分支）：
+  `main 0c09731`（含 A 线 A3 书签浮层 `92f8639`）+ D1 + D2 的合并预演。
+  原因：并排时书签栏成浮层是 A3 的改动，不在 D 线基点 c78ffb0 上；D 分支单跑时书签栏只有
+  常驻形态。D 分支单独的真窗口对照用于长跳页修复（见第三节）。预演冲突与解法见第四节。
+
+---
+
+## 一、D1：备注来源标签 + 搜索 + 筛选（`914cd9a`）
+
+### 做了什么
+
+- **迁移 0020**（`src-tauri/src/db/migrations/0020_p5b2_note_side.sql`）：
+  `ALTER TABLE notes ADD COLUMN side TEXT NOT NULL DEFAULT 'original' CHECK (side IN ('original','translated'))`。
+  存量备注一律按原文（默认值回填）；CHECK 兜住两档之外的值。
+- **Rust**（`note.rs`）：`NoteRecord.side`、`NoteInput.side`（缺省 `original`；非法值返回
+  「不支持的备注来源：…」）；`create` 落库、`COLUMNS` / `row_to_record` 同步；
+  IPC 契约（serde 缺 `side` 字段按原文）有单测。`bridge/tools.rs` 只加了 `side: None` 一行
+  （助手写的位置备注保持原文，纯编译所需）。
+- **前端**：`api/annotations.ts` 加 `NoteSide`、`NoteRecord.side`、`NoteInput.side?`；
+  `annotationStore.createTextNote` 入参加 `side?`。
+  `PdfReader.vue` 三行：原文侧 `onTextDraftSave` 传 `side: "original"`；译文侧
+  `onTranslatedDraftSave` **只加 `side: "translated"` 一个实参**（锚定逻辑一行未动）；
+  草稿图钉的 `draftNote` 加 `side: "original"`。
+- **`NotesPanel.vue`**：
+  - 徽标旁来源小标签：原文描边、译文实底（主题 accent）；`data-testid="note-side-original|translated"`，
+    条目上有 `data-side`；未知/缺失的 side 显示并筛为原文（老缓存安全）。
+  - 搜索框（`notes-search`）：对正文与引文做大小写不敏感的包含过滤（备注全在内存）；
+    筛选时显示「匹配 N 条 · 共 M 条」；无命中显示「没有匹配的备注。」（`notes-no-match`）。
+  - 来源筛选分段：全部 / 原文 / 译文（`notes-side-all|original|translated`）。
+  - **默认排序仍是按页码**（不变）；「来源」「排序」两行控件各带一个 mono 说明标签，
+    分段按钮沿用全局 `.seg` 圆角样式（入口可见性）。
+- 提醒：原文侧 `onTextDraftSave` 的 `createTextNote`（任务书行号 1132、D2 改动后现 1151 行）
+  传 `side: "original"`；译文侧 `onTranslatedDraftSave` 的 `createTextNote`（任务书 1982、
+  现 2002 行）只加 `side: "translated"` 一个实参。
+
+### 单测与变异
+
+- `note.rs` 3 条：`note_side_is_stored_and_defaults_to_original`、
+  `note_side_rejects_values_outside_the_two`、`note_input_deserializes_with_and_without_side`。
+- `migrations.rs` 1 条：`upgrading_a_v19_database_marks_existing_notes_as_original`
+  （0019 库带位置/文字锚备注升级 → 均为 original；CHECK 拒非法值；重放不多记）。
+- `NotesPanel.test.ts` +5 条（标签 / 存量与未知值按原文 / 搜索命中·引文·无命中·清空 /
+  筛选叠加搜索 / 默认按页码 + 排序入口可见 + 按时间）。
+- `PdfReader.test.ts`：原文侧文字备注断言 `side: "original"`（严格相等）；
+  译文侧两处断言 `side: "translated"`。
+- 变异检查 8 条（译文侧 side 改 original、原文侧不传、搜索区分大小写、不查引文、筛选不生效、
+  来源一律当原文、默认排序改按时间、计数不随筛选变）**全部被测试咬住**。
+
+### 真窗口读数（第 9 篇，隔离库）
+
+- 隔离库 `notes` 回读：
+  `10|1|position|original|P5B2D 原文侧备注：这里是原文上加的。`
+  `11|1|text|translated|P5B2D 译文侧备注：在译文上加的。|301|818`
+  （原文侧为放置模式位置备注；译文侧为译文栏选中文字后右键「添加备注」；锚仍是原文口径。）
+- 备注面板 4 条：两条新的分别带「原文」「译文」标签；库副本里原有的 2 条（存量）均为「原文」。
+- 搜索「译文侧」→ 1 条（`annotation-item-11`），「匹配 1 条 · 共 4 条」。
+- 搜索「绝无此词 P5B2D」→ 0 条，显示「没有匹配的备注。」，「匹配 0 条 · 共 4 条」（不是空状态）。
+- 清空搜索 → 4 条全回；点「按时间」→ 11(22:29) → 10(22:27) → 9 → 8（降序）；排序入口可见、
+  `aria-pressed=true`。
+
+### 截图
+
+- `p5b2d-notes-sides.png`：备注面板，原文/译文侧标签可辨
+- `p5b2d-search-hit.png`：搜索命中（「译文侧」→ 1 条）
+- `p5b2d-search-miss.png`：搜索无命中（「没有匹配的备注。」）
+- `p5b2d-time-sort.png`：按时间排序 + 「来源」「排序」两行控件
+
+---
+
+## 二、D2：中文书签名（`f207f18`）
+
+### 做了什么
+
+**A. 零成本匹配（纯函数，`src/reader/outlineZh.ts`）**
+
+- `stripOutlineNumber`：去行首编号（`3.2`、`A.4.1`、`A` 这类后跟空白的编号；不认罗马数字；
+  `5G Networks`、`L1 versus L2` 不误伤）；书签与段原文走同一个函数。
+- `segmentsOnPage(pageText, segments)`：段原文（空白压一）与本页某个段落**整段相等**才算在这一页上。
+- `matchTitleZh(title, pageSegments)`：去编号后不分大小写逐字相等 → 那一段经
+  `cleanTranslatedText` 清洗、空白压一的译文；段原文 ≤ 90 字（`TITLE_SEGMENT_MAX_CHARS`）；
+  `status` 给了必须 `done`；同文多条取第一条有译文的；配不上返回 null。
+- `outlineTitleZh(title, page, segments, pageTextOf)`：上面两个连起来的便捷函数（E 线按它接线）。
+- 表驱动单测 45 条（`src/reader/__tests__/outlineZh.test.ts`），含 90/91 字边界（写死数字）、
+  未译完状态、markdown 清洗、折行、全角空格等。
+- owner 库只读复核：92 条书签零成本配到 65 条（paper 8: 36/38、paper 9: 29/34、paper 2: 0/20
+  无译文；另两篇无书签），与调研读数逐篇一致。
+
+**B. 批量译名兜底（`src-tauri/src/outline_zh.rs` + 迁移 0021）**
+
+- 迁移 0021（`0021_p5b2_outline_zh.sql`）：`outline_zh(title_hash PRIMARY KEY, title, zh, created_at)`；
+  按规范化标题（空白压一）的 SHA-256 存，**跨文献共用**、先落库为准（`INSERT OR IGNORE`）。
+- `translate_titles`：规范化去重、纯中文/空标题不送、缓存命中的不再送模型、缺的按
+  `BATCH_TITLES = 60` 分批一次调用（编号名单进去、`{"o":{"编号":"译名"}}` 出来，照
+  `brain/zh.rs` 的套路；容忍围栏与前后解释）、非空结果落库、按调用方原标题回表；
+  出错整批不落半截。
+- 命令 `translate_outline_titles`（薄壳 + `run_translate_outline_titles` 本体）：
+  `api/outline.ts` 封装；`lib.rs` 登记；`examples/m5_ui_bridge.rs` 分发补上。
+- 单测 11 条（MockServer 假服务）、迁移用例 1 条。
+
+**C. 前端接线（`PdfReader.vue` + `OutlineNode.vue`；未动 `<aside class="outline-panel">` 的 v-if/class/定位）**
+
+- 打开书签栏（`toggleOutline`）时 `ensureOutlineZh()`：`await fullTextOf()`（页文本判同页）→
+  `await openTranslation(paperId)`（**只读**译文缓存，不发起翻译）→ 对还没有中文名的标题
+  一次 `translateOutlineTitles([...missing])`。**一篇一趟**（每篇只请求一次）；批量失败
+  （没配模型等）→ 书签只显示英文、清掉已请求记号，下次开书签栏重试；兜底也没译出的标题
+  本趟不重复问。
+- `outlineZhNames` computed：零成本匹配（按页缓存筛选结果）优先，兜底表其次；
+  `outlineZhRevision` 让页文本就绪后重算（缓存读失败路径靠它）。
+- `OutlineNode.vue`：每行英文（`outline-title`）+ 中文（`outline-title-zh`）两行，
+  按钮 `data-has-zh`，悬停 `title` 含双语；`zhOf` 可选 prop 递归透传。
+- `fakeBackend.ts`（溢出护栏）补 `translate_outline_titles` handler。
+- `PdfReader.test.ts` +9 条：零成本+兜底一次+跳页+一篇一趟、全零成本不调批量、无译文整篇走批量、
+  必须同一页、兜底没译出不重复问、批量失败只显英文且重开重试、慢抽取时等抽完再配不提前问兜底、
+  缓存读失败但之前读过照样配、重复标题只问一次+解析不出页码的书签走兜底。
+
+**D. 变异检查**
+
+- 前端 17 条全部咬住：首轮 14 条里 10 咬住、4 条存活（不按页筛段 / 一篇一趟的守卫 /
+  90 字常量 / 未译完状态），逐条补用例后全部咬住；另 3 条时序变异（不等 fullTextOf / 不读缓存 /
+  不通知重算）也咬住。
+- Rust 10 条最终全部有效咬住：首轮 `INSERT OR IGNORE → REPLACE` 存活（走缓存的路径到不了落库层）
+  → 补 `store_never_overwrites_an_existing_row` 直接压落库层后咬住；「不查缓存」首轮变异本身
+  编译失败（无效红），换成能编译的变异后 2 条失败咬住。
+
+### 真窗口读数（合并预演窗口：main `0c09731` + D1 + D2；第 9 篇，21 页，34 条书签）
+
+- 首次开书签栏（缓存空）：开栏中文 0 条 → 零成本先到 **29 条** → 兜底一次批量后 **34/34 条**。
+- 假上游日志：app 请求 **1 次**、正好是那 5 个配不上的标题（`Evidence Context Construction Details`、
+  `Details of Validation and Score Generation`、`Additional analyses`、`The Confidence Parameter`、
+  `Sensitivity to and`）。日志里另一条 3 条标题的是手工探针请求，不是 app。
+- 跨会话缓存：手动删掉 `outline_zh` 里 1 行并重载页面 → 33 条直接由缓存给出，只向假上游问了
+  1 条（`Sensitivity to and` → 敏感性分析）→ 34/34；隔离库 `outline_zh` 回读 5 行。
+- 不并排（常驻）：点「Experiments / 4.2 实验」→ 1 / 21 → **7 / 21**，书签栏照旧在，34 条中文行。
+- 并排浮层（A3 的浮层 + D2 的中文名）：开并排后点「书签」→ `is-floating`、`position: absolute`、
+  面板 220×688 盖在原文栏左缘；译文栏宽度开浮层前后都是 **333px**（没被挤）；双语行 34 条。
+- 并排短跳：浮层里点「Related Work / 2 相关工作」→ 原文栏 2 / 21、译文栏顶第 2 页，浮层收起。
+- 并排长跳（修后）：浮层里点「Appendix / A 附录」→ 原文栏 **13 / 21**、译文栏顶第 **13** 页，
+  浮层收起、译文栏宽 333 不变。
+
+### 截图
+
+- `p5b2d-bookmarks-docked.png`：不并排常驻双语书签栏（34 行）
+- `p5b2d-bookmarks-floating.png`：并排浮层双语书签栏（A3 浮层 + D2 中文名）
+- `p5b2d-bookmark-jump-docked.png`：常驻模式点书签 → 工具条 7 / 21
+- `p5b2d-bookmark-jump-short.png`：并排短跳 → 工具条 2 / 21
+- `p5b2d-bookmark-jump-columns.png`：并排短跳后两栏都在第 2 页（原文 + 译文）
+- `p5b2d-bookmark-jump-long.png`：并排长跳（修后）→ 工具条 13 / 21，两栏都在第 13 页
+
+---
+
+## 三、并排长跳页弹回修复（`6bdece1`，方案 A 裁定随本批）
+
+### 现场（D2 验收时撞到）
+
+- 预演窗口（修前），并排浮层里点第 13 页「Appendix」：指示器先到 13 / 21，两栏滚动停在
+  634 / 620 px（约第 2–3 页），约 0.4 秒后落定把页码算回 **3 / 21**。
+- 对照（排除本批引入）：
+  - 预演、不开书签浮层、直接调 `goToPage(13)`（与书签点的是同一个函数）：止步 9 / 21。
+  - **D 分支（只有 D1/D2、无 A3、书签栏没开、D2 代码没被调用）**，页码输入框跳 13：同样
+    13 / 21 → 3 / 21，滚动冻在 642 / 628。
+  - 预渲染 42 页后再跳：到了 5212 px（第 13 页）后约 96ms 被程序拨回 3369 px，止步 9 / 21。
+  - 结论：main 上既有缺陷，不是本批引入，也不是书签独有（页码输入、`goToPage` 同样中）。
+
+### 根因
+
+R6-B 的防回环（`PANE_ECHO_MS = 60`）只按时间窗判回声：并排同步的长平滑滚动里，引擎把随动侧
+的滚动事件攒到下一帧甚至更晚才冒，隔开 60ms 以上很常见 → 迟到的回声被当成「读者滚了这一侧」
+→ 反向 `syncPanes` 把正在平滑滚动的主侧拽回随动侧的滞后位置 → 主侧原生平滑滚动被打断。
+
+### 修法
+
+回声判定加第二条判据：该侧 `scrollTop` 仍等于上次程序赋给它的目标值（`paneEchoTarget`）；
+时间窗保留（兜住目标被滚到头顶死的情况）。`PdfReader.vue` 同步段 +36/−10；
+新增 jsdom 回归「迟到的回声不算读者滚动」。
+
+### 验证
+
+- jsdom：`PdfReader.test.ts` 117 条全绿（新回归 + 既有双向/按页对齐/收起态同步用例）。
+- 真窗口（D 分支，页码输入 1→13）：修前 **3 / 21**；修后 **13 / 21**（原文滚动 5212、
+  译文栏顶第 13 页，4 秒内稳定）。
+- 真窗口（合并预演 + 修，浮层点第 13 页书签）：两栏到第 13 页（`p5b2d-bookmark-jump-long.png`）。
+- 裁定：协调方 msg_96f694384742——方案 A，滚动修随 D 批提交；C 线已通知不做这条。
+  注：`6bdece1` 的提交说明为中文、未按 conventional 格式（裁定保留原提交，不改哈希）。
+
+---
+
+## 四、合并预演与冲突（A→D 合并时供 PM 参考）
+
+`git merge-tree --write-tree main feature/p5-b2-notes`（main = `0c09731`）报两处内容冲突，
+其余自动合入：
+
+1. `src/components/reader/PdfReader.vue`：同一个 `<OutlineNode>` 上 A3 把 `@navigate` 换成
+   `onOutlineNavigate`、D2 加了 `:zh-of="outlineZhOf"` → 两样都留
+   （`:zh-of="outlineZhOf"` + `@navigate="onOutlineNavigate"`）。`toggleOutline` 里 D2 的
+   `ensureOutlineZh()` 自动合入、无冲突。
+2. `src/components/reader/__tests__/PdfReader.test.ts`：T4.3 describe 里两边各加了用例
+   （A3 两条浮层用例 + 改标题的「无书签：入口隐藏（并排译文开着时也一样）」；D2 九条）→
+   两块都留（D2 块在前、A3 块在后，标题用 A3 的）。
+
+预演解完后：`pnpm typecheck` 0 错；3 个测试文件 183 passed（PdfReader 118、outlineZh 45、
+NotesPanel 20）。预演 worktree 已删；按 PM 指示不自行 rebase，合并与冲突由 PM 处理。
+
+---
+
+## 五、门禁
+
+- D1 提交（`914cd9a`）：`pnpm verify` exit 0——vitest 75 文件 1200 passed（8 skipped）、
+  sidecar 42 passed、clippy 干净；`cargo test` 403 passed / 0 failed / 6 ignored。
+- D2 提交（`f207f18`）：`pnpm verify` exit 0——vitest 76 文件 1254 passed（8 skipped）、
+  sidecar 42 passed、clippy 干净；`cargo test` 415 passed / 0 failed / 6 ignored。
+- `6bdece1` 与文档提交：见 `gate-docs.log` 与提交记录（收尾 `pnpm verify` + `cargo test` 全绿）。
+
+---
+
+## 六、已知边界与遗留
+
+- **真实模型译名质量没验**：批量译名在真窗口里走的是本机假上游（零 token）；协议解析与缓存
+  由 Rust 单测（MockServer）覆盖。真实模型对书签标题的译名质量留给真机试用。
+- **书签中文名的兜底只到「整篇一次批量调用」**：模型回空串的标题不落库、本趟不重复问，
+  下次打开书签栏会再试（每趟至多一次调用）。
+- **译文侧备注的锚**：仍是原文口径（页码 + 文字偏移 + 引文），不改译文块位置。
+- **并排态证据来自合并预演**（A3 + D）：D 分支单独没有并排浮层（那是 A3 的改动）；
+  PM 按 A→D 合并后即与预演一致。
+- **`6bdece1` 提交说明格式**：中文、无 conventional 前缀与尾注（裁定保留原提交）。
+- 顺带发现（不在本批）：`/tmp/p5b2c` 与 `~/Library/Application Support/com.netboss.paper-reader.p5b2c`
+  是 C 线的隔离目录，未碰。
