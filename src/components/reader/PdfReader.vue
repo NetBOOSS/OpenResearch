@@ -23,12 +23,12 @@ import SearchBar from "./SearchBar.vue";
 import AppIcon from "../common/AppIcon.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslationPinRail from "./TranslationPinRail.vue";
-import TranslatedPageLayer from "./TranslatedPageLayer.vue";
+import TranslatedPageLayer, { type TranslatedBlockMark } from "./TranslatedPageLayer.vue";
 import NoteEditor from "./NoteEditor.vue";
 import NoteFlag from "./NoteFlag.vue";
 import NotePin from "./NotePin.vue";
 import type { NoteRecord } from "../../api/annotations";
-import type { HighlightColor } from "../../api/highlights";
+import type { HighlightColor, HighlightRecord } from "../../api/highlights";
 import type { PdfDocument } from "../../reader/pdfjs";
 import { loadPdf } from "../../reader/pdfjs";
 import {
@@ -45,18 +45,28 @@ import { createTextSearch } from "../../reader/useTextSearch";
 import { matchTitleZh, segmentsOnPage } from "../../reader/outlineZh";
 import { translateOutlineTitles } from "../../api/outline";
 import {
+  blockViewOf,
   buildPageLayouts,
+  sliceByFraction,
   translationTextWithoutTables,
+  type LayoutBlock,
   type PageLayout,
 } from "../../reader/translateLayout";
+import {
+  mapRange,
+  mapSelectionAcrossBlocks,
+  type AlignmentBlock,
+} from "../../reader/translationAlign";
 import {
   anchorRect,
   clearMarks,
   endRectOf,
   lineTextOf,
+  offsetsIntoQuote,
   pageTextOf as layerTextOf,
   placeAnchor,
   pointOfOffset,
+  quoteRangeIntoPage,
   rangeOffsets,
   rectOf,
   resolveMarkOffsets,
@@ -1707,19 +1717,104 @@ watch(pinPages, (pages, before) => {
   rebuildMarks(new Set([...pages, ...(before ?? [])]));
 });
 
-// ---------- 译文侧的标记映射（R6-B/D3）：备注计数与底色按原文锚对到译文块上 ----------
-/** 一个译文块上挂的标记。 */
-interface TranslatedBlockMark {
-  /** 锚在这个块盖住的原文段上的文字备注条数。 */
-  notes: number;
-  /** 压在这个块上的底色（多条重叠取第一条）。 */
-  color: HighlightColor | null;
+// ---------- 译文侧的标记映射（R6-B/D3、P5B2/C2）：备注计数与底色按原文锚对到译文块上 ----------
+
+/**
+ * 这一块对位用的原文（对齐层的一头）与它在块原文里的起点。一般是整块的原文；同一段被栏切成
+ * 几块时（键只差末位的几块：原文是同一段，译文按份额分给它们）只取按同一份额切出来的那一截——
+ * 不切的话后一块里的选区会对到整段的开头。这一块的译文就是整段译文（没切开）时照旧对整段。
+ */
+function alignmentSourceOf(page: number, block: LayoutBlock): { text: string; start: number } {
+  const whole = { text: block.sourceText, start: 0 };
+  const stem = block.key.slice(0, block.key.lastIndexOf("-"));
+  const view = blockViewOf(block, translationJob.segments);
+  const split =
+    view.text !== "" &&
+    view.text !== view.fullText &&
+    pageLayoutOf(page)?.blocks.some(
+      (other) => other.key !== block.key && other.key.startsWith(`${stem}-`),
+    ) === true;
+  if (!split) {
+    return whole;
+  }
+  const text = sliceByFraction(block.sourceText, block.from, block.to);
+  const start = text === "" ? -1 : block.sourceText.indexOf(text);
+  return start < 0 ? whole : { text, start };
+}
+
+/**
+ * 原文上一条底色盖住了本块译文的哪些子范围（清洗后译文的偏移，与渲染层切开正文的坐标一致）。
+ * 原文范围按骨架折回块的原文（对不上才按比例），只取落进这一块对位的那一截原文里的部分，
+ * 再经对齐层映到块的上屏译文里；同色的相邻段并成一条。
+ */
+function translatedTints(
+  page: number,
+  block: LayoutBlock,
+  range: TextRange,
+  pageText: string,
+  highlights: HighlightRecord[],
+): TranslatedBlockMark["tints"] {
+  const span = range.end - range.start;
+  if (block.sourceText === "" || span <= 0) {
+    return [];
+  }
+  const slice = blockViewOf(block, translationJob.segments).text;
+  if (slice === "") {
+    return [];
+  }
+  const source = alignmentSourceOf(page, block);
+  const sourceEnd = source.start + source.text.length;
+  const byColor = new Map<HighlightColor, Array<[number, number]>>();
+  for (const mark of highlights) {
+    if (mark.textStart === null || mark.textEnd === null) {
+      continue;
+    }
+    if (!(mark.textStart < range.end && range.start < mark.textEnd)) {
+      continue;
+    }
+    const clippedFrom = Math.max(range.start, mark.textStart);
+    const clippedTo = Math.min(range.end, mark.textEnd);
+    // 页文本 → 块原文的偏移：按骨架逐字对（文本层与拼行后的段落原文长短不一），对不上才按比例。
+    const exact = offsetsIntoQuote(pageText, range, block.sourceText, clippedFrom, clippedTo);
+    const from =
+      exact?.start ?? Math.round(((clippedFrom - range.start) / span) * block.sourceText.length);
+    const to =
+      exact?.end ?? Math.round(((clippedTo - range.start) / span) * block.sourceText.length);
+    const sourceFrom = Math.max(from, source.start);
+    const sourceTo = Math.min(to, sourceEnd);
+    if (sourceTo <= sourceFrom) {
+      continue;
+    }
+    const mapped = mapRange(source.text, slice, sourceFrom - source.start, sourceTo - source.start);
+    const ranges = byColor.get(mark.color) ?? [];
+    ranges.push([mapped.start, mapped.end]);
+    byColor.set(mark.color, ranges);
+  }
+  return [...byColor.entries()].map(([color, ranges]) => ({
+    color,
+    ranges: mergeRanges(ranges),
+  }));
+}
+
+/** 同色的范围排好、重叠或相接的并成一条。 */
+function mergeRanges(ranges: Array<[number, number]>): Array<[number, number]> {
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const [from, to] of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1]) {
+      last[1] = Math.max(last[1], to);
+    } else {
+      merged.push([from, to]);
+    }
+  }
+  return merged;
 }
 
 /**
  * 每页每个译文块上挂着哪些标记：把块的原文段在原文文本层里找到落点（与右键锚定同一条
- * 路），与备注 / 底色的原文范围算交集。译文栏据此画角标与淡色底；备注的存储与原文栏
- * 完全同一套，两侧显示互不干扰。
+ * 路），与备注 / 底色的原文范围算交集。译文栏据此画角标与行内底色（P5B2/C2）；备注的存储
+ * 与原文栏完全同一套，两侧显示互不干扰。
  */
 const translatedMarks = computed<Record<number, Record<string, TranslatedBlockMark>>>(() => {
   const result: Record<number, Record<string, TranslatedBlockMark>> = {};
@@ -1752,11 +1847,9 @@ const translatedMarks = computed<Record<number, Record<string, TranslatedBlockMa
           note.textStart < range.end &&
           range.start < note.textEnd,
       ).length;
-      const color =
-        pageHighlights.find((mark) => mark.textStart < range.end && range.start < mark.textEnd)
-          ?.color ?? null;
-      if (noteCount > 0 || color !== null) {
-        marks[block.key] = { notes: noteCount, color };
+      const tints = translatedTints(page, block, range, pageText, pageHighlights);
+      if (noteCount > 0 || tints.length > 0) {
+        marks[block.key] = { notes: noteCount, tints };
       }
     }
     if (Object.keys(marks).length > 0) {
@@ -1960,30 +2053,163 @@ function onReaderContextMenu(event: MouseEvent) {
   contextMenu.value = { x: event.clientX, y: event.clientY, target, translated: null };
 }
 
+/** 译文块里上屏片段的「译文长度」：正文按字数，公式按 `$…$` / `$$…$$` 记号长度
+ *  （与 translateLayout 的拼法一致，不数 KaTeX 渲染出来的字）；角标、按钮不算。 */
+function contentLengthOf(node: Node): number {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent?.length ?? 0;
+  }
+  if (!(node instanceof Element)) {
+    return 0;
+  }
+  if (node.classList.contains("math")) {
+    const display = node.getAttribute("data-display") === "1";
+    return (node.getAttribute("data-tex") ?? "").length + (display ? 4 : 2);
+  }
+  if (
+    node.classList.contains("translate-note-badge") ||
+    node.classList.contains("translate-expand")
+  ) {
+    return 0;
+  }
+  let total = 0;
+  for (const child of Array.from(node.childNodes)) {
+    total += contentLengthOf(child);
+  }
+  return total;
+}
+
+/** 从 `from` 开头到 (node, offset) 的文字长度（量不出来返回 null）。 */
+function prefixLengthOf(from: Node, node: Node, offset: number): number | null {
+  const prefix = document.createRange();
+  try {
+    prefix.setStart(from, 0);
+    prefix.setEnd(node, offset);
+  } catch {
+    return null;
+  }
+  return prefix.toString().length;
+}
+
 /**
- * 译文块 → 它盖住的原文段在原文文本层里的落点（R6-B/D3）。按原文照抄找（块的
- * sourceText 是拼行后的原文，空白、行尾连字符与文本层有出入——resolveMarkOffsets 的
- * 宽松匹配与去空白兜底接得住）；找不到返回 null，译文侧的备注 / 底色就不给（复制 / 问 AI 照常）。
+ * 译文块里一个选区端点 → 它在块内清洗后译文里的偏移（P5B2/C2）。
+ * 端点落在公式里（KaTeX 生成的文字）时按前后一半归到记号的这头或那头；块外的端点钳到首尾。
  */
-function translatedSourceTarget(page: number, blockKey: string): SelectionTarget | null {
+function blockTextOffset(block: Node, node: Node, offset: number): number | null {
+  const caret = document.createRange();
+  try {
+    caret.setStart(node, offset);
+    caret.collapse(true);
+  } catch {
+    return null;
+  }
+  let position = 0;
+  const walk = (parent: Node): number | null => {
+    for (const child of Array.from(parent.childNodes)) {
+      const length = contentLengthOf(child);
+      if (length === 0) {
+        continue;
+      }
+      const endIndex =
+        child.nodeType === Node.TEXT_NODE
+          ? (child.textContent?.length ?? 0)
+          : child.childNodes.length;
+      if (caret.comparePoint(child, endIndex) <= 0) {
+        // 整个片段都在端点之前。
+        position += length;
+        continue;
+      }
+      if (caret.comparePoint(child, 0) >= 0) {
+        return position;
+      }
+      if (child.nodeType === Node.TEXT_NODE) {
+        const prefix = prefixLengthOf(child, node, offset);
+        return prefix === null ? position : position + Math.min(prefix, length);
+      }
+      if (child instanceof Element && child.classList.contains("math")) {
+        const before = prefixLengthOf(child, node, offset) ?? 0;
+        const total = child.textContent?.length ?? 0;
+        return before * 2 < total ? position : position + length;
+      }
+      // 别的行内包装（mark 等）：往里找。
+      return walk(child) ?? position + length;
+    }
+    return position;
+  };
+  return walk(block);
+}
+
+/**
+ * 选区在译文里盖住的一块：`blockKey` 这一块的译文里，选中的部分落在它对位的那一截原文
+ * （见 [`alignmentSourceOf`]）的 `[start, end)`。
+ */
+interface TranslatedPiece {
+  blockKey: string;
+  start: number;
+  end: number;
+}
+
+/** 译文块的对位素材（对齐层的输入）：这一块对位的原文与这一块上屏的译文切片。 */
+function alignmentBlockOf(page: number, blockKey: string | undefined): AlignmentBlock | null {
   const block = pageLayoutOf(page)?.blocks.find((item) => item.key === blockKey);
+  return block
+    ? {
+        sourceText: alignmentSourceOf(page, block).text,
+        translatedText: blockViewOf(block, translationJob.segments).text,
+      }
+    : null;
+}
+
+/**
+ * 选区盖住的各译文块 → 原文文本层里的一个落点（R6-B/D3、P5B2/C2）。每一块按原文照抄找到它盖住的
+ * 原文段（块的 sourceText 是拼行后的原文，空白、行尾连字符与文本层有出入——resolveMarkOffsets
+ * 的宽松匹配与去空白兜底接得住），选区在这一块里的部分已经由对齐层映成它对位的那一截原文里的
+ * 子范围，按骨架逐字折到文本层上；跨几块时取第一块的头、最后一块的尾，中间整段算进来
+ * （与原文栏跨段选区同一个口径）。
+ * 找不到落点返回 null，译文侧的备注 / 底色就不给（复制 / 问 AI 照常）。
+ */
+function translatedSourceTarget(page: number, pieces: TranslatedPiece[]): SelectionTarget | null {
+  const first = pieces[0];
+  const last = pieces[pieces.length - 1];
   const layer = textLayers.get(page);
-  if (!block || !layer) {
+  if (!first || !last || !layer) {
     return null;
   }
   const pageText = layerTextOf(layer);
-  const range = resolveMarkOffsets(pageText, 0, 0, block.sourceText);
-  if (!range) {
+  const locate = (piece: TranslatedPiece): TextRange | null => {
+    const block = pageLayoutOf(page)?.blocks.find((item) => item.key === piece.blockKey);
+    if (!block) {
+      return null;
+    }
+    const whole = resolveMarkOffsets(pageText, 0, 0, block.sourceText);
+    if (!whole) {
+      return null;
+    }
+    const source = alignmentSourceOf(page, block);
+    return quoteRangeIntoPage(
+      pageText,
+      whole,
+      block.sourceText,
+      source.start + piece.start,
+      source.start + piece.end,
+    );
+  };
+  const head = locate(first);
+  const tail = pieces.length === 1 ? head : locate(last);
+  // 译文块在层里的先后不一定等于原文在文本层里的先后（分栏）：两头里取靠前的起、靠后的止。
+  const start = Math.min(head?.start ?? Infinity, tail?.start ?? Infinity);
+  const end = Math.max(head?.end ?? -Infinity, tail?.end ?? -Infinity);
+  if (!head || !tail || end <= start) {
     return null;
   }
   return {
     page,
-    start: range.start,
-    end: range.end,
-    text: block.sourceText,
+    start,
+    end,
     // 引文存文本层里的原样（与原文侧划选存的是同一种）：存下来的偏移对得上时第一步就命中，
     // 不必每次都走拼行原文的那几步回退。
-    quote: pageText.slice(range.start, range.end),
+    text: pageText.slice(start, end),
+    quote: pageText.slice(start, end),
     endX: 0,
     endY: 0,
     left: 0,
@@ -2012,14 +2238,40 @@ function onTranslatedContextMenu(event: MouseEvent) {
   event.preventDefault();
   const page = Number(root.closest("[data-page-number]")?.getAttribute("data-page-number"));
   const pageNumber = Number.isInteger(page) && page > 0 ? page : 0;
-  // 选区所在的译文块（从选区节点往上找，不是从层往上——层不是块的子孙）。
-  const blockEl =
-    (range.commonAncestorContainer instanceof Element
-      ? range.commonAncestorContainer
-      : range.commonAncestorContainer.parentElement
-    )?.closest<HTMLElement>(".translate-block") ?? null;
+  // 选区首尾所在的译文块（从选区节点往上找，不是从层往上——层不是块的子孙）。
+  const blockAt = (node: Node) =>
+    (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>(
+      ".translate-block",
+    ) ?? null;
+  const blocksInLayer = [...root.querySelectorAll<HTMLElement>(".translate-block")];
+  const firstIndex = blocksInLayer.indexOf(blockAt(range.startContainer) as HTMLElement);
+  const lastIndex = blocksInLayer.indexOf(blockAt(range.endContainer) as HTMLElement);
+  const blockEl = firstIndex >= 0 ? blocksInLayer[firstIndex]! : null;
   const blockKey = blockEl?.dataset.block ?? null;
-  const source = blockKey !== null ? translatedSourceTarget(pageNumber, blockKey) : null;
+  // 选区级锚定（P5B2/C2）：选区在它盖住的每一块译文里定出偏移，各块经对齐层映成自己的原文子范围。
+  let pieces: TranslatedPiece[] | null = null;
+  if (firstIndex >= 0 && lastIndex >= firstIndex) {
+    const chosen = blocksInLayer.slice(firstIndex, lastIndex + 1);
+    const startAt = blockTextOffset(chosen[0]!, range.startContainer, range.startOffset);
+    const endAt = blockTextOffset(chosen[chosen.length - 1]!, range.endContainer, range.endOffset);
+    const materials: AlignmentBlock[] = [];
+    for (const element of chosen) {
+      const material = alignmentBlockOf(pageNumber, element.dataset.block);
+      if (material) {
+        materials.push(material);
+      }
+    }
+    if (startAt !== null && endAt !== null && materials.length === chosen.length) {
+      pieces = mapSelectionAcrossBlocks(materials, 0, startAt, chosen.length - 1, endAt).map(
+        (mapped) => ({
+          blockKey: chosen[mapped.blockIndex]!.dataset.block ?? "",
+          start: mapped.start,
+          end: mapped.end,
+        }),
+      );
+    }
+  }
+  const source = pieces ? translatedSourceTarget(pageNumber, pieces) : null;
   contextMenu.value = {
     x: event.clientX,
     y: event.clientY,

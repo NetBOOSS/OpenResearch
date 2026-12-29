@@ -21,10 +21,16 @@ import {
 } from "../../reader/translateLayout";
 import "katex/dist/katex.min.css";
 
-/** 一个译文块上挂的标记（R6-B/D3，由 PdfReader 按原文锚算好）：备注条数与底色。 */
+/** 选区级底色（P5B2/C2）：一条原文底色盖住了本块译文的这些子范围（清洗后译文的偏移）。 */
+export interface TranslatedTint {
+  color: HighlightColor;
+  ranges: Array<[number, number]>;
+}
+
+/** 一个译文块上挂的标记（R6-B/D3、P5B2/C2，由 PdfReader 按原文锚算好）：备注条数与底色子范围。 */
 export interface TranslatedBlockMark {
   notes: number;
-  color: HighlightColor | null;
+  tints: TranslatedTint[];
 }
 
 const props = defineProps<{
@@ -73,8 +79,8 @@ interface BlockRow {
   /** 最小可读字号（像素）：按 DOM 实测往回收字号时，收到这里为止。 */
   minFontPx: number;
   text: string;
-  /** 块里上屏的切片切成的正文 / 公式片段。 */
-  parts: MathPart[];
+  /** 上屏片段按底色范围切开后的呈现（P5B2/C2）：每片带一种底色（或没有）。 */
+  content: Array<{ part: MathPart; tint: HighlightColor | null }>;
   /** 「展开」浮层里给的整段译文，同样切成片段。 */
   fullParts: MathPart[];
   badge: "pending" | "running" | null;
@@ -91,6 +97,60 @@ const applyMs = ref(0);
 const overlayMs = ref(0);
 const rows = ref<BlockRow[]>([]);
 
+/** 一个片段在清洗后译文字符串里占的长度：公式按 `$…$` / `$$…$$` 记号计（与 translateLayout 的拼法一致）。 */
+function partLength(part: MathPart): number {
+  return part.type === "math" ? part.value.length + (part.display ? 4 : 2) : part.value.length;
+}
+
+/** 译文偏移 `[from, to)` 落在哪条底色里（没有返回 null）。 */
+function tintAt(tints: TranslatedTint[], from: number, to: number): HighlightColor | null {
+  for (const tint of tints) {
+    if (tint.ranges.some(([start, end]) => start < to && from < end)) {
+      return tint.color;
+    }
+  }
+  return null;
+}
+
+/**
+ * 按底色范围把上屏片段切开（P5B2/C2）：正文在范围的端点处切段、带底色的包成行内 mark；
+ * 公式片段整条按覆盖染色（不去切 KaTeX 渲染出来的文字）。
+ */
+function contentPieces(parts: MathPart[], tints: TranslatedTint[]): BlockRow["content"] {
+  if (tints.length === 0) {
+    return parts.map((part) => ({ part, tint: null }));
+  }
+  const pieces: BlockRow["content"] = [];
+  let offset = 0;
+  for (const part of parts) {
+    const start = offset;
+    const length = partLength(part);
+    offset += length;
+    if (part.type === "math") {
+      pieces.push({ part, tint: tintAt(tints, start, offset) });
+      continue;
+    }
+    const cuts = [start, offset];
+    for (const tint of tints) {
+      for (const [from, to] of tint.ranges) {
+        if (from > start && from < offset) cuts.push(from);
+        if (to > start && to < offset) cuts.push(to);
+      }
+    }
+    cuts.sort((a, b) => a - b);
+    for (let index = 0; index + 1 < cuts.length; index += 1) {
+      const from = cuts[index]!;
+      const to = cuts[index + 1]!;
+      if (to <= from) continue;
+      pieces.push({
+        part: { type: "text", value: part.value.slice(from - start, to - start) },
+        tint: tintAt(tints, from, to),
+      });
+    }
+  }
+  return pieces;
+}
+
 /**
  * 译文对位与字号都是即算即用：段落状态一变（缓存读出、某段译完、单段重译）整个重算一遍。
  * 几何（遮白矩形、块位置）来自 props.layout，是建好的，这里只按 scale 换算成像素。
@@ -101,6 +161,7 @@ function rebuild() {
   const built = props.layout.blocks.map((block) => {
     const view = blockViewOf(block, props.segments);
     const rect = rectStyle(block.rect);
+    const mark = props.marks?.[block.key] ?? null;
     return {
       key: block.key,
       rect,
@@ -108,12 +169,12 @@ function rebuild() {
       fontSizePx: round(view.fontSize * props.scale),
       minFontPx: round(view.minFontSize * props.scale),
       text: view.text,
-      parts: view.parts,
+      content: contentPieces(view.parts, mark?.tints ?? []),
       fullParts: scanMath(view.fullText),
       badge: view.badge,
       estimatedTruncated: view.truncated,
       oneLine: view.oneLine,
-      mark: props.marks?.[block.key] ?? null,
+      mark,
     };
   });
   applyMs.value = Math.round((performance.now() - started) * 100) / 100;
@@ -542,27 +603,28 @@ const popoverStyle = computed(() => {
         :data-min-font="row.minFontPx"
         :data-one-line="row.oneLine ? '1' : undefined"
         class="translate-block"
-        :class="[
-          {
-            truncated: isTruncated(row),
-            'truncated-x': isTruncX(row),
-            'single-line': row.oneLine,
-            grown: grownOf(row.key) !== undefined && !isStretched(row),
-            stretched: isStretched(row),
-          },
-          row.mark?.color ? `tint-${row.mark.color}` : '',
-        ]"
+        :class="{
+          truncated: isTruncated(row),
+          'truncated-x': isTruncX(row),
+          'single-line': row.oneLine,
+          grown: grownOf(row.key) !== undefined && !isStretched(row),
+          stretched: isStretched(row),
+        }"
         :style="blockStyle(row)"
       >
-        <template v-for="(part, partIndex) in row.parts" :key="`${partIndex}:${part.value}`">
-          <span
-            v-if="part.type === 'math'"
+        <template v-for="(piece, pieceIndex) in row.content" :key="pieceIndex"
+          ><span
+            v-if="piece.part.type === 'math'"
             class="math"
-            :data-tex="part.value"
-            :data-display="part.display ? '1' : undefined"
-          ></span>
-          <template v-else>{{ part.value }}</template>
-        </template>
+            :class="piece.tint ? `tint-${piece.tint}` : ''"
+            :data-tex="piece.part.value"
+            :data-display="piece.part.display ? '1' : undefined"
+          ></span
+          ><mark v-else-if="piece.tint" class="translate-tint" :class="`tint-${piece.tint}`">{{
+            piece.part.value
+          }}</mark
+          ><template v-else>{{ piece.part.value }}</template></template
+        >
         <!-- 这一段挂着的备注（R6-B/D3，锚在对应原文上）：右上角一个小角标，点不了（去原文栏看 / 编辑）。 -->
         <span
           v-if="row.mark?.notes"
@@ -727,19 +789,25 @@ const popoverStyle = computed(() => {
   opacity: 0.85;
 }
 
-/* 底色淡染（R6-B/D3）：译文块上淡淡铺一层对应的底色——底色锚在原文上（原文栏照常画），
-   译文侧只做提示性的淡色，不遮字。 */
-.translate-block.tint-yellow {
-  background: color-mix(in srgb, var(--hl-yellow) 26%, #fff);
+/* 选区级底色（P5B2/C2）：只染原文上那条底色盖住的译文子范围，行内包着、不加内边距，
+   不撑行高（底色画在字后面，字一个不挪）。浓度比原文栏的全色淡一些，译文字深。 */
+.translate-block .translate-tint {
+  color: inherit;
+  padding: 0;
+  border-radius: 2px;
+  background: transparent;
 }
-.translate-block.tint-green {
-  background: color-mix(in srgb, var(--hl-green) 26%, #fff);
+.translate-block .tint-yellow {
+  background: color-mix(in srgb, var(--hl-yellow) 55%, transparent);
 }
-.translate-block.tint-blue {
-  background: color-mix(in srgb, var(--hl-blue) 26%, #fff);
+.translate-block .tint-green {
+  background: color-mix(in srgb, var(--hl-green) 55%, transparent);
 }
-.translate-block.tint-pink {
-  background: color-mix(in srgb, var(--hl-pink) 26%, #fff);
+.translate-block .tint-blue {
+  background: color-mix(in srgb, var(--hl-blue) 55%, transparent);
+}
+.translate-block .tint-pink {
+  background: color-mix(in srgb, var(--hl-pink) 55%, transparent);
 }
 
 /* 备注角标（R6-B/D3）：块的右上角一个小小的便签角标——备注本体锚在原文上，

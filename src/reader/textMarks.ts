@@ -263,6 +263,87 @@ function skeletonMatch(pageText: string, quote: string, near: number): TextRange
   return { start: first, end: last + 1, text: pageText.slice(first, last + 1) };
 }
 
+/** 互相折算的一对：`quote` 已经对上页文本里的 `at`，两边的骨架逐字相同。 */
+interface AlignedSkeletons {
+  page: Skeleton;
+  quote: Skeleton;
+}
+
+/**
+ * 页文本里 `at` 那一段与 `quote` 的骨架。`quote` 是拼行后的段落原文、`at` 是它在文本层里的落点时，
+ * 两者只差空白与连字符（见 [`skeletonMatch`]），骨架逐字相同；对不上返回 null。
+ */
+function alignedSkeletons(pageText: string, at: TextRange, quote: string): AlignedSkeletons | null {
+  const page = skeletonOf(pageText.slice(at.start, at.end));
+  const target = skeletonOf(quote);
+  return page.text === target.text ? { page, quote: target } : null;
+}
+
+/** 骨架里落在 `[from, to)` 里的那一段：第一个与最后一个算字的字的骨架下标；一个都没有返回 null。 */
+function skeletonSpan(skeleton: Skeleton, from: number, to: number): [number, number] | null {
+  const first = skeleton.offsets.findIndex((offset) => offset >= from);
+  let last = -1;
+  for (let index = skeleton.offsets.length - 1; index >= 0; index -= 1) {
+    if (skeleton.offsets[index]! < to) {
+      last = index;
+      break;
+    }
+  }
+  return first < 0 || last < first ? null : [first, last];
+}
+
+/**
+ * 页文本里的一截 `[from, to)` 在 `quote` 里的偏移（P5B2/C2）。`quote` 是已经对上 `at` 的那段文字
+ * （段落原文拼行后的样子）；两者只差空白与连字符（拼行补的空格、去掉的断词连字符），按骨架
+ * （去掉这些之后的文字，见 [`skeletonMatch`]）逐字对：这一截里第一个算字的字是 quote 的第几个字、
+ * 最后一个算字的字到哪。按比例折算在长短不一时会差出一两个字，来回一趟就盖不回原处。
+ * 骨架对不上、或这一截里没有算字的字时返回 null（调用方退回按比例折算）。
+ */
+export function offsetsIntoQuote(
+  pageText: string,
+  at: TextRange,
+  quote: string,
+  from: number,
+  to: number,
+): TextRange | null {
+  const aligned = alignedSkeletons(pageText, at, quote);
+  const span = aligned
+    ? skeletonSpan(
+        aligned.page,
+        Math.max(at.start, Math.min(at.end, from)) - at.start,
+        Math.max(at.start, Math.min(at.end, to)) - at.start,
+      )
+    : null;
+  if (!aligned || !span) {
+    return null;
+  }
+  const start = aligned.quote.offsets[span[0]]!;
+  const end = aligned.quote.offsets[span[1]]! + 1;
+  return { start, end, text: quote.slice(start, end) };
+}
+
+/**
+ * [`offsetsIntoQuote`] 的反向：`quote` 里的一截 `[from, to)` 在页文本里的范围（P5B2/C2）。
+ * 落点报页文本的原偏移；首尾落在空白 / 连字符上时挪到里面第一个算字的字（骨架对不上、
+ * 或这一截里没有算字的字返回 null）。
+ */
+export function quoteRangeIntoPage(
+  pageText: string,
+  at: TextRange,
+  quote: string,
+  from: number,
+  to: number,
+): TextRange | null {
+  const aligned = alignedSkeletons(pageText, at, quote);
+  const span = aligned ? skeletonSpan(aligned.quote, from, to) : null;
+  if (!aligned || !span) {
+    return null;
+  }
+  const start = at.start + aligned.page.offsets[span[0]]!;
+  const end = at.start + aligned.page.offsets[span[1]]! + 1;
+  return { start, end, text: pageText.slice(start, end) };
+}
+
 /** 从 `from` 起反复调用 `find`，返回离 `target` 最近的一处位置（找不到返回 -1）。 */
 function nearestTo(target: number, find: (from: number) => number): number {
   let best = -1;

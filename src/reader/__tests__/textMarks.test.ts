@@ -3,9 +3,11 @@ import {
   clearMarks,
   lineTextOf,
   offsetOfPoint,
+  offsetsIntoQuote,
   pageTextOf,
   placeAnchor,
   pointOfOffset,
+  quoteRangeIntoPage,
   rangeOffsets,
   resolveMarkOffsets,
   textNodesOf,
@@ -177,6 +179,90 @@ describe("textMarks：页文本层的偏移口径", () => {
     expect(
       resolveMarkOffsets(page, 0, 0, "It cannot simultaneously retain every imaginary trajectory"),
     ).toBeNull();
+  });
+
+  it("P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在）", () => {
+    // 同一段的两种样子：`paragraph` 是拼行后的段落原文（块原文），`page` 是文本层的原样拼接。
+    const tail = "stronger search cannot recover a distin-ction erased by the observation process.";
+    const page =
+      "relationalenergies that deform.the observed evidence must make the same decision in both worlds." +
+      "It cannot simultaneously retainevery true-but-unobserved trajectory and reject every false unsupported trajectory." +
+      tail;
+    const paragraph =
+      "the observed evidence must make the same decision in both worlds. " +
+      "It cannot simultaneously retain every true-but-unobserved trajectory and reject every false unsupported trajectory.";
+    const at = resolveMarkOffsets(page, 0, 0, paragraph)!;
+
+    // 段落原文 → 页文本：跨过行界（worlds. It ↔ worlds.It）与粘在一起的断行处（retain every ↔ retainevery）。
+    const from = paragraph.indexOf("in both worlds.");
+    const to = paragraph.indexOf("trajectory and");
+    const expected = "in both worlds.It cannot simultaneously retainevery true-but-unobserved";
+    expect(paragraph.slice(from, to)).toBe(
+      "in both worlds. It cannot simultaneously retain every true-but-unobserved ",
+    );
+    const intoPage = quoteRangeIntoPage(page, at, paragraph, from, to);
+    expect(intoPage).toEqual({
+      start: page.indexOf(expected),
+      end: page.indexOf(expected) + expected.length,
+      text: expected,
+    });
+
+    // 页文本 → 段落原文：同一截折回去，首尾落回原处（末尾那个拼行补的空格不算字）。
+    const expectedInQuote = paragraph.slice(from, to).trimEnd();
+    expect(offsetsIntoQuote(page, at, paragraph, intoPage!.start, intoPage!.end)).toEqual({
+      start: from,
+      end: from + expectedInQuote.length,
+      text: expectedInQuote,
+    });
+
+    // 端点落在空白上：挪到里面第一个算字的字；整截都是空白、或一个字都没盖到 → null。
+    const atSpace = paragraph.indexOf(" both worlds");
+    expect(quoteRangeIntoPage(page, at, paragraph, atSpace, atSpace + 1)).toBeNull();
+    const spaced = quoteRangeIntoPage(
+      page,
+      at,
+      paragraph,
+      paragraph.indexOf(" worlds. "),
+      paragraph.indexOf(" worlds. ") + " worlds. ".length,
+    );
+    expect(spaced?.text).toBe("worlds.");
+    expect(spaced?.start).toBe(page.indexOf("worlds."));
+    expect(offsetsIntoQuote(page, at, paragraph, at.start + 3, at.start + 3)).toBeNull();
+    const pageSpace = page.indexOf(" both worlds");
+    expect(offsetsIntoQuote(page, at, paragraph, pageSpace, pageSpace + 1)).toBeNull();
+
+    // 行尾的断词连字符只在页文本里：一截停在断词前，落点不带连字符；从断词后起，落点从后半截起。
+    const brokenQuote = "stronger search cannot recover a distinction";
+    const broken = resolveMarkOffsets(page, 0, 0, brokenQuote)!;
+    const beforeBreak = quoteRangeIntoPage(
+      page,
+      broken,
+      brokenQuote,
+      0,
+      "stronger search cannot recover a distin".length,
+    );
+    expect(beforeBreak?.text).toBe("stronger search cannot recover a distin");
+    expect(page.charAt(beforeBreak!.end)).toBe("-");
+    const afterBreak = quoteRangeIntoPage(
+      page,
+      broken,
+      brokenQuote,
+      "stronger search cannot recover a distin".length,
+      brokenQuote.length,
+    );
+    expect(afterBreak?.text).toBe("ction");
+
+    // 骨架对不上（页文本里这一段与段落原文不是同一段字）→ 两边都 null。
+    expect(quoteRangeIntoPage(page, at, `${paragraph}x`, from, to)).toBeNull();
+    expect(offsetsIntoQuote(page, at, `${paragraph}x`, at.start, at.end)).toBeNull();
+
+    // 来回一趟：段落原文里的每一段 12 字窗口映到页文本再折回来，算字的字一个不多一个不少。
+    const skeleton = (text: string) => text.replace(/[\s\p{Pd}]/gu, "");
+    for (let start = 0; start + 12 <= paragraph.length; start += 1) {
+      const there = quoteRangeIntoPage(page, at, paragraph, start, start + 12)!;
+      const back = offsetsIntoQuote(page, at, paragraph, there.start, there.end)!;
+      expect(skeleton(back.text)).toBe(skeleton(paragraph.slice(start, start + 12)));
+    }
   });
 
   it("页文本里的一段按版面断行的样子（跨过 <br> 补换行）：划选翻译靠它把行尾接回去", () => {

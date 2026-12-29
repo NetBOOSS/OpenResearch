@@ -561,3 +561,70 @@ describe("TranslatedPageLayer 按 DOM 实测收字号（R7/F5：宁可块加高�
     expect(block("1-0-0").classes()).not.toContain("truncated");
   });
 });
+
+/**
+ * 选区级底色（P5B2/C2）：译文侧的底色不再是整块铺底，而是 rebuild 重建行时把文字片段按
+ * 译文偏移切开、中间包成行内 mark；句末没有段落状态的块照旧。
+ */
+describe("TranslatedPageLayer：选区级底色（行内 mark）", () => {
+  const withTints = (
+    translatedText: string,
+    tints: Array<{ color: "yellow" | "green" | "blue" | "pink"; ranges: [number, number][] }>,
+  ) =>
+    mount(TranslatedPageLayer, {
+      props: {
+        layout,
+        scale: 1.5,
+        segments: [{ status: "done", translatedText }],
+        marks: { "3-0-0": { notes: 0, tints } },
+      },
+    });
+
+  it("只给被盖住的那几个字包 mark（按范围切开正文），块本身不再铺底，文字一个不少", () => {
+    const wrapper = withTints("第一段的译文。", [{ color: "green", ranges: [[2, 5]] }]);
+    const block = wrapper.find('[data-block="3-0-0"]');
+    expect(block.classes().some((name) => name.startsWith("tint-"))).toBe(false);
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.text()).toBe("段的译");
+    expect(marks[0]!.classes()).toContain("tint-green");
+    // 去掉 mark 的壳：块里的文字与译文逐字相同。
+    expect(block.text()).toBe("第一段的译文。");
+  });
+
+  it("同一颜色的两条范围各包一段 mark；范围外的字留在 mark 外面", () => {
+    const wrapper = withTints("第一段的译文，第二句。", [
+      {
+        color: "blue",
+        ranges: [
+          [0, 2],
+          [4, 6],
+        ],
+      },
+    ]);
+    const block = wrapper.find('[data-block="3-0-0"]');
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks.map((mark) => mark.text())).toEqual(["第一", "译文"]);
+    expect(marks.every((mark) => mark.classes().includes("tint-blue"))).toBe(true);
+    expect(block.text()).toBe("第一段的译文，第二句。");
+  });
+
+  it("公式片段整条按覆盖染色（不在 KaTeX 生成的文字里切），正文照常切", () => {
+    const wrapper = withTints("公式$x_i$在此。", [{ color: "yellow", ranges: [[4, 9]] }]);
+    const block = wrapper.find('[data-block="3-0-0"]');
+    // 译文：正文「公式」（0–2）、公式 $x_i$（2–7，按记号长度算）、正文「在此。」（7–10）。
+    // 范围 [4,9) 从公式中间跨到正文「在此」：公式整条染色，正文只包被盖住的那两个字。
+    const math = block.find(".math");
+    expect(math.classes()).toContain("tint-yellow");
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks.map((mark) => mark.text())).toEqual(["在此"]);
+    expect(block.text()).toContain("公式");
+  });
+
+  it("没有底色：不产生任何 mark，文字照旧", () => {
+    const wrapper = withTints("第一段的译文。", []);
+    const block = wrapper.find('[data-block="3-0-0"]');
+    expect(block.findAll("mark.translate-tint")).toHaveLength(0);
+    expect(block.text()).toBe("第一段的译文。");
+  });
+});

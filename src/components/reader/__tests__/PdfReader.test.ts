@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import {
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+  type BaseWrapper,
+  type VueWrapper,
+} from "@vue/test-utils";
 import { nextTick } from "vue";
 import type { TurnOutcome } from "../../../api/agent";
 import PdfReader from "../PdfReader.vue";
@@ -4729,9 +4735,13 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
         color: "blue",
       }),
     );
-    // 原文栏着了色，译文块铺上对应的淡蓝。
+    // 原文栏着了色；译文侧整块都被选中 → 整块译文包成行内 mark、染上淡蓝（块本身不再铺底，P5B2/C2）。
     expect(wrapper.find('[data-testid="pdf-page-1"] .textLayer .hl-blue').exists()).toBe(true);
-    expect(block.classes()).toContain("tint-blue");
+    expect(block.classes().some((name) => name.startsWith("tint-"))).toBe(false);
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.text()).toBe("这一块的译文。");
+    expect(marks[0]!.classes()).toContain("tint-blue");
 
     // 选区压到了底色：菜单里多一项「清除底色」，清的是原文上的那一条。
     selectBlock();
@@ -4897,7 +4907,495 @@ describe("PdfReader R5-B/B3：译文栏里选字", () => {
       }),
     );
     expect(marked(".hl-yellow")).toBe(`${line1}${line2}`);
-    expect(block.classes()).toContain("tint-yellow");
+    // 译文侧整块都被选中：整段译文包成行内 mark，块上不再铺淡底（P5B2/C2）。
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.text()).toBe("观察到的证据必须在两个世界中做出相同的判定。");
+    expect(marks[0]!.classes()).toContain("tint-yellow");
+  });
+
+  /**
+   * 一段在页面上占两行、译文是两句的版面（文本层里行尾没空格，同 R7/F3 那一条）。版面把这一段
+   * 切成两块（1-1-0、1-1-1），译文按句分给两块；译文里原样保留的词（contributions、unsupported）
+   * 是对齐层的锚点，落点可以手推。
+   */
+  async function openSplitParagraph() {
+    const first = "Our main contributions are as follows.";
+    const line1 =
+      "the observed evidence must make the same decision in both worlds. It cannot simultaneously retain";
+    const line2 = "every false unsupported trajectory.";
+    const paragraph = `${line1} ${line2}`;
+    const pageText = `${first}${line1}${line2}`;
+    mocks.textLayerHtml.mockReturnValue(
+      `<span>${first}</span><br><span>${line1}</span><br><span>${line2}</span>`,
+    );
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          { str: first, transform: [10, 0, 0, 10, 108, 600], width: 190, height: 10, hasEOL: true },
+          { str: line1, transform: [10, 0, 0, 10, 108, 572], width: 396, height: 10, hasEOL: true },
+          { str: line2, transform: [10, 0, 0, 10, 108, 560], width: 190, height: 10, hasEOL: true },
+        ],
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: first,
+        translatedText: "我们的主要 contributions 如下。",
+      }),
+      row({
+        segmentIndex: 1,
+        sourceText: paragraph,
+        translatedText:
+          "观察到的 evidence 必须在两个世界中做出相同的判定。它无法同时保留每一条虚假的 unsupported 轨迹。",
+      }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    const upper = pane.find('.translate-block[data-block="1-0-0"]');
+    const middle = pane.find('.translate-block[data-block="1-1-0"]');
+    const lower = pane.find('.translate-block[data-block="1-1-1"]');
+    expect([upper.text(), middle.text(), lower.text()]).toEqual([
+      "我们的主要 contributions 如下。",
+      "观察到的 evidence 必须在两个世界中做出相同的判定。",
+      "它无法同时保留每一条虚假的 unsupported 轨迹。",
+    ]);
+    /** 从 `head` 块里的 `headNeedle` 选到 `tail` 块里的 `tailNeedle` 为止；返回选中的文字。 */
+    const select = (
+      head: BaseWrapper<Element>,
+      headNeedle: string,
+      tail: BaseWrapper<Element>,
+      tailNeedle: string,
+    ) => {
+      const nodeOf = (block: BaseWrapper<Element>, needle: string): Node => {
+        const walker = document.createTreeWalker(block.element, NodeFilter.SHOW_TEXT);
+        for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+          if ((current.textContent ?? "").includes(needle)) {
+            return current;
+          }
+        }
+        throw new Error(`块里找不到：${needle}`);
+      };
+      const headNode = nodeOf(head, headNeedle);
+      const tailNode = nodeOf(tail, tailNeedle);
+      const range = document.createRange();
+      range.setStart(headNode, (headNode.textContent ?? "").indexOf(headNeedle));
+      range.setEnd(tailNode, (tailNode.textContent ?? "").indexOf(tailNeedle) + tailNeedle.length);
+      const selection = realGetSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.toString();
+    };
+    /** 在译文栏里右键，返回弹出来的菜单。 */
+    const rightClick = async () => {
+      pane.element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 300,
+        }),
+      );
+      await nextTick();
+      return wrapper.find('[data-testid="selection-context-menu"]');
+    };
+    /** 右键 → 添加底色 → 色板里点 `color`；返回这时菜单里的项。 */
+    const addColor = async (color: string) => {
+      const menu = await rightClick();
+      const items = menu.findAll(".ctx-item").map((item) => item.text());
+      await menu.find('[data-testid="ctx-color"]').trigger("click");
+      await nextTick();
+      await wrapper.find(`[data-testid="hl-${color}"]`).trigger("click");
+      await flushPromises();
+      return items;
+    };
+    /** 右键 → 清除底色（选区压着的那几条）。 */
+    const clearTints = async () => {
+      const menu = await rightClick();
+      await menu.find('[data-testid="ctx-clear-highlight"]').trigger("click");
+      await flushPromises();
+    };
+    /** 原文栏里染了 `color` 的文字。 */
+    const marked = (color: string) =>
+      wrapper
+        .findAll(`[data-testid="pdf-page-1"] .textLayer .hl-${color}`)
+        .map((node) => node.text())
+        .join("");
+    /** 译文块里带 `color` 底色的文字（不给颜色就是全部带底的）。 */
+    const tinted = (block: BaseWrapper<Element>, color = "") =>
+      block
+        .findAll(`mark.translate-tint${color ? `.tint-${color}` : ""}`)
+        .map((mark) => mark.text())
+        .join("");
+    return { pageText, line1, upper, middle, lower, select, addColor, clearTints, marked, tinted };
+  }
+
+  it("选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段", async () => {
+    const { pageText, line1, upper, middle, lower, select, addColor, marked, tinted } =
+      await openSplitParagraph();
+    // 从第一块中间的「contributions」选起，整块穿过第二块，到第三块中间的「unsupported」为止。
+    const headNeedle = "contributions 如下。";
+    const tailNeedle = "它无法同时保留每一条虚假的 unsupported";
+    expect(select(upper, headNeedle, lower, tailNeedle)).toBe(
+      `${headNeedle}${middle.text()}${tailNeedle}`,
+    );
+    // 选区不落在同一块里也锚得到原文：完整四项（只有单块选区能锚的那一版里是「问 AI / 复制」）。
+    expect(await addColor("pink")).toEqual(["问 AI", "复制", "添加备注", "添加底色"]);
+
+    // 原文侧：三块各按锚点映（contributions ↔ contributions、unsupported ↔ unsupported），
+    // 合成从第一句的「contributions」到第三块里的「unsupported」为止的一个范围，中间一整段算进来。
+    const expectedQuote = `contributions are as follows.${line1}every false unsupported`;
+    const expectedStart = pageText.indexOf("contributions are as follows.");
+    expect(expectedStart).toBeGreaterThan(0);
+    expect(pageText.indexOf(expectedQuote)).toBe(expectedStart);
+    expect(highlightMocks.createHighlight).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: expectedStart,
+        textEnd: expectedStart + expectedQuote.length,
+        textQuote: expectedQuote,
+        color: "pink",
+      }),
+    );
+    expect(marked("pink")).toBe(expectedQuote);
+    // 译文侧：每一块里只有选中的那一段带底（中间一块整块被选中）。
+    expect(tinted(upper)).toBe(headNeedle);
+    expect(tinted(middle)).toBe(middle.text());
+    expect(tinted(lower)).toBe(tailNeedle);
+  });
+
+  it("同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头", async () => {
+    const { pageText, line1, middle, lower, select, addColor, clearTints, marked, tinted } =
+      await openSplitParagraph();
+    const menuItems = ["问 AI", "复制", "添加备注", "添加底色"];
+
+    // 只选前一块（整块）：落在第一句上（不是整段）；末一块一个字也不染。
+    expect(select(middle, middle.text(), middle, middle.text())).toBe(middle.text());
+    expect(await addColor("pink")).toEqual(menuItems);
+    const firstSentence = line1.slice(0, line1.indexOf(" It cannot"));
+    expect(firstSentence).toBe("the observed evidence must make the same decision in both worlds.");
+    expect(highlightMocks.createHighlight).toHaveBeenLastCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: pageText.indexOf(firstSentence),
+        textEnd: pageText.indexOf(firstSentence) + firstSentence.length,
+        textQuote: firstSentence,
+        color: "pink",
+      }),
+    );
+    expect(marked("pink")).toBe(firstSentence);
+    expect(tinted(middle)).toBe(middle.text());
+    expect(tinted(lower)).toBe("");
+    // 清掉粉底：下一幕不叠色（叠了色，另一块上多染的一个字会被盖住看不见）。
+    expect(select(middle, middle.text(), middle, middle.text())).toBe(middle.text());
+    await clearTints();
+    expect(marked("pink")).toBe("");
+    expect(tinted(middle)).toBe("");
+
+    // 只在末一块里选：从块首选到锚点 unsupported 之前。两块的原文是同一段——按整段对位会落到第一句上。
+    const needle = "它无法同时保留每一条虚假的";
+    expect(select(lower, needle, lower, needle)).toBe(needle);
+    expect(await addColor("green")).toEqual(menuItems);
+    // 原文落点是文本层的原样：断行处没有空格（"retain" 与 "every" 粘在一起）。
+    const expected = "It cannot simultaneously retainevery false";
+    expect(pageText.indexOf(expected)).toBeGreaterThan(0);
+    expect(highlightMocks.createHighlight).toHaveBeenLastCalledWith(
+      7,
+      expect.objectContaining({
+        page: 1,
+        textStart: pageText.indexOf(expected),
+        textEnd: pageText.indexOf(expected) + expected.length,
+        textQuote: expected,
+        color: "green",
+      }),
+    );
+    expect(marked("green")).toBe(expected);
+    // 译文侧：末一块里只有选中的那一截带绿底；同一段的前一块一个字也不染。
+    expect(tinted(lower, "green")).toBe(needle);
+    expect(tinted(lower)).toBe(needle);
+    expect(tinted(middle)).toBe("");
+  });
+
+  it("选 10 个字只落对应原文范围（P5B2/C2）：原文侧画子范围、译文侧只染那 10 个字；选区在公式后面也不偏", async () => {
+    const source = "We apply R-GCNs to two real datasets.";
+    mocks.textLayerHtml.mockReturnValue(`<span>${source}</span>`);
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: [
+          {
+            str: source,
+            transform: [10, 0, 0, 10, 108, 700],
+            width: 300,
+            height: 10,
+            hasEOL: true,
+          },
+        ],
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({
+        segmentIndex: 0,
+        sourceText: source,
+        translatedText: "我们把 $x$ 个 R-GCNs 应用于真实数据集上的两项任务。",
+      }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    const block = pane.find(".translate-block");
+    expect(block.exists()).toBe(true);
+    // 译文里的行内公式排成一个 .math 片段（记号存在 data-tex 里），正文文字在它前后的文字节点里。
+    expect(block.find(".math").attributes("data-tex")).toBe("x");
+    // 在译文块的正文文字节点里选中锚点 R-GCNs 后面的 10 个字（公式片段在它们前面）。
+    const needle = "应用于真实数据集上的";
+    expect([...needle].length).toBe(10);
+    // 底色画上之后块里的文字节点会按 mark 切开重排：每次都现找那一段文字所在的节点。
+    const findNeedle = (): [Node, number] => {
+      const walker = document.createTreeWalker(block.element, NodeFilter.SHOW_TEXT);
+      for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+        if (current.parentElement?.closest(".math")) continue;
+        const found = current.textContent?.indexOf(needle) ?? -1;
+        if (found >= 0) {
+          return [current, found];
+        }
+      }
+      throw new Error(`译文块里找不到：${needle}`);
+    };
+    const selection = realGetSelection()!;
+    const selectNeedle = () => {
+      const [node, at] = findNeedle();
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + needle.length);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    const rightClick = () => {
+      pane.element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 300,
+        }),
+      );
+      return nextTick();
+    };
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+
+    selectNeedle();
+    expect(selection.toString()).toBe(needle);
+    await rightClick();
+    await menu().find('[data-testid="ctx-color"]').trigger("click");
+    await nextTick();
+    await wrapper.find('[data-testid="hl-blue"]').trigger("click");
+    await flushPromises();
+
+    // 原文侧落的是对应的一截原文（子范围，不是整块原文）：在 R-GCNs 后面、不到段尾。
+    const input = (
+      highlightMocks.createHighlight.mock.calls[0] as [
+        number,
+        { textStart: number; textEnd: number; textQuote: string; color: string },
+      ]
+    )[1];
+    const anchorEnd = source.indexOf("R-GCNs") + "R-GCNs".length;
+    expect(input.color).toBe("blue");
+    // 选区紧跟在锚点 R-GCNs 后面，公式在它前面隔着一段正文：公式按 `$…$` 记号的长度计，选区在译文里
+    // 的偏移没有被它带偏——落点从原文 R-GCNs 后面那个词起。再往后没有共同锚点，按比例：锚点之后的
+    // 译文是 15 个字（应用于真实数据集上的两项任务。），选区占前 10 个；原文锚点之后是 18 个非空白字符
+    // （to two real datasets.），对应前 12 个字符（手推：to two real dat）。
+    const expected = "to two real dat";
+    expect(input.textStart).toBe(source.indexOf(expected));
+    expect(input.textEnd).toBe(source.indexOf(expected) + expected.length);
+    expect(anchorEnd).toBeLessThan(input.textStart);
+    expect(input.textEnd).toBeLessThan(source.length);
+    expect(input.textEnd).toBeGreaterThan(input.textStart);
+    expect(input.textQuote).toBe(source.slice(input.textStart, input.textEnd));
+    expect(input.textQuote).toBe(expected);
+    // 原文栏画的是这一截（不是整段）。
+    const hl = wrapper
+      .findAll('[data-testid="pdf-page-1"] .textLayer .hl-blue')
+      .map((el) => el.text())
+      .join("");
+    expect(hl).toBe(input.textQuote);
+    expect(hl.length).toBeLessThan(source.length);
+    // 译文侧：只有选中的那 10 个字包成 mark（不是整块淡底）。
+    const marks = block.findAll("mark.translate-tint");
+    expect(marks.map((el) => el.text())).toEqual([needle]);
+    expect(marks[0]!.classes()).toContain("tint-blue");
+    expect(block.classes().some((name) => name.startsWith("tint-"))).toBe(false);
+
+    // 选区压着底色：菜单多「清除底色」；清掉后译文侧的 mark 消失、文字还原。
+    selectNeedle();
+    await rightClick();
+    expect(
+      menu()
+        .findAll(".ctx-item")
+        .map((item) => item.text()),
+    ).toContain("清除底色");
+    await menu().find('[data-testid="ctx-clear-highlight"]').trigger("click");
+    await flushPromises();
+    expect(block.findAll("mark.translate-tint")).toHaveLength(0);
+    // 文字还原：公式后面那段正文又是一个完整的文字节点（没有被 mark 切开过）。
+    const translated = "我们把 $x$ 个 R-GCNs 应用于真实数据集上的两项任务。";
+    expect(findNeedle()[0].textContent).toBe(translated.slice(translated.indexOf("$x$") + 3));
+  });
+
+  /**
+   * 来回一趟（P5B2/C2）：译文里枚举所有 10 字选区，每一段映到原文（落库的底色）再映回译文
+   * （译文块上的行内底色），都只能盖回这 10 个字。文本层是 pdf.js 片段的原样拼接，与拼行后的
+   * 段落原文长度不一样（行尾连字符还在 / 行与行之间没有空格），折算不能靠比例。
+   */
+  async function expectRoundTrip(lines: string[], translation: string) {
+    mocks.textLayerHtml.mockReturnValue(lines.map((line) => `<span>${line}</span>`).join("<br>"));
+    const page = {
+      ...fakePage(1),
+      streamTextContent: () => null,
+      getTextContent: async () => ({
+        items: lines.map((line, index) => ({
+          str: line,
+          transform: [10, 0, 0, 10, 108, 600 - index * 12],
+          width: 396,
+          height: 10,
+          hasEOL: true,
+        })),
+      }),
+    };
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        numPages: 1,
+        getPage: () => Promise.resolve(page),
+        destroy: () => Promise.resolve(),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    // 段落原文 = 各行拼行：行尾「字母-」+ 下一行小写起头就去掉连字符，其余补一个空格。
+    const source = lines.reduce((joined, line) => {
+      if (joined === "") {
+        return line;
+      }
+      return /[A-Za-z]-$/u.test(joined) && /^[a-z]/u.test(line)
+        ? `${joined.slice(0, -1)}${line}`
+        : `${joined} ${line}`;
+    }, "");
+    mocks.getPaperTranslation.mockResolvedValue([
+      row({ segmentIndex: 0, sourceText: source, translatedText: translation }),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslated(wrapper);
+
+    const pane = wrapper.find('[data-testid="translate-pane"]');
+    const block = pane.find(".translate-block");
+    expect(block.exists()).toBe(true);
+    expect(block.text()).toBe(translation);
+    const selection = realGetSelection()!;
+    const menu = () => wrapper.find('[data-testid="selection-context-menu"]');
+    /** 译文里第 `offset` 个字所在的文字节点与节点内偏移（底色会把文字节点切开，按字数现找）。 */
+    const pointAt = (offset: number): [Node, number] => {
+      const walker = document.createTreeWalker(block.element, NodeFilter.SHOW_TEXT);
+      let consumed = 0;
+      for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+        const length = (current.textContent ?? "").length;
+        if (offset <= consumed + length) {
+          return [current, offset - consumed];
+        }
+        consumed += length;
+      }
+      throw new Error(`偏移超出译文块：${offset}`);
+    };
+    const failures: string[] = [];
+    for (let at = 0; at + 10 <= translation.length; at += 1) {
+      const needle = translation.slice(at, at + 10);
+      const range = document.createRange();
+      const [startNode, startOffset] = pointAt(at);
+      const [endNode, endOffset] = pointAt(at + 10);
+      range.setStart(startNode, startOffset);
+      range.setEnd(endNode, endOffset);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      pane.element.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 320,
+          clientY: 300,
+        }),
+      );
+      await nextTick();
+      await menu().find('[data-testid="ctx-color"]').trigger("click");
+      await nextTick();
+      await wrapper.find('[data-testid="hl-green"]').trigger("click");
+      await flushPromises();
+      const tinted = block
+        .findAll("mark.translate-tint")
+        .map((mark) => mark.text())
+        .join("");
+      // 原文侧画出来的是段落原文里的一截（不是空、也不是整段）。
+      const marked = wrapper
+        .findAll('[data-testid="pdf-page-1"] .textLayer .hl-green')
+        .map((mark) => mark.text())
+        .join("");
+      if (tinted !== needle || marked === "" || marked.length >= source.length) {
+        failures.push(`选「${needle}」→ 原文「${marked}」→ 译文「${tinted}」`);
+      }
+      // 清掉这一条，下一段从干净的块开始。
+      highlightTable = [];
+      highlightStore.byPaper = {};
+      await flushPromises();
+    }
+    expect(failures).toEqual([]);
+  }
+
+  it("来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在）", async () => {
+    await expectRoundTrip(
+      [
+        "We reduce hallucination by supply-",
+        "ing external context and keep the rest of this sentence long enough to tell.",
+      ],
+      "我们通过提供外部上下文来减少幻觉，并保持这句话的其余部分足够长以便分辨。",
+    );
+  });
+
+  it("来回一趟落回原选区：五行都排满的段落（文本层里行与行之间没有空格，比段落原文短）", async () => {
+    await expectRoundTrip(
+      [
+        "We reduce hallucination by supplying",
+        "external context in claim verification",
+        "and keep the rest of this long running",
+        "sentence going so that the mapping of",
+        "every selected window has room to show.",
+      ],
+      "我们通过提供外部上下文来减少声明验证中的幻觉，并让这句话余下的部分足够长，以便每一段选区都看得出对应关系。",
+    );
   });
 });
 
