@@ -277,18 +277,18 @@ describe("M7 F2：新建目录的输入框可以取消", () => {
 });
 
 describe("LibrarySidebar", () => {
-  it("渲染固定项与目录树，点击切换范围", async () => {
+  it("渲染固定项与目录树，点击切换范围；「未分组」伪目录删了（v0.4 R1/T3）", async () => {
     const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
     await flushPromises();
 
     expect(wrapper.find('[data-testid="scope-all"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="scope-unassigned"]').exists()).toBe(true);
+    // 无归属文献直接排根层（R6-A/E2），「未分组」伪目录删了（v0.4 R1/T3）。
+    expect(wrapper.find('[data-testid="scope-unassigned"]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("未分组");
     expect(wrapper.find('[data-testid="collection-node-2"]').text()).toContain("Transformer");
 
     await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
     expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
-    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
-    expect(wrapper.emitted("select")?.[1]).toEqual([{ kind: "unassigned" }]);
   });
 
   it("根级新建目录：输入回车调 API 并刷新树", async () => {
@@ -415,24 +415,15 @@ describe("T3.3 拖拽移动", () => {
     expect(wrapper.emitted("changed")).toBeTruthy();
   });
 
-  it("拖到「未分组」：movePaper 目标为 null", async () => {
+  it("「未分组」行删了（v0.4 R1/T3）：树里没有移出目录的拖放落点，drop 非文献数据不调 movePaper", async () => {
     const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
     await flushPromises();
 
+    // 行没了。
+    expect(wrapper.find('[data-testid="scope-unassigned"]').exists()).toBe(false);
+    // 树节点上的 drop 还是老行为：非文献数据不调 movePaper（拖到目录移动的用例在上面）。
     await wrapper
-      .find('[data-testid="scope-unassigned"]')
-      .trigger("drop", { dataTransfer: fakeDataTransfer({ "application/x-paper-id": "9" }) });
-    await flushPromises();
-
-    expect(mocks.movePaper).toHaveBeenCalledWith(9, null);
-  });
-
-  it("drop 携带非文献数据时不调 movePaper", async () => {
-    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
-    await flushPromises();
-
-    await wrapper
-      .find('[data-testid="scope-unassigned"]')
+      .find('[data-testid="collection-node-1"]')
       .trigger("drop", { dataTransfer: fakeDataTransfer({ "text/plain": "not a paper" }) });
     await flushPromises();
 
@@ -550,17 +541,14 @@ describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 �
     expect(wrapper.emitted("select")).toBeUndefined();
     expect(wrapper.find('[data-testid="tree-paper-9"]').exists()).toBe(true);
 
-    // 固定项（全部文献 / 未分组）在阅读时也一样：不切范围（阅读器不动）。
+    // 固定项（全部文献）在阅读时也一样：不切范围（阅读器不动）。
     await wrapper.find('[data-testid="scope-all"]').trigger("click");
-    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
     expect(wrapper.emitted("select")).toBeUndefined();
 
     // 不在阅读状态：行为回到原来的切范围。
     await wrapper.setProps({ reading: false });
     await wrapper.find('[data-testid="collection-node-4"]').trigger("click");
     expect(wrapper.emitted("select")?.[0]).toEqual([{ kind: "collection", id: 4 }]);
-    await wrapper.find('[data-testid="scope-unassigned"]').trigger("click");
-    expect(wrapper.emitted("select")?.[1]).toEqual([{ kind: "unassigned" }]);
   });
 
   it("超长的文献名截断显示，悬停有全名（title）", async () => {

@@ -78,7 +78,6 @@ const deleteTarget = ref<{ id: number; name: string } | null>(null);
 const deletePreview = ref<DeletePreview | null>(null);
 
 const isAll = computed(() => props.selected.kind === "all");
-const isUnassigned = computed(() => props.selected.kind === "unassigned");
 
 onMounted(refresh);
 
@@ -140,12 +139,8 @@ async function handleRename(id: number, name: string) {
   }
 }
 
-/** 与 PaperLibrary 约定的拖拽数据类型 */
-const PAPER_DRAG_TYPE = "application/x-paper-id";
-/** 「未分组」固定项悬停高亮 */
-const unassignedDropHover = ref(false);
-
-/** 文献拖放到某目录（target null = 移到未分组）。 */
+/** 文献拖放到某目录（T3.3；目标 null 的「移到未分组」入口随「未分组」伪目录删了——
+ *  无归属文献现在直接排根层）。 */
 async function handleDropPaper(targetCollection: number | null, paperId: number) {
   try {
     await movePaper(paperId, targetCollection);
@@ -153,15 +148,6 @@ async function handleDropPaper(targetCollection: number | null, paperId: number)
     emit("changed");
   } catch (e) {
     errorMessage.value = `移动文献失败：${String(e)}`;
-  }
-}
-
-function onUnassignedDrop(event: DragEvent) {
-  unassignedDropHover.value = false;
-  const raw = event.dataTransfer?.getData(PAPER_DRAG_TYPE) ?? "";
-  const paperId = Number(raw);
-  if (Number.isInteger(paperId) && paperId > 0) {
-    void handleDropPaper(null, paperId);
   }
 }
 
@@ -379,21 +365,13 @@ function onSelect(scope: PaperScope) {
           data-testid="scope-all"
           @click="onSelect({ kind: 'all' })"
         >
-          全部文献
-        </div>
-        <div
-          class="fixed-item"
-          :class="{ selected: isUnassigned, 'drop-hover': unassignedDropHover }"
-          data-testid="scope-unassigned"
-          @click="onSelect({ kind: 'unassigned' })"
-          @dragover.prevent="unassignedDropHover = true"
-          @dragleave="unassignedDropHover = false"
-          @drop.prevent="onUnassignedDrop"
-        >
-          未分组
+          <AppIcon name="folder" :size="13" />
+          <span>全部文献</span>
         </div>
 
         <ul class="tree-root">
+          <!-- 「未分组」伪目录删了（v0.4 R1/T3，owner 意见 2/7 + 原型 01 页）：无归属的文献
+               直接排根层，与根目录混排（R6-A/E2 起就是这样）。 -->
           <CollectionTreeNode
             v-for="node in tree"
             :key="node.id"
