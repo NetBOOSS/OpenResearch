@@ -70,6 +70,15 @@ export function translatePaper(
   });
 }
 
+/**
+ * 打开译文时的对账（P5B2/C1；后端只读、不写库）：按现在的切段规则把全文切一遍、与缓存配对，
+ * 缓存里的段都译完了、却有段对不上时返回 true。切段规则改了（被页界、公式切断的半句现在接成
+ * 一段），译完的旧缓存不会自己重切，界面据此接着把差的那几段译掉。
+ */
+export function translationNeedsResync(paperId: number, fullText: string): Promise<boolean> {
+  return invoke<boolean>("translation_needs_resync", { paperId, fullText });
+}
+
 /** 同时翻译的段数（读不到或设置非法时用默认值）。 */
 export async function getTranslationConcurrency(): Promise<number> {
   const value = await invoke<string | null>("get_setting", { key: SETTING_CONCURRENCY });

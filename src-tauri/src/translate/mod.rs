@@ -18,7 +18,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::llm::context::PaperContext;
-use crate::llm::segment::Segment;
+use crate::llm::segment::{starts_mid_sentence, Segment};
 use crate::llm::{self, ChatMessage, ChatOptions, Endpoint, LlmError, prompts};
 
 /// 整篇翻译的默认并发段数。本地引擎吞吐有限，太高只会互相拖慢。
@@ -114,37 +114,7 @@ pub fn sync_segments(
         .unchecked_transaction()
         .map_err(|e| format!("开启事务失败：{e}"))?;
 
-    // 旧缓存按指纹排队：同文段落（重复的短段）各占一队，逐个配对，译文只用一次。
-    let mut by_fingerprint: HashMap<String, VecDeque<CachedRow>> = HashMap::new();
-    {
-        let mut stmt = tx
-            .prepare(
-                "SELECT source_text, translated_text, status, model, created_at, updated_at
-                 FROM translations WHERE paper_id = ?1",
-            )
-            .map_err(|e| format!("读取段落缓存失败：{e}"))?;
-        let rows = stmt
-            .query_map([paper_id], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    CachedRow {
-                        translated_text: row.get(1)?,
-                        status: row.get(2)?,
-                        model: row.get(3)?,
-                        created_at: row.get(4)?,
-                        updated_at: row.get(5)?,
-                    },
-                ))
-            })
-            .map_err(|e| format!("读取段落缓存失败：{e}"))?;
-        for row in rows {
-            let (source_text, cached) = row.map_err(|e| format!("读取段落缓存失败：{e}"))?;
-            by_fingerprint
-                .entry(source_fingerprint(&source_text))
-                .or_default()
-                .push_back(cached);
-        }
-    }
+    let (mut by_fingerprint, _) = cache_queues(&tx, paper_id)?;
 
     // 新段落列表的每一行：指纹、原文，和配上的旧译文（没有就待译）。
     let mut pending = Vec::new();
@@ -193,6 +163,91 @@ pub fn sync_segments(
     }
     tx.commit().map_err(|e| format!("同步段落失败：{e}"))?;
     Ok(pending)
+}
+
+/// 旧缓存按指纹排队：同文段落（重复的短段）各占一队，逐个配对，译文只用一次。
+/// 第二个返回值是其中用不上的行数（pending/running/failed、空译文）：它们占着队列的位置，
+/// [`take_reusable`] 取到时会丢掉，本来也要重译。
+fn cache_queues(
+    conn: &Connection,
+    paper_id: i64,
+) -> Result<(HashMap<String, VecDeque<CachedRow>>, usize), String> {
+    let mut by_fingerprint: HashMap<String, VecDeque<CachedRow>> = HashMap::new();
+    let mut stmt = conn
+        .prepare(
+            "SELECT source_text, translated_text, status, model, created_at, updated_at
+             FROM translations WHERE paper_id = ?1",
+        )
+        .map_err(|e| format!("读取段落缓存失败：{e}"))?;
+    let rows = stmt
+        .query_map([paper_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                CachedRow {
+                    translated_text: row.get(1)?,
+                    status: row.get(2)?,
+                    model: row.get(3)?,
+                    created_at: row.get(4)?,
+                    updated_at: row.get(5)?,
+                },
+            ))
+        })
+        .map_err(|e| format!("读取段落缓存失败：{e}"))?;
+    let mut unusable = 0;
+    for row in rows {
+        let (source_text, cached) = row.map_err(|e| format!("读取段落缓存失败：{e}"))?;
+        if cached.status != "done" || cached.translated_text.is_empty() {
+            unusable += 1;
+        }
+        by_fingerprint
+            .entry(source_fingerprint(&source_text))
+            .or_default()
+            .push_back(cached);
+    }
+    Ok((by_fingerprint, unusable))
+}
+
+/// 对账的读数（P5B2/C1）：按现在的切分把全文切一遍、与缓存配过一遍之后的结果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResyncPlan {
+    /// 缓存里的段数。
+    pub cached: usize,
+    /// 其中用不上的行数（待译、失败、空译文）。
+    pub unfinished: usize,
+    /// 按现在的切分配对之后还要译的段数。
+    pub pending: usize,
+}
+
+impl ResyncPlan {
+    /// 界面自己不会接着译、其实还差几段：缓存全译完了（没有待译或失败的段能让翻译按钮亮起来），
+    /// 按现在的切法却有段对不上。
+    pub fn needs_resync(self) -> bool {
+        self.cached > 0 && self.unfinished == 0 && self.pending > 0
+    }
+}
+
+/// 只读对账（不写库）：[`sync_segments`] 会怎么配对、会留下几段待译。
+pub fn resync_plan(
+    conn: &Connection,
+    paper_id: i64,
+    segments: &[Segment],
+) -> Result<ResyncPlan, String> {
+    let (mut by_fingerprint, unfinished) = cache_queues(conn, paper_id)?;
+    let cached: usize = by_fingerprint.values().map(VecDeque::len).sum();
+    let pending = segments
+        .iter()
+        .filter(|segment| {
+            by_fingerprint
+                .get_mut(&source_fingerprint(&segment.text))
+                .and_then(take_reusable)
+                .is_none()
+        })
+        .count();
+    Ok(ResyncPlan {
+        cached,
+        unfinished,
+        pending,
+    })
 }
 
 /// 标记一段为 running（重开时把上次中断的 running 段复位由 [`reset_running`] 处理）。
@@ -247,29 +302,58 @@ pub struct TranslateJob {
     pub source: String,
 }
 
-/// 为每段构建 user prompt（含段号与上段结尾，帮助术语衔接）。
+/// 为每段构建 user prompt（含段号与一段「上文说明」，帮助术语衔接）。
+///
+/// 上文说明有三种（P5B2/C1）：第一段；从句子中间起头的半句（接不上段的那种）——这时不带上段
+/// 结尾，只说明它是接续：带上结尾，模型会把结尾连着译一遍，续排的段就把上一段的内容又输出一次；
+/// 其余带上段结尾 60 个字符，注明不必翻译。
 pub fn build_job(segments: &[Segment], index: usize) -> TranslateJob {
+    build_job_with_note(segments, index, JobNote::Context)
+}
+
+/// 这一段的 prompt 里上文说明写什么。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum JobNote {
+    /// 按常规：第一段 / 接续半句 / 带上段结尾。
+    Context,
+    /// 收尾复查重译：上一版译文把上一段的内容又译了一遍，提醒别重复。
+    Repair,
+}
+
+fn build_job_with_note(segments: &[Segment], index: usize, note: JobNote) -> TranslateJob {
     let segment = &segments[index];
-    let prev_tail: String = if index == 0 {
-        "（这是第一段）".to_string()
-    } else {
-        let tail: String = segments[index - 1]
-            .text
-            .chars()
-            .rev()
-            .take(60)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect();
-        format!("…{tail}")
+    let prev_note = match note {
+        JobNote::Repair => {
+            "（注意：本段上一版译文把上一段的内容又译了一遍。只译本段自己的文字，不要重复上一段已经译出的内容，也不要补译上一段的结尾。）"
+        }
+        JobNote::Context if starts_mid_sentence(&segment.text) => {
+            "（本段从上一段的句子中间接续：只译本段自己的文字。上一段已经译过，不要补译它的结尾，也不要重复它的内容。）"
+        }
+        JobNote::Context if index == 0 => "（这是第一段）",
+        JobNote::Context => {
+            let tail: String = segments[index - 1]
+                .text
+                .chars()
+                .rev()
+                .take(60)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            return prompt_of(segments, index, &format!("（上段结尾，仅供衔接参考，不必翻译：…{tail}）"));
+        }
     };
+    prompt_of(segments, index, prev_note)
+}
+
+fn prompt_of(segments: &[Segment], index: usize, prev_note: &str) -> TranslateJob {
+    let segment = &segments[index];
     let prompt = prompts::fill(
         prompts::translation().user("paragraph").unwrap_or_default(),
         &[
             ("index", &(index + 1).to_string()),
             ("total", &segments.len().to_string()),
-            ("prev_tail", prev_tail.as_str()),
+            ("prev_note", prev_note),
             ("source", segment.text.as_str()),
         ],
     );
@@ -278,6 +362,11 @@ pub fn build_job(segments: &[Segment], index: usize) -> TranslateJob {
         prompt,
         source: segment.text.clone(),
     }
+}
+
+/// 收尾复查用的重译任务（见 [`leaks_previous`]）。
+pub fn build_repair_job(segments: &[Segment], index: usize) -> TranslateJob {
+    build_job_with_note(segments, index, JobNote::Repair)
 }
 
 /// 一段完成（或失败）的事件。
@@ -480,14 +569,12 @@ async fn translate_text(
     )
 }
 
-/// 翻译单段（重译用）：同步等待结果。
-pub async fn translate_one(
+/// 翻译一段已备好的任务（整篇里的重译、收尾复查用）：同步等待结果。
+pub async fn translate_job(
     endpoint: &Endpoint,
-    segments: &[Segment],
-    index: usize,
+    job: &TranslateJob,
     disable_thinking: bool,
 ) -> Result<String, LlmError> {
-    let job = build_job(segments, index);
     translate_text(
         endpoint,
         &prompts::translation().system,
@@ -496,6 +583,63 @@ pub async fn translate_one(
         disable_thinking,
     )
     .await
+}
+
+/// 翻译单段（重译用）：同步等待结果。
+pub async fn translate_one(
+    endpoint: &Endpoint,
+    segments: &[Segment],
+    index: usize,
+    disable_thinking: bool,
+) -> Result<String, LlmError> {
+    let job = build_job(segments, index);
+    translate_job(endpoint, &job, disable_thinking).await
+}
+
+/// 收尾复查的判定（P5B2/C1）：下一段的译文开头，是不是把上一段的译文整段又译了一遍。
+///
+/// 接不上段的半句（被表格、图表题隔开）各自送译时，续排的那段偶尔会把上段结尾连着译出来：
+/// 上一段「基于图的 RAG：若干基于图的方」，下一段「基于图的 RAG：若干基于图的方法通过……」。
+/// 只认这种最整齐的重复：上一段译文去掉空白、标点之后不少于 6 个字，并且整段是下一段译文
+/// （同样规范化）的开头。两段原文规范化后相同的（重复的短段各自成译）不算。
+pub fn leaks_previous(
+    previous_source: &str,
+    previous: &str,
+    next_source: &str,
+    next: &str,
+) -> bool {
+    let needle = compact(previous);
+    needle.chars().count() >= LEAK_MIN_CHARS
+        && compact(previous_source) != compact(next_source)
+        && compact(next).starts_with(&needle)
+}
+
+/// 算得上「又译了一遍」的最短长度（规范化后的字符数）：再短的（「摘要」「见表 1」）各段开头相同很常见。
+const LEAK_MIN_CHARS: usize = 6;
+
+/// 只留字母与数字（汉字算字母）：空白、标点、公式记号的差别不影响比较。
+fn compact(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// 缓存里需要收尾复查重译的段：与上一段之间 [`leaks_previous`] 成立的下一段。
+/// 只看带着译文的完成段；上一段没译完的不比。
+pub fn leaking_segment_indexes(conn: &Connection, paper_id: i64) -> Result<Vec<usize>, String> {
+    let rows = list_segments(conn, paper_id)?;
+    let ready = |row: &TranslationSegment| row.status == "done" && !row.translated_text.trim().is_empty();
+    Ok(rows
+        .windows(2)
+        .filter(|pair| pair.iter().all(ready))
+        .filter(|pair| {
+            leaks_previous(
+                &pair[0].source_text,
+                &pair[0].translated_text,
+                &pair[1].source_text,
+                &pair[1].translated_text,
+            )
+        })
+        .filter_map(|pair| usize::try_from(pair[1].segment_index).ok())
+        .collect())
 }
 
 fn row_to_segment(row: &rusqlite::Row<'_>) -> rusqlite::Result<TranslationSegment> {
@@ -825,6 +969,154 @@ mod tests {
         assert!(job.prompt.contains("Second paragraph content."));
         let first = build_job(&segments, 0);
         assert!(first.prompt.contains("这是第一段"), "{}", first.prompt);
+        // 常规的段：上段结尾整句写在上文说明里，注明不必翻译。
+        assert!(
+            job.prompt.contains("（上段结尾，仅供衔接参考，不必翻译：…First paragraph content here.）"),
+            "{}",
+            job.prompt
+        );
+    }
+
+    #[test]
+    fn build_job_keeps_the_previous_tail_away_from_continuations() {
+        // 从句子中间起头的半句（被图表题隔开、接不上段的那种）：带上段结尾，模型会把它连着译一遍。
+        let segments = segments_from(
+            "Table 1: Accuracy on the three benchmarks\n\nwhere the best model is shown in bold for each row.",
+        );
+        assert_eq!(segments.len(), 2, "{segments:?}");
+        let job = build_job(&segments, 1);
+        assert!(
+            job.prompt.contains("本段从上一段的句子中间接续：只译本段自己的文字"),
+            "{}",
+            job.prompt
+        );
+        assert!(!job.prompt.contains("Accuracy on the three benchmarks"), "{}", job.prompt);
+        assert!(!job.prompt.contains("上段结尾"), "{}", job.prompt);
+        assert!(job.prompt.contains("where the best model is shown in bold for each row."));
+    }
+
+    #[test]
+    fn repair_job_asks_not_to_repeat_the_previous_segment() {
+        let segments = segments_from("一。\n\n二段。");
+        let job = build_repair_job(&segments, 1);
+        assert!(job.prompt.contains("上一版译文把上一段的内容又译了一遍"), "{}", job.prompt);
+        assert!(!job.prompt.contains("上段结尾，仅供衔接参考"), "{}", job.prompt);
+        assert!(job.prompt.contains("二段。"));
+        assert_eq!(job.index, 1);
+    }
+
+    #[test]
+    fn leaks_are_judged_on_normalized_prefixes() {
+        // 第 9 篇 33→34：上一段译文整段出现在下一段译文开头。
+        assert!(leaks_previous(
+            "Graph-based RAGs: Several Graph-based ap-",
+            "基于图的 RAG：若干基于图的方",
+            "proaches provide factual grounding to LLMs by retrieving a related subgraph.",
+            "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。"
+        ));
+        // 标点、空白、公式记号的差别不影响比较。
+        assert!(leaks_previous(
+            "where $N_r$",
+            "其中 $N_r$ 表示",
+            "i denotes the set of neighbors.",
+            "其中 $N_r$ 表示邻居的集合。"
+        ));
+        // 不足 6 个字的短译文（「摘要」「见表 1」）各段开头相同很常见：不算。
+        assert!(!leaks_previous(
+            "Abstract",
+            "摘要",
+            "In this paper we propose",
+            "摘要：本文提出了一种方法"
+        ));
+        // 重复出现在下一段中间而不是开头：不算。
+        assert!(!leaks_previous(
+            "Intro",
+            "引言部分内容较多",
+            "Body",
+            "正文内容之后才是引言部分内容较多的说明"
+        ));
+        // 两段原文相同的（重复的短段各自成译）：不算。
+        assert!(!leaks_previous("Same", "同样的短段落", "Same", "同样的短段落。"));
+    }
+
+    #[test]
+    fn leaking_pairs_report_the_second_segment() {
+        let (conn, _dir) = setup();
+        let segments = segments_from(
+            "Graph-based RAGs: Overview\n\nand the baselines are listed below in the table for reference.",
+        );
+        assert_eq!(segments.len(), 2, "{segments:?}");
+        sync_segments(&conn, 1, &segments).expect("sync");
+        save_translation(&conn, 1, 0, "基于图的 RAG：概览", "m").expect("save");
+        save_translation(&conn, 1, 1, "基于图的 RAG：概览，基线列在下表。", "m").expect("save");
+        assert_eq!(leaking_segment_indexes(&conn, 1).expect("leaks"), vec![1]);
+
+        // 上一段没带着可用的译文：这一对不比。
+        set_status(&conn, 1, 0, "failed").expect("fail");
+        assert_eq!(leaking_segment_indexes(&conn, 1).expect("leaks"), Vec::<usize>::new());
+        set_status(&conn, 1, 0, "done").expect("restore");
+
+        // 译文不再重复：没有要重译的。
+        save_translation(&conn, 1, 0, "概览。", "m").expect("save");
+        assert_eq!(leaking_segment_indexes(&conn, 1).expect("leaks"), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn resync_plan_reports_segments_the_cached_split_lacks() {
+        let (conn, _dir) = setup();
+        // 旧缓存：两个半句各成一段，都译完了（切法改了之后它们会并成一段）。
+        let old = segments_from("A first full sentence sits here.\n\nwhere the second half starts small and goes on.");
+        assert_eq!(old.len(), 2, "{old:?}");
+        sync_segments(&conn, 1, &old).expect("sync");
+        save_translation(&conn, 1, 0, "第一句。", "m").expect("save");
+        save_translation(&conn, 1, 1, "其中下半句从这里开始。", "m").expect("save");
+
+        // 切法没变：全部对得上。
+        let same = resync_plan(&conn, 1, &old).expect("plan");
+        assert_eq!(
+            same,
+            ResyncPlan {
+                cached: 2,
+                unfinished: 0,
+                pending: 0
+            }
+        );
+        assert!(!same.needs_resync());
+
+        // 切法变了：两个半句并成一段、后面又多出一段——缓存全译完了，却有两段对不上。
+        let merged = vec![
+            Segment {
+                index: 0,
+                text: "A first full sentence sits here. where the second half starts small and goes on.".to_string(),
+            },
+            Segment {
+                index: 1,
+                text: "A newly added paragraph.".to_string(),
+            },
+        ];
+        let changed = resync_plan(&conn, 1, &merged).expect("plan");
+        assert_eq!(
+            changed,
+            ResyncPlan {
+                cached: 2,
+                unfinished: 0,
+                pending: 2
+            }
+        );
+        assert!(changed.needs_resync());
+        // 对账不写库：缓存原样。
+        assert_eq!(list_segments(&conn, 1).expect("list").len(), 2);
+
+        // 缓存里还有没译完的段：翻译按钮本来就亮着，走正常流程，不用对账来催。
+        set_status(&conn, 1, 1, "failed").expect("fail");
+        let unfinished = resync_plan(&conn, 1, &merged).expect("plan");
+        assert_eq!(unfinished.unfinished, 1);
+        assert!(!unfinished.needs_resync());
+
+        // 还没有缓存：不算。
+        let empty = resync_plan(&conn, 99, &merged).expect("plan");
+        assert_eq!(empty, ResyncPlan { cached: 0, unfinished: 0, pending: 2 });
+        assert!(!empty.needs_resync());
     }
 
     #[tokio::test]

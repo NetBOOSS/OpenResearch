@@ -16,6 +16,7 @@ import {
   setTranslationConcurrency,
   setTranslationIncludeTables,
   translatePaper,
+  translationNeedsResync,
 } from "../api/translation";
 
 export interface TranslationJob {
@@ -250,6 +251,29 @@ export async function startTranslation(
       }
     }
     updates.delete(paperId);
+  }
+}
+
+/**
+ * 打开译文之后对账（P5B2/C1）：缓存里的段都译完了，但按现在的切段规则切出来对不上
+ * （切段规则改了：被页界、公式切断的半句现在接成一段），就接着把差的那几段译掉。
+ * 全译完的缓存不会自己走回整篇翻译的流程（见 [`jobCanStart`]），不补这一步旧缓存永远是断的。
+ * 本来就有没译完的段时什么都不做——那是正常流程的事。对账失败也不打扰：照旧显示缓存。
+ */
+export async function resyncTranslation(
+  paperId: number,
+  getFullText: () => Promise<string>,
+): Promise<void> {
+  const job = jobOf(paperId);
+  if (job.translating || job.loading || job.segments.length === 0 || jobCanStart(job)) {
+    // 正在跑、正在读缓存、还没有缓存，或者本来就有没译完的段（那是正常流程的事）。
+    return;
+  }
+  const stale = await getFullText()
+    .then((fullText) => translationNeedsResync(paperId, fullText))
+    .catch(() => false);
+  if (stale && !job.translating && !job.loading) {
+    await startTranslation(paperId, getFullText);
   }
 }
 

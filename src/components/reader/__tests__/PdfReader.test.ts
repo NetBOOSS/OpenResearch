@@ -57,6 +57,8 @@ const mocks = vi.hoisted(() => ({
   getPaperTranslation: vi.fn(),
   getTranslationConcurrency: vi.fn(),
   translatePaper: vi.fn(),
+  /** 打开译文时的对账（P5B2/C1）：默认返回 undefined（不算对不上），用例按需改。 */
+  translationNeedsResync: vi.fn(),
   setTranslationConcurrency: vi.fn(),
   getTranslationIncludeTables: vi.fn(),
   setTranslationIncludeTables: vi.fn(),
@@ -1632,6 +1634,61 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(false);
     expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("已译完的旧缓存对不上现在的切段（P5B2/C1）：打开译文时对账，对不上就把差的段译掉", async () => {
+    const done = (index: number, text: string) => ({
+      paperId: 7,
+      segmentIndex: index,
+      sourceText: `段落 ${index}`,
+      translatedText: text,
+      status: "done" as const,
+      model: "fake-model",
+      updatedAt: "",
+    });
+    // 接段之前的缓存：页尾那截和下一页的续排各成一段，都译完了（按钮是「已全部译完」）。
+    mocks.getPaperTranslation.mockResolvedValue([
+      done(0, "基于图的 RAG：若干基于图的方"),
+      done(1, "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图。"),
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    mocks.translationNeedsResync.mockResolvedValue(true);
+    mocks.translatePaper.mockResolvedValue([
+      done(
+        0,
+        "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。",
+      ),
+    ]);
+    const wrapper = mount(PdfReader, {
+      props: { paper: paper({}) },
+      attachTo: document.body,
+    });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+    // 送去对账的和送去翻译的是同一份全文。
+    expect(mocks.translationNeedsResync).toHaveBeenCalledWith(7, expect.any(String));
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, expect.any(String), expect.any(Function));
+    expect(mocks.translatePaper.mock.calls[0]?.[1]).toBe(
+      mocks.translationNeedsResync.mock.calls[0]?.[1],
+    );
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("已全部译完"),
+    );
+
+    // 对得上：另一篇缓存就是按现在的切法存的，打开译文只是看，不发起翻译。
+    mocks.getPaperTranslation.mockResolvedValue([done(0, "第一段")]);
+    mocks.translationNeedsResync.mockResolvedValue(false);
+    const other = mount(PdfReader, {
+      props: { paper: paper({ id: 8 }) },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    await other.find('[data-testid="translate-toggle"]').trigger("click");
+    await vi.waitFor(() => expect(mocks.translationNeedsResync).toHaveBeenCalledTimes(2));
+    await flushPromises();
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   translatePaper: vi.fn(),
   getTranslationConcurrency: vi.fn(),
   setTranslationConcurrency: vi.fn(),
+  translationNeedsResync: vi.fn(),
 }));
 
 vi.mock("../../api/translation", async (importOriginal) => {
@@ -406,5 +407,58 @@ describe("并发度设置", () => {
     await store.saveConcurrency(1);
     expect(store.concurrency.value).toBe(1);
     expect(store.concurrencyError.value).toBe("保存并发度失败：数据库正忙");
+  });
+});
+
+/**
+ * 打开译文之后对账（P5B2/C1）：切段规则改了（被页界、公式切断的半句现在接成一段），译完的旧缓存
+ * 按现在的切法对不上——全译完的缓存不会自己走回整篇翻译的流程（jobCanStart 为假），
+ * 这里接着把差的那几段译掉。
+ */
+describe("resyncTranslation：缓存全译完、却对不上现在的切段", () => {
+  it("对不上就接着译：走的还是整篇翻译那条路（后端只译对不上的段）", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "第一段"), finished(1, "第二段")]);
+    mocks.translationNeedsResync.mockResolvedValue(true);
+    mocks.translatePaper.mockResolvedValue([finished(0, "并段之后的译文")]);
+    await store.openTranslation(7);
+    expect(store.jobCanStart(store.jobOf(7))).toBe(false);
+
+    await store.resyncTranslation(7, fullText);
+
+    expect(mocks.translationNeedsResync).toHaveBeenCalledWith(7, "全文文本");
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function));
+    expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual(["并段之后的译文"]);
+    expect(store.jobOf(7).translating).toBe(false);
+    expect(store.jobOf(7).error).toBe("");
+  });
+
+  it("对得上、没缓存、还有没译完的段：都不动；对账失败也不打扰", async () => {
+    const store = await freshStore();
+    // 对得上：不译。
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "第一段")]);
+    mocks.translationNeedsResync.mockResolvedValue(false);
+    await store.openTranslation(7);
+    await store.resyncTranslation(7, fullText);
+    expect(mocks.translationNeedsResync).toHaveBeenCalledTimes(1);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+
+    // 还没有缓存、或者本来就有没译完的段：不查（那是正常流程的事）。
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    await store.openTranslation(8);
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "第一段"), segment(1)]);
+    await store.openTranslation(9);
+    await store.resyncTranslation(8, fullText);
+    await store.resyncTranslation(9, fullText);
+    expect(mocks.translationNeedsResync).toHaveBeenCalledTimes(1);
+
+    // 对账本身失败：照旧显示缓存，不报错。
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "缓存里的译文")]);
+    mocks.translationNeedsResync.mockRejectedValue(new Error("no ipc"));
+    await store.openTranslation(10);
+    await store.resyncTranslation(10, fullText);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(store.jobOf(10).segments.map((s) => s.translatedText)).toEqual(["缓存里的译文"]);
+    expect(store.jobOf(10).error).toBe("");
   });
 });

@@ -172,6 +172,7 @@ pub fn run() {
             commands::warm_model,
             commands::translate_paper,
             commands::get_paper_translation,
+            commands::translation_needs_resync,
             commands::retry_translation_segment,
             commands::list_collections,
             commands::create_collection,

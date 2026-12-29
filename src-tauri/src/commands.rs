@@ -733,6 +733,7 @@ pub async fn run_translate_paper(
     full_text: String,
     mut on_progress: impl FnMut(TranslationProgress),
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
+    let segments = crate::llm::segment::split_into_segments(&full_text);
     // 同步块：对齐缓存、读并发度与使用中的配置（锁不跨 await）。
     let (jobs, endpoint, concurrency) = {
         let conn = app
@@ -744,7 +745,6 @@ pub async fn run_translate_paper(
             .map_err(crate::llm::LlmError::api)?
             .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
         let _ = crate::translate::reset_running(&conn, paper_id).map_err(crate::llm::LlmError::api);
-        let segments = crate::llm::segment::split_into_segments(&full_text);
         let pending = crate::translate::sync_segments(&conn, paper_id, &segments)
             .map_err(crate::llm::LlmError::api)?;
         let jobs = pending
@@ -838,11 +838,78 @@ pub async fn run_translate_paper(
         .await?;
     }
 
+    // 收尾复查（P5B2/C1）：下一段的译文开头把上一段又译了一遍的，开着思考把下一段单独重译
+    // 一次，结果照常报进度、写库；重译失败就留着原来的译文。只有这一轮真译过东西才查——
+    // 全是缓存的旧译文不动，免得每次打开都为同一对重复花钱。
+    if total > 0 {
+        let leaks = {
+            let conn = app
+                .db
+                .lock()
+                .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+            crate::translate::leaking_segment_indexes(&conn, paper_id)
+                .map_err(crate::llm::LlmError::api)?
+        };
+        let model = endpoint.model.clone();
+        for index in leaks {
+            if index >= segments.len() {
+                continue;
+            }
+            let job = crate::translate::build_repair_job(&segments, index);
+            if let Ok(translated) = crate::translate::translate_job(&endpoint, &job, false).await {
+                if let Ok(conn) = app.db.lock() {
+                    let _ = crate::translate::save_translation(
+                        &conn,
+                        paper_id,
+                        index as i64,
+                        &translated,
+                        &model,
+                    );
+                }
+                on_progress(TranslationProgress {
+                    done,
+                    total,
+                    segment_index: index as i64,
+                    started: false,
+                    ok: true,
+                    error: None,
+                    translated: Some(translated),
+                });
+            }
+        }
+    }
+
     let conn = app
         .db
         .lock()
         .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
     crate::translate::list_segments(&conn, paper_id).map_err(crate::llm::LlmError::api)
+}
+
+/// 打开译文时的对账（P5B2/C1，只读、不写库）：按现在的切分把全文切一遍，与缓存里的段落配一遍，
+/// 报告有没有「缓存全译完了、按现在的切法却还差几段」的情形。切段规则改了（把被页界、公式切断的
+/// 半句接成一段）之后，译完的旧缓存不会自己重切：界面据此接着把差的那几段译掉。
+#[tauri::command]
+pub fn translation_needs_resync(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    full_text: String,
+) -> Result<bool, String> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
+    translation_needs_resync_with(&conn, paper_id, &full_text)
+}
+
+/// [`translation_needs_resync`] 的本体（公开：单测与不走 Tauri 的调用方直接调它）。
+pub fn translation_needs_resync_with(
+    conn: &rusqlite::Connection,
+    paper_id: i64,
+    full_text: &str,
+) -> Result<bool, String> {
+    let segments = crate::llm::segment::split_into_segments(full_text);
+    crate::translate::resync_plan(conn, paper_id, &segments).map(|plan| plan.needs_resync())
 }
 
 /// 读取整篇翻译的缓存状态（对照视图用；还没有缓存时为空数组）。
@@ -1314,6 +1381,14 @@ mod tests {
 
     /// 同 [`app_with_mock`]，服务商类型可指定（关思考的请求写法跟着类型走）。
     fn app_with_provider(provider_type: &str) -> (Arc<AppState>, MockServer, tempfile::TempDir) {
+        app_with_server(provider_type, reply)
+    }
+
+    /// 同 [`app_with_provider`]，mock 的应答脚本可指定（按请求内容给不同的译文）。
+    fn app_with_server(
+        provider_type: &str,
+        handler: impl Fn(&RecordedRequest) -> Scripted + Send + Sync + 'static,
+    ) -> (Arc<AppState>, MockServer, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
         let conn = Connection::open(dir.path().join("t.db")).expect("open");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
@@ -1322,7 +1397,7 @@ mod tests {
              VALUES (1, 'p', 'papers/a.pdf', 'h', 1);",
         )
         .expect("seed paper");
-        let server = MockServer::start(reply);
+        let server = MockServer::start(handler);
         let saved = crate::provider::save_provider(
             &conn,
             None,
@@ -1691,5 +1766,159 @@ mod tests {
         assert_eq!(cached, stored);
         assert!(marks.is_empty(), "没有待译段就不该有进度事件：{marks:?}");
         assert_eq!(server.requests().len(), 3);
+    }
+
+    /// 收尾复查（P5B2/C1）：下一段的译文开头把上一段又译了一遍的，把下一段单独重译一次。
+    #[test]
+    fn leaked_translation_is_retranslated_once_after_the_paper_finishes() {
+        /// 第 1 段的译文；第 2 段第一次把它又译了一遍，收尾重译后才干净。
+        const HEAD: &str = "表 4：三个基准上的";
+        const LEAKY: &str = "表 4：三个基准上的准确率，最优模型在各列加粗。";
+        const CLEAN: &str = "最优模型在各列加粗。";
+        let (app, server, _dir) = app_with_server("splash", |request| {
+            let body = request.json();
+            let prompt = body["messages"][1]["content"].as_str().unwrap_or_default();
+            let content = if prompt.contains("又译了一遍") {
+                CLEAN
+            } else if prompt.contains("第 1 段") {
+                HEAD
+            } else {
+                LEAKY
+            };
+            Scripted::json(
+                200,
+                &serde_json::json!({
+                    "choices": [{
+                        "message": { "role": "assistant", "content": content },
+                        "finish_reason": "stop"
+                    }]
+                })
+                .to_string(),
+            )
+        });
+        // 图表题后面小写起头的半句接不上段（图表题不算句子）：两段各成一段送译。
+        let full_text =
+            "Table 4: Accuracy on the three benchmarks\n\nwith the best model shown in bold for each column of the table.";
+        let translate = |full_text: &'static str| {
+            let app = Arc::clone(&app);
+            let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let sink = Arc::clone(&events);
+            let segments = run("translate_paper", move || {
+                tauri::async_runtime::block_on(run_translate_paper(
+                    &app,
+                    1,
+                    full_text.to_string(),
+                    |event| {
+                        sink.lock().expect("events lock").push((
+                            event.segment_index,
+                            event.done,
+                            event.total,
+                            event.translated,
+                        ));
+                    },
+                ))
+            })
+            .expect("translate_paper ok");
+            (segments, events.lock().expect("events lock").clone())
+        };
+
+        let (segments, events) = translate(full_text);
+        assert_eq!(segments.len(), 2);
+        assert_eq!(segments[0].translated_text, HEAD);
+        assert_eq!(segments[1].translated_text, CLEAN, "{segments:?}");
+        // 两段各一次；收尾复查认出重复，把第 2 段又译了一次——就这三次。
+        assert_eq!(server.requests().len(), 3);
+        // 复查的结果照常报进度：落在第 2 段上，done 不超额。
+        let last = events.last().expect("progress events");
+        assert_eq!(last.0, 1);
+        assert_eq!((last.1, last.2), (2, 2));
+        assert_eq!(last.3.as_deref(), Some(CLEAN));
+
+        // 全是缓存的旧译文不动：把库里那一段改回重复的样子再跑一遍，一个请求都不发
+        // （每次打开都为同一对重复重译，是花不完的钱）。
+        {
+            let conn = app.db.lock().expect("db lock");
+            crate::translate::save_translation(&conn, 1, 1, LEAKY, "m").expect("save");
+        }
+        let (_, events) = translate(full_text);
+        assert!(events.is_empty(), "{events:?}");
+        assert_eq!(server.requests().len(), 3);
+    }
+
+    /// 打开译文时的对账（P5B2/C1）：切段规则改了之后，译完的旧缓存按现在的切法对不上，要报出来；
+    /// 只读、不写库；对得上、没译完、没有缓存都不报。
+    #[test]
+    fn resync_check_is_read_only_and_flags_a_stale_cache() {
+        let (app, server, _dir) = app_with_mock();
+        let check = |full_text: &str, paper_id: i64| {
+            let conn = app.db.lock().expect("db lock");
+            translation_needs_resync_with(&conn, paper_id, full_text).expect("resync check")
+        };
+        let stored = |paper_id: i64| {
+            let conn = app.db.lock().expect("db lock");
+            crate::translate::list_segments(&conn, paper_id)
+                .expect("list")
+                .into_iter()
+                .map(|s| (s.source_text, s.translated_text, s.status))
+                .collect::<Vec<_>>()
+        };
+        // 旧缓存：跨页断开的两截各成一段（接段之前的切法），都译完了。
+        let halves = "Graph-based RAGs: Several Graph-based ap-\n\nproaches provide factual grounding to LLMs.";
+        {
+            let conn = app.db.lock().expect("db lock");
+            conn.execute_batch(
+                "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
+                 VALUES (1, 0, 'a', 'Graph-based RAGs: Several Graph-based ap-', '基于图的 RAG：若干基于图的方', 'done', 'm'),
+                        (1, 1, 'b', 'proaches provide factual grounding to LLMs.', '若干基于图的方法提供了事实依据。', 'done', 'm');",
+            )
+            .expect("seed stale cache");
+        }
+        let before = stored(1);
+        assert!(check(halves, 1), "两截现在并成一段：缓存全译完了却对不上");
+        assert_eq!(stored(1), before, "对账不写库");
+
+        // 对得上：缓存就是按现在的切法存的。
+        let whole = "First closed sentence.\n\nSecond closed sentence.";
+        {
+            let conn = app.db.lock().expect("db lock");
+            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1").expect("clear");
+            conn.execute_batch(
+                "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
+                 VALUES (1, 0, 'c', 'First closed sentence.', '第一句。', 'done', 'm'),
+                        (1, 1, 'd', 'Second closed sentence.', '第二句。', 'done', 'm');",
+            )
+            .expect("seed fresh cache");
+        }
+        assert!(!check(whole, 1));
+
+        // 没译完的那段本来就会让翻译按钮亮起来、走正常流程：不用对账来催。
+        {
+            let conn = app.db.lock().expect("db lock");
+            crate::translate::set_status(&conn, 1, 1, "failed").expect("fail");
+        }
+        assert!(!check(halves, 1), "缓存里有没译完的段");
+        assert!(!check(halves, 2), "还没有缓存");
+
+        // 报了之后照常跑整篇翻译：只有并出来的那一段要译。
+        {
+            let conn = app.db.lock().expect("db lock");
+            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1").expect("clear");
+            conn.execute_batch(
+                "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
+                 VALUES (1, 0, 'a', 'Graph-based RAGs: Several Graph-based ap-', '基于图的 RAG：若干基于图的方', 'done', 'm'),
+                        (1, 1, 'b', 'proaches provide factual grounding to LLMs.', '若干基于图的方法提供了事实依据。', 'done', 'm');",
+            )
+            .expect("seed stale cache again");
+        }
+        let segments = {
+            let app = Arc::clone(&app);
+            run("translate_paper", move || {
+                tauri::async_runtime::block_on(run_translate_paper(&app, 1, halves.to_string(), |_| {}))
+            })
+        }
+        .expect("translate_paper ok");
+        assert_eq!(segments.len(), 1, "{segments:?}");
+        assert_eq!(segments[0].status, "done");
+        assert_eq!(server.requests().len(), 1);
     }
 }

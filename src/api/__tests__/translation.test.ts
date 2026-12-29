@@ -92,6 +92,17 @@ describe("translation API", () => {
     expect(result.map((s) => s.status)).toEqual(["done", "failed"]);
   });
 
+  it("打开译文时的对账（P5B2/C1）：只读，带上按现在的切法要切的全文", async () => {
+    const api = await import("../translation");
+    mocks.invoke.mockResolvedValue(true);
+
+    await expect(api.translationNeedsResync(7, "全文")).resolves.toBe(true);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("translation_needs_resync", {
+      paperId: 7,
+      fullText: "全文",
+    });
+  });
+
   it("并发度：读设置（缺省、非法时用默认值 2），写设置", async () => {
     const api = await import("../translation");
 

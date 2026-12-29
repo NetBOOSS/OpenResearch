@@ -845,6 +845,8 @@ function installFakeBackend(data: {
       const titles = Array.isArray(args.titles as unknown) ? (args.titles as string[]) : [];
       return Object.fromEntries(titles.map((title, index) => [title, `演示译名${index + 1}`]));
     },
+    // 打开译文时的对账（P5B2/C1）：假后端的缓存永远按现切法存，不用补译。
+    translation_needs_resync: () => false,
     translate_paper: (args) => {
       const paperId = Number(args.paperId);
       // Attention 那篇用 Rust 分段器的真实产物；别的篇（R5-B 取证的 R-GCN）按全文空行现切，

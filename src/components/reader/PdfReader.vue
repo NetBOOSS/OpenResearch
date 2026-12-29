@@ -72,6 +72,7 @@ import {
   jobProgress,
   jobStartLabel,
   openTranslation,
+  resyncTranslation,
   saveConcurrency,
   saveIncludeTables,
   startTranslation,
@@ -669,7 +670,10 @@ function toggleTranslateView() {
   // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
   annotateMode.value = false;
   // 读翻译缓存；再把全文要来（版面的段落几何靠它；页级缓存那条路通常已经抽完，立即返回）。
-  void openTranslation(props.paper.id).catch(() => undefined);
+  // 缓存全译完了、却对不上现在的切段规则时（P5B2/C1），接着把差的那几段译掉。
+  void openTranslation(props.paper.id)
+    .then(() => resyncTranslation(props.paper.id, translationTextOf))
+    .catch(() => undefined);
   void fullTextOf().catch(() => undefined);
 }
 
@@ -2476,8 +2480,14 @@ async function open() {
       void openTranslation(props.paper.id)
         .catch(() => undefined)
         .then(() => {
-          if (translateOpen.value && jobCanStart(translationJob)) {
+          if (!translateOpen.value) {
+            return;
+          }
+          if (jobCanStart(translationJob)) {
             void startTranslation(props.paper.id, translationTextOf);
+          } else {
+            // 缓存全译完了：对一下现在的切段规则，对不上就把差的那几段译掉（P5B2/C1）。
+            void resyncTranslation(props.paper.id, translationTextOf);
           }
         });
     }

@@ -700,6 +700,12 @@ fn sync_command(
             Ok(serde_json::to_value(state).unwrap_or(Value::Null))
         }
         "get_paper_translation" => json_of(translate::list_segments(conn, num("paperId"))),
+        // 打开译文时的对账（P5B2/C1）：命令本体要 `State<'_, AppState>`，桥里拿不到，调它的本体。
+        "translation_needs_resync" => json_of(commands::translation_needs_resync_with(
+            conn,
+            num("paperId"),
+            &text("fullText"),
+        )),
         "get_setting" => json_of(settings::get_setting(conn, &text("key"))),
         "set_setting" => json_of(settings::set_setting(conn, &text("key"), &text("value"))),
         // ---------- 二期 D：界面状态上报与工具桥审计 ----------
