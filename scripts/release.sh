@@ -207,4 +207,5 @@ VISIBILITY=$(gh repo view "$REPO" --json visibility --jq .visibility 2>/dev/null
 if [ "$VISIBILITY" = "PRIVATE" ]; then
   say "提醒：仓库是私有的，应用里的更新检查拿不到 latest.json（404）。要让更新通道生效，见 README「发版与更新通道」里的「已知限制」。"
 fi
+bash scripts/prune-build-snaps.sh >/dev/null 2>&1 || true
 say "发版完成：v$VERSION"
