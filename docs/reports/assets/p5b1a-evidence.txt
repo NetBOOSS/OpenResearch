@@ -1,0 +1,223 @@
+===== 说明 =====
+P5B1-A（第 1 批速修 · A 线）证据合订本，生成于 2026-12-29T13:15:43.745Z。
+门禁读数出自各轮 gate-*.log / cargo-test-*.log；真窗口读数出自 WebKit 窗口里的页内量尺（*.json）；
+Chromium 读数出自版面量尺落盘的 JSON；变异检查出自 mutation-2.json。生成脚本不写死测量值。
+本机路径已换成 ~。
+
+===== 分支上的提交（git log，基点之后） =====
+92f8639 2026-12-29 20:48:06 +0800 Netboss fix(reader): show bookmarks as an overlay in side-by-side translation (P5B1/A3)
+253374f 2026-12-29 20:42:31 +0800 Netboss fix(library): keep directory rows from resizing on hover (P5B1/A2)
+f2e716c 2026-12-29 20:40:30 +0800 Netboss fix(settings): keep fetched model list rows from squashing (P5B1/A1)
+42ceb90 2026-12-29 20:22:48 +0800 Netboss build: prune-build-snaps keeps only the newest build snapshot per package
+
+===== 门禁 a1 =====
+vitest 文件: Test Files  76 passed | 5 skipped (81)
+vitest 用例:       Tests  1206 passed | 8 skipped (1214)
+prettier: All matched files use Prettier code style!
+sidecar: ℹ tests 42 | ℹ pass 42 | ℹ fail 0
+/tmp/p5b1a-evidence/cargo-test-a1.log: 399 passed / 0 failed / 7 ignored（3 个测试二进制）
+
+===== 门禁 a2 =====
+vitest 文件: Test Files  76 passed | 5 skipped (81)
+vitest 用例:       Tests  1208 passed | 8 skipped (1216)
+prettier: All matched files use Prettier code style!
+sidecar: ℹ tests 42 | ℹ pass 42 | ℹ fail 0
+/tmp/p5b1a-evidence/cargo-test-a2.log: 399 passed / 0 failed / 7 ignored（3 个测试二进制）
+
+===== 门禁 a3 =====
+vitest 文件: Test Files  76 passed | 5 skipped (81)
+vitest 用例:       Tests  1210 passed | 8 skipped (1218)
+prettier: All matched files use Prettier code style!
+sidecar: ℹ tests 42 | ℹ pass 42 | ℹ fail 0
+/tmp/p5b1a-evidence/cargo-test-a3.log: 399 passed / 0 failed / 7 ignored（3 个测试二进制）
+
+===== 门禁 docs =====
+vitest 文件: Test Files  76 passed | 5 skipped (81)
+vitest 用例:       Tests  1210 passed | 8 skipped (1218)
+prettier: All matched files use Prettier code style!
+sidecar: ℹ tests 42 | ℹ pass 42 | ℹ fail 0
+/tmp/p5b1a-evidence/cargo-test-docs.log: 399 passed / 0 failed / 7 ignored（3 个测试二进制）
+
+===== 真窗口读数（WebKit · 隔离副本 · 深色 · 窗口 1280×800） =====
+== A1 模型列表（真窗口）==
+before-a1-13: engine=WebKit dpr=1 theme=dark count=13 naturalRowH=[21] rowH=[10] everyRow>=natural=False flexShrink=1 list(clientH=130 scrollH=130) scrollable=False scrolledTo=0 firstVisibleAtTop=True lastVisibleAfterScroll=True first.textInside=False last.textInside=False textH=13.5 labelFirstLineMinusInputCenter(名称/BaseURL/APIKEY/默认模型名)=[0.0, 0.0, 10.6, 59.0]
+after-a1-13: engine=WebKit dpr=1 theme=dark count=13 naturalRowH=[21] rowH=[21] everyRow>=natural=True flexShrink=0 list(clientH=130 scrollH=273) scrollable=True scrolledTo=143 firstVisibleAtTop=True lastVisibleAfterScroll=True first.textInside=True last.textInside=True textH=13.5 labelFirstLineMinusInputCenter(名称/BaseURL/APIKEY/默认模型名)=[0, 0, 0, 0]
+before-a1-30: engine=WebKit dpr=1 theme=dark count=30 naturalRowH=[21] rowH=[8] everyRow>=natural=False flexShrink=1 list(clientH=130 scrollH=240) scrollable=True scrolledTo=110 firstVisibleAtTop=True lastVisibleAfterScroll=True first.textInside=False last.textInside=False textH=13.5 labelFirstLineMinusInputCenter(名称/BaseURL/APIKEY/默认模型名)=[0.0, 0.0, 10.6, 59.0]
+after-a1-30: engine=WebKit dpr=1 theme=dark count=30 naturalRowH=[21] rowH=[21] everyRow>=natural=True flexShrink=0 list(clientH=130 scrollH=630) scrollable=True scrolledTo=500 firstVisibleAtTop=True lastVisibleAfterScroll=True first.textInside=True last.textInside=True textH=13.5 labelFirstLineMinusInputCenter(名称/BaseURL/APIKEY/默认模型名)=[0, 0, 0, 0]
+before-a1-13 滚到底: scrollTop=0 scrollH=130 clientH=130 可见行=[1, 2, 3]…[11, 12, 13] (共 13 行)
+after-a1-13 滚到底: scrollTop=143 scrollH=273 clientH=130 可见行=[7, 8, 9]…[11, 12, 13] (共 7 行)
+before-a1-30 滚到底: scrollTop=110 scrollH=240 clientH=130 可见行=[14, 15, 16]…[28, 29, 30] (共 17 行)
+after-a1-30 滚到底: scrollTop=500 scrollH=630 clientH=130 可见行=[24, 25, 26]…[28, 29, 30] (共 7 行)
+== A3 并排时的书签栏（真窗口）==
+before-a3: paper=Evidential Graph Reasoning for LLM Factu… toggle={'exists': True, 'active': False, 'text': '书签'} left.w before/after=340/340 right.w before/after=333/333 translatePaneWidthUnchanged=True leftPaneWidthUnchanged=True panel.present=False
+after-a3: paper=Evidential Graph Reasoning for LLM Factu… toggle={'exists': True, 'active': False, 'text': '书签'} left.w before/after=340/340 right.w before/after=333/333 translatePaneWidthUnchanged=True leftPaneWidthUnchanged=True panel.present=True classes=outline-panel is-floating position=absolute left/top/bottom=0px/0px/0px z=5 flex=0 0 auto width=220px bg=rgb(31, 34, 40) box={'x': 260, 'y': 80, 'w': 220, 'h': 688, 'right': 480, 'bottom': 768} items=34 first=['Introduction', 'Related Work', 'Evidential Graph Reasoning', 'Evidence Context Construction']
+after-a3-navigate-near: {"engine": {"webkit": true, "chromium": false}, "dpr": 1, "theme": "dark", "clicked": {"title": "Related Work", "page": 2}, "before": {"page": "1 / 21", "left": 340, "right": 333, "leftScrollTop": 16, "rightScrollTop": 16}, "after": {"page": "2 / 21", "left": 340, "right": 333, "leftScrollTop": 449, "rightScrollTop": 439}, "panelAfter": false, "toggleActiveAfter": false, "widthsUnchanged": true, "scrollLinks": {"left": true, "right": true}}
+after-a3-navigate-far: {"engine": {"webkit": true, "chromium": false}, "dpr": 1, "theme": "dark", "clicked": {"title": "Paired bootstrap confidence intervals", "page": 21}, "before": {"page": "1 / 21", "left": 340, "right": 333, "leftScrollTop": 16, "rightScrollTop": 16}, "after": {"page": "5 / 21", "left": 340, "right": 333, "leftScrollTop": 1691, "rightScrollTop": 1653}, "panelAfter": false, "toggleActiveAfter": false, "widthsUnchanged": true, "scrollLinks": {"left": true, "right": true}}
+== A2 目录行（真窗口）==
+before-a2-selected: row=collection-node-3 idle(rowH=31.5 nameW=164.19 countX=232.19 actions.display=none visible=False) selected(rowH=34 nameW=87.19 countX=155.19 actions.display=flex position=static visible=True buttonsInsideRow=True size=[22, 22]) deltas={'rowH': 2.5, 'nameW': -77, 'countX': -77}
+after-a2-selected: row=collection-node-3 idle(rowH=31.5 nameW=164.19 countX=232.19 actions.display=flex visible=False) selected(rowH=31.5 nameW=164.19 countX=232.19 actions.display=flex position=absolute visible=True buttonsInsideRow=True size=[22, 22]) deltas={'rowH': 0, 'nameW': 0, 'countX': 0}
+after-a2-hover: idleBeforeS=169.2 cursorBefore={'x': 1321, 'y': 224} cursorAfter={'x': 1321, 'y': 224} cursorRestored=True stripVisibleMs=5139 cursorDisplacedMs=3075
+   collection-node-1: hoveredTestids=['collection-node-1'] mousemoves=2 rowH 31.5->31.5 nameW 164.19->164.19 countX 232.19->232.19 nextY 181->181 (next=collection-node-2) actions(position=absolute opacity=1 pointerEvents=auto visible=True buttons=3 inside=True size=[22, 22])
+      别的目录行位置变了的: []
+   collection-node-2: hoveredTestids=['collection-node-2'] mousemoves=3 rowH 31.5->31.5 nameW 148.19->148.19 countX 232.19->232.19 nextY 212.5->212.5 (next=tree-paper-6) actions(position=absolute opacity=1 pointerEvents=auto visible=True buttons=3 inside=True size=[22, 22])
+      别的目录行位置变了的: []
+   collection-node-3: hoveredTestids=['collection-node-3'] mousemoves=4 rowH 31.5->31.5 nameW 164.19->164.19 countX 232.19->232.19 nextY 301.5->301.5 (next=tree-paper-9) actions(position=absolute opacity=1 pointerEvents=auto visible=True buttons=3 inside=True size=[22, 22])
+      别的目录行位置变了的: []
+
+===== 真悬停取证的过程（hover-real.mjs 的结果 JSON） =====
+第一次（应用不在前台）: 动手前 owner 已空闲 30 秒；宽条露出 4448 ms；光标离开原位 2834 ms；光标还原=true；窗口回到只露 6pt=true；页内收到的 mousemove 次数=0/0/0；悬停上的行=(无)、(无)、(无)
+第二次（应用切到前台）: 动手前 owner 已空闲 169 秒；宽条露出 5139 ms；光标离开原位 3075 ms；证据窗口在前台 4119 ms；光标还原=true；前台还原=true；窗口回到只露 6pt=true；页内收到的 mousemove 次数=2/3/4；悬停上的行=collection-node-1、collection-node-2、collection-node-3
+
+===== 最终树上的溢出护栏 + 版面量尺（三枚提交之后另跑一遍：vitest --reporter=json + 落盘读数） =====
+src/__tests__/overflow/layoutRulers.test.ts: 8 条 {"passed":8}
+src/__tests__/overflow/overflow.test.ts: 96 条 {"passed":96}
+合计: 104 过 / 0 败 / 0 跳 / 104 条
+落盘读数 104 份（/tmp/p5b1a-evidence/final-overflow）；findings 合计 0；页面报错合计 0
+关键视图 19 个 × 深浅 × 两尺寸 = 76 份；专项 20 份；版面量尺 8 份；合计 104 份，findings 0，页面报错 0
+
+===== 版面量尺 · Chromium · 修后（深浅 × 1440×900，最终树） =====
+p5b1a-a1-models-13-dark.json: count=13 natural=22 rowH=22 flexShrink=0 scroll(client=130 content=286) scrollable=true scrolledTo=156 firstVisible=true lastVisible=true first.textInside=true first.textHeight=14 last.textInside=true labelOffsets=[0,0,0,0] findings=0 pageErrors=0
+p5b1a-a1-models-13-light.json: count=13 natural=22 rowH=22 flexShrink=0 scroll(client=130 content=286) scrollable=true scrolledTo=156 firstVisible=true lastVisible=true first.textInside=true first.textHeight=14 last.textInside=true labelOffsets=[0,0,0,0] findings=0 pageErrors=0
+p5b1a-a1-models-30-dark.json: count=30 natural=22 rowH=22 flexShrink=0 scroll(client=130 content=660) scrollable=true scrolledTo=530 firstVisible=true lastVisible=true first.textInside=true first.textHeight=14 last.textInside=true labelOffsets=[0,0,0,0] findings=0 pageErrors=0
+p5b1a-a1-models-30-light.json: count=30 natural=22 rowH=22 flexShrink=0 scroll(client=130 content=660) scrollable=true scrolledTo=530 firstVisible=true lastVisible=true first.textInside=true first.textHeight=14 last.textInside=true labelOffsets=[0,0,0,0] findings=0 pageErrors=0
+p5b1a-a2-tree-hover-dark.json: 没悬停时目录行高=31.5 悬停: 目录2(行高 31.5→31.5 名字宽 164.38→164.38 下一行y 181→181 钮=true/absolute)；目录1(行高 31.5→31.5 名字宽 164.38→164.38 下一行y 212.5→212.5 钮=true/absolute)；目录3(行高 31.5→31.5 名字宽 148.38→148.38 下一行y 244→244 钮=true/absolute)；焦点在钮上: 目录2(行高 31.5 钮可见=true)；目录1(行高 31.5 钮可见=false)；目录3(行高 31.5 钮可见=false)；选中: 目录2(行高 31.5 名字宽 164.38 钮可见=true)；findings=0 pageErrors=0
+p5b1a-a2-tree-hover-light.json: 没悬停时目录行高=31.5 悬停: 目录2(行高 31.5→31.5 名字宽 164.38→164.38 下一行y 181→181 钮=true/absolute)；目录1(行高 31.5→31.5 名字宽 164.38→164.38 下一行y 212.5→212.5 钮=true/absolute)；目录3(行高 31.5→31.5 名字宽 148.38→148.38 下一行y 244→244 钮=true/absolute)；焦点在钮上: 目录2(行高 31.5 钮可见=true)；目录1(行高 31.5 钮可见=false)；目录3(行高 31.5 钮可见=false)；选中: 目录2(行高 31.5 名字宽 164.38 钮可见=true)；findings=0 pageErrors=0
+p5b1a-a3-outline-floating-dark.json: 没点书签时栏在=false；点了以后 position=absolute z=5 classes=outline-panel is-floating bg=rgb(31, 34, 40) 栏box=(260,80,220×820) 阅读区box=(260,80,840×820) 原文栏宽 420→420 译文栏宽 413→413；点一条后 栏在=false 页码=2 / 15 原文栏宽=420 译文栏宽=413；findings=0 pageErrors=0
+p5b1a-a3-outline-floating-light.json: 没点书签时栏在=false；点了以后 position=absolute z=5 classes=outline-panel is-floating bg=rgb(255, 255, 255) 栏box=(260,80,220×820) 阅读区box=(260,80,840×820) 原文栏宽 420→420 译文栏宽 413→413；点一条后 栏在=false 页码=2 / 15 原文栏宽=420 译文栏宽=413；findings=0 pageErrors=0
+
+===== 版面量尺 · Chromium · 修前（未改码的树，8 条全红的断言原文） =====
+被压矮的行：10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10（自然 22）: expected [ Array(13) ] to deeply equal []
+被压矮的行：8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8（自然 22）: expected [ 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, …(20) ] to deeply equal []
+悬停 collection-node-2：collection-node-2 行高（没悬停 31.5）: expected 34 to be 31.5 // Object.is equality
+并排时点「书签」，栏没出来: expected null not to be null
+
+===== A3 第一轮门禁在 vue-tsc 红了（改完重跑通过；这是那一轮的报错原文） =====
+src/__tests__/overflow/layoutRulers.test.ts(611,27): error TS2532: Object is possibly 'undefined'.
+src/__tests__/overflow/layoutRulers.test.ts(612,27): error TS2532: Object is possibly 'undefined'.
+src/__tests__/overflow/layoutRulers.test.ts(613,27): error TS2532: Object is possibly 'undefined'.
+[ELIFECYCLE] Command failed with exit code 2.
+[ELIFECYCLE] Command failed with exit code 2.
+
+===== 变异检查（逐条改坏修复，只跑相关用例；每条做完还原并核对） =====
+ok  A1 · .model-option 去掉 flex: none（回到修前）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 「获取」拉到的模型列表] exit=1 failed=4 passed=0; settingsCss.test.ts[-t P5B1/A1] exit=1 failed=1 passed=0
+      -> 被压矮的行：10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10（自然 22）: expected [ Array(13) ] to deeply equal []
+      -> expected undefined to be 'none' // Object.is equality
+ok  A1 · 标签去掉上内边距（只留 align-self）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 「获取」拉到的模型列表] exit=1 failed=4 passed=0; settingsCss.test.ts[-t P5B1/A1] exit=1 failed=1 passed=0
+      -> 标签中心 − 输入框中心：-7.5, -7.5, -7.5, -7.5: expected false to be true // Object.is equality
+      -> expected undefined to be '7.5px' // Object.is equality
+ok  A1 · 标签去掉 align-self（只留上内边距）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 「获取」拉到的模型列表] exit=1 failed=4 passed=0
+      -> 标签中心 − 输入框中心：3.75, 3.75, 14.38, 62.75: expected false to be true // Object.is equality
+ok  A2 · 钮回到文档流（平时 display: none，悬停才 inline-flex）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 左栏目录行] exit=1 failed=2 passed=0; CollectionTree.test.ts[-t 文档流外] exit=1 failed=2 passed=1
+      -> 焦点在钮上时钮没显形: expected false to be true // Object.is equality
+      -> expected 'none' to be 'inline-flex' // Object.is equality
+ok  A2 · 钮改成相对行内定位（position: static）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 左栏目录行] exit=1 failed=2 passed=0; CollectionTree.test.ts[-t 文档流外] exit=1 failed=1 passed=2
+      -> 悬停 collection-node-2：钮还在文档流里，会撑行高: expected 'static' to be 'absolute' // Object.is equality
+      -> expected 'static' to be 'absolute' // Object.is equality
+ok  A2 · .node-row 去掉 position: relative（定位基准没了）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 左栏目录行] exit=1 failed=2 passed=0; CollectionTree.test.ts[-t 文档流外] exit=1 failed=1 passed=2
+      -> 悬停 collection-node-2：钮伸出行盒: expected false to be true // Object.is equality
+      -> expected undefined to be 'relative' // Object.is equality
+ok  A2 · 悬停时的垫层不补提亮（只垫面板色，任务书字面的写法）
+     mutated True restored True error None
+     CollectionTree.test.ts[-t 垫的渐变] exit=1 failed=1 passed=0
+      -> expected 'linear-gradient(90deg, transparent, v…' to contain 'var(--surface) 35%'
+ok  A2 · 选中态那一行规则删掉（悬停 / 焦点还在）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 左栏目录行] exit=1 failed=2 passed=0; CollectionTree.test.ts[-t 三种情况显形] exit=1 failed=1 passed=0
+      -> collection-node-2 的钮该常驻: expected false to be true // Object.is equality
+      -> expected undefined to be '1' // Object.is equality
+ok  A2 · 焦点那一行规则删掉（钮平时透明，键盘走到钮上看不见）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 左栏目录行] exit=1 failed=2 passed=0; CollectionTree.test.ts[-t 三种情况显形] exit=1 failed=1 passed=0
+      -> 焦点在钮上时钮没显形: expected false to be true // Object.is equality
+      -> 找不到规则 .node-row:focus-within .node-actions: expected undefined to be defined
+ok  A3 · 模板条件加回 && !translateOpen（回到修前）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 并排译文时的书签栏] exit=1 failed=2 passed=0; PdfReader.test.ts[-t T4.3] exit=1 failed=2 passed=2
+      -> 并排时点「书签」，栏没出来: expected null not to be null
+      -> 并排时书签栏也该在: expected false to be true // Object.is equality
+ok  A3 · 去掉 is-floating 类（并排时书签栏成了常驻侧栏，占 220px）
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 并排译文时的书签栏] exit=1 failed=2 passed=0; PdfReader.test.ts[-t T4.3] exit=1 failed=2 passed=2
+      -> expected 'outline-panel' to contain 'is-floating'
+      -> expected [ 'outline-panel' ] to include 'is-floating'
+ok  A3 · 点一条后不收起
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 并排译文时的书签栏] exit=1 failed=2 passed=0; PdfReader.test.ts[-t T4.3] exit=1 failed=2 passed=2
+      -> 点了书签，浮层没收起: expected { Object (left, top, ...) } to be null
+      -> expected true to be false // Object.is equality
+ok  A3 · 浮层样式去掉 position: absolute
+     mutated True restored True error None
+     layoutRulers.test.ts[-t 并排译文时的书签栏] exit=1 failed=2 passed=0; translateLayoutCss.test.ts[-t 浮层] exit=1 failed=1 passed=0
+      -> 并排时书签栏该是浮层: expected 'static' to be 'absolute' // Object.is equality
+      -> expected undefined to be 'absolute' // Object.is equality
+ok  A3 · 浮层样式不铺画布色
+     mutated True restored True error None
+     translateLayoutCss.test.ts[-t 浮层] exit=1 failed=1 passed=0
+      -> expected 'var(--surface)' to be 'var(--bg)' // Object.is equality
+rows 14 bad 0
+
+===== 顺带发现：并排时远距离平滑跳转被滚动联动打断 =====
+真窗口 · 在书签浮层里点「Paired bootstrap confidence intervals」：点完 2.5 秒后停在 7 / 21，左栏 scrollTop=2338、右栏=2285。两栏的 scrollTop 赋值与 scroll 事件（毫秒：类型:栏=位置）：
+16:事件:左=324  16:赋值:右=317  53:事件:右=316  53:事件:左=2339  53:赋值:右=2285  128:事件:右=2285  128:赋值:左=2339  128:事件:左=2338  173:事件:左=2338
+左栏唯一一次被程序赋值来自：onRightPaneScroll@http://localhost:1422/src/components/reader/PdfReade <- callWithErrorHandling@http://localhost:1422/@fs/tmp/p5b1a-evidence/.vi <- callWithAsyncErrorHandling@http://localhost:1422/@fs/tmp/p5b1a-evidenc <- invoker@http://localhost:1422/@fs/tmp/p5b1a-evidence/.vite-cache/deps/
+真窗口 · 不经过书签、直接调阅读器的 goToPage(21)：从第 1 页出发，停在 6 / 21；帧间隔（rAF）空闲时中位 14 ms、最大 156 ms（超过 60ms 的 2 帧），跳转途中中位 14 ms、最大 106 ms；scroll 事件最大间隔 106 ms（超过 60ms 的 2 次）；左栏被联动赋值 1 次。
+Chromium · 空闲 · 第一次（书签浮层开着，跳到最远一条）：目标「Conclusion」第 10 页，从 1 / 15 出发，停在 10 / 15（到位=true）；scroll 事件最大间隔 31 ms（超过 60ms 的 0 次）；左栏被联动赋值 0 次。
+Chromium · 空闲 · 第二次：目标「Conclusion」第 10 页，从 1 / 15 出发，停在 10 / 15（到位=true）；scroll 事件最大间隔 23 ms（超过 60ms 的 0 次）；左栏被联动赋值 0 次。
+Chromium · 主线程人为忙（每 120ms 忙 80ms） · 第一次（书签浮层开着，跳到最远一条）：目标「Conclusion」第 10 页，从 1 / 15 出发，停在 2 / 15（到位=false）；scroll 事件最大间隔 84 ms（超过 60ms 的 1 次）；左栏被联动赋值 1 次。
+Chromium · 主线程人为忙（每 120ms 忙 80ms） · 第二次：目标「Conclusion」第 10 页，从 1 / 15 出发，停在 2 / 15（到位=false）；scroll 事件最大间隔 97 ms（超过 60ms 的 1 次）；左栏被联动赋值 1 次。
+真窗口 · 浮层里点近处一条「Related Work」（第 2 页）：1 / 21 → 2 / 21，浮层收起=true，两栏宽度不变=true。
+真窗口 · 浮层里点最远一条「Paired bootstrap confidence intervals」（第 21 页）：1 / 21 → 停在 5 / 21，浮层收起=true，两栏宽度不变=true。
+
+===== 隔离副本里的供应商配置与开关（只读、不读 Key 列；会话结束时） =====
+providers (no key columns):
+   {'id': 5, 'name': 'Splash', 'provider_type': 'splash', 'base_url': 'http://127.0.0.1:18000/v1', 'model': 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M', 'is_active': 0}
+   {'id': 6, 'name': '本地假上游（P5B1-A 取证）', 'provider_type': 'deepseek', 'base_url': 'http://127.0.0.1:24644/v1', 'model': 'fake-model', 'is_active': 1}
+   setting brain.auto_extract = off
+   setting brain.queue_paused = off
+   setting brain.zh_backfill = off
+   setting brain.zh_backfill_note = 译名已补齐
+
+===== 纪律自查（scan-discipline.cjs 扫会话记录；「被拒」一栏按字样匹配，逐条人工判读见报告） =====
+heredoc 0 条：
+
+被拒（is_error 且文字含拒绝类字样）2 条：
+  2026-12-29T11:24:35.070Z Bash {"command":"cd /tmp/p5b1a-evidence && node run.mjs s-park.js - X=4066 Y=-138 && swift /tmp/p3r7/winlist.swift paper_reader 2>&1 | tail -3","description":"Move the evidence window back to the far edge  → Exit code 1 {  "error": "真窗口执行出错：window.set_position not allowed. Permissions associated with this command: core:window:allow-set-position" }
+  2026-12-29T11:28:45.113Z Bash {"command":"cd /tmp/p5b1a-evidence && swiftc -O mouse-post.swift -o mouse-post 2>&1 | tail -5; node hover.mjs '[data-testid=\"collection-node-1\"]'","description":"Build the per-process mouse event to → Exit code 1 22 |   event.setIntegerValueField(.mouseEventWindowUnderPointer, value: Int64(win)) 23 |   event.setIntegerValueField(.mouseEventWindowUnderPointerThatCanHandleThisEvent, value: Int64(win)
+
+===== 时间线锚点（证据文件的修改时间，UTC） =====
+2026-12-29T11:19:18.430Z  probe-window-1.png
+2026-12-29T11:26:41.705Z  before-a1-13-window.png
+2026-12-29T11:26:42.217Z  before-a1-13-crop.png
+2026-12-29T12:06:15.790Z  after-a1-13-window.png
+2026-12-29T11:40:25.704Z  before-a2-selected.json
+2026-12-29T12:08:22.014Z  after-a1-13.json
+2026-12-29T12:20:17.519Z  after-a3.json
+2026-12-29T12:28:15.700Z  after-a2-hover.json
+
+===== 会话记录时间线（回查过程叙述：显示器布局变化前后、窗口挪回、两次悬停取证） =====
+【显示器布局变化前后】
+19:22:44 Bash | cd /tmp/p5b1a-evidence && node run.mjs s-a1-models.js before-a1-13.json N=13 2>&1 | head -150
+19:22:58 Bash | cd /tmp/p5b1a-evidence && node shot.mjs 76894 before-a1-13-window.png && node shot.mjs 76894 before-a1-13.png '[data-testid="provider-form"]' && node 
+19:23:25 Bash | cd /tmp/p5b1a-evidence && node ev.mjs '(() => { const els = [...document.querySelectorAll("[data-testid=\"provider-form\"]")]; return { n: els.length,
+19:23:45 Bash | cd /tmp/p5b1a-evidence && node shot.mjs 76894 before-a1-13.png '[data-testid="provider-form"]' && node run.mjs s-a1-scroll.js before-a1-13-scroll.json
+19:24:00 Bash | swift /tmp/p5b1a-evidence/displays.swift 2>&1 | tail -4; swift /tmp/p3r7/winlist.swift paper_reader 2>&1 | tail -2; cd /tmp/p5b1a-evidence && node ev.
+19:24:34 Bash | cd /tmp/p5b1a-evidence && node run.mjs s-park.js - X=4066 Y=-138 && swift /tmp/p3r7/winlist.swift paper_reader 2>&1 | tail -3
+19:24:45 Bash | osascript -e 'tell application "System Events" to tell (first process whose unix id is 92420) to set position of window 1 to {4066, -138}' 2>&1; swift
+【悬停取证】
+20:22:55 Bash | node --check /tmp/p5b1a-evidence/hover-real.mjs && LC_ALL=C grep -n '\$[A-Za-z_][A-Za-z0-9_]*[^ -~]' /tmp/p5b1a-evidence/hover-real.mjs; echo "grep ex
+20:23:08 Bash | node --check /tmp/p5b1a-evidence/hover-real.mjs && echo syntax-ok; sed -n 70,96p /tmp/p5b1a-evidence/hover-real.mjs | cut -c1-190
+20:23:27 Bash | node /tmp/p5b1a-evidence/hover-real.mjs after collection-node-1,collection-node-2,collection-node-3 20 > /tmp/p5b1a-evidence/hover-after.log 2>&1
+20:27:54 Bash | cd /tmp/p5b1a-evidence && swiftc -O mouse-post.swift -o mouse-post 2>&1 | tail -3; node --check hover-real.mjs && node --check focus-guard.mjs && LC_A
+20:28:08 Bash | cp /tmp/p5b1a-evidence/after-a2-hover.json /tmp/p5b1a-evidence/attempt1-inactive-a2-hover.json; node /tmp/p5b1a-evidence/hover-real.mjs after collecti
