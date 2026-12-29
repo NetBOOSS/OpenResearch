@@ -227,3 +227,307 @@ E. 门禁（每枚提交前同一命令里 pipefail && 串联）
 - 临时产物：预演 worktree 已删、隔离数据目录已删、flatback 工作区临时配置已还原、
   构建快照已 prune（debug/build 637 份旧快照删掉，现 452M）。
 - 权限：没有被拒的操作。
+
+================================================================
+七、追加 D2b：并排浮层里中文为主（f1db842，尾注 P5B2/D2b）
+================================================================
+[改动]
+- OutlineNode.vue：加可选 prop zhFirst。zhOnTop = zhFirst === true && zh !== ""；
+  zhOnTop 时先渲染中文行（class outline-title-zh、testid outline-title-zh）再渲染英文行
+  （class outline-title）；按钮 class 多一项 is-zh-first；prop 递归透传给子书签（:zh-first）。
+  样式（scoped）：
+    .outline-link.is-zh-first .outline-title-zh { font-size: 12px; line-height: inherit;
+                                                  color: inherit; margin-top: 0; }
+    .outline-link.is-zh-first .outline-title    { font-size: 11.5px; line-height: 1.5;
+                                                  color: var(--fg-2); margin-top: 1px; }
+- PdfReader.vue：<OutlineNode> 只加一行 :zh-first="translatePaneOpen"（与 A3 浮层 is-floating 同一个信号）。
+  <aside class="outline-panel"> 的 v-if / class / 定位没动。常驻书签栏不传它，英文在上不变。
+- 提交：f1db842 feat(reader): Chinese-first bookmark rows in the side-by-side floating panel (P5B2/D2b)
+  （4 文件：OutlineNode.vue +40/-5、PdfReader.vue +1、OutlineNode.test.ts +97（新文件）、
+   PdfReader.test.ts +19）。
+
+[单测]
+- OutlineNode.test.ts 5 条（新文件）：常驻英文在上（按钮无 is-zh-first）/ 浮层中文在上
+  （按钮 is-zh-first、中文行 testid 不变）/ 无中文名只有英文一行且不换 / 子书签跟着换 /
+  点击照常派发 navigate、悬停提示仍为「英文 · 中文（跳到第 N 页）」。
+- PdfReader.test.ts +1 条：「常驻书签栏的双语行：英文在上、中文小字在下，不带浮层的主次互换」。
+- 变异检查（mutations-d2b-zhfirst.log，5 条全部咬住）：
+    浮层里不换位（zhOnTop 恒假）2 failed | 3 passed
+    没有中文名的行也换位 1 failed | 4 passed
+    主次互换的类不挂到按钮 2 failed | 3 passed
+    子书签不透传 zhFirst 1 failed | 4 passed
+    常驻栏也换成中文在上 3 failed | 120 passed
+
+[合并态验证 · jsdom]（第二轮预演 worktree：main aeba471 = v0.4.1 + feature/p5-b2-notes@f1db842；
+ 已删，不进任何分支）
+- zhFirst 的接线只有并排浮层（A3 合入后）才可达；D 分支单独跑时并排不渲染书签栏。
+- 冲突仍是两处（PdfReader.vue 的 <OutlineNode> 元素 → :zh-of + :zh-first + @navigate 三样都留；
+  PdfReader.test.ts 的 T4.3 describe → D 块在前、A3 块在后）。
+- pnpm typecheck 0 错；PdfReader + OutlineNode + outlineZh + NotesPanel：4 文件 190 passed
+  （PdfReader 120、OutlineNode 5、outlineZh 45、NotesPanel 20）。
+- 在预演的测试文件里临时加一条阅读器级用例（见下方附码）→ 1 passed。
+  接线变异（mutations-d2b-merged.log，3 条全部咬住）：
+    删 :zh-first 1 failed | 120 passed
+    :zh-first 恒真 2 failed | 119 passed
+    :zh-first 恒假 1 failed | 120 passed
+- 请 PM 合并时把这条用例放进 T4.3 describe（「无书签：入口隐藏（并排译文开着时也一样）」之后）。
+
+[门禁]（gate-d2b.log）
+- f1db842 提交前：pnpm verify exit 0（Test Files 77 passed | 5 skipped (82)、
+  Tests 1261 passed | 8 skipped (1269)；sidecar 42 pass；clippy 干净）；
+  cargo test 415 passed, 0 failed, 6 ignored → GATE OK。
+- 追加的文档提交（提交前、同一棵树；日志按遍留档）：
+  第 1 遍 gate-docs-d2b-pass1.log（12-29 23:35:21–23:38:26）：pnpm verify exit 0（Test Files 77 passed |
+    5 skipped、Tests 1261 passed | 8 skipped）；cargo exit 101——414 passed / 1 failed / 6 ignored
+    （60.26 秒；agent::pi::tests::process_death_ends_the_turn_right_away 跑满 60 秒，见下）→ GATE FAILED。
+  第 2 遍 gate-docs-d2b-pass2.log（12-30 00:13:06–00:14:34，带采样器）：pnpm verify exit 0（读数同上；
+    sidecar 42 pass / 0 fail；clippy 干净）；cargo test 415 passed / 0 failed / 6 ignored（lib，6.80 秒），
+    bin 0、doc-tests 0 passed / 1 ignored → GATE OK；没抓到卡住的桩。
+  回填读数后提交：提交与第 3 遍门禁（gate-docs-d2b-pass3.log）用 && 串联——门禁不过就没有这枚提交。
+
+[门禁偶发红灯 · 处置经过]（按「偶发红灯先复现」；用例与被测代码都不在本批改动范围）
+- 现场（gate-docs-d2b-pass1.log，2026-12-29）：pnpm verify 段全绿；cargo test 段
+  "test agent::pi::tests::process_death_ends_the_turn_right_away has been running for over 60 seconds"
+  → "… FAILED"；"test result: FAILED. 414 passed; 1 failed; 6 ignored; 0 measured; 0 filtered out;
+  finished in 60.26s"。failures 段下没有 panic 文案：paper/metadata.rs:61-64 的 catch_panics 会临时把
+  panic hook 换成空函数，并行跑的别的用例这时断言失败就没有文案（panic hook 是整个进程共用一个）。
+- 按代码能推出什么：该用例（pi.rs:792-813）用 Watchdog::default()（first_event = 60 秒，pi.rs:58）。
+  轮次循环（pi.rs:251-320）60 秒里没处理到任何事件 → first_event 到点（pi.rs:292-295）→
+  Ending::Stalled(false) → supervisor.restart() + FailureKind::Timeout「60 秒内模型没有返回任何内容」
+  （pi.rs:330-341）→ 第一条断言 assert_eq!(error.kind, FailureKind::Sidecar) 失败。也就是那 60 秒里，
+  桩的半句输出和进程退出通知都没被处理到（半句要是处理到了，到点的会是 120 秒的空闲看门狗而不是
+  60 秒的首事件看门狗：message_update 算模型输出，normalize.rs:33-44）。断言位置是按时长和代码推的，
+  不是日志里读到的。
+- 没复现：
+  · 单跑（flaky-pi-1.log）：1 passed，finished in 0.03s。
+  · 连跑 4 遍 cargo test --lib（repro-flaky.out，12-29 23:41:33–23:42:10，负载 10.28–13.85，机器上别的
+    cargo / rustc / vitest / Chrome 类进程 19–50 个）：4 遍都是 415 passed / 0 failed / 6 ignored。
+  · 两两并发 12 轮（stall-stress.out，12-30 00:00:49–00:02:54，采样器同时在守）：24 遍都是
+    415 passed / 0 failed / 6 ignored，没抓到卡住的桩。
+  · 同场景进程内连跑（临时探针，没提交）：看门狗缩到 2 秒、桩文件只写一次（新文件第一次 exec 要过
+    Gatekeeper 扫描，写一次就只扫一次）；2000 遍最慢 241ms、平均 4.9ms（tmpprobe-soak.log）；
+    20000 遍最慢 28ms、平均 4.7ms（tmpprobe-soak-20k.log，95.77 秒跑完）。0 失败。
+  合计：同一棵树的 cargo test --lib 跑了 30 遍（红灯那遍 + 上面 28 遍 + 第 2 遍门禁），红 1 遍；
+  进程内 22000 遍 0 红。
+- 读代码：run() 的 select 循环（events.recv / state.changed / 四个计时器 / cancel）、监督器的退出通知
+  （sidecar/mod.rs:521-567 读取任务在 EOF 时 set_state → watch 通知；pi.rs:193-201 process_alive）、
+  ensure_started（mod.rs:362-450）——在单线程 tokio 运行时里没找到会丢事件 / 丢通知的交错。
+  仓库的 Rust 代码里没有改信号处置、进程组、优先级的地方（搜 SIGCHLD / SIG_IGN / SIGSTOP / SIGTTOU /
+  killpg / setpgid / setsid / setpriority，为空）。
+- 统一日志（log show，只读；原始导出摘完读数即删）：
+  · 红灯那一分钟（23:37:25–23:38:27）：测试二进制 23:37:26.186 过 Gatekeeper；之后 Gatekeeper
+    （syspolicyd，com.apple.syspolicy.exec）对 29 次新文件 exec 做了扫描（GK performScan），29 次都在
+    17–500ms 内返回（中位 233ms），结果都是 2，没有卡住的扫描（ulog-scans.txt）。
+  · 近 3 小时（12-30 00:09 往前）：2527 次扫描，最慢 1.283 秒，没有一次到 2 秒
+    （gk-scans-3h-summary.txt）；被扫的除了测试二进制、sidecar，还有 build_script_build（614 次）和
+    各个过程宏 dylib——每编一次就重扫一次。
+  · 同一分钟里 osascript 每秒 110–170 条日志：C 线工位的 /tmp/p5b2c/win/toolkit/focus-guard.mjs 在循环起
+    osascript 查前台应用（pid 19300，23:55 核对时还在跑；不是本工位的，没动，已在 worker_done 里告知协调方）。
+- 结论：没复现、根因未定。本批没动 src-tauri/src/agent/ 与 src-tauri/src/sidecar/
+  （git diff --stat c78ffb0..HEAD -- 这两个目录，为空），按与本批改动无关的偶发处理，留给 PM 派人查。
+- 再遇到时：重跑门禁前先起采样器（python3 -I /tmp/p5b2d/stall-sampler.py &），别清现场。
+  采样器原文见本节末尾。供查的人参考的两点：① 桩报 ready 之后还会跑一次 $(printf … | sed …) 取 id，
+  Dying 桩取到的 id 没用到就退出了——删掉能少一次 fork + exec，是不是病灶没有证据；
+  ② 这台 macOS 上新写 / 新编出来的可执行文件首次 exec 都要过一遍 Gatekeeper 扫描，会摊进每次构建和
+  测试的耗时，但不是这次红灯的原因（上面两个读数）。
+
+[已知缺口]
+- 并排浮层「中文为主」的真窗口截图没有拍：取证时 owner 屏幕锁定
+  （CGSSessionScreenIsLocked=1；screencapture 对 40×40 区域也报 could not create image；
+   2026-12-29 23:29 复测仍锁），锁屏下 WebKit 页面不渲染。
+- 协调方裁定 msg_cba391e04e45：方案 B——先补文档提交发 worker_done；缺口记在批次台账，
+  随第 2 批发版前的真窗口补拍轮补一张（补拍步骤见报告第六节）。
+
+[收尾记账]
+- 本轮没有起真窗口 / 假上游 / hub；1427 / 19927 / 24673 无监听；没有本工位的 paper_reader 进程
+  （12-30 00:15 复核；机器上有 C 线工位的 tauri dev 与 hub，不是本工位的，没动）。
+- 清掉：第二轮预演 worktree（/tmp/p5b2d/preview，含 node_modules 软链）；/tmp/p5b2d/shots/
+  整窗原始截图（带 owner 的会话标题与目录名）与几份中间文件；构建快照 prune 一次（删 637 份）；
+  查偶发红灯的过程产物——统一日志原始导出（本机日志，摘完读数即删）、28 份全绿测试输出
+  （repro-flaky.log-N.log / stall-run-*.log；逐遍的结果行留在 repro-flaky.out / stall-stress.out）、
+  采样器自测的现场文件。
+- 留着（/tmp/p5b2d，不到 1M，供补拍与再查复用）：hub.mjs / ev.mjs / run.mjs / steps/
+  fake_upstream.py / prepare_isolated.py / patch_preview.py / screens.swift / winlist.swift /
+  imcrop.swift / gate.sh / timeout.py / mutate.py / prune-build-snaps.sh /
+  merged-floating-test.ts / insert-merged-test.py；读数 step*.json / control*.json /
+  trace-jump.json / coverage-owner-before.json / gate-*.log / mutations-*.log / fake-upstream.jsonl；
+  查偶发红灯用的 stall-sampler.py / gate-sampled.sh / stall-stress.sh / sampler-selftest.sh /
+  repro-flaky.sh / ulog*.sh / ulog-scans.py，读数 repro-flaky.out / stall-stress.out /
+  stall-sampler.log / flaky-pi-1.log / tmpprobe-soak.log / tmpprobe-soak-20k.log / ulog-scans.txt /
+  gk-scans-3h-summary.txt。
+- 临时探针已还原：查偶发红灯时在 src-tauri/src/agent/pi.rs 里加过一条连跑用例（没提交、没暂存），
+  跑完 git checkout 还原，提交前 git status 里代码无改动。
+- heredoc：本轮 0 次（提交说明走文件 + git commit -F）。
+
+---- 合并态临时用例（原样；插在 T4.3 describe 末尾）----
+
+  // 【合并后建议保留】P5B2/D2b 在阅读器层的用例：只在并排浮层（A3 合入之后）可达，
+  // 所以在 D 分支单独跑不了；合并时请把这条用例放进 T4.3 describe。
+  it("浮层里中文为主（P5B2/D2b）：并排时点「书签」，行里中文在上、英文小字在下；收起译文回到常驻后英文在上", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([segment(0, "1 Introduction", "1 引言")]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length >= 1);
+
+    const spansOf = (testid: string) =>
+      [
+        ...wrapper.find(`[data-testid="${testid}"]`).element.querySelectorAll("span"),
+      ].map((span) => ({
+        zh: span.classList.contains("outline-title-zh"),
+        text: span.textContent?.trim(),
+      }));
+    // 浮层：中文行在前，按钮带主次互换的类。
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).toContain("is-floating");
+    expect(spansOf("outline-item-1")).toEqual([
+      { zh: true, text: "1 引言" },
+      { zh: false, text: "Introduction" },
+    ]);
+    expect(wrapper.find('[data-testid="outline-item-1"]').classes()).toContain("is-zh-first");
+
+    // 收起译文：同一栏回到常驻，行序跟着回去。
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).not.toContain(
+      "is-floating",
+    );
+    expect(spansOf("outline-item-1")).toEqual([
+      { zh: false, text: "Introduction" },
+      { zh: true, text: "1 引言" },
+    ]);
+    expect(wrapper.find('[data-testid="outline-item-1"]').classes()).not.toContain(
+      "is-zh-first",
+    );
+  });
+
+---- 附：卡住现场采样器 stall-sampler.py（原样；已用假桩自测）----
+
+  #!/usr/bin/env python3
+  """卡住现场采样器（只读）：每 0.5 秒看一次进程表，找 Dying 桩（pi-agent-stub-Dying）。
+
+  Dying 桩的正常寿命是零点几秒（发一行 ready、收一行 turn、发半句、exit 0）；同一个 pid 活过
+  STUCK_AFTER 秒 = 卡住了，对它抓一次现场：
+    - ps：桩本身、它的子进程（sed 之类）、父进程（测试二进制），前后各看一次
+    - sample：桩 1 秒、子进程各 1 秒、测试二进制 2 秒（调用栈看卡在哪个系统调用）
+    - lsof：桩打开的文件描述符
+  现场落 /tmp/p5b2d/stall-<序号>-summary.txt / -stack-*.txt；心跳与每次抓取记在
+  /tmp/p5b2d/stall-sampler.log。看到 /tmp/p5b2d/stall-sampler.stop 就退出。
+  用法：python3 -I stall-sampler.py
+  """
+  import os
+  import subprocess
+  import sys
+  import time
+
+  OUT = "/tmp/p5b2d"
+  STOP = os.path.join(OUT, "stall-sampler.stop")
+  LOG = os.path.join(OUT, "stall-sampler.log")
+  STUCK_AFTER = 8.0
+  TICK = 0.5
+  TARGET = "pi-agent-stub-Dying"
+  TESTER = "paper_reader_lib-"
+
+
+  def sh(cmd, timeout=30):
+      try:
+          done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+      except Exception as exc:  # 采样失败不能拖垮循环
+          return "[failed %r]" % (exc,)
+      out = done.stdout or ""
+      if (done.stderr or "").strip():
+          out += "\n[stderr]\n" + done.stderr
+      return out
+
+
+  def etime_seconds(field):
+      days = 0.0
+      if "-" in field:
+          head, field = field.split("-", 1)
+          days = float(head)
+      parts = [float(p) for p in field.split(":")]
+      while len(parts) < 3:
+          parts.insert(0, 0.0)
+      return days * 86400.0 + parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+
+
+  def table():
+      rows = []
+      for line in sh(["ps", "-axo", "pid=,ppid=,stat=,etime=,command="]).splitlines():
+          bits = line.split(None, 4)
+          if len(bits) < 5:
+              continue
+          try:
+              rows.append((int(bits[0]), int(bits[1]), bits[2], etime_seconds(bits[3]), bits[4]))
+          except ValueError:
+              continue
+      return rows
+
+
+  def log(message):
+      with open(LOG, "a", encoding="utf-8") as handle:
+          handle.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), message))
+
+
+  def ps_line(pids):
+      return sh(["ps", "-o", "pid=,ppid=,pgid=,stat=,etime=,command=", "-p", ",".join(str(p) for p in pids)]).strip()
+
+
+  def capture(number, rows, pid, ppid, stat, etime, command):
+      base = os.path.join(OUT, "stall-%02d" % number)
+      stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+      lines = ["captured %s: stub pid %d ppid %d stat %s etime %.1fs" % (stamp, pid, ppid, stat, etime)]
+      lines.append("  command: " + command[:220])
+      kids = [row for row in rows if row[1] == pid]
+      for kid in kids:
+          lines.append("  child pid %d stat %s etime %.1fs cmd %s" % (kid[0], kid[2], kid[3], kid[4][:180]))
+      for parent in [row for row in rows if row[0] == ppid]:
+          lines.append("  parent pid %d stat %s etime %.1fs cmd %s" % (parent[0], parent[2], parent[3], parent[4][:180]))
+      lines.append("  Dying stubs alive now: %d" % sum(1 for row in rows if TARGET in row[4]))
+      lines.append("  ps before: " + ps_line([pid] + [kid[0] for kid in kids])[:600].replace("\n", "\n    "))
+      lines.append("  ps -M stub: " + sh(["ps", "-M", "-p", str(pid)]).strip()[:500].replace("\n", "\n    "))
+      lines.append("  lsof stub:\n" + sh(["lsof", "-p", str(pid)], 20).strip()[:1500])
+      lines.append("  sample stub: " + sh(
+          ["sample", str(pid), "1", "-mayDie", "-file", base + "-stack-stub.txt"], 40).strip()[:300])
+      for kid in kids:
+          lines.append("  sample child %d: " % kid[0] + sh(
+              ["sample", str(kid[0]), "1", "-mayDie", "-file", base + "-stack-child-%d.txt" % kid[0]], 40
+          ).strip()[:300])
+      if any(TESTER in row[4] for row in rows if row[0] == ppid):
+          lines.append("  sample test binary %d: " % ppid + sh(
+              ["sample", str(ppid), "2", "-mayDie", "-file", base + "-stack-test.txt"], 60).strip()[:300])
+      lines.append("  ps after: " + ps_line([pid] + [kid[0] for kid in kids])[:600].replace("\n", "\n    "))
+      with open(base + "-summary.txt", "w", encoding="utf-8") as handle:
+          handle.write("\n".join(lines) + "\n")
+      for line in lines[:6]:
+          log(line.strip())
+
+
+  def main():
+      seen = set()
+      number = 0
+      heartbeat = 0.0
+      log("sampler start pid %d" % os.getpid())
+      while not os.path.exists(STOP):
+          rows = table()
+          for pid, ppid, stat, etime, command in rows:
+              if TARGET in command and pid not in seen and etime > STUCK_AFTER:
+                  seen.add(pid)
+                  number += 1
+                  capture(number, rows, pid, ppid, stat, etime, command)
+          if time.time() - heartbeat > 60.0:
+              heartbeat = time.time()
+              busy = sum(1 for row in rows if any(k in row[4] for k in ("cargo", "rustc", "vitest", "osascript")))
+              log("heartbeat processes=%d busy(cargo/rustc/vitest/osascript)=%d stalls=%d" % (len(rows), busy, number))
+          time.sleep(TICK)
+      log("sampler stop stalls=%d" % number)
+      return 0
+
+
+  if __name__ == "__main__":
+      sys.exit(main())
