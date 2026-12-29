@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PaperScope } from "./api/collections";
 import type { PaperRecord } from "./api/library";
 import LibrarySidebar from "./components/layout/LibrarySidebar.vue";
@@ -155,6 +155,11 @@ function closePaper() {
 /** 中间区在哪个视图；首页是默认落地页，选目录 / 打开文献时才切走。 */
 const activeView = ref<"home" | "library" | "settings" | "chat" | "knowledge" | "brain">("home");
 
+/** 左栏两枚一级入口的高亮（v0.4 R1/T2）：当前视图对应的那枚亮边框，其余视图两枚都不亮。 */
+const activeEntry = computed(() =>
+  activeView.value === "home" ? "home" : activeView.value === "brain" ? "brain" : null,
+);
+
 /** 设置页里改了配置就加一：工具箱的模型状态据此重读（发送键偏好在 sendKey.ts 里是响应式的，不用经这里）。 */
 const settingsVersion = ref(0);
 
@@ -286,6 +291,7 @@ function syncToolboxToWidth() {
       :selected="selectedScope"
       :reading="readingPaper !== null"
       :reading-paper-id="readingPaper?.id ?? null"
+      :active-entry="activeEntry"
       @select="
         selectedScope = $event;
         activeView = 'library';

@@ -788,6 +788,47 @@ describe("M7 F3：左侧目录栏可以收起", () => {
     expect(listCollections).toHaveBeenCalledTimes(1);
   });
 
+  it("左栏顶部两枚一级入口并排一对、完全同规格；当前视图对应按钮亮边框（v0.4 R1/T2，owner 意见 1）", async () => {
+    const wrapper = mount(LibrarySidebar, {
+      props: { selected: { kind: "all" }, activeEntry: "home" },
+    });
+    await flushPromises();
+
+    // 并排一对：同一对容器里的两枚按钮，同一副类名（同宽同高同底色同圆角都来自它）。
+    const pair = wrapper.find(".twin-actions");
+    expect(pair.exists()).toBe(true);
+    const buttons = pair.findAll("button");
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button.classes().filter((name) => name !== "is-active")).toEqual(["twin-btn"]);
+      expect(button.find("svg").exists()).toBe(true);
+    }
+    expect(buttons[0].text()).toContain("一起科研吧");
+    expect(buttons[1].text()).toContain("科研大脑");
+
+    // 当前视图对应的那枚亮边框（is-active），另一枚不亮。
+    expect(buttons[0].classes().join(" ")).toContain("is-active");
+    expect(buttons[1].classes()).not.toContain("is-active");
+
+    // 换到科研大脑：亮的那枚跟着换。
+    await wrapper.setProps({ activeEntry: "brain" });
+    const pairAgain = wrapper.find(".twin-actions").findAll("button");
+    expect(pairAgain[1].classes().join(" ")).toContain("is-active");
+    expect(pairAgain[0].classes()).not.toContain("is-active");
+
+    // 其余视图（阅读 / 文献库 / 设置）：两枚都不亮。
+    await wrapper.setProps({ activeEntry: null });
+    for (const button of wrapper.find(".twin-actions").findAll("button")) {
+      expect(button.classes()).not.toContain("is-active");
+    }
+
+    // 点了各发各的事件。
+    await buttons[0].trigger("click");
+    await buttons[1].trigger("click");
+    expect(wrapper.emitted("open-home")).toHaveLength(1);
+    expect(wrapper.emitted("open-brain")).toHaveLength(1);
+  });
+
   it("科研大脑入口（四期 M3 案 A）：展开态在文献库头上方、收起态在窄栏里，点击都发 open-brain", async () => {
     const wrapper = mount(LibrarySidebar, {
       props: { selected: { kind: "all" }, collapsed: false },
