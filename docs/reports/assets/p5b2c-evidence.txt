@@ -1,0 +1,1811 @@
+P5B2C 证据合订本（第 2 批 C 线：C1 接段修复 + C2 句级对齐层）生成时间：2026-12-30 00:54 CST。每一节都是取证脚本的原始输出，节内每个文件前有一行「--- 文件名：说明 ---」。数据来源只有三种：owner 真库（只读打开）、owner 库的隔离副本、联调桥用的 scratch 副本；模型调用只发生在「打开旧缓存自动对账重译」这一步（owner 的 DeepSeek 配置，应用运行时自己读 Key）。
+==============================================================================
+== 01 提交与门禁（rebase 到 main 05ac09e 之后，逐枚提交在临时 worktree 里重跑整条门禁）
+==============================================================================
+--- commits.txt：git log --oneline 05ac09e..HEAD（代码提交） ---
+e39f8bb feat(reader): sentence-level alignment between translated and source text (P5B2/C2)
+15d149a fix(translate): stitch sentences broken across pages and formulas (P5B2/C1)
+base: main 05ac09e (docs(p5b3e): acceptance report and real-window evidence for the outline foundation)
+--- gate-tree.txt：两枚提交的树与门禁时的树一致 ---
+门禁跑在临时 worktree 里，按提交检出的树（main 工作区全程不动）：
+
+  C1  15d149a：第一轮 round c1 直接在这个提交上跑（见 06-post-rebase-gate.txt）。
+  C2  addde62：第一轮在 vue-tsc 红了（见 06-post-rebase-gate.txt）。
+      d9bb80a：去掉重复的 import 之后的临时提交，第二轮 round c2 在它上面跑（见 06b-post-rebase-gate.txt）。
+      e39f8bb：把提交信息换成正式那一份之后的提交。只改了信息，树没有变：
+
+git rev-parse <提交>^{tree}
+15d149a  afe27c55e218f38d505dc517f11b6894e053bd9b
+d9bb80a  212689e75caf27f886383095a40c9cc73cd8402b
+e39f8bb  212689e75caf27f886383095a40c9cc73cd8402b
+
+文档提交（本报告与证据）另跑一轮门禁，读数写在 worker_done 里。
+--- 06-post-rebase-gate.txt：第一轮：C1 全绿；C2 在 vue-tsc 红了（rebase 后 PdfReader.vue 里 TextRange 被 import 了两次：E 线和我都加了同一行，我又把它并进了 import 列表） ---
+round c1 start 00:36:44 at 15d149a
+All matched files use Prettier code style!
+$ vitest run && pnpm --dir sidecar test
+ Test Files  80 passed | 5 skipped (85)
+      Tests  1339 passed | 8 skipped (1347)
+   Duration  70.23s (tests 69%, environment 22%, transform 5%, import 4%)
+✔ sidecar 的依赖已安装（没装的话：在仓库根目录执行 pnpm install --dir sidecar） (0.5265ms)
+ℹ tests 42
+ℹ pass 42
+ℹ fail 0
+sidecar 测试：退出码 0，用时 1.3 秒
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.90s
+test result: ok. 423 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 6.73s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+round c1 verify=0 cargo=0 end 00:38:27
+round c2 start 00:38:28 at addde62
+All matched files use Prettier code style!
+[ELIFECYCLE] Command failed with exit code 2.
+[ELIFECYCLE] Command failed with exit code 2.
+round c2 verify FAILED exit=2
+$ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:rust
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+$ eslint .
+$ vue-tsc --noEmit
+src/components/reader/PdfReader.vue(71,8): error TS2300: Duplicate identifier 'TextRange'.
+src/components/reader/PdfReader.vue(125,15): error TS2300: Duplicate identifier 'TextRange'.
+[ELIFECYCLE] Command failed with exit code 2.
+[ELIFECYCLE] Command failed with exit code 2.
+round c2 verify=2 cargo=skipped end 00:38:34
+post gate: done
+--- 06b-post-rebase-gate.txt：第二轮：去掉重复的那一行之后 C2 全绿 ---
+round c2 start 00:40:35 at d9bb80a
+All matched files use Prettier code style!
+$ vitest run && pnpm --dir sidecar test
+ Test Files  81 passed | 5 skipped (86)
+      Tests  1363 passed | 8 skipped (1371)
+   Duration  70.61s (tests 71%, environment 23%, import 4%, transform 2%)
+✔ sidecar 的依赖已安装（没装的话：在仓库根目录执行 pnpm install --dir sidecar） (0.7685ms)
+ℹ tests 42
+ℹ pass 42
+ℹ fail 0
+sidecar 测试：退出码 0，用时 1.3 秒
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.95s
+test result: ok. 423 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 5.85s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+round c2 verify=0 cargo=0 end 00:42:07
+post gate: done
+--- leak-scan.txt：分支 diff 新增行的泄漏扫描（Key 的样子 / 本机路径） ---
+分支 diff（05ac09e..HEAD，代码提交 C1 + C2）的泄漏扫描
+
+口径：新增行里找 Key 的样子（sk-…、bearer …、api_key / password / secret 赋值）和本机 home 路径（/Users/<用户>）。
+diff 共 4173 行，其中新增行 3511 行；命中 0 行。
+
+==============================================================================
+== 02 C1 离线推演：按新切段规则重切 owner 库 4 篇的旧缓存行（Rust 单测 real_data_stitch_report；旧缓存行只读导出）
+==============================================================================
+--- 01-stitch-report.txt：接段报告（去掉了 cargo 的编译输出） ---
+running 1 test
+
+== paper 6: Modeling Relational Data with Graph Convolutional Networks（224 段 → 207 段）==
+  相邻段对 223 → 206；断段对 27 → 10；接上 17 对，仍断 10 对；要重译 11 段
+  -- 接上的对 --
+   30+31
+      尾 …Our link prediction model can be regarded as an autoencoder consisting …… ctorization model exploiting these representations
+      首 to predict labeled edges. Though in principle the decoder can rely on  …… l for recovering missing facts in knowledge bases.
+   37+38
+      尾 …where h(l)i ∈ Rd
+      首 is the hidden state of node vi in the
+   38+39
+      尾 …is the hidden state of node vi in the
+      首 l-th layer of the neural network, with d(l) being the dimensionality o …… eight matrix W such as in Kipf and Welling (2017).
+   44+45
+      尾 …where N r
+      首 i denotes the set of neighbor indices of node i un-
+   45+46
+      尾 …i denotes the set of neighbor indices of node i un-
+      首 der relation r ∈ R. ci,r is a problem-specific normalization constant  ……  learned or chosen in advance (such as ci,r = |N r
+   52+53
+      尾 …i.e. as a linear combination of basis transformations V (l)b ∈ Rd
+      首 with coefficients a(l)rb such that only the coeffi-
+   53+54
+      尾 …with coefficients a(l)rb such that only the coeffi-
+      首 cients depend on r. In the block-diagonal decomposition, we
+   77+78
+      尾 …tik ln h(L)ik , (5)
+      首 where Y is the set of node indices that have labels and h(L)ik is the  …… entity classification model is given in Figure 3a.
+   89+90
+      尾 …3 http://dws.informatik.uni-mannheim.de/en/research/a-
+      首 collection-of-benchmark-datasets-for-ml
+   97+98
+      尾 …Results All results in Table 2 are reported on the train/test benchmar …… he normalization constant is chosen as ci,r = |N r
+      首 i |. Further details on (baseline) models
+   98+99
+      尾 …i |. Further details on (baseline) models
+      首 and hyperparameter choices are provided in the supplementary material.
+   105+106
+      尾 …Our model achieves state-of-the-art results on AIFB and AM. To explain ……  it is important to understand the nature of these
+      首 datasets. MUTAG is a dataset of molecular graphs, which was later conv …… gh-degree hub nodes that encode a certain feature.
+   107+108
+      尾 …We conjecture that the fixed choice of normalization constant for the  …… th data-dependent attention weights aij,r , where∑
+      首 j,r aij,r = 1. We expect this to be a promising avenue for future research.
+   122+123
+      尾 …We evaluate hyperparameter choices on the respective validation splits …… nd a normalization constant defined as ci,r = ci =
+      首 i | — in other words, applied across
+   123+124
+      尾 …i | — in other words, applied across
+      首 relation types – to work best. For FB15k and WN18, we report results u …… ularization to the decoder with a penalty of 0.01.
+   214+215
+      尾 …For R-GCN, we choose an l2 penalty on first layer weights Cl2 ∈ {0, 5  …… chs), 16 (number of hidden units), and ci,r = |N r
+      首 i | (normalization constant). We do not use dropout. For AM, we use a reduced number
+   215+216
+      尾 …i | (normalization constant). We do not use dropout. For AM, we use a reduced number
+      首 of 10 hidden units for R-GCN to reduce the memory footprint.
+  -- 仍断的对（修后相邻两段的首尾）--
+   20+21
+      尾 …Vilcek prize
+      首 educated_at
+   47+48
+      尾 …i.e. as a linear combination of basis transformations V (l)b ∈ Rd with …… pend on r. In the block-diagonal decomposition, we
+      首 rel_1 (in)
+   48+49
+      尾 …rel_1 (in)
+      首 rel_1 (out)
+   49+50
+      尾 …rel_1 (out)
+      首 rel_N (in)
+   50+51
+      尾 …rel_N (in)
+      首 rel_N (out)
+   51+52
+      尾 …rel_N (out)
+      首 rel_1
+   52+53
+      尾 …rel_1
+      首 rel_N
+   54+55
+      尾 …ReLU
+      首 self-loop  self-loop
+   61+62
+      尾 …The overall R-GCN model then takes the following form: We stack L laye …… tion through a single linear transformation. While
+      首 encoder
+   63+64
+      尾 …(a) Entity classification
+      首 encoder  decoder
+
+== paper 7: Meta Relational Learning for Few-Shot Link Prediction in Knowledge Graphs（195 段 → 189 段）==
+  相邻段对 194 → 188；断段对 8 → 2；接上 6 对，仍断 2 对；要重译 5 段
+  -- 接上的对 --
+   33+34
+      尾 …• Secondly, we highlight the critical role of relation-specific meta i …… ds of relation-specific meta information, relation
+      首 meta and gradient meta. Experiments show that both of them contribute significantly.
+   79+80
+      尾 …• Gradient Meta is the loss gradient of relation meta in support set.  …… ent meta shows how relation meta should be changed
+      首 in order to reach a loss minima, thus to accelerate the learning proce ……  be viewed as the rapid learning of relation meta.
+   97+98
+      尾 …9: end while
+      首 meta via a L-layers fully connected neural network, x0 = hi ⊕ ti xl = σ(Wlxl−1 + bl) R(hi,ti) = WLxL−1 + bL
+   98+99
+      尾 …meta via a L-layers fully connected neural network, x0 = hi ⊕ ti xl = σ(Wlxl−1 + bl) R(hi,ti) = WLxL−1 + bL
+      首 where hi ∈ Rd and ti ∈ Rd are embeddings of head entity hi and tail en …… tion meta in current task, RTr = ∑K i=1 R(hi,ti) K
+   124+125
+      尾 …BG:Pre-Train Use background to train
+      首 entity embedding in advance. BG:In-Train Fit background graph into tra …… ng tasks. BG:Discard Discard the background graph.
+   162+163
+      尾 …We propose a meta relational learning framework to do few-shot link pr …… information from support set to query set. Specif-
+      首 ically, using relation meta to transfer common and important informati ……  in few-shot link prediction in KGs in the future.
+  -- 仍断的对（修后相邻两段的首尾）--
+   17+18
+      尾 …(USA, CountryCapital, ?)
+      首 relation-specific meta information
+   142+143
+      尾 …Thus for the first question we want to ex-
+      首 Ablation Conf. BG:Pre-Train BG:In-Train standard .331 .401 -g .234 .34 ……  on Hits@10 of 1-shot link prediction in NELL-One.
+
+== paper 8: Grounding LLM Reasoning under Incomplete Graph Evidence（429 段 → 359 段）==
+  相邻段对 428 → 358；断段对 80 → 10；接上 70 对，仍断 10 对；要重译 55 段
+  -- 接上的对 --
+   30+31
+      尾 …Definition 1 (Observable reasoning trajectory). For a query q ∈ Z, an  …… servable reasoning trajectory is a finite sequence
+      首 where the zt are utterances, extracted claims, tool observations, or g …… sumed to be the model’s hidden causal computation.
+   34+35
+      尾 …Let (M, dM) be a semantic metric space and ϕ : Z → M an operational re …… (zt). For trajectories of equal length one may use
+      首 dprod(Xρ, Xρ′ )2 =
+   35+36
+      尾 …dprod(Xρ, Xρ′ )2 =
+      首 atdM(xt, x′t)2, at > 0. (2)
+   37+38
+      尾 …The paper does not require M to be Euclidean or claim that ϕ exhausts  …… a declared set of admissible alignments and define
+      首 c(zi, z′j ) + gap(A)
+   41+42
+      尾 …Let G⋆ denote a latent complete knowledge world used only to state epi …… le to the grounding algorithm. The system observes
+      首 where the observation process may include KG snapshot selection, retri …… en graph structure must be named explicitly, write
+   42+43
+      尾 …where the observation process may include KG snapshot selection, retri …… en graph structure must be named explicitly, write
+      首 for the retrieved snapshot or subgraph contained in the broader state  …… nt linking confidences, timestamps, or provenance.
+   44+45
+      尾 …Definition 2 (Evidence-relative energy). An evidence-relative energy is a map
+      首 whose value depends only on (q, R, ρ) and declared representation and  …… tibility with R. They do not indicate truth in G⋆.
+   77+78
+      尾 …Axiom 4: Contradiction dominance. Reliable counter-evidence carries a  …… xistence of κR > 0 such that, after normalization,
+      首 where BR and UR are the contradicted and unsupported states.
+   84+85
+      尾 …Axiom 6: Coverage awareness. Constraint strength depends on evidence c …… red coverage estimate, one possible calibration is
+      首 where σR is the cost of missing support. Larger σR treats absence as m …… overage. Low coverage keeps absence weak evidence.
+   86+87
+      尾 …Axiom 7: Stability under evidence perturbation. For finite energies, b …… ovement. Section 8 proves the representative bound
+      首 oscsupp pθ (ER − ER′ ) ≤ ω =⇒ TV(pR
+   93+94
+      尾 …Let the observed snapshot be the typed directed graph GR = (VR, RR, ER …… RR . A retrieved triple e = (u, r, v) has residual
+      首 crel(e; R) = dM(Tr η(u), η(v)) + ξ(− log we), we ∈ (0, 1], ξ ≥ 0, (8)
+   94+95
+      尾 …crel(e; R) = dM(Tr η(u), η(v)) + ξ(− log we), we ∈ (0, 1], ξ ≥ 0, (8)
+      首 where we represents declared provenance, extraction confidence, or tem …… . Otherwise − log we is simply a reliability cost.
+   97+98
+      尾 …Its entity-alignment cost is
+      首 cent(Xρ, a) =
+   100+101
+      尾 …Epath(Xρ, γ, a; R) = cent(Xρ, a) + α
+      首 crel((vi−1, ri, vi); R), α ≥ 0. (10)
+   105+106
+      尾 …Epath(Xρ, γ, a; R), (11)
+      首 with value +∞ when no admissible pair exists. This raw convention is u …… efore applying the finite-energy posterior theory.
+   120+121
+      尾 …Epath(Xρ, γ, a; R)
+      首 and let ω ∈ ∆(Pq (R)) be a path reliability or relevance prior. For τ > 0, define
+   126+127
+      尾 …Proof. For any ν ≪ ω, expand τ KL(ν∥ν⋆
+      首 ρ ). Substitution of the normalizer gives
+   137+138
+      尾 …Theorem 1 (Non-identifiability of unsupported trajectories). Fix a que …… e. Suppose there exist two worlds W1, W2 such that
+      首 while
+   138+139
+      尾 …while
+      首 and ρ is unsupported but not explicitly contradicted in the common evidence state R.
+   141+142
+      尾 …T(W, ρ) = 1 and ρ is unobserved =⇒ h(q, Oq (W ), ρ) = 1,
+      首 and
+   155+156
+      尾 …Proof. Hard conditioning multiplies the prior mass by 1{ρ† ∈ FR} = 0.  …… nite energy, the soft numerator pθ (ρ† | q)e−λER(ρ
+      首 is strictly positive, and the finite candidate set has a positive
+   168+169
+      尾 …Hard support regions are useful for stating what the observed graph di …… ilter. We therefore treat grounding as a posterior
+      首 deformation problem: trajectories with lower evidence energy become mo …… s the method explicitly takes a hard-limit regime.
+   170+171
+      尾 …Let P0 denote the baseline probability measure induced by the LLM prio ……  [0, ∞) be an evidence energy. For λ ≥ 0, consider
+      首 λ ∈ arg minP ≪P0 {KL(P ∥P0) + λ Eρ∼P [ER(ρ)]} . (16)
+   177+178
+      尾 …Taking expectation under P and rearranging yields Eq. (18). Since KL d …… ence is nonnegative and vanishes only when P = P R
+      首 λ , the minimizer is unique.
+   183+184
+      尾 …Proposition 5 (Minimum-energy concentration). Let Γ(q) be finite and s …… tes. For fixed finite energy ER, the posterior P R
+      首 λ concentrates, as λ → ∞, on the set MR = arg min
+   187+188
+      尾 …Proposition 6 (Hard conditioning as an infinite-penalty limit). Let
+      首 and define the truncated energy
+   189+190
+      尾 …If P0(SR | q) > 0, then the soft posterior induced by EM satisfies
+      首 whenever λM → ∞.
+   191+192
+      尾 …Proof. Under the truncated energy EM , every trajectory in SR retains  …… tant converges to P0(SR | q) as λM → ∞. Therefore,
+      首 which is precisely the prior conditioned on the feasible set SR.
+   194+195
+      尾 …Proposition 7 (Coverage-and-margin condition for soft MAP selection).  …… R be random. Suppose there exist an evidence event
+      首 and a constant ∆ > 0 such that, on the event M ,
+   195+196
+      尾 …and a constant ∆ > 0 such that, on the event M ,
+      首 for every competing trajectory ρ ̸ = ρ† with P0(ρ | q) > 0. If
+   196+197
+      尾 …for every competing trajectory ρ ̸ = ρ† with P0(ρ | q) > 0. If
+      首 then ρ† is the unique MAP trajectory of P R
+   197+198
+      尾 …then ρ† is the unique MAP trajectory of P R
+      首 λ (· | q). Consequently,
+   201+202
+      尾 …Otherwise, on the event M , every competing trajectory ρ with positive prior mass satisfies
+      首 where the strict inequality follows from the assumed margin condition. …… arized grounding, ρ† is the unique MAP trajectory.
+   209+210
+      尾 …Therefore,
+      首 which immediately yields
+   214+215
+      尾 …Corollary 1 (Pairwise ranking special case). For two candidates ρT and ρF with positive priors, P R
+      首 ranks ρT above ρF if and only if
+   223+224
+      尾 …Proposition 8 (Component-wise evidence perturbations induce bounded en …… s compared under evidence states R and R′. Suppose
+      首 where all indexed alternative costs are finite, and suppose
+   224+225
+      尾 …where all indexed alternative costs are finite, and suppose
+      首 ρ∈supp P0
+   226+227
+      尾 …Then
+      首 ρ∈supp P0
+   230+231
+      尾 …R′(u)), ηR′(v)) ≤ ϵrel,
+      首 urv + log w
+   231+232
+      尾 …urv + log w
+      首 urv ≤ ϵw,
+   232+233
+      尾 …urv ≤ ϵw,
+      首 and
+   233+234
+      尾 …and
+      首 ρ∈supp P0
+   235+236
+      尾 …|κR(ρ) − κR′ (ρ)| ≤ ϵslack,
+      首 then the preceding assumption holds with
+   236+237
+      尾 …then the preceding assumption holds with
+      首 δ = mmaxϵent + αkmax(ϵrel + ξϵw) + ϵslack.
+   243+244
+      尾 …Theorem 3 (Posterior stability under evidence perturbation). Let Γ(q)  ……  ER, ER′ : Γ(q) → R be finite energies. Define P R
+      首 λ and P
+   244+245
+      尾 …λ and P
+      首 and analogously for R′. On S = supp(P0), let
+   245+246
+      尾 …and analogously for R′. On S = supp(P0), let
+      首 ω = oscS (ER − ER′ ) = sup
+   247+248
+      尾 …Then, for every ρ ∈ S,
+      首 and
+   249+250
+      尾 …In particular, if
+      首 then
+   251+252
+      尾 …Proof. Write
+      首 and let
+   257+258
+      尾 …Under P R
+      首 λ , L ∈ [a, b] with a = e−λω , b = eλω ,
+   258+259
+      尾 …λ , L ∈ [a, b] with a = e−λω , b = eλω ,
+      首 and EP R′λ [L] = 1. Therefore
+   267+268
+      尾 …Evidence-relative systems also need a way to abstain from strong groun …… A selective rule emits a grounded answer only when
+      首 and otherwise returns an abstention or an answer explicitly marked as not verified by the graph evidence.
+   270+271
+      尾 …Pr(Y = 1 | sR(bρ) = s, emit) = s,
+      首 where Y = 1 denotes the external event that the emitted trajectory is  ……  emitted answers with sR(bρ) ≥ θ is at most 1 − θ.
+   282+283
+      尾 …For a typed directed snapshot, define
+      首 wurv ∥hv − Tr (hu)∥2
+   287+288
+      尾 …Auv ∥hv − hu∥2
+      首 which equals Eq. (23) after expanding the norm and using L = D − A.
+   294+295
+      尾 …∥hp − ha − rWRITES ∥2,
+      首 which is zero at hp = ha + rWRITES and permits systematic role separat ……  not make the invariance relationally appropriate.
+   299+300
+      尾 …Relevance retrieval Evidence state R expands the
+      首 model context but imposes no feasibility constraint
+   302+303
+      尾 …Soft grounding Finite energy and KL-
+      首 regularized posterior deformation
+   305+306
+      尾 …Hard grounding Conditioning on a support
+      首 region or an infinite-penalty limit
+   308+309
+      尾 …Selective grounding Emission only above a cali-
+      首 brated support threshold
+   320+321
+      尾 …GraphRAG, KGQA, and graph-agent systems often begin from the same oper …… ther than an invisible preprocessing artifact. Its
+      首 entity coverage, relation vocabulary, temporal scope, provenance weigh …… ine the meaning of every downstream support claim.
+   340+341
+      尾 …Maciej Besta, Nils Blach, Ales Kubicek, Robert Gerstenberger, Michal P …… roblems with large language models. In Proceedings
+      首 of the AAAI Conference on Artificial Intelligence, volume 38, pp. 17682–17690, 2024. doi: 10.1609/aaai.v38i16.29720.
+   378+379
+      尾 …Proposition 12 (Averaged-evidence soft selection). Let Γ be finite, wi …… ) ∈ [0, B] almost surely for every i and ρ. Define
+      首 bEm(ρ) = 1 m
+   380+381
+      尾 …ERi (ρ), bSm(ρ) = Lθ (ρ; q) + λ bEm(ρ),
+      首 where Lθ is a deterministic prior cost and λ > 0. Let ¯S(ρ) = E[ bSm(ρ)] and suppose
+   383+384
+      尾 …Consequently, it is sufficient that
+      首 to obtain probability at least 1 − δ.
+   386+387
+      尾 … | bSm(ρ) − ¯S(ρ)| ≥
+      首 because only λ bEm(ρ) is random. A union bound over Γ shows that, outs …… ound for m yields the stated sufficient condition.
+   390+391
+      尾 …Proposition 13 (Constraint-strength tradeoff). Let
+      首 where G(X) ≥ 0. Let 0 ≤ λ1 < λ2 and assume minimizers Xλ1 , Xλ2 exist  …… nd all displayed objective values are finite. Then
+   420+421
+      尾 …+ ⊆ FR, conditioning divides the total prior mass of Γ+ by a
+      首 quantity no greater than one. Strictness follows when ZH
+   425+426
+      尾 …Proposition 16 (Spectral decomposition of Laplacian energy). For a hom …… alues 0 = λ1 ≤ · · · ≤ λn, and let bH = U ⊤H. Then
+      首 where bhℓ is the ℓth row of bH.
+  -- 仍断的对（修后相邻两段的首尾）--
+   3+4
+      尾 …2. Harbin Institute of Technology, School of Mathematics, Harbin, China
+      首 jqli@tjnu.edu.cn, fanghuis1997@gmail.com
+   51+52
+      尾 …Γ(q) finite candidate set of observable trajectories
+      首 ρ, Xρ textual trajectory and semantic realization
+   52+53
+      尾 …ρ, Xρ textual trajectory and semantic realization
+      首 pθ (ρ | q) LLM trajectory prior on Γ(q)
+   56+57
+      尾 …FR(q; ϵ) hard feasible trajectory set
+      首 λ (ρ | q) soft grounded posterior
+   57+58
+      尾 …λ (ρ | q) soft grounded posterior
+      首 λ, σR, τ grounding strength, finite slack, path temperature
+   135+136
+      尾 …Proof. Hard conditioning multiplies the prior mass by 1{ρ† ∈ FR} = 0.  …… itive, and the finite candidate set has a positive
+      首 finite normalizer.
+   170+171
+      尾 …Parameter Mathematical role Practical interpretation
+      首 λ grounding-strength parameter strength of evidence-induced reweightin …… ation-residual scale trust in typed KG transitions
+   171+172
+      尾 …λ grounding-strength parameter strength of evidence-induced reweightin …… ation-residual scale trust in typed KG transitions
+      首 we edge reliability provenance, extraction, or temporal confidence
+   172+173
+      尾 …we edge reliability provenance, extraction, or temporal confidence
+      首 κR unsupportedness slack cost of missing graph support
+   173+174
+      尾 …κR unsupportedness slack cost of missing graph support
+      首 τ path-aggregation temperature uncertainty over alternative paths
+
+== paper 9: Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples（427 段 → 407 段）==
+  相邻段对 426 → 406；断段对 29 → 9；接上 19 对，仍断 10 对；要重译 18 段
+  -- 接上的对 --
+   0+1
+      尾 …Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion
+      首 of Retrieved Triples
+   33+34
+      尾 …Graph-based RAGs: Several Graph-based ap-
+      首 proaches provide factual grounding to LLMs by retrieving a related sub ……  supports, refutes, or leaves the claim uncertain.
+   35+36
+      尾 …Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a  ……  single n-ary product over all sources rather than
+      首 by iterated pairwise combination. The following section details the proposed method.
+   48+49
+      尾 …The ignorance element {C, R} represents uncertainty over the full fram …… iguous to commit belief to either verdict. Neutral
+      首 triples (Ei=0) yield mi({C, R})=1 and contribute only uncertainty in t …… ance mass, reflecting its limited informativeness.
+   60+61
+      尾 …λφ = γφ · ˜mφ({C, R}), mrawφ (A) = λφ mLLMφ (A) + (1 − λφ) ˜mφ(A),
+      首 for A ∈ {{C}, {R}}. The weight is adap-
+   61+62
+      尾 …for A ∈ {{C}, {R}}. The weight is adap-
+      首 tive: when the children are uninformative ( ˜mφ({C, R}) → 1) the LLM’s …… nvalidates the chain regardless of LLM confidence.
+   93+94
+      尾 …Table 3 compares Evidential Graph Reasoning against three baselines th …… l verdict with an LLM, making the comparison like-
+      首 for-like on the resolution mechanism. Vanilla-LLM is GPT-4.1 with no r …… are excluded from committed accuracy and macro-F1.
+   129+130
+      尾 …Dependence on the underlying LLM. Keeping the GPT-4.1 knowledge graphs …… ble 5). With Gemma, H-GBF improves accuracy on all
+      首 four benchmarks, significantly on Answer and Pub- Health, and macro-F1 …… n does not inflate false refutations (Appendix H).
+   136+137
+      尾 …Two aspects of the method bound its applicability. Yager’s rule reassigns conflict mass to the ig-
+      首 norance set, so the deployed decision rule cannot distinguish an absen …… es offers no guarantee of generalizing to another.
+   190+191
+      尾 …All-Steiner-trees minimization. Let the terminal set T ⊆ V be the clai …… ing T . Unlike the classical Steiner-tree problem,
+      首 which returns a single minimum-cost tree (NP-hard in general, which is …… refined evidence context used by the GBF reasoner.
+   216+217
+      尾 …Both extractors extract efficiently: The Self-loop rates stay below 0. …… atios fall in 0.79–1.21, so neither model is emit-
+      首 ting malformed or self-referential structure.
+   291+292
+      尾 …Per claim, graph extraction issues on average 21 LLM calls (three call …… ing one call per retained triple, and verdict gen-
+      首 eration one further call when the LLM-as-judge variant is used; GBF it …… ents ran on Intel(R) Xeon(R) Platinum 8480+ nodes.
+   301+302
+      尾 …Prompt Template: You are a fact-checker who evaluates
+      首 whether GROUPS of KG triples jointly support or refute a claim through …… ries evidence that no single triple carries alone.
+   335+336
+      尾 …˜mφ({C}) = μ and ˜mφ({R}) = 0; otherwise the
+      首 assignment is flipped.
+   353+354
+      尾 …Aggregation. The compound holds when a softthresholded count of suppor …… s τa. With a = σ(2( P i mi({C}) − τa)) and ¯r =1 l
+      首 i mi({R}), opposing evidence passes through attenuated by (1 − a) and  ……  supplied by the group identifier, with default 1.
+   374+375
+      尾 …Raw m(∅) suffers from auto-conflict (Destercke and Burger, 2013): it g …… e the pairwisenormalised form cpair = n+n−/  n++n−
+      首 recov-
+   375+376
+      尾 …recov-
+      首 ers d=0.19. We therefore restrict the combination to the same top-k su …… d report m(∅)/(m(∅)+m(Θ)) on retrievaldense modes.
+   386+387
+      尾 …mises accuracy rather than macro-F1 and, on an imbalanced three-class  …… eplacing it with an ignoranceweighted rule arg max
+      首 in the manner of evidence-theoretic decision rules (Denoœux, 2019; Sme …… IDs so that the paired differences are comparable.
+   425+426
+      尾 …, keeping the hier-
+      首 archy, κ, root top-k and deferral fixed (GPT-4.1). The verdict is CONF …… at it largely reproduces the Vanilla-LLM baseline.
+  -- 仍断的对（修后相邻两段的首尾）--
+   52+53
+      尾 …Table 1: Compositional operators. Where μ = mini(mi({C}) + mi({R})) , and a = σ(2(
+      首 attentive to these patterns by extending it to a hierarchical valuatio …… ), yielding what we call Hierarchical GBF (H-GBF).
+   58+59
+      尾 … 1, |{t∈Gctx(c):E(t)<0}|nref
+      首 the normalised count of refuting-polarity triples in the subgraph retr …… equires no additional model call (Appendix G.1.1).
+   185+186
+      尾 …Finally, the template includes output constraints requiring the model  …… l from a free-form generator into a structured in-
+      首 Figure 3: Data processing procedure for fact-checking using a graph extracted from textual resources.
+   213+214
+      尾 …For example, for the entity Donald Trump, the generated list may inclu …… we prompt an LLM to generate a set of defining at-
+      首 Prompt Template:
+   237+238
+      尾 …(tri/src) (#preds) (GPT/Qwen) (GPT/Qwen) (GPT/Qwen) (GPT/Qwen)
+      首 gold_evidence_kg 431 88.7 / 97.8 12,620 / 12,428 0.17 / 0.00 0.03 / 0. …… 0.67 / 0.60 0.01 / 0.01 0.838 / 0.787 8.97 / 10.51
+   319+320
+      尾 …(type, children, Eφ, Wφ, γφ) that feed the H-GBF-DST
+      首 hierarchy.
+   349+350
+      尾 …Separating disagreement from ignorance. In our framing of Θ = {C, R},  …… lent) share a single number. The unnormalized con-
+      首 All claims Disagreement Mode n ¯K K=0 n ¯K NEI
+   361+362
+      尾 …The verdict rule in H-GBF is an unweighted arg max over (m(C), m(R), m(Θ)), which opti-
+      首 Mode α∗ argmax Vanilla weighted
+   396+397
+      尾 …{R}), for both leaf and compound BBAs, keeping all other components of …… xed (GPT-4.1, cached scored triples, κrefute, per-
+      首 Mode L2 (ours) L1 ∆Acc ∆mF1
+
+合计：相邻段对 1271 → 1158；断段对 144 → 31
+test llm::segment::tests::real_data_stitch_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.03s
+
+==============================================================================
+== 03 C1 统计对照（调研脚本的同一口径 fragment_stats.py / dup_stats.py，只读）
+==============================================================================
+--- 07a-fragment-stats-owner-ro.txt：修前：owner 真库（只读），与调研基线逐字相同 ---
+
+== paper 6: Modeling Relational Data with Graph Convolutional Networks（224 段，9 页文本缓存）==
+  断段对 27；其中译文重复上一段（泄漏）1；上一截译文没收尾 21
+   seg 20->21  页界=False 泄漏=False 上截断=False
+      SRC尾 …Vilcek prize
+      SRC首 educated_at…
+      DST尾 …维尔切克奖（Vilcek Prize）
+      DST首 受教育于…
+   seg 30->31  页界=True 泄漏=False 上截断=False
+      SRC尾 …decoder: a tensor factorization model exploiting these representations
+      SRC首 to predict labeled edges. Though in principle the decoder can rely on …
+      DST尾 …个 R-GCN，用于生成实体的潜在特征表示；(2) 解码器：一个张量分解模型，利用这些表示进行解码。
+      DST首 来预测带标签的边。尽管原则上解码器可以依赖任意类型的分解（或一般地，任意评分函数），我们采用的是一种最简单且最有效的分解方法：DistMult（Yang 等，2014）。我们观察到…
+   seg 37->38  页界=False 泄漏=False 上截断=True
+      SRC尾 …where h(l)i ∈ Rd
+      SRC首 is the hidden state of node vi in the…
+      DST尾 …其中 $h_i^{(l)} \in \mathbb{R}^d$
+      DST首 是节点 $v_i$ 在……中的隐藏状态…
+   seg 38->39  页界=False 泄漏=False 上截断=True
+      SRC尾 …is the hidden state of node vi in the
+      SRC首 l-th layer of the neural network, with d(l) being the dimensionality o…
+      DST尾 …是节点 $v_i$ 在……中的隐藏状态
+      DST首 $l$ 层的隐状态，其中 $d^{(l)}$ 为该层表示的维度。形如 $g^m(\cdot, \cdot)$ 的传入消息被累积起来，并通过一个逐元素激活函数 $\sigma(\cd…
+   seg 44->45  页界=False 泄漏=True 上截断=True
+      SRC尾 …where N r
+      SRC首 i denotes the set of neighbor indices of node i un-…
+      DST尾 …其中 $N_r$
+      DST首 其中 $N_r$…
+   seg 45->46  页界=False 泄漏=False 上截断=True
+      SRC尾 …i denotes the set of neighbor indices of node i un-
+      SRC首 der relation r ∈ R. ci,r is a problem-specific normalization constant …
+      DST尾 …其中 $N_r$
+      DST首 关系 $r \in R$ 的邻居索引集合。$c_{i,r}$ 是一个特定于问题的归一化常数，可以通过学习获得，也可以预先设定（例如 $c_{i,r} = |N_r$…
+   seg 52->53  页界=False 泄漏=False 上截断=True
+      SRC尾 …i.e. as a linear combination of basis transformations V (l)b ∈ Rd
+      SRC首 with coefficients a(l)rb such that only the coeffi-…
+      DST尾 …即作为基变换 $V^{(l)}_b \in \mathbb{R}^d$ 的线性组合
+      DST首 的系数 $a^{(l)}_{rb}$，使得仅当………
+   seg 53->54  页界=False 泄漏=False 上截断=True
+      SRC尾 …with coefficients a(l)rb such that only the coeffi-
+      SRC首 cients depend on r. In the block-diagonal decomposition, we…
+      DST尾 …的系数 $a^{(l)}_{rb}$，使得仅当……
+      DST首 系数 $a^{(l)}_{rb}$ 使得只有系数依赖于 $r$。在块对角分解中，我们…
+
+== paper 7: Meta Relational Learning for Few-Shot Link Prediction in Kno（195 段，10 页文本缓存）==
+  断段对 8；其中译文重复上一段（泄漏）0；上一截译文没收尾 7
+   seg 17->18  页界=False 泄漏=False 上截断=False
+      SRC尾 …(USA, CountryCapital, ?)
+      SRC首 relation-specific meta information…
+      DST尾 …(USA, CountryCapital, ?)
+      DST首 关系特定的元信息…
+   seg 33->34  页界=False 泄漏=False 上截断=True
+      SRC尾 … and propose two kinds of relation-specific meta information, relation
+      SRC首 meta and gradient meta. Experiments show that both of them contribute …
+      DST尾 …• 其次，我们强调了关系特定元信息在少样本链接预测中的关键作用，并提出了两种关系特定元信息，即关系
+      DST首 关系元信息和梯度元信息。实验表明，二者均有显著贡献。…
+   seg 79->80  页界=False 泄漏=False 上截断=True
+      SRC尾 …upport set. As gradient meta shows how relation meta should be changed
+      SRC首 in order to reach a loss minima, thus to accelerate the learning proce…
+      DST尾 …• 梯度元（Gradient Meta）是支持集中关系元的损失梯度。梯度元表明了关系元应如何改变
+      DST首 为了达到损失极小值，从而加速学习过程，关系元在迁移到查询集之前先通过梯度元进行更新。这一更新可以视为关系元的快速学习。…
+   seg 97->98  页界=False 泄漏=False 上截断=True
+      SRC尾 …9: end while
+      SRC首 meta via a L-layers fully connected neural network, x0 = hi ⊕ ti xl = …
+      DST尾 …9: end while
+      DST首 通过一个 L 层全连接神经网络得到 meta，x0 = hi ⊕ ti xl = σ(Wlxl−1 + bl) R(hi,ti) = WLxL−1 + bL…
+   seg 98->99  页界=False 泄漏=False 上截断=True
+      SRC尾 …eural network, x0 = hi ⊕ ti xl = σ(Wlxl−1 + bl) R(hi,ti) = WLxL−1 + bL
+      SRC首 where hi ∈ Rd and ti ∈ Rd are embeddings of head entity hi and tail en…
+      DST尾 …hi ⊕ ti xl = σ(Wlxl−1 + bl) R(hi,ti) = WLxL−1 + bL
+      DST首 其中 $h_i \in \mathbb{R}^d$ 和 $t_i \in \mathbb{R}^d$ 分别是头实体 $h_i$ 与尾实体 $t_i$ 的嵌入，维度为 $d$。$L$…
+   seg 124->125  页界=False 泄漏=False 上截断=True
+      SRC尾 …BG:Pre-Train Use background to train
+      SRC首 entity embedding in advance. BG:In-Train Fit background graph into tra…
+      DST尾 …BG:Pre-Train 使用背景进行训练
+      DST首 预先进行实体嵌入。BG:Pre-Train 使用背景图进行训练。BG:In-Train 将背景图拟合到训练任务中。BG:Discard 丢弃背景图。…
+   seg 147->148  页界=False 泄漏=False 上截断=True
+      SRC尾 …Thus for the first question we want to ex-
+      SRC首 Ablation Conf. BG:Pre-Train BG:In-Train standard .331 .401 -g .234 .34…
+      DST尾 …因此，对于第一个问题，我们希望考察
+      DST首 消融实验 Conf. BG:预训练 BG:训练中 标准 .331 .401 -g .234 .341 -g -r .052 .052 表 5：NELL-One 中 1-shot 链…
+   seg 162->163  页界=True 泄漏=False 上截断=True
+      SRC尾 …ation-specific meta information from support set to query set. Specif-
+      SRC首 ically, using relation meta to transfer common and important informati…
+      DST尾 …图谱少样本链接预测的元关系学习框架，并设计了模型以将关系特定的元信息从支持集迁移到查询集。具体而言，
+      DST首 具体而言，利用关系元信息传递共有的重要信息，利用梯度元信息加速学习。与这一任务中唯一的方法 GMatching 相比，我们的方法 MetaR 取得了更好的性能，并且不依赖于背景知识…
+
+== paper 8: Grounding LLM Reasoning under Incomplete Graph Evidence（429 段，26 页文本缓存）==
+  断段对 80；其中译文重复上一段（泄漏）0；上一截译文没收尾 77
+   seg 3->4  页界=False 泄漏=False 上截断=True
+      SRC尾 …. Harbin Institute of Technology, School of Mathematics, Harbin, China
+      SRC首 jqli@tjnu.edu.cn, fanghuis1997@gmail.com…
+      DST尾 …2. 哈尔滨工业大学 数学学院，中国哈尔滨
+      DST首 jqli@tjnu.edu.cn, fanghuis1997@gmail.com…
+   seg 30->31  页界=False 泄漏=False 上截断=True
+      SRC尾 …a query q ∈ Z, an observable reasoning trajectory is a finite sequence
+      SRC首 where the zt are utterances, extracted claims, tool observations, or g…
+      DST尾 …可观测推理轨迹）。对于查询 $q \in \mathcal{Z}$，一条可观测推理轨迹是一个有限序列
+      DST首 其中 $z_t$ 为话语、抽取的断言、工具观测或图操作，$z_T$ 包含最终答案或决策。该对象是可观测的或可重构的；并不假定它是模型的隐藏因果计算。…
+   seg 34->35  页界=False 泄漏=False 上截断=True
+      SRC尾 …. , xT ) with xt = ϕ(zt). For trajectories of equal length one may use
+      SRC首 dprod(Xρ, Xρ′ )2 =…
+      DST尾 …_0, \ldots, x_T)$，其中 $x_t = \phi(z_t)$。对于等长轨迹，可以使用
+      DST首 $$\mathrm{dprod}(X_\rho, X_{\rho'})^2 =$$…
+   seg 35->36  页界=False 泄漏=False 上截断=True
+      SRC尾 …dprod(Xρ, Xρ′ )2 =
+      SRC首 atdM(xt, x′t)2, at > 0. (2)…
+      DST尾 …$$\mathrm{dprod}(X_\rho, X_{\rho'})^2 =$$
+      DST首 $a_t d_M(x_t, x'_t)^2$，$a_t > 0$。 (2)…
+   seg 37->38  页界=False 泄漏=False 上截断=True
+      SRC尾 …es, let A(ρ, ρ′) be a declared set of admissible alignments and define
+      SRC首 c(zi, z′j ) + gap(A)…
+      DST尾 …的全部语义。对于变长轨迹，令 $A(\rho, \rho')$ 为一个预先声明的允许对齐集合，并定义
+      DST首 $c(z_i, z'_j) + \text{gap}(A)$…
+   seg 41->42  页界=False 泄漏=False 上截断=True
+      SRC尾 …s. It is not available to the grounding algorithm. The system observes
+      SRC首 where the observation process may include KG snapshot selection, retri…
+      DST尾 …个仅用于陈述认知性质的潜在完备知识世界。该世界对接地（grounding）算法不可用。系统所观察到的
+      DST首 其中，观测过程可包括知识图谱快照选择、检索、实体链接、模式匹配、时序过滤以及溯源评估。当需要显式指明图结构时，写作…
+   seg 42->43  页界=False 泄漏=False 上截断=True
+      SRC尾 …nance assessment. When graph structure must be named explicitly, write
+      SRC首 for the retrieved snapshot or subgraph contained in the broader state …
+      DST尾 …可包括知识图谱快照选择、检索、实体链接、模式匹配、时序过滤以及溯源评估。当需要显式指明图结构时，写作
+      DST首 用于检索到的快照或包含在更广泛状态 R 中的子图。将 R 与 GR 区分开来十分重要：两个系统可能检索到相同的三元组，却附加不同的链接置信度、时间戳或来源信息。…
+   seg 44->45  页界=False 泄漏=False 上截断=True
+      SRC尾 …ion 2 (Evidence-relative energy). An evidence-relative energy is a map
+      SRC首 whose value depends only on (q, R, ρ) and declared representation and …
+      DST尾 …义 2（证据相对能量，Evidence-relative energy）。一个证据相对能量是一个映射
+      DST首 其值仅取决于 $(q, R, \rho)$ 以及所声明的表示与对齐选择。较低的值表示与 $R$ 的兼容性更强，但并不表示在 $G^\star$ 中的真理性。…
+
+== paper 9: Evidential Graph Reasoning for LLM Factuality: A Belief-Func（427 段，21 页文本缓存）==
+  断段对 29；其中译文重复上一段（泄漏）1；上一截译文没收尾 28
+   seg 0->1  页界=False 泄漏=False 上截断=True
+      SRC尾 …vidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion
+      SRC首 of Retrieved Triples…
+      DST尾 …面向大语言模型事实性的证据图推理：一种信念函数融合方法
+      DST首 检索三元组的…
+   seg 33->34  页界=True 泄漏=True 上截断=True
+      SRC尾 …Graph-based RAGs: Several Graph-based ap-
+      SRC首 proaches provide factual grounding to LLMs by retrieving a related sub…
+      DST尾 …基于图的 RAG：若干基于图的方
+      DST首 基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Medical GRAG (Wu et al., 2024) 检索源子图，并在其回答中生…
+   seg 35->36  页界=False 泄漏=False 上截断=True
+      SRC尾 …ion is computed as a single n-ary product over all sources rather than
+      SRC首 by iterated pairwise combination. The following section details the pr…
+      DST尾 …组），该方法同样适用；并且它对证据顺序具有不变性，因为其组合是对所有来源计算的单一 n 元乘积，而非
+      DST首 而不是通过迭代的两两组合来计算。下一节详细介绍所提出的方法。…
+   seg 48->49  页界=False 泄漏=False 上截断=True
+      SRC尾 …ak, indirect, or ambiguous to commit belief to either verdict. Neutral
+      SRC首 triples (Ei=0) yield mi({C, R})=1 and contribute only uncertainty in t…
+      DST尾 …} 表示对整个辨识框架的不确定性，并捕捉那些过于微弱、间接或含糊而无法将信念归于任一裁决的证据。中性
+      DST首 三元组 (Ei=0) 给出 mi({C, R})=1，在融合中只贡献不确定性；而间接证据产生更大的无知质量，反映其信息量有限。…
+   seg 56->57  页界=False 泄漏=False 上截断=True
+      SRC尾 …positional operators. Where μ = mini(mi({C}) + mi({R})) , and a = σ(2(
+      SRC首 attentive to these patterns by extending it to a hierarchical valuatio…
+      DST尾 …\min_i(m_i(\{C\}) + m_i(\{R\}))$，且 $a = \sigma(2($
+      DST首 通过将其扩展为层次化赋值网络（Shenoy, 1989; Shenoy and Shafer, 1990），我们得到所谓的层次化 GBF（H-GBF），从而能够关注这些模式。…
+   seg 60->61  页界=False 泄漏=False 上截断=True
+      SRC尾 …λφ = γφ · ˜mφ({C, R}), mrawφ (A) = λφ mLLMφ (A) + (1 − λφ) ˜mφ(A),
+      SRC首 for A ∈ {{C}, {R}}. The weight is adap-…
+      DST尾 …, R}), mrawφ (A) = λφ mLLMφ (A) + (1 − λφ) ˜mφ(A),
+      DST首 对于 $A \in \{\{C\}, \{R\}\}$。该权重是自适应的——…
+   seg 61->62  页界=False 泄漏=False 上截断=True
+      SRC尾 …for A ∈ {{C}, {R}}. The weight is adap-
+      SRC首 tive: when the children are uninformative ( ˜mφ({C, R}) → 1) the LLM’s…
+      DST尾 …对于 $A \in \{\{C\}, \{R\}\}$。该权重是自适应的——
+      DST首 对于 A ∈ {{C}, {R}}。该权重是自适应的：当子节点不提供信息（˜mφ({C, R}) → 1）时，LLM 的组合估计占主导；当子节点已携带强极性质量时，原子证据占优，从…
+   seg 64->65  页界=False 泄漏=False 上截断=True
+      SRC尾 … 1, |{t∈Gctx(c):E(t)<0}|nref
+      SRC首 the normalised count of refuting-polarity triples in the subgraph retr…
+      DST尾 …1, |{t∈Gctx(c):E(t)<0}|nref
+      DST首 为声明 c 检索到的子图中反驳极性三元组的归一化计数，其中 nref 是每个模型的参考百分位数。κ 的取值范围为 [0, 1]，且无需额外的模型调用（Appendix G.1.1）…
+
+合计：相邻段对 1271；断段对 144（落在页界 13）；译文泄漏 2；上截译文没收尾 133
+--- 07c-summary.txt：中间态：隔离副本（第 9 篇已在真窗口自动对账重译，6 / 7 / 8 篇还是旧缓存）——只留汇总行 ---
+（只留每篇的汇总行；逐对的清单与修前那份相同，见 07a。）
+== paper 6: Modeling Relational Data with Graph Convolutional Networks（224 段，9 页文本缓存）==
+  断段对 27；其中译文重复上一段（泄漏）1；上一截译文没收尾 21
+== paper 7: Meta Relational Learning for Few-Shot Link Prediction in Kno（195 段，10 页文本缓存）==
+  断段对 8；其中译文重复上一段（泄漏）0；上一截译文没收尾 7
+== paper 8: Grounding LLM Reasoning under Incomplete Graph Evidence（429 段，26 页文本缓存）==
+  断段对 80；其中译文重复上一段（泄漏）0；上一截译文没收尾 77
+== paper 9: Evidential Graph Reasoning for LLM Factuality: A Belief-Func（407 段，21 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 8
+合计：相邻段对 1251；断段对 124（落在页界 10）；译文泄漏 1；上截译文没收尾 113
+--- 07d-fragment-stats-after.txt：修后：6 / 7 / 8 篇经联调桥自动对账重译之后（含仍断的 29 对的清单） ---
+
+== paper 6: Modeling Relational Data with Graph Convolutional Networks（202 段，9 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 5
+   seg 18->19  页界=False 泄漏=False 上截断=False
+      SRC尾 …Vilcek prize
+      SRC首 educated_at…
+      DST尾 …维尔切克奖（Vilcek Prize）
+      DST首 受教育于…
+   seg 46->47  页界=False 泄漏=False 上截断=True
+      SRC尾 … the coefficients depend on r. In the block-diagonal decomposition, we
+      SRC首 rel_1 (in)…
+      DST尾 …在块对角分解中，我们将……
+      DST首 $$\mathrm{rel}_1(\mathrm{in})$$…
+   seg 47->48  页界=False 泄漏=False 上截断=True
+      SRC尾 …rel_1 (in)
+      SRC首 rel_1 (out)…
+      DST尾 …$$\mathrm{rel}_1(\mathrm{in})$$
+      DST首 rel_1（输出）…
+   seg 48->49  页界=False 泄漏=False 上截断=False
+      SRC尾 …rel_1 (out)
+      SRC首 rel_N (in)…
+      DST尾 …rel_1（输出）
+      DST首 rel_N (in)…
+   seg 49->50  页界=False 泄漏=False 上截断=False
+      SRC尾 …rel_N (in)
+      SRC首 rel_1…
+      DST尾 …rel_N (in)
+      DST首 rel_1…
+   seg 50->51  页界=False 泄漏=False 上截断=True
+      SRC尾 …rel_1
+      SRC首 rel_N…
+      DST尾 …rel_1
+      DST首 rel_N…
+   seg 52->53  页界=False 泄漏=False 上截断=False
+      SRC尾 …ReLU
+      SRC首 self-loop  self-loop…
+      DST尾 …ReLU（修正线性单元）
+      DST首 自环（self-loop）…
+   seg 58->59  页界=False 泄漏=False 上截断=True
+      SRC尾 …o a dense representation through a single linear transformation. While
+      SRC首 encoder…
+      DST尾 …表示（block representation），我们通过单次线性变换将该独热向量映射为稠密表示。当
+      DST首 编码器…
+
+== paper 7: Meta Relational Learning for Few-Shot Link Prediction in Kno（189 段，10 页文本缓存）==
+  断段对 2；其中译文重复上一段（泄漏）0；上一截译文没收尾 1
+   seg 17->18  页界=False 泄漏=False 上截断=False
+      SRC尾 …(USA, CountryCapital, ?)
+      SRC首 relation-specific meta information…
+      DST尾 …(USA, CountryCapital, ?)
+      DST首 关系特定的元信息…
+   seg 142->143  页界=False 泄漏=False 上截断=True
+      SRC尾 …Thus for the first question we want to ex-
+      SRC首 Ablation Conf. BG:Pre-Train BG:In-Train standard .331 .401 -g .234 .34…
+      DST尾 …因此，对于第一个问题，我们希望考察
+      DST首 消融实验 Conf. BG:预训练 BG:训练中 标准 .331 .401 -g .234 .341 -g -r .052 .052 表 5：NELL-One 中 1-shot 链…
+
+== paper 8: Grounding LLM Reasoning under Incomplete Graph Evidence（342 段，26 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 9
+   seg 3->4  页界=False 泄漏=False 上截断=True
+      SRC尾 …. Harbin Institute of Technology, School of Mathematics, Harbin, China
+      SRC首 jqli@tjnu.edu.cn, fanghuis1997@gmail.com…
+      DST尾 …2. 哈尔滨工业大学 数学学院，中国哈尔滨
+      DST首 jqli@tjnu.edu.cn, fanghuis1997@gmail.com…
+   seg 51->52  页界=False 泄漏=False 上截断=True
+      SRC尾 …Γ(q) finite candidate set of observable trajectories
+      SRC首 ρ, Xρ textual trajectory and semantic realization…
+      DST尾 …Γ(q) 可观测轨迹的有限候选集
+      DST首 ρ、X_ρ 文本轨迹与语义实现…
+   seg 52->53  页界=False 泄漏=False 上截断=True
+      SRC尾 …ρ, Xρ textual trajectory and semantic realization
+      SRC首 pθ (ρ | q) LLM trajectory prior on Γ(q)…
+      DST尾 …ρ、X_ρ 文本轨迹与语义实现
+      DST首 $p_\theta(\rho \mid q)$：LLM 在 $\Gamma(q)$ 上的轨迹先验…
+   seg 56->57  页界=False 泄漏=False 上截断=True
+      SRC尾 …q; ϵ) hard feasible trajectory set pRλ (ρ | q) soft grounded posterior
+      SRC首 λ, σR, τ grounding strength, finite slack, path temperature…
+      DST尾 …FR(q; ϵ) 硬可行轨迹集 pRλ (ρ | q) 软接地后验
+      DST首 λ、σ_R、τ 接地强度、有限松弛量、路径温度…
+   seg 129->130  页界=False 泄漏=False 上截断=True
+      SRC尾 …ρ †) is strictly positive, and the finite candidate set has a positive
+      SRC首 finite normalizer.…
+      DST尾 …)e^{-\lambda E_R(\rho^\dagger)}$ 严格为正，且有限候选集具有一个正的
+      DST首 有限的正规化子（normalizer）。…
+   seg 162->163  页界=False 泄漏=False 上截断=True
+      SRC尾 …Parameter Mathematical role Practical interpretation
+      SRC首 λ grounding-strength parameter strength of evidence-induced reweightin…
+      DST尾 …参数 | 数学作用 | 实际含义
+      DST首 λ 接地强度参数 证据引起的重加权相对于 LLM 先验的强度 α 关系残差尺度 对类型化知识图谱转移的信任程度…
+   seg 163->164  页界=False 泄漏=False 上截断=True
+      SRC尾 … the LLM prior α relation-residual scale trust in typed KG transitions
+      SRC首 we edge reliability provenance, extraction, or temporal confidence…
+      DST尾 …度参数 证据引起的重加权相对于 LLM 先验的强度 α 关系残差尺度 对类型化知识图谱转移的信任程度
+      DST首 我们逐步考察可靠性溯源、抽取或时间置信度…
+   seg 164->165  页界=False 泄漏=False 上截断=True
+      SRC尾 …we edge reliability provenance, extraction, or temporal confidence
+      SRC首 κR unsupportedness slack cost of missing graph support…
+      DST尾 …我们逐步考察可靠性溯源、抽取或时间置信度
+      DST首 $\kappa_R$ 无支撑度 缺失图支撑的松弛代价…
+
+== paper 9: Evidential Graph Reasoning for LLM Factuality: A Belief-Func（407 段，21 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 8
+   seg 52->53  页界=False 泄漏=False 上截断=True
+      SRC尾 …positional operators. Where μ = mini(mi({C}) + mi({R})) , and a = σ(2(
+      SRC首 attentive to these patterns by extending it to a hierarchical valuatio…
+      DST尾 …\min_i(m_i(\{C\}) + m_i(\{R\}))$，且 $a = \sigma(2($
+      DST首 通过将其扩展为层次化赋值网络（Shenoy, 1989; Shenoy and Shafer, 1990），我们得到所谓的层次化 GBF（H-GBF），从而能够关注这些模式。…
+   seg 58->59  页界=False 泄漏=False 上截断=True
+      SRC尾 … 1, |{t∈Gctx(c):E(t)<0}|nref
+      SRC首 the normalised count of refuting-polarity triples in the subgraph retr…
+      DST尾 …1, |{t∈Gctx(c):E(t)<0}|nref
+      DST首 为声明 c 检索到的子图中反驳极性三元组的归一化计数，其中 nref 是每个模型的参考百分位数。κ 的取值范围为 [0, 1]，且无需额外的模型调用（Appendix G.1.1）…
+   seg 185->186  页界=True 泄漏=False 上截断=True
+      SRC尾 …rm the language model from a free-form generator into a structured in-
+      SRC首 Figure 3: Data processing procedure for fact-checking using a graph ex…
+      DST尾 …，并确保提取出的图符合预期结构。综合来看，这些设计要素将语言模型从自由形式的生成器转变为一种结构化的
+      DST首 图 3：利用从文本资源中提取的图进行事实核查的数据处理流程。…
+   seg 213->214  页界=False 泄漏=False 上截断=True
+      SRC尾 …in two ways. First, we prompt an LLM to generate a set of defining at-
+      SRC首 Prompt Template:…
+      DST尾 …档中识别该实体成为可能。我们以两种方式实现这一步骤。首先，我们提示 LLM 生成一组定义性的 at-
+      DST首 提示模板：…
+   seg 237->238  页界=False 泄漏=False 上截断=False
+      SRC尾 …(tri/src) (#preds) (GPT/Qwen) (GPT/Qwen) (GPT/Qwen) (GPT/Qwen)
+      SRC首 gold_evidence_kg 431 88.7 / 97.8 12,620 / 12,428 0.17 / 0.00 0.03 / 0.…
+      DST尾 …元组/源）（#谓词）（GPT/Qwen）（GPT/Qwen）（GPT/Qwen）（GPT/Qwen）
+      DST首 gold_evidence_kg 431 88.7 / 97.8 12,620 / 12,428 0.17 / 0.00 0.03 / 0.01 1.008 / 0.922 7.2…
+   seg 319->320  页界=False 泄漏=False 上截断=True
+      SRC尾 …(type, children, Eφ, Wφ, γφ) that feed the H-GBF-DST
+      SRC首 hierarchy.…
+      DST尾 …(type, children, Eφ, Wφ, γφ)，它们馈入 H-GBF-DST
+      DST首 hierarchy。…
+   seg 349->350  页界=False 泄漏=False 上截断=True
+      SRC尾 …e and sources are silent) share a single number. The unnormalized con-
+      SRC首 All claims Disagreement Mode n ¯K K=0 n ¯K NEI…
+      DST尾 …m(\Theta)$。两种不同的状态（来源存在分歧与来源保持沉默）共用一个数值。未归一化的 con-
+      DST首 所有主张 分歧模式 $\bar{n}_K$ $K=0$ $\bar{n}_K$ NEI…
+   seg 361->362  页界=True 泄漏=False 上截断=True
+      SRC尾 …in H-GBF is an unweighted arg max over (m(C), m(R), m(Θ)), which opti-
+      SRC首 Mode α∗ argmax Vanilla weighted…
+      DST尾 …规则是对 $(m(C), m(R), m(\Theta))$ 取无权重的 arg max，该规则优化
+      DST首 模式 α∗ argmax 普通加权…
+
+合计：相邻段对 1136；断段对 29（落在页界 2）；译文泄漏 0；上截译文没收尾 23
+--- 07b-dup-stats-owner-ro.txt：宽口径开头重复：修前（owner 真库） ---
+paper 6: 224 段；断段对 20；开头重复 7（其中断段对 0）
+   seg 131->132 断段=False
+      上段译文 …R-GCN 0.251 0.651 0.541 0.736 0.825 0.55
+      下段译文 R-GCN+ 0.262 0.696 0.601 0.760 0.842 0.561 0.819
+   seg 144->145 断段=False
+      上段译文 …R-GCN 0.158 0.248 0.153 0.258 0.414
+      下段译文 R-GCN+ 0.156 0.249 0.151 0.264 0.417
+   seg 183->184 断段=False
+      上段译文 …Kipf, T. N., and Welling, M. 2016. 变分图自编
+      下段译文 Kipf, T. N., and Welling, M. 2017. 基于图卷积网络的半监督分类
+   seg 191->192 断段=False
+      上段译文 …Nickel, M.; Rosasco, L.; 和 Poggio, T. 20
+      下段译文 Nickel, M.; Tresp, V.; and Kriegel, H.-P. 2011. 
+   seg 195->196 断段=False
+      上段译文 …Ristoski, P., and Paulheim, H. 2016. Rdf
+      下段译文 Ristoski, P.; de Vries, G. K. D.; and Paulheim, 
+   seg 201->202 断段=False
+      上段译文 …Toutanova, K., and Chen, D. 2015. Observ
+      下段译文 Toutanova, K.; Lin, V.; Yih, W.-t.; Poon, H.; an
+paper 7: 195 段；断段对 8；开头重复 8（其中断段对 1）
+   seg 124->125 断段=True
+      上段译文 …BG:Pre-Train 使用背景进行训练
+      下段译文 预先进行实体嵌入。BG:Pre-Train 使用背景图进行训练。BG:In-Train 将背景图
+   seg 134->135 断段=False
+      上段译文 …GMatching RESCAL .188 – .305 – .243 – .1
+      下段译文 GMatching ComplEx .185 .201 .313 .311 .260 .264 
+   seg 135->136 断段=False
+      上段译文 …GMatching ComplEx .185 .201 .313 .311 .2
+      下段译文 GMatching Random .151 – .252 – .186 – .103 –
+   seg 137->138 断段=False
+      上段译文 …MetaR（BG:Pre-Train）.164 .209 .331 .355 .
+      下段译文 MetaR (BG:In-Train) .250 .261 .401 .437 .336 .35
+   seg 141->142 断段=False
+      上段译文 …MetaR（BG:Pre-Train）.314 .323 .404 .418 .
+      下段译文 MetaR (BG:In-Train) .193 .221 .280 .302 .233 .26
+   seg 168->169 断段=False
+      上段译文 …Antoine Bordes, Nicolas Usunier, Alberto
+      下段译文 Antoine Bordes, Jason Weston, and Nicolas Usunie
+paper 8: 429 段；断段对 65；开头重复 2（其中断段对 0）
+   seg 349->350 断段=False
+      上段译文 …Jinhao Jiang、Kun Zhou、Zican Dong、Keming 
+      下段译文 Jinhao Jiang、Kun Zhou、Wayne Xin Zhao、Yang Song、C
+   seg 363->364 断段=False
+      上段译文 …Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak
+      下段译文 Shunyu Yao、Jeffrey Zhao、Dian Yu、Nan Du、Izhak Sha
+paper 9: 427 段；断段对 25；开头重复 12（其中断段对 1）
+   seg 11->12 断段=False
+      上段译文 …*代码与交互式论文页面：https://www.afshn.
+      下段译文 *代码与交互式论文页面：https://www.afshn.com/research/evide
+   seg 33->34 断段=True
+      上段译文 …基于图的 RAG：若干基于图的方
+      下段译文 基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Me
+   seg 170->171 断段=False
+      上段译文 …Afshin Sadeghi. 2025. steinernetpy：一个实现 
+      下段译文 Afshin Sadeghi 和 Holger Fröhlich。2013。用于最优子网络识别的
+   seg 172->173 断段=False
+      上段译文 …Michael Schlichtkrull, Yulong Chen, Chen
+      下段译文 Michael Sejr Schlichtkrull、Zhijiang Guo 和 Andrea
+   seg 175->176 断段=False
+      上段译文 …Prakash P Shenoy. 1989. 一种用于专家系统的基于赋值（va
+      下段译文 Prakash P Shenoy 和 Glenn Shafer。1990。概率与信度函数传播的公
+   seg 177->178 断段=False
+      上段译文 …Philippe Smets. 1990. 可传递信念模型中的证据组合. IEE
+      下段译文 Philippe Smets. 2005. 信任函数模型中的决策：必要性概率变换的必要性。Int
+合计 {'pairs': 1271, 'frag': 118, 'dup_all': 29, 'dup_frag': 2}
+--- 07e-dup-stats-after.txt：宽口径开头重复：修后 ---
+paper 6: 202 段；断段对 4；开头重复 6（其中断段对 0）
+   seg 1->2 断段=False
+      上段译文 …阿姆斯特丹大学
+      下段译文 阿姆斯特丹大学 t.n.kipf@uva.nl
+   seg 163->164 断段=False
+      上段译文 …Kipf, T. N., and Welling, M. 2016. 变分图自编
+      下段译文 Kipf, T. N., and Welling, M. 2017. 基于图卷积网络的半监督分类
+   seg 171->172 断段=False
+      上段译文 …Nickel, M.; Rosasco, L.; 和 Poggio, T. 20
+      下段译文 Nickel, M.; Tresp, V.; and Kriegel, H.-P. 2011. 
+   seg 175->176 断段=False
+      上段译文 …Ristoski, P., and Paulheim, H. 2016. Rdf
+      下段译文 Ristoski, P.; de Vries, G. K. D.; and Paulheim, 
+   seg 181->182 断段=False
+      上段译文 …Toutanova, K., and Chen, D. 2015. Observ
+      下段译文 Toutanova, K.; Lin, V.; Yih, W.-t.; Poon, H.; an
+   seg 185->186 断段=False
+      上段译文 …Xiong, C., and Callan, J. 2015a. Esdrank
+      下段译文 Xiong, C., and Callan, J. 2015b. 基于 Freebase 的查询
+paper 7: 189 段；断段对 2；开头重复 7（其中断段对 0）
+   seg 129->130 断段=False
+      上段译文 …GMatching RESCAL .188 – .305 – .243 – .1
+      下段译文 GMatching ComplEx .185 .201 .313 .311 .260 .264 
+   seg 130->131 断段=False
+      上段译文 …GMatching ComplEx .185 .201 .313 .311 .2
+      下段译文 GMatching Random .151 – .252 – .186 – .103 –
+   seg 132->133 断段=False
+      上段译文 …MetaR（BG:Pre-Train）.164 .209 .331 .355 .
+      下段译文 MetaR (BG:In-Train) .250 .261 .401 .437 .336 .35
+   seg 136->137 断段=False
+      上段译文 …MetaR（BG:Pre-Train）.314 .323 .404 .418 .
+      下段译文 MetaR (BG:In-Train) .193 .221 .280 .302 .233 .26
+   seg 162->163 断段=False
+      上段译文 …Antoine Bordes, Nicolas Usunier, Alberto
+      下段译文 Antoine Bordes, Jason Weston, and Nicolas Usunie
+   seg 170->171 断段=False
+      上段译文 …Yankai Lin, Zhiyuan Liu, Huanbo Luan, Ma
+      下段译文 Yankai Lin, Zhiyuan Liu, Maosong Sun, Yang Liu, 
+paper 8: 342 段；断段对 9；开头重复 2（其中断段对 0）
+   seg 276->277 断段=False
+      上段译文 …Jinhao Jiang、Kun Zhou、Zican Dong、Keming 
+      下段译文 Jinhao Jiang、Kun Zhou、Wayne Xin Zhao、Yang Song、C
+   seg 290->291 断段=False
+      上段译文 …Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak
+      下段译文 Shunyu Yao、Jeffrey Zhao、Dian Yu、Nan Du、Izhak Sha
+paper 9: 407 段；断段对 8；开头重复 10（其中断段对 0）
+   seg 160->161 断段=False
+      上段译文 …Afshin Sadeghi. 2025. steinernetpy：一个实现 
+      下段译文 Afshin Sadeghi 和 Holger Fröhlich。2013。用于最优子网络识别的
+   seg 162->163 断段=False
+      上段译文 …Michael Schlichtkrull, Yulong Chen, Chen
+      下段译文 Michael Sejr Schlichtkrull、Zhijiang Guo 和 Andrea
+   seg 165->166 断段=False
+      上段译文 …Prakash P Shenoy. 1989. 一种用于专家系统的基于赋值（va
+      下段译文 Prakash P Shenoy 和 Glenn Shafer。1990。概率与信度函数传播的公
+   seg 167->168 断段=False
+      上段译文 …Philippe Smets. 1990. 可传递信念模型中的证据组合. IEE
+      下段译文 Philippe Smets. 2005. 信任函数模型中的决策：必要性概率变换的必要性。Int
+   seg 261->262 断段=False
+      上段译文 …• SUPPORTS_directly：直接证据强烈支持该主张（得分 +2）
+      下段译文 • SUPPORTS_but_indirectly：间接证据部分支持该主张（得分 +1）
+   seg 264->265 断段=False
+      上段译文 …• REFUTES_but_indirectly：间接证据部分反驳该主张（得分 
+      下段译文 • REFUTES_directly：直接证据强烈反驳该主张（得分 −2）
+合计 {'pairs': 1136, 'frag': 23, 'dup_all': 25, 'dup_frag': 0}
+--- 07f-paper9-resync-rows.txt：第 9 篇重译的段数（隔离副本，只读 sqlite）：段数 | done | 22:55 之后更新过的 ---
+9|407|407|19|2026-12-28 05:45:33|2026-12-29 14:56:36
+--- 07g-resync-rows-678.txt：6 / 7 / 8 篇重译的段数（联调桥的 scratch 库，只读 sqlite；库已删） ---
+== 联调桥重译 6 / 7 / 8 篇之后的 scratch 库：修后统计与各篇重译段数（只读 sqlite 查询）
+出处：会话记录 ef67572e-dd4a-4023-ac29-610fde8e69c9.jsonl 第 24998 行（2026-12-29T16:45:53.287Z），工具结果的原文；库文件已删，无法重跑。
+
+exit 0
+== paper 6: Modeling Relational Data with Graph Convolutional Networks（202 段，9 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 5
+== paper 7: Meta Relational Learning for Few-Shot Link Prediction in Kno（189 段，10 页文本缓存）==
+  断段对 2；其中译文重复上一段（泄漏）0；上一截译文没收尾 1
+== paper 8: Grounding LLM Reasoning under Incomplete Graph Evidence（342 段，26 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 9
+== paper 9: Evidential Graph Reasoning for LLM Factuality: A Belief-Func（407 段，21 页文本缓存）==
+  断段对 9；其中译文重复上一段（泄漏）0；上一截译文没收尾 8
+合计：相邻段对 1136；断段对 29（落在页界 2）；译文泄漏 0；上截译文没收尾 23
+exit 0
+paper 6: 202 段；断段对 4；开头重复 6（其中断段对 0）
+paper 7: 189 段；断段对 2；开头重复 7（其中断段对 0）
+paper 8: 342 段；断段对 9；开头重复 2（其中断段对 0）
+paper 9: 407 段；断段对 8；开头重复 10（其中断段对 0）
+合计 {'pairs': 1136, 'frag': 23, 'dup_all': 25, 'dup_frag': 0}
+--- rows / status / updated
+6|202|202|0|18|2026-12-26 06:41:25|2026-12-29 16:43:38
+7|189|189|0|5|2026-12-28 03:30:44|2026-12-29 16:43:58
+8|342|342|0|94|2026-12-27 12:08:56|2026-12-29 16:45:16
+9|407|407|0|0|2026-12-28 05:45:33|2026-12-29 14:56:36
+now UTC 2026-12-29 16:45:53
+--- 07i-paper9-updated-rows.txt：第 9 篇更新过的 19 段逐段列出来：18 段是并段，第 11 段晚一秒——收尾复查单独重译的那一段 ---
+== 隔离副本第 9 篇：22:55（UTC 14:55）之后更新过的 19 段（只读 sqlite 查询）
+-- 段号 | 更新时间(UTC) | 原文开头
+0|2026-12-29 14:56:27|Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retri
+32|2026-12-29 14:56:27|Graph-based RAGs: Several Graph-based approaches provide factual grounding to LL
+33|2026-12-29 14:56:28|Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a benchmark 
+45|2026-12-29 14:56:28|The ignorance element {C, R} represents uncertainty over the full frame of disce
+56|2026-12-29 14:56:29|λφ = γφ · ˜mφ({C, R}), mrawφ (A) = λφ mLLMφ (A) + (1 − λφ) ˜mφ(A), for A ∈ {{C},
+63|2026-12-29 14:56:29|. The verdict is arg max over the three; when m(Θ) dominates, the claim is defer
+86|2026-12-29 14:56:30|Table 3 compares Evidential Graph Reasoning against three baselines that all res
+121|2026-12-29 14:56:31|Dependence on the underlying LLM. Keeping the GPT-4.1 knowledge graphs fixed, we
+127|2026-12-29 14:56:32|Two aspects of the method bound its applicability. Yager’s rule reassigns confli
+180|2026-12-29 14:56:32|All-Steiner-trees minimization. Let the terminal set T ⊆ V be the claim entities
+205|2026-12-29 14:56:32|Both extractors extract efficiently: The Self-loop rates stay below 0.7% and emp
+279|2026-12-29 14:56:33|Per claim, graph extraction issues on average 21 LLM calls (three calls per evid
+288|2026-12-29 14:56:33|Prompt Template: You are a fact-checker who evaluates whether GROUPS of KG tripl
+321|2026-12-29 14:56:33|˜mφ({C}) = μ and ˜mφ({R}) = 0; otherwise the assignment is flipped.
+338|2026-12-29 14:56:34|Aggregation. The compound holds when a softthresholded count of supporting child
+358|2026-12-29 14:56:34|Raw m(∅) suffers from auto-conflict (Destercke and Burger, 2013): it grows with 
+368|2026-12-29 14:56:35|mises accuracy rather than macro-F1 and, on an imbalanced three-class task, unde
+406|2026-12-29 14:56:35|, keeping the hierarchy, κ, root top-k and deferral fixed (GPT-4.1). The verdict
+11|2026-12-29 14:56:36|com/research/evidential-graph-reasoning/
+-- 第 10、11 段现在的原文与译文
+10|[*Code and interactive paper page: https://www.afshn.] -> [*代码与交互式论文页面：https://www.afshn.]
+11|[com/research/evidential-graph-reasoning/] -> [com/research/evidential-graph-reasoning/]
+--- 07h-stitched-sample.txt：并段样例：第 9 篇 owner 截图里那一对（旧 33 / 34 段）现在是一段 ---
+== 重译后缓存里的并段样例（只读 sqlite 查询）
+出处：会话记录 ef67572e-dd4a-4023-ac29-610fde8e69c9.jsonl 第 25026 行（2026-12-29T16:46:46.014Z），工具结果的原文；库文件已删，无法重跑。
+
+32|1240|Graph-based RAGs: Several Graph-based approaches provide factual grounding to LLMs by retrieving a related subgraph in the context window. Medical GRA|基于图的RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为LLM提供事实依据。Medical GRAG（Wu et al., 2024）检索源子图，并在其回答中生成医学术语的解释。KG2RAG（Zhu et al., 2025）利用资源图对检索到的文本块之间的事实级关系进行建模。GraphR
+--- paper 8 stitched samples (updated today, source >= 900 chars)
+--- retranslated by paper
+6|202|18
+7|189|5
+8|342|94
+
+==============================================================================
+== 04 C1 真窗口（WKWebView，隔离副本）：第 9 篇第 2–3 页同一滚动位置、同一块位置
+==============================================================================
+--- 10-open-before.json：修前打开（main @ c78ffb0） ---
+{
+ "paper": 9,
+ "title": "Evidential Graph Reasoning for LLM Factuality: A",
+ "totalPages": 21,
+ "mode": "上下滚动",
+ "translateOpen": true,
+ "startLabel": "已全部译完",
+ "dpr": 2,
+ "inner": [
+  1280,
+  768
+ ],
+ "agent": "on"
+}
+--- 11-boundary-before.json：修前读数（截图 p5b2c-c1-boundary-before.png） ---
+{
+ "dpr": 2,
+ "scrollTop": 885,
+ "rightScrollTop": 871,
+ "indicator": "2 / 21",
+ "lastOnPageUpper": {
+  "key": "2-8-0",
+  "text": "基于图的 RAG：若干基于图的方",
+  "box": {
+   "x": 1010.9,
+   "y": 429.9,
+   "w": 155.7,
+   "h": 14,
+   "bottom": 443.9
+  }
+ },
+ "firstOnPageLower": {
+  "key": "3-0-0",
+  "text": "基于图的 RAG：若干基于图的方法通过在上下文窗口中检索相关子图，为 LLM 提供事实依据。Medical GRAG (Wu et al., 2024) 检索源子图，并在其回答中生成医学术语的解释。KG2RAG (Zhu et al., 2025) 利用资源图对检索到的文本块之间的事实级关系进行建模。GraphRAG (Edge et a…（共 464 字）",
+  "box": {
+   "x": 827.5,
+   "y": 553.6,
+   "w": 164.1,
+   "h": 252.3,
+   "bottom": 805.9
+  }
+ },
+ "repeatedHead": true,
+ "band": {
+  "x": 0,
+  "y": 331,
+  "w": 1280,
+  "h": 360
+ }
+}
+--- 21-boundary-after.json：修后读数（截图 p5b2c-c1-boundary-after.png） ---
+{
+ "dpr": 2,
+ "scrollTop": 885,
+ "rightScrollTop": 871,
+ "indicator": "2 / 21",
+ "lastOnPageUpper": {
+  "key": "2-8-0",
+  "text": "基于图的RAG：",
+  "box": {
+   "x": 1010.9,
+   "y": 429.9,
+   "w": 155.7,
+   "h": 14,
+   "bottom": 443.9
+  }
+ },
+ "firstOnPageLower": {
+  "key": "3-0-0",
+  "text": "若干基于图的方法通过在上下文窗口中检索相关子图，为LLM提供事实依据。Medical GRAG（Wu et al., 2024）检索源子图，并在其回答中生成医学术语的解释。KG2RAG（Zhu et al., 2025）利用资源图对检索到的文本块之间的事实级关系进行建模。GraphRAG（Edge et al., 2024）在抽取的图上构…（共 432 字）",
+  "box": {
+   "x": 827.5,
+   "y": 553.6,
+   "w": 164.1,
+   "h": 252.3,
+   "bottom": 805.9
+  }
+ },
+ "repeatedHead": false,
+ "band": {
+  "x": 0,
+  "y": 331,
+  "w": 1280,
+  "h": 360
+ }
+}
+
+==============================================================================
+== 05 C1 变异检查
+==============================================================================
+--- 02-mutation-c1.txt：12 个变异 ---
+红  R1 去掉图表题守卫  exit=101
+        test llm::segment::tests::broken_sentences_are_stitched_table ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.00s
+红  R2 去掉表格区守卫  exit=101
+        test llm::segment::tests::broken_sentences_are_stitched_table ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.00s
+红  R3 断词连字符不接  exit=101
+        test llm::segment::tests::broken_sentences_are_stitched_table ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.00s
+红  R4 泄漏判定放宽成「出现在任何位置」  exit=101
+        test translate::tests::leaks_are_judged_on_normalized_prefixes ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.00s
+红  R5 收尾复查不跑  exit=101
+        test commands::tests::leaked_translation_is_retranslated_once_after_the_paper_finishes ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.05s
+红  R6 对账不看「有没有没译完的段」  exit=101
+        test translate::tests::resync_plan_reports_segments_the_cached_split_lacks ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.03s
+红  R7 接续半句照旧带上段结尾  exit=101
+        test translate::tests::build_job_keeps_the_previous_tail_away_from_continuations ... FAILED
+        test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 417 filtered out; finished in 0.00s
+红  R8 对账把所有段都算成待译 / 都算成命中  exit=101
+        test translate::tests::resync_plan_reports_segments_the_cached_split_lacks ... FAILED
+        test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 418 filtered out; finished in 0.03s
+红  F1 定位不做去空白匹配  exit=1
+        × 短尾截（不到 24 个字符）并进下一段：去空白后整段对得上，落在尾截的起点上 3ms
+        × 不落到「沿用上一段位置」：上一段盖三个块时，并段仍落在自己的起点 0ms
+红  F2 短段不先按段落起头找  exit=1
+        × 短段（and / then）的字到处都是：只认段落起头上的命中，取上一段之后最近的那个 3ms
+红  F3 打开译文不对账  exit=1
+        × 对不上就接着译：走的还是整篇翻译那条路（后端只译对不上的段） 5ms
+        × 对得上、没缓存、还有没译完的段：都不动；对账失败也不打扰 1ms
+        × 已译完的旧缓存对不上现在的切段（P5B2/C1）：打开译文时对账，对不上就把差的段译掉 1013ms
+红  F4 对账不认「全译完」  exit=1
+        × 对得上、没缓存、还有没译完的段：都不动；对账失败也不打扰 2ms
+
+没被抓住的变异： 无
+
+==============================================================================
+== 06 C2 真实数据：联调桥 + Chromium 159（无头），同一批场景、同一视口 1280×800 @2x、同一篇（第 9 篇）
+==============================================================================
+--- c2b-run.txt：修前（main @ c78ffb0 的前端快照）运行摘要 ---
+ok  open 3005ms
+ok  tint-anchors 4906ms -> c2b-tint-anchors.png
+ok  tint-noanchor 4913ms -> c2b-tint-noanchor.png
+ok  tint-10chars 4913ms -> c2b-tint-10chars.png
+ok  cross 3684ms -> c2b-cross.png
+pageErrors: 1
+--- c2b-tint-anchors.json：修前：两条引用之间选 56 个字（截图 p5b2c-c2-tint-before.png） ---
+{
+ "dpr": 2,
+ "page": 1,
+ "blockKey": "1-15-0",
+ "selectedText": "通过将预测建立在检索到的文档之上来应对这些事实性挑战，但文档检索对分段敏感，且可能将决定性事实淹没在无关上下文中",
+ "selectedChars": 56,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 9,
+  "highlightedText": "Retrieval-augmented generation (RAG) (Lewiset al., 2020) addresses these factuality challengesby grounding predictions in retrieved documents,but document retrieval is sensitive to segmenta-tion and can bury decisive facts in irrelevant con-text (Liu et al., 2024a). Graph-RAG instead re-trieves facts and relations structured as a subgraph,",
+  "box": {
+   "y": 223.1,
+   "bottom": 294.4,
+   "x": 512.6,
+   "right": 695.7
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block stretched tint-blue",
+  "blockChars": 137,
+  "marks": [],
+  "tintedChars": 0,
+  "mathTinted": 0,
+  "box": {
+   "x": 1008,
+   "y": 219.8,
+   "w": 167.5,
+   "h": 78,
+   "bottom": 297.8
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 130
+ }
+}
+--- c2b-tint-10chars.json：修前：选 10 个字（截图 p5b2c-c2-10chars-before.png） ---
+{
+ "dpr": 2,
+ "page": 2,
+ "blockKey": "2-2-0",
+ "selectedText": "的匹配三元组不带极性",
+ "selectedChars": 10,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 30,
+  "highlightedText": "We benchmark on substantially noisy real-world,uncurated data built from the raw source documentsof AVeriTeC (Schlichtkrull et al., 2023) and fromPubHealth (Kotonya and Toni, 2020). Across allfour benchmarks, 59–92% of matched triples carryno polarity, and for 18–50% of refuted claims, mostretrieved triples support the claim rather than refuteit (Figure 2). An LLM reading this evidence hasno explicit signal to separate decisive facts fromneutral or misleading ones, and when it errs, itsfree-text reasoning does not expose which pieceof evidence caused the error. The problem is com-pounded by the tendency of LLMs to overcom-mit under uncertainty rather than abstain when evi-dence is insufficient (Wen et al., 2025; Zhou et al.,2024). Reliable fact verification over such evidencetherefore needs an explicit abstention mechanismthat can be traced back to the individual facts.",
+  "box": {
+   "y": 223.6,
+   "bottom": 409.9,
+   "x": 330.7,
+   "right": 513.4
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block tint-green",
+  "blockChars": 366,
+  "marks": [],
+  "tintedChars": 0,
+  "mathTinted": 0,
+  "box": {
+   "x": 828.9,
+   "y": 219.8,
+   "w": 167.5,
+   "h": 185.5,
+   "bottom": 405.3
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 242
+ }
+}
+--- c2b-tint-noanchor.json：修前：另选 10 个字 ---
+{
+ "dpr": 2,
+ "page": 1,
+ "blockKey": "1-6-0",
+ "selectedText": "通过提供外部上下文来",
+ "selectedChars": 10,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 12,
+  "highlightedText": "In claim verification, retrieval-augmented gen-eration (RAG) reduces hallucination by supply-ing external context, but the retrieved evidenceis combined inside the model’s generation, soeach fact’s influence on the verdict is not rep-resented, and a verdict is returned even whenthe evidence is weak or conflicting. We studywhether structuring that evidence as a knowl-edge graph (KG) of atomic facts and explicitlymodeling each fact’s contribution can improvethe factual consistency of large language mod-els (LLMs).",
+  "box": {
+   "y": 223.2,
+   "bottom": 332.4,
+   "x": 343.6,
+   "right": 500.7
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block tint-yellow",
+  "blockChars": 156,
+  "marks": [],
+  "tintedChars": 0,
+  "mathTinted": 0,
+  "box": {
+   "x": 841.6,
+   "y": 219.9,
+   "w": 141.8,
+   "h": 109.6,
+   "bottom": 329.5
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 164
+ }
+}
+--- c2b-cross.json：修前：选区跨两个译文块（截图 p5b2c-c2-cross-before.png） ---
+{
+ "dpr": 2,
+ "page": 2,
+ "selectedText": "减少对文本块的依赖并揭示语义关联（Barry et al., 2025）。然而，图构建可能保留源噪声和抽取错误，且大多数 Graph-RAG 系统仍将检索到的子图传回 LLM 进行推理，使证据组合过程不透明。我们在由 AVeriTeC（Schlichtkrull et al., 2023）和 PubHealth（Kotonya and Toni, 2020）的原始源文档构建的、噪声相当大的真实世界未经整理数据上进行基准测试",
+ "selectedChars": 213,
+ "menuItems": [
+  "问 AI",
+  "复制"
+ ],
+ "note": "菜单里没有「添加底色」——跨块选区锚不到原文",
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 496
+ }
+}
+--- c2r-run.txt：修后（rebase 后的分支 e39f8bb）运行摘要 ---
+ok  open 2939ms
+ok  tint-anchors 4961ms -> c2r-tint-anchors.png
+ok  tint-noanchor 4901ms -> c2r-tint-noanchor.png
+ok  tint-10chars 4939ms -> c2r-tint-10chars.png
+ok  cross 4895ms -> c2r-cross.png
+pageErrors: 1
+--- c2r-open.json：修后打开：缓存全 done，没有模型调用 ---
+{
+ "paper": 9,
+ "title": "Evidential Graph Reasoning for LLM Factuality: A Belief-Func",
+ "totalPages": 21,
+ "mode": "上下滚动",
+ "translateOpen": true,
+ "startLabel": "已全部译完",
+ "segments": {
+  "total": 0,
+  "done": 0,
+  "running": 0,
+  "pending": 0
+ },
+ "blocksOnPage1": 16,
+ "restoredScrollTop": 16,
+ "dpr": 2,
+ "inner": [
+  1280,
+  800
+ ],
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Hea"
+}
+--- c2r-tint-anchors.json：修后：两条引用之间选 56 个字（截图 p5b2c-c2-tint-after.png） ---
+{
+ "dpr": 2,
+ "page": 1,
+ "blockKey": "1-15-0",
+ "selectedText": "通过将预测建立在检索到的文档之上来应对这些事实性挑战，但文档检索对分段敏感，且可能将决定性事实淹没在无关上下文中",
+ "selectedChars": 56,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 5,
+  "highlightedText": "addresses these factuality challengesby grounding predictions in retrieved documents,but document retrieval is sensitive to segmenta-tion and can bury decisive facts in irrelevant con-text",
+  "box": {
+   "y": 233.6,
+   "bottom": 283.9,
+   "x": 512.6,
+   "right": 695.7
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block stretched",
+  "blockChars": 137,
+  "marks": [
+   {
+    "text": "通过将预测建立在检索到的文档之上来应对这些事实性挑战，但文档检索对分段敏感，且可能将决定性事实淹没在无关上下文中",
+    "classes": "translate-tint tint-blue"
+   }
+  ],
+  "tintedChars": 56,
+  "mathTinted": 0,
+  "box": {
+   "x": 1008,
+   "y": 219.8,
+   "w": 167.5,
+   "h": 78,
+   "bottom": 297.8
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 130
+ }
+}
+--- c2r-tint-10chars.json：修后：选 10 个字（截图 p5b2c-c2-10chars-after.png） ---
+{
+ "dpr": 2,
+ "page": 2,
+ "blockKey": "2-2-0",
+ "selectedText": "的匹配三元组不带极性",
+ "selectedChars": 10,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 2,
+  "highlightedText": "of matched triples carryno pola",
+  "box": {
+   "y": 265.5,
+   "bottom": 284.4,
+   "x": 330.7,
+   "right": 505.6
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block",
+  "blockChars": 366,
+  "marks": [
+   {
+    "text": "的匹配三元组不带极性",
+    "classes": "translate-tint tint-green"
+   }
+  ],
+  "tintedChars": 10,
+  "mathTinted": 0,
+  "box": {
+   "x": 828.9,
+   "y": 219.8,
+   "w": 167.5,
+   "h": 185.5,
+   "bottom": 405.3
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 237
+ }
+}
+--- c2r-tint-noanchor.json：修后：另选 10 个字（截图 p5b2c-c2-noanchor-after.png） ---
+{
+ "dpr": 2,
+ "page": 1,
+ "blockKey": "1-6-0",
+ "selectedText": "通过提供外部上下文来",
+ "selectedChars": 10,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 1,
+  "highlightedText": "duces hallucination by supply",
+  "box": {
+   "y": 232.4,
+   "bottom": 240.1,
+   "x": 396.4,
+   "right": 491
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block",
+  "blockChars": 156,
+  "marks": [
+   {
+    "text": "通过提供外部上下文来",
+    "classes": "translate-tint tint-yellow"
+   }
+  ],
+  "tintedChars": 10,
+  "mathTinted": 0,
+  "box": {
+   "x": 841.6,
+   "y": 219.9,
+   "w": 141.8,
+   "h": 109.6,
+   "bottom": 329.5
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 162
+ }
+}
+--- c2r-cross.json：修后：选区跨两个译文块（截图 p5b2c-c2-cross-after.png） ---
+{
+ "dpr": 2,
+ "page": 2,
+ "selectedText": "减少对文本块的依赖并揭示语义关联（Barry et al., 2025）。然而，图构建可能保留源噪声和抽取错误，且大多数 Graph-RAG 系统仍将检索到的子图传回 LLM 进行推理，使证据组合过程不透明。我们在由 AVeriTeC（Schlichtkrull et al., 2023）和 PubHealth（Kotonya and Toni, 2020）的原始源文档构建的、噪声相当大的真实世界未经整理数据上进行基准测试",
+ "selectedChars": 213,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 10,
+  "highlightedText": "reducing dependence on text chunks and exposingsemantic links (Barry et al., 2025). However, graphconstruction can retain source noise and extractionerrors, and most Graph-RAG systems still pass re-trieved subgraphs back to an LLM for reasoning,leaving evidence combination opaque.We benchmark on substantially noisy real-world,uncurated data built from the raw source documentsof AVeriTeC (Schlichtkrull et al., 2023) and fromPubHealth (Kotonya and Toni, 2020)",
+  "box": {
+   "y": 224,
+   "bottom": 329.4,
+   "x": 330.7,
+   "right": 512.1
+  }
+ },
+ "right": {
+  "blocks": [
+   {
+    "key": "2-1-0",
+    "chars": 104,
+    "tinted": "减少对文本块的依赖并揭示语义关联（Barry et al., 2025）。然而，图构建可能保留源噪声和抽取错误，且大多数 Graph-RAG 系统仍将检索到的子图传回 LLM 进行推理，使证据组合过程不透明。",
+    "mathTinted": 0,
+    "blockTinted": false
+   },
+   {
+    "key": "2-2-0",
+    "chars": 366,
+    "tinted": "我们在由 AVeriTeC（Schlichtkrull et al., 2023）和 PubHealth（Kotonya and Toni, 2020）的匹配三元组不带极性",
+    "mathTinted": 0,
+    "blockTinted": false
+   }
+  ],
+  "box": {
+   "y": 220,
+   "bottom": 470.3,
+   "x": 828.9,
+   "right": 996.4
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 194,
+  "w": 1280,
+  "h": 302
+ }
+}
+
+==============================================================================
+== 07 C2 真窗口（WKWebView）：中途读数（骨架折算之前的那一版；最终修法的 WebKit 截图没取到——owner 23:17 锁屏）
+==============================================================================
+--- 23-tint-after.json：选 10 个字：原文落点差 1 个字、译文染了 11 个字 ---
+{
+ "dpr": 2,
+ "page": 1,
+ "blockKey": "1-6-0",
+ "selectedText": "通过提供外部上下文来",
+ "selectedChars": 10,
+ "menuItems": [
+  "问 AI",
+  "复制",
+  "添加备注",
+  "添加底色"
+ ],
+ "left": {
+  "highlightSpans": 2,
+  "highlightedText": "educes hallucination by supply-in",
+  "box": {
+   "y": 234.1,
+   "bottom": 250.7,
+   "x": 342.4,
+   "right": 497.4
+  }
+ },
+ "right": {
+  "blockClasses": "translate-block",
+  "blockChars": 156,
+  "marks": [
+   {
+    "text": "通过提供外部上下文来减",
+    "classes": "translate-tint tint-green"
+   }
+  ],
+  "tintedChars": 11,
+  "mathTinted": 0,
+  "box": {
+   "x": 840.1,
+   "y": 220.9,
+   "w": 138.6,
+   "h": 107.1,
+   "bottom": 328
+  }
+ },
+ "band": {
+  "x": 0,
+  "y": 195,
+  "w": 1280,
+  "h": 159
+ }
+}
+
+==============================================================================
+== 08 C2 变异检查（最终代码，35 个变异）
+==============================================================================
+--- 05e-mutation-c2-final-run5.txt：35 个全红 ---
+红  A1 对齐层不用锚点（整段按比例）  exit=1
+        Tests  9 failed | 154 passed (163)
+        × 句数不等：两边原样保留的引用号当锚点，选它精确对到原文的引用号 3ms
+        × 句数不等：引用号前后的选区各自落在原文引用号的前后 0ms
+        × 句数不等：拉丁词与连字符标识符原样保留时精确对到那个词 0ms
+        × 句数不等：公式按 `$…$` 记号当锚（不数 KaTeX 渲染出来的字） 0ms
+红  A2 句数相等也走整段锚点（不按句一一对应）  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+        × 反向使用同一映射：原文选区映回译文 0ms
+红  A3 两个方向各自建映射（不共用同一条）  exit=1
+        Tests  3 failed | 160 passed (163)
+        × 来回一趟：带锚点的句对也落回原处；选区首尾的空白不算 3ms
+        × 来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在） 47ms
+        × 来回一趟落回原选区：五行都排满的段落（文本层里行与行之间没有空格，比段落原文短） 76ms
+红  A4 取整前不吃浮点误差（ceil/floor）  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 比例正好落在整字边界上时不差一个字（浮点误差：3/11 × 55 算出来是 14.999999999999998） 3ms
+红  A5 原像的终点比较不吃浮点误差  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 比例正好落在整字边界上时不差一个字（浮点误差：3/11 × 55 算出来是 14.999999999999998） 2ms
+红  A6 原像的起点比较不吃浮点误差  exit=1
+        Tests  8 failed | 155 passed (163)
+        × 比例正好落在整字边界上时不差一个字（浮点误差：3/11 × 55 算出来是 14.999999999999998） 3ms
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 1ms
+        × 反向使用同一映射：原文选区映回译文 0ms
+        × 来回一趟：译文选区映到原文再映回来，落回原来的选区（比例映射，逐个枚举） 0ms
+红  A7 去空白坐标把空白也算成字  exit=1
+        Tests  5 failed | 158 passed (163)
+        × 句数不等：引用号前后的选区各自落在原文引用号的前后 3ms
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 0ms
+        × 来回一趟：带锚点的句对也落回原处；选区首尾的空白不算 0ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 13ms
+红  A8 原文偏移 → 去空白坐标差一位  exit=1
+        Tests  20 failed | 143 passed (163)
+        × 句数相等：整句一对一映射 7ms
+        × 句数不等：两边原样保留的引用号当锚点，选它精确对到原文的引用号 0ms
+        × 句数不等：引用号前后的选区各自落在原文引用号的前后 0ms
+        × 句数不等：拉丁词与连字符标识符原样保留时精确对到那个词 0ms
+红  A9 跨块选择：夹在中间的块不映  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 首尾块取选区、夹在中间的块取全文；三个范围顺序不乱 3ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 10ms
+红  A10 跨块选择：首块的起点偏移套到每一块上  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 首尾块取选区、夹在中间的块取全文；三个范围顺序不乱 3ms
+红  A11 引用号连括号一起比（全角括号的译文永远对不上半角括号的原文）  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+红  A12 引用号的正则只认半角括号  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+红  A13 引用号里的句点（et al.）也算句末  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+红  A14 引用号的年份不认字母后缀（2024a）  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+红  A15 括号深度只加不减（括号收回去之后括号外的句点也不算句末）  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 引用号在译文里包在全角括号里（LLM 译文的常态）、年份带字母后缀：照样整条对上 3ms
+红  T1 段落原文 → 页文本不带整段落点的起点  exit=1
+        Tests  3 failed | 160 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 3ms
+        × R7/F3：多行段落也锚得到原文（文本层里行尾没空格）；备注浮层开在右键的那一块上 14ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 6ms
+红  T2 段落原文 → 页文本的终点少一个字  exit=1
+        Tests  6 failed | 157 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 3ms
+        × R6-B/D3：锚到原文时菜单是完整的一套；备注浮在译文栏里、存的是原文锚；底色同样落在原文上 16ms
+        × R7/F3：多行段落也锚得到原文（文本层里行尾没空格）；备注浮层开在右键的那一块上 11ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 8ms
+红  T3 骨架范围的终点多算一个字  exit=1
+        Tests  4 failed | 159 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 3ms
+        × 选 10 个字只落对应原文范围（P5B2/C2）：原文侧画子范围、译文侧只染那 10 个字；选区在公式后面也不偏 10ms
+        × 来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在） 46ms
+        × 来回一趟落回原选区：五行都排满的段落（文本层里行与行之间没有空格，比段落原文短） 73ms
+红  T4 骨架范围的起点跳过正好落在起点上的字  exit=1
+        Tests  7 failed | 156 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 3ms
+        × R6-B/D3：锚到原文时菜单是完整的一套；备注浮在译文栏里、存的是原文锚；底色同样落在原文上 16ms
+        × R7/F3：多行段落也锚得到原文（文本层里行尾没空格）；备注浮层开在右键的那一块上 13ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 9ms
+红  T5 骨架对不上也照折  exit=1
+        Tests  1 failed | 162 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 3ms
+红  T6 页文本 → 段落原文按引文自己的下标折（页文本与原文不等长时错位）  exit=1
+        Tests  4 failed | 159 passed (163)
+        × P5B2/C2：段落原文里的一截与它在页文本里的范围按骨架互折（行尾没空格、断词连字符还在） 4ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 23ms
+        × 来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在） 77ms
+        × 来回一趟落回原选区：五行都排满的段落（文本层里行与行之间没有空格，比段落原文短） 187ms
+红  P1 译文侧的锚定忽略选区（整块原文）  exit=1
+        Tests  5 failed | 158 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 32ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 10ms
+        × 选 10 个字只落对应原文范围（P5B2/C2）：原文侧画子范围、译文侧只染那 10 个字；选区在公式后面也不偏 9ms
+        × 来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在） 64ms
+红  P2 跨块选择只认第一块（丢了末块的尾）  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 19ms
+红  P3 右键只认选区起点所在的那一块  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 15ms
+红  P4 同一段切成几块时不对位自己那一截（照旧对整段）  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 12ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 8ms
+红  P5 自己那一截的起点不折回块原文  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 13ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 8ms
+红  P6 底色落点在那一截之前时不截掉  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 12ms
+红  P7 底色落点在那一截之后时不截掉  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 11ms
+红  P8 公式片段不按记号长度计  exit=1
+        Tests  1 failed | 162 passed (163)
+        × 选 10 个字只落对应原文范围（P5B2/C2）：原文侧画子范围、译文侧只染那 10 个字；选区在公式后面也不偏 10ms
+红  P9 对位素材拿整段译文（不是这一块上屏的那一截）  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 12ms
+        × 同一段被切成两块（P5B2/C2）：一块里的选区只对位自己那一截译文对应的原文，不是整段的开头 6ms
+红  P10 底色不走骨架折算（页文本 → 块原文一律按比例）  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 来回一趟落回原选区：两行的段落，行尾断词（文本层里连字符还在） 77ms
+        × 来回一趟落回原选区：五行都排满的段落（文本层里行与行之间没有空格，比段落原文短） 104ms
+红  L1 公式片段长度按记号算错（不加定界符）  exit=1
+        Tests  2 failed | 161 passed (163)
+        × 公式片段整条按覆盖染色（不在 KaTeX 生成的文字里切），正文照常切 8ms
+        × 选 10 个字只落对应原文范围（P5B2/C2）：原文侧画子范围、译文侧只染那 10 个字；选区在公式后面也不偏 11ms
+红  L2 不按底色范围切片段（不包 mark）  exit=1
+        Tests  10 failed | 153 passed (163)
+        × 只给被盖住的那几个字包 mark（按范围切开正文），块本身不再铺底，文字一个不少 4ms
+        × 同一颜色的两条范围各包一段 mark；范围外的字留在 mark 外面 1ms
+        × 公式片段整条按覆盖染色（不在 KaTeX 生成的文字里切），正文照常切 2ms
+        × R6-B/D3：锚到原文时菜单是完整的一套；备注浮在译文栏里、存的是原文锚；底色同样落在原文上 17ms
+红  L3 底色范围的端点算成闭区间（相邻的片段也染）  exit=1
+        Tests  8 failed | 155 passed (163)
+        × 只给被盖住的那几个字包 mark（按范围切开正文），块本身不再铺底，文字一个不少 4ms
+        × 同一颜色的两条范围各包一段 mark；范围外的字留在 mark 外面 2ms
+        × 公式片段整条按覆盖染色（不在 KaTeX 生成的文字里切），正文照常切 2ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 10ms
+红  L4 不在底色范围的终点切（后面全染）  exit=1
+        Tests  8 failed | 155 passed (163)
+        × 只给被盖住的那几个字包 mark（按范围切开正文），块本身不再铺底，文字一个不少 3ms
+        × 同一颜色的两条范围各包一段 mark；范围外的字留在 mark 外面 2ms
+        × 公式片段整条按覆盖染色（不在 KaTeX 生成的文字里切），正文照常切 2ms
+        × 选区跨译文块（P5B2/C2）：各块各映各的，合成原文上的一个范围；每一块里只染选中的那一段 12ms
+
+没被抓住的变异： 无
+
+==============================================================================
+== 09 纪律自查
+==============================================================================
+--- discipline.txt：heredoc 扫描（会话记录里本线时段的 Bash 调用） ---
+ef67572e-dd4a-4023-ac29-610fde8e69c9.jsonl（2026-12-29T13:12:00Z 之后）：Bash 调用 470 次（第一次 2026-12-29T13:12:06.772Z）；命令里带 `<<` 的 0 次
