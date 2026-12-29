@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parseRules } from "../../../testUtils/cssRules";
 import CollectionTreeNode from "../CollectionTreeNode.vue";
 import LibrarySidebar from "../../layout/LibrarySidebar.vue";
 import { buildCollectionTree, type Collection, type PaperScope } from "../../../api/collections";
@@ -594,5 +597,68 @@ describe("R6-A/E2：目录与文献同层混排的展开列表（替代 R5/C1 �
     // 未分组的那篇进了「密码学」（4）：根层没有了，密码学下面有了。
     expect(wrapper.find('[data-testid="tree-paper-12"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="collection-count-4"]').text()).toBe("1");
+  });
+});
+
+/** 单文件组件里全部 <style> 块的规则（与 translateLayoutCss.test.ts 同款读法）。 */
+function stylesOf(file: string): Map<string, Map<string, string>> {
+  const source = readFileSync(resolve(process.cwd(), file), "utf8");
+  const blocks = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]);
+  if (blocks.length === 0) throw new Error(`${file} 里没有 <style> 块`);
+  return parseRules(blocks.join("\n")).rules;
+}
+
+/**
+ * 目录行操作钮的样式护栏（P5B1/A2，owner 反馈 1）。
+ *
+ * 「悬停时行高、名字宽度、下一行的位置都不变」是真实排版，平时由 src/__tests__/overflow/ 里的
+ * 版面量尺在真浏览器里盯着；这里用规则本身再钉一道：钮在文档流外，显隐只动 opacity 与
+ * pointer-events——规则被改回「悬停才 display: inline-flex」，哪怕没浏览器也会红。
+ */
+describe("目录行操作钮在文档流外（样式护栏）", () => {
+  const styles = stylesOf("src/components/library/CollectionTreeNode.vue");
+
+  it("行是定位基准；钮绝对定位在行的右缘，平时透明、不接指针", () => {
+    // 留在行内的话，22px 的钮会把行高从 31.5 撑到 34px、名字让出 77px、下面的行整体下移。
+    expect(styles.get(".node-row")?.get("position")).toBe("relative");
+    const actions = styles.get(".node-actions");
+    expect(actions?.get("position")).toBe("absolute");
+    expect(actions?.get("display")).toBe("inline-flex");
+    expect(actions?.get("opacity")).toBe("0");
+    expect(actions?.get("pointer-events")).toBe("none");
+    // 规则里没有 display: none 这一手（平时也照样在文档里，键盘走得到 → :focus-within 显形）。
+    expect(styles.get(".node-actions")?.get("display")).not.toBe("none");
+  });
+
+  it("悬停 / 选中 / 焦点落在钮上三种情况显形：只动 opacity 与 pointer-events，不碰排版", () => {
+    for (const selector of [
+      ".node-row:hover .node-actions",
+      ".node-row.selected .node-actions",
+      ".node-row:focus-within .node-actions",
+    ]) {
+      const rule = styles.get(selector);
+      expect(rule, `找不到规则 ${selector}`).toBeDefined();
+      expect(rule!.get("opacity")).toBe("1");
+      expect(rule!.get("pointer-events")).toBe("auto");
+      // 显形的规则里只许出现这几个属性：再多一个管排版的（display / position / flex …），行就会变形。
+      expect(
+        [...rule!.keys()].filter(
+          (property) => !["opacity", "pointer-events", "background"].includes(property),
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it("钮底下垫的渐变跟着行的底色走：行有提亮时，垫层里补同一层提亮", () => {
+    const plain = styles.get(".node-actions")?.get("background");
+    expect(plain).toContain("var(--panel-bg) 35%");
+    expect(plain).not.toContain("var(--surface");
+    // 悬停浮面 / 选中暖底都是半透明的提亮：只垫面板色的话，钮底下比行底色暗一小块。
+    expect(styles.get(".node-row:hover .node-actions")?.get("background")).toContain(
+      "var(--surface) 35%",
+    );
+    expect(styles.get(".node-row.selected .node-actions")?.get("background")).toContain(
+      "var(--surface-warm) 35%",
+    );
   });
 });

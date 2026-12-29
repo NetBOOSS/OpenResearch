@@ -212,6 +212,8 @@ function onRowClick() {
 }
 
 .node-row {
+  /* 操作钮（.node-actions）的定位基准（P5B1/A2）。 */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -282,15 +284,44 @@ function onRowClick() {
   display: none;
 }
 
+/* 操作钮移出文档流（P5B1/A2，owner 反馈 1）：绝对定位在行的右缘，悬停 / 选中 / 焦点落在钮上时才显形。
+   以前是悬停才 display: inline-flex——22px 的钮一进文档流，行高从 31.5 撑到 34px、名字让出 77px、
+   下面的行整体下移一点。现在显隐只动 opacity 与 pointer-events，行高、名字宽度、计数位置都不变。
+   不常驻占位：左栏 260px，常驻 77px 会把名字长期压到 87px。 */
 .node-actions {
-  display: none;
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
   gap: 2px;
-  flex: none;
+  opacity: 0;
+  pointer-events: none;
+  /* 钮底下垫一层从透明到行底色的渐变：钮压在计数尾巴（和长名字的尾巴）上，字不叠字。 */
+  padding-left: 16px;
+  background: linear-gradient(90deg, transparent, var(--panel-bg) 35%);
 }
 
 .node-row:hover .node-actions,
-.node-row.selected .node-actions {
-  display: inline-flex;
+.node-row.selected .node-actions,
+.node-row:focus-within .node-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 行自己带着底色的时候（悬停浮面 / 选中暖底，都是半透明的提亮），垫的那层补上同一层提亮：
+   否则钮底下露出的是面板色，比行底色暗一小块。 */
+.node-row:hover .node-actions {
+  background:
+    linear-gradient(90deg, transparent, var(--surface) 35%),
+    linear-gradient(90deg, transparent, var(--panel-bg) 35%);
+}
+
+.node-row.selected .node-actions,
+.node-row.selected:hover .node-actions {
+  background:
+    linear-gradient(90deg, transparent, var(--surface-warm) 35%),
+    linear-gradient(90deg, transparent, var(--panel-bg) 35%);
 }
 
 .node-actions .mini {

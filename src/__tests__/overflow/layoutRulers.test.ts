@@ -1,12 +1,14 @@
 // @vitest-environment node
 /**
- * 真浏览器里的几把版面量尺（五期第 1 批速修 · A 线，P5B1/A1）。
+ * 真浏览器里的几把版面量尺（五期第 1 批速修 · A 线，P5B1/A1–A2）。
  *
  * 不量溢出（那是 overflow.test.ts 的活），量几条具体的版面契约——都是 owner 在真机上碰到、
  * jsdom 里看不见的排版问题：
  *
  * - A1 设置弹窗里「获取」拉到的模型列表：行不被压缩。列表是纵向 flex 加限高，行没写 flex: none 时，
  *   模型超过 5 个就被压扁（13 个时每行 10px，字只剩上面一条边）。
+ * - A2 左栏目录行悬停：行高、名字宽度、下一行的 y 都不变。操作钮原先悬停才进文档流，22px 的钮把
+ *   行高从 31.5 撑到 34px、名字让出 77px、下面的行整体下移。
  *
  * 运行环境与 overflow.test.ts 相同（Vite 开发服务器 + 本机 Google Chrome + 假后端），进门禁。
  * 只跑假后端。设了 OVERFLOW_OUT_DIR 就把截图和读数落盘（取证用）。
@@ -27,8 +29,8 @@ import {
   waitFor,
 } from "./harness";
 import { formatFindings, measureOverflow, type OverflowReport } from "./measure";
-import { fakeInitScript } from "./fakeBackend";
-import { openView, type ThemeName } from "./views";
+import { FAKE_VIEW_OPTIONS, fakeInitScript } from "./fakeBackend";
+import { goHome, openView, type ThemeName } from "./views";
 
 const THEMES: ThemeName[] = ["dark", "light"];
 const tid = (id: string) => `[data-testid="${id}"]`;
@@ -147,7 +149,75 @@ function readModelList(expected: number) {
 }
 type ModelListReading = NonNullable<ReturnType<typeof readModelList>>;
 
-describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1）· fake", () => {
+/** 左栏树里每个目录行的读数（整段送进页面执行）。下一行 = 整棵树里紧挨着的那个可见行。 */
+function readTreeRows() {
+  const ROWS = '[data-testid^="collection-node-"], [data-testid^="tree-paper-"]';
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const all = [...document.querySelectorAll(ROWS)].filter(
+    (row) => row.getBoundingClientRect().height > 0,
+  );
+  return all
+    .map((row, index) => {
+      const next = all[index + 1] ?? null;
+      const isDir =
+        row.hasAttribute("data-testid") &&
+        row.getAttribute("data-testid")!.startsWith("collection-node-");
+      const name = row.querySelector(".node-name");
+      const count = row.querySelector(".node-count");
+      const actions = row.querySelector(".node-actions");
+      const box = row.getBoundingClientRect();
+      const reading = {
+        testid: row.getAttribute("data-testid")!,
+        isDir,
+        hovered: row.matches(":hover"),
+        selected: row.classList.contains("selected"),
+        height: round(box.height),
+        y: round(box.top),
+        nameWidth: name ? round(name.getBoundingClientRect().width) : null,
+        countX: count ? round(count.getBoundingClientRect().left) : null,
+        nextTestid: next ? next.getAttribute("data-testid") : null,
+        nextY: next ? round(next.getBoundingClientRect().top) : null,
+        actions: null as null | {
+          visible: boolean;
+          position: string;
+          opacity: string;
+          pointerEvents: string;
+          buttons: number;
+          buttonsInsideRow: boolean;
+          buttonWidth: number;
+          buttonHeight: number;
+        },
+      };
+      if (actions) {
+        const style = getComputedStyle(actions);
+        const buttons = [...actions.querySelectorAll("button")];
+        const boxes = buttons.map((button) => button.getBoundingClientRect());
+        reading.actions = {
+          visible: style.display !== "none" && Number(style.opacity) > 0,
+          position: style.position,
+          opacity: style.opacity,
+          pointerEvents: style.pointerEvents,
+          buttons: buttons.length,
+          buttonsInsideRow:
+            boxes.length > 0 &&
+            boxes.every(
+              (r) =>
+                r.width > 0 &&
+                r.height > 0 &&
+                r.top >= box.top - 0.01 &&
+                r.bottom <= box.bottom + 0.01,
+            ),
+          buttonWidth: boxes[0] ? round(boxes[0].width) : 0,
+          buttonHeight: boxes[0] ? round(boxes[0].height) : 0,
+        };
+      }
+      return reading;
+    })
+    .filter((row) => row.isDir);
+}
+type TreeRowReading = ReturnType<typeof readTreeRows>[number];
+
+describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A2）· fake", () => {
   let vite: Awaited<ReturnType<typeof startVite>> | null = null;
 
   beforeAll(async () => {
@@ -284,6 +354,188 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1）· 
           }
         }, 120_000);
       }
+    }
+  });
+
+  /**
+   * A2：目录行悬停不形变。视图 tree（阅读态的左栏混排树，样本里有三个目录，其中一个名字很长）里
+   * 逐个目录行用真鼠标悬停：这一行的行高、名字宽度、下一行的 y 与没悬停时一模一样，树里别的行
+   * 也一格没动；操作钮看得见、整个落在行盒里。选中态、键盘焦点落在钮上（:focus-within）同样量。
+   */
+  describe("A2 左栏目录行：悬停不形变", () => {
+    for (const theme of THEMES) {
+      const fileStem = `p5b1a-a2-tree-hover-${theme}`;
+      it(`${theme === "dark" ? "深色" : "浅色"}：逐行悬停，行高 / 名字宽 / 下一行 y 前后差为 0，钮可见`, async () => {
+        const { context, page, pageErrors } = await openPage(theme);
+        const hover = async (selector: string) => {
+          const target = (await page.locator(selector).first().boundingBox())!;
+          await page.mouse.move(
+            target.x + Math.min(24, target.width / 2),
+            target.y + target.height / 2,
+          );
+          await page.waitForTimeout(200);
+        };
+        try {
+          await openView(page, "tree", FAKE_VIEW_OPTIONS);
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(250);
+          const before = await page.evaluate(readTreeRows);
+          const dirIds = before.map((row) => row.testid);
+          expect(new Set(dirIds), "样本树里该有三个目录行").toEqual(
+            new Set(["collection-node-1", "collection-node-3", "collection-node-2"]),
+          );
+          expect(dirIds.length).toBe(3);
+          expect(
+            before.every((row) => !row.hovered),
+            "鼠标不在树上，起步不该有行亮着",
+          ).toBe(true);
+
+          /** 这一行自己的三项 + 别的行的位置，都要和没悬停时一样。 */
+          const expectUndeformed = (
+            stage: string,
+            during: TreeRowReading[],
+            baseline: TreeRowReading[],
+          ) => {
+            for (const row of during) {
+              const was = baseline.find((item) => item.testid === row.testid)!;
+              expect(row.height, `${stage}：${row.testid} 行高（没悬停 ${was.height}）`).toBe(
+                was.height,
+              );
+              expect(
+                row.nameWidth,
+                `${stage}：${row.testid} 名字宽（没悬停 ${was.nameWidth}）`,
+              ).toBe(was.nameWidth);
+              expect(row.countX, `${stage}：${row.testid} 计数位置（没悬停 ${was.countX}）`).toBe(
+                was.countX,
+              );
+              expect(row.y, `${stage}：${row.testid} 的 y（没悬停 ${was.y}）`).toBe(was.y);
+              expect(row.nextTestid, `${stage}：${row.testid} 的下一行变了`).toBe(was.nextTestid);
+              expect(row.nextY, `${stage}：${row.testid} 下一行的 y（没悬停 ${was.nextY}）`).toBe(
+                was.nextY,
+              );
+            }
+          };
+          /** 操作钮看得见、在文档流外、整个落在行盒里。 */
+          const expectActionsShown = (stage: string, row: TreeRowReading) => {
+            expect(row.actions, `${stage}：这一行没有操作钮`).not.toBeNull();
+            expect(
+              row.actions!.visible,
+              `${stage}：钮没显形（opacity ${row.actions!.opacity}）`,
+            ).toBe(true);
+            expect(row.actions!.pointerEvents, `${stage}：钮看得见却点不着`).toBe("auto");
+            expect(row.actions!.position, `${stage}：钮还在文档流里，会撑行高`).toBe("absolute");
+            expect(row.actions!.buttons).toBe(3);
+            expect(row.actions!.buttonsInsideRow, `${stage}：钮伸出行盒`).toBe(true);
+          };
+
+          const hovered: Array<{ testid: string; reading: TreeRowReading }> = [];
+          for (const id of dirIds) {
+            await hover(`[data-testid="${id}"] .node-name`);
+            const during = await page.evaluate(readTreeRows);
+            expect(
+              during.filter((row) => row.hovered).map((row) => row.testid),
+              "悬停的该只有这一行",
+            ).toEqual([id]);
+            expectUndeformed(`悬停 ${id}`, during, before);
+            expectActionsShown(
+              `悬停 ${id}`,
+              during.find((row) => row.testid === id)!,
+            );
+            hovered.push({ testid: id, reading: during.find((row) => row.testid === id)! });
+          }
+
+          // 键盘走到钮上（焦点在钮上 = :focus-within）：钮显形，行照样不变形。
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(250);
+          expect((await page.evaluate(readTreeRows)).every((row) => !row.hovered)).toBe(true);
+          const focusTarget = before.find((row) => !row.selected) ?? before[0]!;
+          const focusId = Number(/collection-node-(\d+)/u.exec(focusTarget.testid)![1]);
+          await page.locator(tid(`collection-add-${focusId}`)).focus();
+          await page.waitForTimeout(200);
+          const focused = await page.evaluate(readTreeRows);
+          expect(
+            focused.find((row) => row.testid === focusTarget.testid)!.actions?.visible,
+            "焦点在钮上时钮没显形",
+          ).toBe(true);
+          expectUndeformed("焦点在钮上", focused, before);
+          await page
+            .locator(tid(`collection-add-${focusId}`))
+            .evaluate((el) => (el as HTMLElement).blur());
+          await page.waitForTimeout(150);
+
+          // 选中态（钮常驻看得见的那一种）：阅读时点目录行不切范围，所以回到不在阅读的文献列表里点——
+          // 点一下目录行 = 展开 / 收起 + 选中。收起、展开两下里这一行都不变形、钮都看得见。
+          await goHome(page);
+          await page.locator(tid("scope-all")).click();
+          await waitFor(
+            page,
+            "文献列表",
+            () => !!document.querySelector('[data-testid="paper-table"]'),
+          );
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(300);
+          const listBefore = await page.evaluate(readTreeRows);
+          const selectTarget = listBefore.find((row) => !row.selected) ?? listBefore[0]!;
+          await page.locator(tid(selectTarget.testid)).click();
+          await page.waitForTimeout(300);
+          const selectedCollapsed = await page.evaluate(readTreeRows);
+          const selectedRow = selectedCollapsed.find((row) => row.testid === selectTarget.testid)!;
+          expect(selectedRow.selected, "点一下没选中").toBe(true);
+          expect(selectedRow.height).toBe(selectTarget.height);
+          expect(selectedRow.nameWidth).toBe(selectTarget.nameWidth);
+          expectActionsShown("选中（收起）", selectedRow);
+          await page.locator(tid(selectTarget.testid)).click();
+          await page.waitForTimeout(300);
+          const selectedExpanded = await page.evaluate(readTreeRows);
+          expectUndeformed("选中（展开）", selectedExpanded, listBefore);
+          expectActionsShown(
+            "选中（展开）",
+            selectedExpanded.find((row) => row.testid === selectTarget.testid)!,
+          );
+
+          // 鼠标挪开、焦点移走以后：没选中的行，钮收回看不见；选中的那行常驻。
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(250);
+          const after = await page.evaluate(readTreeRows);
+          expectUndeformed("挪开以后", after, listBefore);
+          for (const row of after) {
+            expect(
+              row.actions?.visible,
+              `${row.testid} 的钮${row.selected ? "该常驻" : "没收回"}`,
+            ).toBe(row.selected);
+          }
+
+          const report = await page.evaluate(measureOverflow);
+          const reading = {
+            before,
+            hovered,
+            focused: focused.map((row) => ({
+              testid: row.testid,
+              height: row.height,
+              nameWidth: row.nameWidth,
+              actions: row.actions,
+            })),
+            selected: selectedExpanded.map((row) => ({
+              testid: row.testid,
+              selected: row.selected,
+              height: row.height,
+              nameWidth: row.nameWidth,
+              actions: row.actions,
+            })),
+          };
+          await saveEvidence(page, fileStem, reading, report, pageErrors);
+          expect(
+            report.findings,
+            `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+          ).toEqual([]);
+          expect(pageErrors).toEqual([]);
+        } catch (error) {
+          await saveFailureState(page, fileStem, error);
+          throw error;
+        } finally {
+          await context.close();
+        }
+      }, 120_000);
     }
   });
 
