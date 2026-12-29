@@ -25,6 +25,9 @@
 //! 取证用的调试命令（`debug_*`）：`debug_seed_keyed_providers` 按 Key 文件（默认 `../api_key.md`，
 //! 格式同 m4_provider_check）给三家云端各存一份配置——页面上拿真实 Key 测连接，Key 不经页面
 //! （见 [`debug_seed_keyed_providers`]）。
+//!
+//! 五期 E-2（P5E2/F5）起脉络页每一节的小结与要点由后台 worker 生成；桥例默认不跑 worker，设了
+//! 环境变量 `PAPER_READER_BRIDGE_DIGEST` 才起一个只做要点的循环（见 `main`）。
 
 use std::collections::VecDeque;
 use std::future::Future;
@@ -136,6 +139,40 @@ fn main() {
         let app = Arc::clone(&app);
         tauri::async_runtime::spawn(async move {
             app.agent.warm_up().await;
+        });
+    }
+    // 五期 E-2 的取证（P5E2/F5）：脉络页的要点要有人生成。设了 PAPER_READER_BRIDGE_DIGEST 才起一个
+    // **只做要点**的循环——抽取产线和译名回填照旧不跑（库是隔离副本，别让它顺手去抽别的篇）。
+    // 没有活的时候每 400ms 看一眼（桥里没有可唤醒的循环可叫）。
+    if std::env::var_os("PAPER_READER_BRIDGE_DIGEST").is_some() {
+        let db = Arc::clone(&app.db);
+        tauri::async_runtime::spawn(async move {
+            // 上一次桥进程被杀在半路时留下的「正在生成」放回队列（主应用里是 worker 启动时做的）。
+            if let Ok(conn) = db.lock() {
+                paper_reader_lib::brain::digest::recover(&conn);
+            }
+            loop {
+                let endpoint = {
+                    let Ok(conn) = db.lock() else {
+                        break;
+                    };
+                    provider::get_active_provider(&conn)
+                        .ok()
+                        .flatten()
+                        .map(|provider| {
+                            llm::Endpoint::from(&provider).with_thinking_style(provider::digest_thinking_style(
+                                &provider.provider_type,
+                            ))
+                        })
+                };
+                let acted = match endpoint {
+                    Some(endpoint) => paper_reader_lib::brain::digest::step(&db, &endpoint).await,
+                    None => false,
+                };
+                if !acted {
+                    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                }
+            }
         });
     }
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("监听端口");
@@ -840,6 +877,63 @@ fn sync_command(
             arg("limit")
                 .as_i64()
                 .unwrap_or(paper_reader_lib::search::DEFAULT_LIMIT),
+        )),
+
+        // ---------- 五期 E-2：脉络页每一节的内容（P5E2/F3、F5 取证） ----------
+        // 本体照 commands.rs 的那几行。要点由后台 worker 生成：桥例默认不跑 worker，设了
+        // PAPER_READER_BRIDGE_DIGEST 才起一个只做要点的循环（见 main）。
+        "kg_segment_spans" => {
+            let pages = paper_reader_lib::paper::pages::page_texts_in_range(
+                conn,
+                num("paperId"),
+                1,
+                1_000_000,
+            )
+            .map_err(reason)?;
+            json_of(Ok::<_, String>(
+                paper_reader_lib::brain::extract::segment_spans(
+                    &pages,
+                    paper_reader_lib::brain::extract::SEGMENT_TARGET_CHARS,
+                ),
+            ))
+        }
+        "outline_digest_sync" => {
+            let items = serde_json::from_value::<Vec<paper_reader_lib::brain::digest::DigestItem>>(
+                arg("items"),
+            )
+            .map_err(reason)?;
+            let current = arg("currentKey").as_str().map(str::to_string);
+            let report =
+                paper_reader_lib::brain::digest::sync(conn, num("paperId"), &items, current.as_deref());
+            app.brain.wake();
+            json_of(report)
+        }
+        "outline_digest_put_inputs" => {
+            let inputs = serde_json::from_value::<Vec<paper_reader_lib::brain::digest::DigestInput>>(
+                arg("inputs"),
+            )
+            .map_err(reason)?;
+            let sent =
+                paper_reader_lib::brain::digest::put_inputs(conn, num("paperId"), &inputs);
+            app.brain.wake();
+            json_of(sent)
+        }
+        "outline_digest_status" => {
+            json_of(paper_reader_lib::brain::digest::status(conn, num("paperId")))
+        }
+        "outline_digest_retry" => {
+            let retried = paper_reader_lib::brain::digest::retry(conn, num("paperId"), &text("key"));
+            app.brain.wake();
+            json_of(retried)
+        }
+        "outline_digest_focus" => {
+            json_of(paper_reader_lib::brain::digest::focus(conn, num("paperId"), &text("key")))
+        }
+        // 脉络一侧的术语和关系靠这两条（与图谱一侧共用）。
+        "kg_paper_subgraph" => json_of(paper_reader_lib::brain::paper_subgraph(conn, num("paperId"))),
+        "kg_paper_extraction" => json_of(paper_reader_lib::brain::edit::paper_extraction(
+            conn,
+            num("paperId"),
         )),
         other => Err(Value::String(format!("bridge：不认识的命令 {other}"))),
     }

@@ -1,0 +1,1552 @@
+//! 脉络页每一节的小结与要点（五期 E-2，P5E2/F3）。
+//!
+//! 一节一次调用：输入是这一节自己的正文——前端按版面块切好、按段编号送来（有译文的段用
+//! 译文，没有的用英文原文）；输出是结构化 JSON：一句话小结、0–5 条要点，每条带来源段号。
+//!
+//! 防编造（[`validate`]）：要点落不到来源段的不显示（段号越界的丢掉；标错段号但别的段里
+//! 有依据的改挂到那一段）；要点里的数字必须出自所标的那一段；点名的事物（模型名、数据集名、
+//! 缩写）那一段里也得有；英文输入还比对该段的实词，中文输入比对字符二元组重合度——结论必须
+//! 出自输入。小结里的数字和点名的事物在整节里找不到的，小结不显示。要点超过 40 个字的在
+//! 分句处截到 40 字以内（截后的文字照样过上面的校验）。
+//!
+//! 缓存在 `outline_digest` 表，按「文献 + 节 + 输入内容指纹」存：前端打开文献时把节目录和
+//! 指纹报上来（[`sync`]），缺输入的节补送段落（[`put_inputs`]）；后台 worker（queue.rs 的
+//! 同一个循环）一节一节地生成（[`step`]）。参考文献、致谢这类节点前端不报，不生成。
+//! 重抽知识图谱不改这里的输入，要点不重复生成；重译后输入变了的节指纹跟着变，重新生成。
+
+use std::collections::HashSet;
+
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::db::Db;
+use crate::llm::{self, ChatMessage, ChatOptions, Endpoint};
+
+/// 单节最多试这么多次；都失败就标 failed，等读者点「重试」。
+pub const MAX_ATTEMPTS: i64 = 3;
+/// 要点条数上限。
+pub const MAX_POINTS: usize = 5;
+/// 一条要点的字数上限。
+pub const MAX_POINT_CHARS: usize = 40;
+/// 小结留的上限（展示上是一句话；模型偶尔写长，超了截断）。
+pub const MAX_SUMMARY_CHARS: usize = 160;
+/// 失败原因留多少字。
+const MAX_ERROR_CHARS: usize = 300;
+/** 截下来的一段至少要有这么多字：再短就是半句话，不要。 */
+const MIN_POINT_CHARS: usize = 12;
+
+/// 分句的分界：逗号、分号、冒号、顿号、括号之前。半角逗号只在后面跟着空格时算
+/// （「1,200」里的那个是千分位，不是分界——第 9 篇实测把「训练集取前 1,200 条」截成了「取前 1」）。
+fn is_clause_boundary(chars: &[char], at: usize) -> bool {
+    match chars[at] {
+        '，' | '；' | '：' | '、' | '（' | ';' | ':' | '(' => true,
+        ',' => chars.get(at + 1) == Some(&' '),
+        _ => false,
+    }
+}
+
+/// 要点压到字数上限以内：没超原样要；超了在 40 字以内的最后一个分界处截，截下来不到
+/// 12 个字的不要。模型被要求写 40 字以内，偶尔会多写几个字（思考压得低的模型更常这样），
+/// 整条丢掉可惜，留它说得最完整的那一分句——留多少都照样过防编造的校验
+/// （调用方校验的是截后的文字）。
+fn shorten(text: &str) -> Option<String> {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty() {
+        return None;
+    }
+    if chars.len() <= MAX_POINT_CHARS {
+        return Some(text.to_string());
+    }
+    let cut = (0..MAX_POINT_CHARS).rev().find(|at| is_clause_boundary(&chars, *at));
+    match cut {
+        Some(at) if at >= MIN_POINT_CHARS => Some(chars[..at].iter().collect()),
+        _ => None,
+    }
+}
+
+/// 前端报上来的一个节：键、标题、层级、目录顺序、输入指纹。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestItem {
+    pub key: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub level: i64,
+    #[serde(default)]
+    pub position: i64,
+    #[serde(default)]
+    pub fingerprint: String,
+}
+
+/// 前端补送的一个节的输入：编号段落（下标 + 1 就是段号）。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestInput {
+    pub key: String,
+    pub fingerprint: String,
+    pub paragraphs: Vec<String>,
+}
+
+/// 一条要点：文字与来源段号（1 起）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestPoint {
+    pub text: String,
+    pub source: usize,
+}
+
+/// 模型输出解析并校验后的结果。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ParsedDigest {
+    pub summary: String,
+    pub points: Vec<DigestPoint>,
+}
+
+/// 一个节此刻的状态（给前端）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestState {
+    pub key: String,
+    /// todo / queued / running / done / failed。
+    pub status: String,
+    pub summary: String,
+    pub points: Vec<DigestPoint>,
+    pub attempts: i64,
+    pub error: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestStatus {
+    /// 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。
+    pub model_configured: bool,
+    pub items: Vec<DigestState>,
+}
+
+/// [`sync`] 的回执：这篇各状态的节数，以及还缺输入的节（前端接着补送）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    pub model_configured: bool,
+    pub total: usize,
+    pub todo: usize,
+    pub queued: usize,
+    pub running: usize,
+    pub done: usize,
+    pub failed: usize,
+    pub missing_input: Vec<String>,
+}
+
+// ── 提示词与解析（纯函数）────────────────────────────────────────
+
+/// 一次调用的消息：系统段写死要求，用户段是节标题 + 编号的段落。
+pub fn build_messages(title: &str, paragraphs: &[String]) -> Vec<ChatMessage> {
+    let body = paragraphs
+        .iter()
+        .enumerate()
+        .map(|(index, text)| format!("[{}] {}", index + 1, text.trim()))
+        .collect::<Vec<_>>()
+        .join("\n");
+    vec![
+        ChatMessage::system(concat!(
+            "你是论文阅读助手。给你论文其中一节的标题和这一节的正文（按段落编号，每段以 [n] 开头；",
+            "可能是中文译文，也可能是英文原文）。读懂后只输出一个紧凑 JSON 对象，不要输出别的任何内容：",
+            "{\"s\":\"一句话小结\",\"p\":[{\"t\":\"要点\",\"n\":1}]}",
+            "要求：",
+            "- s：一句话概括这一节讲了什么，不超过 60 个字。",
+            "- p：0 到 5 条要点，按正文顺序；写这一节明确说了的事实、方法或结论。",
+            "每条必须短：不超过 40 个字（汉字、字母、数字、标点都算，写之前数一遍）；",
+            "一条只说一件事，放不下的细节不要硬塞，宁可少写几条；超过 40 个字的不要输出。",
+            "正文很短就少写或不写，不凑数；「本节介绍了方法」这类没有信息的话不要当要点。",
+            "- 每条要点必须能在所标的那一段（n 是段号）里找到全部依据：数字、名称、结论都原样出自那一段；",
+            "不许推测，不许补入这一节没有的信息，不许把别段的内容算到这一段头上。",
+            "- 术语、模型名、数据集名、缩写保留原文（英文）写法；其余用简体中文。",
+            "示例（只是格式和长度的样子）：{\"s\":\"这一节讲了方法的三步流程。\",\"p\":[{\"t\":\"先用检索子图圈定候选实体。\",\"n\":2}]}",
+        )),
+        ChatMessage::user(format!("节标题：{}\n{body}", title.trim())),
+    ]
+}
+
+/// 从回复里取出 JSON 对象（容忍代码围栏和前后的话）。
+fn json_object(text: &str) -> Result<Value, String> {
+    let text = text.trim();
+    let unfenced = text
+        .find("```")
+        .map(|start| {
+            let after = &text[start + 3..];
+            let body = after.find('\n').map(|n| &after[n + 1..]).unwrap_or(after);
+            body.rfind("```")
+                .map(|end| &body[..end])
+                .unwrap_or(body)
+                .trim()
+        })
+        .unwrap_or(text);
+    let candidate = unfenced
+        .find('{')
+        .zip(unfenced.rfind('}'))
+        .filter(|(start, end)| end > start)
+        .map(|(start, end)| &unfenced[start..=end])
+        .ok_or_else(|| {
+            // 带上回复的开头：排查时看得出模型回的是什么（围栏、开场白、被截断的半截）。
+            let head: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            format!(
+                "要点生成返回的不是 JSON：{}",
+                head.chars().take(80).collect::<String>()
+            )
+        })?;
+    serde_json::from_str(candidate).map_err(|e| format!("要点生成的 JSON 不合法：{e}"))
+}
+
+fn field<'a>(item: &'a Value, names: &[&str]) -> Option<&'a Value> {
+    names.iter().find_map(|name| item.get(name))
+}
+
+/// 解析模型的回复并校验（见 [`validate`]）。回复里没有 JSON 对象才是错误；要点被防编造
+/// 规则剔掉不算错误（那一节就是少几条要点）。
+pub fn parse_digest(reply: &str, paragraphs: &[String]) -> Result<ParsedDigest, String> {
+    let value = json_object(reply)?;
+    let summary = field(&value, &["s", "summary"])
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let raw_points = field(&value, &["p", "points"])
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let points = raw_points
+        .iter()
+        .map(|item| {
+            let text = field(item, &["t", "text"])
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            // 段号：数字或数字串；给了却读不懂的按 0（落不到来源段）。
+            let source = match field(item, &["n", "source"]) {
+                Some(Value::Number(number)) => number.as_u64(),
+                Some(Value::String(text)) => text.trim().parse::<u64>().ok(),
+                _ => None,
+            }
+            .unwrap_or(0);
+            DigestPoint {
+                text,
+                source: usize::try_from(source).unwrap_or(usize::MAX),
+            }
+        })
+        .collect();
+    Ok(validate(ParsedDigest { summary, points }, paragraphs))
+}
+
+fn squash(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn clamp_chars(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    format!("{}…", text.chars().take(max).collect::<String>())
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(ch, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}')
+}
+
+/// 文本里的数字（整数、小数、带千分位的）：`83`、`12.4`、`1,000`、`83.1%` 取 `83.1`。
+pub fn numbers_in(text: &str) -> Vec<String> {
+    let mut numbers = Vec::new();
+    let mut current = String::new();
+    for ch in text.chars() {
+        if ch.is_ascii_digit() || (!current.is_empty() && (ch == '.' || ch == ',')) {
+            current.push(ch);
+        } else if !current.is_empty() {
+            numbers.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        numbers.push(current);
+    }
+    numbers
+        .into_iter()
+        .map(|number| number.trim_matches(['.', ',']).to_string())
+        .filter(|number| !number.is_empty())
+        .collect()
+}
+
+fn is_word_char(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'
+}
+
+/// 拉丁字母的词（可带数字、连字符、下划线）：`H-GBF`、`AVeriTeC`、`GPT-4.1`。
+fn latin_words(text: &str) -> Vec<String> {
+    text.split(|ch| !is_word_char(ch))
+        .filter(|word| word.chars().any(|ch| ch.is_ascii_alphabetic()) && word.chars().count() >= 2)
+        .map(str::to_string)
+        .collect()
+}
+
+/// 太常见的缩写，不算「点名的事物」：译文里常写成中文（LLM → 大语言模型），模型在小结里
+/// 照样会写缩写，拿它去原文里对只会冤枉好的小结（第 9 篇的 3.1 就是这样丢了小结）。
+const GENERIC_ACRONYMS: [&str; 15] = [
+    "llm", "llms", "rag", "kg", "kgs", "api", "ai", "gpu", "cpu", "pdf", "url", "nlp", "ml",
+    "qa", "io",
+];
+
+/// 一个拉丁词是不是「点名的事物」：带数字（F1、GPT-4.1）、中间有大写（AVeriTeC、GraphRAG）、
+/// 整个大写（GBF、BBA）——但只是通用缩写的（LLM、RAG）不算。普通的英文单词（句首大写的
+/// 也算）不点名，不查。
+fn is_term(word: &str) -> bool {
+    if GENERIC_ACRONYMS.contains(&word.to_lowercase().as_str()) {
+        return false;
+    }
+    let letters: Vec<char> = word.chars().collect();
+    letters.iter().any(|ch| ch.is_ascii_digit())
+        || letters.iter().skip(1).any(|ch| ch.is_ascii_uppercase())
+        || (letters.len() >= 2 && letters.iter().all(|ch| ch.is_ascii_uppercase()))
+}
+
+/// 英文实词比对时不算的词：虚词和报结论用的动词（时态、说法常和原文不一样）。
+fn is_fill_word(word: &str) -> bool {
+    matches!(
+        word,
+        "this"
+            | "that"
+            | "these"
+            | "those"
+            | "with"
+            | "from"
+            | "into"
+            | "than"
+            | "have"
+            | "been"
+            | "were"
+            | "over"
+            | "both"
+            | "each"
+            | "while"
+            | "where"
+            | "when"
+            | "also"
+            | "only"
+            | "such"
+            | "then"
+            | "them"
+            | "they"
+            | "their"
+            | "thus"
+            | "hence"
+            | "upon"
+            | "uses"
+            | "used"
+            | "using"
+            | "show"
+            | "shows"
+            | "shown"
+            | "which"
+            | "based"
+            | "achieve"
+            | "achieves"
+            | "achieved"
+            | "outperform"
+            | "outperforms"
+            | "outperformed"
+            | "improve"
+            | "improves"
+            | "improved"
+            | "propose"
+            | "proposes"
+            | "proposed"
+            | "introduce"
+            | "introduces"
+            | "introduced"
+            | "evaluate"
+            | "evaluates"
+            | "evaluated"
+            | "present"
+            | "presents"
+            | "presented"
+            | "reach"
+            | "reaches"
+            | "reached"
+    )
+}
+
+/// 英文实词的粗词干（小写、去尾）：`reaches` 与 `reached` 都算 `reach`。
+fn stem(word: &str) -> String {
+    word.to_lowercase().chars().take(5).collect()
+}
+
+/// 文本里含汉字的字符二元组：比较两句话讲的是不是一回事用的。
+fn cjk_bigrams(text: &str) -> HashSet<(char, char)> {
+    let chars: Vec<char> = text.chars().filter(|ch| ch.is_alphanumeric()).collect();
+    chars
+        .windows(2)
+        .filter(|pair| is_cjk(pair[0]) || is_cjk(pair[1]))
+        .map(|pair| (pair[0], pair[1]))
+        .collect()
+}
+
+/// 一段文本里可供比对的事实：数字、拉丁词、英文实词的词干、含汉字的字符二元组。
+struct Facts {
+    numbers: HashSet<String>,
+    lower: String,
+    has_latin: bool,
+    has_cjk: bool,
+    bigrams: HashSet<(char, char)>,
+    stems: HashSet<String>,
+}
+
+impl Facts {
+    fn of(text: &str) -> Facts {
+        Facts {
+            numbers: numbers_in(text)
+                .iter()
+                .map(|number| number.replace(',', ""))
+                .collect(),
+            lower: text.to_lowercase(),
+            has_latin: text.chars().any(|ch| ch.is_ascii_alphabetic()),
+            has_cjk: text.chars().any(is_cjk),
+            bigrams: cjk_bigrams(text),
+            stems: text
+                .split(|ch: char| !ch.is_ascii_alphabetic())
+                .filter(|word| word.len() >= 3 && !is_fill_word(&word.to_lowercase()))
+                .map(stem)
+                .collect(),
+        }
+    }
+
+    /// 一个数在这段里有没有：相等，或这段的数以它起头（要点写 `64`，原文 `64.46`）。
+    fn has_number(&self, number: &str) -> bool {
+        let compact = number.replace(',', "");
+        self.numbers.iter().any(|found| found.starts_with(&compact))
+    }
+
+    fn has_word(&self, word: &str) -> bool {
+        self.lower.contains(&word.to_lowercase())
+    }
+
+    /// 要点里的数字和点名的事物是不是都在这段文本里。
+    fn names_supported(&self, text: &str) -> bool {
+        numbers_in(text)
+            .iter()
+            .all(|number| self.has_number(number))
+            && latin_words(text)
+                .iter()
+                .filter(|word| is_term(word))
+                .all(|word| self.has_word(word))
+    }
+}
+
+/// 一条要点里能拿来对原文的东西：数字、点名的事物。
+fn has_anchor(text: &str) -> bool {
+    !numbers_in(text).is_empty() || latin_words(text).iter().any(|word| is_term(word))
+}
+
+/// 一条要点的依据是不是都在这一段里。数字和点名的事物在任何情况下都必须出自这一段；
+/// 除此之外按输入的语言再比一次内容：
+/// - 输入是中文（译文）、要点也是中文：要点与这一段的字符二元组重合度不到两成，认定不是出自这一段；
+/// - 输入是英文、要点也是英文：要点里的英文实词过半要在这段里找得到（按粗词干）；
+/// - 比不了的（比如英文输入、中文要点）：要点至少带一个数字或点名的事物，光有说法的不算有依据。
+fn point_supported(point: &str, paragraph: &Facts) -> bool {
+    if !paragraph.names_supported(point) {
+        return false;
+    }
+    let cjk_chars = point.chars().filter(|ch| is_cjk(*ch)).count();
+    if paragraph.has_cjk && cjk_chars >= 2 {
+        let mine = cjk_bigrams(point);
+        let shared = mine
+            .iter()
+            .filter(|pair| paragraph.bigrams.contains(*pair))
+            .count();
+        return mine.len() < 4 || shared * 5 >= mine.len();
+    }
+    let content: Vec<String> = point
+        .split(|ch: char| !ch.is_ascii_alphabetic())
+        .filter(|word| word.len() >= 4 && !is_fill_word(&word.to_lowercase()))
+        .map(stem)
+        .collect();
+    if paragraph.has_latin && content.len() >= 2 {
+        let matched = content
+            .iter()
+            .filter(|word| paragraph.stems.contains(*word))
+            .count();
+        return matched * 2 >= content.len();
+    }
+    has_anchor(point)
+}
+
+/// 防编造校验：段号越界的丢、超长的丢、重复的丢、整节里都找不到依据的丢；最多 5 条；
+/// 小结里的数字和点名的事物在整节里找不到就不显示小结；小结截到上限。
+pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
+    let facts: Vec<Facts> = paragraphs.iter().map(|text| Facts::of(text)).collect();
+    let whole = Facts::of(&paragraphs.join("\n"));
+    let summary = squash(&parsed.summary);
+    let summary = if whole.names_supported(&summary) {
+        clamp_chars(&summary, MAX_SUMMARY_CHARS)
+    } else {
+        String::new()
+    };
+    let mut points = Vec::new();
+    for point in parsed.points {
+        if points.len() >= MAX_POINTS {
+            break;
+        }
+        // 压到字数上限以内（超长的在分句处截）；截不出一句像话的就不要。
+        let Some(text) = shorten(&squash(&point.text)) else {
+            continue;
+        };
+        if points.iter().any(|kept: &DigestPoint| kept.text == text) {
+            continue;
+        }
+        // 先看它自己标的段；标错了（别的段里有依据）就改挂到那一段；都没有依据的丢掉。
+        let source = std::iter::once(point.source)
+            .chain(1..=facts.len())
+            .filter(|source| (1..=facts.len()).contains(source))
+            .find(|source| point_supported(&text, &facts[source - 1]));
+        let Some(source) = source else {
+            continue;
+        };
+        points.push(DigestPoint { text, source });
+    }
+    ParsedDigest { summary, points }
+}
+
+/// 一次调用的输出上限（token）。正文本身几百个 token 就够；给到这么多是留给思考的——关不掉
+/// 思考的模型（服务端不认「关思考」的参数时，llm 那一层会去掉参数重发，等于按默认档思考）
+/// 先把上限花在思考上，给小了正文就是空的（五期 E-2 第 9 篇实测：智谱 glm-5.3-flash 关思考
+/// 被 400 拒了，900 个 token 全成了思考；默认档下一节思考两千到七千多个 token）。
+/// 要点这一类调用对智谱改发 reasoning_effort: low（provider::digest_thinking_style），平时用不到这么多。
+pub const OUTPUT_BUDGET_TOKENS: u32 = 16000;
+
+/// 一次调用的产出：校验过的小结与要点，连同这一回的用量（服务端没报就是 None）。
+pub struct Generated {
+    pub digest: ParsedDigest,
+    pub usage: Option<llm::TokenUsage>,
+}
+
+/// 一次调用：生成一个节的小结与要点。
+pub async fn generate(
+    endpoint: &Endpoint,
+    title: &str,
+    paragraphs: &[String],
+) -> Result<Generated, String> {
+    let options = ChatOptions {
+        max_tokens: Some(OUTPUT_BUDGET_TOKENS),
+        disable_thinking: true,
+        timeout: std::time::Duration::from_secs(600),
+        ..ChatOptions::default()
+    };
+    let outcome = llm::chat_once(endpoint, &build_messages(title, paragraphs), &options)
+        .await
+        .map_err(|e| format!("要点生成调用失败：{e}"))?;
+    if outcome.content.trim().is_empty() {
+        return Err(
+            if outcome.finish_reason.as_deref() == Some("length") {
+                "模型把输出上限都花在思考上了，没有给出正文"
+            } else {
+                "模型没有给出正文"
+            }
+            .to_string(),
+        );
+    }
+    Ok(Generated {
+        digest: parse_digest(&outcome.content, paragraphs)?,
+        usage: outcome.usage,
+    })
+}
+
+// ── 库表 ─────────────────────────────────────────────────────────
+
+fn model_configured(conn: &Connection) -> bool {
+    crate::provider::get_active_provider(conn)
+        .ok()
+        .flatten()
+        .is_some()
+}
+
+fn counts_of(conn: &Connection, paper_id: i64) -> Result<SyncReport, String> {
+    let mut report = SyncReport {
+        model_configured: model_configured(conn),
+        ..SyncReport::default()
+    };
+    let mut stmt = conn
+        .prepare(
+            "SELECT section_key, status FROM outline_digest WHERE paper_id = ?1
+             ORDER BY position, id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([paper_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in rows {
+        let (key, status) = row.map_err(|e| e.to_string())?;
+        report.total += 1;
+        match status.as_str() {
+            "todo" => {
+                report.todo += 1;
+                report.missing_input.push(key);
+            }
+            "queued" => report.queued += 1,
+            "running" => report.running += 1,
+            "done" => report.done += 1,
+            _ => report.failed += 1,
+        }
+    }
+    Ok(report)
+}
+
+/// 前端打开文献（或节目录变了）时报一次：节目录 + 每节的输入指纹。
+///
+/// 指纹没变的节原样留着（已生成的继续有效、失败的等读者重试）；指纹变了的节清掉旧结果、
+/// 回到 todo（等前端补送段落）。目录里已经没有的节删掉。`current_key` 是当前所在的节：
+/// 它排在队列最前面。返回各状态的节数与还缺输入的节。
+pub fn sync(
+    conn: &Connection,
+    paper_id: i64,
+    items: &[DigestItem],
+    current_key: Option<&str>,
+) -> Result<SyncReport, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    if items.is_empty() {
+        tx.execute("DELETE FROM outline_digest WHERE paper_id = ?1", [paper_id])
+            .map_err(|e| e.to_string())?;
+    } else {
+        let placeholders = (2..=items.len() + 1)
+            .map(|index| format!("?{index}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(paper_id)];
+        params.extend(
+            items
+                .iter()
+                .map(|item| Box::new(item.key.clone()) as Box<dyn rusqlite::ToSql>),
+        );
+        tx.execute(
+            &format!(
+                "DELETE FROM outline_digest
+                 WHERE paper_id = ?1 AND section_key NOT IN ({placeholders})"
+            ),
+            rusqlite::params_from_iter(params),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    for item in items {
+        let boost = i64::from(current_key == Some(item.key.as_str()));
+        tx.execute(
+            "INSERT INTO outline_digest(paper_id, section_key, title, level, position, fingerprint, boost)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(paper_id, section_key) DO UPDATE SET
+                 title = excluded.title,
+                 level = excluded.level,
+                 position = excluded.position,
+                 boost = excluded.boost,
+                 fingerprint = excluded.fingerprint,
+                 paragraphs_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                        THEN outline_digest.paragraphs_json ELSE '' END,
+                 status = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                               THEN outline_digest.status ELSE 'todo' END,
+                 attempts = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                 THEN outline_digest.attempts ELSE 0 END,
+                 summary = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                THEN outline_digest.summary ELSE '' END,
+                 points_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                    THEN outline_digest.points_json ELSE '[]' END,
+                 error = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                              THEN outline_digest.error ELSE '' END,
+                 updated_at = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                   THEN outline_digest.updated_at ELSE datetime('now') END",
+            rusqlite::params![
+                paper_id,
+                item.key,
+                item.title,
+                item.level,
+                item.position,
+                item.fingerprint,
+                boost
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    let report = counts_of(&tx, paper_id)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(report)
+}
+
+/// 前端补送输入：还在等输入（todo）、指纹对得上的节进入队列。返回送到的节数
+/// （段落为空的不算——那一节没有正文可写）。
+pub fn put_inputs(
+    conn: &Connection,
+    paper_id: i64,
+    inputs: &[DigestInput],
+) -> Result<usize, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let mut sent = 0;
+    for input in inputs.iter().filter(|input| !input.paragraphs.is_empty()) {
+        let paragraphs = serde_json::to_string(&input.paragraphs).map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO outline_digest(paper_id, section_key, fingerprint, paragraphs_json, status)
+             VALUES (?1, ?2, ?3, ?4, 'queued')
+             ON CONFLICT(paper_id, section_key) DO UPDATE SET
+                 paragraphs_json = CASE WHEN outline_digest.status = 'todo'
+                                            AND outline_digest.fingerprint = excluded.fingerprint
+                                        THEN excluded.paragraphs_json
+                                        ELSE outline_digest.paragraphs_json END,
+                 status = CASE WHEN outline_digest.status = 'todo'
+                                   AND outline_digest.fingerprint = excluded.fingerprint
+                               THEN 'queued' ELSE outline_digest.status END,
+                 attempts = CASE WHEN outline_digest.status = 'todo'
+                                    AND outline_digest.fingerprint = excluded.fingerprint
+                                 THEN 0 ELSE outline_digest.attempts END,
+                 updated_at = CASE WHEN outline_digest.status = 'todo'
+                                      AND outline_digest.fingerprint = excluded.fingerprint
+                                   THEN datetime('now') ELSE outline_digest.updated_at END",
+            rusqlite::params![paper_id, input.key, input.fingerprint, paragraphs],
+        )
+        .map_err(|e| e.to_string())?;
+        sent += 1;
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(sent)
+}
+
+/// 读者点了「重试」：失败的节重新排队（只对有输入的节）。
+pub fn retry(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> {
+    let changed = conn
+        .execute(
+            "UPDATE outline_digest
+             SET status = 'queued', attempts = 0, error = '', updated_at = datetime('now')
+             WHERE paper_id = ?1 AND section_key = ?2 AND status = 'failed' AND paragraphs_json != ''",
+            rusqlite::params![paper_id, key],
+        )
+        .map_err(|e| e.to_string())?;
+    if changed == 0 {
+        return Err(format!("这一节没有可重试的要点生成：{key}"));
+    }
+    Ok(())
+}
+
+/// 当前所在的节换了：它（如果还在排队）排到最前面。
+pub fn focus(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE outline_digest
+         SET boost = CASE WHEN section_key = ?2 THEN 1 ELSE 0 END, updated_at = datetime('now')
+         WHERE paper_id = ?1 AND status IN ('todo', 'queued')",
+        rusqlite::params![paper_id, key],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 这篇各节此刻的状态（按目录顺序）。
+pub fn status(conn: &Connection, paper_id: i64) -> Result<DigestStatus, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT section_key, status, summary, points_json, attempts, error
+             FROM outline_digest WHERE paper_id = ?1 ORDER BY position, id",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([paper_id], |row| {
+            Ok(DigestState {
+                key: row.get(0)?,
+                status: row.get(1)?,
+                summary: row.get(2)?,
+                points: serde_json::from_str(&row.get::<_, String>(3)?).unwrap_or_default(),
+                attempts: row.get(4)?,
+                error: row.get(5)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map(|items| DigestStatus {
+            model_configured: model_configured(conn),
+            items,
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// worker 启动时调：上一次运行中途退出的「正在生成」放回队列。
+pub fn recover(conn: &Connection) {
+    let _ = conn.execute(
+        "UPDATE outline_digest SET status = 'queued' WHERE status = 'running'",
+        [],
+    );
+}
+
+struct Job {
+    id: i64,
+    title: String,
+    fingerprint: String,
+    paragraphs_json: String,
+    attempts: i64,
+}
+
+/// 认领下一个排队的节（当前所在的节优先，其余按目录顺序）。没有活返回 None。
+fn claim(conn: &Connection) -> Result<Option<Job>, String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let job = tx
+        .query_row(
+            "SELECT id, title, fingerprint, paragraphs_json, attempts FROM outline_digest
+             WHERE status = 'queued' AND paragraphs_json != ''
+             ORDER BY boost DESC, position, id LIMIT 1",
+            [],
+            |row| {
+                Ok(Job {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    fingerprint: row.get(2)?,
+                    paragraphs_json: row.get(3)?,
+                    attempts: row.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if let Some(job) = &job {
+        tx.execute(
+            "UPDATE outline_digest SET status = 'running', updated_at = datetime('now') WHERE id = ?1",
+            [job.id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(job)
+}
+
+/// 后台跑一步：有排队的节就生成一个（返回 true 让循环立即再试）；没有活返回 false。
+/// 失败的节记一次尝试：没到上限放回队列，到了标 failed。
+pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
+    let job = {
+        let Ok(conn) = db.lock() else {
+            return false;
+        };
+        match claim(&conn) {
+            Ok(job) => job,
+            Err(_) => return false,
+        }
+    };
+    let Some(job) = job else {
+        return false;
+    };
+    let paragraphs: Vec<String> = serde_json::from_str(&job.paragraphs_json).unwrap_or_default();
+    let started = std::time::Instant::now();
+    let outcome = generate(endpoint, &job.title, &paragraphs).await;
+    let elapsed_ms = started.elapsed().as_millis() as i64;
+    let Ok(conn) = db.lock() else {
+        return true;
+    };
+    // 两个写回都带着「指纹还是认领时的那一个」：生成期间这一节重译了，这份结果作废。
+    match outcome {
+        Ok(generated) => {
+            let digest = generated.digest;
+            let points = serde_json::to_string(&digest.points).unwrap_or_else(|_| "[]".to_string());
+            // 用量记下来（服务端没报是 0）：排查「怎么这么慢 / 这么贵」用。
+            let tokens = |value: Option<u64>| value.and_then(|v| i64::try_from(v).ok()).unwrap_or(0);
+            let _ = conn.execute(
+                "UPDATE outline_digest
+                 SET status = 'done', summary = ?2, points_json = ?3, model = ?4, error = '',
+                     prompt_tokens = ?6, completion_tokens = ?7, elapsed_ms = ?8,
+                     updated_at = datetime('now')
+                 WHERE id = ?1 AND fingerprint = ?5",
+                rusqlite::params![
+                    job.id,
+                    digest.summary,
+                    points,
+                    endpoint.model,
+                    job.fingerprint,
+                    tokens(generated.usage.as_ref().and_then(|usage| usage.prompt_tokens)),
+                    tokens(generated.usage.as_ref().and_then(|usage| usage.completion_tokens)),
+                    elapsed_ms
+                ],
+            );
+        }
+        Err(message) => {
+            let attempts = job.attempts + 1;
+            let status = if attempts >= MAX_ATTEMPTS {
+                "failed"
+            } else {
+                "queued"
+            };
+            let _ = conn.execute(
+                "UPDATE outline_digest
+                 SET status = ?2, attempts = ?3, error = ?4, elapsed_ms = ?6,
+                     updated_at = datetime('now')
+                 WHERE id = ?1 AND fingerprint = ?5",
+                rusqlite::params![
+                    job.id,
+                    status,
+                    attempts,
+                    clamp_chars(&message, MAX_ERROR_CHARS),
+                    job.fingerprint,
+                    elapsed_ms
+                ],
+            );
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::llm::mock::{MockServer, RecordedRequest, Scripted};
+    use std::sync::Arc;
+
+    fn setup() -> Db {
+        let conn = Connection::open_in_memory().expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+        crate::db::migrations::run_migrations(&conn).expect("migrate");
+        Db::new(conn)
+    }
+
+    fn seed_paper(conn: &Connection, id: i64) {
+        conn.execute(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (?1, ?2, ?3, ?4, 1)",
+            rusqlite::params![
+                id,
+                format!("论文{id}"),
+                format!("papers/{id}.pdf"),
+                format!("h{id}")
+            ],
+        )
+        .expect("seed paper");
+    }
+
+    fn item(key: &str, position: i64, fingerprint: &str) -> DigestItem {
+        DigestItem {
+            key: key.to_string(),
+            title: format!("节 {key}"),
+            level: 0,
+            position,
+            fingerprint: fingerprint.to_string(),
+        }
+    }
+
+    fn input(key: &str, fingerprint: &str, paragraphs: &[&str]) -> DigestInput {
+        DigestInput {
+            key: key.to_string(),
+            fingerprint: fingerprint.to_string(),
+            paragraphs: paragraphs.iter().map(|text| text.to_string()).collect(),
+        }
+    }
+
+    fn endpoint_of(server: &MockServer) -> Endpoint {
+        Endpoint::new(format!("{}/v1", server.base_url), "k", "m")
+    }
+
+    /// 回一条 JSON 正文（content 是 `content.to_string()`）。
+    fn reply(content: &Value) -> Scripted {
+        let body = serde_json::json!({
+            "choices": [{"message": {"role": "assistant", "content": content.to_string()}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 30},
+        });
+        Scripted::json(200, &body.to_string())
+    }
+
+    /// 各节的状态，写成 `键:状态`。
+    fn status_of(conn: &Connection, paper_id: i64) -> Vec<String> {
+        status(conn, paper_id)
+            .expect("status")
+            .items
+            .into_iter()
+            .map(|item| format!("{}:{}", item.key, item.status))
+            .collect()
+    }
+
+    /// 各节的 boost（当前所在的节是不是排前面），写成 `键:boost`。
+    fn boosts_of(conn: &Connection) -> Vec<String> {
+        conn.prepare("SELECT section_key, boost FROM outline_digest ORDER BY position")
+            .expect("prepare")
+            .query_map([], |row| {
+                Ok(format!(
+                    "{}:{}",
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?
+                ))
+            })
+            .expect("query")
+            .collect::<Result<_, _>>()
+            .expect("rows")
+    }
+
+    #[test]
+    fn prompt_carries_title_and_numbered_paragraphs() {
+        let messages = build_messages(
+            "3 Method",
+            &["First para.".to_string(), "第二段。".to_string()],
+        );
+        assert!(messages[0].content.contains("只输出一个紧凑 JSON"));
+        assert!(messages[0].content.contains("不许推测"));
+        assert!(messages[1].content.contains("节标题：3 Method"));
+        assert!(messages[1].content.contains("[1] First para."));
+        assert!(messages[1].content.contains("[2] 第二段。"));
+    }
+
+    #[test]
+    fn parse_accepts_fenced_json_and_alias_keys() {
+        let paragraphs = vec!["准确率 83.1%。".to_string()];
+        let reply = "说明\n```json\n{\"summary\":\"方法概述\",\"points\":[{\"text\":\"准确率为 83.1%\",\"source\":\"1\"}]}\n```";
+        let parsed = parse_digest(reply, &paragraphs).expect("parse");
+        assert_eq!(
+            parsed,
+            ParsedDigest {
+                summary: "方法概述".to_string(),
+                points: vec![DigestPoint {
+                    text: "准确率为 83.1%".to_string(),
+                    source: 1
+                }],
+            }
+        );
+        assert!(parse_digest("没有对象", &paragraphs).is_err());
+        assert!(parse_digest("{\"s\": 截断", &paragraphs).is_err());
+    }
+
+    /// 表驱动：防编造规则逐条（期望写成 `要点@段号`）。
+    #[test]
+    fn validation_table() {
+        let paragraphs = [
+            "H-GBF 在 AVeriTeC 上取得 64.46% 的 F1， compared with Vanilla 的 62.9%。".to_string(),
+            "我们在四个基准上做了实验，结果表明检索到的三元组质量决定融合的效果。".to_string(),
+            "The gold labels cover 1,000 claims in total.".to_string(),
+            "H-GBF achieves an F1 score of 64.46% on AVeriTeC, compared with the vanilla baseline."
+                .to_string(),
+        ];
+        let point = |text: &str, source: usize| DigestPoint {
+            text: text.to_string(),
+            source,
+        };
+        let kept = |points: Vec<DigestPoint>| -> Vec<String> {
+            validate(
+                ParsedDigest {
+                    summary: String::new(),
+                    points,
+                },
+                &paragraphs,
+            )
+            .points
+            .into_iter()
+            .map(|point| format!("{}@{}", point.text, point.source))
+            .collect()
+        };
+        let cases: Vec<(&str, Vec<DigestPoint>, Vec<&str>)> = vec![
+            (
+                "段号 0（没给）：整节里找依据",
+                vec![point("The F1 为 64.46%", 0)],
+                vec!["The F1 为 64.46%@1"],
+            ),
+            (
+                "段号越界：整节里找依据",
+                vec![point("金标覆盖 1,000 条声明", 9)],
+                vec!["金标覆盖 1,000 条声明@3"],
+            ),
+            (
+                "数字、名称都出自那一段：留",
+                vec![point("H-GBF 在 AVeriTeC 上 F1 达 64.46%", 1)],
+                vec!["H-GBF 在 AVeriTeC 上 F1 达 64.46%@1"],
+            ),
+            (
+                "数字那一段里没有、别的段里也没有：丢",
+                vec![point("H-GBF 的 F1 为 70%", 1)],
+                vec![],
+            ),
+            (
+                "要点写整数、原文是小数：留",
+                vec![point("H-GBF 的 F1 为 64%", 1)],
+                vec!["H-GBF 的 F1 为 64%@1"],
+            ),
+            (
+                "千分位的数两种写法都认",
+                vec![point("金标覆盖 1,000 条声明", 3), point("共 1000 条", 3)],
+                vec!["金标覆盖 1,000 条声明@3", "共 1000 条@3"],
+            ),
+            (
+                "点名的事物哪一段都没有：丢",
+                vec![point("GraphRAG 的 F1 为 64.46%", 1)],
+                vec![],
+            ),
+            (
+                "普通英文单词不算点名",
+                vec![point("The F1 为 64.46%", 1)],
+                vec!["The F1 为 64.46%@1"],
+            ),
+            (
+                "中文段落：重合度够的留",
+                vec![point("实验表明三元组质量决定融合效果", 2)],
+                vec!["实验表明三元组质量决定融合效果@2"],
+            ),
+            (
+                "中文段落：重合度不够（编的）丢，也不往英文段上挂",
+                vec![point("作者声明这项工作没有局限", 2)],
+                vec![],
+            ),
+            (
+                "英文段落：实词过半对得上留",
+                vec![point("F1 score 64.46% on AVeriTeC", 4)],
+                vec!["F1 score 64.46% on AVeriTeC@4"],
+            ),
+            (
+                "英文段落：实词对不上丢，也不往中文段上挂",
+                vec![point("Experiments cover overall robustness", 4)],
+                vec![],
+            ),
+            ("超过 40 字、40 字以内没有分句：丢", vec![point(&"很".repeat(41), 2)], vec![]),
+            (
+                "超过 40 字：在 40 字以内的最后一个分句处截（截后的文字照样校验）",
+                vec![point(
+                    "H-GBF 在 AVeriTeC 上 F1 达 64.46%，比基线方法高出一大截而且结果非常稳定",
+                    1,
+                )],
+                vec!["H-GBF 在 AVeriTeC 上 F1 达 64.46%@1"],
+            ),
+            (
+                "截下来不到 12 个字的半句话：不要",
+                vec![point(
+                    "成立，并且在非常非常多的数据集上都稳定地提升了特别多的百分点",
+                    2,
+                )],
+                vec![],
+            ),
+            (
+                "括号之前截",
+                vec![point("H-GBF 在 AVeriTeC 上 F1 为 64.46%（四个基准上都是这样）", 1)],
+                vec!["H-GBF 在 AVeriTeC 上 F1 为 64.46%@1"],
+            ),
+            (
+                "千分位里的逗号不是分界（第 9 篇实测截出过「取前 1」）",
+                vec![point(&format!("金标覆盖 1,000 条声明，{}", "很".repeat(30)), 3)],
+                vec!["金标覆盖 1,000 条声明@3"],
+            ),
+            (
+                "重复的只留一条",
+                vec![point("The F1 为 64.46%", 1), point("The F1 为 64.46%", 1)],
+                vec!["The F1 为 64.46%@1"],
+            ),
+            (
+                "标错了段号、别的段里有依据：改挂到那一段",
+                vec![point("金标覆盖 1,000 条声明", 1)],
+                vec!["金标覆盖 1,000 条声明@3"],
+            ),
+        ];
+        for (name, points, expected) in cases {
+            assert_eq!(kept(points), expected, "{name}");
+        }
+        // 最多 5 条。
+        let seven: Vec<DigestPoint> = ["甲", "乙", "丙", "丁", "戊", "己", "庚"]
+            .iter()
+            .map(|mark| point(&format!("The F1 为 64.46% {mark}"), 1))
+            .collect();
+        assert_eq!(kept(seven).len(), MAX_POINTS);
+    }
+
+    #[test]
+    fn summary_needs_every_number_and_name_in_the_section() {
+        let paragraphs = vec!["H-GBF 在 AVeriTeC 上取得 64.46% 的 F1。".to_string()];
+        let summary_of = |summary: &str| {
+            validate(
+                ParsedDigest {
+                    summary: summary.to_string(),
+                    points: vec![],
+                },
+                &paragraphs,
+            )
+            .summary
+        };
+        assert_eq!(
+            summary_of("H-GBF 在 AVeriTeC 上取得 64.46% 的 F1"),
+            "H-GBF 在 AVeriTeC 上取得 64.46% 的 F1"
+        );
+        assert_eq!(summary_of("提出 H-GBF，F1 达 64%"), "提出 H-GBF，F1 达 64%");
+        // 通用缩写不点名：这一节里没出现过 LLM 这三个字母，小结里写了也不丢。
+        assert_eq!(
+            summary_of("H-GBF 配合 LLM 在 AVeriTeC 上取得 64.46% 的 F1"),
+            "H-GBF 配合 LLM 在 AVeriTeC 上取得 64.46% 的 F1"
+        );
+        assert_eq!(summary_of("F1 达到 70%"), "", "数字不在整节里");
+        assert_eq!(summary_of("提出 GraphRAG"), "", "名称不在整节里");
+        assert_eq!(summary_of("  小结\n\n  有   空白  "), "小结 有 空白");
+        let clamped = summary_of(&"长".repeat(200));
+        assert_eq!(clamped.chars().count(), MAX_SUMMARY_CHARS + 1);
+    }
+
+    #[test]
+    fn numbers_and_terms_are_recognized() {
+        assert_eq!(
+            numbers_in("83.1% vs 12,000; 在 2024."),
+            ["83.1", "12,000", "2024"]
+        );
+        assert_eq!(numbers_in("第 3 章、12. 的"), ["3", "12"]);
+        assert_eq!(numbers_in("没有数字"), Vec::<String>::new());
+        for term in ["H-GBF", "AVeriTeC", "GPT-4.1", "GBF", "BBA", "F1", "NEI"] {
+            assert!(is_term(term), "{term}");
+        }
+        // 通用缩写不算点名：译文里常写成中文（大语言模型），小结里写 LLM 不算编造；
+        // 只有首字母大写的（Gctx）跟普通单词一个样子，也不点名。
+        for plain in [
+            "Vanilla", "claims", "The", "score", "a", "Gctx", "LLM", "LLMs", "RAG", "KG",
+        ] {
+            assert!(!is_term(plain), "{plain}");
+        }
+    }
+
+    #[test]
+    fn sync_keeps_done_rows_and_resets_changed_fingerprints() {
+        let db = setup();
+        let conn = db.lock().expect("lock");
+        seed_paper(&conn, 1);
+        let report = sync(
+            &conn,
+            1,
+            &[item("a", 0, "fp1"), item("b", 1, "fp2")],
+            Some("b"),
+        )
+        .expect("sync");
+        assert_eq!(
+            report,
+            SyncReport {
+                total: 2,
+                todo: 2,
+                missing_input: vec!["a".to_string(), "b".to_string()],
+                ..SyncReport::default()
+            }
+        );
+        // 补送输入：入队，当前所在的节排前面。
+        assert_eq!(
+            put_inputs(
+                &conn,
+                1,
+                &[input("a", "fp1", &["正文"]), input("b", "fp2", &["正文"])]
+            )
+            .expect("put"),
+            2
+        );
+        assert_eq!(status_of(&conn, 1), vec!["a:queued", "b:queued"]);
+        assert_eq!(boosts_of(&conn), vec!["a:0", "b:1"]);
+        // 指纹没变：状态原样（已完成的继续有效）。
+        conn.execute(
+            "UPDATE outline_digest SET status = 'done', summary = '旧小结' WHERE section_key = 'a'",
+            [],
+        )
+        .expect("done");
+        let again =
+            sync(&conn, 1, &[item("a", 0, "fp1"), item("b", 1, "fp2")], None).expect("sync");
+        assert_eq!((again.done, again.queued), (1, 1));
+        assert_eq!(status(&conn, 1).expect("status").items[0].summary, "旧小结");
+        // 指纹变了：清掉旧结果、回到 todo，等前端补送。
+        let changed = sync(
+            &conn,
+            1,
+            &[item("a", 0, "fp-new"), item("b", 1, "fp2")],
+            None,
+        )
+        .expect("sync");
+        assert_eq!((changed.todo, changed.done), (1, 0));
+        assert_eq!(status(&conn, 1).expect("status").items[0].summary, "");
+        // 指纹对不上的输入不入队；段落为空的输入不算。
+        assert_eq!(
+            put_inputs(&conn, 1, &[input("a", "fp1", &["过时的正文"])]).expect("put"),
+            1
+        );
+        assert_eq!(status_of(&conn, 1), vec!["a:todo", "b:queued"]);
+        assert_eq!(
+            put_inputs(&conn, 1, &[input("a", "fp-new", &[])]).expect("put"),
+            0
+        );
+        // 目录里没有的节删掉；目录空了整篇清空。
+        sync(&conn, 1, &[item("a", 0, "fp-new")], None).expect("sync");
+        assert_eq!(status_of(&conn, 1), vec!["a:todo"]);
+        sync(&conn, 1, &[], None).expect("sync");
+        assert!(status_of(&conn, 1).is_empty());
+    }
+
+    #[test]
+    fn focus_and_retry_only_touch_waiting_or_failed_rows() {
+        let db = setup();
+        let conn = db.lock().expect("lock");
+        seed_paper(&conn, 1);
+        sync(&conn, 1, &[item("a", 0, "fp"), item("b", 1, "fp")], None).expect("sync");
+        put_inputs(
+            &conn,
+            1,
+            &[input("a", "fp", &["正文"]), input("b", "fp", &["正文"])],
+        )
+        .expect("put");
+        focus(&conn, 1, "a").expect("focus");
+        assert_eq!(boosts_of(&conn), vec!["a:1", "b:0"]);
+        // 不是失败状态的节重试报错。
+        assert!(retry(&conn, 1, "a").is_err());
+        conn.execute(
+            "UPDATE outline_digest SET status = 'failed', attempts = 3 WHERE section_key = 'a'",
+            [],
+        )
+        .expect("failed");
+        retry(&conn, 1, "a").expect("retry");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.status.as_str())
+                .collect::<Vec<_>>(),
+            vec!["queued", "queued"]
+        );
+        assert_eq!(items[0].attempts, 0);
+    }
+
+    #[test]
+    fn recover_puts_running_rows_back() {
+        let db = setup();
+        let conn = db.lock().expect("lock");
+        seed_paper(&conn, 1);
+        sync(&conn, 1, &[item("a", 0, "fp")], None).expect("sync");
+        put_inputs(&conn, 1, &[input("a", "fp", &["正文"])]).expect("put");
+        conn.execute("UPDATE outline_digest SET status = 'running'", [])
+            .expect("running");
+        recover(&conn);
+        assert_eq!(status_of(&conn, 1), vec!["a:queued"]);
+    }
+
+    /// 假服务：把请求里的节标题回成小结，方便看 worker 真的把哪一节送出去了。
+    fn echo_server() -> (MockServer, Arc<std::sync::Mutex<Vec<String>>>) {
+        let titles = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&titles);
+        let server = MockServer::start(move |request: &RecordedRequest| {
+            let prompt = request.json()["messages"][1]["content"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            let title = prompt
+                .lines()
+                .next()
+                .and_then(|line| line.strip_prefix("节标题："))
+                .unwrap_or("")
+                .to_string();
+            sink.lock().expect("titles").push(title.clone());
+            reply(
+                &serde_json::json!({"s": format!("小结：{title}"), "p": [{"t": "正文很长", "n": 1}]}),
+            )
+        });
+        (server, titles)
+    }
+
+    /// 一个节一次调用，输入是这一节自己的编号段落；当前所在的节先出；做完的节状态是 done。
+    #[tokio::test]
+    async fn step_generates_one_section_per_call_current_first() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(
+                &conn,
+                1,
+                &[item("a", 0, "fp"), item("b", 1, "fp")],
+                Some("b"),
+            )
+            .expect("sync");
+            put_inputs(
+                &conn,
+                1,
+                &[
+                    input("a", "fp", &["A 的正文。"]),
+                    input("b", "fp", &["B 的正文。"]),
+                ],
+            )
+            .expect("put");
+        }
+        let (server, titles) = echo_server();
+        let endpoint = endpoint_of(&server);
+        assert!(step(&db, &endpoint).await);
+        assert_eq!(*titles.lock().expect("titles"), vec!["节 b"]);
+        assert!(step(&db, &endpoint).await);
+        assert_eq!(*titles.lock().expect("titles"), vec!["节 b", "节 a"]);
+        // 没有活了：返回 false，不再调模型。
+        assert!(!step(&db, &endpoint).await);
+        assert_eq!(server.requests().len(), 2);
+        // 送出去的是这一节自己的段落。
+        let first = server.requests()[0].json()["messages"][1]["content"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        assert!(first.contains("节标题：节 b"));
+        assert!(first.contains("[1] B 的正文。"));
+        assert!(!first.contains("A 的正文"));
+        let conn = db.lock().expect("lock");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| (item.key.as_str(), item.status.as_str()))
+                .collect::<Vec<_>>(),
+            vec![("a", "done"), ("b", "done")]
+        );
+        assert_eq!(items[1].summary, "小结：节 b");
+        assert_eq!(
+            items[1].points,
+            vec![DigestPoint {
+                text: "正文很长".to_string(),
+                source: 1
+            }]
+        );
+        let recorded: (String, i64, i64) = conn
+            .query_row(
+                "SELECT model, prompt_tokens, completion_tokens FROM outline_digest WHERE section_key = 'b'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("recorded");
+        // 用的哪个模型、这一回的用量都记下了。
+        assert_eq!(recorded, ("m".to_string(), 120, 30));
+    }
+
+    #[tokio::test]
+    async fn step_fails_a_section_after_three_attempts() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(&conn, 1, &[item("a", 0, "fp"), item("b", 1, "fp")], None).expect("sync");
+            put_inputs(
+                &conn,
+                1,
+                &[input("a", "fp", &["正文。"]), input("b", "fp", &["正文。"])],
+            )
+            .expect("put");
+        }
+        // a 节每次都回一段不是 JSON 的话：三次之后标 failed；b 节不受影响。
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = Arc::clone(&calls);
+        let server = MockServer::start(move |request: &RecordedRequest| {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let prompt = request.json()["messages"][1]["content"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            if prompt.contains("节 a") {
+                Scripted::json(
+                    200,
+                    "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"抱歉，这一节我读不懂。\"}}]}",
+                )
+            } else {
+                reply(&serde_json::json!({"s": "B 的小结", "p": []}))
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        for _ in 0..4 {
+            assert!(step(&db, &endpoint).await);
+        }
+        assert!(!step(&db, &endpoint).await, "都处理完之后不再认领");
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 4);
+        let conn = db.lock().expect("lock");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!((items[0].status.as_str(), items[0].attempts), ("failed", 3));
+        assert!(items[0].error.contains("要点"), "{}", items[0].error);
+        assert!(items[0].summary.is_empty());
+        assert_eq!(
+            (items[1].status.as_str(), items[1].summary.as_str()),
+            ("done", "B 的小结")
+        );
+        // 读者点重试：回到队列，attempts 归零。
+        retry(&conn, 1, "a").expect("retry");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!((items[0].status.as_str(), items[0].attempts), ("queued", 0));
+    }
+
+    /// 模型把输出上限都花在思考上、正文是空的（关不掉思考的服务会这样）：按失败记，不当成
+    /// 「这一节没有要点」；请求里的输出上限要给得够大（OUTPUT_BUDGET_TOKENS）。
+    #[tokio::test]
+    async fn empty_reply_is_a_failure_not_an_empty_digest() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(&conn, 1, &[item("a", 0, "fp")], None).expect("sync");
+            put_inputs(&conn, 1, &[input("a", "fp", &["正文。"])]).expect("put");
+        }
+        let server = MockServer::start(move |_request: &RecordedRequest| {
+            Scripted::json(
+                200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":\"length\"}]}",
+            )
+        });
+        // 关思考的写法按端点的来：这里照智谱 / DeepSeek 的那一种给。
+        let endpoint = endpoint_of(&server)
+            .with_thinking_style(crate::llm::ThinkingStyle::ThinkingDisabled);
+        for _ in 0..3 {
+            assert!(step(&db, &endpoint).await);
+        }
+        assert!(!step(&db, &endpoint).await);
+        let conn = db.lock().expect("lock");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!(items[0].status, "failed");
+        assert!(items[0].error.contains("思考"), "{}", items[0].error);
+        assert!(items[0].points.is_empty());
+        // 请求带着给足的输出上限和「关思考」。
+        let body = server.requests()[0].json();
+        assert_eq!(body["max_tokens"], OUTPUT_BUDGET_TOKENS);
+        assert_eq!(body["thinking"]["type"], "disabled");
+    }
+
+    /// 生成期间这一节的输入变了（重译了）：这一份结果作废，那一节等新输入。
+    #[tokio::test]
+    async fn step_discards_results_for_a_superseded_input() {
+        let db = Arc::new(setup());
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(&conn, 1, &[item("a", 0, "old")], None).expect("sync");
+            put_inputs(&conn, 1, &[input("a", "old", &["旧正文。"])]).expect("put");
+        }
+        let raced = Arc::clone(&db);
+        let server = MockServer::start(move |_request: &RecordedRequest| {
+            // 调用在途时，前端报上来新的指纹。
+            let db = Arc::clone(&raced);
+            std::thread::spawn(move || {
+                let conn = db.lock().expect("lock");
+                sync(&conn, 1, &[item("a", 0, "new")], None).expect("sync");
+            });
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            reply(&serde_json::json!({"s": "过时的小结", "p": []}))
+        });
+        let endpoint = endpoint_of(&server);
+        assert!(step(&db, &endpoint).await);
+        // 没有活了：那一节是 todo（等新输入），不是 queued。
+        assert!(!step(&db, &endpoint).await);
+        let conn = db.lock().expect("lock");
+        let items = status(&conn, 1).expect("status").items;
+        assert_eq!(
+            (items[0].status.as_str(), items[0].summary.as_str()),
+            ("todo", "")
+        );
+        assert_eq!(
+            sync(&conn, 1, &[item("a", 0, "new")], None)
+                .expect("sync")
+                .missing_input,
+            vec!["a"]
+        );
+    }
+
+    #[test]
+    fn model_configured_follows_the_active_provider() {
+        let db = setup();
+        let conn = db.lock().expect("lock");
+        seed_paper(&conn, 1);
+        assert!(!status(&conn, 1).expect("status").model_configured);
+        assert!(
+            !sync(&conn, 1, &[item("a", 0, "fp")], None)
+                .expect("sync")
+                .model_configured
+        );
+        conn.execute(
+            "INSERT INTO model_providers(name, provider_type, base_url, api_key, model, is_active)
+             VALUES ('测试', 'custom', 'http://127.0.0.1:1/v1', '', 'm', 1)",
+            [],
+        )
+        .expect("provider");
+        assert!(status(&conn, 1).expect("status").model_configured);
+    }
+}

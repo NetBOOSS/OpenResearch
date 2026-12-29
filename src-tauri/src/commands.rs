@@ -1339,6 +1339,91 @@ pub fn kg_library_graph(
     crate::brain::query::library_graph(&conn, max_nodes.unwrap_or(2000))
 }
 
+// ── 五期 E-2：脉络页每一节的内容 ─────────────────────────────────────────
+
+/// 这一篇的分段范围（与抽取产线同一段号口径）：每段落在哪一页、在页文本里的起止偏移。
+/// 脉络页把关系归到节里用（F1）。页缓存还没有时返回空。
+#[tauri::command]
+pub fn kg_segment_spans(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<Vec<crate::brain::extract::SegmentSpan>, String> {
+    let conn = state.db.lock().expect("db lock");
+    let pages = crate::paper::pages::page_texts_in_range(&conn, paper_id, 1, 1_000_000)?;
+    Ok(crate::brain::extract::segment_spans(
+        &pages,
+        crate::brain::extract::SEGMENT_TARGET_CHARS,
+    ))
+}
+
+/// 脉络页要点（F3）：前端打开文献时报这一篇的节目录和每节的输入指纹。
+/// 缺输入的节由回执里的 `missingInput` 告诉前端补送（[`outline_digest_put_inputs`]）。
+#[tauri::command]
+pub fn outline_digest_sync(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    items: Vec<crate::brain::digest::DigestItem>,
+    current_key: Option<String>,
+) -> Result<crate::brain::digest::SyncReport, String> {
+    let report = {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::digest::sync(&conn, paper_id, &items, current_key.as_deref())?
+    };
+    state.brain.wake();
+    Ok(report)
+}
+
+/// 脉络页要点（F3）：补送节的输入（这一节正文的编号段落），后台 worker 一节一节地生成。
+#[tauri::command]
+pub fn outline_digest_put_inputs(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    inputs: Vec<crate::brain::digest::DigestInput>,
+) -> Result<usize, String> {
+    let sent = {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::digest::put_inputs(&conn, paper_id, &inputs)?
+    };
+    state.brain.wake();
+    Ok(sent)
+}
+
+/// 脉络页要点（F3）：这一篇各节此刻的状态（按目录顺序）。
+#[tauri::command]
+pub fn outline_digest_status(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<crate::brain::digest::DigestStatus, String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::digest::status(&conn, paper_id)
+}
+
+/// 脉络页要点（F3）：读者对失败的节点了「重试」。
+#[tauri::command]
+pub fn outline_digest_retry(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    key: String,
+) -> Result<(), String> {
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::brain::digest::retry(&conn, paper_id, &key)?;
+    }
+    state.brain.wake();
+    Ok(())
+}
+
+/// 脉络页要点（F3）：当前所在的节换了，它（如果还在排队）排到最前面。
+#[tauri::command]
+pub fn outline_digest_focus(
+    state: State<'_, AppState>,
+    paper_id: i64,
+    key: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().expect("db lock");
+    crate::brain::digest::focus(&conn, paper_id, &key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

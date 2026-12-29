@@ -180,8 +180,8 @@ pub struct QueueJob {
     pub title: String,
 }
 
-/// 后台 worker：认领 → 抽取 → 落库 → 更新队列，随后看一眼译名回填的开关；
-/// 空闲时按 tick 轮询，可被唤醒。
+/// 后台 worker：脉络页要点（五期 E-2）→ 认领 → 抽取 → 落库 → 更新队列，随后看一眼译名
+/// 回填的开关；空闲时按 tick 轮询，可被唤醒。
 pub struct QueueService {
     db: Arc<Db>,
     notify: Notify,
@@ -206,18 +206,45 @@ impl QueueService {
     /// tauri::async_runtime::spawn(async move { service.run().await });
     /// ```
     pub async fn run(self: Arc<Self>) {
+        if let Ok(conn) = self.db.lock() {
+            // 上一次运行中途退出的「正在生成要点」放回队列（五期 E-2）。
+            crate::brain::digest::recover(&conn);
+        }
         loop {
+            // 脉络页的要点（五期 E-2）排在最前：读者正开着文献等它看，一节一次调用、
+            // 很快就还回循环。
+            let digested = self.digest_tick().await;
             let acted = self.tick().await;
             // 译名回填（五期 UX1/G3）排在抽取后面：抽取优先，轮到它才翻——同一个循环
             // 里顺序 await，worker 不会同时打两路模型请求。
             let backfilled = self.backfill_tick().await;
-            if !acted && !backfilled {
+            if !acted && !backfilled && !digested {
                 tokio::select! {
                     _ = self.notify.notified() => {}
                     _ = tokio::time::sleep(TICK) => {}
                 }
             }
         }
+    }
+
+    /// 脉络页要点跑一步（五期 E-2）：有排队的节就生成一个。
+    ///
+    /// 与抽取的暂停开关、译名回填的开关都无关：这些节是读者打开文献时报上来的，
+    /// 只看有没有启用中的模型配置（没有就等着，配好了循环自己会接着做）。
+    async fn digest_tick(&self) -> bool {
+        let provider = {
+            let Ok(conn) = self.db.lock() else {
+                return false;
+            };
+            crate::provider::get_active_provider(&conn).ok().flatten()
+        };
+        let Some(provider) = provider else {
+            return false;
+        };
+        // 要点这一类调用对智谱发 reasoning_effort: low（GLM-5.3 起关不掉思考；见 provider::digest_thinking_style）。
+        let endpoint = crate::llm::Endpoint::from(&provider)
+            .with_thinking_style(crate::provider::digest_thinking_style(&provider.provider_type));
+        crate::brain::digest::step(&self.db, &endpoint).await
     }
 
     /// 译名回填跑一步：开关开着就翻一批（一批 40 个名字，一次调用）。

@@ -349,6 +349,7 @@ const DATA = {
   pageTexts: {} as Record<string, Array<{ pageNo: number; text: string }>>,
   translated: TRANSLATED,
   segments: segments as FakeSegment[],
+  digestModelConfigured: true,
 };
 
 /** 首页要带的附件：只拿来显示文件名（芯片），不读盘。 */
@@ -381,6 +382,8 @@ function installFakeBackend(data: {
   pageTexts: Record<string, Array<{ pageNo: number; text: string }>>;
   translated: string;
   segments: FakeSegment[];
+  /** 要点生成有没有启用中的模型（五期 E-2）：关掉时脉络状态行露出「配置模型后生成要点」。 */
+  digestModelConfigured: boolean;
 }): void {
   // 模块顶的常量进不了页面（函数体被 toString 后单独求值）：要用的字面量自己带。
   const NOW = "2026-12-27 04:51:30";
@@ -388,6 +391,8 @@ function installFakeBackend(data: {
   let nextId = 1;
   const unknown: string[] = [];
   const translations = new Map<number, unknown[]>();
+  /** 脉络页报上来的节目录（文献 → 节）：outline_digest_status 照它回一份「都生成好了」。 */
+  const digests = new Map<number, Array<{ key: string; position: number; title?: string }>>();
 
   /** 照 Tauri Channel 的约定往回调里送一条：{index, message}。 */
   const send = (channel: { id: number }, index: number, message: unknown) => {
@@ -680,6 +685,49 @@ function installFakeBackend(data: {
     kg_update_triple: () => null,
     kg_delete_triple: () => null,
     kg_reextract_paper: () => null,
+    // 脉络页每一节的内容（五期 E-2）。分段范围给空：假子图的关系都走页级兜底归节。
+    // 要点缓存不跑模型：报上来的节各回一条小结、两条要点（来源段 1、2）。
+    kg_segment_spans: () => [],
+    outline_digest_sync: (args) => {
+      const items = Array.isArray(args.items as unknown)
+        ? (args.items as Array<{ key: string; position: number; title?: string }>)
+        : [];
+      digests.set(Number(args.paperId), items);
+      return {
+        modelConfigured: data.digestModelConfigured,
+        total: items.length,
+        todo: 0,
+        queued: 0,
+        running: 0,
+        done: items.length,
+        failed: 0,
+        missingInput: [],
+      };
+    },
+    outline_digest_put_inputs: (args) =>
+      Array.isArray(args.inputs as unknown) ? (args.inputs as unknown[]).length : 0,
+    outline_digest_status: (args) => {
+      // 没配模型时谁也生成不了：节都停在排队里（真后端一样）。
+      const generated = data.digestModelConfigured;
+      const items = (digests.get(Number(args.paperId)) ?? []).map((item, index) => ({
+        key: item.key,
+        status: generated ? "done" : "queued",
+        summary: generated
+          ? `这一节讲了 ${item.title ?? "演示主题"} 的做法与结论，是一句演示用的小结。`
+          : "",
+        points: generated
+          ? [
+              { text: `演示要点：${item.title ?? "本节"} 的第一条结论出自第一段正文。`, source: 1 },
+              { text: `演示要点：第二条结论出自第二段正文（第 ${index + 1} 节）。`, source: 2 },
+            ]
+          : [],
+        attempts: 0,
+        error: "",
+      }));
+      return { modelConfigured: data.digestModelConfigured, items };
+    },
+    outline_digest_retry: () => null,
+    outline_digest_focus: () => null,
     // 全库合并图（四期 M3）：一篇小样本（含一个跨文献实体，用来看环纹球）。
     kg_library_graph: () => ({
       nodes: [
@@ -960,8 +1008,11 @@ function installFakeBackend(data: {
   };
 }
 
-/** 生成装进页面的那段脚本。主题跟用例走（设置表的权威值）。 */
-export function fakeInitScript(theme: ThemeName): { content: string } {
-  const data = { ...DATA, settings: { theme, translation_concurrency: "2" } };
+/** 生成装进页面的那段脚本。主题跟用例走（设置表的权威值）；overrides 改样本里的个别字段。 */
+export function fakeInitScript(
+  theme: ThemeName,
+  overrides: Partial<{ digestModelConfigured: boolean }> = {},
+): { content: string } {
+  const data = { ...DATA, settings: { theme, translation_concurrency: "2" }, ...overrides };
   return { content: `(${installFakeBackend.toString()})(${JSON.stringify(data)});` };
 }

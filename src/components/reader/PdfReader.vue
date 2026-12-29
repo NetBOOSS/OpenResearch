@@ -116,6 +116,8 @@ import {
 } from "../../reader/annotationStore";
 import { knowledgeJump } from "../../reader/knowledgeStore";
 import { clearReaderNav, publishReaderNav } from "../../reader/readerNav";
+import { destPointOf, type DestPoint } from "../../reader/sectionMap";
+import { useSectionOutline } from "./useSectionOutline";
 // 知识跳转的落点（P5B3/E2）：在文本层 / 缓存页文本 / 版面里找命中与它所在的段落。
 import {
   blockRectPx,
@@ -642,6 +644,8 @@ function onSplitterPointerUp() {
 let pageIndex: PageTextIndex[] | null = null;
 /** 各页的原文素材（文字片段 + 页面范围）：排版保真的段落几何从这里来（R3/T1）。 */
 let pageSources: PageTextSource[] | null = null;
+/** 全文抽完的信号（五期 E-2）：pageSources 是普通变量，脉络页的节范围靠这个计数器知道素材有了。 */
+const layoutRevision = ref(0);
 
 /**
  * 每页的排版保真块（段落几何 + 段落 ↔ 翻译段的对位）。段落几何来自全文提取，
@@ -2642,6 +2646,8 @@ async function extractFullText(): Promise<string> {
   // 排版保真的段落几何与段落对位（三期 R3/T1）：素材就是这几页的原文。
   pageSources = pages;
   rebuildTranslateLayouts();
+  // 脉络页的节范围、要点输入也要这份素材（五期 E-2/F1、F3）：加一告诉它素材换了。
+  layoutRevision.value += 1;
   return joinPages(pageIndex.map((page) => page.text));
 }
 
@@ -2770,6 +2776,8 @@ async function open() {
 // ---------- 书签（outline，T4.3） ----------
 /** 解析后的书签树；空数组 = 无书签（入口隐藏）。 */
 const outlineItems = shallowRef<OutlineNavItem[]>([]);
+/** 书签的目标坐标（PDF 用户空间），按节键：脉络页把书签落到版面块上时用（五期 E-2/F1）。 */
+const outlineDests = shallowRef<Record<string, DestPoint>>({});
 /** 书签侧栏开关。 */
 const outlineOpen = ref(false);
 
@@ -2788,21 +2796,36 @@ async function resolveOutline(doc: PdfDocument): Promise<OutlineNavItem[]> {
     raw = null;
   }
   if (!raw || raw.length === 0) {
+    outlineDests.value = {};
     return [];
   }
-  const convert = async (items: RawOutlineItem[]): Promise<OutlineNavItem[]> =>
+  const dests: Record<string, DestPoint> = {};
+  const convert = async (items: RawOutlineItem[], path: string): Promise<OutlineNavItem[]> =>
     Promise.all(
-      items.map(async (item) => ({
-        title: (item.title ?? "").trim() || "（无标题）",
-        pageNumber: await resolveDest(item.dest, doc),
-        children: item.items ? await convert(item.items) : [],
-      })),
+      items.map(async (item, index) => {
+        // 节键与节目录（outlineSections 的 flattenOutline）同一个算法：树上的下标路径。
+        const key = path === "" ? String(index) : `${path}.${index}`;
+        const { pageNumber, point } = await resolveDest(item.dest, doc);
+        if (point) {
+          dests[key] = point;
+        }
+        return {
+          title: (item.title ?? "").trim() || "（无标题）",
+          pageNumber,
+          children: item.items ? await convert(item.items, key) : [],
+        };
+      }),
     );
-  return convert(raw);
+  const tree = await convert(raw, "");
+  outlineDests.value = dests;
+  return tree;
 }
 
-/** dest（命名目标或 [pageRef, ...] 数组）→ 页码；解析失败返回 null。 */
-async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | null> {
+/** dest（命名目标或 [pageRef, ...] 数组）→ 页码，顺带读出目标坐标；解析失败页码是 null。 */
+async function resolveDest(
+  dest: unknown,
+  doc: PdfDocument,
+): Promise<{ pageNumber: number | null; point: DestPoint | null }> {
   try {
     let target = dest;
     if (typeof target === "string") {
@@ -2810,12 +2833,13 @@ async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | nu
     }
     if (Array.isArray(target) && target[0] !== undefined && target[0] !== null) {
       const pageIndex = await doc.getPageIndex(target[0] as never);
-      return pageIndex + 1;
+      // 目标坐标（五期 E-2/F1）：XYZ / FitH 这类带坐标的才有；整页适配的是 null。
+      return { pageNumber: pageIndex + 1, point: destPointOf(target) };
     }
   } catch {
     // 单条书签解析失败不影响整棵树。
   }
-  return null;
+  return { pageNumber: null, point: null };
 }
 
 // ---------- 书签的中文译名（五期 P5B2/D2，owner 反馈 5 后半） ----------
@@ -2946,6 +2970,25 @@ watch(
   },
   { immediate: true },
 );
+
+// ---------- 脉络页的节范围与要点输入（五期 E-2，P5E2/F1、F3）----------
+// 活都在 useSectionOutline 里；阅读器只给它读数、在全文抽完时叫它一声。
+useSectionOutline({
+  paperId: () => props.paper.id,
+  outline: () => outlineItems.value,
+  dests: () => outlineDests.value,
+  pageCount: () => pageCount.value,
+  layoutRevision: () => layoutRevision.value,
+  sources: () => pageSources,
+  pageIndex: () => pageIndex,
+  segments: () => translationJob.segments,
+  translating: () => translationJob.translating,
+  translationLoading: () => translationJob.loading,
+  ensureTranslationCache: () => openTranslation(props.paper.id),
+  titleFallback: () => outlineZhFallback.value,
+  // 当前所在的节：要点队列里它排最前面。现在还报不出来，先给 null。
+  currentKey: () => null,
+});
 
 function clampPage(n: number): number {
   return Math.min(Math.max(n, 1), Math.max(pageCount.value, 1));

@@ -52,6 +52,7 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         22,
         include_str!("migrations/0022_p5b3_entity_first_seen_page.sql"),
     ),
+    (23, include_str!("migrations/0023_p5e2_outline_digest.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
