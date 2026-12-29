@@ -8,6 +8,8 @@
  * 搜索命中触发点亮涟漪（命中 → 相邻逐波点亮 → 无关区域暗化，状态行报
  * 「命中 N · 一度 M · 二度 K · 涟漪完成」）；自动自转，悬停节点 / 拖拽 / 滚轮缩放暂停，
  * 移开约一秒缓慢恢复；节点标签双语（英文主 + 中文副标，UX1 的 name_zh，没有译名只显英文）。
+ * 镜头（五期 B1）：滚轮缩放 0.65–4 倍（以指针为锚）、Shift + 拖平移、聚焦带缩放居中；
+ * 镜头不在原位时 Esc 先退镜头，再按一次才关视图。
  * 抽取状态总览条、超上限省略数、失败重抽全部、Esc / ✕ 退出照旧。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -121,9 +123,13 @@ watch(
 );
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    emit("close");
+  if (event.key !== "Escape") return;
+  // 镜头不在原位（放大过 / 平移过 / 聚焦中）：Esc 先退回原位，再按一次才关视图。
+  if (globe.value?.isDefaultView() === false) {
+    resetGlobe();
+    return;
   }
+  emit("close");
 }
 
 /** 总览条文案：X/Y 篇已抽 · 排队 · 失败（分母 = 进过队列的篇数）。 */
@@ -288,7 +294,7 @@ defineExpose({
           type="button"
           class="btn btn-ghost btn-sm"
           data-testid="brain-reset"
-          title="清掉点亮与暗化，恢复默认"
+          title="清掉点亮与暗化，缩放平移回原位"
           @click="resetGlobe()"
         >
           重置

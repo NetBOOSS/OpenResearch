@@ -118,6 +118,7 @@ beforeEach(() => {
 function globeEngineOf(wrapper: ReturnType<typeof mount>): {
   ignite: (query: string) => void;
   focusNode: (key: string) => void;
+  isDefaultView: () => boolean;
 } {
   const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
     engine?: () => { ignite: (query: string) => void } | null;
@@ -125,7 +126,11 @@ function globeEngineOf(wrapper: ReturnType<typeof mount>): {
   };
   const engine = vm.engine?.() ?? vm.exposed?.engine?.();
   expect(engine, "球体引擎应当已经建好").toBeTruthy();
-  return engine as { ignite: (query: string) => void; focusNode: (key: string) => void };
+  return engine as {
+    ignite: (query: string) => void;
+    focusNode: (key: string) => void;
+    isDefaultView: () => boolean;
+  };
 }
 
 describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
@@ -179,6 +184,47 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await flushPromises();
     expect(second.emitted("close")).toHaveLength(1);
+  });
+
+  it("Esc 分层（五期 B1）：镜头不在原位时先退回原位、不关视图；再按一次才关", async () => {
+    const wrapper = await open();
+    const host = wrapper.find('[data-testid="brain-globe"]').element;
+    // 滚轮放大一格（jsdom 里宿主没有尺寸：缩放照改，平移被夹成 0），镜头离开原位；
+    // 顺手点亮一下：Esc 退镜头时点亮也该一并清掉。
+    host.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: -100,
+        clientX: 10,
+        clientY: 10,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    globeEngineOf(wrapper).ignite("transformer");
+    expect(globeEngineOf(wrapper).isDefaultView()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(wrapper.emitted("close"), "第一次 Esc 不关视图").toBeUndefined();
+    expect(globeEngineOf(wrapper).isDefaultView(), "镜头回到原位").toBe(true);
+    expect(wrapper.find('[data-testid="brain-globe-status"]').text()).toContain("自动旋转中");
+
+    // 「重置」钮同样回原位。
+    host.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: -100,
+        clientX: 10,
+        clientY: 10,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await wrapper.find('[data-testid="brain-reset"]').trigger("click");
+    expect(globeEngineOf(wrapper).isDefaultView()).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(wrapper.emitted("close"), "镜头在原位时 Esc 关视图").toHaveLength(1);
   });
 
   it("载入后球体引擎拿到图谱，状态行报节点与边数；搜索点亮走引擎", async () => {

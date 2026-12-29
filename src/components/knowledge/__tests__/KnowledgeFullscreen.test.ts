@@ -81,6 +81,7 @@ async function open(reject = false) {
 function globeEngineOf(wrapper: ReturnType<typeof mount>): {
   ignite: (query: string) => void;
   focusNode: (key: string) => void;
+  isDefaultView: () => boolean;
 } {
   const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
     engine?: () => { ignite: (query: string) => void } | null;
@@ -88,7 +89,11 @@ function globeEngineOf(wrapper: ReturnType<typeof mount>): {
   };
   const engine = vm.engine?.() ?? vm.exposed?.engine?.();
   expect(engine, "球体引擎应当已经建好").toBeTruthy();
-  return engine as { ignite: (query: string) => void; focusNode: (key: string) => void };
+  return engine as {
+    ignite: (query: string) => void;
+    focusNode: (key: string) => void;
+    isDefaultView: () => boolean;
+  };
 }
 
 describe("KnowledgeFullscreen（四期 M2 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
@@ -184,5 +189,44 @@ describe("KnowledgeFullscreen（四期 M2 建，五期 v0.4 R2 重做：地球�
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await flushPromises();
     expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
+  it("Esc 分层（五期 B1）：镜头不在原位时先退回原位、不退全屏；再按一次才退", async () => {
+    const wrapper = await open();
+    const host = wrapper.find('[data-testid="brain-globe"]').element;
+    // 滚轮放大一格（jsdom 里宿主没有尺寸：缩放照改，平移被夹成 0），镜头离开原位。
+    host.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: -100,
+        clientX: 10,
+        clientY: 10,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(globeEngineOf(wrapper).isDefaultView()).toBe(false);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(wrapper.emitted("close"), "第一次 Esc 不退全屏").toBeUndefined();
+    expect(globeEngineOf(wrapper).isDefaultView(), "镜头回到原位").toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-globe-status"]').text()).toContain("自动旋转中");
+
+    // 「重置」钮同样回原位。
+    host.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: -100,
+        clientX: 10,
+        clientY: 10,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await wrapper.find('[data-testid="knowledge-fullscreen-reset"]').trigger("click");
+    expect(globeEngineOf(wrapper).isDefaultView()).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(wrapper.emitted("close"), "镜头在原位时 Esc 退全屏").toHaveLength(1);
   });
 });

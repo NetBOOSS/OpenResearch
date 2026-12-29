@@ -7,6 +7,11 @@
  * 缩放与调透明度）。搜索命中触发**点亮涟漪**：命中节点先亮，相邻逐波点亮，无关区域
  * 暗化。悬停节点 / 拖拽 / 滚轮缩放时自转暂停，移开约一秒缓慢恢复。
  *
+ * 镜头（五期 B1，owner 反馈 7 / 9）：滚轮缩放 0.65–4 倍、以指针为锚；Shift + 左键拖平移
+ * （球心不出画面太多）；普通左键拖仍是转球。「在图谱中聚焦」把节点转到正面、平移到画面
+ * 中心并把缩放带到 FOCUS_ZOOM。节点大小按度数放大（度数大的神经元更大），命中范围跟着
+ * 半径走。
+ *
  * jsdom 里 canvas 没有 2d 上下文、没有真实尺寸：渲染相关全部判空早退，布局与交互
  * 逻辑照常可测（BrainView / KnowledgeFullscreen 的单测直接跑真引擎，不打桩）。
  */
@@ -236,12 +241,113 @@ interface EngineNode extends GlobeNode {
   state: "idle" | "lit" | "dim";
 }
 
-/** 自动自转的角速度（弧度/帧，原型同款 0.0009）。 */
+/** 自动自转的角速度（弧度/帧，原型同款 0.0009）——1 倍缩放时的。 */
 export const AUTO_SPEED = 0.0009;
+
+/**
+ * 每帧的转角：按缩放放慢，屏幕上的漂移速度与 1 倍时一样（五期 B1：缩放上限放到 4 倍后，
+ * 角速度不变的话正面节点在屏幕上约 52px/秒，看局部得追着看）。
+ */
+export function rotationStep(zoom: number): number {
+  return AUTO_SPEED / Math.max(ZOOM_MIN, zoom);
+}
 /** 涟漪的时间轴（毫秒）：暗化延时、每层点亮间隔、收尾的状态文案。 */
 export const RIPPLE = { dimAt: 120, step: 420, base: 260, settle: 300 };
 /** 标签预算：最多给多少个节点画双语标签（大图防糊），悬停 / 点亮的必画。 */
 export const LABEL_BUDGET = 140;
+
+/** 缩放范围（五期 B1，owner 反馈 7）：下限沿用原型，上限放到 4 倍——1.5 倍看不清局部。 */
+export const ZOOM_MIN = 0.65;
+export const ZOOM_MAX = 4;
+/** 「在图谱中聚焦」把缩放带到这个倍数：节点转到正面、平移到画面中心。 */
+export const FOCUS_ZOOM = 1.8;
+/** 滚轮一格（deltaY = 100 像素）放大 / 缩小的倍率（原型同款）。 */
+const ZOOM_STEP_IN = 1.08;
+const ZOOM_STEP_OUT = 0.93;
+/** 平移夹取：球心最多越出画面对应边这么多（画面尺寸的比例）——拖不丢球。 */
+export const PAN_OVERFLOW = 0.35;
+/** 度数放大（owner 反馈 9 后半）：系数 = 1 + 0.3 × log2(1 + 度数)，封顶 2.6；悬停 / 点亮再加一档。 */
+export const DEGREE_STEP = 0.3;
+export const DEGREE_CAP = 2.6;
+/** 命中范围 = 核心半径 × 3，夹在这个区间（叶子节点也留出标签起头的一块，好点）。 */
+const HIT_SCALE = 3;
+const HIT_MIN = 20;
+const HIT_MAX = 44;
+
+export function clampZoom(zoom: number): number {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+}
+
+/**
+ * 滚轮一步的缩放倍率。一格 = deltaY 100 像素（行 / 页模式按浏览器约定折算）；触控板的
+ * 零碎 delta 按比例折算——每一拍都乘一格的倍率的话，两下就顶到上限。deltaY 为 0
+ * （横向滚动、Shift+滚轮）不缩放。
+ */
+export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
+  if (deltaY === 0) return 1;
+  const unit = deltaMode === 1 ? 100 / 3 : deltaMode === 2 ? 100 : 1;
+  const notches = Math.min(3, Math.max(0.25, (Math.abs(deltaY) * unit) / 100));
+  return Math.pow(deltaY < 0 ? ZOOM_STEP_IN : ZOOM_STEP_OUT, notches);
+}
+
+/** 平移夹取：球心最多越出画面 PAN_OVERFLOW 那么多（各边按对应尺寸算）。 */
+export function clampPan(
+  panX: number,
+  panY: number,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const limitX = width * (0.5 + PAN_OVERFLOW);
+  const limitY = height * (0.5 + PAN_OVERFLOW);
+  return {
+    x: Math.min(limitX, Math.max(-limitX, panX)),
+    y: Math.min(limitY, Math.max(-limitY, panY)),
+  };
+}
+
+/**
+ * 以 (ax, ay)（宿主坐标）为锚缩放 k 倍后的平移量：锚点底下的球面点缩放前后落在同一
+ * 屏幕位置（新圆心 = 锚点 − k × (锚点 − 旧圆心)），再过一遍夹取。
+ */
+export function panForZoomAbout(
+  ax: number,
+  ay: number,
+  k: number,
+  panX: number,
+  panY: number,
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const centerX = width / 2 + panX;
+  const centerY = height / 2 + panY;
+  return clampPan(
+    ax - k * (ax - centerX) - width / 2,
+    ay - k * (ay - centerY) - height / 2,
+    width,
+    height,
+  );
+}
+
+/** 节点尺寸系数：1 + 0.3 × log2(1 + 度数)（封顶 2.6）；悬停 / 点亮再加一档（+0.3）。 */
+export function nodeSizeFactor(degree: number, emphasized = false): number {
+  const factor = Math.min(DEGREE_CAP, 1 + DEGREE_STEP * Math.log2(1 + Math.max(0, degree)));
+  return emphasized ? factor + DEGREE_STEP : factor;
+}
+
+/** 节点核心半径（CSS px）：深度缩放（近大远小）× 度数系数。 */
+export function nodeRadius(depth: number, degree: number, emphasized = false): number {
+  return (2.2 * (0.5 + depth * 0.8) + 0.7) * nodeSizeFactor(degree, emphasized);
+}
+
+/** 辉光晕半径：与核心同一个度数系数。 */
+export function glowRadius(depth: number, degree: number, emphasized = false): number {
+  return (15 * (0.5 + depth * 0.8) + 9) * nodeSizeFactor(degree, emphasized);
+}
+
+/** 命中范围：跟着核心半径放大，夹在 [HIT_MIN, HIT_MAX]。 */
+export function hitRadius(radius: number): number {
+  return Math.min(HIT_MAX, Math.max(HIT_MIN, radius * HIT_SCALE));
+}
 
 export interface GlobeCallbacks {
   onStatus?(text: string): void;
@@ -264,6 +370,11 @@ export class GlobeEngine {
   private theta = 0.6;
   private squash = 0.62;
   private zoom = 1;
+  /** 镜头平移（CSS px，宿主坐标）：球心相对画面中心的偏移。 */
+  private panX = 0;
+  private panY = 0;
+  /** 当前这趟拖拽是平移（Shift + 左键拖）还是转球。 */
+  private panning = false;
   private dragging = false;
   private hoverNode: EngineNode | null = null;
   private pausedUntil = 0;
@@ -402,33 +513,64 @@ export class GlobeEngine {
     );
   }
 
-  /** 定位一个实体：把它的经度转到正面，然后点亮它的邻域（一度）。 */
+  /**
+   * 定位一个实体：把它的经度转到正面，同时把缩放带到 FOCUS_ZOOM、把它平移到画面中心，
+   * 然后点亮它的邻域（一度）。Esc /「重置」退回原位。
+   */
   focusNode(key: string): void {
     const node = this.nodes.find((item) => item.key === key);
     if (!node) {
       this.callbacks.onStatus?.(`没有找到「${key}」`);
       return;
     }
-    // 节点方向 (x, z) 转到正面：目标转角让它在投影里 x≈0 且朝向观察者。
-    const target = Math.atan2(node.x, node.z) - Math.PI / 2;
+    // 投影是 rx = x·cosθ + z·sinθ、rz = −x·sinθ + z·cosθ。要 rx = 0 且 rz > 0（朝向观察者），
+    // 解得 θ = atan2(−x, z)。（R2 写的 atan2(x, z) − π/2 代回去并不成立：多数节点只是从
+    // 一个边缘挪到另一个边缘，到不了正面。）
+    const target = Math.atan2(-node.x, node.z);
     let diff = target - this.theta;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     const start = this.theta;
+    // 镜头终点：转到位后节点在中轴上（横向不用挪），纵向偏移 = 纬度 × 半径 × 压扁，挪回中心。
+    // jsdom 里宿主没有尺寸：只转不挪。
+    const rect = this.host.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    const camera =
+      width > 0 && height > 0
+        ? {
+            zoom: FOCUS_ZOOM,
+            pan: clampPan(
+              0,
+              -node.y * Math.min(width, height) * 0.38 * FOCUS_ZOOM * this.squash,
+              width,
+              height,
+            ),
+          }
+        : null;
+    const zoomFrom = this.zoom;
+    const panFromX = this.panX;
+    const panFromY = this.panY;
     const steps = 36;
-    const rotations: Array<[number, number]> = [];
+    const frames: Array<[number, number, number]> = [];
     for (let index = 1; index <= steps; index += 1) {
       const t = index / steps;
       const eased = 1 - (1 - t) * (1 - t);
-      rotations.push([(t * 600) | 0, start + diff * eased]);
+      frames.push([(t * 600) | 0, start + diff * eased, eased]);
     }
     const { levels, counts } = rippleLevels(this.data.nodes, this.data.links, [
       this.toGlobeNode(node),
     ]);
-    // 先清旧涟漪（状态复位、旧定时器作废），再排这一轮的转角与点亮。
+    // 先清旧涟漪（状态复位、旧定时器作废），再排这一轮的转角、镜头与点亮。
     this.clearTimers();
-    for (const [delay, value] of rotations) {
+    for (const [delay, theta, eased] of frames) {
       const timer = setTimeout(() => {
-        if (!this.disposed) this.theta = value;
+        if (this.disposed) return;
+        this.theta = theta;
+        if (camera) {
+          this.zoom = zoomFrom + (camera.zoom - zoomFrom) * eased;
+          this.panX = panFromX + (camera.pan.x - panFromX) * eased;
+          this.panY = panFromY + (camera.pan.y - panFromY) * eased;
+        }
       }, delay);
       this.timeouts.push(timer);
     }
@@ -455,9 +597,23 @@ export class GlobeEngine {
     );
   }
 
+  /** 重置：清掉点亮与暗化，镜头回原位（缩放 1、平移 0；转角不动，自转照旧）。 */
   reset(): void {
     this.clearTimers();
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
     this.statusDefault();
+  }
+
+  /** 当前镜头（缩放与平移）：宿主与测试读。 */
+  get view(): { zoom: number; panX: number; panY: number } {
+    return { zoom: this.zoom, panX: this.panX, panY: this.panY };
+  }
+
+  /** 镜头在不在原位（缩放 1、平移 0）：宿主用它定 Esc 先退镜头还是先关视图。 */
+  isDefaultView(): boolean {
+    return this.zoom === 1 && this.panX === 0 && this.panY === 0;
   }
 
   private toGlobeNode(node: EngineNode): GlobeNode {
@@ -491,11 +647,13 @@ export class GlobeEngine {
   // 绑到宿主元素上（真窗口里每个 pointermove 都抛 TypeError，悬停/点选/拖拽全瞎）。
   private onPointerDown = (event: PointerEvent): void => {
     this.dragging = true;
+    // Shift + 左键拖 = 平移；普通左键拖 = 转球（带压扁）。
+    this.panning = event.shiftKey;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
     this.downX = event.clientX;
     this.downY = event.clientY;
-    this.host.style.cursor = "grabbing";
+    this.host.style.cursor = this.panning ? "move" : "grabbing";
     try {
       this.host.setPointerCapture(event.pointerId);
     } catch {
@@ -505,13 +663,30 @@ export class GlobeEngine {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.dragging) {
-      this.theta += (event.clientX - this.lastX) * 0.006;
-      this.squash = Math.max(
-        0.22,
-        Math.min(0.95, this.squash - (event.clientY - this.lastY) * 0.004),
-      );
+      if (this.panning) {
+        const rect = this.host.getBoundingClientRect();
+        const pan = clampPan(
+          this.panX + event.clientX - this.lastX,
+          this.panY + event.clientY - this.lastY,
+          rect.width,
+          rect.height,
+        );
+        this.panX = pan.x;
+        this.panY = pan.y;
+      } else {
+        this.theta += (event.clientX - this.lastX) * 0.006;
+        this.squash = Math.max(
+          0.22,
+          Math.min(0.95, this.squash - (event.clientY - this.lastY) * 0.004),
+        );
+      }
       this.lastX = event.clientX;
       this.lastY = event.clientY;
+      // 拖到一半才按 / 松 Shift：这一下按原手势走完，下一下换手势（不跳）。
+      if (this.panning !== event.shiftKey) {
+        this.panning = event.shiftKey;
+        this.host.style.cursor = this.panning ? "move" : "grabbing";
+      }
       return;
     }
     const hit = this.nodeAt(event.clientX, event.clientY);
@@ -529,18 +704,45 @@ export class GlobeEngine {
       // 点按（不是拖拽）：命中节点就选中，空白算取消。
       const hit = this.nodeAt(event.clientX, event.clientY);
       this.callbacks.onSelect?.(hit ? this.toGlobeNode(hit) : null);
+    } else if (this.dragging) {
+      // 拖完就地重算悬停：转球 / 平移让画面挪了位，指针底下可能已经换了节点或是空白
+      // （平移尤其明显：抓着的那颗跟着画面走了，卡片不该留在原地）。
+      this.setHover(this.nodeAt(event.clientX, event.clientY));
     }
     this.dragging = false;
     this.host.style.cursor = this.hoverNode ? "pointer" : "grab";
   };
 
   private onWheel = (event: WheelEvent): void => {
+    if (event.deltaY === 0) {
+      // 横向滚动（触控板左右滑、Shift+滚轮）不缩放，也不拦。
+      return;
+    }
     event.preventDefault();
-    this.zoom = Math.max(0.65, Math.min(1.5, this.zoom * (event.deltaY < 0 ? 1.08 : 0.93)));
+    const next = clampZoom(this.zoom * wheelZoomFactor(event.deltaY, event.deltaMode));
+    if (next === this.zoom) return;
+    const rect = this.host.getBoundingClientRect();
+    const pan = panForZoomAbout(
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+      next / this.zoom,
+      this.panX,
+      this.panY,
+      rect.width,
+      rect.height,
+    );
+    this.zoom = next;
+    this.panX = pan.x;
+    this.panY = pan.y;
     this.pausedUntil = Date.now() + 800;
+    // 缩放会把别的节点挪到指针底下：就地重算悬停，卡片不滞留。
+    this.setHover(this.nodeAt(event.clientX, event.clientY));
   };
 
-  /** 屏幕坐标 → 命中的节点（核心圈与双语标签都在命中范围内，原型同款阈值）。 */
+  /**
+   * 屏幕坐标 → 命中的节点：各按自己的命中范围（跟核心半径走）取最近的。大节点的范围
+   * 大，但紧挨着的小节点不会被它盖过去（指针落在小节点上时小节点总是更近）。
+   */
   private nodeAt(clientX: number, clientY: number): EngineNode | null {
     const rect = this.host.getBoundingClientRect();
     const px = clientX - rect.left;
@@ -548,10 +750,14 @@ export class GlobeEngine {
     let best: EngineNode | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const node of this.nodes) {
-      const coreDistance = Math.hypot(node.screenX - px, node.screenY - py);
-      const threshold = 26;
-      if (coreDistance < threshold && coreDistance < bestDistance) {
-        bestDistance = coreDistance;
+      const distance = Math.hypot(node.screenX - px, node.screenY - py);
+      const radius = nodeRadius(
+        node.depth,
+        node.degree,
+        node.state === "lit" || this.hoverNode === node,
+      );
+      if (distance < hitRadius(radius) && distance < bestDistance) {
+        bestDistance = distance;
         best = node;
       }
     }
@@ -630,7 +836,7 @@ export class GlobeEngine {
   private tick(): void {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (!this.dragging && !this.hoverNode && Date.now() > this.pausedUntil && !reduce) {
-      this.theta += AUTO_SPEED;
+      this.theta += rotationStep(this.zoom);
     }
     this.project();
   }
@@ -640,8 +846,9 @@ export class GlobeEngine {
     const width = rect.width;
     const height = rect.height;
     if (width <= 0 || height <= 0) return;
-    const cx = width / 2;
-    const cy = height / 2;
+    // 圆心 = 画面中心 + 平移（Shift + 拖 / 以指针为锚的缩放 / 聚焦都改它）。
+    const cx = width / 2 + this.panX;
+    const cy = height / 2 + this.panY;
     const radius = Math.min(width, height) * 0.38 * this.zoom;
     const cos = Math.cos(this.theta);
     const sin = Math.sin(this.theta);
@@ -685,44 +892,39 @@ export class GlobeEngine {
     // 节点：远的先画（按深度升序）。
     const ordered = [...this.nodes].sort((a, b) => a.depth - b.depth);
     for (const node of ordered) {
-      const scale = 0.5 + node.depth * 0.8;
       const base = 0.28 + node.depth * 0.72;
+      const emphasized = node.state === "lit" || this.hoverNode === node;
       const alpha =
         node.state === "dim"
           ? this.palette.dimAlpha
           : node.state === "lit"
             ? Math.max(0.9, base)
             : base;
-      const glowRadius = 15 * scale + 9;
+      // 大小按度数（度数大的神经元更大），悬停 / 点亮再加一档；辉光同乘。
+      const halo = glowRadius(node.depth, node.degree, emphasized);
       if (glow && node.state !== "dim") {
         context.globalAlpha = alpha * (node.state === "lit" ? 0.85 : 0.5);
-        context.drawImage(
-          glow,
-          node.screenX - glowRadius,
-          node.screenY - glowRadius,
-          glowRadius * 2,
-          glowRadius * 2,
-        );
+        context.drawImage(glow, node.screenX - halo, node.screenY - halo, halo * 2, halo * 2);
       }
       context.globalAlpha = alpha;
+      const radius = nodeRadius(node.depth, node.degree, emphasized);
       context.beginPath();
-      context.arc(node.screenX, node.screenY, 2.2 * scale + 0.7, 0, Math.PI * 2);
-      context.fillStyle =
-        node.state === "lit" || this.hoverNode === node ? this.palette.coreLit : this.palette.core;
+      context.arc(node.screenX, node.screenY, radius, 0, Math.PI * 2);
+      context.fillStyle = emphasized ? this.palette.coreLit : this.palette.core;
       context.fill();
       // 标签：常显预算内 + 悬停 / 点亮的节点；双语（英文主 + 中文小字副标）。
-      const labeled = this.labeled.has(node.key) || node.state === "lit" || this.hoverNode === node;
-      if (labeled && node.state !== "dim") {
-        const lit = node.state === "lit" || this.hoverNode === node;
-        context.fillStyle = lit ? this.palette.labelLit : this.palette.label;
+      // 标签起头跟着核心半径走，大节点不压字。
+      if ((this.labeled.has(node.key) || emphasized) && node.state !== "dim") {
+        const labelX = node.screenX + Math.max(9, radius + 5);
+        context.fillStyle = emphasized ? this.palette.labelLit : this.palette.label;
         context.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
         context.textAlign = "left";
         context.textBaseline = "middle";
-        context.fillText(node.name, node.screenX + 9, node.screenY - 4);
+        context.fillText(node.name, labelX, node.screenY - 4);
         if (node.nameZh && node.nameZh !== node.name) {
-          context.fillStyle = lit ? this.palette.labelCnLit : this.palette.labelCn;
+          context.fillStyle = emphasized ? this.palette.labelCnLit : this.palette.labelCn;
           context.font = "9px system-ui, -apple-system, sans-serif";
-          context.fillText(node.nameZh, node.screenX + 9, node.screenY + 8);
+          context.fillText(node.nameZh, labelX, node.screenY + 8);
         }
       }
     }

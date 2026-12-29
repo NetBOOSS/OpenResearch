@@ -6,6 +6,8 @@
  * v0.4 R2：画布换成 globe.ts 的自绘球体引擎（地球情报网式）——搜索命中触发点亮涟漪，
  * 相邻逐波点亮、无关区域暗化；自动自转，悬停节点 / 拖拽 / 滚轮缩放暂停，移开约一秒恢复；
  * 节点标签双语（英文主 + 中文副标）。悬停卡片与搜索框照旧。
+ * 镜头（五期 B1）：滚轮缩放 0.65–4 倍（以指针为锚）、Shift + 拖平移、聚焦带缩放居中；
+ * 镜头不在原位时 Esc 先退镜头，再按一次才退全屏。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { kgPaperSubgraph, type Subgraph } from "../../api/brain";
@@ -68,9 +70,13 @@ onBeforeUnmount(() => {
 });
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    emit("close");
+  if (event.key !== "Escape") return;
+  // 镜头不在原位（放大过 / 平移过 / 聚焦中）：Esc 先退回原位，再按一次才退全屏。
+  if (globe.value?.isDefaultView() === false) {
+    resetGlobe();
+    return;
   }
+  emit("close");
 }
 
 /** 悬停卡片：名称（双语）+ 相关三元组数（与原型同款，最多列 6 条）。 */
@@ -279,7 +285,7 @@ defineExpose({
         type="button"
         class="btn btn-ghost btn-sm"
         data-testid="knowledge-fullscreen-reset"
-        title="清掉点亮与暗化，恢复默认"
+        title="清掉点亮与暗化，缩放平移回原位"
         @click="resetGlobe()"
       >
         重置

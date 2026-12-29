@@ -65,6 +65,8 @@ defineExpose({
   ignite: (query: string) => engine?.ignite(query),
   focusNode: (key: string) => engine?.focusNode(key),
   reset: () => engine?.reset(),
+  /** 镜头在不在原位（缩放 1、平移 0）：宿主用它定 Esc 先退镜头还是先关视图。 */
+  isDefaultView: () => engine?.isDefaultView() ?? true,
   engine: () => engine,
 });
 </script>
@@ -72,6 +74,8 @@ defineExpose({
 <template>
   <div ref="host" class="globe-host" data-testid="brain-globe">
     <canvas ref="canvas"></canvas>
+    <!-- 手势提示（五期 B1）：平移是 Shift + 拖，不写出来没人知道。 -->
+    <p class="globe-hint mono" data-testid="globe-hint">拖动旋转 · 滚轮缩放 · Shift+拖动平移</p>
   </div>
 </template>
 
@@ -87,5 +91,19 @@ defineExpose({
 .globe-host canvas {
   position: absolute;
   inset: 0;
+}
+
+/* 原型 page-8 的 .brain-hint：左下角一行小字，不挡指针。 */
+.globe-hint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 1;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
 }
 </style>
