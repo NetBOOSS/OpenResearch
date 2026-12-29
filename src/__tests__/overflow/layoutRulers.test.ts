@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 真浏览器里的几把版面量尺（五期第 1 批速修 · A 线，P5B1/A1–A2）。
+ * 真浏览器里的几把版面量尺（五期第 1 批速修 · A 线，P5B1/A1–A3）。
  *
  * 不量溢出（那是 overflow.test.ts 的活），量几条具体的版面契约——都是 owner 在真机上碰到、
  * jsdom 里看不见的排版问题：
@@ -9,6 +9,7 @@
  *   模型超过 5 个就被压扁（13 个时每行 10px，字只剩上面一条边）。
  * - A2 左栏目录行悬停：行高、名字宽度、下一行的 y 都不变。操作钮原先悬停才进文档流，22px 的钮把
  *   行高从 31.5 撑到 34px、名字让出 77px、下面的行整体下移。
+ * - A3 并排译文时书签栏是浮层：不占两栏的宽度。原先并排时整栏不渲染，点「书签」没反应。
  *
  * 运行环境与 overflow.test.ts 相同（Vite 开发服务器 + 本机 Google Chrome + 假后端），进门禁。
  * 只跑假后端。设了 OVERFLOW_OUT_DIR 就把截图和读数落盘（取证用）。
@@ -217,7 +218,50 @@ function readTreeRows() {
 }
 type TreeRowReading = ReturnType<typeof readTreeRows>[number];
 
-describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A2）· fake", () => {
+/** 书签栏与并排两栏的盒子（整段送进页面执行）。 */
+function readOutlineLayout() {
+  const box = (selector: string) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      left: Math.round(r.left * 100) / 100,
+      top: Math.round(r.top * 100) / 100,
+      right: Math.round(r.right * 100) / 100,
+      bottom: Math.round(r.bottom * 100) / 100,
+      width: Math.round(r.width * 100) / 100,
+      height: Math.round(r.height * 100) / 100,
+    };
+  };
+  const panel = document.querySelector('[data-testid="outline-panel"]');
+  const panelBox = panel ? box('[data-testid="outline-panel"]') : null;
+  const style = panel ? getComputedStyle(panel) : null;
+  const firstItem = panel?.querySelector(".outline-link") as HTMLElement | null;
+  return {
+    body: box(".reader-body"),
+    left: box('[data-testid="reader-scroll"]'),
+    right: box('[data-testid="translate-pane"]'),
+    // 先把盒子收窄成非空再展开：直接展开「盒子 | null」会把每个坐标变成可选的。
+    panel:
+      panel && panelBox && style
+        ? {
+            ...panelBox,
+            position: style.position,
+            zIndex: style.zIndex,
+            backgroundColor: style.backgroundColor,
+            classes: panel.className,
+          }
+        : null,
+    toggleActive:
+      document.querySelector('[data-testid="outline-toggle"]')?.classList.contains("is-active") ??
+      null,
+    firstItemTestid: firstItem?.getAttribute("data-testid") ?? null,
+    page: document.querySelector('[data-testid="page-indicator"]')?.textContent?.trim() ?? null,
+  };
+}
+type OutlineReading = ReturnType<typeof readOutlineLayout>;
+
+describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3）· fake", () => {
   let vite: Awaited<ReturnType<typeof startVite>> | null = null;
 
   beforeAll(async () => {
@@ -536,6 +580,93 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A2�
           await context.close();
         }
       }, 120_000);
+    }
+  });
+
+  /**
+   * A3：并排译文时书签栏是浮层。视图 translate（整篇译完、左右并排）里点「书签」：栏在、绝对定位铺在
+   * 原文栏左缘、上下贴满阅读区；原文栏与译文栏的宽度一格不变。点一条书签：翻过去、栏收起，宽度照旧。
+   * 对照：不并排时书签栏是常驻侧栏（在文档流里，占 220px）。
+   */
+  describe("A3 并排译文时的书签栏：浮层，不占两栏宽度", () => {
+    for (const theme of THEMES) {
+      const fileStem = `p5b1a-a3-outline-floating-${theme}`;
+      it(`${theme === "dark" ? "深色" : "浅色"}：书签栏是浮层，译文栏宽度不变；点一条后收起`, async () => {
+        const { context, page, pageErrors } = await openPage(theme);
+        try {
+          await openView(page, "translate", FAKE_VIEW_OPTIONS);
+          const closed = (await page.evaluate(readOutlineLayout)) as OutlineReading;
+          expect(closed.right, "译文栏没开").not.toBeNull();
+          expect(closed.panel, "没点「书签」时栏不该在").toBeNull();
+          expect(closed.toggleActive).toBe(false);
+          const paneWidths = [closed.left!.width, closed.right!.width];
+
+          await page.locator(tid("outline-toggle")).click();
+          await page.waitForTimeout(300);
+          const floating = (await page.evaluate(readOutlineLayout)) as OutlineReading;
+          expect(floating.toggleActive).toBe(true);
+          expect(floating.panel, "并排时点「书签」，栏没出来").not.toBeNull();
+          expect(floating.panel!.classes).toContain("is-floating");
+          expect(floating.panel!.position, "并排时书签栏该是浮层").toBe("absolute");
+          expect(floating.panel!.zIndex).toBe("5");
+          // 铺在原文栏左缘、上下贴满阅读区。
+          expect(Math.abs(floating.panel!.left - floating.body!.left)).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(floating.panel!.top - floating.body!.top)).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(floating.panel!.bottom - floating.body!.bottom)).toBeLessThanOrEqual(0.5);
+          expect(floating.panel!.width).toBe(220);
+          // 铺画布色：不透明。
+          expect(
+            floating.panel!.backgroundColor.startsWith("rgba") &&
+              floating.panel!.backgroundColor.endsWith(", 0)"),
+          ).toBe(false);
+          // 两栏的宽度一格没变（浮层不占宽度）。
+          expect([floating.left!.width, floating.right!.width]).toEqual(paneWidths);
+
+          // 点一条书签（同一个页码可能有好几条书签，取第一条）：翻过去，浮层收起，两栏宽度照旧。
+          const item = floating.firstItemTestid;
+          expect(item, "书签栏里没有条目").toBeTruthy();
+          const targetPage = Number(/outline-item-(\d+)/u.exec(item!)?.[1] ?? 0);
+          await page.locator(tid(item!)).first().click();
+          await page.waitForTimeout(400);
+          const navigated = (await page.evaluate(readOutlineLayout)) as OutlineReading;
+          expect(navigated.panel, "点了书签，浮层没收起").toBeNull();
+          expect(navigated.toggleActive).toBe(false);
+          expect([navigated.left!.width, navigated.right!.width]).toEqual(paneWidths);
+          if (targetPage > 0) expect(navigated.page).toBe(`${targetPage} / 15`);
+
+          // 再点开还在（浮层可以反复开合），再关掉。
+          await page.locator(tid("outline-toggle")).click();
+          await page.waitForTimeout(250);
+          expect(((await page.evaluate(readOutlineLayout)) as OutlineReading).panel).not.toBeNull();
+          await page.locator(tid("outline-toggle")).click();
+          await page.waitForTimeout(250);
+
+          const report = await page.evaluate(measureOverflow);
+          await saveEvidence(page, fileStem, { closed, floating, navigated }, report, pageErrors);
+          expect(
+            report.findings,
+            `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+          ).toEqual([]);
+          expect(pageErrors).toEqual([]);
+
+          // 对照：不并排时书签栏是常驻侧栏——在文档流里，占掉 220px。
+          await openView(page, "reader", FAKE_VIEW_OPTIONS);
+          const noTranslate = (await page.evaluate(readOutlineLayout)) as OutlineReading;
+          expect(noTranslate.right).toBeNull();
+          await page.locator(tid("outline-toggle")).click();
+          await page.waitForTimeout(300);
+          const docked = (await page.evaluate(readOutlineLayout)) as OutlineReading;
+          expect(docked.panel, "不并排时点「书签」，栏没出来").not.toBeNull();
+          expect(docked.panel!.classes ?? "").not.toContain("is-floating");
+          expect(docked.panel!.position).toBe("static");
+          expect(docked.left!.width).toBeCloseTo(noTranslate.left!.width - 220, 0);
+        } catch (error) {
+          await saveFailureState(page, fileStem, error);
+          throw error;
+        } finally {
+          await context.close();
+        }
+      }, 180_000);
     }
   });
 

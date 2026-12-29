@@ -69,3 +69,20 @@ describe("译文排版的防溢出规则", () => {
     expect(tag?.get("text-overflow")).toBe("ellipsis");
   });
 });
+
+describe("书签栏在并排译文时是浮层（P5B1/A3，owner 反馈 5）", () => {
+  it(".outline-panel.is-floating 绝对定位、贴满阅读区左缘、不占两栏宽度、铺画布色", () => {
+    const styles = stylesOf(READER);
+    // 常驻的书签栏是 220px 的一栏：并排时留在文档流里会把译文栏挤没，以前干脆不渲染（按钮亮着、
+    // 栏不出来）。浮层相对 .reader-body 定位。
+    expect(styles.get(".reader-body")?.get("position")).toBe("relative");
+    const floating = styles.get(".outline-panel.is-floating");
+    expect(floating?.get("position")).toBe("absolute");
+    expect(floating?.get("left")).toBe("0");
+    expect(floating?.get("top")).toBe("0");
+    expect(floating?.get("bottom")).toBe("0");
+    expect(floating?.get("z-index")).toBe("5");
+    expect(floating?.get("flex")).toBe("none");
+    expect(floating?.get("background-color")).toBe("var(--bg)");
+  });
+});

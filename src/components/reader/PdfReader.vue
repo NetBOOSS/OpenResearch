@@ -2270,6 +2270,14 @@ function toggleOutline() {
   outlineOpen.value = !outlineOpen.value;
 }
 
+/** 点一条书签：翻过去。并排时书签栏是浮层（盖着原文栏的左缘），点完收起；不并排时照旧常驻。 */
+function onOutlineNavigate(pageNumber: number) {
+  goToPage(pageNumber);
+  if (translatePaneOpen.value) {
+    outlineOpen.value = false;
+  }
+}
+
 // ---------- 翻页 / 跳页 ----------
 function clampPage(n: number): number {
   return Math.min(Math.max(n, 1), Math.max(pageCount.value, 1));
@@ -2793,10 +2801,13 @@ async function flushProgress() {
     </div>
 
     <div v-if="!loading && errorMessage === ''" class="reader-body">
-      <!-- 书签侧栏（无书签时整个入口不渲染） -->
+      <!-- 书签侧栏（无书签时整个入口不渲染）。并排译文开着时改成浮层（P5B1/A3，owner 反馈 5）：
+           原先并排时整栏不渲染（按钮亮着、栏不出来）；常驻又会把译文栏挤没。浮层铺在原文栏
+           左缘、不占两栏宽度，点一条后收起 -->
       <aside
-        v-if="outlineOpen && outlineItems.length > 0 && !translateOpen"
+        v-if="outlineOpen && outlineItems.length > 0"
         class="outline-panel"
+        :class="{ 'is-floating': translatePaneOpen }"
         data-testid="outline-panel"
       >
         <h3>书签</h3>
@@ -2806,7 +2817,7 @@ async function flushProgress() {
             :key="i"
             :item="item"
             :depth="0"
-            @navigate="goToPage"
+            @navigate="onOutlineNavigate"
           />
         </ul>
       </aside>
@@ -3171,6 +3182,19 @@ async function flushProgress() {
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--fg-2);
+}
+
+/* 并排译文开着时（P5B1/A3，owner 反馈 5）：书签栏改浮层——绝对定位铺在原文栏左缘，不占两栏的
+   宽度（常驻的 220px 会把译文栏挤没），铺画布色；点一条后收起。基准是 .reader-body（relative）。 */
+.outline-panel.is-floating {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  flex: none;
+  border-right: 1px solid var(--border);
+  background-color: var(--bg);
 }
 
 .outline-root {

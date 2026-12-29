@@ -740,9 +740,77 @@ describe("PdfReader T4.3：书签导航", () => {
     // 命名目标解析到第 3 页。
     await wrapper.find('[data-testid="outline-item-3"]').trigger("click");
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+
+    // 常驻侧栏：点了条目以后栏还在，按钮也还亮着（不并排时的老行为不变）。
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-toggle"]').classes()).toContain("is-active");
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).not.toContain("is-floating");
   });
 
-  it("无书签：入口隐藏", async () => {
+  it("并排译文开着时书签栏也在，且是浮层；点一条后收起（P5B1/A3，owner 反馈 5）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithOutline(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    const panel = () => wrapper.find('[data-testid="outline-panel"]');
+
+    // 先开常驻的书签栏，再开并排译文：同一栏就地改成浮层，不用关了重开。
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    expect(panel().classes()).not.toContain("is-floating");
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(true);
+    expect(panel().exists(), "并排时书签栏也该在").toBe(true);
+    expect(panel().classes()).toContain("is-floating");
+    expect(panel().text()).toContain("Introduction");
+    expect(panel().text()).toContain("1.1 Motivation");
+
+    // 点一条：翻页，浮层收起（按钮回灭）；译文栏照旧开着。
+    await wrapper.find('[data-testid="outline-item-2"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+    expect(panel().exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-toggle"]').classes()).not.toContain("is-active");
+    expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(true);
+
+    // 再点一次「书签」：浮层再出来。
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    expect(panel().classes()).toContain("is-floating");
+
+    // 收起译文：书签栏回到常驻侧栏（还在，不再是浮层）。
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(false);
+    expect(panel().exists()).toBe(true);
+    expect(panel().classes()).not.toContain("is-floating");
+  });
+
+  it("并排译文已经开着时点「书签」：浮层出来（以前按钮亮着、栏不出来）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: docWithOutline(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    const panel = wrapper.find('[data-testid="outline-panel"]');
+    expect(panel.exists()).toBe(true);
+    expect(panel.classes()).toContain("is-floating");
+
+    // 浮层里点一条：翻页、收起。
+    await wrapper.find('[data-testid="outline-item-3"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+  });
+
+  it("无书签：入口隐藏（并排译文开着时也一样）", async () => {
     const doc = fakeDoc(3);
     mocks.loadPdf.mockImplementation(async () => ({
       doc: { ...doc, getOutline: () => Promise.resolve(null) },
@@ -751,6 +819,12 @@ describe("PdfReader T4.3：书签导航", () => {
     const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
     await flushPromises();
 
+    expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
     expect(wrapper.find('[data-testid="outline-toggle"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
   });
