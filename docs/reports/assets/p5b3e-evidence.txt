@@ -1,0 +1,123 @@
+P5B3-E 文字证据合订本（五期第 3 批 E 线：脉络页底座 + 跟到段落）
+读数都由脚本从日志 / 场景读数生成；时刻是本机时间（CST）。
+
+〇、提交与门禁
+分支 feature/p5-b3-outline（基于 main aeba471 = v0.4.1；本批代码 7 枚，另有 1 枚文档提交）:
+    fdcd353 fix(brain): take entity origins from the earliest triple, not a mix of the entity row and triples (P5B3/E5)
+    efbb022 fix(reader): keep a knowledge jump landing alive across zoom changes (P5B3/E2)
+    b98189d feat(brain): entity origins with page/segment per paper, enable jump to source from brain detail panel (P5B3/E5)
+    160e6a8 feat(outline): outline tab shell with side switcher for outline and graph panes (P5B3/E4)
+    c985f89 feat(outline): section list pane with the current section following the reader (P5B3/E3)
+    d3d72b0 feat(reader): knowledge jumps land on the paragraph, not just the page (P5B3/E2)
+    1f9f42e feat(reader): pure functions for the outline sections (P5B3/E1)
+    aeba471 chore(release): v0.4.1
+    9025c13 docs(p5b1b): acceptance report and real-window evidence for the brain fixes
+
+逐枚提交复核：在每枚提交的树上各跑一遍 pnpm vitest run（收尾时补跑，日志 out/vitest-<sha>.log）
+    1f9f42e vitest exit 0 | Tests 1282 passed | 8 skipped (1290)
+    d3d72b0 vitest exit 0 | Tests 1295 passed | 8 skipped (1303)
+    c985f89 vitest exit 0 | Tests 1311 passed | 8 skipped (1319)
+    160e6a8 vitest exit 0 | Tests 1327 passed | 8 skipped (1335)
+    b98189d vitest exit 0 | Tests 1328 passed | 8 skipped (1336)
+    efbb022 vitest exit 0 | Tests 1329 passed | 8 skipped (1337)
+    fdcd353 vitest exit 0 | Tests 1329 passed | 8 skipped (1337)
+分支代码头整条门禁 pnpm verify（格式 / eslint / vue-tsc / vitest + sidecar / clippy -D warnings）：前端用例 1329 过 / 8 跳（文件 80 过 / 5 跳）；sidecar 测试：退出码 0，用时 1.3 秒；门禁退出码 0（gate-final.exit；这一轮跑在带文档之前的树上）
+分支头 cargo test（全测试二进制）：410 过 / 0 败 / 7 忽略（3 个测试二进制）
+溢出护栏（最终树，真 Chrome + 假后端，深浅 × 1440×900 / 960×600）：读数文件 104 份；findings 合计 0；页面报错合计 0
+    分组 26 个 × 4 份：assistant、brain、brain-detail、chat、chat-images、chat-permission、chat-permission-dialog、home、knowledge、knowledge-detail、knowledge-fullscreen、library、notes、outline、outline-headings、panel-permission、panel-permission-dialog、panel-permission-narrow、panel-permission-narrow-260、panel-sessions、reader、selection、settings、settings-modal、translate、tree
+    brain-detail-dark-960x600.json: view=brain-detail findings=0 pageErrors=0
+    brain-detail-dark.json: view=brain-detail findings=0 pageErrors=0
+    brain-detail-light-960x600.json: view=brain-detail findings=0 pageErrors=0
+    brain-detail-light.json: view=brain-detail findings=0 pageErrors=0
+    knowledge-detail-dark-960x600.json: view=knowledge-detail findings=0 pageErrors=0
+    knowledge-detail-dark.json: view=knowledge-detail findings=0 pageErrors=0
+    knowledge-detail-light-960x600.json: view=knowledge-detail findings=0 pageErrors=0
+    knowledge-detail-light.json: view=knowledge-detail findings=0 pageErrors=0
+    outline-dark-960x600.json: view=outline findings=0 pageErrors=0
+    outline-dark.json: view=outline findings=0 pageErrors=0
+    outline-headings-dark-960x600.json: view=outline-headings findings=0 pageErrors=0
+    outline-headings-dark.json: view=outline-headings findings=0 pageErrors=0
+    outline-headings-light-960x600.json: view=outline-headings findings=0 pageErrors=0
+    outline-headings-light.json: view=outline-headings findings=0 pageErrors=0
+    outline-light-960x600.json: view=outline findings=0 pageErrors=0
+    outline-light.json: view=outline findings=0 pageErrors=0
+
+一、WebKit 真窗口：脉络标签（窗口 1280×800，dpr 1，深色；隔离副本 com.netboss.paper-reader.p5b3e）
+引擎：webkit=True chromium=False
+第 9 篇（有 PDF 书签） [r1-p9-open.json] paperId=9 «Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples» 标签名「脉络」 两侧=脉络*+图谱（* = 当前侧） 来源=PDF 书签 状态行=「」 条目=34 当前=0「Introduction」 p.1 槽位=「内容整理中」(display block) 页码=1 / 21
+    条目：0(层0) Introduction p.1；1(层0) Related Work p.2；2(层0) Evidential Graph Reasoning p.3；2.0(层1) Evidence Context Construction p.3；2.1(层1) Graph Belief Function p.3；3(层0) Evaluation p.6；3.0(层1) Experimental Setup p.6；3.1(层1) Experiments p.7；3.2(层1) Analysis p.8；4(层0) Conclusion p.9；5(层0) Appendix p.13；5.0(层1) Evidence Context Construction Details p.13；5.1(层1) LLM-guided Graph Extraction p.13；5.2(层1) Graph Extractions Analyses p.14；5.3(层1) Details of Graph Reasoning Method p.15；5.3.0(层2) Indirect Entity Identification p.15；5.4(层1) Entity Contextualization: p.15；5.5(层1) Details of Triple Scorer Template p.16；5.6(层1) Compound-pattern (group) Identifier p.16；5.7(层1) Details of Validation and Score Generation p.16；6(层0) Triple Extraction Statistics p.16；7(层0) Computational cost p.17；8(层0) Compositional Operator Definitions p.17；8.0(层1) Effect of root-level top-k filtering p.18；9(层0) Conflict-preserving fusion p.19；9.0(层1) Yager conflict mass p.19；10(层0) Cost-sensitive Verdict Rule p.19；11(层0) Additional analyses p.20；11.0(层1) The Confidence Parameter p.20；11.0.0(层2) Sensitivity to  and p.20；12(层0) Cross-LLM analysis p.20；13(层0) Paired bootstrap confidence intervals p.21；14(层0) L1 versus L2 BBA construction p.21；15(层0) Summation versus Yager fusion p.21
+第 6 篇（无书签） [r4-p6-open.json] paperId=6 «Modeling Relational Data with Graph Convolutional Networks» 标签名「脉络」 两侧=脉络*+图谱（* = 当前侧） 来源=从页文本认出的标题 状态行=「」 条目=13 当前=h1.0「1 Introduction」 p.1 槽位=「内容整理中」(display block) 页码=1 / 9
+    条目：h1.0(层0) 1 Introduction p.1；h2.0(层0) 2 Neural relational modeling p.2；h2.1(层1) 2.1 Relational graph convolutional networks p.2；h2.2(层1) 2.2 Regularization p.2；h3.0(层0) 3 Entity classification p.3；h3.1(层0) 4 Link prediction p.3；h4.0(层0) 5 Empirical evaluation p.4；h4.1(层1) 5.1 Entity classification experiments p.4；h5.0(层1) 5.2 Link prediction experiments p.5；h7.0(层0) 6 Related Work p.7；h7.1(层1) 6.1 Relational modeling p.7；h7.2(层1) 6.2 Neural networks on graphs p.7；h7.3(层0) 7 Conclusions p.7
+第 7 篇（无书签） [r4-p7-open.json] paperId=7 «Meta Relational Learning for Few-Shot Link Prediction in Knowledge Graphs» 标签名「脉络」 两侧=脉络*+图谱（* = 当前侧） 来源=从页文本认出的标题 状态行=「」 条目=16 当前=h1.0「1 Introduction」 p.1 槽位=「内容整理中」(display block) 页码=1 / 10
+    条目：h1.0(层0) 1 Introduction p.1；h2.0(层0) 2 Related Work p.2；h2.1(层1) 2.1 Knowledge Graph Embedding p.2；h3.0(层1) 2.2 Meta-Learning p.3；h3.1(层0) 3 Task Formulation p.3；h4.0(层0) 4 Method p.4；h4.1(层1) 4.1 Relation-Meta Learner p.4；h5.0(层1) 4.2 Embedding Learner p.5；h6.0(层1) 4.3 Training Objective p.6；h6.1(层0) 5 Experiments p.6；h6.2(层1) 5.1 Datasets and Evaluation Metrics p.6；h6.3(层1) 5.2 Implementation p.6；h7.0(层1) 5.3 Results p.7；h8.0(层1) 5.4 Ablation Study p.8；h8.1(层1) 5.5 Facts That Affect MetaR’s Performance p.8；h8.2(层0) 6 Conclusion p.8
+图谱一侧（第 9 篇）[r6-p9-graph.json]：当前侧=脉络+图谱* 三元组行=463 2D 小图=True 3D 全屏入口=True
+
+二、当前节高亮跟着阅读滚动切换（第 9 篇）
+滚到第 6 页 [r2-scroll-p6.json]：1 / 21 0「Introduction」 p.1 scrollTop=0 → 6 / 21 3.0「Experimental Setup」 p.6 scrollTop=4586 当前行在目录可视范围内=True 高亮切换=True
+滚到第 9 页 [r2-scroll-p9.json]：6 / 21 3.0「Experimental Setup」 p.6 scrollTop=4586 → 9 / 21 4「Conclusion」 p.9 scrollTop=7328 当前行在目录可视范围内=True 高亮切换=True
+滚回第 1 页 [r2-scroll-p1.json]：9 / 21 4「Conclusion」 p.9 scrollTop=7328 → 1 / 21 0「Introduction」 p.1 scrollTop=16 当前行在目录可视范围内=True 高亮切换=True
+从第 3 页回第 1 页 [r3-back-p1.json]：3 / 21 2.1「Graph Belief Function」 p.3 scrollTop=1607 → 1 / 21 0「Introduction」 p.1 scrollTop=16 当前行在目录可视范围内=True 高亮切换=True
+
+三、点节名落到页与段（第 9 篇，从第 1 页点「Evidential Graph Reasoning」p.3）
+点前：页码=1 / 21 scrollTop=16 当前节=0「Introduction」
+翻到目标页 84 ms；落点标记（命中闪 + 段落框）出现 539 ms（重拍那一次 288 ms）
+落点时：页码=3 / 21 scrollTop=1607 当前节=2.1「Graph Belief Function」 命中闪 left=610.5 top=394.8 w=183.7 h=21.9；段落框 left=604.1 top=396.9 w=175.1 h=16 opacity=1；阅读区中线 y=406，段落框中心偏移 -1.1 px、命中中心偏移 -0.2 px；段落框在视口内=True；所在页=pdf-page-3
+1.9 秒后：闪还在=False 框还在=False 页码=3 / 21 scrollTop=1607 当前节=2.1「Graph Belief Function」
+
+四、从科研大脑点实体落到正文（Evidential Graph Reasoning，阅读器原先没开着）
+详情面板 [r5-brain-detail.json]：标题=«Evidential Graph Reasoning» 副标=«证据图推理» 总览=«已抽 2 / 5 篇 · 共 932 条三元组» 三元组行=26
+    来源行：页码=p.1 标签=«跳出处»（knowledge-detail-source-jump-9）文献=«Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion of Retrieved Triples»
+点来源行 [r5-brain-click.json]：大脑退出 51 ms；阅读器出图 308 ms；落点标记出现 566 ms；打开 paperId=9 页码=1 / 21
+落点时：命中闪 left=348 top=138.8 w=210 h=25.5；段落框 left=352 top=141.1 w=486 h=18.9 opacity=1；所在页=pdf-page-1；阅读区 y=44..768
+    （落点是第 1 页的标题行：这一页已经在最顶上，滚不动，标题留在视口上部。）
+
+E2 落点缺陷（真窗口抓到，修正前那一棵树）：没有开着文献时点科研大脑详情的来源行，大脑退出、文献翻到第 1 页，
+    但落点标记一直不出现（场景脚本等了 20 秒超时——当时的终端输出，没有单独落盘）；阅读器已经开着时同一条跳转正常。
+E2 落点修正：变异检查（把等待计时器挂回浮层计时器 = 还原缺陷）时回归用例的失败读数（mutate-e2c.log）：
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+    AssertionError: expected [] to have a length of 1 but got +0
+    Tests  1 failed | 117 skipped (118)
+E5 出处修正：变异检查（改回逐项取小）时回归用例的失败读数（mutate-e5.log）：
+    test brain::query::tests::origins_report_min_triple_page_per_paper_sorted_and_deduped ... FAILED
+    left: [EntityOrigin { paper_id: 3, page: 19, segment: 15, mentions: 1 }]
+    right: [EntityOrigin { paper_id: 3, page: 19, segment: 26, mentions: 1 }]
+    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 407 filtered out; finished in 0.01s
+
+五、后端 origins（迁移 0022 之后的全库合并图；隔离库副本 kgm2 系）
+差分核对 · E5 修正前 b98189d（prefix）：
+    实体差分：图里 1055 个节点对照库里 1055 个归一名；无法解释 = 2；库里没进图的 = 0
+        ('groundingstrengthparameter', [(8, 19, 26, 3)], [(8, 19, 15, 3)])
+        ('s', [(8, 25, 36, 2)], [(8, 25, 19, 2)])
+    边差分：图里 888 条对照库里 888 个合并键；无法解释 = 0
+    库口径读数：kg_entities 1072 行；kg_relations 888 行
+差分核对 · E5 修正后 fdcd353（postfix）：
+    实体差分：图里 1055 个节点对照库里 1055 个归一名；无法解释 = 0；库里没进图的 = 0
+    边差分：图里 888 条对照库里 888 个合并键；无法解释 = 0
+    库口径读数：kg_entities 1072 行；kg_relations 888 行
+差分口径：后端返回的整份合并图对照独立 SQL——实体出处 = 涉及它的三元组里 (source_page, source_segment) 最小的一条
+（没有三元组才退实体行），边出处 = 同一合并键各篇那条三元组的页 / 段；两边的合并图都由仓库外的临时集成测试直接调 library_graph 落盘。
+修正后的图：节点 1055（带 origins 的 1055）、边 888（带 origins 的 888）；origins 按篇的条数 {9: 498, 8: 574}（库里 kg_entities 按篇 574 / 498 行）；实体 Evidential Graph Reasoning：papers=[9] origins=[{'paperId': 9, 'page': 1, 'segment': 1, 'mentions': 28}]
+
+六、迁移 0022 在隔离库副本上的读数（应用启动时自动升级；只读查看，不读 Key 列）
+    schema_migrations 末 4 个: [17, 18, 19, 22]
+    kg_entities 列: id, paper_id, name, name_norm, entity_type, mention_count, first_seen_segment, created_at, updated_at, name_zh, first_seen_page
+    kg_entities 索引: idx_kg_entities_paper, idx_kg_entities_paper_first_page, sqlite_autoindex_kg_entities_1
+    实体行 1072；first_seen_page != 1 的 998；NULL 的 0
+    按篇 (paper_id, 实体数, 最小页, 最大页): (8, 574, 1, 26); (9, 498, 1, 21)
+    实体 Evidential Graph Reasoning (id, name, first_seen_segment, first_seen_page, mention_count): (575, 'Evidential Graph Reasoning', 1, 1, 28)
+    回填口径核对 1072 行：同段号有三元组的 1054、退到最小页的 2、退默认 1 的 16；无法解释 = 0
+    取证期间没有新抽取：kg_queue [(2, 'pending'), (6, 'pending'), (7, 'pending'), (8, 'done'), (9, 'done')]；kg_runs 行数 2
+
+七、真窗口取证的过程记录（守卫日志；日志行是 UTC，这里换成本机时间 CST = UTC+8）
+停车守卫：挪回窗口 0 次；二进制路径写错导致的报错 2810 条；显示器休眠后的报错 999 条
+    路径报错的时段（CST）：22:54:57 … 23:13:45——这一段停车守卫等于没开（第一段窗口 22:55–23:06 全程；第二段窗口 23:13:48 出现、23:13:56 才由修好的守卫接手）。第一段窗口只在出现时核过一次位置（22:55，屏缘）；起窗口之前（22:54 以前）手工记下的显示器布局与 23:13:56 守卫记下的一致，期间布局没变
+    显示器不再活动的时段（CST）：23:17:56 … 23:25:26（23:24 核对时会话处于锁屏；截图取证 23:15 已完成）
+    22:54:57 guard start win=90734
+    23:13:56 guard start win=92043
+    23:13:56 display layout: 0,0,1512,982 | 1512,-458,2560,1440
+    23:17:56 display layout: 
+    23:22:28 guard start win=92161
+焦点守卫：还回焦点 2 次
+    23:06:28 focus stolen by pid 48550 -> returned to paper_reader (56297); restores=1
+    23:13:48 focus stolen by pid 78260 -> returned to Orca (23639); restores=2
+
