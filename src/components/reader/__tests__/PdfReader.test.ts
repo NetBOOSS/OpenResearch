@@ -117,6 +117,15 @@ vi.mock("../../../api/translation", async (importOriginal) => {
   return { ...actual, ...mocks };
 });
 
+// 书签标题批量译名（五期 P5B2/D2）：缺省回空表（= 一个都译不出）。
+const outlineMocks = vi.hoisted(() => ({
+  translateOutlineTitles: vi.fn(),
+}));
+
+vi.mock("../../../api/outline", () => ({
+  translateOutlineTitles: outlineMocks.translateOutlineTitles,
+}));
+
 vi.mock("../../../reader/pdfjs", () => ({
   loadPdf: mocks.loadPdf,
   pdfjsLib: {
@@ -274,6 +283,10 @@ beforeEach(async () => {
   mocks.getTranslationIncludeTables.mockResolvedValue(false);
   mocks.setTranslationIncludeTables.mockResolvedValue(undefined);
   mocks.savePageTexts.mockResolvedValue({ written: 3, skipped: 0 });
+  // 翻译缓存缺省是空的、并发度 2（五期 P5B2/D2 起书签栏一打开就读一遍缓存给中文名做零成本匹配）。
+  mocks.getPaperTranslation.mockResolvedValue([]);
+  mocks.getTranslationConcurrency.mockResolvedValue(2);
+  outlineMocks.translateOutlineTitles.mockResolvedValue({});
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
     destroy: () => Promise.resolve(),
@@ -749,6 +762,380 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="outline-toggle"]').classes()).toContain("is-active");
     expect(wrapper.find('[data-testid="outline-panel"]').classes()).not.toContain("is-floating");
+  });
+
+  // ---------- 五期 P5B2/D2：书签的中文译名 ----------
+  /**
+   * 带文字的页：标题行短（没排满 → 自成一段），下面两行正文排满到栏的右缘。
+   * 书签同 docWithOutline：Introduction → 第 1 页，1.1 Motivation → 第 2 页，Related Work → 第 3 页。
+   */
+  function outlineDocWithText() {
+    const page = (pageNumber: number, heading: string, body: string) => ({
+      ...fakePage(pageNumber),
+      getTextContent: async () => ({
+        items: [
+          {
+            str: heading,
+            transform: [10, 0, 0, 10, 108, 600],
+            width: heading.length * 6,
+            height: 10,
+            hasEOL: true,
+          },
+          {
+            str: body,
+            transform: [10, 0, 0, 10, 108, 588],
+            width: 396,
+            height: 10,
+            hasEOL: true,
+          },
+          {
+            str: "More words follow here.",
+            transform: [10, 0, 0, 10, 108, 576],
+            width: 396,
+            height: 10,
+            hasEOL: true,
+          },
+        ],
+      }),
+    });
+    const pages = [
+      page(1, "1 Introduction", "We study attention in this paper."),
+      page(2, "1.1 Motivation", "Because reasons matter."),
+      page(3, "Related Work", "Prior work is listed here."),
+    ];
+    return { ...docWithOutline(), getPage: (n: number) => Promise.resolve(pages[n - 1]) };
+  }
+
+  const segment = (
+    segmentIndex: number,
+    sourceText: string,
+    translatedText: string,
+    status = "done",
+  ) => ({
+    paperId: 7,
+    segmentIndex,
+    sourceText,
+    translatedText,
+    status,
+    model: "",
+    updatedAt: "",
+  });
+
+  /** 等到条件成立（书签中文名是异步来的：读页文本、读缓存、兜底译名）。 */
+  async function settleUntil(condition: () => boolean) {
+    for (let round = 0; round < 200; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await flushPromises();
+      if (condition()) {
+        return;
+      }
+    }
+  }
+
+  const zhRows = (wrapper: VueWrapper) =>
+    wrapper.findAll('[data-testid="outline-title-zh"]').map((el) => el.text());
+
+  it("书签中文名：同页短段落的译文零成本配到；配不上的（没译 / 没这一段）一次批量译名；点击照常跳页", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    // 缓存里：Introduction 那一段已译（带 markdown 井号）；Motivation 那一段还没译；Related Work 没有段。
+    mocks.getPaperTranslation.mockResolvedValue([
+      segment(0, "1 Introduction", "## 1 引言"),
+      segment(1, "We study attention in this paper. More words follow here.", "我们研究注意力。"),
+      segment(2, "1.1 Motivation", "", "pending"),
+      segment(3, "Because reasons matter. More words follow here.", "因为理由重要。"),
+    ]);
+    outlineMocks.translateOutlineTitles.mockResolvedValue({
+      "1.1 Motivation": "1.1 动机",
+      "Related Work": "2 相关工作",
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    // 书签栏没开：不读翻译缓存、不问批量译名（读者没要看书签就不花这一下）。
+    expect(outlineMocks.translateOutlineTitles).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length === 3);
+
+    // 英文照旧在；每行下面一行中文（零成本的那条井号已清洗，编号照留）。
+    const panel = wrapper.find('[data-testid="outline-panel"]');
+    expect(panel.text()).toContain("Introduction");
+    expect(panel.text()).toContain("Related Work");
+    expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "2 相关工作"]);
+    const first = panel.find('[data-testid="outline-item-1"]');
+    expect(first.find(".outline-title").text()).toBe("Introduction");
+    expect(first.attributes("data-has-zh")).toBe("true");
+    expect(first.attributes("title")).toContain("1 引言");
+    // 零成本匹配只发起翻译，不发起：读的是缓存的段（getPaperTranslation）而不是 translate_paper。
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    // 兜底只问配不上的两条（去重后原样），整篇一次。
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(1);
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledWith([
+      "1.1 Motivation",
+      "Related Work",
+    ]);
+
+    // 点击照常跳页（原文栏翻到第 3 页）。
+    await panel.find('[data-testid="outline-item-3"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+
+    // 合上再开：这一趟不再问批量译名。
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await flushPromises();
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(1);
+    expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "2 相关工作"]);
+  });
+
+  it("书签全部能从译文里零成本配到：不调批量译名", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        ...outlineDocWithText(),
+        // 书签不带编号（Introduction / Motivation），页上的标题带（1 Introduction / 1.1 Motivation）。
+        getOutline: () =>
+          Promise.resolve([
+            { title: "Introduction", dest: ["ref-0", { name: "XYZ" }], items: [] },
+            { title: "Motivation", dest: ["ref-1", { name: "XYZ" }], items: [] },
+            { title: "Related Work", dest: "named-dest", items: [] },
+          ]),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      segment(0, "1 Introduction", "1 引言"),
+      // 去编号后相等：正文标题带着编号，书签没有。
+      segment(2, "1.1 Motivation", "1.1 动机"),
+      segment(4, "Related Work", "相关工作"),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length === 3);
+
+    expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "相关工作"]);
+    expect(outlineMocks.translateOutlineTitles).not.toHaveBeenCalled();
+  });
+
+  it("整篇还没译（没有一段缓存）：书签全部走一次批量译名", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    outlineMocks.translateOutlineTitles.mockResolvedValue({
+      Introduction: "引言",
+      "1.1 Motivation": "1.1 动机",
+      "Related Work": "相关工作",
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length === 3);
+
+    expect(zhRows(wrapper)).toEqual(["引言", "1.1 动机", "相关工作"]);
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(1);
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledWith([
+      "Introduction",
+      "1.1 Motivation",
+      "Related Work",
+    ]);
+  });
+
+  it("必须同一页：同一段原文在别的页上不算（书签指到哪一页，就在那一页上找）", async () => {
+    // 书签 Related Work 指向第 2 页，可这一页上的标题是 1.1 Motivation；Related Work 那一段已译，
+    // 但它在第 3 页——不拿别页的译文来配。
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        ...outlineDocWithText(),
+        getOutline: () =>
+          Promise.resolve([{ title: "Related Work", dest: ["ref-1", { name: "XYZ" }], items: [] }]),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      segment(0, "1.1 Motivation", "1.1 动机"),
+      segment(1, "Related Work", "相关工作"),
+    ]);
+    outlineMocks.translateOutlineTitles.mockResolvedValue({});
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => outlineMocks.translateOutlineTitles.mock.calls.length > 0);
+    await flushPromises();
+
+    expect(zhRows(wrapper)).toEqual([]);
+    // 零成本没配到，所以去问了兜底（按标题译，不看页）。
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledWith(["Related Work"]);
+  });
+
+  it("兜底也没译出来的书签：这一趟里合上再开不重复问（一篇一趟只取一次）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    // Related Work 这一条模型没给译名：兜底的返回里没有它。
+    outlineMocks.translateOutlineTitles.mockResolvedValue({ "1.1 Motivation": "1.1 动机" });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => outlineMocks.translateOutlineTitles.mock.calls.length > 0);
+    await flushPromises();
+    expect(zhRows(wrapper)).toEqual(["1.1 动机"]);
+    expect(wrapper.find('[data-testid="outline-panel"]').text()).toContain("Related Work");
+
+    for (let round = 0; round < 2; round += 1) {
+      await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+      await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+      await flushPromises();
+    }
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(1);
+    expect(zhRows(wrapper)).toEqual(["1.1 动机"]);
+  });
+
+  /** 第 3 页的文字要等到 `release()` 才抽得出来（全文抽取卡在最后一页上）。 */
+  function slowOutlineDoc() {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const doc = outlineDocWithText();
+    const getPage = doc.getPage;
+    return {
+      doc: {
+        ...doc,
+        getPage: async (n: number) => {
+          const page = await getPage(n);
+          if (n !== 3) {
+            return page;
+          }
+          return {
+            ...page,
+            getTextContent: async () => {
+              await gate;
+              return page.getTextContent();
+            },
+          };
+        },
+      },
+      release,
+    };
+  }
+
+  it("全文还在抽的时候就开了书签栏：等抽完、读完缓存再配，中文名随后出现，不提前去问兜底", async () => {
+    const slow = slowOutlineDoc();
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: slow.doc,
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([
+      segment(0, "1 Introduction", "1 引言"),
+      segment(2, "1.1 Motivation", "1.1 动机"),
+      segment(4, "Related Work", "相关工作"),
+    ]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    // 页文本还没抽完（判不了「同一页」）：书签栏先只有英文。
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-panel"]').text()).toContain("Related Work");
+    expect(zhRows(wrapper)).toEqual([]);
+    // 没因为「暂时配不上」就去问批量译名。
+    expect(outlineMocks.translateOutlineTitles).not.toHaveBeenCalled();
+
+    slow.release();
+    await settleUntil(() => zhRows(wrapper).length === 3);
+    expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "相关工作"]);
+    expect(outlineMocks.translateOutlineTitles).not.toHaveBeenCalled();
+  });
+
+  it("翻译缓存这一回读失败、可之前开着译文时已经读过：页文本抽完照样配得上", async () => {
+    const slow = slowOutlineDoc();
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: slow.doc,
+      destroy: () => Promise.resolve(),
+    }));
+    const rows = [
+      segment(0, "1 Introduction", "1 引言"),
+      segment(2, "1.1 Motivation", "1.1 动机"),
+      segment(4, "Related Work", "相关工作"),
+    ];
+    // 译文开着的那一回读到了缓存（段进了 store）；之后收起译文、这一回读缓存失败。
+    mocks.getPaperTranslation.mockResolvedValueOnce(rows);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    mocks.getPaperTranslation.mockRejectedValue(new Error("数据库正忙，请稍后重试。"));
+
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await flushPromises();
+    expect(zhRows(wrapper)).toEqual([]);
+
+    slow.release();
+    // 没有新的缓存可读（读失败了）：页文本就绪这件事要自己让译名表重算。
+    await settleUntil(() => zhRows(wrapper).length === 3);
+    expect(zhRows(wrapper)).toEqual(["1 引言", "1.1 动机", "相关工作"]);
+    expect(outlineMocks.translateOutlineTitles).not.toHaveBeenCalled();
+  });
+
+  it("批量译名失败（没配模型）：书签只显示英文、不报错；合上再开一次会重试，成功了就出中文", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: outlineDocWithText(),
+      destroy: () => Promise.resolve(),
+    }));
+    outlineMocks.translateOutlineTitles.mockRejectedValue(new Error("没有启用中的模型配置"));
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => outlineMocks.translateOutlineTitles.mock.calls.length > 0);
+    await flushPromises();
+
+    const panel = wrapper.find('[data-testid="outline-panel"]');
+    expect(zhRows(wrapper)).toEqual([]);
+    expect(panel.text()).toContain("Introduction");
+    expect(panel.find('[data-testid="outline-item-1"]').attributes("data-has-zh")).toBe("false");
+    expect(panel.find('[data-testid="outline-item-1"]').attributes("title")).toBe("跳到第 1 页");
+    // 英文行照样能点。
+    await panel.find('[data-testid="outline-item-2"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
+
+    // 再开一次：重试；这回成了。
+    outlineMocks.translateOutlineTitles.mockResolvedValue({ Introduction: "引言" });
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length === 1);
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(2);
+    expect(zhRows(wrapper)).toEqual(["引言"]);
+  });
+
+  it("同一个标题出现两次只问一次，两行都拿到中文名；目标页解析不出来的书签也走兜底", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: {
+        ...outlineDocWithText(),
+        getOutline: () =>
+          Promise.resolve([
+            { title: "Related Work", dest: ["ref-2", { name: "XYZ" }], items: [] },
+            { title: "Related Work", dest: "nowhere", items: [] },
+          ]),
+        getDestination: () => Promise.resolve(null),
+      },
+      destroy: () => Promise.resolve(),
+    }));
+    outlineMocks.translateOutlineTitles.mockResolvedValue({ "Related Work": "相关工作" });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    await settleUntil(() => zhRows(wrapper).length === 2);
+
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledTimes(1);
+    expect(outlineMocks.translateOutlineTitles).toHaveBeenCalledWith(["Related Work"]);
+    expect(zhRows(wrapper)).toEqual(["相关工作", "相关工作"]);
+    // 解析不出页码的那一行照旧不可点。
+    expect(wrapper.find('[data-testid="outline-item-x"]').attributes("disabled")).toBeDefined();
   });
 
   it("并排译文开着时书签栏也在，且是浮层；点一条后收起（P5B1/A3，owner 反馈 5）", async () => {

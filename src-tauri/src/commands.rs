@@ -964,6 +964,28 @@ pub fn delete_note(state: State<'_, AppState>, id: i64) -> Result<(), String> {
     crate::note::remove(&conn, id)
 }
 
+/// 书签标题的中文名（五期 P5B2/D2）：`outline_zh` 缓存里已有的直接给，没有的整篇一次
+/// 批量调用译出来再存。返回「标题 → 中文名」，键是传进来的标题原样；没有译名的标题不在表里。
+/// 没有启用中的模型配置时报错，调用方（阅读器的书签栏）就只显示英文。
+#[tauri::command]
+pub async fn translate_outline_titles(
+    app: State<'_, AppState>,
+    titles: Vec<String>,
+) -> Result<std::collections::BTreeMap<String, String>, crate::llm::LlmError> {
+    run_translate_outline_titles(&app, titles).await
+}
+
+/// [`translate_outline_titles`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
+pub async fn run_translate_outline_titles(
+    app: &AppState,
+    titles: Vec<String>,
+) -> Result<std::collections::BTreeMap<String, String>, crate::llm::LlmError> {
+    let endpoint = active_endpoint(app)?;
+    crate::outline_zh::translate_titles(&app.db, &endpoint, titles)
+        .await
+        .map_err(crate::llm::LlmError::api)
+}
+
 // ---------- 独立的文字底色（三期 R4/T2 建表、T5 接 UI） ----------
 
 /// 某篇文献的全部底色（按页、选区顺序）。

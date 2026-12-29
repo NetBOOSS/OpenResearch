@@ -362,6 +362,14 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
             num("paperId"),
             num("segmentIndex"),
         ))),
+        // 五期 P5B2/D2：书签标题的中文译名（缓存 + 整篇一次批量调用）。
+        "translate_outline_titles" => {
+            let titles = serde_json::from_value::<Vec<String>>(arg("titles")).map_err(reason);
+            match titles {
+                Ok(titles) => settle(run(commands::run_translate_outline_titles(app, titles))),
+                Err(error) => Err(error),
+            }
+        }
         // `commands::list_models` 与 `commands::test_model_provider_connection`（M4 起）。那两个命令
         // 要 `State<'_, AppState>`，桥里拿不到，本体照 commands.rs 的那几行在下面再写一遍。
         // 三期 R2/T2 取证时补上：之前桥里没有，页面上点「测试」会报「不认识的命令」。

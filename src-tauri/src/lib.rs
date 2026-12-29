@@ -8,6 +8,7 @@ pub mod db;
 pub mod highlight;
 pub mod llm;
 pub mod note;
+pub mod outline_zh;
 pub mod paper;
 pub mod provider;
 pub mod search;
@@ -181,6 +182,7 @@ pub fn run() {
             commands::create_note,
             commands::update_note,
             commands::delete_note,
+            commands::translate_outline_titles,
             commands::list_highlights,
             commands::create_highlight,
             commands::set_highlight_color,

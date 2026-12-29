@@ -840,6 +840,11 @@ function installFakeBackend(data: {
       return record;
     },
     get_paper_translation: (args) => translations.get(Number(args.paperId)) ?? [],
+    // 书签标题批量译名（五期 P5B2/D2）：给每个标题回一个演示译名（真后端是查缓存 / 调模型）。
+    translate_outline_titles: (args) => {
+      const titles = Array.isArray(args.titles as unknown) ? (args.titles as string[]) : [];
+      return Object.fromEntries(titles.map((title, index) => [title, `演示译名${index + 1}`]));
+    },
     translate_paper: (args) => {
       const paperId = Number(args.paperId);
       // Attention 那篇用 Rust 分段器的真实产物；别的篇（R5-B 取证的 R-GCN）按全文空行现切，

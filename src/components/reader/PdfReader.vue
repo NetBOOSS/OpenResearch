@@ -42,6 +42,8 @@ import {
 } from "../../reader/text";
 import type { SearchItem } from "../../reader/textSearch";
 import { createTextSearch } from "../../reader/useTextSearch";
+import { matchTitleZh, segmentsOnPage } from "../../reader/outlineZh";
+import { translateOutlineTitles } from "../../api/outline";
 import {
   buildPageLayouts,
   translationTextWithoutTables,
@@ -2538,8 +2540,109 @@ async function resolveDest(dest: unknown, doc: PdfDocument): Promise<number | nu
   return null;
 }
 
+// ---------- 书签的中文译名（五期 P5B2/D2，owner 反馈 5 后半） ----------
+/**
+ * 批量译名兜底的结果：书签标题 → 中文名。面板第一次打开时按需取——整篇译文里配不上的
+ * 书签标题一次交给后端（它有缓存 outline_zh，同一篇通常只有头一回真的调模型）。
+ * 零成本匹配不靠它，见 [`outlineZhNames`]。
+ */
+const outlineZhFallback = ref<Record<string, string>>({});
+/**
+ * 让译名表重算的信号：判「同一页」用的页文本（pageIndex）是普通变量、不是响应式的，
+ * 页文本就绪时要靠这个计数器通知；兜底结果到达时走 outlineZhFallback 自己的响应。
+ */
+const outlineZhRevision = ref(0);
+/** 这一趟已经取过兜底译名的文献：一篇只取一次（取失败的不记，下次开书签栏再试）。 */
+const outlineZhRequested = new Set<number>();
+
+/** 这一页的规整文本（全文抽完才有；抽完之前或页码越界都是 undefined）。 */
+function outlinePageText(page: number): string | undefined {
+  return pageIndex?.[page - 1]?.text;
+}
+
+/**
+ * 每条书签的中文名：先看整篇译文里配不配得到（零成本，见 reader/outlineZh.ts 的
+ * matchTitleZh——译文一段一段译完，配到的会陆续出现），配不上的用兜底表里的；都没有不进表。
+ */
+const outlineZhNames = computed<Map<OutlineNavItem, string>>(() => {
+  void outlineZhRevision.value;
+  const fallback = outlineZhFallback.value;
+  const segments = translationJob.segments;
+  const names = new Map<OutlineNavItem, string>();
+  /** 同一页上的翻译段只筛一次。 */
+  const segmentsByPage = new Map<number, ReturnType<typeof segmentsOnPage>>();
+  const visit = (items: OutlineNavItem[]) => {
+    for (const item of items) {
+      let zh: string | null = null;
+      if (item.pageNumber !== null && pageIndex !== null) {
+        const page = item.pageNumber;
+        if (!segmentsByPage.has(page)) {
+          segmentsByPage.set(page, segmentsOnPage(outlinePageText(page), segments));
+        }
+        zh = matchTitleZh(item.title, segmentsByPage.get(page) ?? []);
+      }
+      zh ||= fallback[item.title] ?? null;
+      if (zh) {
+        names.set(item, zh);
+      }
+      visit(item.children);
+    }
+  };
+  visit(outlineItems.value);
+  return names;
+});
+
+function outlineZhOf(item: OutlineNavItem): string {
+  return outlineZhNames.value.get(item) ?? "";
+}
+
+/**
+ * 书签的中文名（书签栏打开时叫）：先读整篇译文缓存——只是读，不发起翻译——做零成本匹配；
+ * 还没有中文名的书签标题一次交给后端批量译名。一篇一趟只做一次；批量译名失败（没配模型、
+ * 网络不通）时书签只显示英文，下次打开书签栏再试。
+ */
+async function ensureOutlineZh() {
+  const paperId = props.paper.id;
+  if (outlineZhRequested.has(paperId)) {
+    return;
+  }
+  outlineZhRequested.add(paperId);
+  try {
+    // 页文本用来判「同一页」；翻译缓存是零成本匹配的来源。
+    await fullTextOf();
+    await openTranslation(paperId);
+  } catch {
+    // 取不到就只剩兜底那一条路。
+  }
+  outlineZhRevision.value += 1;
+  const missing = new Set<string>();
+  const collect = (items: OutlineNavItem[]) => {
+    for (const item of items) {
+      if (!outlineZhNames.value.has(item)) {
+        missing.add(item.title);
+      }
+      collect(item.children);
+    }
+  };
+  collect(outlineItems.value);
+  if (missing.size === 0) {
+    return;
+  }
+  try {
+    const table = await translateOutlineTitles([...missing]);
+    if (props.paper.id === paperId) {
+      outlineZhFallback.value = { ...outlineZhFallback.value, ...table };
+    }
+  } catch {
+    outlineZhRequested.delete(paperId);
+  }
+}
+
 function toggleOutline() {
   outlineOpen.value = !outlineOpen.value;
+  if (outlineOpen.value) {
+    void ensureOutlineZh();
+  }
 }
 
 /** 点一条书签：翻过去。并排时书签栏是浮层（盖着原文栏的左缘），点完收起；不并排时照旧常驻。 */
@@ -3104,6 +3207,7 @@ async function flushProgress() {
             :key="i"
             :item="item"
             :depth="0"
+            :zh-of="outlineZhOf"
             @navigate="onOutlineNavigate"
           />
         </ul>

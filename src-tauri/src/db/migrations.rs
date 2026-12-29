@@ -39,12 +39,15 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         19,
         include_str!("migrations/0019_p5_reextract_replace.sql"),
     ),
-    // 五期 P5B2：备注的来源一侧（D1）。
+    // 五期 P5B2：备注的来源一侧（D1）、书签中文译名缓存（D2）。
     (
         20,
         include_str!("migrations/0020_p5b2_note_side.sql"),
     ),
-    // 0021 reserved for the parallel P5B2 D-line migrations.
+    (
+        21,
+        include_str!("migrations/0021_p5b2_outline_zh.sql"),
+    ),
     (
         22,
         include_str!("migrations/0022_p5b3_entity_first_seen_page.sql"),
@@ -1317,6 +1320,95 @@ mod tests {
         assert_eq!(side, "translated");
         let bad = conn.execute("UPDATE notes SET side = 'weird' WHERE id = 1", []);
         assert!(bad.is_err(), "CHECK 生效：只认 original / translated");
+
+        // 幂等：重放一遍版本表不多记。
+        run_migrations(&conn).expect("replay");
+        let versions: i64 = conn
+            .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// 五期 P5B2/D2 的验收口径：带着数据的 0019 库升过 0021，书签中文译名缓存表建出来。
+    /// 标题哈希是主键（同一个标题只占一行）；表不按文献分区（删文献不影响）；应用里的
+    /// 哈希函数存进去的行，按同一个标题的另一种空白写法也查得到；重放不多记。
+    #[test]
+    fn upgrading_a_v19_database_adds_the_outline_zh_cache() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v19 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 19)
+            .expect("0019 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v19) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);
+             INSERT INTO notes(paper_id, page, content) VALUES (1, 2, '存量笔记');",
+        )
+        .expect("seed v19 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        assert!(
+            table_names(&conn).iter().any(|table| table == "outline_zh"),
+            "0019 的库升级后要有 outline_zh 表"
+        );
+        conn.execute_batch(
+            "INSERT INTO outline_zh(title_hash, title, zh) VALUES ('h1', 'Related Work', '相关工作');",
+        )
+        .expect("seed cache row");
+        let dup = conn.execute(
+            "INSERT INTO outline_zh(title_hash, title, zh) VALUES ('h1', 'Related Work', '别的译法')",
+            [],
+        );
+        assert!(dup.is_err(), "标题哈希是主键：同一个标题只占一行");
+        let null_zh = conn.execute(
+            "INSERT INTO outline_zh(title_hash, title, zh) VALUES ('h2', 'X', NULL)",
+            [],
+        );
+        assert!(null_zh.is_err(), "译名列非空");
+
+        // 不按文献分区：删掉文献，缓存行还在（别的论文里同一个标题还要用）。
+        conn.execute("DELETE FROM papers WHERE id = 1", [])
+            .expect("delete paper");
+        let left: i64 = conn
+            .query_row("SELECT COUNT(*) FROM outline_zh", [], |r| r.get(0))
+            .expect("count");
+        assert_eq!(left, 1);
+
+        // 应用里的哈希函数：换一种空白写法算出同一个键，按它查得到刚存的那行。
+        conn.execute(
+            "INSERT OR REPLACE INTO outline_zh(title_hash, title, zh) VALUES (?1, 'Experiments', '实验')",
+            [crate::outline_zh::title_hash(" Experiments ")],
+        )
+        .expect("store with app hash");
+        let found: String = conn
+            .query_row(
+                "SELECT zh FROM outline_zh WHERE title_hash = ?1",
+                [crate::outline_zh::title_hash("Experiments")],
+                |r| r.get(0),
+            )
+            .expect("row by another spelling");
+        assert_eq!(found, "实验");
 
         // 幂等：重放一遍版本表不多记。
         run_migrations(&conn).expect("replay");
