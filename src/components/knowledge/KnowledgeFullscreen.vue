@@ -7,9 +7,12 @@
  * 相邻逐波点亮、无关区域暗化；自动自转，悬停节点 / 拖拽 / 滚轮缩放暂停，移开约一秒恢复；
  * 节点标签双语（英文主 + 中文副标）。悬停卡片与搜索框照旧。
  */
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { kgPaperSubgraph, type Subgraph } from "../../api/brain";
+import { knowledgeFocus, requestKnowledgeJump } from "../../reader/knowledgeStore";
 import BrainGlobe from "./BrainGlobe.vue";
+import KnowledgeDetail from "./KnowledgeDetail.vue";
+import type { DetailGroup, DetailRow, DetailSource } from "./KnowledgeDetail.vue";
 import type { GlobeData, GlobeNode } from "./globe";
 import AppIcon from "../common/AppIcon.vue";
 
@@ -50,6 +53,10 @@ onMounted(async () => {
     const subgraph = await kgPaperSubgraph(props.paperId);
     data = { ...subgraph, globe: toGlobe(subgraph) };
     loading.value = false;
+    // 全屏挂载时带着「在图谱中聚焦」请求进来（知识标签页详情面板的按钮）：定位 + 点亮。
+    await nextTick();
+    const focusRequest = knowledgeFocus.value;
+    if (focusRequest) globe.value?.focusNode(focusRequest.key);
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause);
     loading.value = false;
@@ -110,6 +117,122 @@ function onGlobeHover(node: GlobeNode | null, x: number, y: number) {
     cardElement.style.top = `${Math.min(y + 16, Math.max(0, rect.height - 170))}px`;
   }
 }
+
+// ── 知识详情面板（v0.4 R2/T2）：点球体上的节点打开。 ──
+const detailKey = ref<string | null>(null);
+
+/** 选中的实体（论文级子图的节点形状：id 当键，entityType 是类型）。 */
+const detailEntity = ref<{
+  key: string;
+  name: string;
+  nameZh?: string;
+  entityType?: string;
+  mentionCount?: number;
+} | null>(null);
+
+const detailGroups = ref<DetailGroup[]>([]);
+const detailSources = ref<DetailSource[]>([]);
+
+function fillDetail(key: string): void {
+  const subgraph = data;
+  if (!subgraph) return;
+  const node = subgraph.nodes.find((item) => String(item.id) === key) ?? null;
+  detailEntity.value = node
+    ? {
+        key: String(node.id),
+        name: node.name,
+        nameZh: node.nameZh,
+        entityType: node.entityType,
+        mentionCount: node.mentionCount,
+      }
+    : null;
+  detailKey.value = key;
+  const nameOf = (key: string) => {
+    const node = subgraph.nodes.find((item) => String(item.id) === key);
+    if (!node) return key;
+    return node.nameZh && node.nameZh !== node.name ? `${node.name} · ${node.nameZh}` : node.name;
+  };
+  const groups = new Map<string, DetailRow[]>();
+  const pages: number[] = [];
+  for (const edge of subgraph.edges) {
+    let direction: "out" | "in";
+    let other: string;
+    if (String(edge.subjectId) === key) {
+      direction = "out";
+      other = nameOf(String(edge.objectId)) ?? `#${edge.objectId}`;
+    } else if (String(edge.objectId) === key) {
+      direction = "in";
+      other = nameOf(String(edge.subjectId)) ?? `#${edge.subjectId}`;
+    } else {
+      continue;
+    }
+    pages.push(edge.sourcePage);
+    const list = groups.get(edge.predicate) ?? [];
+    list.push({
+      other,
+      direction,
+      confidence: edge.confidence,
+      page: edge.sourcePage,
+      segment: edge.sourceSegment,
+      edited: edge.edited,
+    });
+    groups.set(edge.predicate, list);
+  }
+  detailGroups.value = [...groups.entries()]
+    .map(([predicate, rows]) => ({
+      predicate,
+      rows: rows.sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)),
+    }))
+    .sort((a, b) => b.rows.length - a.rows.length);
+  detailSources.value = [
+    {
+      paperId: props.paperId,
+      title: props.paperTitle,
+      page: pages.length > 0 ? Math.min(...pages) : undefined,
+    },
+  ];
+}
+
+function closeDetail(): void {
+  detailKey.value = null;
+  detailEntity.value = null;
+}
+
+function onSelect(node: GlobeNode | null): void {
+  if (node) fillDetail(node.key);
+  else closeDetail();
+}
+
+/** 跳出处：退出全屏（阅读器在底下），翻到来源页并闪实体原文。 */
+function onDetailJump(row: DetailRow): void {
+  if (row.page == null) return;
+  const name = detailEntity.value?.name ?? "";
+  emit("close");
+  requestKnowledgeJump(props.paperId, row.page, name);
+}
+
+function onDetailOpenPaper(source: DetailSource): void {
+  emit("close");
+  requestKnowledgeJump(source.paperId, source.page ?? 1, "");
+}
+
+/** 在图谱中聚焦：就地定位该实体并点亮邻域。 */
+function onDetailFocus(): void {
+  const key = detailKey.value;
+  if (key === null) return;
+  closeDetail();
+  globe.value?.focusNode(key);
+}
+
+// 「在图谱中聚焦」的总线请求（知识标签页的详情面板发）：子图就绪后定位 + 点亮。
+watch(
+  [() => data, knowledgeFocus],
+  () => {
+    const focus = knowledgeFocus.value;
+    if (data !== null && focus) globe.value?.focusNode(focus.key);
+  },
+  { flush: "post" },
+);
 
 function ignite() {
   globe.value?.ignite(search.value);
@@ -179,6 +302,7 @@ defineExpose({
           :graph="data.globe"
           @status="globeStatus = $event"
           @hover="onGlobeHover"
+          @select="onSelect"
         />
         <span class="mono kf-globe-status" data-testid="knowledge-globe-status">{{
           globeStatus
@@ -189,6 +313,21 @@ defineExpose({
       <p v-if="error !== ''" class="kf-note is-error" data-testid="knowledge-fullscreen-error">
         {{ error }}
       </p>
+    </div>
+    <!-- 知识详情面板（v0.4 R2/T2）：右滑出的浮层（右栏宽度），球体留在左侧可见。 -->
+    <div class="kf-detail-layer">
+      <KnowledgeDetail
+        :open="detailKey !== null"
+        :title="detailEntity?.name ?? ''"
+        :subtitle="detailEntity?.nameZh || '实体'"
+        :groups="detailGroups"
+        :sources="detailSources"
+        can-jump
+        @close="closeDetail"
+        @jump="onDetailJump"
+        @open-paper="onDetailOpenPaper"
+        @focus="onDetailFocus"
+      />
     </div>
   </div>
 </template>
@@ -203,6 +342,21 @@ defineExpose({
   flex-direction: column;
   overflow: hidden;
   background-color: var(--bg);
+}
+
+/* 详情面板浮层（右栏宽度）：kd-panel 在层里 inset 0，球体留在层外左侧可见。 */
+.kf-detail-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 80%);
+  z-index: 30;
+  pointer-events: none;
+}
+
+.kf-detail-layer :deep(.kd-panel) {
+  pointer-events: auto;
 }
 
 .kf-header {

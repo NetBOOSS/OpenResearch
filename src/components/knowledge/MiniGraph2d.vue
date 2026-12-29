@@ -30,7 +30,11 @@ interface KGLink extends SimulationLinkDatum<KGNode> {
 }
 
 const props = defineProps<{ graph: Subgraph }>();
-const emit = defineEmits<{ hover: [{ name: string; degree: number } | null] }>();
+const emit = defineEmits<{
+  hover: [{ name: string; degree: number } | null];
+  /** 点了节点（v0.4 R2/T2：接知识详情面板）。 */
+  select: [id: number];
+}>();
 
 const host = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -178,6 +182,19 @@ function onPointerLeave() {
   draw();
 }
 
+/** 点了节点：交给宿主开知识详情面板（v0.4 R2/T2）。 */
+function onClick(event: MouseEvent) {
+  const element = canvas.value;
+  if (!element) {
+    return;
+  }
+  const rect = element.getBoundingClientRect();
+  const node = nodeAt(event.clientX - rect.left, event.clientY - rect.top);
+  if (node) {
+    emit("select", node.id);
+  }
+}
+
 onMounted(() => {
   const element = host.value;
   if (element && typeof ResizeObserver !== "undefined") {
@@ -206,7 +223,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="host" class="kg-mini" data-testid="kg-mini-graph">
-    <canvas ref="canvas" @pointermove="onPointerMove" @pointerleave="onPointerLeave"></canvas>
+    <canvas
+      ref="canvas"
+      @pointermove="onPointerMove"
+      @pointerleave="onPointerLeave"
+      @click="onClick"
+    ></canvas>
     <div v-if="tip" class="kg-tip mono" :style="{ left: `${tip.x}px`, top: `${tip.y}px` }">
       {{ tip.name }} · 度 {{ tip.degree }}
     </div>

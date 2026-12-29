@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import KnowledgeFullscreen from "../KnowledgeFullscreen.vue";
 import BrainGlobe from "../BrainGlobe.vue";
+import { knowledgeJump } from "../../../reader/knowledgeStore";
 import type { Subgraph } from "../../../api/brain";
 
 const mocks = vi.hoisted(() => ({ kgPaperSubgraph: vi.fn() }));
@@ -14,10 +15,38 @@ function subgraph(): Subgraph {
   return {
     paperId: 8,
     nodes: [
-      { id: 1, name: "R-GCN", nameZh: "关系图卷积网络", mentionCount: 9, firstSeenSegment: 1 },
-      { id: 2, name: "message passing", nameZh: "消息传递", mentionCount: 5, firstSeenSegment: 2 },
-      { id: 3, name: "FB15k-237", nameZh: "", mentionCount: 3, firstSeenSegment: 3 },
-      { id: 4, name: "PubHealth", nameZh: "PubHealth", mentionCount: 2, firstSeenSegment: 4 },
+      {
+        id: 1,
+        name: "R-GCN",
+        nameZh: "关系图卷积网络",
+        entityType: "method",
+        mentionCount: 9,
+        firstSeenSegment: 1,
+      },
+      {
+        id: 2,
+        name: "message passing",
+        nameZh: "消息传递",
+        entityType: "concept",
+        mentionCount: 5,
+        firstSeenSegment: 2,
+      },
+      {
+        id: 3,
+        name: "FB15k-237",
+        nameZh: "",
+        entityType: "dataset",
+        mentionCount: 3,
+        firstSeenSegment: 3,
+      },
+      {
+        id: 4,
+        name: "PubHealth",
+        nameZh: "PubHealth",
+        entityType: "",
+        mentionCount: 2,
+        firstSeenSegment: 4,
+      },
     ],
     edges: [
       {
@@ -49,14 +78,17 @@ async function open(reject = false) {
   return wrapper;
 }
 
-function globeEngineOf(wrapper: ReturnType<typeof mount>): { ignite: (query: string) => void } {
+function globeEngineOf(wrapper: ReturnType<typeof mount>): {
+  ignite: (query: string) => void;
+  focusNode: (key: string) => void;
+} {
   const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
     engine?: () => { ignite: (query: string) => void } | null;
     exposed?: { engine?: () => { ignite: (query: string) => void } | null };
   };
   const engine = vm.engine?.() ?? vm.exposed?.engine?.();
   expect(engine, "球体引擎应当已经建好").toBeTruthy();
-  return engine as { ignite: (query: string) => void };
+  return engine as { ignite: (query: string) => void; focusNode: (key: string) => void };
 }
 
 describe("KnowledgeFullscreen（四期 M2 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
@@ -103,6 +135,45 @@ describe("KnowledgeFullscreen（四期 M2 建，五期 v0.4 R2 重做：地球�
     await wrapper.find('[data-testid="knowledge-fullscreen-ignite"]').trigger("click");
     expect(ignite).toHaveBeenCalledWith("graph-rag");
     expect(wrapper.find('[data-testid="knowledge-fullscreen-reset"]').exists()).toBe(true);
+  });
+
+  it("点球体节点开详情面板（v0.4 R2/T2）：按谓词分组；聚焦走引擎；跳出处退出全屏并翻页", async () => {
+    const wrapper = await open();
+    const globe = wrapper.findComponent(BrainGlobe);
+    const engine = globeEngineOf(wrapper);
+    const focus = vi.spyOn(engine, "focusNode");
+    globe.vm.$emit("select", {
+      key: "1",
+      name: "R-GCN",
+      nameZh: "关系图卷积网络",
+      mentionCount: 9,
+    });
+    await flushPromises();
+    const panel = wrapper.find('[data-testid="knowledge-detail"]');
+    expect(panel.classes()).toContain("is-open");
+    expect(panel.find('[data-testid="knowledge-detail-title"]').text()).toBe("R-GCN");
+    const rows = panel.findAll('[data-testid="knowledge-detail-row"]');
+    expect(rows.length).toBe(1);
+    expect(rows[0].text()).toContain("message passing");
+
+    // 聚焦：透传给引擎，面板收起（留在全屏里看点亮）。
+    await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
+    expect(focus).toHaveBeenCalledWith("1");
+    expect(panel.classes()).not.toContain("is-open");
+
+    // 再开一次，跳出处：退出全屏，翻到来源页并闪实体原文。
+    globe.vm.$emit("select", {
+      key: "1",
+      name: "R-GCN",
+      nameZh: "关系图卷积网络",
+      mentionCount: 9,
+    });
+    await flushPromises();
+    await panel.find(".kd-jump").trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+    expect(knowledgeJump.value?.paperId).toBe(8);
+    expect(knowledgeJump.value?.page).toBe(1);
+    expect(knowledgeJump.value?.text).toBe("R-GCN");
   });
 
   it("API 失败错误行可见；Esc 向上发 close", async () => {

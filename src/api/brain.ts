@@ -37,6 +37,8 @@ export interface Subgraph {
     name: string;
     /** 中文译名（没有为空串）。 */
     nameZh: string;
+    /** 实体类型（method / dataset / metric / concept / task / other，可为空串）。 */
+    entityType: string;
     mentionCount: number;
     firstSeenSegment: number;
   }[];
@@ -76,6 +78,8 @@ export interface LibraryGraph {
     key: string;
     name: string;
     nameZh: string;
+    /** 实体类型（可为空串；多篇取第一个非空的）。 */
+    entityType: string;
     papers: number[];
     mentionCount: number;
     degree: number;

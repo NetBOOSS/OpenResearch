@@ -19,7 +19,10 @@ import {
   type LibraryGraph,
 } from "../../api/brain";
 import { listPapers } from "../../api/library";
+import { requestOpenPaper } from "../../ai/refs";
 import BrainGlobe from "./BrainGlobe.vue";
+import KnowledgeDetail from "./KnowledgeDetail.vue";
+import type { DetailGroup, DetailRow, DetailSource } from "./KnowledgeDetail.vue";
 import type { GlobeData, GlobeNode } from "./globe";
 import AppIcon from "../common/AppIcon.vue";
 
@@ -180,6 +183,75 @@ function onGlobeHover(node: GlobeNode | null, x: number, y: number) {
   cardElement.style.top = `${Math.min(y + 16, Math.max(0, (cardElement.parentElement?.clientHeight ?? 400) - 130))}px`;
 }
 
+// ── 知识详情面板（v0.4 R2/T2）：点球体上的节点打开（全库级：出处是「来源文献」）。 ──
+const detailKey = ref<string | null>(null);
+const detailEntity = ref<GlobeNode | null>(null);
+const detailGroups = ref<DetailGroup[]>([]);
+const detailSources = ref<DetailSource[]>([]);
+
+function fillDetail(key: string): void {
+  const library = state.graph;
+  if (!library) return;
+  const node = library.nodes.find((item) => item.key === key) ?? null;
+  detailEntity.value = node;
+  detailKey.value = key;
+  const dualOf = (key: string) => {
+    const item = library.nodes.find((entry) => entry.key === key);
+    if (!item) return key;
+    return item.nameZh && item.nameZh !== item.name ? `${item.name} · ${item.nameZh}` : item.name;
+  };
+  const groups = new Map<string, DetailRow[]>();
+  for (const link of library.links) {
+    let direction: "out" | "in";
+    let other: string;
+    if (link.source === key) {
+      direction = "out";
+      other = dualOf(link.target);
+    } else if (link.target === key) {
+      direction = "in";
+      other = dualOf(link.source);
+    } else {
+      continue;
+    }
+    const list = groups.get(link.predicate) ?? [];
+    list.push({ other, direction, confidence: link.confidence });
+    groups.set(link.predicate, list);
+  }
+  detailGroups.value = [...groups.entries()]
+    .map(([predicate, rows]) => ({
+      predicate,
+      rows: rows.sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)),
+    }))
+    .sort((a, b) => b.rows.length - a.rows.length);
+  detailSources.value = (node?.papers ?? []).map((paperId) => ({
+    paperId,
+    title: titles.get(paperId) ?? `文献 ${paperId}`,
+  }));
+}
+
+function closeDetail(): void {
+  detailKey.value = null;
+  detailEntity.value = null;
+}
+
+function onSelect(node: GlobeNode | null): void {
+  if (node) fillDetail(node.key);
+  else closeDetail();
+}
+
+function onDetailFocus(): void {
+  const key = detailKey.value;
+  if (key === null) return;
+  closeDetail();
+  globe.value?.focusNode(key);
+}
+
+/** 来源文献行：退出大脑视图并打开那篇文献（示意）。 */
+function onDetailOpenPaper(source: DetailSource): void {
+  emit("close");
+  requestOpenPaper(source.paperId, 1);
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
@@ -256,7 +328,26 @@ function escapeHtml(text: string): string {
         :graph="globeData"
         @status="globeStatus = $event"
         @hover="onGlobeHover"
+        @select="onSelect"
       />
+      <!-- 知识详情面板（v0.4 R2/T2）：右滑出的浮层（右栏宽度），球体留在左侧可见。 -->
+      <div class="bv-detail-layer">
+        <KnowledgeDetail
+          :open="detailKey !== null"
+          :title="detailEntity?.name ?? ''"
+          :subtitle="detailEntity?.nameZh || '实体'"
+          :kind="
+            detailEntity
+              ? (state.graph?.nodes.find((item) => item.key === detailKey)?.entityType ?? '')
+              : ''
+          "
+          :groups="detailGroups"
+          :sources="detailSources"
+          @close="closeDetail"
+          @open-paper="onDetailOpenPaper"
+          @focus="onDetailFocus"
+        />
+      </div>
       <div ref="card" class="bv-card" hidden></div>
       <p v-if="state.loading" class="bv-note" data-testid="brain-loading">载入全库图谱…</p>
       <p v-if="state.error !== ''" class="bv-note is-error" data-testid="brain-error">
@@ -304,6 +395,8 @@ function escapeHtml(text: string): string {
 
 .bv-search {
   flex: 1;
+  /* 允许压到内容宽以下：默认窗宽下头部放不下时，搜索行内容会顶着状态行画（真窗口 1280 实测）。 */
+  min-width: 0;
   max-width: 320px;
 }
 
@@ -342,6 +435,21 @@ function escapeHtml(text: string): string {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* 详情面板浮层（右栏宽度）：kd-panel 在层里 inset 0，球体留在层外左侧可见。 */
+.bv-detail-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 80%);
+  z-index: 30;
+  pointer-events: none;
+}
+
+.bv-detail-layer :deep(.kd-panel) {
+  pointer-events: auto;
 }
 
 .bv-card {

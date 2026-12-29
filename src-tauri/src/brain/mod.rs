@@ -91,6 +91,8 @@ pub struct GraphNode {
     pub name: String,
     /// 中文译名（五期 UX1/G3；没有为空串）。
     pub name_zh: String,
+    /// 实体类型（抽取时给的 method / dataset / metric / concept / task / other，可为空串）。
+    pub entity_type: String,
     pub mention_count: i64,
     pub first_seen_segment: i64,
 }
@@ -345,7 +347,7 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
     {
         let mut stmt = conn
             .prepare(
-                "SELECT id, name, name_zh, mention_count, first_seen_segment FROM kg_entities
+                "SELECT id, name, name_zh, entity_type, mention_count, first_seen_segment FROM kg_entities
                  WHERE paper_id = ?1 ORDER BY mention_count DESC, id",
             )
             .map_err(|e| e.to_string())?;
@@ -355,8 +357,9 @@ pub fn paper_subgraph(conn: &Connection, paper_id: i64) -> Result<Subgraph, Stri
                     id: row.get(0)?,
                     name: row.get(1)?,
                     name_zh: row.get(2)?,
-                    mention_count: row.get(3)?,
-                    first_seen_segment: row.get(4)?,
+                    entity_type: row.get(3)?,
+                    mention_count: row.get(4)?,
+                    first_seen_segment: row.get(5)?,
                 })
             })
             .map_err(|e| e.to_string())?;

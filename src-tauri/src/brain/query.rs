@@ -18,6 +18,8 @@ pub struct MergedNode {
     pub name: String,
     /// 中文译名（任一篇里有就用；跨篇不一致取先到的）。
     pub name_zh: String,
+    /// 实体类型（多篇里第一个非空的；抽取时给出，可为空串）。
+    pub entity_type: String,
     /// 出现过该实体的文献 id（升序）。
     pub papers: Vec<i64>,
     pub mention_count: i64,
@@ -68,13 +70,15 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
         display_mentions: i64,
         mentions: i64,
         zh: String,
+        entity_type: String,
     }
     let mut names: HashMap<String, Acc> = HashMap::new();
     let mut papers: HashMap<String, Vec<i64>> = HashMap::new();
     {
-        let mut stmt = conn
-            .prepare("SELECT name, name_norm, paper_id, mention_count, name_zh FROM kg_entities")
-            .map_err(|e| e.to_string())?;
+        let mut stmt = conn.prepare(
+            "SELECT name, name_norm, paper_id, mention_count, name_zh, entity_type FROM kg_entities",
+        )
+        .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |row| {
                 Ok((
@@ -83,16 +87,19 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                     row.get::<_, i64>(2)?,
                     row.get::<_, i64>(3)?,
                     row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (name, norm, paper_id, mentions, zh) = row.map_err(|e| e.to_string())?;
+            let (name, norm, paper_id, mentions, zh, entity_type) =
+                row.map_err(|e| e.to_string())?;
             let slot = names.entry(norm.clone()).or_insert(Acc {
                 display: name.clone(),
                 display_mentions: 0,
                 mentions: 0,
                 zh: String::new(),
+                entity_type: String::new(),
             });
             slot.mentions += mentions;
             if mentions > slot.display_mentions {
@@ -101,6 +108,9 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
             }
             if slot.zh.is_empty() && !zh.is_empty() {
                 slot.zh = zh;
+            }
+            if slot.entity_type.is_empty() && !entity_type.is_empty() {
+                slot.entity_type = entity_type;
             }
             let list = papers.entry(norm).or_default();
             if !list.contains(&paper_id) {
@@ -189,6 +199,7 @@ pub fn library_graph(conn: &Connection, node_cap: usize) -> Result<LibraryGraph,
                 key: norm.clone(),
                 name: acc.display.clone(),
                 name_zh: acc.zh.clone(),
+                entity_type: acc.entity_type.clone(),
                 papers: list,
                 mention_count: acc.mentions,
                 degree: *degree.get(norm).unwrap_or(&0),

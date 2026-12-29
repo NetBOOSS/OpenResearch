@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import KnowledgePanel from "../KnowledgePanel.vue";
+import MiniGraph2d from "../MiniGraph2d.vue";
 import type { PaperExtraction, Subgraph } from "../../../api/brain";
 import type { PaperRecord } from "../../../api/library";
 
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   kgReextractPaper: vi.fn(),
   requestKnowledgeJump: vi.fn(),
   requestOpenPaper: vi.fn(),
+  requestKnowledgeFocus: vi.fn(),
 }));
 
 vi.mock("../../../api/brain", () => ({
@@ -26,7 +28,9 @@ vi.mock("../../../api/brain", () => ({
 
 vi.mock("../../../reader/knowledgeStore", () => ({
   requestKnowledgeJump: mocks.requestKnowledgeJump,
+  requestKnowledgeFocus: mocks.requestKnowledgeFocus,
   knowledgeJump: { value: null },
+  knowledgeFocus: { value: null },
 }));
 
 vi.mock("../../../ai/refs", () => ({
@@ -58,11 +62,39 @@ function subgraph(): Subgraph {
   return {
     paperId: 8,
     nodes: [
-      { id: 1, name: "R-GCN", nameZh: "关系图卷积网络", mentionCount: 9, firstSeenSegment: 1 },
-      { id: 2, name: "message passing", nameZh: "消息传递", mentionCount: 5, firstSeenSegment: 2 },
-      { id: 3, name: "FB15k-237", nameZh: "", mentionCount: 3, firstSeenSegment: 3 },
+      {
+        id: 1,
+        name: "R-GCN",
+        nameZh: "关系图卷积网络",
+        entityType: "method",
+        mentionCount: 9,
+        firstSeenSegment: 1,
+      },
+      {
+        id: 2,
+        name: "message passing",
+        nameZh: "消息传递",
+        entityType: "concept",
+        mentionCount: 5,
+        firstSeenSegment: 2,
+      },
+      {
+        id: 3,
+        name: "FB15k-237",
+        nameZh: "",
+        entityType: "dataset",
+        mentionCount: 3,
+        firstSeenSegment: 3,
+      },
       // 身翻译（模型按原样返回的标识名）不该显示成「PubHealth · PubHealth」。
-      { id: 4, name: "PubHealth", nameZh: "PubHealth", mentionCount: 2, firstSeenSegment: 4 },
+      {
+        id: 4,
+        name: "PubHealth",
+        nameZh: "PubHealth",
+        entityType: "",
+        mentionCount: 2,
+        firstSeenSegment: 4,
+      },
     ],
     edges: [
       {
@@ -160,6 +192,59 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     expect(rows[0].text()).toContain("message passing");
     expect(rows[0].text()).toContain("P1 · 段2");
     expect(rows[0].text()).toContain("0.92");
+  });
+
+  it("知识详情面板（v0.4 R2/T2）：点三元组行的主语打开，按谓词分组、可跳出处、可聚焦", async () => {
+    const wrapper = await open();
+    // 点第一行的主语（R-GCN）：面板滑出，标题双语、类型、按谓词分组。
+    await wrapper.find('[data-testid="triple-subject"]').trigger("click");
+    const panel = wrapper.find('[data-testid="knowledge-detail"]');
+    expect(panel.classes()).toContain("is-open");
+    expect(panel.find('[data-testid="knowledge-detail-title"]').text()).toBe("R-GCN");
+    expect(panel.find('[data-testid="knowledge-detail-sub"]').text()).toBe(
+      "关系图卷积网络 · method",
+    );
+    const rows = panel.findAll('[data-testid="knowledge-detail-row"]');
+    // R-GCN 相关的三条：采用 + 评估于 + ←对比（PubHealth 发）。
+    expect(rows.length).toBe(3);
+    expect(rows[0].text()).toContain("message passing · 消息传递");
+    expect(rows[0].text()).toContain("跳出处");
+    expect(rows[2].text()).toContain("PubHealth");
+    expect(rows[2].text()).toContain("←");
+
+    // 跳出处：翻页 + 高亮走总线（面板留着，读者可以回来）。
+    await rows[0].find(".kd-jump").trigger("click");
+    expect(mocks.requestKnowledgeJump).toHaveBeenLastCalledWith(8, 1, "R-GCN");
+    expect(panel.classes()).toContain("is-open");
+
+    // 来源文献行：本文 + 最早出现页。
+    const source = panel.find('[data-testid="knowledge-detail-source"]');
+    expect(source.text()).toContain("Grounding LLM Reasoning");
+    expect(source.text()).toContain("p.1");
+
+    // 在图谱中聚焦：发总线请求 + 向上发 expand（开 3D 全屏），面板收起。
+    await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
+    expect(mocks.requestKnowledgeFocus).toHaveBeenLastCalledWith("1");
+    expect(wrapper.emitted("expand")).toHaveLength(1);
+    expect(panel.classes()).not.toContain("is-open");
+
+    // 关闭按钮也收面板。
+    await wrapper.find('[data-testid="triple-subject"]').trigger("click");
+    await wrapper.find('[data-testid="knowledge-detail-close"]').trigger("click");
+    expect(panel.classes()).not.toContain("is-open");
+  });
+
+  it("2D 小图点节点也开详情面板（v0.4 R2/T2）", async () => {
+    const wrapper = await open();
+    (
+      wrapper.findComponent(MiniGraph2d).vm as unknown as {
+        $emit: (event: string, id: number) => void;
+      }
+    ).$emit("select", 2);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="knowledge-detail"]').classes()).toContain("is-open");
+    expect(wrapper.find('[data-testid="knowledge-detail-title"]').text()).toBe("message passing");
+    expect(wrapper.find('[data-testid="knowledge-detail-sub"]').text()).toContain("concept");
   });
 
   it("谓词筛选与排序切换", async () => {

@@ -26,3 +26,20 @@ export function requestKnowledgeJump(paperId: number, page: number, text: string
     nonce: (current?.nonce ?? 0) + 1,
   };
 }
+
+/**
+ * 「在图谱中聚焦」的请求（五期 v0.4 R2/T2）：知识详情面板的按钮发它，知识 3D 全屏
+ * watch 它——挂载时与开着时都接：定位该实体并点亮邻域。
+ */
+export interface KnowledgeFocus {
+  /** 实体的视图键（论文级 = 实体 id 的字符串形式；全库级 = 归一名）。 */
+  key: string;
+  nonce: number;
+}
+
+export const knowledgeFocus = ref<KnowledgeFocus | null>(null);
+
+export function requestKnowledgeFocus(key: string): void {
+  const current = knowledgeFocus.value;
+  knowledgeFocus.value = { key, nonce: (current?.nonce ?? 0) + 1 };
+}

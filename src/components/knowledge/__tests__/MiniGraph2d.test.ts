@@ -9,10 +9,38 @@ function graph(): Subgraph {
   return {
     paperId: 8,
     nodes: [
-      { id: 1, name: "R-GCN", nameZh: "关系图卷积网络", mentionCount: 9, firstSeenSegment: 1 },
-      { id: 2, name: "message passing", nameZh: "消息传递", mentionCount: 5, firstSeenSegment: 2 },
-      { id: 3, name: "FB15k-237", nameZh: "", mentionCount: 3, firstSeenSegment: 3 },
-      { id: 4, name: "PubHealth", nameZh: "PubHealth", mentionCount: 2, firstSeenSegment: 4 },
+      {
+        id: 1,
+        name: "R-GCN",
+        nameZh: "关系图卷积网络",
+        entityType: "method",
+        mentionCount: 9,
+        firstSeenSegment: 1,
+      },
+      {
+        id: 2,
+        name: "message passing",
+        nameZh: "消息传递",
+        entityType: "concept",
+        mentionCount: 5,
+        firstSeenSegment: 2,
+      },
+      {
+        id: 3,
+        name: "FB15k-237",
+        nameZh: "",
+        entityType: "dataset",
+        mentionCount: 3,
+        firstSeenSegment: 3,
+      },
+      {
+        id: 4,
+        name: "PubHealth",
+        nameZh: "PubHealth",
+        entityType: "",
+        mentionCount: 2,
+        firstSeenSegment: 4,
+      },
     ],
     edges: [
       {
@@ -53,6 +81,30 @@ function graph(): Subgraph {
 }
 
 describe("MiniGraph2d（四期 M2：知识页的 2D 小图）", () => {
+  it("点节点发 select（v0.4 R2/T2：接知识详情面板）", async () => {
+    const wrapper = mount(MiniGraph2d, { props: { graph: graph() }, attachTo: document.body });
+    await flushPromises();
+    const canvas = wrapper.find("canvas");
+    // 网格扫描找一个命中位置（有气泡冒出来 = 指针在节点上）。
+    let hit: { x: number; y: number } | null = null;
+    for (let y = 3; y < 220 && hit === null; y += 6) {
+      for (let x = 3; x < 300 && hit === null; x += 6) {
+        await canvas.trigger("pointermove", { clientX: x, clientY: y });
+        if (wrapper.find(".kg-tip").exists()) {
+          hit = { x, y };
+        }
+      }
+    }
+    // 扫描应当能碰到至少一个节点。
+    expect(hit).not.toBeNull();
+    (canvas.element as HTMLElement).dispatchEvent(
+      new MouseEvent("click", { clientX: hit!.x, clientY: hit!.y, bubbles: true }),
+    );
+    const select = wrapper.emitted("select");
+    expect(select).toHaveLength(1);
+    expect([1, 2, 3, 4]).toContain(select![0][0]);
+  });
+
   it("悬停气泡双名（UX1/G3）：「名 · 译名 · 度 N」；身翻译与没译名的只写名", async () => {
     const wrapper = mount(MiniGraph2d, { props: { graph: graph() }, attachTo: document.body });
     await flushPromises();

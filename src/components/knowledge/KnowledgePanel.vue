@@ -18,9 +18,11 @@ import {
   type Subgraph,
 } from "../../api/brain";
 import type { PaperRecord } from "../../api/library";
-import { requestKnowledgeJump } from "../../reader/knowledgeStore";
+import { requestKnowledgeJump, requestKnowledgeFocus } from "../../reader/knowledgeStore";
 import { requestOpenPaper } from "../../ai/refs";
 import MiniGraph2d from "./MiniGraph2d.vue";
+import KnowledgeDetail from "./KnowledgeDetail.vue";
+import type { DetailGroup, DetailRow, DetailSource } from "./KnowledgeDetail.vue";
 import AppIcon from "../common/AppIcon.vue";
 
 const props = defineProps<{ paper: PaperRecord }>();
@@ -127,6 +129,98 @@ const nodeRawNames = computed(() => {
   }
   return map;
 });
+
+// ── 知识详情面板（v0.4 R2/T2）：点三元组行的主 / 宾语、点 2D 小图节点都会打开。 ──
+const detailKey = ref<number | null>(null);
+
+function openDetail(id: number): void {
+  detailKey.value = id;
+}
+
+function closeDetail(): void {
+  detailKey.value = null;
+}
+
+const detailEntity = computed(() => {
+  if (detailKey.value === null) return null;
+  return state.graph?.nodes.find((node) => node.id === detailKey.value) ?? null;
+});
+
+/** 相关三元组按谓词分组（本实体是主语或宾语），组内按置信度降序；对端实体显示双名。 */
+const detailGroups = computed<DetailGroup[]>(() => {
+  const key = detailKey.value;
+  const graph = state.graph;
+  if (key === null || !graph) return [];
+  const nameOf = (id: number) => nodeNames.value.get(id) ?? `#${id}`;
+  const groups = new Map<string, DetailRow[]>();
+  for (const edge of graph.edges) {
+    let direction: "out" | "in";
+    let other: string;
+    if (edge.subjectId === key) {
+      direction = "out";
+      other = nameOf(edge.objectId);
+    } else if (edge.objectId === key) {
+      direction = "in";
+      other = nameOf(edge.subjectId);
+    } else {
+      continue;
+    }
+    const list = groups.get(edge.predicate) ?? [];
+    list.push({
+      other,
+      direction,
+      confidence: edge.confidence,
+      page: edge.sourcePage,
+      segment: edge.sourceSegment,
+      edited: edge.edited,
+    });
+    groups.set(edge.predicate, list);
+  }
+  return [...groups.entries()]
+    .map(([predicate, rows]) => ({
+      predicate,
+      rows: rows.sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)),
+    }))
+    .sort((a, b) => b.rows.length - a.rows.length);
+});
+
+/** 来源文献：论文级就一篇（本文），页码取相关三元组里最早出现的。 */
+const detailSources = computed<DetailSource[]>(() => {
+  const key = detailKey.value;
+  const graph = state.graph;
+  if (key === null || !graph) return [];
+  const pages = graph.edges
+    .filter((edge) => edge.subjectId === key || edge.objectId === key)
+    .map((edge) => edge.sourcePage);
+  return [
+    {
+      paperId: props.paper.id,
+      title: props.paper.title,
+      page: pages.length > 0 ? Math.min(...pages) : undefined,
+    },
+  ];
+});
+
+/** 跳出处：翻到来源页并在文本层里闪实体原文（面板留着，读者可以回来继续看）。 */
+function onDetailJump(row: DetailRow): void {
+  if (row.page == null) return;
+  requestKnowledgeJump(props.paper.id, row.page, detailEntity.value?.name ?? row.other);
+}
+
+/** 来源文献行：打开那篇文献（示意）。 */
+function onDetailOpenPaper(source: DetailSource): void {
+  closeDetail();
+  requestOpenPaper(source.paperId, source.page ?? 1);
+}
+
+/** 在图谱中聚焦：开 3D 全屏并定位该实体 + 点亮邻域（经总线，全屏挂载时接住）。 */
+function onDetailFocus(): void {
+  const key = detailKey.value;
+  if (key === null) return;
+  closeDetail();
+  requestKnowledgeFocus(String(key));
+  emit("expand");
+}
 
 const predicates = computed(() => {
   const counts = new Map<string, number>();
@@ -249,233 +343,254 @@ async function confirmDelete(relationId: number) {
 </script>
 
 <template>
-  <section class="knowledge-pane" data-testid="knowledge-pane">
-    <!-- 状态条 -->
-    <div class="kp-status" data-testid="knowledge-status">
-      <p class="meta-note kp-status-text" data-testid="knowledge-status-text">{{ statusText }}</p>
-      <div class="kp-status-actions">
-        <button
-          v-if="canExtractNow"
-          type="button"
-          class="btn btn-primary btn-sm"
-          data-testid="knowledge-extract-now"
-          @click="extractNow()"
-        >
-          {{ state.extraction?.status === "failed" ? "重试抽取" : "立即抽取" }}
-        </button>
-        <div v-if="state.extraction?.status === 'done'" class="kp-menu">
+  <div class="kp-root" data-testid="knowledge-pane">
+    <section class="knowledge-pane">
+      <!-- 状态条 -->
+      <div class="kp-status" data-testid="knowledge-status">
+        <p class="meta-note kp-status-text" data-testid="knowledge-status-text">{{ statusText }}</p>
+        <div class="kp-status-actions">
           <button
+            v-if="canExtractNow"
             type="button"
-            class="icon-btn"
-            data-testid="knowledge-menu"
-            title="更多操作"
-            aria-label="更多操作"
-            @click="menuOpen = !menuOpen"
+            class="btn btn-primary btn-sm"
+            data-testid="knowledge-extract-now"
+            @click="extractNow()"
           >
-            <AppIcon name="dots" />
+            {{ state.extraction?.status === "failed" ? "重试抽取" : "立即抽取" }}
           </button>
-          <div v-if="menuOpen" class="kp-menu-list" data-testid="knowledge-menu-list">
+          <div v-if="state.extraction?.status === 'done'" class="kp-menu">
             <button
               type="button"
-              class="kp-menu-item"
-              data-testid="knowledge-reextract"
-              title="按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）"
-              @click="reextract()"
+              class="icon-btn"
+              data-testid="knowledge-menu"
+              title="更多操作"
+              aria-label="更多操作"
+              @click="menuOpen = !menuOpen"
             >
-              重新抽取本文
+              <AppIcon name="dots" />
             </button>
+            <div v-if="menuOpen" class="kp-menu-list" data-testid="knowledge-menu-list">
+              <button
+                type="button"
+                class="kp-menu-item"
+                data-testid="knowledge-reextract"
+                title="按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）"
+                @click="reextract()"
+              >
+                重新抽取本文
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 子图 + 全屏入口 -->
-    <div class="kp-graph-block">
-      <div class="kp-graph-head">
-        <span class="kp-block-title">本文子图</span>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm"
-          data-testid="knowledge-expand"
-          :disabled="(state.graph?.nodes.length ?? 0) === 0"
-          @click="emit('expand')"
+      <!-- 子图 + 全屏入口 -->
+      <div class="kp-graph-block">
+        <div class="kp-graph-head">
+          <span class="kp-block-title">本文子图</span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            data-testid="knowledge-expand"
+            :disabled="(state.graph?.nodes.length ?? 0) === 0"
+            @click="emit('expand')"
+          >
+            3D 全屏
+          </button>
+        </div>
+        <MiniGraph2d
+          v-if="(state.graph?.nodes.length ?? 0) > 0"
+          :graph="state.graph!"
+          @select="openDetail"
+        />
+        <p
+          v-else-if="!state.loading"
+          class="meta-note kp-empty"
+          data-testid="knowledge-graph-empty"
         >
-          3D 全屏
-        </button>
-      </div>
-      <MiniGraph2d v-if="(state.graph?.nodes.length ?? 0) > 0" :graph="state.graph!" />
-      <p v-else-if="!state.loading" class="meta-note kp-empty" data-testid="knowledge-graph-empty">
-        还没有可展示的子图{{ canExtractNow ? "，先抽取一次" : "" }}。
-      </p>
-    </div>
-
-    <!-- 三元组列表 -->
-    <div class="kp-list-block">
-      <div class="kp-list-toolbar">
-        <span class="kp-block-title">三元组（{{ rows.length }}）</span>
-        <select
-          v-model="filterPredicate"
-          class="kp-filter"
-          aria-label="按谓词筛选"
-          data-testid="knowledge-filter"
-        >
-          <option value="">全部谓词</option>
-          <option v-for="[norm, count] in predicates" :key="norm" :value="norm">
-            {{ norm }}（{{ count }}）
-          </option>
-        </select>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm"
-          data-testid="knowledge-sort"
-          @click="sortBy = sortBy === 'confidence' ? 'subject' : 'confidence'"
-        >
-          {{ sortBy === "confidence" ? "按置信度" : "按主语" }}
-        </button>
+          还没有可展示的子图{{ canExtractNow ? "，先抽取一次" : "" }}。
+        </p>
       </div>
 
-      <ul class="kp-list" data-testid="knowledge-list">
-        <li
-          v-for="{ edge, subject, object } in rows"
-          :key="edge.id"
-          class="kp-row"
-          :data-testid="`knowledge-row-${edge.id}`"
-        >
-          <template v-if="editing === edge.id">
-            <div class="kp-edit" :data-testid="`knowledge-edit-${edge.id}`">
-              <input v-model="editDraft.subject" class="kp-edit-input" aria-label="主语" />
-              <input
-                v-model="editDraft.predicate"
-                class="kp-edit-input kp-edit-mid"
-                aria-label="谓词"
-              />
-              <input v-model="editDraft.object" class="kp-edit-input" aria-label="宾语" />
-              <span class="kp-edit-actions">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  :data-testid="`knowledge-save-${edge.id}`"
-                  @click="saveEdit(edge.id)"
-                >
-                  保存
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  :data-testid="`knowledge-cancel-${edge.id}`"
-                  @click="editing = null"
-                >
-                  取消
-                </button>
-              </span>
-            </div>
-          </template>
-          <template v-else-if="deleting === edge.id">
-            <div class="kp-delete" :data-testid="`knowledge-confirm-${edge.id}`">
-              <span class="kp-delete-text">删除这条三元组？</span>
-              <span class="kp-edit-actions">
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  :data-testid="`knowledge-delete-yes-${edge.id}`"
-                  @click="confirmDelete(edge.id)"
-                >
-                  删除
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
-                  :data-testid="`knowledge-delete-no-${edge.id}`"
-                  @click="deleting = null"
-                >
-                  取消
-                </button>
-              </span>
-            </div>
-          </template>
-          <template v-else>
-            <p class="kp-triple">
-              <span class="kp-entity" :title="subject">{{ subject }}</span>
-              <span class="kp-predicate mono" :title="edge.predicateNorm"
-                >—{{ edge.predicate }}→</span
-              >
-              <span class="kp-entity" :title="object">{{ object }}</span>
-            </p>
-            <!-- 行尾：出处 + 置信度小点 + 置信度；人工编辑过的标「已编辑」（重新抽取时它会保留）。
-                 置信度点（v0.4 R1/T4）：绿 ≥0.8、黄 ≥0.5、灰 <0.5。 -->
-            <p class="kp-row-meta mono">
-              P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} ·
-              <span
-                v-if="!edge.edited"
-                class="dot"
-                :class="
-                  edge.confidence >= 0.8
-                    ? 'dot-green'
-                    : edge.confidence >= 0.5
-                      ? 'dot-yellow'
-                      : 'dot-grey'
-                "
-                role="img"
-                :aria-label="`置信度 ${edge.confidence.toFixed(2)}`"
-                :title="`置信度 ${edge.confidence.toFixed(2)}`"
-              ></span>
-              {{ edge.edited ? "已编辑" : edge.confidence.toFixed(2) }}
-            </p>
-            <span class="kp-row-actions">
-              <button
-                type="button"
-                class="icon-btn kp-action"
-                :data-testid="`knowledge-jump-${edge.id}`"
-                title="跳到出处"
-                aria-label="跳到出处"
-                @click="jumpToSource(edge, subject, object)"
-              >
-                <AppIcon name="crosshair" />
-              </button>
-              <button
-                type="button"
-                class="icon-btn kp-action"
-                :data-testid="`knowledge-edit-btn-${edge.id}`"
-                title="编辑"
-                aria-label="编辑"
-                @click="
-                  startEdit(
-                    edge,
-                    nodeRawNames.get(edge.subjectId) ?? subject,
-                    edge.predicate,
-                    nodeRawNames.get(edge.objectId) ?? object,
-                  )
-                "
-              >
-                <AppIcon name="pencil" />
-              </button>
-              <button
-                type="button"
-                class="icon-btn kp-action"
-                :data-testid="`knowledge-delete-btn-${edge.id}`"
-                title="删除"
-                aria-label="删除"
-                @click="deleting = edge.id"
-              >
-                <AppIcon name="trash" />
-              </button>
-            </span>
-          </template>
-        </li>
-      </ul>
-      <p
-        v-if="!state.loading && rows.length === 0"
-        class="meta-note kp-empty"
-        data-testid="knowledge-list-empty"
-      >
-        没有三元组{{ filterPredicate !== "" ? "（换个谓词筛选）" : "" }}。
-      </p>
-    </div>
+      <!-- 三元组列表 -->
+      <div class="kp-list-block">
+        <div class="kp-list-toolbar">
+          <span class="kp-block-title">三元组（{{ rows.length }}）</span>
+          <select
+            v-model="filterPredicate"
+            class="kp-filter"
+            aria-label="按谓词筛选"
+            data-testid="knowledge-filter"
+          >
+            <option value="">全部谓词</option>
+            <option v-for="[norm, count] in predicates" :key="norm" :value="norm">
+              {{ norm }}（{{ count }}）
+            </option>
+          </select>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            data-testid="knowledge-sort"
+            @click="sortBy = sortBy === 'confidence' ? 'subject' : 'confidence'"
+          >
+            {{ sortBy === "confidence" ? "按置信度" : "按主语" }}
+          </button>
+        </div>
 
-    <p v-if="state.error !== ''" class="meta-note is-error" data-testid="knowledge-error">
-      {{ state.error }}
-    </p>
-  </section>
+        <ul class="kp-list" data-testid="knowledge-list">
+          <li
+            v-for="{ edge, subject, object } in rows"
+            :key="edge.id"
+            class="kp-row"
+            :data-testid="`knowledge-row-${edge.id}`"
+          >
+            <template v-if="editing === edge.id">
+              <div class="kp-edit" :data-testid="`knowledge-edit-${edge.id}`">
+                <input v-model="editDraft.subject" class="kp-edit-input" aria-label="主语" />
+                <input
+                  v-model="editDraft.predicate"
+                  class="kp-edit-input kp-edit-mid"
+                  aria-label="谓词"
+                />
+                <input v-model="editDraft.object" class="kp-edit-input" aria-label="宾语" />
+                <span class="kp-edit-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    :data-testid="`knowledge-save-${edge.id}`"
+                    @click="saveEdit(edge.id)"
+                  >
+                    保存
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    :data-testid="`knowledge-cancel-${edge.id}`"
+                    @click="editing = null"
+                  >
+                    取消
+                  </button>
+                </span>
+              </div>
+            </template>
+            <template v-else-if="deleting === edge.id">
+              <div class="kp-delete" :data-testid="`knowledge-confirm-${edge.id}`">
+                <span class="kp-delete-text">删除这条三元组？</span>
+                <span class="kp-edit-actions">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    :data-testid="`knowledge-delete-yes-${edge.id}`"
+                    @click="confirmDelete(edge.id)"
+                  >
+                    删除
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    :data-testid="`knowledge-delete-no-${edge.id}`"
+                    @click="deleting = null"
+                  >
+                    取消
+                  </button>
+                </span>
+              </div>
+            </template>
+            <template v-else>
+              <p class="kp-triple">
+                <span
+                  class="kp-entity is-link"
+                  :title="`${subject} · 查看知识详情`"
+                  data-testid="triple-subject"
+                  @click.stop="openDetail(edge.subjectId)"
+                  >{{ subject }}</span
+                >
+                <span class="kp-predicate mono" :title="edge.predicateNorm"
+                  >—{{ edge.predicate }}→</span
+                >
+                <span
+                  class="kp-entity is-link"
+                  :title="`${object} · 查看知识详情`"
+                  data-testid="triple-object"
+                  @click.stop="openDetail(edge.objectId)"
+                  >{{ object }}</span
+                >
+              </p>
+              <!-- 行尾：出处 + 置信度；人工编辑过的标「已编辑」（重新抽取时它会保留）。 -->
+              <p class="kp-row-meta mono">
+                P{{ edge.sourcePage }} · 段{{ edge.sourceSegment }} ·
+                {{ edge.edited ? "已编辑" : edge.confidence.toFixed(2) }}
+              </p>
+              <span class="kp-row-actions">
+                <button
+                  type="button"
+                  class="icon-btn kp-action"
+                  :data-testid="`knowledge-jump-${edge.id}`"
+                  title="跳到出处"
+                  aria-label="跳到出处"
+                  @click="jumpToSource(edge, subject, object)"
+                >
+                  <AppIcon name="crosshair" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn kp-action"
+                  :data-testid="`knowledge-edit-btn-${edge.id}`"
+                  title="编辑"
+                  aria-label="编辑"
+                  @click="
+                    startEdit(
+                      edge,
+                      nodeRawNames.get(edge.subjectId) ?? subject,
+                      edge.predicate,
+                      nodeRawNames.get(edge.objectId) ?? object,
+                    )
+                  "
+                >
+                  <AppIcon name="pencil" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn kp-action"
+                  :data-testid="`knowledge-delete-btn-${edge.id}`"
+                  title="删除"
+                  aria-label="删除"
+                  @click="deleting = edge.id"
+                >
+                  <AppIcon name="trash" />
+                </button>
+              </span>
+            </template>
+          </li>
+        </ul>
+        <p
+          v-if="!state.loading && rows.length === 0"
+          class="meta-note kp-empty"
+          data-testid="knowledge-list-empty"
+        >
+          没有三元组{{ filterPredicate !== "" ? "（换个谓词筛选）" : "" }}。
+        </p>
+      </div>
+
+      <p v-if="state.error !== ''" class="meta-note is-error" data-testid="knowledge-error">
+        {{ state.error }}
+      </p>
+    </section>
+    <!-- 知识详情面板（v0.4 R2/T2）：盖在整个工具箱面板上，右滑出。 -->
+    <KnowledgeDetail
+      :open="detailKey !== null"
+      :title="detailEntity?.name ?? ''"
+      :subtitle="detailEntity?.nameZh || '实体'"
+      :kind="detailEntity?.entityType ?? ''"
+      :groups="detailGroups"
+      :sources="detailSources"
+      can-jump
+      @close="closeDetail"
+      @jump="onDetailJump"
+      @open-paper="onDetailOpenPaper"
+      @focus="onDetailFocus"
+    />
+  </div>
 </template>
 
 <style scoped>
@@ -487,6 +602,15 @@ async function confirmDelete(relationId: number) {
   flex: 1;
   overflow-y: auto;
   padding: var(--space-3, 12px);
+}
+
+/* 详情面板的定位上下文（面板 absolute inset 0 盖住整个工具箱面板，右滑出）。 */
+.kp-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }
 
 .kp-status {
@@ -608,6 +732,16 @@ async function confirmDelete(relationId: number) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 可点进知识详情的实体（v0.4 R2/T2）：主 / 宾语两处都能点。 */
+.kp-entity.is-link {
+  cursor: pointer;
+}
+
+.kp-entity.is-link:hover {
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 .kp-predicate {

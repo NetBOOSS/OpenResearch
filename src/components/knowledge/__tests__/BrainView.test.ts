@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import BrainView from "../BrainView.vue";
 import BrainGlobe from "../BrainGlobe.vue";
+import { openRequest } from "../../../ai/refs";
 import type { BrainStatus, LibraryGraph } from "../../../api/brain";
 
 const mocks = vi.hoisted(() => ({
@@ -30,15 +31,25 @@ function graph(): LibraryGraph {
         key: "attention",
         name: "Attention",
         nameZh: "注意力",
+        entityType: "method",
         papers: [1],
         mentionCount: 9,
         degree: 3,
       },
-      { key: "bert", name: "BERT", nameZh: "", papers: [2], mentionCount: 6, degree: 2 },
+      {
+        key: "bert",
+        name: "BERT",
+        nameZh: "",
+        entityType: "model",
+        papers: [2],
+        mentionCount: 6,
+        degree: 2,
+      },
       {
         key: "transformer",
         name: "Transformer",
         nameZh: "变换器",
+        entityType: "method",
         papers: [1, 2],
         mentionCount: 12,
         degree: 4,
@@ -104,14 +115,17 @@ beforeEach(() => {
 });
 
 /** 拿 BrainGlobe 里那台真引擎（script setup 的 expose 在 VTU 的 vm / exposed 两处都可能）。 */
-function globeEngineOf(wrapper: ReturnType<typeof mount>): { ignite: (query: string) => void } {
+function globeEngineOf(wrapper: ReturnType<typeof mount>): {
+  ignite: (query: string) => void;
+  focusNode: (key: string) => void;
+} {
   const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
     engine?: () => { ignite: (query: string) => void } | null;
     exposed?: { engine?: () => { ignite: (query: string) => void } | null };
   };
   const engine = vm.engine?.() ?? vm.exposed?.engine?.();
   expect(engine, "球体引擎应当已经建好").toBeTruthy();
-  return engine as { ignite: (query: string) => void };
+  return engine as { ignite: (query: string) => void; focusNode: (key: string) => void };
 }
 
 describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
@@ -198,6 +212,45 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     globe.vm.$emit("hover", null, 0, 0);
     await flushPromises();
     expect((card.element as HTMLElement).hidden).toBe(true);
+  });
+
+  it("点球体节点开详情面板（v0.4 R2/T2，全库级）：分组、来源文献行；聚焦走引擎；来源行退出并开文献", async () => {
+    const wrapper = await open();
+    const globe = wrapper.findComponent(BrainGlobe);
+    const engine = globeEngineOf(wrapper);
+    const focus = vi.spyOn(engine, "focusNode");
+    globe.vm.$emit("select", {
+      key: "attention",
+      name: "Attention",
+      nameZh: "注意力",
+      mentionCount: 9,
+    });
+    await flushPromises();
+    const panel = wrapper.find('[data-testid="knowledge-detail"]');
+    expect(panel.classes()).toContain("is-open");
+    expect(panel.find('[data-testid="knowledge-detail-title"]').text()).toBe("Attention");
+    expect(panel.find('[data-testid="knowledge-detail-sub"]').text()).toContain("注意力");
+    expect(panel.findAll('[data-testid="knowledge-detail-row"]')).toHaveLength(1);
+    expect(panel.text()).toContain("Attention Is All You Need");
+    // 全库级的边没有页码出处：行上没有「跳出处」。
+    expect(panel.find(".kd-jump").exists()).toBe(false);
+
+    // 聚焦：透传给引擎，面板收起。
+    await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
+    expect(focus).toHaveBeenCalledWith("attention");
+    expect(panel.classes()).not.toContain("is-open");
+
+    // 再开一次，来源文献行：退出大脑视图并打开那篇文献。
+    globe.vm.$emit("select", {
+      key: "attention",
+      name: "Attention",
+      nameZh: "注意力",
+      mentionCount: 9,
+    });
+    await flushPromises();
+    await panel.find('[data-testid="knowledge-detail-source"]').trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+    expect(openRequest.value?.paperId).toBe(1);
   });
 
   it("API 失败：错误行可见", async () => {
