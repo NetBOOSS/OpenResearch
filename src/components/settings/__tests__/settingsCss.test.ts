@@ -217,6 +217,22 @@ describe("设置页样式对着原型核（prototype/shared.css「设置页」�
     expect(app.get(".modal-dialog")?.get("overflow-y")).toBe("auto");
   });
 
+  it("「获取」拉到的模型列表：行不收缩、多了自己滚；字段标签贴顶、与输入框对齐（P5B1/A1，owner 反馈 9）", () => {
+    const options = app.get(".model-options");
+    const option = app.get(".model-option");
+    // 列表是限高的纵向 flex，行带 overflow: hidden（弹性项的自动最小尺寸是 0）：行不写不收缩，
+    // 模型超过 5 个时负的剩余空间摊到每一行，行被压到 10px、字只剩一条边，列表反而不出滚动条。
+    expect(options?.get("display")).toBe("flex");
+    expect(options?.get("flex-direction")).toBe("column");
+    expect(options?.get("max-height")).toBe("132px");
+    expect(options?.get("overflow-y")).toBe("auto");
+    expect(option?.get("overflow")).toBe("hidden");
+    expect(option?.get("flex")).toBe("none");
+    // 标签贴着字段主体的顶上对齐（不再相对整个主体居中）：主体里有模型列表时，标签不落到列表旁边。
+    expect(app.get(".mfield label")?.get("align-self")).toBe("flex-start");
+    expect(app.get(".mfield label")?.get("padding-top")).toBe("7.5px");
+  });
+
   it("原型没有、真软件要用的几处都在：窄版排版、失败原因、设为当前、Key 前缀格、删除", () => {
     for (const selector of [
       // 中间区不到 800px（窗口窄、或左右两栏都开着）时一行一家改成竖排
