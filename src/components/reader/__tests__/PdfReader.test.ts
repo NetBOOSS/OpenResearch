@@ -4532,6 +4532,44 @@ describe("PdfReader 知识跳转的落点（P5B3/E2）", () => {
     }
   });
 
+  it("落地还在等加载时缩放变了（阅读器刚挂载那一下适宽）：只收浮层，落地照常", async () => {
+    // 真窗口里抓到的：没有开着文献时从科研大脑跳过来，阅读器挂载途中适宽比例变了一次，
+    // 「缩放后收浮层」的 watch 把等待的计时器一起清掉，落地永远挂着、落点不出现。
+    const scroll = trackScroll();
+    const landed = () =>
+      scroll.scrolled.filter((el) => (el as HTMLElement).dataset.testid === "kg-para-frame");
+    try {
+      knowledgeJump.value = { paperId: 7, page: 2, text: "R-GCNs", nonce: 43 };
+      mocks.textLayerHtml.mockReturnValue(LAYER_HTML);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      mocks.loadPdf.mockImplementation(async () => {
+        await gate;
+        return { doc: landingDoc(), destroy: () => Promise.resolve() };
+      });
+      const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+      await flushMicrotasks();
+      // 挂载那一刻接下请求，落地开始等加载。
+      expect(knowledgeJump.value).toBeNull();
+      expect(wrapper.find('[data-testid="reader-loading"]').exists()).toBe(true);
+
+      // 加载还没完，缩放变了一次。
+      await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+      await nextTick();
+
+      release();
+      await flushPromises();
+      await wait(900);
+      expect(landed()).toHaveLength(1);
+      expect(landed()[0]?.parentElement).toBe(pageOf(wrapper, 2));
+      expect(wrapper.find('[data-testid="kg-para-frame"]').exists()).toBe(true);
+    } finally {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it("别的文献的请求不接；留在总线上等那篇的阅读器", async () => {
     const wrapper = await openForLanding();
     requestKnowledgeJump(8, 2, "R-GCNs");

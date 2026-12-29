@@ -827,9 +827,14 @@ watch(
   { immediate: true },
 );
 
-/** 落点浮层（闪一下的命中 + 段落框）与等待用的计时器：新的一次落地先清上一次的。 */
+/**
+ * 落点浮层（闪一下的命中 + 段落框）与它停留时长的计时器：新的一次落地先清上一次的。
+ * 等待（landingWait / landingSettled）用自己的计时器，由 landingToken 作废——不能挂在这一个上：
+ * 阅读器刚挂载时适宽比例会变一次，下面的 watch 会清浮层，顺带把等待也清掉的话落地就永远挂着
+ * （真窗口里从科研大脑跳到没开着的文献，落点不出现，就是这个）。
+ */
 const landingOverlays: HTMLElement[] = [];
-let knowledgeTimer: ReturnType<typeof setTimeout> | null = null;
+let landingShowTimer: ReturnType<typeof setTimeout> | null = null;
 let landingToken = 0;
 /** 等滚动停稳：每 60ms 量一次，至少等 180ms（给平滑滚动起步），最多 1.5 秒。 */
 const LANDING_STEP_MS = 60;
@@ -841,9 +846,9 @@ const LANDING_SHOW_MS = 1500;
 const LANDING_RENDER_MS = 5000;
 
 function clearKnowledgeLanding() {
-  if (knowledgeTimer !== null) {
-    clearTimeout(knowledgeTimer);
-    knowledgeTimer = null;
+  if (landingShowTimer !== null) {
+    clearTimeout(landingShowTimer);
+    landingShowTimer = null;
   }
   for (const overlay of landingOverlays) {
     overlay.remove();
@@ -851,9 +856,13 @@ function clearKnowledgeLanding() {
   landingOverlays.length = 0;
 }
 
-// 缩放后页面重画，浮层的像素位置就对不上了：直接收掉。
+// 缩放后页面重画，浮层的像素位置就对不上了：直接收掉。落地流程本身不作废（见上面的说明）。
 watch(effectiveScale, clearKnowledgeLanding);
-onBeforeUnmount(clearKnowledgeLanding);
+// 卸载：收掉浮层，并让还在等的那一次落地作废（等它的计时器最多再跳一拍就停）。
+onBeforeUnmount(() => {
+  landingToken += 1;
+  clearKnowledgeLanding();
+});
 // 卸载时把报给「脉络」的读数收走（P5B3/E3）：挂在 自己的区域里，不并进下面共用的卸载钩子。
 onBeforeUnmount(() => clearReaderNav(props.paper.id));
 
@@ -884,7 +893,7 @@ function landingWait(
         resolve(false);
         return;
       }
-      knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+      setTimeout(tick, LANDING_STEP_MS);
     };
     tick();
   });
@@ -915,9 +924,9 @@ function landingSettled(alive: () => boolean, target: HTMLElement): Promise<void
         resolve();
         return;
       }
-      knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+      setTimeout(tick, LANDING_STEP_MS);
     };
-    knowledgeTimer = setTimeout(tick, LANDING_STEP_MS);
+    setTimeout(tick, LANDING_STEP_MS);
   });
 }
 
@@ -1054,7 +1063,7 @@ async function landOnHit(
     // 与 --hl-blue 同一个蓝，线要实一点才看得见是框。
     revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
   }
-  knowledgeTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
+  landingShowTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
 }
 
 /** 文本层里找不到命中：按缓存页文本认出它在哪一段，把那一段滚到视口中间并框出来。 */
@@ -1077,7 +1086,7 @@ async function landOnParagraph(page: number, needle: string, token: number): Pro
   frame.className = "kg-para-frame";
   frame.dataset.testid = "kg-para-frame";
   revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
-  knowledgeTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
+  landingShowTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
 }
 
 /**
