@@ -473,8 +473,8 @@ function syncPanes(master: "left" | "right") {
   if (Math.abs(follower.scrollTop - want) < 1) {
     return;
   }
-  // 这次赋值是程序带出来的：记下 follower，它随后冒出的滚动事件是回声，不反向联动。
-  markPaneSyncEcho(master === "left" ? "right" : "left");
+  // 这次赋值是程序带出来的：记下 follower 与它的目标位置，它随后冒出的滚动事件是回声，不反向联动。
+  markPaneSyncEcho(master === "left" ? "right" : "left", want);
   follower.scrollTop = want;
 }
 
@@ -538,26 +538,41 @@ function progressAlignedTop(master: HTMLElement, follower: HTMLElement): number 
 }
 
 /**
- * 防回环（R6-B/D1）：程序给某一侧赋 scrollTop 后，那一侧马上会冒一次滚动事件（回声）。
- * 给每侧记一个「回声到期时刻」——程序赋值后 60ms 内这一侧的滚动事件都当回声吞掉，不反向
- * 联动。不用回声续期：读者随后真去滚那一侧时（只要不在程序赋值后的瞬息之间）照常联动，
- * 两栏不会互相带着停不下来。
+ * 防回环（R6-B/D1）：程序给某一侧赋 scrollTop 后，那一侧会冒一次滚动事件（回声）。
+ * 两条判据，任一成立就当回声吞掉、不反向联动：
+ * - 时间窗：程序赋值后 60ms 内这一侧的滚动事件都算回声（顺手兜住目标被滚到头的钳制：
+ *   那种情况实际的 scrollTop 和给的值差着，下面的值判据认不出来）；
+ * - 值：这一侧的 scrollTop 仍等于上一次程序赋给它的那个值——长平滑滚动（跳页、点书签）途中，
+ *   引擎会把滚动事件攒到下一帧甚至更晚才冒出来，隔开 60ms 以上很常见；只按时间窗判，
+ *   迟到的回声会被当成「读者滚了这一侧」，再把正在平滑滚动的那一侧拽回来，跳页就停在半路
+ *   （五期 P5B2/D 真窗口取证撞到：并排里跳第 13 页，两栏停在 8–9 页）。
+ * 不加回声续期：读者随后真去滚、滚到别的值上，照常联动，两栏不会互相带着停不下来。
  */
 const paneEchoUntil: Record<"left" | "right", number> = { left: 0, right: 0 };
+/** 上一次程序赋给各侧的 scrollTop 目标；null = 还没赋过。 */
+const paneEchoTarget: Record<"left" | "right", number | null> = { left: null, right: null };
 const PANE_ECHO_MS = 60;
 
-function markPaneSyncEcho(side: "left" | "right") {
+function markPaneSyncEcho(side: "left" | "right", target: number) {
   paneEchoUntil[side] = performance.now() + PANE_ECHO_MS;
+  paneEchoTarget[side] = target;
 }
 
-const isPaneEcho = (side: "left" | "right") => performance.now() < paneEchoUntil[side];
+function isPaneEcho(side: "left" | "right", el: HTMLElement): boolean {
+  if (performance.now() < paneEchoUntil[side]) {
+    return true;
+  }
+  const target = paneEchoTarget[side];
+  return target !== null && Math.abs(el.scrollTop - target) < 1;
+}
 
 /** 左栏（原文）滚了：不是回声就带着右栏走。 */
 function onLeftPaneScroll() {
   if (!translatePaneOpen.value) {
     return;
   }
-  if (isPaneEcho("left")) {
+  const el = scrollEl.value;
+  if (!el || isPaneEcho("left", el)) {
     return;
   }
   syncPanes("left");
@@ -565,7 +580,8 @@ function onLeftPaneScroll() {
 
 /** 右栏（译文）滚了：不是回声就带着左栏走（R6-B/D1）。 */
 function onRightPaneScroll() {
-  if (isPaneEcho("right")) {
+  const el = translateScrollEl.value;
+  if (!el || isPaneEcho("right", el)) {
     return;
   }
   syncPanes("right");

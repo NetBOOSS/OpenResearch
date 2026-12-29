@@ -4091,6 +4091,43 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
     expect(left.scrollTop).toBe(375);
   });
 
+  it("迟到的回声不算读者滚动：右栏被程序带到目标后、晚于时间窗冒出的同值滚动事件不回带左栏（五期 P5B2/D2 真窗口撞到）", async () => {
+    mocks.loadPdf.mockImplementation(async () => ({
+      doc: sideBySideDoc(),
+      destroy: () => Promise.resolve(),
+    }));
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await openTranslate(wrapper);
+
+    const left = wrapper.find('[data-testid="reader-scroll"]').element as HTMLElement;
+    const right = wrapper.find('[data-testid="translate-pane"]').element as HTMLElement;
+    Object.defineProperty(left, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(left, "clientHeight", { value: 500, configurable: true });
+    Object.defineProperty(right, "scrollHeight", { value: 3500, configurable: true });
+    Object.defineProperty(right, "clientHeight", { value: 500, configurable: true });
+
+    // 左栏滚到 750（像跳页途中的平滑滚动）：程序把右栏带到 1500。
+    left.scrollTop = 750;
+    await wrapper.find('[data-testid="reader-scroll"]').trigger("scroll");
+    expect(right.scrollTop).toBe(1500);
+
+    // 80ms 之后（过了 60ms 的回声时间窗）：左栏已经滚到 1200（它这一拍的事件还没处理），
+    // 右栏那次赋值带出来的滚动事件这时才冒出来，scrollTop 还是程序给的那个值（1500）。
+    // 这是回声，不是读者滚了右栏：不按值认它的话，会按右栏的 1500 把左栏拽回 750。
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    left.scrollTop = 1200;
+    await wrapper.find('[data-testid="translate-pane"]').trigger("scroll");
+    expect(right.scrollTop).toBe(1500);
+    expect(left.scrollTop).toBe(1200);
+
+    // 读者真的滚了右栏（滚到别的值）：照常联动左栏（按进度 1800/3000 = 0.6 → 900）。
+    right.scrollTop = 1800;
+    await wrapper.find('[data-testid="translate-pane"]').trigger("scroll");
+    expect(left.scrollTop).toBe(900);
+  });
+
   it("同步按页对齐：两栏页高差一倍时（原文收着、译文全宽）同一页的页首对页首", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: sideBySideDoc(),
