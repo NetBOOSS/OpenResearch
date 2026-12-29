@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * 右栏第三枚标签「脉络」的壳（五期第 3 批 E 线，P5B3/E4）。
+ * 右栏「知识」标签的壳（五期第 3 批 E 线，P5B3/E4 建；口径修正 P5E2/F0）。
  *
  * owner 定的方向：「右栏骨架，我的目的就是要一边读一边看」——脉络做在右栏，伴读形态。
- * 原来的「知识」标签改名为「脉络」，里面分两侧：
- * - 脉络：节目录 + 每节的内容槽位（OutlinePane，P5B3/E1–E3），默认落在这一侧；
- * - 图谱：原「知识」标签的三块（2D 小图、三元组列表、抽取状态条与 3D 全屏）原样挪过来，
+ * 标签名按产品经理定稿说明仍叫「知识」，里面分两侧：
+ * - 脉络：节目录 + 每节的内容（OutlinePane，P5B3/E1–E3 起），默认落在这一侧；
+ * - 图谱：原知识面板的三块（2D 小图、三元组列表、抽取状态条与 3D 全屏）原样挪过来，
  *   编辑 / 删除入口不动、行为不变（KnowledgePanel 一行没改）。
- * 上次停在哪一侧记在本地：在图谱侧改三元组、切去别的标签再回来，还在图谱侧。
+ * 上次停在哪一侧在本次运行内记着（模块级状态 outlineSide）：切去别的标签再回来、换一篇
+ * 文献都还在那一侧；重启回脉络一侧。
  * 软件级的「科研大脑」整页视图不在这里（左栏入口），不动。
  */
-import { ref, watch } from "vue";
+import { outlineSide } from "./outlineSide";
 import type { PaperRecord } from "../../api/library";
 import OutlinePane from "./OutlinePane.vue";
 import KnowledgePanel from "./KnowledgePanel.vue";
@@ -24,32 +25,13 @@ const emit = defineEmits<{
   expand: [];
 }>();
 
-type Side = "outline" | "graph";
-
-const SIDE_KEY = "paper-reader.outline-side";
-
-function readSide(): Side {
-  try {
-    return localStorage.getItem(SIDE_KEY) === "graph" ? "graph" : "outline";
-  } catch {
-    return "outline";
-  }
-}
-
-const side = ref<Side>(readSide());
-
-watch(side, (value) => {
-  try {
-    localStorage.setItem(SIDE_KEY, value);
-  } catch {
-    // 存不了只影响「下次还在这一侧」，不影响这一次。
-  }
-});
+/** 停在哪一侧：模块级状态（本次运行内记住；默认脉络，不写本地存储）。 */
+const side = outlineSide;
 </script>
 
 <template>
   <div class="ot-root" data-testid="outline-tab">
-    <div class="ot-sides" role="tablist" aria-label="脉络标签的两侧">
+    <div class="ot-sides" role="tablist" aria-label="知识标签的两侧">
       <button
         type="button"
         role="tab"

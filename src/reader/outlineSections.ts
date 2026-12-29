@@ -7,12 +7,15 @@
  * - 没有书签的，从页文本缓存里认「像小节标题的短段落」（与 text.ts 拼句用的
  *   SECTION_HEADING 同一个式子，再加长度、无逗号邮箱网址、不像单位行等过滤）。
  *
- * 这里全是纯函数，不碰 DOM、不碰 pdf.js，可单测。书签树的解析在阅读器
- * （PdfReader 的 resolveOutline），页文本缓存的读取在脉络面板里。
+ * 这里全是纯函数，不碰 DOM、不碰 pdf.js，可单测（中文名那一个函数只是转调 D 线的
+ * outlineTitleZh，同样是纯函数）。书签树的解析在阅读器（PdfReader 的 resolveOutline），
+ * 页文本缓存的读取在脉络面板里。
  *
- * 本批只做底座：每节里放什么等产品经理的定稿说明。三元组归节（[`groupBySection`]）
- * 与节标题中文名的槽位先留好，不自己发挥。
+ * 节标题的中文名已接线（五期 E-2 的 F0，P5E2/F0）：[`sectionTitleZh`] 转调 D 线的
+ * outlineTitleZh，不在这里另写一份匹配。
  */
+
+import { outlineTitleZh, type TitleSegment } from "./outlineZh";
 
 /** 书签树的一个节点（与阅读器的 OutlineNavItem 同构；纯函数模块不从组件里引类型）。 */
 export interface OutlineTreeItem {
@@ -33,8 +36,8 @@ export interface OutlineSection {
   key: string;
   title: string;
   /**
-   * 中文节名。第 2 批 D 线的匹配函数（src/reader/outlineZh.ts 的 matchTitleZh）合并前
-   * 恒为 null——只显英文，不在这里另写一份匹配；D 合并后 PM 通知再接。
+   * 节目录建出来时还没有中文名，恒为 null：中文名在显示时由 [`sectionTitleZh`] 现配
+   * （译文一段一段到达，配到的名字会陆续出现），不存进节目录。
    */
   titleZh: string | null;
   /** 起始页；null = 目标页解析不出来（不可点，书签里偶尔有）。 */
@@ -235,11 +238,7 @@ export function recognizeHeadings(pages: PageText[]): OutlineSection[] {
 // ── 节标题的中文名（D 线接口的接线点）──────────────────────────
 
 /** D 线接口里的翻译段形状（与 api/translation 的 TranslationSegment 结构相容）。 */
-export interface TitleSegment {
-  sourceText: string;
-  translatedText: string;
-  status?: string;
-}
+export type { TitleSegment } from "./outlineZh";
 
 /** 接中文名时要的两样东西：这篇的翻译段缓存，以及按页取缓存页文本。 */
 export interface TitleZhContext {
@@ -249,19 +248,15 @@ export interface TitleZhContext {
 }
 
 /**
- * 节标题的中文名——D 线接口在这条线上的**唯一接线点**。D 合并 main 之前恒为 null
- * （只显英文）；不在这一线另写一份匹配。
+ * 节标题的中文名——D 线接口在这条线上的**唯一接线点**（五期 E-2 的 F0 接上，
+ * P5E2/F0）：书签标题（可带编号）与同一页上某个翻译段的原文去掉编号后逐字相等，
+ * 那一段的译文就是它的中文名；配不上返回 null（调用方显英文）。
  *
- * D 线（feature/p5-b2-notes 的 src/reader/outlineZh.ts，随 P5B2/D2 提交）给的签名：
- * `outlineTitleZh(title, page, segments, pageTextOf: (page) => string | null | undefined): string | null`
- * （title 可带编号；page 为 null 直接 null；内部先按页筛段 `segmentsOnPage`，再
- * `matchTitleZh(title, pageSegments)`）。D 合并后按 PM 通知把这里的函数体换成对它的调用。
+ * 翻译是一段一段到的，所以中文名在显示时现配、不存进节目录：译文陆续到达，
+ * 配到的名字会陆续出现。页码解析不出来的节（page 为 null）直接 null。
  */
 export function sectionTitleZh(section: OutlineSection, context: TitleZhContext): string | null {
-  // 占位：故意不读 context——接上线之前不给中文名。
-  void context;
-  void section;
-  return null;
+  return outlineTitleZh(section.title, section.page, context.segments, context.pageTextOf);
 }
 
 // ── 节目录的用法 ─────────────────────────────────────────────────

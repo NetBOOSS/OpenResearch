@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import OutlineTab from "../OutlineTab.vue";
+import { outlineSide } from "../outlineSide";
 import type { PaperExtraction, Subgraph } from "../../../api/brain";
 import type { PaperRecord } from "../../../api/library";
 import { readerNav } from "../../../reader/readerNav";
@@ -37,8 +38,6 @@ const paper = {
   currentPage: 1,
   createdAt: "2026-12-27 10:00:00",
 } as unknown as PaperRecord;
-
-const SIDE_KEY = "paper-reader.outline-side";
 
 function subgraph(): Subgraph {
   return {
@@ -104,7 +103,7 @@ async function open() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  localStorage.removeItem(SIDE_KEY);
+  outlineSide.value = "outline";
   readerNav.paperId = null;
   readerNav.outline = [];
   readerNav.pageCount = 0;
@@ -112,11 +111,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  localStorage.removeItem(SIDE_KEY);
+  outlineSide.value = "outline";
   readerNav.paperId = null;
 });
 
-describe("OutlineTab：右栏「脉络」标签的壳（P5B3/E4）", () => {
+describe("OutlineTab：右栏「知识」标签的壳（P5B3/E4；口径修正 P5E2/F0）", () => {
   it("默认落在脉络一侧：是节目录，图谱那一侧的东西不在", async () => {
     readerNav.paperId = 8;
     readerNav.outline = [{ title: "Introduction", pageNumber: 1, children: [] }];
@@ -165,12 +164,12 @@ describe("OutlineTab：右栏「脉络」标签的壳（P5B3/E4）", () => {
     expect(wrapper.emitted("expand")).toHaveLength(1);
   });
 
-  it("停在哪一侧记在本地：切去别的标签再回来还在图谱侧；记坏了回脉络侧", async () => {
+  it("停在哪一侧本次运行内记着：切去别的标签再回来、换一篇文献都还在图谱侧；不写本地存储（P5E2/F0）", async () => {
     readerNav.paperId = 8;
     readerNav.pageCount = 26;
     const first = await open();
     await first.find('[data-testid="outline-side-graph"]').trigger("click");
-    expect(localStorage.getItem(SIDE_KEY)).toBe("graph");
+    expect(localStorage.getItem("paper-reader.outline-side")).toBeNull();
     first.unmount();
 
     // 再点进这枚标签 = 重新挂载。
@@ -182,13 +181,21 @@ describe("OutlineTab：右栏「脉络」标签的壳（P5B3/E4）", () => {
     expect(second.find('[data-testid="knowledge-pane"]').exists()).toBe(true);
     second.unmount();
 
-    localStorage.setItem(SIDE_KEY, "nonsense");
+    // 换一篇文献也还在图谱侧。
+    const other = mount(OutlineTab, { props: { paper: { ...paper, id: 9 } as PaperRecord } });
+    await flushPromises();
+    expect(other.find('[data-testid="outline-side-graph"]').attributes("aria-selected")).toBe(
+      "true",
+    );
+    other.unmount();
+
+    // 重启应用 = 模块状态回到默认：脉络一侧。
+    outlineSide.value = "outline";
     const third = mount(OutlineTab, { props: { paper } });
     await flushPromises();
     expect(third.find('[data-testid="outline-side-outline"]').attributes("aria-selected")).toBe(
       "true",
     );
-    third.unmount();
   });
 
   it("两侧都只对这一篇：换篇后脉络侧等新阅读器的读数", async () => {

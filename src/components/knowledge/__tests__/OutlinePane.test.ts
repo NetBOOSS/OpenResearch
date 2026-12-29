@@ -9,13 +9,36 @@ import { readerNav } from "../../../reader/readerNav";
 
 const mocks = vi.hoisted(() => ({
   getPageTexts: vi.fn(),
+  jobOf: vi.fn(),
+  openTranslation: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   getPageTexts: mocks.getPageTexts,
 }));
 
+vi.mock("../../../ai/translationStore", () => ({
+  jobOf: mocks.jobOf,
+  openTranslation: mocks.openTranslation,
+}));
+
 enableAutoUnmount(afterEach);
+
+/** 空的翻译任务（缓存没读出来）。 */
+function emptyJob() {
+  return {
+    segments: [],
+    loading: false,
+    extracting: false,
+    translating: false,
+    done: 0,
+    total: 0,
+    error: "",
+    failures: {},
+    running: {},
+    retrying: {},
+  };
+}
 
 function paper(id = 9): PaperRecord {
   return {
@@ -93,6 +116,8 @@ const currentKeys = (wrapper: ReturnType<typeof mount>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getPageTexts.mockResolvedValue([]);
+  mocks.jobOf.mockReturnValue(emptyJob());
+  mocks.openTranslation.mockResolvedValue(undefined);
   openRequest.value = null;
   knowledgeJump.value = null;
   readerNav.paperId = null;
@@ -111,7 +136,7 @@ afterEach(() => {
 });
 
 describe("OutlinePane：节目录（P5B3/E1）", () => {
-  it("有 PDF 书签：按书签列出来（先序、带层级缩进与页码），不去读页文本", async () => {
+  it("有 PDF 书签：按书签列出来（先序、带层级缩进与页码）；页文本照读，给节名配中文用", async () => {
     readerNav.paperId = 9;
     readerNav.outline = BOOKMARKS;
     readerNav.pageCount = 21;
@@ -133,7 +158,8 @@ describe("OutlinePane：节目录（P5B3/E1）", () => {
     expect(item(wrapper, "2.1").attributes("style")).toContain("padding-left: 20px");
     expect(item(wrapper, "3").attributes("style")).toContain("padding-left: 8px");
     expect(wrapper.find('[data-testid="outline-source"]').text()).toBe("PDF 书签");
-    expect(mocks.getPageTexts).not.toHaveBeenCalled();
+    // P5E2/F0：有书签也读页文本（判「同一页」要靠它），节目录还是按书签列。
+    expect(mocks.getPageTexts).toHaveBeenCalledWith(9, 1, 21);
     // 行的悬停提示里有完整节名（截断时看得见全文）。
     expect(item(wrapper, "2").attributes("title")).toBe("跳到第 3 页 · Evidential Graph Reasoning");
   });
@@ -155,13 +181,41 @@ describe("OutlinePane：节目录（P5B3/E1）", () => {
     expect(wrapper.find('[data-testid="outline-source"]').text()).toBe("从页文本认出的标题");
   });
 
-  it("节标题的中文名：D 线的 matchTitleZh 合并之前恒为 null，只显英文", async () => {
+  it("节标题的中文名（P5E2/F0）：与书签栏同一个匹配——同一页上那段译文的译名；配不上显英文", async () => {
     readerNav.paperId = 9;
     readerNav.outline = BOOKMARKS;
     readerNav.pageCount = 21;
-    const wrapper = await open({ paper: paper() });
-    expect(item(wrapper, "0").text()).toContain("Introduction");
-    expect(wrapper.text()).not.toContain("引言");
+    // 缓存还没读出来：全是英文。
+    const english = await open({ paper: paper() });
+    expect(item(english, "0").text()).toContain("Introduction");
+    expect(english.text()).not.toContain("引言");
+    // 翻译段缓存只是读（openTranslation），不发起翻译。
+    expect(mocks.openTranslation).toHaveBeenCalledWith(9);
+
+    // 译文到了：第 1 页的 "1 Introduction" 配上 "1 引言"；第 2 页的 Related Work 没有译文。
+    mocks.getPageTexts.mockResolvedValue([
+      { pageNo: 1, text: "1 Introduction\n\nLarge language models are ubiquitous." },
+      { pageNo: 2, text: "2 Related Work\n\nPrior work." },
+    ]);
+    mocks.jobOf.mockReturnValue({
+      ...emptyJob(),
+      segments: [{ sourceText: "1 Introduction", translatedText: "## 1 引言", status: "done" }],
+    });
+    const named = await open({ paper: paper() });
+    expect(titles(named).slice(0, 3)).toEqual([
+      "1 引言 p.1",
+      "Related Work p.2",
+      "Evidential Graph Reasoning p.3",
+    ]);
+    // 悬停提示里也是中文名。
+    expect(item(named, "0").attributes("title")).toBe("跳到第 1 页 · 1 引言");
+    // 缓存已经在手（segments 非空）：不再重复读。
+    expect(mocks.openTranslation).toHaveBeenCalledTimes(1);
+
+    // 页文本取不到：判不了「同一页」，显英文。
+    mocks.getPageTexts.mockResolvedValue([]);
+    const noPages = await open({ paper: paper() });
+    expect(item(noPages, "0").text()).toContain("Introduction");
   });
 
   it("点一节：翻页走 openRequest，落点走 knowledgeJump（拿英文标题去正文里找）", async () => {

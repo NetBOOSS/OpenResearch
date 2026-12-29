@@ -7,15 +7,16 @@
  *
  * - 节的来源：有 PDF 书签用书签（阅读器经 readerNav 报上来）；没有的从页文本缓存里认
  *   「像小节标题的短段落」（outlineSections 的 recognizeHeadings）。
+ * - 页文本缓存：没有书签时用来认标题；有书签时也读，给节标题配中文名用。
  * - 当前节：阅读器报的当前页落在哪一节的页码范围里（第一版按页码判定；定稿说明若有更细
  *   口径到时再改）。祖先节标成「在读的这一路」。
  * - 每节下面留一个内容槽位，空态写「内容整理中」——每节里具体放什么等产品经理的定稿
  *   说明，这里不自己发挥；三元组归节的纯函数（groupBySection）已经备好。
- * - 节标题的中文名：D 线的 matchTitleZh 合并前恒为 null（只显英文）。
+ * - 节标题的中文名：与书签栏同一个匹配（D 线的 outlineTitleZh，P5E2/F0 接线），配不上显英文。
  */
 import { computed, nextTick, ref, watch } from "vue";
 import { getPageTexts, type PaperRecord, type PageTextRecord } from "../../api/library";
-import { jobOf } from "../../ai/translationStore";
+import { jobOf, openTranslation } from "../../ai/translationStore";
 import { requestOpenPaper } from "../../ai/refs";
 import { requestKnowledgeJump } from "../../reader/knowledgeStore";
 import {
@@ -30,7 +31,7 @@ import { readerNav } from "../../reader/readerNav";
 
 const props = defineProps<{ paper: PaperRecord }>();
 
-/** 页文本缓存（没有书签时用来认标题）；有书签的篇不读。 */
+/** 页文本缓存（没有书签时用来认标题；有书签时给节标题配中文名用）。 */
 const pageTexts = ref<PageTextRecord[]>([]);
 const readingPages = ref(false);
 const pageTextError = ref("");
@@ -99,7 +100,8 @@ async function loadPageTexts(): Promise<void> {
   }
 }
 
-// 阅读器的读数到位（文档加载完、书签解析完）才决定要不要读页文本：有书签就不读。
+// 阅读器的读数到位（文档加载完、书签解析完）才读页文本：没有书签的篇用来认标题；
+// 有书签的篇也要读——节标题配中文名时要拿这一页的页文本判「同一页」（P5E2/F0）。
 // 源用签名字符串：阅读器会连着报好几次（页码、书签各一次），值没变就不重读。
 watch(
   () => `${props.paper.id}|${readerNav.paperId}|${readerNav.outline.length}|${readerNav.pageCount}`,
@@ -108,10 +110,24 @@ watch(
     pageTexts.value = [];
     pageTextError.value = "";
     readingPages.value = false;
-    if (!synced.value || hasBookmarks.value || readerNav.pageCount === 0) {
+    if (!synced.value || readerNav.pageCount === 0) {
       return;
     }
     void loadPageTexts();
+  },
+  { immediate: true },
+);
+
+// 翻译段缓存只是读出来（不发起翻译）：节标题的中文名靠它配（P5E2/F0）。
+// 已经读出过、正在读、或正在译的篇不重复读——译文的进度事件会自己落到缓存里。
+watch(
+  () => props.paper.id,
+  () => {
+    const job = jobOf(props.paper.id);
+    if (job.segments.length > 0 || job.loading || job.translating) {
+      return;
+    }
+    void openTranslation(props.paper.id);
   },
   { immediate: true },
 );
@@ -132,7 +148,10 @@ const pageTextByNo = computed(
   () => new Map(pageTexts.value.map((page) => [page.pageNo, page.text])),
 );
 
-/** 节标题的中文名（D 线接线点：合并前恒为 null）。 */
+/**
+ * 节标题的中文名（P5E2/F0 接线）：与书签栏同一个匹配（D 线的 outlineTitleZh）——同一页上
+ * 去编号后逐字相等的那一段的译文；配不上显英文。
+ */
 const labelOf = (section: OutlineSection): string =>
   sectionTitleZh(section, {
     segments: jobOf(props.paper.id).segments,

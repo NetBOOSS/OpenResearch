@@ -11,6 +11,8 @@ import {
   type OutlineSection,
   type OutlineTreeItem,
   type PageText,
+  type TitleSegment,
+  type TitleZhContext,
 } from "../outlineSections";
 
 /** 第 9 篇（Evidential Graph Reasoning）的书签形状：五节一级、两节带子节。 */
@@ -40,7 +42,7 @@ const PAPER_9: OutlineTreeItem[] = [
 const outlineOf = (items: OutlineTreeItem[], pages = 21) => flattenOutline(items, pages);
 
 describe("flattenOutline：书签树 → 节目录（P5B3/E1）", () => {
-  it("先序摊平、带层级与起始页；中文节名的槽位先留空", () => {
+  it("先序摊平、带层级与起始页；节目录本身不带中文名", () => {
     const sections = outlineOf(PAPER_9);
     expect(sections.map((s) => [s.title, s.page, s.level])).toEqual([
       ["Introduction", 1, 0],
@@ -55,7 +57,8 @@ describe("flattenOutline：书签树 → 节目录（P5B3/E1）", () => {
       ["Conclusion", 9, 0],
     ]);
     expect(sections.every((section) => section.source === "bookmark")).toBe(true);
-    // D 线的 matchTitleZh 接上之前恒为 null（只显英文）。
+    // 节目录建出来时不带中文名（恒 null）：中文名在显示时由 sectionTitleZh 现配
+    // （译文一段一段到达，配到的名字会陆续出现）。
     expect(sections.every((section) => section.titleZh === null)).toBe(true);
     expect(new Set(sections.map((section) => section.key)).size).toBe(sections.length);
   });
@@ -347,17 +350,60 @@ describe("当前节、祖先与三元组归节", () => {
     });
   });
 
-  it("节标题的中文名：D 线的 matchTitleZh 接上之前恒为 null（只显英文）", () => {
-    // 就算翻译段里真有这一节的译名，接线点现在也不认——D 合并后由 PM 通知再接。
-    const context = {
-      segments: [{ sourceText: "1 Introduction", translatedText: "# 1 引言", status: "done" }],
-      pageTextOf: (page: number) => (page === 1 ? "1 Introduction" : undefined),
-    };
-    for (const section of [
-      ...sections,
-      ...recognizeHeadings([{ pageNo: 1, text: "1 Introduction" }]),
-    ]) {
-      expect(sectionTitleZh(section, context)).toBeNull();
+  it("节标题的中文名：接的是 D 线的 outlineTitleZh——同一页上去编号后逐字相等的那一段的译文（P5E2/F0）", () => {
+    // 第 1 页的规整文本（段落之间空一行）与这一页上的翻译段。
+    const pageOne = [
+      "1 Introduction",
+      "Large language models are ubiquitous.",
+      "2 Related Work",
+    ].join("\n\n");
+    const segments = [
+      { sourceText: "1 Introduction", translatedText: "## 1 引言", status: "done" },
+      {
+        sourceText: "Large language models are ubiquitous.",
+        translatedText: "大语言模型无处不在。",
+        status: "done",
+      },
+      { sourceText: "2 Related Work", translatedText: "## 2 相关工作", status: "done" },
+      { sourceText: "5 Experiments", translatedText: "## 5 实验", status: "running" },
+    ];
+    const contextOf = (
+      list: readonly TitleSegment[] = segments,
+      pages: Record<number, string> = { 1: pageOne },
+    ): TitleZhContext => ({ segments: list, pageTextOf: (page) => pages[page] });
+    const sectionOf = (title: string, page: number | null) =>
+      flattenOutline([{ title, pageNumber: page, children: [] }], 9)[0]!;
+
+    const cases: Array<[string, OutlineSection, TitleZhContext, string | null]> = [
+      [
+        "书签不带编号，页上的段原文带编号：译文里的井号洗掉、编号照留",
+        sectionOf("Introduction", 1),
+        contextOf(),
+        "1 引言",
+      ],
+      ["书签带编号", sectionOf("2 Related Work", 1), contextOf(), "2 相关工作"],
+      ["书签的编号后多个点", sectionOf("2. Related Work", 1), contextOf(), "2 相关工作"],
+      ["书签与段原文大小写不同", sectionOf("related work", 1), contextOf(), "2 相关工作"],
+      ["这一页上没有这一段", sectionOf("Conclusion", 1), contextOf(), null],
+      ["那一段还在译（status 不是 done）", sectionOf("5 Experiments", 1), contextOf(), null],
+      ["页文本取不到（这一页没缓存）", sectionOf("Introduction", 2), contextOf(), null],
+      ["目标页解析不出来", sectionOf("Introduction", null), contextOf(), null],
+      ["没有翻译段", sectionOf("Introduction", 1), contextOf([]), null],
+      ["页文本是 null", sectionOf("Introduction", 1), contextOf(segments, {}), null],
+      [
+        "status 不给视为已完成",
+        sectionOf("Introduction", 1),
+        contextOf([{ sourceText: "1 Introduction", translatedText: "## 1 引言" }]),
+        "1 引言",
+      ],
+    ];
+    for (const [name, section, context, expected] of cases) {
+      expect(sectionTitleZh(section, context), name).toBe(expected);
     }
+
+    // 认标题来的节同样配得上：页文本里那一行就是段原文。
+    const [heading] = recognizeHeadings([{ pageNo: 1, text: pageOne }]);
+    expect(heading?.title).toBe("1 Introduction");
+    expect(sectionTitleZh(heading!, contextOf())).toBe("1 引言");
   });
 });

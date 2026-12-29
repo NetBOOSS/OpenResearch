@@ -10,8 +10,9 @@
  *
  * 「AI 助手」标签里是原来的 AI 面板（会话、回答方式、对话），功能不变；
  * 「备注」标签是当前文献的备注列表（T3）；
- * 「脉络」标签（五期第 3 批 E 线 P5B3/E4，原「知识」标签改名）里分两侧：脉络（节目录）
- * 与图谱（原知识标签的内容原样挪过去），见 knowledge/OutlineTab.vue。标签的内部键仍是
+ * 「知识」标签（五期第 3 批 E 线 P5B3/E4 起在里面分两侧：脉络（节目录与每节内容）
+ * 与图谱（原来的知识面板原样挪过去），见 knowledge/OutlineTab.vue。标签名按产品经理的
+ * 定稿说明仍叫「知识」（P5B3/E4 曾改成「脉络」，P5E2/F0 改回）；标签的内部键仍是
  * "knowledge"（记在本地的那份不变）。
  */
 import { onBeforeUnmount, ref, watch } from "vue";
@@ -135,7 +136,8 @@ onBeforeUnmount(() => {
         >
           备注
         </button>
-        <!-- 脉络（四期 M2 是「知识」，owner 指定放备注右边；P5B3/E4 改名、内分脉络 / 图谱两侧）：
+        <!-- 知识（四期 M2 建；owner 指定放备注右边）：里面分脉络 / 图谱两侧（五期第 3 批 E 线
+             P5B3/E4；标签名按产品经理定稿说明仍叫「知识」，P5E2/F0 改回），见 knowledge/OutlineTab.vue。
              只对打开的文献有意义，没开文献时置灰。 -->
         <button
           type="button"
@@ -144,11 +146,13 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': toolbox.tab === 'knowledge' }"
           :aria-selected="toolbox.tab === 'knowledge'"
           :disabled="props.paper == null"
-          :title="props.paper == null ? '打开一篇文献后可用' : '节目录与本文知识图谱'"
+          :title="
+            props.paper == null ? '打开一篇文献后可用' : '脉络（节目录与每节内容）与本文知识图谱'
+          "
           data-testid="toolbox-tab-knowledge"
           @click="selectTab('knowledge')"
         >
-          脉络
+          知识
         </button>
       </div>
       <div class="header-actions">
@@ -166,7 +170,7 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- 三个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）；
-         「脉络」标签没开文献时渲染占位说明（按钮已置灰，这里是兜底）。 -->
+         「知识」标签没开文献时渲染占位说明（按钮已置灰，这里是兜底）。 -->
     <!-- 工具的确认框（R5-A/A1 起）挂在 App 顶层：聊天视图模式下整个工具箱都藏着，它得
          独立于工具箱存在——工具在主应用那头阻塞等着，读者不答它就按超时拒绝。 -->
     <AiPanel

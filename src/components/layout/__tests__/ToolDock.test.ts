@@ -345,17 +345,11 @@ describe("ToolDock 收起（R1/T1 骨架，store 驱动）", () => {
   });
 });
 
-describe("ToolDock 第三枚标签是「脉络」（P5B3/E4，原「知识」标签改名、内分两侧）", () => {
-  const SIDE_KEY = "paper-reader.outline-side";
-
-  beforeEach(() => {
-    localStorage.removeItem(SIDE_KEY);
-  });
-
-  it("标签叫「脉络」；开着文献点进去默认是脉络一侧（节目录）", async () => {
+describe("ToolDock 第三枚标签叫「知识」，里面分脉络 / 图谱两侧（P5B3/E4 建；标签名 P5E2/F0 按定稿说明改回）", () => {
+  it("标签叫「知识」；开着文献点进去默认是脉络一侧（节目录）", async () => {
     const wrapper = await mountWithPaper();
     const tab = wrapper.find('[data-testid="toolbox-tab-knowledge"]');
-    expect(tab.text()).toBe("脉络");
+    expect(tab.text()).toBe("知识");
     expect(tab.attributes("disabled")).toBeUndefined();
 
     await tab.trigger("click");
@@ -378,6 +372,17 @@ describe("ToolDock 第三枚标签是「脉络」（P5B3/E4，原「知识」标
     expect(wrapper.find('[data-testid="knowledge-expand"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="knowledge-list"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="outline-pane"]').exists()).toBe(false);
+  });
+
+  it("面板顶部「脉络 | 图谱」切换：默认脉络，点「图谱」换到图谱一侧", async () => {
+    const wrapper = await mountWithPaper();
+    await wrapper.find('[data-testid="toolbox-tab-knowledge"]').trigger("click");
+    expect(wrapper.find('[data-testid="outline-side-outline"]').text()).toBe("脉络");
+    expect(wrapper.find('[data-testid="outline-side-graph"]').text()).toBe("图谱");
+    await wrapper.find('[data-testid="outline-side-graph"]').trigger("click");
+    expect(wrapper.find('[data-testid="outline-side-graph"]').attributes("aria-selected")).toBe(
+      "true",
+    );
   });
 
   it("没开文献：标签置灰，占位说明写的是脉络与图谱", async () => {
