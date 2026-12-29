@@ -9,7 +9,10 @@
  * 收起状态、当前标签与展开宽度（R5/C2 可拖）都记在本地（toolboxStore），重启后保持。
  *
  * 「AI 助手」标签里是原来的 AI 面板（会话、回答方式、对话），功能不变；
- * 「备注」标签是当前文献的备注列表（T3）。
+ * 「备注」标签是当前文献的备注列表（T3）；
+ * 「脉络」标签（五期第 3 批 E 线 P5B3/E4，原「知识」标签改名）里分两侧：脉络（节目录）
+ * 与图谱（原知识标签的内容原样挪过去），见 knowledge/OutlineTab.vue。标签的内部键仍是
+ * "knowledge"（记在本地的那份不变）。
  */
 import { onBeforeUnmount, ref, watch } from "vue";
 import type { PaperRecord } from "../../api/library";
@@ -22,7 +25,7 @@ import {
 } from "./toolboxStore";
 import AiPanel from "./AiPanel.vue";
 import NotesPanel from "./NotesPanel.vue";
-import KnowledgePanel from "../knowledge/KnowledgePanel.vue";
+import OutlineTab from "../knowledge/OutlineTab.vue";
 import AppIcon from "../common/AppIcon.vue";
 
 const props = defineProps<{
@@ -37,7 +40,7 @@ const emit = defineEmits<{
   "open-settings": [];
   /** 点了历史会话里的一条（R5-A/A1）：App 进主区的聊天视图。 */
   "open-chat": [];
-  /** 「知识」标签点了「3D 全屏」（四期 M2）：App 进主区的知识全屏视图。 */
+  /** 「脉络」标签的图谱侧点了「3D 全屏」（四期 M2）：App 进主区的知识全屏视图。 */
   "open-knowledge": [];
 }>();
 
@@ -132,7 +135,8 @@ onBeforeUnmount(() => {
         >
           备注
         </button>
-        <!-- 知识（四期 M2，owner 指定放备注右边）：只对打开的文献有意义，没开文献时置灰。 -->
+        <!-- 脉络（四期 M2 是「知识」，owner 指定放备注右边；P5B3/E4 改名、内分脉络 / 图谱两侧）：
+             只对打开的文献有意义，没开文献时置灰。 -->
         <button
           type="button"
           role="tab"
@@ -140,11 +144,11 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': toolbox.tab === 'knowledge' }"
           :aria-selected="toolbox.tab === 'knowledge'"
           :disabled="props.paper == null"
-          :title="props.paper == null ? '打开一篇文献后可用' : undefined"
+          :title="props.paper == null ? '打开一篇文献后可用' : '节目录与本文知识图谱'"
           data-testid="toolbox-tab-knowledge"
           @click="selectTab('knowledge')"
         >
-          知识
+          脉络
         </button>
       </div>
       <div class="header-actions">
@@ -162,7 +166,7 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- 三个标签用 v-if 互斥渲染：切走时 AI 面板卸载（状态都在 store 里，切回来即恢复）；
-         「知识」标签没开文献时渲染占位说明（按钮已置灰，这里是兜底）。 -->
+         「脉络」标签没开文献时渲染占位说明（按钮已置灰，这里是兜底）。 -->
     <!-- 工具的确认框（R5-A/A1 起）挂在 App 顶层：聊天视图模式下整个工具箱都藏着，它得
          独立于工具箱存在——工具在主应用那头阻塞等着，读者不答它就按超时拒绝。 -->
     <AiPanel
@@ -173,13 +177,13 @@ onBeforeUnmount(() => {
       @open-chat="emit('open-chat')"
     />
     <NotesPanel v-else-if="toolbox.tab === 'notes'" :paper="props.paper" />
-    <KnowledgePanel
+    <OutlineTab
       v-else-if="toolbox.tab === 'knowledge' && props.paper != null"
       :paper="props.paper"
       @expand="emit('open-knowledge')"
     />
     <div v-else class="knowledge-placeholder" data-testid="knowledge-placeholder">
-      <p class="meta-note">打开一篇文献后，这里显示它的知识图谱。</p>
+      <p class="meta-note">打开一篇文献后，这里显示它的脉络（节目录）与知识图谱。</p>
     </div>
   </aside>
 

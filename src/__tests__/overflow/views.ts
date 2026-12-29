@@ -30,6 +30,8 @@ export type ViewName =
   | "brain"
   | "brain-detail"
   | "knowledge-detail"
+  | "outline"
+  | "outline-headings"
   | "assistant-permission";
 
 /** 全部关键视图（与原型 8 页的对应关系见 overflow.test.ts 的 VIEW_TITLES）。 */
@@ -53,6 +55,9 @@ export const VIEWS: ViewName[] = [
   "brain",
   "brain-detail",
   "knowledge-detail",
+  // 「脉络」标签的两侧（五期第 3 批 E 线，P5B3/E4）：节目录走书签 / 走页文本各一个。
+  "outline",
+  "outline-headings",
   "assistant-permission",
 ];
 
@@ -723,11 +728,51 @@ export async function openView(
       );
       await page.waitForTimeout(300);
       return;
-    case "knowledge":
-      // 「知识」标签（四期 M2）：开着文献切到第三枚标签，等子图与三元组列表都画出来。
+    case "outline":
+      // 「脉络」标签默认的脉络一侧（P5B3/E4）：开着文献切到第三枚标签，等节目录出来
+      // （样本 PDF 自带书签，走的是书签那一路）。
       await goHome(page);
       await openPaper(page, index, options.paperKeyword);
       await selectToolboxTab(page, "knowledge");
+      await waitFor(
+        page,
+        "节目录",
+        () =>
+          document.querySelectorAll('[data-testid="outline-list"] [data-testid^="outline-item-"]')
+            .length > 0,
+      );
+      await page.waitForTimeout(300);
+      return;
+    case "outline-headings":
+      // 没有 PDF 书签的文献：节目录从真实样本 PDF 的页文本缓存里认标题（P5B3/E1）。
+      // 等阅读器走真实 PDF.js 抽取并写好假后端缓存，面板挂载后再读（不靠手工塞标题清单）。
+      await goHome(page);
+      await openPaper(page, index, "BERT: Pre-training");
+      await waitFor(
+        page,
+        "BERT 页文本写入假后端缓存",
+        () =>
+          (
+            window as unknown as { __FAKE__?: { pageTextPapers?: number[] } }
+          ).__FAKE__?.pageTextPapers?.includes(2) === true,
+      );
+      await selectToolboxTab(page, "knowledge");
+      await waitFor(
+        page,
+        "从真实页文本认出的 BERT 节目录",
+        () =>
+          document.querySelector('[data-testid="outline-source"]')?.textContent ===
+            "从页文本认出的标题" &&
+          document.querySelectorAll('[data-testid="outline-list"] [data-testid^="outline-item-"]')
+            .length > 0,
+      );
+      await page.waitForTimeout(400);
+      return;
+    case "knowledge":
+      // 「脉络」标签的图谱一侧（四期 M2 的「知识」标签，P5B3/E4 起挪到这一侧）：切到图谱，
+      // 等子图与三元组列表都画出来。
+      await openView(page, "outline", options);
+      await page.locator(tid("outline-side-graph")).click();
       await waitFor(
         page,
         "知识面板与三元组列表",

@@ -344,3 +344,50 @@ describe("ToolDock 收起（R1/T1 骨架，store 驱动）", () => {
     expect(wrapper.find('[data-testid="ai-panel"]').exists()).toBe(true);
   });
 });
+
+describe("ToolDock 第三枚标签是「脉络」（P5B3/E4，原「知识」标签改名、内分两侧）", () => {
+  const SIDE_KEY = "paper-reader.outline-side";
+
+  beforeEach(() => {
+    localStorage.removeItem(SIDE_KEY);
+  });
+
+  it("标签叫「脉络」；开着文献点进去默认是脉络一侧（节目录）", async () => {
+    const wrapper = await mountWithPaper();
+    const tab = wrapper.find('[data-testid="toolbox-tab-knowledge"]');
+    expect(tab.text()).toBe("脉络");
+    expect(tab.attributes("disabled")).toBeUndefined();
+
+    await tab.trigger("click");
+    expect(toolbox.tab).toBe("knowledge");
+    expect(wrapper.find('[data-testid="outline-tab"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-side-outline"]').attributes("aria-selected")).toBe(
+      "true",
+    );
+    expect(wrapper.find('[data-testid="outline-pane"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-pane"]').exists()).toBe(false);
+  });
+
+  it("图谱一侧是原来的知识面板：2D 小图区、三元组列表、3D 全屏入口都在", async () => {
+    const wrapper = await mountWithPaper();
+    await wrapper.find('[data-testid="toolbox-tab-knowledge"]').trigger("click");
+    await wrapper.find('[data-testid="outline-side-graph"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="knowledge-pane"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-status"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-expand"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="knowledge-list"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-pane"]').exists()).toBe(false);
+  });
+
+  it("没开文献：标签置灰，占位说明写的是脉络与图谱", async () => {
+    toolbox.tab = "knowledge";
+    const wrapper = mount(ToolDock, { props: { paper: null } });
+    await nextTick();
+    const tab = wrapper.find('[data-testid="toolbox-tab-knowledge"]');
+    expect(tab.attributes("disabled")).toBeDefined();
+    expect(wrapper.find('[data-testid="knowledge-placeholder"]').text()).toBe(
+      "打开一篇文献后，这里显示它的脉络（节目录）与知识图谱。",
+    );
+  });
+});

@@ -106,11 +106,14 @@ const VIEW_TITLES: Record<ViewName, string> = {
   settings: "设置",
   "settings-modal": "设置 · 添加供应商",
   notes: "备注工具箱",
-  knowledge: "知识工具箱（三元组列表与 2D 小图）",
+  // 「脉络」标签的两侧（P5B3/E4）：脉络 = 节目录（书签 / 页文本认出的标题），图谱 = 原「知识」标签的内容。
+  outline: "脉络一侧 · 节目录（PDF 书签）",
+  "outline-headings": "脉络一侧 · 节目录（页文本认出的标题）",
+  knowledge: "图谱一侧（三元组列表与 2D 小图）",
   "knowledge-fullscreen": "知识 · 3D 全屏",
   brain: "科研大脑 · 全库 3D 图谱",
   "brain-detail": "科研大脑 · 知识详情面板",
-  "knowledge-detail": "知识 · 详情面板（列表入口）",
+  "knowledge-detail": "图谱 · 详情面板（列表入口）",
   "assistant-permission": "科研助手 · 写操作确认",
 };
 

@@ -341,6 +341,8 @@ const DATA = {
     moonshot: "https://api.moonshot.cn/v1",
   } as Record<string, string>,
   pdfUrl: "/src-tauri/tests/fixtures/1706.03762.pdf",
+  // 页级文本：reader open 时由真实 pdf.js 抽取，fake Tauri 命令原样存/读。
+  pageTexts: {} as Record<string, Array<{ pageNo: number; text: string }>>,
   translated: TRANSLATED,
   segments: segments as FakeSegment[],
 };
@@ -371,6 +373,8 @@ function installFakeBackend(data: {
   backendStatus: unknown;
   baseUrls: Record<string, string>;
   pdfUrl: string;
+  /** 假后端缓存的页文本（本批脉络无书签样本用）：save_page_texts 写入，get_page_texts 原样读回。 */
+  pageTexts: Record<string, Array<{ pageNo: number; text: string }>>;
   translated: string;
   segments: FakeSegment[];
 }): void {
@@ -408,9 +412,13 @@ function installFakeBackend(data: {
     return [...out].slice(0, target).join("");
   };
 
-  /** 各篇的 PDF（Vite 直接给仓库里的真实样本）。 */
+  /** 各篇的 PDF（Vite 直接给仓库里的真实样本；id 与 papers 表里列出的文件对应）。 */
   const pdfOf = (paperId: number): string =>
-    paperId === 4 ? "/src-tauri/tests/fixtures/1902.10197.pdf" : data.pdfUrl;
+    paperId === 2
+      ? "/src-tauri/tests/fixtures/1810.04805.pdf"
+      : paperId === 4
+        ? "/src-tauri/tests/fixtures/1902.10197.pdf"
+        : data.pdfUrl;
 
   const handlers: Record<string, (args: Record<string, never>) => unknown> = {
     get_setting: (args) => data.settings[String(args.key)] ?? null,
@@ -606,6 +614,7 @@ function installFakeBackend(data: {
           entityType: "method",
           mentionCount: 9,
           firstSeenSegment: 1,
+          firstSeenPage: 1,
         },
         {
           id: 2,
@@ -614,6 +623,7 @@ function installFakeBackend(data: {
           entityType: "concept",
           mentionCount: 5,
           firstSeenSegment: 2,
+          firstSeenPage: 1,
         },
         {
           id: 3,
@@ -622,6 +632,7 @@ function installFakeBackend(data: {
           entityType: "",
           mentionCount: 3,
           firstSeenSegment: 3,
+          firstSeenPage: 2,
         },
       ],
       edges: [
@@ -674,6 +685,7 @@ function installFakeBackend(data: {
           nameZh: "注意力",
           entityType: "method",
           papers: [1],
+          origins: [{ paperId: 1, page: 1, segment: 1, mentions: 9 }],
           mentionCount: 9,
           degree: 3,
         },
@@ -683,17 +695,33 @@ function installFakeBackend(data: {
           nameZh: "双向编码器",
           entityType: "model",
           papers: [2],
+          origins: [{ paperId: 2, page: 1, segment: 1, mentions: 6 }],
           mentionCount: 6,
           degree: 2,
         },
         {
           key: "transformer",
           name: "Transformer——一个特别长的实体名，用来看悬停卡片里的截断与全文",
+          nameZh: "",
+          entityType: "",
           papers: [1, 2],
+          origins: [
+            { paperId: 1, page: 1, segment: 2, mentions: 7 },
+            { paperId: 2, page: 1, segment: 1, mentions: 5 },
+          ],
           mentionCount: 12,
           degree: 4,
         },
-        { key: "gan", name: "GAN", papers: [3], mentionCount: 4, degree: 1 },
+        {
+          key: "gan",
+          name: "GAN",
+          nameZh: "",
+          entityType: "",
+          papers: [3],
+          origins: [{ paperId: 3, page: 1, segment: 1, mentions: 4 }],
+          mentionCount: 4,
+          degree: 1,
+        },
       ],
       links: [
         {
@@ -703,6 +731,7 @@ function installFakeBackend(data: {
           predicateNorm: "基于",
           count: 3,
           papers: [1],
+          origins: [{ paperId: 1, page: 1, segment: 1 }],
           confidence: 0.92,
         },
         {
@@ -712,6 +741,7 @@ function installFakeBackend(data: {
           predicateNorm: "基于",
           count: 2,
           papers: [2],
+          origins: [{ paperId: 2, page: 1, segment: 1 }],
           confidence: 0.88,
         },
         {
@@ -721,6 +751,7 @@ function installFakeBackend(data: {
           predicateNorm: "优于",
           count: 1,
           papers: [3],
+          origins: [{ paperId: 3, page: 2, segment: 5 }],
           confidence: 0.7,
         },
       ],
@@ -735,11 +766,29 @@ function installFakeBackend(data: {
         if (!response.ok) throw new Error(`样本 PDF 取不到：HTTP ${response.status}`);
         return response.arrayBuffer();
       }),
-    save_page_texts: (args) => ({
-      written: Array.isArray(args.pages as unknown) ? (args.pages as unknown[]).length : 0,
-      skipped: 0,
-    }),
-    get_page_texts: () => [],
+    save_page_texts: (args) => {
+      const paperId = String(args.paperId);
+      const incoming = Array.isArray(args.pages as unknown)
+        ? (args.pages as Array<{ pageNo: number; text: string }>)
+        : [];
+      const current = new Map((data.pageTexts[paperId] ?? []).map((page) => [page.pageNo, page]));
+      for (const page of incoming) current.set(page.pageNo, page);
+      data.pageTexts[paperId] = [...current.values()].sort((a, b) => a.pageNo - b.pageNo);
+      // 只留命令名与「页文本已写过」给取证导航脚本探；不把页文本整份再复制到诊断对象。
+      (window as unknown as { __FAKE__: { pageTextPapers?: number[] } }).__FAKE__.pageTextPapers ??=
+        [];
+      const seen = (window as unknown as { __FAKE__: { pageTextPapers: number[] } }).__FAKE__
+        .pageTextPapers;
+      const numericId = Number(args.paperId);
+      if (!seen.includes(numericId)) seen.push(numericId);
+      return { written: incoming.length, skipped: 0 };
+    },
+    get_page_texts: (args) =>
+      (data.pageTexts[String(args.paperId)] ?? []).filter(
+        (page) =>
+          page.pageNo >= Number(args.fromPage ?? 1) &&
+          page.pageNo <= Number(args.toPage ?? 999_999),
+      ),
     update_reading_progress: () => null,
     list_notes: (args) => data.notes.filter((note) => note.paperId === args.paperId),
     list_highlights: (args) => data.highlights.filter((item) => item.paperId === args.paperId),
