@@ -1,0 +1,108 @@
+# P5B1/B2 补译名真窗口取证读数（第二次，2026-12-29 21:59；隔离副本 com.netboss.paper-reader.p5b1b = owner 真实库的只读快照，用完已删）
+# 第一次（21:11）的截图作废：那时「正在翻第 k 批」是拿已完成数 ÷ 40 折算的，前一批有名字没翻出来时会落后一拍
+#   （38 个时还写第 1 / 3 批）；改成后端每开翻一批记一步之后重拍，读数以本文件为准。
+# 模型端点是本地替身服务（127.0.0.1:18443）：对 owner 那 14 个卡死名字回空串，其余回「译名·原名」；未调用真实供应商。
+# 起始积压：清空 80 个已有译名的英文实体 + owner 库里原有的 14 个卡死名字 = 94 个（3 批）。
+# 取证环境：tauri dev（本工位自己的 vite 端口 1432），窗口 1280×800 停在主屏左缘只露 6px、置顶、不抢焦点；
+#   界面读数由临时驱动每半秒写进窗口标题，取证脚本在每拍一张前打印。
+# 入库帧只裁设置页「科研大脑」区（2 倍像素 x=520..1910、y=876..1576，不缩放）；供应商区带打码密钥，不入库。
+
+## 每拍一张前的界面读数（窗口标题里驱动写的；原始连拍帧 p5b1b-zh2-NN.png，入库帧见下一节）
+shot 1 | zh-before · 译名剩 94
+shot 2 | zh-before · 译名剩 94
+shot 3 | zh-before · 译名剩 94
+shot 4 | zh-before · 译名剩 94
+shot 5 | zh-started · 译名 已完成 0 / 94 正在翻第 1 / 3 批 | 译名剩 94
+shot 6 | zh-started · 译名 已完成 0 / 94 正在翻第 1 / 3 批 | 译名剩 94
+shot 7 | zh-started · 译名 已完成 0 / 94 正在翻第 1 / 3 批 | 译名剩 94
+shot 8 | zh-started · 译名 已完成 0 / 94 正在翻第 1 / 3 批 | 译名剩 94
+shot 9 | zh-started · 译名 已完成 38 / 94 正在翻第 2 / 3 批 | 译名剩 56
+shot 10 | zh-started · 译名 已完成 38 / 94 正在翻第 2 / 3 批 | 译名剩 56
+shot 11 | zh-started · 译名 已完成 38 / 94 正在翻第 2 / 3 批 | 译名剩 56
+shot 12 | zh-started · 译名 已完成 38 / 94 正在翻第 2 / 3 批 | 译名剩 56
+shot 13 | zh-started · 译名 已完成 38 / 94 正在翻第 2 / 3 批 | 译名剩 56
+shot 14 | zh-started · 译名 已完成 75 / 94 正在翻第 3 / 3 批 | 译名剩 19
+shot 15 | zh-started · 译名 已完成 75 / 94 正在翻第 3 / 3 批 | 译名剩 19
+shot 16 | zh-started · 译名 已完成 75 / 94 正在翻第 3 / 3 批 | 译名剩 19
+shot 17 | zh-started · 译名 已完成 75 / 94 正在翻第 3 / 3 批 | 译名剩 19
+shot 18 | zh-started · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 19 | zh-started · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 20 | zh-started · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 21 | zh-started · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 22 | zh-started · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 23 | zh-stopped · 译名 已完成 80 / 94 | 译名剩 14 | 话:补译名：剩下 14 个名字这一批没翻出译名，已停下；再点一次重试，还翻不出就保留原文
+shot 24 | zh-stopped · 译名 已完成 80 / 94 | 译名剩 14 | 话:补译名：剩下 14 个名字这一批没翻出译名，已停下；再点一次重试，还翻不出就保留原文
+shot 25 | zh-stopped · 译名 已完成 80 / 94 | 译名剩 14 | 话:补译名：剩下 14 个名字这一批没翻出译名，已停下；再点一次重试，还翻不出就保留原文
+shot 26 | zh-stopped · 译名 已完成 80 / 94 | 译名剩 14 | 话:补译名：剩下 14 个名字这一批没翻出译名，已停下；再点一次重试，还翻不出就保留原文
+shot 27 | zh-stopped · 译名 已完成 80 / 94 | 译名剩 14 | 话:补译名：剩下 14 个名字这一批没翻出译名，已停下；再点一次重试，还翻不出就保留原文
+shot 28 | zh-resumed · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 29 | zh-resumed · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 30 | zh-resumed · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 31 | zh-resumed · 译名 已完成 80 / 94 正在翻第 3 / 3 批 | 译名剩 14
+shot 32 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 33 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 34 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 35 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 36 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 37 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+shot 38 | zh-done · 译名 已完成 94 / 94 | 话:补译名：译名已补齐；14 个名字没有通行译名，保留原文
+
+## 入库帧对照（入库帧 ← 原始连拍帧；每张的读数就是上表同一拍的那一行）
+- p5b1b-zh-01-before.png ← zh2 第 2 拍：点之前，「译名剩 94」，没有第二根进度条
+- p5b1b-zh-02-start.png ← zh2 第 6 拍：起始，0 / 94，正在翻第 1 / 3 批
+- p5b1b-zh-03-mid.png ← zh2 第 11 拍：中途，38 / 94，正在翻第 2 / 3 批（头一批有 2 个名字没翻出来，已完成数不足一批）
+- p5b1b-zh-04-mid-late.png ← zh2 第 15 拍：中途偏后，75 / 94，正在翻第 3 / 3 批
+- p5b1b-zh-05-stuck.png ← zh2 第 24 拍：卡死的那批零产出，停下留话「剩下 14 个名字……再点一次重试，还翻不出就保留原文」
+- p5b1b-zh-06-done.png ← zh2 第 34 拍：完成，94 / 94，「译名已补齐；14 个名字没有通行译名，保留原文」
+
+## 替身服务收到的批次（每批延时 5 秒再回，好让进度条被连拍到）
+2026-12-29T13:58:35.844Z 替身服务起在 127.0.0.1:18443，每批延时 5000ms
+2026-12-29T13:59:45.678Z 批次 40 个名字：回译名 38 个、空串 2 个；名单 R-GCNs | MetaR | H-GBF | Evidential Graph Reasoning | DistMult | few-shot link prediction | GMatching | LSTM-CRF | PubHealth | bidirectional LSTM | AVeriTeC | relation meta | stack LSTMs | Belief-Function Fusion | GraphRAG | NELL-One | Wiki-One | Answer | Docs | Gold | H-GBF (full) | relation-specific meta information | triple | gradient meta | link prediction | LLM | soft grounding | Vanilla-LLM | FB15k | Prompt Template | Relation-Meta Learner | TransE | Yager’s rule | compound-pattern identification | GBF | hard grounding | LSTM-CRF model | MUTAG | named entity recognition | NER
+2026-12-29T13:59:50.713Z 批次 40 个名字：回译名 37 个、空串 3 个；名单 R-GCNs | stack LSTMs | retrieved triples | unsupported | abstention | Compositional operators | deferral | Embedding Learner | evidence state R | hard conditioning | knowledge graph | LLM prior | Meta-learning | R′ | baseline | Belief-Function Fusion of Retrieved Triples | character-level embeddings | Classification | energy | entity classification | Evidential Graph Reasoning for LLM Factuality | hard-grounding rule | KG-induced geometry | LLM-as-judge | Matched | NEGATION_BY_ABSENCE | neural architectures | Neural Architectures for Named Entity Recognition | RAG | soft posterior | transition inventory | Wikidata | AGGREGATION | Axiom 6 | background graph | bounded perturbations | claim | Collobert et al. (2011) | compound BBAs | conditional random field
+2026-12-29T13:59:55.746Z 批次 19 个名字：回译名 5 个、空串 14 个；名单 R-GCNs | stack LSTMs | Meta-learning | conflict mass | CRF | energy model | few-shot chain-of-thought prompt | flat graph belief function | LSTMs | observed state | support regions | word representations | datasets | evidence energy | belief functions | KG-enhanced LLM | Proposition 3 | Proposition 4 | Proposition 5
+2026-12-29T14:00:00.761Z 批次 14 个名字：回译名 0 个、空串 14 个；名单 R-GCNs | stack LSTMs | Meta-learning | LSTMs | observed state | support regions | word representations | datasets | evidence energy | belief functions | KG-enhanced LLM | Proposition 3 | Proposition 4 | Proposition 5
+2026-12-29T14:00:13.072Z 批次 14 个名字：回译名 0 个、空串 14 个；名单 R-GCNs | stack LSTMs | Meta-learning | LSTMs | observed state | support regions | word representations | datasets | evidence energy | belief functions | KG-enhanced LLM | Proposition 3 | Proposition 4 | Proposition 5
+
+## 跑完后直接读库（sqlite3 -readonly；只读图谱与设置里的进度键，不涉及任何密钥列）
+待译名（name_zh 为空且带拉丁字母，按归一名去重）: 0
+卡死的 14 个里 name_zh 仍为空的: 0
+卡死的 14 个里已保留原文（name_zh = name）的: 14
+belief functions → name_zh=belief functions（库里存的归一名 belieffunction）
+datasets → name_zh=datasets（库里存的归一名 dataset）
+evidence energy → name_zh=evidence energy（库里存的归一名 evidenceenergyer）
+KG-enhanced LLM → name_zh=KG-enhanced LLM（库里存的归一名 kgenhancedllm系统）
+LSTMs → name_zh=LSTMs（库里存的归一名 lstm）
+Meta-learning → name_zh=Meta-learning（库里存的归一名 metalearning方法）
+observed state → name_zh=observed state（库里存的归一名 observedstater）
+Proposition 3 → name_zh=Proposition 3（库里存的归一名 proposition13）
+Proposition 4 → name_zh=Proposition 4（库里存的归一名 proposition14）
+Proposition 5 → name_zh=Proposition 5（库里存的归一名 proposition15）
+R-GCNs → name_zh=R-GCNs（库里存的归一名 rgcn）
+stack LSTMs → name_zh=stack LSTMs（库里存的归一名 stacklstm）
+support regions → name_zh=support regions（库里存的归一名 supportregion）
+word representations → name_zh=word representations（库里存的归一名 wordrepresentation）
+设置表里的进度键：
+brain.zh_backfill = off
+brain.zh_backfill_batch = 5
+brain.zh_backfill_done = 94
+brain.zh_backfill_kept = 14
+brain.zh_backfill_note = 译名已补齐；14 个名字没有通行译名，保留原文
+brain.zh_backfill_stalled_count = 0
+brain.zh_backfill_total = 94
+brain.zh_backfill_stalled_batch = 那一批 14 个名字的清单（14 行）
+
+## 怎么读（每条都指向上面的读数）
+
+- **起始**：第 5–8 拍「译名 已完成 0 / 94 正在翻第 1 / 3 批」。总数 94 是开关打开那一刻记下的（3 批 = ⌈94 / 40⌉）。
+- **中途**：第 9–13 拍 38 / 94「第 2 / 3 批」，第 14–17 拍 75 / 94「第 3 / 3 批」，第 18–22 拍 80 / 94「第 3 / 3 批」。
+  批次序号是后端每开翻一批记一步：头一批只翻出 38 个（两个卡死名字回空），已完成数不足一批，序号照样走到 2。
+  「译名剩」同步变小：94 → 56 → 19 → 14。
+- **卡死的名字能走完**：第 3 批（19 个名字）只翻出 5 个，剩 14 个全是卡死的；第 4 次请求（重试那 14 个）又是零产出。
+  第一次零产出（第 23–27 拍）：停下留话，等读者再点（这一步不动库，由单测断言）；再点一次，第二次零产出 →
+  这 14 个名字的 `name_zh` 写成原名本身，走完（第 32–38 拍）：94 / 94、「译名已补齐；14 个名字没有通行译名，保留原文」，
+  「译名剩」消失。读库：待译 0，14 个全部保留原文。
+- **存量归一名**：这 14 行在 owner 库里存的归一名不是现在的归一函数算的（如 R-GCNs → rgcn、Meta-learning → metalearning方法）。
+  写回按库里存的归一名，所以第一次取证时暴露的「模型给了译名却落库 0 行」不再发生。
+- **比例不回退 / 批次不冒头**：暂停续跑、重试那一批的行为由 zh.rs 的单测覆盖（the_fourteen_stuck_names_walk_through_to_zero、
+  pausing_finishes_the_batch_in_flight_then_sends_no_more、names_imported_mid_run_do_not_move_the_ratio、
+  the_batch_ordinal_counts_batches_started_not_done_divided_by_forty、a_new_round_counts_batches_from_one_again）。

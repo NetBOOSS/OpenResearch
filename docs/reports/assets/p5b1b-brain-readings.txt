@@ -1,0 +1,205 @@
+# B1 球体镜头：WebKit 真窗口逐拍读数（2026-12-29）
+#
+# 取证环境：tauri dev（本工位自己的 vite 端口 1432），隔离数据目录（owner 库的只读快照：已抽 5 篇、
+#   1531 条三元组、节点 1607、边 1446；自动抽取关、队列暂停，全程不调模型）。窗口 1280×800 停在主屏左缘
+#   只露 6px（置顶、不抢焦点；整窗被挡或露出太少时 WebKit 会把渲染循环节流到每秒 0~6 帧），页面可见，
+#   rAF 稳定在 30 帧/0.5s（约 60fps）。
+# 读数通道：页内每 500ms 把引擎状态写进窗口标题（Tauri setTitle），连拍脚本每拍一张前把窗口标题原样打印。
+#   zoom / pan = 引擎镜头（缩放、圆心平移）；theta = 自转角；lit / dim = 点亮 / 暗化的节点数；raf = 最近半秒的帧数。
+# 截图：screencapture -x -o -l<窗口号>，按窗口号取整窗（2560×1600 的 2 倍图）。
+# 入库帧 = p5b1b-brain-NN-*.png：由 2 倍原始帧缩到 1 倍、裁到左侧 940 列（标题栏读数 + 文献树 + 球体区；
+#   右侧 AI 助手栏是隔离副本里带过来的会话内容，不入库）。标题栏里印着与日志同一行的读数。
+
+## 一、镜头场景 cam（窗口 78644，21 拍，间隔 1.2s；入库帧 brain-01…07 取自这一轮）
+win: 78644  位置 x=-1274  等 4s 后连拍 21 张（间隔 1.2s）
+读数 shot 1：x=-1274 | default · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 2：x=-1274 | default · zoom=1.000 pan=0,0 · raf=31/0.5s
+读数 shot 3：x=-1274 | hover-hub · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 4：x=-1274 | hover-hub · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 5：x=-1274 | hover-hub · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 6：x=-1274 | zoom1.7-hub · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 7：x=-1274 | zoom1.7-hub · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 8：x=-1274 | zoom1.7-hub · zoom=1.714 pan=19,-49 · raf=31/0.5s
+读数 shot 9：x=-1274 | zoom1.7-hub · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 10：x=-1274 | zoom1.7-leaf · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 11：x=-1274 | zoom1.7-leaf · zoom=1.714 pan=19,-49 · raf=31/0.5s
+读数 shot 12：x=-1274 | zoom1.7-leaf · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 13：x=-1274 | zoom1.7-clean · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 14：x=-1274 | zoom1.7-clean · zoom=1.714 pan=19,-49 · raf=31/0.5s
+读数 shot 15：x=-1274 | zoom1.7-clean · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 16：x=-1274 | zoom1.7-clean · zoom=1.714 pan=19,-49 · raf=30/0.5s
+读数 shot 17：x=-1274 | panned-hub · zoom=1.714 pan=-91,-139 · raf=31/0.5s
+读数 shot 18：x=-1274 | panned-hub · zoom=1.714 pan=-91,-139 · raf=30/0.5s
+读数 shot 19：x=-1274 | panned-hub · zoom=1.714 pan=-91,-139 · raf=30/0.5s
+读数 shot 20：x=-1274 | zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 21：x=-1274 | zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+
+## 二、4 倍局部续拍 camtail（窗口 78654，9 拍，间隔 1.5s；入库帧 brain-08 的 2 倍裁片取自第 5 拍）
+win: 78654  位置 x=-1274  等 33s 后连拍 9 张（间隔 1.5s）
+读数 shot 1：x=-1274 | zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 2：x=-1274 | zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 3：x=-1274 | zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 4：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 5：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 6：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=31/0.5s
+读数 shot 7：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=31/0.5s
+读数 shot 8：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+读数 shot 9：x=-1274 | zoom4-clean · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+
+## 三、聚焦场景 focus（窗口 78664，11 拍，间隔 1.5s；入库帧 brain-09…11 取自这一轮）
+win: 78664  位置 x=-1274  等 4s 后连拍 11 张（间隔 1.5s）
+读数 shot 1：x=-1274 | detail-panel · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 2：x=-1274 | detail-panel · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 3：x=-1274 | detail-panel · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 4： | 
+读数 shot 5： | 
+读数 shot 6：x=-1394 | focused · zoom=1.800 pan=0,-125 · raf=0/0.5s
+读数 shot 7：x=-1274 | focused · zoom=1.800 pan=0,-125 · raf=30/0.5s
+读数 shot 8：x=-1274 | after-esc · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 9：x=-1274 | after-esc · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 10：x=-1274 | after-esc · zoom=1.000 pan=0,0 · raf=30/0.5s
+读数 shot 11：x=-1274 | after-esc · zoom=1.000 pan=0,0 · raf=30/0.5s
+第 4、5 拍截图失败；第 6 拍窗口被挪走（x=-1394、raf=0，页面没在渲染）——这三帧不可用，未入库。
+
+## 四、补拍 hubfront（窗口 81962，34 拍，间隔 1.5s；这一轮不入库画面，只留读数）
+标题里多一段枢纽的运行时读数：度数、深度、按 globe.ts nodeRadius 算的核心半径、宿主相对的屏幕位置。
+win: 81962  位置 x=-1274  等 2s 后连拍 34 张（间隔 1.5s）
+位置：win owner=paper_reader pid=37874 layer=5 x=-1274 y=120 w=1280 h=800 title=OpenResearch · p5b1b · start · zoom=1.000 pan=0,0 theta=2.3405 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(340,410) · raf=27/0.5s
+读数 shot 1：x=-1274 | start · zoom=1.000 pan=0,0 theta=2.3405 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(340,410) · raf=27/0.5s
+shot 1 t=21:42:33
+读数 shot 2：x=-1274 | hub-front · zoom=1.000 pan=0,0 theta=2.4494 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(343,410) · raf=30/0.5s
+shot 2 t=21:42:34
+读数 shot 3：x=-1274 | hub-front · zoom=1.000 pan=0,0 theta=2.5313 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(345,410) · raf=30/0.5s
+shot 3 t=21:42:36
+读数 shot 4：x=-1274 | hub-front · zoom=1.000 pan=0,0 theta=2.6132 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(347,410) · raf=31/0.5s
+shot 4 t=21:42:38
+读数 shot 5：x=-1274 | hub-front · zoom=1.000 pan=0,0 theta=2.7212 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(350,410) · raf=30/0.5s
+shot 5 t=21:42:40
+读数 shot 6：x=-1274 | hub-front-hover · zoom=1.000 pan=0,0 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 6 t=21:42:41
+读数 shot 7：x=-1274 | hub-front-hover · zoom=1.000 pan=0,0 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 7 t=21:42:43
+读数 shot 8：x=-1274 | hub-front-hover · zoom=1.000 pan=0,0 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 8 t=21:42:45
+读数 shot 9：x=-1274 | hub-front-zoom1.7 · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=31/0.5s
+shot 9 t=21:42:46
+读数 shot 10：x=-1274 | hub-front-zoom1.7 · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=31/0.5s
+shot 10 t=21:42:48
+读数 shot 11：x=-1274 | hub-front-zoom1.7 · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 11 t=21:42:50
+读数 shot 12：x=-1274 | hub-front-leaf · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 12 t=21:42:52
+读数 shot 13：x=-1274 | hub-front-leaf · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=30/0.5s
+shot 13 t=21:42:53
+读数 shot 14：x=-1274 | hub-front-leaf · zoom=1.714 pan=-8,-49 theta=2.7824 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(351,410) · raf=31/0.5s
+shot 14 t=21:42:55
+读数 shot 15：x=-1274 | hub-front-leaf · zoom=1.748 pan=-5,-79 theta=2.6074 lit=0 dim=0 · R-GCNs 度=77 深度=0.55 r=7.2px @(347,382) · raf=31/0.5s
+shot 15 t=21:42:57
+读数 shot 16：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.3396 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(340,340) · raf=30/0.5s
+shot 16 t=21:42:58
+读数 shot 17：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.3981 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(343,340) · raf=30/0.5s
+shot 17 t=21:43:00
+读数 shot 18：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.4436 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(345,340) · raf=30/0.5s
+shot 18 t=21:43:02
+读数 shot 19：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.4891 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(347,340) · raf=30/0.5s
+shot 19 t=21:43:04
+读数 shot 20：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.5496 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(350,340) · raf=30/0.5s
+shot 20 t=21:43:05
+读数 shot 21：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.5946 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(352,340) · raf=30/0.5s
+shot 21 t=21:43:07
+读数 shot 22：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.6551 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(355,340) · raf=30/0.5s
+shot 22 t=21:43:09
+读数 shot 23：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.7006 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(357,340) · raf=30/0.5s
+shot 23 t=21:43:10
+读数 shot 24：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.7611 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(359,340) · raf=30/0.5s
+shot 24 t=21:43:12
+读数 shot 25：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.8066 lit=1 dim=1407 · R-GCNs 度=77 深度=0.55 r=7.2px @(361,340) · raf=30/0.5s
+shot 25 t=21:43:14
+读数 shot 26：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.8521 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.2px @(363,340) · raf=31/0.5s
+shot 26 t=21:43:16
+读数 shot 27：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.9121 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.2px @(366,340) · raf=30/0.5s
+shot 27 t=21:43:17
+读数 shot 28：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=2.9576 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.2px @(367,340) · raf=30/0.5s
+shot 28 t=21:43:19
+读数 shot 29：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.0181 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.1px @(370,340) · raf=30/0.5s
+shot 29 t=21:43:21
+读数 shot 30：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.0636 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.1px @(371,340) · raf=31/0.5s
+shot 30 t=21:43:23
+读数 shot 31：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.1241 lit=1 dim=1407 · R-GCNs 度=77 深度=0.54 r=7.1px @(373,340) · raf=31/0.5s
+shot 31 t=21:43:24
+读数 shot 32：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.1691 lit=1 dim=1407 · R-GCNs 度=77 深度=0.53 r=7.1px @(375,340) · raf=30/0.5s
+shot 32 t=21:43:26
+读数 shot 33：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.2146 lit=1 dim=1407 · R-GCNs 度=77 深度=0.53 r=7.1px @(376,340) · raf=30/0.5s
+shot 33 t=21:43:28
+读数 shot 34：x=-1274 | focus-drift · zoom=1.800 pan=0,-125 theta=3.2751 lit=1 dim=1407 · R-GCNs 度=77 深度=0.53 r=7.1px @(378,340) · raf=30/0.5s
+shot 34 t=21:43:29
+
+## 五、入库帧对照（入库帧 ← 原始连拍帧；标题读数取自上面各轮，每帧的标题栏里也印着同一行）
+- p5b1b-brain-01-default.png ← cam 第 1 拍：default · zoom=1.000 pan=0,0 · raf=30/0.5s
+- p5b1b-brain-02-hub-hover.png ← cam 第 3 拍：hover-hub · zoom=1.000 pan=0,0 · raf=30/0.5s
+- p5b1b-brain-03-zoom1.7-hub.png ← cam 第 7 拍：zoom1.7-hub · zoom=1.714 pan=19,-49 · raf=30/0.5s
+- p5b1b-brain-04-zoom1.7-leaf.png ← cam 第 11 拍：zoom1.7-leaf · zoom=1.714 pan=19,-49 · raf=31/0.5s
+- p5b1b-brain-05-pan-before.png ← cam 第 14 拍：zoom1.7-clean · zoom=1.714 pan=19,-49 · raf=31/0.5s
+- p5b1b-brain-06-pan-after.png ← cam 第 18 拍：panned-hub · zoom=1.714 pan=-91,-139 · raf=30/0.5s
+- p5b1b-brain-07-zoom4.png ← cam 第 20 拍：zoom4-hub · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+- p5b1b-brain-08-zoom4-local-2x.png ← camtail 第 5 拍：zoom4-clean · zoom=4.000 pan=-35,-298 · raf=30/0.5s
+- p5b1b-brain-09-detail-panel.png ← focus 第 2 拍：detail-panel · zoom=1.000 pan=0,0 · raf=30/0.5s
+- p5b1b-brain-10-focused.png ← focus 第 7 拍：focused · zoom=1.800 pan=0,-125 · raf=30/0.5s
+- p5b1b-brain-11-after-esc.png ← focus 第 9 拍：after-esc · zoom=1.000 pan=0,0 · raf=30/0.5s
+  p5b1b-brain-08-zoom4-local-2x.png 是 camtail 第 5 拍（2560×1600 的 2 倍帧）的局部裁片：x=640..1720、y=560..1320，不缩放；对应 1 倍帧里的 x=320..860、y=280..660。
+
+## 六、入库帧像素量测（纯 Python 读 BMP：sips 转 BMP 后逐像素比；阈值与办法随读数写明）
+
+### 6.1 聚焦帧 p5b1b-brain-10-focused.png：节点是否在画面中心
+办法：球体区 = 文献树右侧、头部以下那块画布底色（RGB 233,237,244）的矩形，CSS 尺寸 680×680；
+      节点盘 = 亮度 < 78 的连通块（点亮的核心是实色 #0b3a66，边线更亮、标签是灰字，都进不来）。
+  p5b1b-brain-10-focused.png 940x800：画布底色 RGB (233, 237, 244)
+    球体区（帧内坐标）：x 259.5..940.2，y 119.5..800.2（CSS 680×680，缩放 1.00106）→ 画面中心 (599.9, 459.9)
+    最暗像素：亮度 52 RGB (9, 63, 111) @(596,463)
+    节点盘内部（亮度 < 78 的连通块）：197 像素，质心 (602.43, 460.08)
+    节点盘质心 − 画面中心 = (+2.56, +0.21) 像素
+
+### 6.2 悬停卡片外接框：以指针为锚的缩放、Shift+拖平移
+卡片按「节点屏幕位置 + (16,16)」定位（BrainView.vue），所以两张帧里同一节点的卡片外接框之差 = 节点屏幕位置之差。
+办法：球体区里最大的「纯白（RGB 各 ≥ 252）」连通块。
+    p5b1b-brain-02-hub-hover.png 940x800：卡片外接框 x 592..839 y 546..640（宽 248 高 95，白像素 20155）
+    p5b1b-brain-03-zoom1.7-hub.png 940x800：卡片外接框 x 592..838 y 546..641（宽 247 高 96，白像素 20166）
+    p5b1b-brain-04-zoom1.7-leaf.png 940x800：卡片外接框 x 582..829 y 587..681（宽 248 高 95，白像素 19849）
+    p5b1b-brain-06-pan-after.png 940x800：卡片外接框 x 483..730 y 457..551（宽 248 高 95，白像素 19975）
+    p5b1b-brain-07-zoom4.png 940x800：卡片外接框 x 483..730 y 457..550（宽 248 高 94，白像素 19964）
+    p5b1b-brain-05-pan-before.png：没有卡片
+    - brain-02 → brain-03：对着枢纽滚轮 7 格，zoom 1.000 → 1.714（1.08^7 = 1.7138）。卡片外接框左上角 (592,546) → (592,546)：枢纽没动。
+    - brain-06 → brain-07：再滚 16 格，顶到上限 zoom 4.000。卡片外接框左上角 (483,457) → (483,457)：枢纽没动。
+    - brain-03 → brain-06：Shift+拖 (−110,−90)，标题读数 pan 19,-49 → -91,-139。卡片外接框左上角 (592,546) → (483,457)，差 (−109,−89)。
+
+### 6.3 4 倍局部 2 倍裁片 p5b1b-brain-08-zoom4-local-2x.png：枢纽与叶子的核心盘
+办法：过枢纽盘心 (293,322)（2 倍裁片坐标；盘内最暗处 RGB 约 (19,55,90)）沿四个方向数「亮度 < 78」的像素。
+  p5b1b-brain-08-zoom4-local-2x.png：过 (293,322)、亮度 < 78：左 13 + 右 9 → 横向弦 23px；上 6 + 下 5 → 纵向弦 12px
+    纵向弦偏短：枢纽的上下两侧压着后画的近处节点的辉光（半透明），那两段亮度超过阈值，量不出全貌；横向弦可靠。
+    公式（globe.ts nodeRadius）：枢纽 R-GCNs 度 77 → 系数封顶 2.6，此刻深度 0.55 → 半径 (2.2×(0.5+0.8×0.55)+0.7)×2.6 = 7.2 CSS px，直径 14.4；
+    前景叶子（度 1、深度 1）半径 (2.86+0.7)×1.3 = 4.65，直径 9.3 CSS px = 18.6px（2 倍）；与枢纽同深度的叶子直径 7.2 CSS px。
+普通节点（叶子与小节点）盘的大小分布：
+  p5b1b-brain-08-zoom4-local-2x.png：与 (56,89,121) 每通道相差 ≤ 22 的像素做连通块，≥ 40 像素的共 136 块；外接框宽（2 倍像素）：中位 15.0，最大的 16 块 18–22
+
+## 七、怎么读（每条都指向上面的读数或量测）
+
+- **缩放上限 4**：cam 第 20–21 拍、camtail 全部 9 拍 zoom=4.000。来路是对着枢纽先滚 7 格（1.08^7 = 1.7138，
+  读数 1.714），再滚 16 格（1.08^23 ≈ 5.87，被夹在上限 4）。下限 0.65 真窗口没有滚到，由单测钉死
+  （globe.test.ts 用字面值 4 / 0.65 断言 clampZoom 与常量）。
+- **以指针为锚**：第 6.2 节。两次都是对着枢纽滚的轮，枢纽（卡片锚点）的屏幕位置前后逐像素相同：
+  zoom 1.000 → 1.714 时卡片外接框 (592,546)，zoom 1.714 → 4.000 时 (483,457)。
+- **Shift+拖平移**：cam 第 13–16 拍 pan=19,-49，第 17–19 拍 pan=-91,-139，差 (−110,−90) 就是拖动量
+  （−110,−90）。卡片锚点实测位移 (−109,−89)。夹取（球心最多越出画面 35%）真窗口没拖到边，由单测覆盖。
+- **重置 / Esc 退镜头**：focus 第 7 拍 zoom=1.800 pan=0,-125，按 Esc 后第 8–11 拍回到 zoom=1.000 pan=0,0。
+- **聚焦居中**：focus 第 7 拍，枢纽转到正面（横向 rx = 0；R-GCNs 靠转轴，深度仍约 0.55）、镜头 1.8 倍；
+  第 6.1 节量得节点盘质心离画面中心 (+2.56, +0.21) 像素。
+- **节点按度数**：hubfront 标题里引擎自己报 `R-GCNs 度=77 深度=0.55 r=7.2px`（度 ≥ 40 即封顶 2.6 倍）。
+  同一深度下叶子（度 1）半径 3.6px，枢纽是它的 2 倍；前景叶子 4.63px，枢纽直径仍是它的 1.55 倍。
+  第 6.3 节是 4 倍局部里的像素核对。悬停 / 点亮再加一档：枢纽 8.03px、叶子 5.70px（前景）。
+  注意 R-GCNs 靠近球体的转轴，怎么转深度都是 0.55 左右，所以它的大小稳定在 7.2px；
+  度数不大但位置靠前的节点（例如度 10 的系数 2.14 × 前景 3.56）会比处在球体背面的枢纽更大——这是公式的性质。
+- **命中范围**：cam 第 10–12 拍把指针停在紧挨枢纽的叶子上，卡片是叶子的（自编码器框架 · 度 1，
+  p5b1b-brain-04），没有落到旁边的大节点上。逐档的阈值由单测覆盖（大节点旁的小节点不误命中）。
+- **聚焦后自转不停**：hubfront 第 16–34 拍（21:42:58 → 21:43:29，31 秒）枢纽的屏幕位置从 (340,340) 走到
+  (378,340)，横向漂了 38px（约 1.2px/s；R-GCNs 靠转轴，摆幅小），theta 从 2.3396 走到 3.2751。
+  聚焦只是把镜头带过去，不会停转；拖一下或把指针停上去才会停。

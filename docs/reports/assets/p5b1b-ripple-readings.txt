@@ -1,0 +1,190 @@
+# B1 回归点「涟漪逐波 / 悬停停转 / 移开恢复」：WebKit 真窗口逐拍读数与帧差（2026-12-29 20:34）
+#
+# 取证环境：tauri dev（本工位自己的 vite 端口 1432），隔离数据目录（owner 库的只读快照：节点 1607、边 1446），
+#   窗口 1280×800 停在主屏左缘只露 6px（置顶、不抢焦点），页面可见，rAF 稳定在 30 帧/0.5s（约 60fps）。
+#   窗口露出太少或被整窗挡住时 WebKit 会把渲染循环节流到每秒 0~6 帧，停转这类帧证据就拍不成——每一拍的 raf 读数就是这道保险。
+# 场景：整球自转 → 搜索「lstm」点「点亮」→ 涟漪跑完 → 把指针停到点亮的枢纽 R-GCNs 上（悬停停转）→ 移开（恢复）。
+# 读数通道：页内每 500ms 把引擎状态写进窗口标题（Tauri setTitle），连拍脚本每拍一张前把窗口标题原样打印。
+#   theta = 自转角；lit / dim = 点亮 / 暗化的节点数；raf = 最近半秒的帧数。
+# 截图：screencapture -x -o -l<窗口号>，每 0.5s 一拍共 30 拍（2560×1600 的 2 倍图）。
+# 入库帧 = p5b1b-ripple-NN.png（保留原编号）：1 倍整窗、裁到左侧 939 列（标题栏读数 + 文献树 + 球体区），
+#   只入库 10 张关键帧（04–07 起波、10 与 19 定格首尾、20 撤卡、21–24 恢复）；30 帧的逐对帧差与逐帧哈希见第二、三节。
+
+## 一、逐拍读数（连拍脚本输出原样；入库帧编号 = 这里的拍号）
+app pid: 43840（本脚本的进程树内）
+win: 78734  位置 x=-1274  等 3s 后连拍 30 张（间隔 0.5s）
+位置：win owner=paper_reader pid=43840 layer=5 x=-1274 y=120 w=1280 h=800 title=OpenResearch · p5b1b · rotating · zoom=1.000 pan=0,0 theta=0.7872 lit=0 dim=0 · raf=30/0.5s
+读数 shot 1：x=-1274 | rotating · zoom=1.000 pan=0,0 theta=0.7872 lit=0 dim=0 · raf=30/0.5s
+shot 1 t=20:34:40
+读数 shot 2：x=-1274 | rotating · zoom=1.000 pan=0,0 theta=0.8421 lit=0 dim=0 · raf=31/0.5s
+shot 2 t=20:34:41
+读数 shot 3：x=-1274 | rotating · zoom=1.000 pan=0,0 theta=0.8691 lit=0 dim=0 · raf=30/0.5s
+shot 3 t=20:34:41
+读数 shot 4：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=0.9231 lit=16 dim=1390 · raf=30/0.5s
+shot 4 t=20:34:42
+读数 shot 5：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=0.9510 lit=75 dim=1390 · raf=31/0.5s
+shot 5 t=20:34:43
+读数 shot 6：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=0.9780 lit=116 dim=1390 · raf=30/0.5s
+shot 6 t=20:34:43
+读数 shot 7：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=1.0320 lit=217 dim=1390 · raf=30/0.5s
+shot 7 t=20:34:44
+读数 shot 8：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=1.0590 lit=217 dim=1390 · raf=30/0.5s
+shot 8 t=20:34:45
+读数 shot 9：x=-1274 | ignited · zoom=1.000 pan=0,0 theta=1.1139 lit=217 dim=1390 · raf=30/0.5s
+shot 9 t=20:34:46
+读数 shot 10：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 10 t=20:34:46
+读数 shot 11：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=31/0.5s
+shot 11 t=20:34:47
+读数 shot 12：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 12 t=20:34:48
+读数 shot 13：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 13 t=20:34:48
+读数 shot 14：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=31/0.5s
+shot 14 t=20:34:49
+读数 shot 15：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 15 t=20:34:50
+读数 shot 16：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 16 t=20:34:51
+读数 shot 17：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=31/0.5s
+shot 17 t=20:34:51
+读数 shot 18：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 18 t=20:34:52
+读数 shot 19：x=-1274 | hover-hold · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 19 t=20:34:53
+读数 shot 20：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=31/0.5s
+shot 20 t=20:34:53
+读数 shot 21：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.1499 lit=217 dim=1390 · raf=30/0.5s
+shot 21 t=20:34:54
+读数 shot 22：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.1634 lit=217 dim=1390 · raf=30/0.5s
+shot 22 t=20:34:55
+读数 shot 23：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.1913 lit=217 dim=1390 · raf=31/0.5s
+shot 23 t=20:34:56
+读数 shot 24：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.2453 lit=217 dim=1390 · raf=30/0.5s
+shot 24 t=20:34:56
+读数 shot 25：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.2723 lit=217 dim=1390 · raf=30/0.5s
+shot 25 t=20:34:57
+读数 shot 26：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.3272 lit=217 dim=1390 · raf=31/0.5s
+shot 26 t=20:34:58
+读数 shot 27：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.3542 lit=217 dim=1390 · raf=30/0.5s
+shot 27 t=20:34:58
+读数 shot 28：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.4082 lit=217 dim=1390 · raf=30/0.5s
+shot 28 t=20:34:59
+读数 shot 29：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.4361 lit=217 dim=1390 · raf=31/0.5s
+shot 29 t=20:35:00
+读数 shot 30：x=-1274 | pointer-left · zoom=1.000 pan=0,0 theta=1.4631 lit=217 dim=1390 · raf=30/0.5s
+shot 30 t=20:35:01
+done
+
+## 二、相邻帧像素差（全部 30 帧；2 倍原始帧，只量球体画布区；cmp -l 数不同字节）
+f01 vs f02：不同 1091548 字节（区域 BMP 7420314 字节）
+f02 vs f03：不同 1082500 字节（区域 BMP 7420314 字节）
+f03 vs f04：不同 1336625 字节（区域 BMP 7420314 字节）
+f04 vs f05：不同 973042 字节（区域 BMP 7420314 字节）
+f05 vs f06：不同 937647 字节（区域 BMP 7420314 字节）
+f06 vs f07：不同 881105 字节（区域 BMP 7420314 字节）
+f07 vs f08：不同 889157 字节（区域 BMP 7420314 字节）
+f08 vs f09：不同 898034 字节（区域 BMP 7420314 字节）
+f09 vs f10：不同 908244 字节（区域 BMP 7420314 字节）
+f10 vs f11：不同 0 字节（区域 BMP 7420314 字节）
+f11 vs f12：不同 0 字节（区域 BMP 7420314 字节）
+f12 vs f13：不同 0 字节（区域 BMP 7420314 字节）
+f13 vs f14：不同 0 字节（区域 BMP 7420314 字节）
+f14 vs f15：不同 0 字节（区域 BMP 7420314 字节）
+f15 vs f16：不同 0 字节（区域 BMP 7420314 字节）
+f16 vs f17：不同 0 字节（区域 BMP 7420314 字节）
+f17 vs f18：不同 0 字节（区域 BMP 7420314 字节）
+f18 vs f19：不同 0 字节（区域 BMP 7420314 字节）
+f19 vs f20：不同 292284 字节（区域 BMP 7420314 字节）
+f20 vs f21：不同 0 字节（区域 BMP 7420314 字节）
+f21 vs f22：不同 879618 字节（区域 BMP 7420314 字节）
+f22 vs f23：不同 905910 字节（区域 BMP 7420314 字节）
+f23 vs f24：不同 908492 字节（区域 BMP 7420314 字节）
+f24 vs f25：不同 913908 字节（区域 BMP 7420314 字节）
+f25 vs f26：不同 922142 字节（区域 BMP 7420314 字节）
+f26 vs f27：不同 923286 字节（区域 BMP 7420314 字节）
+f27 vs f28：不同 926948 字节（区域 BMP 7420314 字节）
+f28 vs f29：不同 933158 字节（区域 BMP 7420314 字节）
+f29 vs f30：不同 929134 字节（区域 BMP 7420314 字节）
+
+## 三、全部 30 帧画布区 SHA-256（第二节帧差所用的同一批 BMP：2 倍原始帧裁 y=238 x=520 h=1362 w=1362）
+f01  d490d117c81c89e775159d597fae6ab3d6646b7f8dfe05ef979639497035f501  7420314 字节
+f02  ef80b0718467e4a2a9a44c98120b51ba86a580ea628dee27660d49de64de4afc  7420314 字节
+f03  c6fe4adb96c0e739b624fa3541ac41b250ec18b3f9b49389fa0ffa806ce0343c  7420314 字节
+f04  12cde0e0d7e60a4ea060efd80bf9d274b06b7996daf3164e62b257b609303c2b  7420314 字节
+f05  b92dd509b151b367cfdf41129d242c4870256ad1fe0c1c1682757bd935c645ac  7420314 字节
+f06  24bc1751d6d7269487202c2da4456436c67b254fe359dab327bbd28709881d5e  7420314 字节
+f07  7fe93c1e281e7226f2df086145614b76d39556da0cfa769809ecbe78c75b6056  7420314 字节
+f08  4b3dffc459b370a49991870c66558cf0aa260c4c330b6f59535cb53985954a2a  7420314 字节
+f09  021acb459b2b4b595506dd475c0820e1af99438f673e33902868ca3d14ac6a76  7420314 字节
+f10  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f11  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f12  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f13  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f14  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f15  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f16  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f17  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f18  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f19  18c3018f42064b25d35790ad88bf1fba2baae2bd6f7dfb958b4ce402d1d2f4e5  7420314 字节
+f20  ba62f1622a09f31c8467118f1b964de46796488ceb407eb4f572118408129d04  7420314 字节
+f21  ba62f1622a09f31c8467118f1b964de46796488ceb407eb4f572118408129d04  7420314 字节
+f22  bf16d462f36d3e07b4e7526034727c052146edbfb1d287ba1dca8735d149aab8  7420314 字节
+f23  f497102a8706f8e51e495efa870cbd6a7b07f7a39a2a0105045ba247745a31b8  7420314 字节
+f24  ff6fd47bdc9b78ffb95c2bb875bff0fa761b963f9d77a6b62dff7f25051dd2c5  7420314 字节
+f25  70ff19f9a2c21d00ca835b7dfb82d98b4eda49e23fd0b145d0300df8edb11fe5  7420314 字节
+f26  3cd800a58b9c7c019d5e72c1a521c8e96987b5b4a516bebf127c4a429ec78ffa  7420314 字节
+f27  81d73d6bfdedf57d05fc112d17d653e9d54593624ce4b9bcd11167c0f875e2c5  7420314 字节
+f28  d8f2bceb54d61faa6a2be2572e1b9ad84d4bf188b7984733e42be22771bc5629  7420314 字节
+f29  ad1524769dbf46849e9be11173417c5ff64e3227d9e2a4fed25c5a375253323d  7420314 字节
+f30  50a2b16722bca8cae4d2e2aa70e0ce361d7cdea63e26f88485b1478a5eee874d  7420314 字节
+
+## 四、入库帧复核（p5b1b-ripple-NN.png：1 倍，裁到左侧 939 列；画布区裁 y=119 x=259 h=680 w=680）
+### 文件 SHA-256
+p5b1b-ripple-04.png  bb8d411c42d1a2d8a4af99267d1776a11785643889e96a39775b26e969418ebf  261960 字节
+p5b1b-ripple-05.png  9600bc4fbfc20e7b93c9934c66faa65c4e39ac396686db5a2f10e4c9d82be763  292610 字节
+p5b1b-ripple-06.png  b6c657fa5204e2a60be740578a1a72cff7fa107d49d8409e86ab8d499542f8fe  298570 字节
+p5b1b-ripple-07.png  9a2f544375fadeb0f27a6dd7f4c19cf0818e8893c32244f18a10e8834820c1d6  297656 字节
+p5b1b-ripple-10.png  0bde97006e3f46f6c1ccdc154109c47d170995cebbc54dcd9fb2327b248f4ee1  260186 字节
+p5b1b-ripple-19.png  0bde97006e3f46f6c1ccdc154109c47d170995cebbc54dcd9fb2327b248f4ee1  260186 字节
+p5b1b-ripple-20.png  22e28e1c2eb27b116c57d5a1de55bf8daae37c3937136ebcec60fb4cdd732e24  297001 字节
+p5b1b-ripple-21.png  c5df20e03fc87eb30603b4abf1658e5234ce5e74e65ccbe7a2a10db997264c69  297036 字节
+p5b1b-ripple-22.png  8b3dcf7bec3e4b92d23fb7b2a5dc87e059b76be4a8de0264a19c343e92e3a4a3  297545 字节
+p5b1b-ripple-24.png  e84b3a238d2cd42c586a3194033f5252ed1fd068f38d0d6812f4b5d2dc63b07b  298061 字节
+### 画布区 SHA-256
+f04  41a94294cb89a4671806c58dc3d5e1f436566c7ac82171e4021270210a86903b  1849738 字节
+f05  0c5d9a7bac40d8a9e9390694fbece46cbd85e5b5e5d12650397cbcefaa3581e9  1849738 字节
+f06  4eb12c7e2af520e6949eced25880d7584b4dcd0ed8d7e762cf035dc5c36cf83a  1849738 字节
+f07  7bb45f9088607dc303f09b4cab84a7cb24db9584c6453287d10f596098fe8a3a  1849738 字节
+f10  c96a84855e17b4ffafc0ce16f8adae6ec6e890eab533bbb86f4e94060b0a386f  1849738 字节
+f19  c96a84855e17b4ffafc0ce16f8adae6ec6e890eab533bbb86f4e94060b0a386f  1849738 字节
+f20  de3263052b08d7f12843185f339594d16c925eaa308384b017c89c806691ffc8  1849738 字节
+f21  de3263052b08d7f12843185f339594d16c925eaa308384b017c89c806691ffc8  1849738 字节
+f22  8cc766544a39e31ee9d7d52fbdad7f3f380bad854cd5d2257da3bd8fb6dfb192  1849738 字节
+f24  b75d8bd97d352d83a762f2f08153024d0f47146825b127d071d2971ecef53a73  1849738 字节
+### 入库帧两两像素差（cmp -l 数不同字节）
+（编号相邻）
+f04 vs f05：不同 264488 字节
+f05 vs f06：不同 259960 字节
+f06 vs f07：不同 244398 字节
+f19 vs f20：不同 75662 字节
+f20 vs f21：不同 0 字节
+f21 vs f22：不同 244899 字节
+（定格首尾直接对比；中间 11–18 帧未入库，见第三节哈希）
+f10 vs f19：不同 0 字节
+（起波前到定格末）
+f04 vs f10：不同 297270 字节
+
+## 五、怎么读（每条都指向上面的读数或量测）
+
+- **涟漪逐波**：第 3 拍 lit=0；第 4 拍 lit=16（命中）；第 5 拍 75（+59，一度）；第 6 拍 116（+41，二度）；
+  第 7 拍起 217（+101，三度）并保持；dim 从第 4 拍起恒为 1390 = 1607 − 217。入库帧 p5b1b-ripple-04…07。
+- **悬停停转**：第 10 拍起状态是 hover-hold，theta 冻在 1.1499，一直到第 21 拍（20:34:46 → 20:34:54，12 拍）。
+  画布区相邻帧差 f10→f11 … f18→f19 连续 9 对都是 0 字节，f10–f19 十帧画布区的 SHA-256 完全相同；
+  同一窗口 rAF 仍是 30 帧/0.5s——是引擎停了转，不是页面不渲染。入库帧 p5b1b-ripple-10 与 p5b1b-ripple-19
+  是逐字节相同的两个文件（第四节）。
+- **撤卡**：第 20 拍状态 pointer-left，f19→f20 差 292284 字节 = 悬停卡片撤掉；f20→f21 差 0。
+- **移开恢复**：第 22 拍起 theta 重新变化（1.1634 → 1.4631），相邻帧差回到 879618–933158 字节；
+  旋转期（第 1–9 拍）是 881105–1336625 字节，与停转期的精确 0 形成对照。
+- 与 v0.4 R2 的量法相同（按窗口号连拍、只量球体画布区、cmp -l 数不同字节），本批加了逐帧 SHA-256：
+  不入库的帧也有据可查。
