@@ -585,13 +585,14 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3�
 
   /**
    * A3：并排译文时书签栏是浮层。视图 translate（整篇译完、左右并排）里点「书签」：栏在、绝对定位铺在
-   * 原文栏左缘、上下贴满阅读区；原文栏与译文栏的宽度一格不变。点一条书签：翻过去、栏收起，宽度照旧。
+   * 原文栏左缘、上下贴满阅读区；原文栏与译文栏的宽度一格不变。点一条书签：翻过去、浮层保持打开
+   * （v0.4.3/A1，覆盖 A3 当年的「点完收起」），手动收起照旧走「书签」钮。宽度照旧。
    * 对照：不并排时书签栏是常驻侧栏（在文档流里，占 220px）。
    */
   describe("A3 并排译文时的书签栏：浮层，不占两栏宽度", () => {
     for (const theme of THEMES) {
       const fileStem = `p5b1a-a3-outline-floating-${theme}`;
-      it(`${theme === "dark" ? "深色" : "浅色"}：书签栏是浮层，译文栏宽度不变；点一条后收起`, async () => {
+      it(`${theme === "dark" ? "深色" : "浅色"}：书签栏是浮层，译文栏宽度不变；点一条后浮层保持打开（v0.4.3/A1）`, async () => {
         const { context, page, pageErrors } = await openPage(theme);
         try {
           await openView(page, "translate", FAKE_VIEW_OPTIONS);
@@ -622,19 +623,24 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3�
           // 两栏的宽度一格没变（浮层不占宽度）。
           expect([floating.left!.width, floating.right!.width]).toEqual(paneWidths);
 
-          // 点一条书签（同一个页码可能有好几条书签，取第一条）：翻过去，浮层收起，两栏宽度照旧。
+          // 点一条书签（同一个页码可能有好几条书签，取第一条）：翻过去；浮层保持打开
+          // （v0.4.3/A1，覆盖 A3 的「点完收起」），两栏宽度照旧。
           const item = floating.firstItemTestid;
           expect(item, "书签栏里没有条目").toBeTruthy();
           const targetPage = Number(/outline-item-(\d+)/u.exec(item!)?.[1] ?? 0);
           await page.locator(tid(item!)).first().click();
           await page.waitForTimeout(400);
           const navigated = (await page.evaluate(readOutlineLayout)) as OutlineReading;
-          expect(navigated.panel, "点了书签，浮层没收起").toBeNull();
-          expect(navigated.toggleActive).toBe(false);
+          expect(navigated.panel, "点了书签，浮层不该收起（v0.4.3/A1）").not.toBeNull();
+          expect(navigated.panel!.classes).toContain("is-floating");
+          expect(navigated.toggleActive).toBe(true);
           expect([navigated.left!.width, navigated.right!.width]).toEqual(paneWidths);
           if (targetPage > 0) expect(navigated.page).toBe(`${targetPage} / 15`);
 
-          // 再点开还在（浮层可以反复开合），再关掉。
+          // 手动收起照旧（「书签」钮）；再点开还在；最后关掉，溢出量的是收起后的状态。
+          await page.locator(tid("outline-toggle")).click();
+          await page.waitForTimeout(250);
+          expect(((await page.evaluate(readOutlineLayout)) as OutlineReading).panel).toBeNull();
           await page.locator(tid("outline-toggle")).click();
           await page.waitForTimeout(250);
           expect(((await page.evaluate(readOutlineLayout)) as OutlineReading).panel).not.toBeNull();

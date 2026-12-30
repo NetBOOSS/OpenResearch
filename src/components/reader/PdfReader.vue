@@ -2957,12 +2957,10 @@ function toggleOutline() {
   }
 }
 
-/** 点一条书签：翻过去。并排时书签栏是浮层（盖着原文栏的左缘），点完收起；不并排时照旧常驻。 */
+/** 点一条书签：翻过去。浮层保持打开（v0.4.3/A1，owner 反馈：A3 的「点一条收起」作废）——
+ * 一串书签之间来回跳，每次都把浮层收了太烦；手动收起照旧走工具箱里的「书签」钮。 */
 function onOutlineNavigate(pageNumber: number) {
   goToPage(pageNumber);
-  if (translatePaneOpen.value) {
-    outlineOpen.value = false;
-  }
 }
 
 // ---------- 翻页 / 跳页 ----------
@@ -3546,7 +3544,8 @@ async function flushProgress() {
     <div v-if="!loading && errorMessage === ''" class="reader-body">
       <!-- 书签侧栏（无书签时整个入口不渲染）。并排译文开着时改成浮层（P5B1/A3，owner 反馈 5）：
            原先并排时整栏不渲染（按钮亮着、栏不出来）；常驻又会把译文栏挤没。浮层铺在原文栏
-           左缘、不占两栏宽度，点一条后收起 -->
+           左缘、不占两栏宽度。点一条跳页后浮层保持打开（v0.4.3/A1，覆盖 A3 的「点完收起」）；
+           手动收起照旧走工具箱里的「书签」钮 -->
       <aside
         v-if="outlineOpen && outlineItems.length > 0"
         class="outline-panel"

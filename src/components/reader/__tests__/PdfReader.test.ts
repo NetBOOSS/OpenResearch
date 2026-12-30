@@ -1165,7 +1165,7 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(wrapper.find('[data-testid="outline-item-x"]').attributes("disabled")).toBeDefined();
   });
 
-  it("并排译文开着时书签栏也在，且是浮层；点一条后收起（P5B1/A3，owner 反馈 5）", async () => {
+  it("并排译文开着时书签栏也在，且是浮层；点一条跳页后浮层保持打开（v0.4.3/A1，覆盖 A3 的点完收起）", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: docWithOutline(),
       destroy: () => Promise.resolve(),
@@ -1186,18 +1186,28 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(panel().text()).toContain("Introduction");
     expect(panel().text()).toContain("1.1 Motivation");
 
-    // 点一条：翻页，浮层收起（按钮回灭）；译文栏照旧开着。
+    // 点一条：翻页；浮层保持打开、按钮还亮着（一串书签之间来回跳，不再每点一次收一次）；
+    // 译文栏照旧开着。
     await wrapper.find('[data-testid="outline-item-2"]').trigger("click");
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("2 / 3");
-    expect(panel().exists()).toBe(false);
-    expect(wrapper.find('[data-testid="outline-toggle"]').classes()).not.toContain("is-active");
+    expect(panel().exists()).toBe(true);
+    expect(panel().classes()).toContain("is-floating");
+    expect(wrapper.find('[data-testid="outline-toggle"]').classes()).toContain("is-active");
     expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(true);
 
-    // 再点一次「书签」：浮层再出来。
+    // 再点一条：还在，继续跳。
+    await wrapper.find('[data-testid="outline-item-3"]').trigger("click");
+    expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
+    expect(panel().exists()).toBe(true);
+
+    // 手动收起照旧：再点一下工具箱里的「书签」钮。
+    await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
+    expect(panel().exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-toggle"]').classes()).not.toContain("is-active");
+
+    // 再点开：浮层回来；收起译文：书签栏回到常驻侧栏（还在，不再是浮层）。
     await wrapper.find('[data-testid="outline-toggle"]').trigger("click");
     expect(panel().classes()).toContain("is-floating");
-
-    // 收起译文：书签栏回到常驻侧栏（还在，不再是浮层）。
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(false);
@@ -1205,7 +1215,7 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(panel().classes()).not.toContain("is-floating");
   });
 
-  it("并排译文已经开着时点「书签」：浮层出来（以前按钮亮着、栏不出来）", async () => {
+  it("并排译文已经开着时点「书签」：浮层出来；点一条跳页后也保持打开（v0.4.3/A1）", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: docWithOutline(),
       destroy: () => Promise.resolve(),
@@ -1222,10 +1232,11 @@ describe("PdfReader T4.3：书签导航", () => {
     expect(panel.exists()).toBe(true);
     expect(panel.classes()).toContain("is-floating");
 
-    // 浮层里点一条：翻页、收起。
+    // 浮层里点一条：翻页，浮层留着。
     await wrapper.find('[data-testid="outline-item-3"]').trigger("click");
     expect(wrapper.find('[data-testid="page-indicator"]').text()).toBe("3 / 3");
-    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-panel"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="outline-panel"]').classes()).toContain("is-floating");
   });
 
   it("无书签：入口隐藏（并排译文开着时也一样）", async () => {
