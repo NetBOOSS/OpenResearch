@@ -17,6 +17,7 @@ vi.mock("../../../reader/pdfjs", () => ({
       render() {
         return Promise.resolve();
       }
+      cancel() {}
     },
   },
 }));

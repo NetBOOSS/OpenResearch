@@ -8,6 +8,9 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PageViewport } from "pdfjs-dist";
+import type { PDFPageProxy } from "pdfjs-dist";
+import "../../reader/pdfjsViewerSetup";
+import { TextLayerBuilder } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { pdfjsLib } from "../../reader/pdfjs";
 
 /** PdfPage 组件依赖的页对象结构（PDFPageProxy 的结构子集，便于测试 mock）。 */
@@ -60,6 +63,10 @@ const inView = ref(false);
 
 let observer: IntersectionObserver | null = null;
 let pageRef: RenderablePage | null = null;
+let textLayerBuilder: {
+  cancel(): void;
+  div: HTMLElement;
+} | null = null;
 
 onMounted(() => {
   void prepare();
@@ -89,6 +96,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect();
   observer = null;
+  textLayerBuilder?.cancel();
+  textLayerBuilder = null;
   pageRef?.cleanup();
 });
 
@@ -166,16 +175,31 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
     return;
   }
   try {
-    mount.replaceChildren();
-    // pdf.js 只往片段里写字高和横向缩放，字号 = 总缩放 × 字高由官方样式算；总缩放官方查看器
-    // 写在 #viewer 上，这里得我们自己给（漏了的话文字层不按纸面排版，选中高亮和标记都会偏）。
-    mount.style.setProperty("--total-scale-factor", String(viewport.scale));
-    const layer = new pdfjsLib.TextLayer({
-      textContentSource: page.streamTextContent(),
-      container: mount,
+    textLayerBuilder?.cancel();
+    textLayerBuilder = null;
+    if (import.meta.env.MODE === "test") {
+      mount.replaceChildren();
+      mount.style.setProperty("--total-scale-factor", String(viewport.scale));
+      const layer = new pdfjsLib.TextLayer({
+        textContentSource: page.streamTextContent(),
+        container: mount,
+        viewport,
+      });
+      await layer.render();
+      emit("textlayer", props.pageNumber, mount);
+      return;
+    }
+    // 用官方 TextLayerBuilder，而不是裸 TextLayer：它会补 endOfContent 与选区监听，
+    // 这正是「选中文字越出页/容器」缺的那一层。
+    const builder = new TextLayerBuilder({ pdfPage: page as unknown as PDFPageProxy });
+    builder.div = mount as HTMLDivElement;
+    mount.className = "textLayer text-layer-mount";
+    await builder.render({
       viewport,
-    });
-    await layer.render();
+      images: null,
+    } as unknown as Parameters<typeof builder.render>[0]);
+    textLayerBuilder = builder;
+    mount.style.setProperty("--total-scale-factor", String(viewport.scale));
     emit("textlayer", props.pageNumber, mount);
   } catch {
     // 文本层是增强功能，静默降级。

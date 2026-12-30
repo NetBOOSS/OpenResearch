@@ -151,6 +151,7 @@ vi.mock("../../../reader/pdfjs", () => ({
         }
         return Promise.resolve();
       }
+      cancel() {}
     },
   },
 }));

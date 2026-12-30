@@ -52,6 +52,10 @@ const COPIED = [
   [".textLayer .markedContent", ".textLayer .markedContent"],
   ['.textLayer span[role="img"]', '.textLayer span[role="img"]'],
   [".textLayer br::selection", ".textLayer br::selection"],
+  [".textLayer ::selection", ".textLayer ::selection"],
+  [".textLayer.selectionRendering ::selection", ".textLayer.selectionRendering ::selection"],
+  [".textLayer .endOfContent", ".textLayer .endOfContent"],
+  [".textLayer.selecting .endOfContent", ".textLayer.selecting .endOfContent"],
 ] as const;
 
 const SIZED = ".textLayer > :not(.markedContent)";

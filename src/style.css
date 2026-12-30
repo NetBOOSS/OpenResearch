@@ -673,6 +673,38 @@ textarea:focus {
   cursor: default;
 }
 
+/*
+ * 官方 viewer 的选区样式：选中的字仍透明，底色只画在文字层里。
+ * selectionRendering 是编辑层接管原生选区时的降级态，这里照抄，避免样式缺口。
+ */
+.textLayer ::selection {
+  background: color-mix(in srgb, AccentColor, transparent 50%);
+  color: transparent;
+}
+.textLayer.selectionRendering ::selection {
+  background: transparent;
+  color: transparent;
+}
+
+/*
+ * 选区边界：官方 TextLayerBuilder 会在层末追加这个占位元素；选中时撑满整页，
+ * 把原生选区截在当前文本层里。App 现在也用同一个 builder，不能只抄基础样式。
+ */
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* 五期 v0.4 R2/T3 的状态点令牌与 R1/T4 合并为同一份（见上方 :root / [data-theme=light]）。 */
 
 .dot {
