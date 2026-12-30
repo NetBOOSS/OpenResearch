@@ -1,6 +1,9 @@
 # 更新下载加速：Gitee 镜像 — 前置校验与方案
 
-> 状态：**前置校验完成，停在第三项（Gitee MCP 没有附件上传能力）**。按任务约定不硬上：没有改 updater、发版脚本和 `tauri.conf.json`，没有创建 Gitee 仓库或 Release，没有上传任何附件。本文是校验记录 + 待拍板的同步方案 + 度量方案。
+>
+> **2026-12-30 裁决后更新**：六项已定（OpenAPI `attach_files` + `GITEE_TOKEN`；公开仓库只镜像 Release 工件；清单允许仅 `platforms.*.url` 不同；保留最近 3 版；本地 `updater-log.jsonl` + 主动复制诊断、样本 < 30 报 `insufficient-sample`；授权回填 v0.4.4）。代码部分已实现并有单测（第 8 节）；外部步骤（建 Gitee 仓库、回填 v0.4.4、真机验收）等 `GITEE_TOKEN` 进环境——它现在不在环境里，按裁决停下回报。
+>
+> 原状态：前置校验完成，停在第三项（Gitee MCP 没有附件上传能力）。校验记录、方案与度量口径如下。
 >
 > 校验日期：2026-12-30。校验机器：主理人 macOS（Asia/Shanghai）。所有网络测试都是匿名请求（不带 cookie / token）。
 
@@ -210,20 +213,32 @@ MCP 服务器：`~/.codex/config.toml` 里的 `[mcp_servers.gitee]`，`url = htt
 
 一个辅助的服务端信号：Gitee Release 网页上显示的附件下载次数 vs GitHub `download_count`。两者都混有浏览器下载，只能当粗略代理，不能替代上面的口径。
 
-## 6. 待拍板（按阻塞程度）
+## 6. 裁决（2026-12-30，主理人）
 
-1. **上传通道（硬阻塞）**：
-   - A. 走 Gitee OpenAPI `attach_files` + PAT（`GITEE_TOKEN` 环境变量，放 `~/.paper_reader/`，和 `updater.key` 同样不入库）。发版脚本里一段 Node 或 curl，和 `gh` 的用法对称。**推荐**。
-   - B. 等官方 MCP 加上传工具，再按原计划「全用 MCP」。
-   - C. 放弃镜像。
-2. **Gitee 镜像仓库**：现在 `netboss` 名下没有 OpenResearch。要新建一个**公开**仓库（私有仓库的附件直链要登录，updater 拉不了）。是只放 Release 产物（最小），还是连 git 历史一起镜像（tag 有意义，但仓库体积要算进去）？MCP 的 `create_repo` 能建仓库，但「对外建仓库」按任务书要先报备。
-3. **清单差异**：接受「Gitee 版 `latest.json` 只有 `url` 一处不同」。
-4. **滚动清理**：镜像只留最近 3 版（约 300 MiB），更旧的删。可以改数字。
-5. **度量口径**：接受 local-first 下「客户端本地日志 + 自愿反馈」的抽样口径，没有遥测后端。
-6. **真机验收的对外动作**：背书 v0.4.4 到 Gitee = 创建一个真实的 Gitee Release 并上传约 102 MiB 附件。明确授权后才做。
+1. 上传通道：Gitee OpenAPI `attach_files` + `GITEE_TOKEN`；`release.sh` 在 GitHub Release 之后同步，失败大声失败并给重跑命令，绝不静默、绝不改 GitHub 权威源。
+2. 建公开 `netboss/OpenResearch`：只镜像 Release 工件和最小仓库元数据（README），不镜像完整 git 历史。
+3. `latest.json` 允许仅 `platforms.*.url` 不同；`tar.gz` / `.sig` / DMG 逐字节一致；其余字段深比较一致。
+4. 滚动清理只保留最近 3 个 Release。
+5. 指标：本地 `updater-log.jsonl` + 主动复制诊断；样本 < 30 报 `insufficient-sample`。
+6. 授权回填 v0.4.4 用于真机验收。
 
-## 7. 本次没做的事
+若 `GITEE_TOKEN` 不在环境或上传仍不可行，停下回报，不要硬上。
 
-- 没有改 `src-tauri/tauri.conf.json`、`src/updater/`、`src/api/updater.ts`、`scripts/release.sh`、`scripts/release-helpers.mjs`。
-- 没有创建 Gitee 仓库、Release，没有上传任何附件，没有在 GitHub 上新建任何东西。
+## 7. 校验阶段没做的事（历史）
+
+- 校验阶段没有改 `src-tauri/tauri.conf.json`、`src/updater/`、`src/api/updater.ts`、`scripts/release.sh`、`scripts/release-helpers.mjs`；没有创建 Gitee 仓库、Release，没有上传任何附件，没有在 GitHub 上新建任何东西。
 - 没有读取或打印签名私钥；没有把 MCP 的 Bearer token 写进任何文件。
+
+## 8. 实现记录（裁决后）
+
+| 件 | 位置 | 守着它的测试 |
+|---|---|---|
+| 同步脚本：找/建 Release → 生成镜像清单（`buildMirrorManifest`，只在脚本里，不再放进 `release-helpers`）→ 按 tar.gz / sig / DMG / latest.json 顺序上传（清单最后）→ 匿名直链回读校验 → `latest` 别名核对 → 滚动清理；`--from-github` 补发模式；`--dry-run` | `scripts/release-sync-gitee.mjs` | `src/__tests__/release-sync-gitee.test.ts`：对着本地假 Gitee（OpenAPI 路由 + 两次 302 的匿名下载链 + token 校验）跑 14 个用例：顺序、逐字节、别名被抢、回读损坏、清单被改、401 不泄露 token、无 token 零请求、清理边界、`--from-github` 的字节数核对 |
+| 发版脚本接入：GitHub Release 成功后同步；失败 `die` 并给 `--from-github` 补发命令；`GITEE_SYNC=0` 显式跳过并大声提醒；试跑时 `--dry-run` 打印镜像清单 | `scripts/release.sh` | `release-helpers.test.ts` 里「两个端点 / 两个仓库」一致性用例 |
+| 多源端点：`[Gitee latest.json, GitHub latest.json]`；`pubkey` / `requireSignedVersion` 不动 | `src-tauri/tauri.conf.json` | 同上 |
+| 埋点落盘：追加 / 读尾部，半行坏行不传染 | `src-tauri/src/updater_log.rs`，命令 `record_updater_event` / `read_updater_log` | `cargo test updater_log`（3 条） |
+| 来源判定、事件形状、两周判定线汇总、`insufficient-sample`、诊断文本 | `src/updater/telemetry.ts` | `telemetry.test.ts` |
+| 检查 / 安装结束写事件；`lastSource` 给设置页 | `src/updater/store.ts` | `store.test.ts`「埋点」组（5 条） |
+| 设置页「本次更新来源」「复制诊断信息」 | `src/components/settings/UpdateSettings.vue` | `UpdateSettings.test.ts`（3 条） |
+
+还没做（等 `GITEE_TOKEN`）：用 MCP `create_repo` 建公开 `netboss/OpenResearch`（最小 README）；`node scripts/release-sync-gitee.mjs --tag v0.4.4 --from-github` 背书 v0.4.4（本机没有 v0.4.4 的 bundle，从 GitHub 拉约 102 MiB，按本机实测 GitHub 速度要几十分钟）；5.1 的真机验收与时长对比。

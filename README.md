@@ -67,7 +67,11 @@ xattr -cr /Applications/OpenResearch.app
 
 ## 发版与更新
 
-`scripts/release.sh <version>` 一条龙：升版本号 → 全量门禁 → 打包签名 → 生成 `latest.json` → 建 GitHub Release。签名私钥在本机 `~/.paper_reader/`（不入库）。更新端点指向本仓库 Releases。
+`scripts/release.sh <version>` 一条龙：升版本号 → 全量门禁 → 打包签名 → 生成 `latest.json` → 建 GitHub Release → 同步 Gitee 镜像。签名私钥在本机 `~/.paper_reader/`（不入库）。更新端点先问 Gitee 镜像（国内快），拿不到再回退 GitHub；GitHub 是唯一权威源。
+
+**Gitee 镜像（更新下载加速）。** `scripts/release-sync-gitee.mjs` 在 GitHub Release 发出后把 `latest.json`、`.app.tar.gz`、`.sig`、DMG 上传到 `gitee.com/netboss/OpenResearch`，再走匿名直链回读校验：三个二进制逐字节一致，清单只有 `platforms.*.url` 指向 Gitee、其余字段与 GitHub 版全等；只保留最近 3 个 Release。鉴权用 Personal Access Token（`projects` 权限）：`GITEE_TOKEN` 环境变量，或 `~/.paper_reader/gitee.token`。同步失败时发版脚本非零退出并打印补发命令，GitHub 不受影响；`GITEE_SYNC=0` 显式跳过。补发或背书旧版：`node scripts/release-sync-gitee.mjs --tag v0.4.4 --from-github`（从 GitHub 拉权威产物，不依赖本机 bundle）。设计与校验记录见 `docs/design/更新下载加速-Gitee镜像.md`。
+
+**更新埋点。** 每次检查 / 安装在应用数据目录的 `updater-log.jsonl` 记一行（来源 Gitee / GitHub、用时、字节数、成败）；只在本机，不上传。设置页「复制诊断信息」把最近 50 条汇总后复制（更新成功率 ≥ 95%、镜像命中率 ≥ 70% 两条判定线；install 事件不足 30 条只报 `insufficient-sample`）。
 
 ## License
 
