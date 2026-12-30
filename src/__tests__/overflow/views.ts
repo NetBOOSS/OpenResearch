@@ -447,10 +447,21 @@ export interface ViewOptions {
   paperKeyword?: string;
 }
 
+/** 历史会话默认收起（v0.4.3/A2）：要动右栏的会话列表，先点头部展开（读者手点的那一下）。 */
+export async function ensureHistoryOpen(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="ai-panel"]');
+    if (panel !== null && panel.querySelector('[data-testid="session-list"]') === null) {
+      panel.querySelector<HTMLElement>('[data-testid="session-toggle"]')?.click();
+    }
+  });
+}
+
 /** 等工具箱里的会话出来（面板绑上下文时会自动打开最近用过的那个），等消息显示出来。
  *  R6-A/E1 起点会话行只在右栏切过去（中间区不动，不进聊天视图）。 */
 export async function openConversation(page: Page, keyword?: string): Promise<void> {
   await selectToolboxTab(page, "ai");
+  await ensureHistoryOpen(page);
   await waitFor(
     page,
     "会话列表",

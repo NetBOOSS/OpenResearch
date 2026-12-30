@@ -519,6 +519,15 @@ describe("App 设置页（R1/T4）", () => {
       `[data-testid="ai-panel"] [data-session-id="${sessionId}"] [data-testid="session-select"]`,
     );
 
+  /** 历史会话默认收起（v0.4.3/A2）：要动面板里的会话行，先点头部展开（没展开才点）。 */
+  const expandPanelHistory = async (wrapper: { find(selector: string): DOMWrapper<Element> }) => {
+    if (!wrapper.find('[data-testid="ai-panel"] [data-testid="session-body"]').exists()) {
+      await wrapper
+        .find('[data-testid="ai-panel"] [data-testid="session-toggle"]')
+        .trigger("click");
+    }
+  };
+
   it("阅读中点右栏历史会话里的一条：只在右栏加载，阅读器不动（R6-A/E1）；「放大」进聊天视图，退出回阅读器", async () => {
     const only = {
       id: 1,
@@ -550,6 +559,7 @@ describe("App 设置页（R1/T4）", () => {
     chat.sessions = [WORKSPACE_SESSION_7];
     const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
     await flushPromises();
+    await expandPanelHistory(wrapper);
     expect(panelRow(wrapper, 7).exists()).toBe(true);
 
     // 点右栏历史会话里的一条（R6-A/E1，owner 意见 2）：只在右栏加载，中间区不动——
@@ -617,6 +627,7 @@ describe("App 设置页（R1/T4）", () => {
     chat.sessions = [WORKSPACE_SESSION_7];
     const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
     await flushPromises();
+    await expandPanelHistory(wrapper);
     expect(panelRow(wrapper, 7).text()).toContain("帮我梳理知识图谱补全");
     expect(panelRow(wrapper, 7).text()).toContain("软件级");
 
@@ -672,6 +683,7 @@ describe("App 设置页（R1/T4）", () => {
     chat.session = { ...WORKSPACE_SESSION_7 };
     const select = vi.spyOn(aiStore, "selectSession").mockResolvedValue(undefined);
     await flushPromises();
+    await expandPanelHistory(wrapper);
     await panelRow(wrapper, 7).trigger("click");
     await flushPromises();
     select.mockRestore();

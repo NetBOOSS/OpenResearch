@@ -49,6 +49,7 @@ import {
   FAKE_ONLY_VIEWS,
   VIEWS,
   openConversation,
+  ensureHistoryOpen,
   openPaper,
   openPermissionMenu,
   openView,
@@ -407,6 +408,8 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
           try {
             // 最小窗口下工具箱默认收成窄竖栏：先拉开（读者手点的那一下）。
             await selectToolboxTab(page, "ai");
+            // 历史会话默认收起（v0.4.3/A2）：要量列表先展开。
+            await ensureHistoryOpen(page);
             await waitFor(
               page,
               "右栏会话列表",
@@ -721,6 +724,8 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
               await openPaper(page, 0, FAKE_VIEW_OPTIONS.paperKeyword);
               // 拉开工具箱（读者手点的那一下）。
               await selectToolboxTab(page, "ai");
+              // 历史会话默认收起（v0.4.3/A2）：要量列表先展开。
+              await ensureHistoryOpen(page);
               await waitFor(
                 page,
                 "右栏会话列表",

@@ -119,8 +119,29 @@ watch(
   { immediate: true },
 );
 
-/** 历史会话分组的折叠（R4/T4）。 */
-const historyOpen = ref(true);
+/**
+ * 历史会话分组的折叠（R4/T4）。v0.4.3/A2 起默认收起（owner 反馈：占位置），展开 / 收起的
+ * 选择记住（localStorage，下次挂载照旧；存不了就本次会话里照常开合）。
+ */
+const HISTORY_OPEN_KEY = "paper-reader.history-open";
+
+function readHistoryOpen(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const historyOpen = ref(readHistoryOpen());
+
+watch(historyOpen, (open) => {
+  try {
+    localStorage.setItem(HISTORY_OPEN_KEY, open ? "1" : "0");
+  } catch {
+    // 存不了就算了：本次会话里还是照常开合。
+  }
+});
 
 /**
  * 点了历史会话里的一条：只在右栏切过去看（R6-A/E1，owner 意见 2）——阅读中点会话不再跳整页
@@ -161,20 +182,21 @@ watch(
       <!-- 历史会话（二期 C；R4/T4 起分今天 / 昨天 / 更早）：开着文献时是这篇文献的会话 +
            工作台会话，没开文献时只有工作台会话（软件级 + 目录级）。
            R5-A/A2 起左栏的「科研对话」分组删了，这里是应用里唯一的会话列表（聊天视图
-           头部的会话菜单是同一份）。会话多了列表自己滚，不挤下面的对话区。 -->
-      <section class="hist is-open" data-testid="session-block">
+           头部的会话菜单是同一份）。会话多了列表自己滚，不挤下面的对话区。
+           v0.4.3/A2 起默认收起（owner 反馈：占位置），展开 / 收起的选择记住。 -->
+      <section class="hist" :class="{ 'is-open': historyOpen }" data-testid="session-block">
         <button
           type="button"
           class="hist-head"
           data-testid="session-toggle"
-          aria-expanded="true"
+          :aria-expanded="historyOpen"
           @click="historyOpen = !historyOpen"
         >
           <span>历史会话</span>
           <span class="hist-count mono">{{ chat.sessions.length }}</span>
           <AppIcon name="chevron-down" :size="12" class="chev" />
         </button>
-        <div v-if="historyOpen" class="hist-body">
+        <div v-if="historyOpen" class="hist-body" data-testid="session-body">
           <SessionHistoryList
             :sessions="chat.sessions"
             :current-id="chat.session?.id ?? null"
@@ -203,10 +225,37 @@ watch(
             data-testid="agent-backend-state"
             >{{ backendStateText }}</span
           >
+          <!-- 当前模型（v0.4.3/A2，owner 反馈：原来在下面单独占三行）：收进标题右边这一行；
+               行里放不下截断，悬停给全名（主理人规矩：内容不得超出显示范围）。 -->
+          <span
+            v-if="activeProvider !== null"
+            class="model-line"
+            data-testid="active-provider-model-line"
+            :title="`当前模型：${activeProvider.name} · ${activeProvider.model}`"
+          >
+            <span class="status-name" data-testid="active-provider-name">{{
+              activeProvider.name
+            }}</span>
+            <span class="status-sep" aria-hidden="true">·</span>
+            <span class="status-model" data-testid="active-provider-model">{{
+              activeProvider.model
+            }}</span>
+          </span>
+          <template v-else>
+            <span class="status-label">尚未配置模型服务</span>
+            <button
+              type="button"
+              class="link-button"
+              data-testid="provider-settings-open-empty"
+              @click="emit('open-settings')"
+            >
+              去配置
+            </button>
+          </template>
           <!-- 右端一组（靠右）：日志入口 + 这个会话的权限档（R5-A/A4，owner 意见 18：请求批准 /
                接受编辑 / 替我批准 / 完全访问；聊天视图头部有同一个，那里工具箱不挂载，同一时刻
-               只有一处）。两个绑在一起：右栏最窄时整组换到下一行，还是靠右——权限菜单从按钮
-               右缘往左展开，按钮不在右缘，菜单就伸出面板左边被裁掉了。 -->
+               只有一处）。权限菜单从按钮右缘往左展开，按钮不在右缘，菜单就伸出面板左边被裁掉；
+               这一组不缩，行里放不下时先截模型名（上面）。 -->
           <div class="backend-tools">
             <button
               v-if="chat.sidecarLogPath !== ''"
@@ -221,26 +270,6 @@ watch(
             <PermissionMenu />
           </div>
         </div>
-        <template v-if="activeProvider !== null">
-          <span class="status-label">当前模型</span>
-          <span class="status-name" data-testid="active-provider-name">
-            {{ activeProvider.name }}
-          </span>
-          <span class="status-model" data-testid="active-provider-model">
-            {{ activeProvider.model }}
-          </span>
-        </template>
-        <template v-else>
-          <span class="status-label">尚未配置模型服务</span>
-          <button
-            type="button"
-            class="link-button"
-            data-testid="provider-settings-open-empty"
-            @click="emit('open-settings')"
-          >
-            去配置
-          </button>
-        </template>
       </div>
 
       <!-- 工具的确认框不在这里：它挂在 ToolDock 顶层（三期 R2/T4），切到备注标签时也还在。 -->
@@ -279,9 +308,6 @@ watch(
 }
 
 .model-status {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   padding: 8px 10px;
   margin-bottom: 10px;
   border: 1px solid var(--border);
@@ -294,22 +320,25 @@ watch(
 }
 
 /* 科研助手的标签与状态（二期 B7 的芯片保留，R2/T1 起不再有切换）。
-   R5-A/A4 起这一行右端还有权限菜单；右栏拉到最窄（260）时一行放不下，换行而不是挤出框。 */
+   v0.4.3/A2 起当前模型也在这一行（owner 反馈：原来单独占三行）：一行排不下时先截
+   模型名（悬停给全名），右端那组（日志 + 权限档）不缩不换行。 */
 .backend-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px 8px;
   margin-bottom: 4px;
+  min-width: 0;
 }
 
-/* 靠右的一组（日志 + 权限菜单）：换到下一行时也靠右（权限菜单从按钮右缘往左展开）。 */
+/* 靠右的一组（日志 + 权限菜单）：不缩（权限菜单从按钮右缘往左展开，按钮不在右缘，
+   菜单就伸出面板左边被裁掉）。 */
 .backend-tools {
   margin-left: auto;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: 100%;
 }
 
 .backend-label {
@@ -353,20 +382,39 @@ watch(
   color: var(--fg);
 }
 
-.status-name {
-  font-size: 13px;
-  font-weight: 600;
-  word-break: break-all;
+/* 当前模型一行（v0.4.3/A2）：名字与模型并排，行里放不下各自截断（悬停给全名，title 在模板上）。
+   两个小字 span 自己收缩截断——量尺按盒子算，截断要发生在被量的元素上。 */
+.model-line {
+  min-width: 0;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  overflow: hidden;
 }
 
-.status-model {
-  font-size: 12px;
+.model-line .status-name,
+.model-line .status-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-line .status-name {
+  font-weight: 600;
+}
+
+.model-line .status-model {
   color: var(--fg-2);
-  word-break: break-all;
+}
+
+.status-sep {
+  color: var(--fg-2);
+  margin: 0 1px;
 }
 
 .link-button {
-  align-self: flex-start;
   border: none;
   background: transparent;
   padding: 0;

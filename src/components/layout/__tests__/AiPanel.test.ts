@@ -72,10 +72,17 @@ function provider(id: number, overrides: Partial<ModelProvider> = {}): ModelProv
 async function mountPanel() {
   const wrapper = mount(AiPanel);
   await flushPromises();
+  await expandHistory(wrapper);
   return wrapper;
 }
 
+/** 历史会话默认收起（v0.4.3/A2）：老用例要动列表，先点头部展开（读者手点的那一下）。 */
+async function expandHistory(wrapper: Awaited<ReturnType<typeof mountPanel>>) {
+  await wrapper.find('[data-testid="session-toggle"]').trigger("click");
+}
+
 beforeEach(async () => {
+  localStorage.clear();
   vi.clearAllMocks();
   mocks.defaultProviderBaseUrl.mockResolvedValue("https://api.deepseek.com");
   mocks.clearChat.mockResolvedValue(undefined);
@@ -285,6 +292,7 @@ describe("AiPanel 会话列表（二期 C）", () => {
     mocks.listChatMessages.mockResolvedValueOnce(history());
     const wrapper = mount(AiPanel, { props: { paper: paper(id) } });
     await flushPromises();
+    await expandHistory(wrapper);
     return wrapper;
   }
 
@@ -551,5 +559,73 @@ describe("AiPanel 会话权限与清空当前对话（三期 R5-A/A4；R5-C 交�
     ).toBeDefined();
     expect(wrapper.find('[data-testid="permission-current"]').text()).toBe("请求批准");
     expect(wrapper.find('[data-testid="chat-clear"]').attributes("disabled")).toBeDefined();
+  });
+});
+
+describe("AiPanel v0.4.3/A2：模型一行 + 历史会话默认折叠", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("模型显示收进「科研助手」标题右边的一行：名字与模型都在这一行里，不再单独占三行", async () => {
+    mocks.listModelProviders.mockResolvedValue([
+      provider(2, { name: "DeepSeek 主力", model: "deepseek-flash", isActive: true }),
+    ]);
+    const wrapper = await mountPanel();
+
+    const row = wrapper.find('[data-testid="active-provider"]');
+    expect(row.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    // 名字与模型收进同一行容器（原来是「当前模型」标签 / 名字 / 模型各占一行）。
+    const line = row.find('[data-testid="active-provider-model-line"]');
+    expect(line.exists()).toBe(true);
+    expect(line.find('[data-testid="active-provider-name"]').text()).toBe("DeepSeek 主力");
+    expect(line.find('[data-testid="active-provider-model"]').text()).toBe("deepseek-flash");
+    // 那行「当前模型」标签没有了。
+    expect(row.find(".status-label").exists()).toBe(false);
+    // 行里放不下会截断，悬停给全名（主理人规矩：内容不得超出显示范围）。
+    expect(line.attributes("title")).toBe("当前模型：DeepSeek 主力 · deepseek-flash");
+  });
+
+  it("没有配置时这一行还是「尚未配置模型服务 + 去配置」（不变）", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    const wrapper = await mountPanel();
+    const row = wrapper.find('[data-testid="active-provider"]');
+    expect(row.text()).toContain("尚未配置模型服务");
+    expect(row.find('[data-testid="provider-settings-open-empty"]').exists()).toBe(true);
+    expect(row.find('[data-testid="active-provider-model-line"]').exists()).toBe(false);
+  });
+
+  it("历史会话默认折叠；点头部展开；选择记住（下次挂载照旧）", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    // 直接挂（不走会自动展开的 mountPanel）：默认收起。
+    let wrapper = mount(AiPanel);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="session-body"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="session-toggle"]').attributes("aria-expanded")).toBe(
+      "false",
+    );
+
+    // 展开：写进 localStorage。
+    await wrapper.find('[data-testid="session-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="session-body"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="session-toggle"]').attributes("aria-expanded")).toBe("true");
+    expect(localStorage.getItem("paper-reader.history-open")).toBe("1");
+
+    // 再收起：也记住。
+    await wrapper.find('[data-testid="session-toggle"]').trigger("click");
+    expect(wrapper.find('[data-testid="session-body"]').exists()).toBe(false);
+    expect(localStorage.getItem("paper-reader.history-open")).toBe("0");
+
+    // 下次挂载：收起的记得收起。
+    wrapper = mount(AiPanel);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="session-body"]').exists()).toBe(false);
+
+    // 展开过一次之后挂载：照旧展开。
+    await wrapper.find('[data-testid="session-toggle"]').trigger("click");
+    expect(localStorage.getItem("paper-reader.history-open")).toBe("1");
+    wrapper = mount(AiPanel);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="session-body"]').exists()).toBe(true);
   });
 });

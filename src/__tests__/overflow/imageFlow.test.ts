@@ -27,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 import { BRIDGE, OUT_DIR, VIEWPORT, launchBrowser, shot, startVite, waitFor } from "./harness";
-import { dropImages, waitForStableText } from "./views";
+import { dropImages, ensureHistoryOpen, waitForStableText } from "./views";
 
 const tid = (id: string) => `[data-testid="${id}"]`;
 
@@ -430,6 +430,8 @@ if (!BRIDGE || !UPSTREAM_LOG) {
       // 关掉再开（新页面）：右栏历史会话里点开它，两张缩略图还在，点开能看大图。
       const again = await openPage();
       try {
+        // 历史会话默认收起（v0.4.3/A2）：要先展开才找得到这一条。
+        await ensureHistoryOpen(again);
         const session = await newestSession("IMAGEOK");
         const row = `[data-testid="ai-panel"] [data-session-id="${session.id}"] [data-testid="session-select"]`;
         await waitFor(

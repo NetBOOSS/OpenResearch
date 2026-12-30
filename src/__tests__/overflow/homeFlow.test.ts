@@ -25,7 +25,7 @@ import type { Browser, Page } from "playwright-core";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { BRIDGE, OUT_DIR, launchBrowser, openApp, shot, startVite, waitFor } from "./harness";
-import { waitForStableText } from "./views";
+import { ensureHistoryOpen, waitForStableText } from "./views";
 
 const tid = (id: string) => `[data-testid="${id}"]`;
 
@@ -453,6 +453,8 @@ if (!BRIDGE) {
       const page = await open();
       try {
         await page.waitForTimeout(800);
+        // 历史会话默认收起（v0.4.3/A2）：要读右栏的会话列表先展开。
+        await ensureHistoryOpen(page);
         const sessions = await panelSessions(page);
         const collections = await sidebarCollections(page);
         const leftGroupCount = await page.locator(tid("chat-group")).count();
@@ -462,6 +464,7 @@ if (!BRIDGE) {
         await shot(page, "homeflow-4-reopen.png");
 
         // 右栏历史会话里点一条（R6-A/E1，owner 意见 2）：只在右栏切过去，中间区不动（还停在首页）。
+        await ensureHistoryOpen(page);
         const row = page
           .locator('[data-testid="ai-panel"] [data-testid="session-select"]', {
             hasText: "头脑风暴：长序列建模接下来",
