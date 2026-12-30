@@ -176,7 +176,7 @@ describe("OutlineTab：右栏「知识」标签的壳（P5B3/E4；口径修正 P
     expect(wrapper.find('[data-testid="knowledge-row-11"]').text()).toContain("P3 · 段2 · 0.92");
   });
 
-  it("图谱侧的「3D 全屏」原路向上发 expand", async () => {
+  it("图谱侧的「2D 全屏」原路向上发 expand", async () => {
     readerNav.paperId = 8;
     readerNav.pageCount = 26;
     const wrapper = await open();

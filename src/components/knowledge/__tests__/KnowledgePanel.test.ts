@@ -228,7 +228,7 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     expect(source.text()).toContain("Grounding LLM Reasoning");
     expect(source.text()).toContain("p.1");
 
-    // 在图谱中聚焦：发总线请求 + 向上发 expand（开 3D 全屏），面板收起。
+    // 在图谱中聚焦：发总线请求 + 向上发 expand（开 2D 全屏），面板收起。
     await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
     expect(mocks.requestKnowledgeFocus).toHaveBeenLastCalledWith("1");
     expect(wrapper.emitted("expand")).toHaveLength(1);
@@ -347,7 +347,7 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     expect(mocks.kgDeleteTriple).toHaveBeenCalledWith(11);
   });
 
-  it("「3D 全屏」按钮：有子图时可点并向上发 expand", async () => {
+  it("「2D 全屏」按钮：有子图时可点并向上发 expand", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="knowledge-expand"]').attributes("disabled")).toBeUndefined();
     await wrapper.find('[data-testid="knowledge-expand"]').trigger("click");

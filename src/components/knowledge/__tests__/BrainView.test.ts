@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import BrainView from "../BrainView.vue";
-import BrainGlobe from "../BrainGlobe.vue";
+import GraphCanvas2d from "../GraphCanvas2d.vue";
 import { openRequest } from "../../../ai/refs";
 import { knowledgeJump } from "../../../reader/knowledgeStore";
 import type { BrainStatus, LibraryGraph } from "../../../api/brain";
@@ -127,18 +127,18 @@ beforeEach(() => {
   mocks.kgRetryFailedExtractions.mockResolvedValue(2);
 });
 
-/** 拿 BrainGlobe 里那台真引擎（script setup 的 expose 在 VTU 的 vm / exposed 两处都可能）。 */
-function globeEngineOf(wrapper: ReturnType<typeof mount>): {
+/** 拿 GraphCanvas2d 里那台真引擎（script setup 的 expose 在 VTU 的 vm / exposed 两处都可能）。 */
+function graphEngineOf(wrapper: ReturnType<typeof mount>): {
   ignite: (query: string) => void;
   focusNode: (key: string) => void;
   isDefaultView: () => boolean;
 } {
-  const vm = wrapper.findComponent(BrainGlobe).vm as unknown as {
+  const vm = wrapper.findComponent(GraphCanvas2d).vm as unknown as {
     engine?: () => { ignite: (query: string) => void } | null;
     exposed?: { engine?: () => { ignite: (query: string) => void } | null };
   };
   const engine = vm.engine?.() ?? vm.exposed?.engine?.();
-  expect(engine, "球体引擎应当已经建好").toBeTruthy();
+  expect(engine, "2D 引擎应当已经建好").toBeTruthy();
   return engine as {
     ignite: (query: string) => void;
     focusNode: (key: string) => void;
@@ -146,7 +146,7 @@ function globeEngineOf(wrapper: ReturnType<typeof mount>): {
   };
 }
 
-describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式球体）", () => {
+describe("BrainView（四期 M3 建，五期 v0.4 R2 重做，v0.4.6 改 2D）", () => {
   it("总览条：已抽 X/Y、三元组总数；排队 / 失败走彩色状态点", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-status-text"]').text()).toBe(
@@ -201,7 +201,7 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
 
   it("Esc 分层（五期 B1）：镜头不在原位时先退回原位、不关视图；再按一次才关", async () => {
     const wrapper = await open();
-    const host = wrapper.find('[data-testid="brain-globe"]').element;
+    const host = wrapper.find('[data-testid="graph-2d"]').element;
     // 滚轮放大一格（jsdom 里宿主没有尺寸：缩放照改，平移被夹成 0），镜头离开原位；
     // 顺手点亮一下：Esc 退镜头时点亮也该一并清掉。
     host.dispatchEvent(
@@ -213,14 +213,14 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
         cancelable: true,
       }),
     );
-    globeEngineOf(wrapper).ignite("transformer");
-    expect(globeEngineOf(wrapper).isDefaultView()).toBe(false);
+    graphEngineOf(wrapper).ignite("transformer");
+    expect(graphEngineOf(wrapper).isDefaultView()).toBe(false);
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await flushPromises();
     expect(wrapper.emitted("close"), "第一次 Esc 不关视图").toBeUndefined();
-    expect(globeEngineOf(wrapper).isDefaultView(), "镜头回到原位").toBe(true);
-    expect(wrapper.find('[data-testid="brain-globe-status"]').text()).toContain("自动旋转中");
+    expect(graphEngineOf(wrapper).isDefaultView(), "镜头回到原位").toBe(true);
+    expect(wrapper.find('[data-testid="brain-globe-status"]').text()).toContain("点边看谓词");
 
     // 「重置」钮同样回原位。
     host.dispatchEvent(
@@ -233,24 +233,24 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
       }),
     );
     await wrapper.find('[data-testid="brain-reset"]').trigger("click");
-    expect(globeEngineOf(wrapper).isDefaultView()).toBe(true);
+    expect(graphEngineOf(wrapper).isDefaultView()).toBe(true);
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await flushPromises();
     expect(wrapper.emitted("close"), "镜头在原位时 Esc 关视图").toHaveLength(1);
   });
 
-  it("载入后球体引擎拿到图谱，状态行报节点与边数；搜索点亮走引擎", async () => {
+  it("载入后 2D 引擎拿到图谱，状态行报节点与边数；搜索点亮走引擎", async () => {
     const wrapper = await open();
-    const globe = wrapper.findComponent(BrainGlobe);
-    expect(globe.exists()).toBe(true);
+    const canvas = wrapper.findComponent(GraphCanvas2d);
+    expect(canvas.exists()).toBe(true);
     // 引擎的状态行（jsdom 里 canvas 判空早退，布局与文案照常算）。
     expect(wrapper.find('[data-testid="brain-globe-status"]').text()).toContain(
-      "节点 3 · 边 1 · 自动旋转中",
+      "节点 3 · 边 1 · 拖动平移 · 滚轮缩放 · 点边看谓词",
     );
 
     // 搜索「点亮」：查询透传给引擎的 ignite。
-    const engine = globeEngineOf(wrapper);
+    const engine = graphEngineOf(wrapper);
     const ignite = vi.spyOn(engine, "ignite");
     await wrapper.find('[data-testid="brain-search"]').setValue("transformer");
     await wrapper.find('[data-testid="brain-ignite"]').trigger("click");
@@ -260,16 +260,18 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     expect(ignite).toHaveBeenCalledWith("不存在的词");
   });
 
-  it("手势提示（五期 PAN）：「拖动平移 · 滚轮缩放」，不再提 Shift 与旋转", async () => {
+  it("手势提示：「拖动平移 · 滚轮缩放 · 点边看谓词」", async () => {
     const wrapper = await open();
-    expect(wrapper.find('[data-testid="globe-hint"]').text()).toBe("拖动平移 · 滚轮缩放");
+    expect(wrapper.find('[data-testid="graph-2d-hint"]').text()).toBe(
+      "拖动平移 · 滚轮缩放 · 点边看谓词",
+    );
   });
 
   it("悬停节点：卡片显示双语名、来源文献与度数；移开隐藏", async () => {
     const wrapper = await open();
-    const globe = wrapper.findComponent(BrainGlobe);
+    const canvas = wrapper.findComponent(GraphCanvas2d);
     const node = graph().nodes[0]!;
-    globe.vm.$emit("hover", node, 40, 30);
+    canvas.vm.$emit("hover", node, 40, 30);
     await flushPromises();
     const card = wrapper.find(".bv-card");
     expect((card.element as HTMLElement).hidden).toBe(false);
@@ -277,17 +279,17 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     expect(card.text()).toContain("Attention Is All You Need");
     expect(card.text()).toContain("度 3");
 
-    globe.vm.$emit("hover", null, 0, 0);
+    canvas.vm.$emit("hover", null, 0, 0);
     await flushPromises();
     expect((card.element as HTMLElement).hidden).toBe(true);
   });
 
-  it("点球体节点开详情面板（v0.4 R2/T2，全库级）：分组、来源文献行带页码与跳出处；聚焦走引擎；来源行退出、开文献到页并落点", async () => {
+  it("点 2D 节点开详情面板（v0.4 R2/T2，全库级）：分组、来源文献行带页码与跳出处；聚焦走引擎；来源行退出、开文献到页并落点", async () => {
     const wrapper = await open();
-    const globe = wrapper.findComponent(BrainGlobe);
-    const engine = globeEngineOf(wrapper);
+    const canvas = wrapper.findComponent(GraphCanvas2d);
+    const engine = graphEngineOf(wrapper);
     const focus = vi.spyOn(engine, "focusNode");
-    globe.vm.$emit("select", {
+    canvas.vm.$emit("select", {
       key: "attention",
       name: "Attention",
       nameZh: "注意力",
@@ -303,19 +305,19 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     // 全库级的边没有页码出处：行上没有「跳出处」。
     expect(panel.find(".kd-jump").exists()).toBe(false);
 
-    // 聚焦：透传给引擎，面板收起。
-    await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
-    expect(focus).toHaveBeenCalledWith("attention");
-    expect(panel.classes()).not.toContain("is-open");
-
     // 来源文献行（P5B3/E5）：带 origins 的出处页 p.N 与「跳出处」标签。
     const sourceRow = panel.find('[data-testid="knowledge-detail-source"]');
     expect(sourceRow.text()).toContain("Attention Is All You Need");
     expect(sourceRow.text()).toContain("p.2");
     expect(sourceRow.find(".kd-src-jump").text()).toBe("跳出处");
 
+    // 聚焦：透传给引擎，面板收起。
+    await panel.find('[data-testid="knowledge-detail-focus"]').trigger("click");
+    expect(focus).toHaveBeenCalledWith("attention");
+    expect(panel.classes()).not.toContain("is-open");
+
     // 再开一次，来源文献行：退出大脑视图，打开那篇文献到出处页，并请求落进正文那一段。
-    globe.vm.$emit("select", {
+    canvas.vm.$emit("select", {
       key: "attention",
       name: "Attention",
       nameZh: "注意力",
@@ -333,14 +335,48 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     });
   });
 
+  it("点全库合并边：谓词浮层只读，不显示 relationId", async () => {
+    const wrapper = await open();
+    const canvas = wrapper.findComponent(GraphCanvas2d);
+    const anchor = (
+      canvas.vm as unknown as { edgeAnchor: (key: string) => { x: number; y: number } | null }
+    ).edgeAnchor("attention|基于|transformer");
+    expect(anchor).not.toBeNull();
+    const host = wrapper.find('[data-testid="graph-2d"]').element;
+    host.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        pointerId: 1,
+        button: 0,
+        clientX: anchor!.x,
+        clientY: anchor!.y,
+        bubbles: true,
+      }),
+    );
+    host.dispatchEvent(
+      new PointerEvent("pointerup", {
+        pointerId: 1,
+        button: 0,
+        clientX: anchor!.x,
+        clientY: anchor!.y,
+        bubbles: true,
+      }),
+    );
+    await flushPromises();
+    const popover = wrapper.find('[data-testid="graph-edge-detail"]');
+    expect(popover.exists()).toBe(true);
+    expect(popover.find('[data-testid="graph-edge-predicate"]').text()).toBe("基于");
+    expect(popover.text()).toContain("全库合并边 · 只读");
+    expect(popover.text()).not.toContain("关系 #");
+  });
+
   it("多篇来源按 origins 分行，各自带页码；没有 origins 时退回 papers 不带页码", async () => {
     const multi = graph();
     multi.links = [];
     // Transformer 在两篇里：各一条来源行（文献 1 p.3、文献 2 p.1）。
     multi.nodes[2]!.papers = [1, 2];
     const wrapper = await open({}, multi);
-    const globe = wrapper.findComponent(BrainGlobe);
-    globe.vm.$emit("select", {
+    const canvas = wrapper.findComponent(GraphCanvas2d);
+    canvas.vm.$emit("select", {
       key: "transformer",
       name: "Transformer",
       nameZh: "变换器",
@@ -363,7 +399,7 @@ describe("BrainView（四期 M3 建，五期 v0.4 R2 重做：地球情报网式
     const legacy = graph();
     delete legacy.nodes[0]!.origins;
     const old = await open({}, legacy);
-    old.findComponent(BrainGlobe).vm.$emit("select", {
+    old.findComponent(GraphCanvas2d).vm.$emit("select", {
       key: "attention",
       name: "Attention",
       nameZh: "注意力",

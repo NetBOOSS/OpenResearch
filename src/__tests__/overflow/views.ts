@@ -982,7 +982,7 @@ export async function openView(
       await page.waitForTimeout(400);
       return;
     case "knowledge-fullscreen":
-      // 「知识」标签的 3D 全屏（四期 M2）：整页盖住阅读器，量的是头部（标题 + 搜索框 + ✕）
+      // 「知识」标签的 2D 全屏（四期 M2，v0.4.6 改 2D）：整页盖住阅读器，量的是头部（标题 + 搜索框 + ✕）
       // 与画布容器——WebGL 在无头环境起不来时组件显示错误行，照样量得出溢出。
       await openView(page, "knowledge");
       await page.locator(tid("knowledge-expand")).click();
