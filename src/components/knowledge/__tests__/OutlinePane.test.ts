@@ -287,11 +287,19 @@ const GRAPH: Subgraph = {
   ],
 };
 
-const done = (key: string, summary: string, points: Array<[string, number]>) => ({
+const done = (
+  key: string,
+  summary: string,
+  points: Array<[string, number]>,
+  datasets: Array<[string, number]> = [],
+  results: Array<[string, string, number]> = [],
+) => ({
   key,
   status: "done" as const,
   summary,
   points: points.map(([text, source]) => ({ text, source })),
+  datasets: datasets.map(([name, source]) => ({ name, source })),
+  results: results.map(([metric, value, source]) => ({ metric, value, source })),
   attempts: 0,
   error: "",
 });
@@ -698,6 +706,58 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
     expect(toggle().attributes("aria-expanded")).toBe("false");
   });
 
+  it("数据与结果（v0.4.3 C 线第 5 条）：数据集一行一条、结果=指标名+数值，都带出处页码、点了落到出处段；没有就不出这一块", async () => {
+    const construction = KEY["Evidence Context Construction"]!;
+    publishReader({
+      currentKey: construction,
+      digest: digestOf([
+        done(
+          construction,
+          "小结。",
+          [["检索到的三元组构成证据上下文。", 1]],
+          [
+            ["AVeriTeC", 1],
+            ["PubHealth", 2],
+          ],
+          [["macro-F1", "64.46%", 2]],
+        ),
+      ]),
+    });
+    readerAnchors.value = new Map([
+      [
+        construction,
+        [
+          { block: 7, page: 2, needle: "x" },
+          { block: 8, page: 2, needle: "y" },
+        ],
+      ],
+    ]);
+    const wrapper = await open();
+    const block = wrapper.find('[data-testid="outline-data"]');
+    expect(block.exists()).toBe(true);
+    expect(block.find(".op-block-title").text()).toBe("数据与结果");
+    const datasets = block.findAll(`[data-testid^='outline-dataset-${construction}-']`);
+    expect(datasets.map((node) => node.find(".op-point-text").text())).toEqual([
+      "数据集：AVeriTeC",
+      "数据集：PubHealth",
+    ]);
+    const results = block.findAll(`[data-testid^='outline-result-${construction}-']`);
+    expect(results.map((node) => node.find(".op-point-text").text())).toEqual([
+      "结果：macro-F1 64.46%",
+    ]);
+    // 出处页码与跳转：都走要点的落点（锚的页 + 锚里的原文，跟要点同一副面孔）。
+    expect(results[0]!.find("[data-testid='outline-point-page']").text()).toBe("p2");
+    await results[0]!.trigger("click");
+    expect(mocks.requestKnowledgeJump).toHaveBeenLastCalledWith(9, 2, "y");
+    // 没有数据与结果的节：这一块不出现。
+    publishReader({
+      currentKey: KEY["Method"]!,
+      digest: digestOf([done(KEY["Method"]!, "小结。", [["一条要点。", 1]])]),
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-data"]').exists()).toBe(false);
+  });
+
   it("术语：本节里度数最高的实体在前，双语，点了落到它在本节的第一处出处", async () => {
     publishReader({ currentKey: CONSTRUCTION });
     const wrapper = await open();
@@ -810,6 +870,8 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
             status: "running",
             summary: "",
             points: [],
+            datasets: [],
+            results: [],
             attempts: 0,
             error: "",
           },
@@ -818,6 +880,8 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
             status: "queued",
             summary: "",
             points: [],
+            datasets: [],
+            results: [],
             attempts: 0,
             error: "",
           },
@@ -847,6 +911,8 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
             status: "failed",
             summary: "",
             points: [],
+            datasets: [],
+            results: [],
             attempts: 3,
             error: "超时",
           },
@@ -992,6 +1058,8 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
             status: "queued",
             summary: "",
             points: [],
+            datasets: [],
+            results: [],
             attempts: 0,
             error: "",
           },
@@ -1021,6 +1089,8 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
         status: "queued",
         summary: "",
         points: [],
+        datasets: [],
+        results: [],
         attempts: 0,
         error: "",
       },

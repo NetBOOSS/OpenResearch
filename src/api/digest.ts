@@ -22,12 +22,27 @@ export interface DigestPoint {
   source: number;
 }
 
+/** 这一节明确用到的数据集：名称照原文 + 所引段落（v0.4.3 C 线第 5 条）。 */
+export interface DigestDataset {
+  name: string;
+  source: number;
+}
+
+/** 一条实验结果：指标名 + 数值 + 所引段落。 */
+export interface DigestResult {
+  metric: string;
+  value: string;
+  source: number;
+}
+
 /** 一个节此刻的要点状态（与 digest.rs 的 DigestState 同构）。 */
 export interface DigestState {
   key: string;
   status: "todo" | "queued" | "running" | "done" | "failed";
   summary: string;
   points: DigestPoint[];
+  datasets: DigestDataset[];
+  results: DigestResult[];
   attempts: number;
   error: string;
 }

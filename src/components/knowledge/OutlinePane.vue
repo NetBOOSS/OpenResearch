@@ -33,7 +33,9 @@ import {
 import {
   kgSegmentSpans,
   outlineDigestRetry,
+  type DigestDataset,
   type DigestPoint,
+  type DigestResult,
   type DigestState,
   type SegmentSpan,
 } from "../../api/digest";
@@ -365,6 +367,8 @@ interface Row {
   state: DigestState | undefined;
   summary: string;
   points: DigestPoint[];
+  datasets: DigestDataset[];
+  results: DigestResult[];
   terms: Term[];
   relationGroups: Array<{ predicate: string; rows: SectionRelation[] }>;
   relationCount: number;
@@ -385,6 +389,8 @@ const rows = computed<Row[]>(() =>
       state,
       summary: state?.status === "done" ? state.summary : "",
       points: state?.status === "done" ? state.points : [],
+      datasets: state?.status === "done" ? (state.datasets ?? []) : [],
+      results: state?.status === "done" ? (state.results ?? []) : [],
       terms: item?.terms ?? [],
       relationGroups: item ? groupRelations(item.relations) : [],
       relationCount: item?.relations.length ?? 0,
@@ -421,7 +427,7 @@ function jumpToPoint(row: Row, point: DigestPoint): void {
 }
 
 /** 要点来源段所在的页（行尾的页码）；锚还没报上来是空串。 */
-function pointPage(row: Row, point: DigestPoint): string {
+function pointPage(row: Row, point: { source: number }): string {
   const page = anchors.value.get(row.key)?.[point.source - 1]?.page;
   return page === undefined ? "" : `p${page}`;
 }
@@ -734,6 +740,59 @@ const digestText = computed(() => {
               <span class="op-chevron" aria-hidden="true">{{
                 pointsOpen.has(row.key) ? "⌄" : "›"
               }}</span>
+            </button>
+          </section>
+
+          <!-- 数据与结果（v0.4.3 C 线第 5 条）：数据集一行一条，结果 = 指标名 + 数值 + 出处；
+               都是校验过的（名称/数值原样出自所标的段），点了落到出处段。 -->
+          <section
+            v-if="row.datasets.length > 0 || row.results.length > 0"
+            class="op-block"
+            data-testid="outline-data"
+          >
+            <h4 class="op-block-title">数据与结果</h4>
+            <button
+              v-for="(dataset, at) in row.datasets"
+              :key="`d-${at}`"
+              type="button"
+              class="op-point"
+              tabindex="-1"
+              :data-testid="`outline-dataset-${row.key}-${at}`"
+              :title="
+                pointPage(row, { source: dataset.source }) === ''
+                  ? undefined
+                  : `落到出处段（第 ${pointPage(row, { source: dataset.source })} 页）`
+              "
+              @click="jumpToPoint(row, { text: dataset.name, source: dataset.source })"
+            >
+              <span class="op-point-text">数据集：{{ dataset.name }}</span>
+              <span class="op-point-page mono" data-testid="outline-point-page">
+                {{ pointPage(row, { source: dataset.source }) || "…" }}
+              </span>
+            </button>
+            <button
+              v-for="(result, at) in row.results"
+              :key="`r-${at}`"
+              type="button"
+              class="op-point"
+              tabindex="-1"
+              :data-testid="`outline-result-${row.key}-${at}`"
+              :title="
+                pointPage(row, { source: result.source }) === ''
+                  ? undefined
+                  : `落到出处段（第 ${pointPage(row, { source: result.source })} 页）`
+              "
+              @click="
+                jumpToPoint(row, {
+                  text: `${result.metric} ${result.value}`,
+                  source: result.source,
+                })
+              "
+            >
+              <span class="op-point-text">结果：{{ result.metric }} {{ result.value }}</span>
+              <span class="op-point-page mono" data-testid="outline-point-page">
+                {{ pointPage(row, { source: result.source }) || "…" }}
+              </span>
             </button>
           </section>
 

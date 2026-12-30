@@ -733,6 +733,19 @@ function installFakeBackend(data: {
               { text: `演示要点：第二条结论出自第二段正文（第 ${index + 1} 节）。`, source: 2 },
             ]
           : [],
+        // 数据与结果（v0.4.3 C 线第 5 条）：演示条目撑出「数据与结果」区块的排布。
+        datasets: generated
+          ? [
+              { name: "AVeriTeC", source: 1 },
+              { name: "PubHealth", source: 2 },
+            ]
+          : [],
+        results: generated
+          ? [
+              { metric: "macro-F1", value: "64.46%", source: 1 },
+              { metric: "accuracy", value: "67.75%", source: 2 },
+            ]
+          : [],
         attempts: 0,
         error: "",
       }));
