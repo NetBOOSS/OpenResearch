@@ -1,0 +1,125 @@
+v043-B 证据合订本（备注可选颜色）
+分支 feature/v043-b-note-color（基于 main 91933e0 = v0.4.2，未推送），工位 flatback，2026-12-30
+代码提交：B1 = 94c852c（Rust 收色），B2 = e3f84c9（前端色板与渲染），文档 = 本枚
+
+================================================================
+一、没有建迁移 0025（与任务书设计的偏离，先说清）
+================================================================
+- 任务书：「迁移 0025_v043_note_color.sql——ALTER TABLE notes ADD COLUMN color TEXT，NULL=默认色」。
+- 实际：notes.color 从 0001_init 起就有（color TEXT NOT NULL DEFAULT '#ffd54a'，M6 时代的图钉色）；
+  三期 R4/T5 起输入浮层收掉色板，新备注存空串（note::NO_COLOR = ""）= 无色，接口只认旧四色
+  （note::PALETTE，注释原文：「三期 R4/T5 起备注输入浮层没有色板，新备注都是无色（图钉用中性
+  底色）；调色板四色只给之前建的旧备注沿用（接口仍然接受）」）。
+- 即「列已存在、空串 = 默认色、旧备注不受影响」现状已成立；再 ADD 同名列会直接报错。
+  本线零 schema 改动；「写迁移测试」落成 note.rs 的行为测试（见三）。
+- 现实现沿用旧列。若 PM 认为备注颜色应是独立新概念，这条要返工（报告第一节已写明）。
+
+================================================================
+二、B1（94c852c）：Rust 收色
+================================================================
+[改动]（src-tauri/src/note.rs +58/-26）
+- pub const PRESETS: [&str; 6] = ["#ffd66e", "#ffab76", "#93d982", "#6fd3c2", "#8cb8f2", "#c7a6f2"]
+  （v0.4.3 预设色板；实色浅底；与旧四色、与底色 rgba 令牌都不重合——备注与底色分家）。
+- color_is_allowed：NO_COLOR ∪ PALETTE（旧四色）∪ PRESETS；色板外拒收不变。
+- color_of(input)：不给 / 给空串 = 无色；给了必须在色板里（create 两种锚共用）。
+- create：文字锚分支从硬性 NO_COLOR 改为 color_of(&input.color)（文字锚能带色的前提）。
+- update：color 对两种锚都生效（此前对文字锚忽略）。
+[测试]（cargo test --lib note:: → 15 passed）
+- new_notes_default_to_no_color_and_accept_both_palettes：不给 / 空串 = 无色；旧四色逐色照收；
+  六预设 × 两种锚逐色存对。
+- create_rejects_bad_color_page_and_position：#ff00ff（位置）与 #123456（文字）都拒。
+- text_anchors_store_range_and_quote_and_ignore_position_fields：文字锚换预设色（PRESETS[3]）
+  生效；拖坐标仍无效。
+[门禁]（gate-b1-rust.log，2026-12-30 14:23–14:26）
+- pnpm verify exit 0：Test Files 90 passed | 7 skipped (97)、Tests 1558 passed | 16 skipped (1574)；
+  sidecar 42 pass / 0 fail；clippy 干净。
+- cargo test exit 0：lib 466 passed / 0 failed / 7 ignored（8.13s）→ GATE OK → 提交。
+
+================================================================
+三、B2（e3f84c9）：前端色板与渲染
+================================================================
+[改动]（13 文件 +314/-23）
+- annotationStore：NOTE_PRESETS（value/label/className，与 Rust 端同一份清单手工同步）+
+  noteMarker(color)：预设色 → { class: "has-color", style: { background: 色值 } }；
+  旧四色 → { class: "hl-*" }（noteColorClass 原样）；无色 / 不认识 → { class: "" }。
+- createTextNote 输入加 color?: string。
+- NoteEditor：allowColor prop（默认 true，编辑已有备注的浮层传 false 不渲染色板行）；
+  保存 emit (content, color)；色板行 = 无色（斜杠块）+ 六色（内联色值），选中描环。
+- PdfReader：三个创建入口透传 color；编辑浮层 :allow-color="false"。
+- NotePin / NoteFlag：marker 类 + 内联色值（旧四色走 hl-*，渲染不变；无色无内联样式）。
+- NotesPanel：列表行加颜色圆点（只有带色的行画；无色行不加元素）。
+- style.css：--note-ink（图标深墨）/ --note-ink-line（描边），两套主题同值。
+- annotations.css：.np-colors 行（flex-wrap 兜底）、.np-color（20px、is-on 描环）、
+  .note-pin.has-color / .note-flag.has-color（墨色图标、角标带底与描边）。
+- NotesPanel.vue：.note-dot 圆点（旧四色走 hl-* 底色）。
+[单测]（四个文件 192 条全绿）
+- annotationStore.test.ts：noteMarker 六预设逐色（has-color + 内联色值）；旧四色 hl-*；
+  无色 / #ff00ff 空。
+- NoteParts.test.ts：色板行默认在场且 7 块；allowColor:false 不渲染；默认选中无色；
+  点青色换选中（样式含 background: rgb(111, 211, 194)）；保存发 (内容, "#6fd3c2")；
+  换回无色再存发 (内容, "")；既有 save 断言补第二参 ""。
+- PdfReader.test.ts：带色文字备注（createNote 带 color、角标 has-color + 内联色值、包裹照旧）；
+  带色位置备注（图钉 has-color + 内联色值、非 hl-*；编辑浮层无色板行）；既有创建用例补 color:""。
+- NotesPanel.test.ts：预设色行圆点内联色值；旧四色行 hl-blue 圆点；无色行没有圆点。
+[变异]（4 条全部咬住，mutate.py 内存副本还原）
+- 编辑器把选中的色吞掉（保存与点别处恒发无色）→ 1 failed | 15 passed
+- 色板行藏掉（v-if 恒假）→ 2 failed | 14 passed
+- 标记永不带色（noteMarker 预设分支恒空类）→ 4 failed | 172 passed
+- PdfReader 透传吞色（文字锚存库 color 恒空）→ 1 failed | 137 passed
+[门禁]（gate-b2-fe.log，2026-12-30 14:30–14:35）
+- pnpm verify exit 0：Test Files 90 passed | 7 skipped (97)、Tests 1563 passed | 16 skipped (1579)；
+  sidecar 42 pass / 0 fail；clippy 干净。
+- cargo test exit 0：lib 466 passed / 0 failed / 7 ignored（7.94s）→ GATE OK → 提交。
+
+================================================================
+四、真窗口证据（第 9 篇，第 2 页为主，隔离库，零 token）
+================================================================
+[环境] kit 取自第 3 批 E 线归档的同一套工具（任务书给的 archive/p5-realwindow-kit-20261230.tar.gz
+  在草稿区没有找到；mdfind 全盘搜不到；用的是 chat-scratch/9dbaaaec…/p5e2/window-kit/toolkit）。
+  REPO 改指本工作区 flatback；hub 19941 / Vite 1429 / 假上游 24674 / identifier
+  com.netboss.paper-reader.v043b；窗口摆外接屏右缘只露一条（4060,60 alwaysOnTop）。
+  隔离库：owner 库在线备份副本，model_providers 清光换假配置；文献只留第 9、2 篇；
+  owner 的 7 条存量备注原样保留（3 条旧四色 + 4 条无色）——「旧备注不受影响」的实证材料；
+  brain 两个自动动作关；theme 初始 dark。用完已删。
+[坑与修] 场景三次才跑顺：① 首轮「阅读器出图」等满 60 秒——窗口刚起的第一遍绘制慢，第二轮起
+  就快了；② 页码跳转用合成 keydown Enter 不触发表单提交（页码框藏在 form 里，@submit.prevent），
+  改为对 form dispatch submit；③ 截图要先把目标页滚进视口（第一轮截图时视图在第 1 页，
+  角标 / 图钉 / 浮层都在第 2 页的层里，拍了空页——第二轮 drive-retake 全部先滚再拍）。
+[读数]（/tmp/v043b/out/rw-*，摘录）
+- 加带色文字备注（b2/c2）：色板默认无色选中（noneOn=true）→ 点青色（tealOn=true）→ 存库后
+  新角标 class="note-flag has-color"、style="background: rgb(111, 211, 194)"（= #6fd3c2）；
+  面板计数 备注 2 → 备注 3。
+- 加带色位置备注（b3/c3）：图钉 class="note-pin has-color"、style="background: rgb(255, 171, 118)"
+  （= #ffab76）。
+- 列表圆点（b4）：带色两行 note-dot has-color + 各自内联色值；owner 的无色旧行 dot=null
+  （「旧备注不受影响」的界面证据）。
+- 旧角标读数（b9/c6，深浅各一遍）：旧文字锚（note 9）class="note-flag"、style=null；
+  新角标（note 10）has-color + 青色。
+- 溢出自查（b5 深浅各一遍）：浮层 320×194.8；色板行 294×20（x 在浮层内、右缘 697 ≤ 710、
+  底在浮层内）；fits=true；色块 7 块等宽 20px。
+- 主题（b6）：dark ↔ light 翻转后 dataset.theme 读回一致，收尾翻回 dark。
+[截图]（docs/reports/assets/，整窗截图裁剪；原始整窗留在 /tmp/v043b/shots，已删）
+- v043b-editor-colors-dark.png / -light.png：浮层色板行，青色选中描环；深浅两套。
+- v043b-pin-colored-dark.png：橙色图钉在页面上（深色）。
+- v043b-markers-clean-dark.png / v043b-markers-light.png：页面上青色角标 + 橙色图钉；深浅两套。
+- v043b-panel-chips-dark.png / -light.png：备注列表——带色两行有青 / 橙圆点，owner 的两条
+  无色旧行没有圆点（同一屏对照）。
+[对照说明] 取证用的第 9 篇第 2 页上，owner 的旧文字锚（无色）与新的青色角标同页可见
+  （markers-light 里同屏）；旧四色图钉在第 2 篇（隔离库保留，未动，渲染走旧 hl-* 类）。
+
+================================================================
+五、门禁汇总
+================================================================
+- B1 94c852c：verify exit 0（vitest 1558 / sidecar 42 / clippy 干净）+ cargo 466 → GATE OK。
+- B2 e3f84c9：verify exit 0（vitest 1563 / sidecar 42 / clippy 干净）+ cargo 466 → GATE OK。
+- 文档提交：同一命令串再跑一遍，与提交 && 串联（gate-b3-docs.log；不过就没有这枚提交）。
+
+================================================================
+六、收尾记账
+================================================================
+- 证据窗口 / hub / Vite / 假上游 / focus-guard 按 PID 全停（down.sh）；1429 / 19941 / 24674
+  无监听；证据窗口进程已停；隔离数据目录已删；owner 真实库只读、mtime 未动。
+- /tmp/v043b 留着（约 1M）：kit（已改好 B 线端口 / REPO 的工具箱）、prepare-iso.py、
+  up/down/drive/ drive-retake 脚本、场景脚本、mutate.py、门禁与变异日志、rw-* 读数。
+- 别人的进程没碰（机器上有 p5b2c、v043c 工位的 tauri dev 与 focus-guard）。
+- heredoc：本轮 0 次。
