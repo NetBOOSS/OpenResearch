@@ -55,6 +55,8 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
     (23, include_str!("migrations/0023_p5e2_outline_digest.sql")),
     // 五期 E-2 返修：要点缓存行记下丢掉的条目（P5E2/F8）。
     (24, include_str!("migrations/0024_p5e2_digest_dropped.sql")),
+    // v0.4.3 C 线：缓存行带上 schema 版本与「数据与结果」两列（第 5 条）。
+    (25, include_str!("migrations/0025_v043c_digest_datasets.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。

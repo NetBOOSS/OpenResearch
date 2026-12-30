@@ -41,6 +41,12 @@ const MAX_DROPPED_CHARS: usize = 200;
 pub const MAX_ATTEMPTS: i64 = 3;
 /// 要点条数上限（v0.4.3 C 线第 6 条放宽到 8；界面上前 5 条直接显示、其余折叠进「展开更多」）。
 pub const MAX_POINTS: usize = 8;
+/// 「数据与结果」里数据集 / 结果各自的条数上限（v0.4.3 C 线第 5 条）。
+pub const MAX_DATASETS: usize = 8;
+pub const MAX_RESULTS: usize = 8;
+/// 缓存行的 schema 版本：版本对不上就当作没生成过，整节重新生成（不硬解析旧缓存）。
+/// v1 = v0.4.2 及以前（只有小结与要点）；v2 = 加了「数据与结果」（v0.4.3 C 线第 5 条）。
+pub const SCHEMA_VERSION: i64 = 2;
 /// 一条要点的字数上限。
 pub const MAX_POINT_CHARS: usize = 40;
 /// 小结留的上限（展示上是一句话；模型偶尔写长，超了截断）。
@@ -80,12 +86,30 @@ pub struct DigestPoint {
     pub source: usize,
 }
 
+/// 这一节明确用到的数据集：名称照原文（通常英文不强行中译）+ 所引段落。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestDataset {
+    pub name: String,
+    pub source: usize,
+}
+
+/// 一条实验结果：指标名 + 数值 + 所引段落。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestResult {
+    pub metric: String,
+    pub value: String,
+    pub source: usize,
+}
+
 /// 一条没被采用的东西（五期 E-2/F8）：生成这一节时丢掉的要点，或者被拒的小结原稿。
 /// 存在要点缓存行的 `dropped_json` 里，界面不显示；调质量时查「丢了哪一条、因为什么丢」。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dropped {
-    /// `point` = 一条要点；`summary` = 被拒的小结原稿。
+    /// `point` = 一条要点；`summary` = 被拒的小结原稿；
+    /// `dataset` = 一条数据集；`result` = 一条实验结果（v0.4.3 C 线）。
     pub kind: String,
     /// `overlong` = 改写了一遍还超过 40 个字（或者改写那一回没把它改出来）；
     /// `unsupported` = 所标的那一段和别的段里都找不到依据（防编造校验没过）；
@@ -100,6 +124,24 @@ impl Dropped {
     fn point(reason: &str, text: &str, source: usize) -> Dropped {
         Dropped {
             kind: "point".to_string(),
+            reason: reason.to_string(),
+            text: clamp_chars(text, MAX_DROPPED_CHARS),
+            source,
+        }
+    }
+
+    fn dataset(reason: &str, text: &str, source: usize) -> Dropped {
+        Dropped {
+            kind: "dataset".to_string(),
+            reason: reason.to_string(),
+            text: clamp_chars(text, MAX_DROPPED_CHARS),
+            source,
+        }
+    }
+
+    fn result(reason: &str, text: &str, source: usize) -> Dropped {
+        Dropped {
+            kind: "result".to_string(),
             reason: reason.to_string(),
             text: clamp_chars(text, MAX_DROPPED_CHARS),
             source,
@@ -121,6 +163,8 @@ impl Dropped {
 pub struct ParsedDigest {
     pub summary: String,
     pub points: Vec<DigestPoint>,
+    pub datasets: Vec<DigestDataset>,
+    pub results: Vec<DigestResult>,
 }
 
 /// 一个节此刻的状态（给前端）。
@@ -132,6 +176,8 @@ pub struct DigestState {
     pub status: String,
     pub summary: String,
     pub points: Vec<DigestPoint>,
+    pub datasets: Vec<DigestDataset>,
+    pub results: Vec<DigestResult>,
     pub attempts: i64,
     pub error: String,
 }
@@ -174,7 +220,8 @@ pub fn build_messages(title: &str, paragraphs: &[String]) -> Vec<ChatMessage> {
         ChatMessage::system(concat!(
             "你是论文阅读助手。给你论文其中一节的标题和这一节的正文（按段落编号，每段以 [n] 开头；",
             "可能是中文译文，也可能是英文原文）。读懂后只输出一个紧凑 JSON 对象，不要输出别的任何内容：",
-            "{\"s\":\"一句话小结\",\"p\":[{\"t\":\"要点\",\"n\":1}]}",
+            "{\"s\":\"一句话小结\",\"p\":[{\"t\":\"要点\",\"n\":1}],",
+            "\"d\":[{\"name\":\"数据集名\",\"n\":1}],\"r\":[{\"m\":\"指标名\",\"v\":\"数值\",\"n\":1}]}",
             "要求：",
             "- s：一句话概括这一节讲了什么，不超过 60 个字。",
             "- p：0 到 8 条要点，按正文顺序；写这一节明确说了的事实、方法或结论。",
@@ -183,8 +230,15 @@ pub fn build_messages(title: &str, paragraphs: &[String]) -> Vec<ChatMessage> {
             "正文很短就少写或不写，不凑数；「本节介绍了方法」这类没有信息的话不要当要点。",
             "- 每条要点必须能在所标的那一段（n 是段号）里找到全部依据：数字、名称、结论都原样出自那一段；",
             "不许推测，不许补入这一节没有的信息，不许把别段的内容算到这一段头上。",
+            "- d：这一节明确说用到哪些数据集，就把数据集名照原文（通常英文，不强行中译）列出来，",
+            "一条一个，n 是提到它的段号；正文没有提数据集就不输出 d。",
+            "- r：这一节有实验结果或指标（指标名加数值，例如「macro-F1 64.46%」）就逐条列出：",
+            "m 是指标名，v 是数值（百分号、正负号、上下标照原文写），n 是数值所在段的段号；",
+            "没有实验结果就不输出 r。",
+            "- d 和 r 的每一条也必须能在所标的那一段里找到依据：数据集名、指标名、数值都原样出自那一段；",
+            "不许推测，不许把别段的内容算到这一段头上，不许编没有的数据集和数值。",
             "- 术语、模型名、数据集名、缩写保留原文（英文）写法；其余用简体中文。",
-            "示例（只是格式和长度的样子）：{\"s\":\"这一节讲了方法的三步流程。\",\"p\":[{\"t\":\"先用检索子图圈定候选实体。\",\"n\":2}]}",
+            "示例（只是格式和长度的样子）：{\"s\":\"这一节讲了方法的三步流程。\",\"p\":[{\"t\":\"先用检索子图圈定候选实体。\",\"n\":2}],\"d\":[{\"name\":\"AVeriTeC\",\"n\":2}],\"r\":[{\"m\":\"macro-F1\",\"v\":\"64.46%\",\"n\":3}]}",
         )),
         ChatMessage::user(format!("节标题：{}\n{body}", title.trim())),
     ]
@@ -230,6 +284,16 @@ pub fn parse_digest(reply: &str, paragraphs: &[String]) -> Result<ParsedDigest, 
     Ok(validate(parse_reply(reply)?, paragraphs))
 }
 
+/// 段号字段的读法：数字或数字串；给了却读不懂的按 0（落不到来源段）。
+fn source_of(item: &Value) -> usize {
+    let raw = match field(item, &["n", "source"]) {
+        Some(Value::Number(number)) => number.as_u64(),
+        Some(Value::String(text)) => text.trim().parse::<u64>().ok(),
+        _ => None,
+    };
+    usize::try_from(raw.unwrap_or(0)).unwrap_or(usize::MAX)
+}
+
 /// 从回复里取出小结和要点——没校验过的那一稿（[`generate`] 要先看它有没有超长的要点）。
 fn parse_reply(reply: &str) -> Result<ParsedDigest, String> {
     let value = json_object(reply)?;
@@ -250,20 +314,53 @@ fn parse_reply(reply: &str) -> Result<ParsedDigest, String> {
                 .unwrap_or("")
                 .trim()
                 .to_string();
-            // 段号：数字或数字串；给了却读不懂的按 0（落不到来源段）。
-            let source = match field(item, &["n", "source"]) {
-                Some(Value::Number(number)) => number.as_u64(),
-                Some(Value::String(text)) => text.trim().parse::<u64>().ok(),
-                _ => None,
-            }
-            .unwrap_or(0);
             DigestPoint {
                 text,
-                source: usize::try_from(source).unwrap_or(usize::MAX),
+                source: source_of(item),
             }
         })
         .collect();
-    Ok(ParsedDigest { summary, points })
+    // 「数据与结果」（v0.4.3 C 线第 5 条）：d 是数据集（name 照原文），r 是实验结果
+    // （m 指标名、v 数值）；形状不对的条目按没有处理，交给校验那一档兜底。
+    let datasets = field(&value, &["d", "datasets"])
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|item| DigestDataset {
+            name: field(item, &["name", "n"])
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string(),
+            source: source_of(item),
+        })
+        .collect();
+    let results = field(&value, &["r", "results"])
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|item| DigestResult {
+            metric: field(item, &["m", "metric", "name"])
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string(),
+            value: field(item, &["v", "value"])
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .to_string(),
+            source: source_of(item),
+        })
+        .collect();
+    Ok(ParsedDigest {
+        summary,
+        points,
+        datasets,
+        results,
+    })
 }
 
 fn squash(text: &str) -> String {
@@ -754,7 +851,99 @@ pub fn validate_with_dropped(
         };
         points.push(DigestPoint { text, source });
     }
-    (ParsedDigest { summary, points }, dropped)
+    // 「数据与结果」（v0.4.3 C 线第 5 条）：与要点同一套防编造——数据集名、指标名、数值必须
+    // 真的出自所标的那一段；找不到依据的记 unsupported，重复的记 duplicate，超上限的记 extra。
+    let mut datasets = Vec::new();
+    for dataset in parsed.datasets {
+        let name = squash(&dataset.name);
+        if name.is_empty() {
+            continue;
+        }
+        if datasets.len() >= MAX_DATASETS {
+            record(&mut dropped, Dropped::dataset("extra", &name, dataset.source));
+            continue;
+        }
+        if datasets
+            .iter()
+            .any(|kept: &DigestDataset| kept.name.eq_ignore_ascii_case(&name))
+        {
+            record(&mut dropped, Dropped::dataset("duplicate", &name, dataset.source));
+            continue;
+        }
+        let source = std::iter::once(dataset.source)
+            .chain(1..=facts.len())
+            .filter(|source| (1..=facts.len()).contains(source))
+            .find(|source| dataset_supported(&name, &facts[source - 1]));
+        let Some(source) = source else {
+            record(&mut dropped, Dropped::dataset("unsupported", &name, dataset.source));
+            continue;
+        };
+        datasets.push(DigestDataset { name, source });
+    }
+    let mut results = Vec::new();
+    for result in parsed.results {
+        let metric = squash(&result.metric);
+        let value = squash(&result.value);
+        if metric.is_empty() || value.is_empty() {
+            continue;
+        }
+        if results.len() >= MAX_RESULTS {
+            record(
+                &mut dropped,
+                Dropped::result("extra", &format!("{metric} {value}"), result.source),
+            );
+            continue;
+        }
+        if results
+            .iter()
+            .any(|kept: &DigestResult| kept.metric == metric && kept.value == value)
+        {
+            record(
+                &mut dropped,
+                Dropped::result("duplicate", &format!("{metric} {value}"), result.source),
+            );
+            continue;
+        }
+        let source = std::iter::once(result.source)
+            .chain(1..=facts.len())
+            .filter(|source| (1..=facts.len()).contains(source))
+            .find(|source| result_supported(&metric, &value, &facts[source - 1]));
+        let Some(source) = source else {
+            record(
+                &mut dropped,
+                Dropped::result("unsupported", &format!("{metric} {value}"), result.source),
+            );
+            continue;
+        };
+        results.push(DigestResult { metric, value, source });
+    }
+    (
+        ParsedDigest {
+            summary,
+            points,
+            datasets,
+            results,
+        },
+        dropped,
+    )
+}
+
+/// 数据集名的每个词（字母数字段或连续汉字）都在这一段里：名称通常英文多词，允许
+/// 断词、连字符与空白上的差异。
+fn dataset_supported(name: &str, paragraph: &Facts) -> bool {
+    let tokens: Vec<&str> = name
+        .split(|ch: char| !(ch.is_ascii_alphanumeric() || is_cjk(ch)))
+        .filter(|token| !token.is_empty())
+        .collect();
+    !tokens.is_empty() && tokens.iter().all(|token| paragraph.has_word(token))
+}
+
+/// 实验结果：指标名的词都在、数值里的数（[`numbers_in`]）都在这一段里。
+fn result_supported(metric: &str, value: &str, paragraph: &Facts) -> bool {
+    dataset_supported(metric, paragraph)
+        && numbers_in(value)
+            .iter()
+            .all(|number| paragraph.has_number(number))
 }
 
 /// 记一条丢掉的东西；到了上限就不再记（行不能无限长，前面这些已经够看出是怎么变薄的）。
@@ -837,6 +1026,8 @@ pub async fn generate(
         ParsedDigest {
             summary: draft.summary,
             points,
+            datasets: draft.datasets,
+            results: draft.results,
         },
         paragraphs,
     );
@@ -1055,8 +1246,8 @@ pub fn sync(
     for item in items {
         let boost = i64::from(current_key == Some(item.key.as_str()));
         tx.execute(
-            "INSERT INTO outline_digest(paper_id, section_key, title, level, position, fingerprint, boost)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO outline_digest(paper_id, section_key, title, level, position, fingerprint, boost, schema_version)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 2)
              ON CONFLICT(paper_id, section_key) DO UPDATE SET
                  title = excluded.title,
                  level = excluded.level,
@@ -1066,18 +1257,31 @@ pub fn sync(
                  paragraphs_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
                                         THEN outline_digest.paragraphs_json ELSE '' END,
                  status = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                               AND outline_digest.schema_version = 2
                                THEN outline_digest.status ELSE 'todo' END,
                  attempts = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                 AND outline_digest.schema_version = 2
                                  THEN outline_digest.attempts ELSE 0 END,
                  summary = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                AND outline_digest.schema_version = 2
                                 THEN outline_digest.summary ELSE '' END,
                  points_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                    AND outline_digest.schema_version = 2
                                     THEN outline_digest.points_json ELSE '[]' END,
+                 datasets_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                      AND outline_digest.schema_version = 2
+                                      THEN outline_digest.datasets_json ELSE '[]' END,
+                 results_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                     AND outline_digest.schema_version = 2
+                                     THEN outline_digest.results_json ELSE '[]' END,
                  dropped_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                     AND outline_digest.schema_version = 2
                                      THEN outline_digest.dropped_json ELSE '[]' END,
                  error = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                              AND outline_digest.schema_version = 2
                               THEN outline_digest.error ELSE '' END,
                  updated_at = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                   AND outline_digest.schema_version = 2
                                    THEN outline_digest.updated_at ELSE datetime('now') END",
             rusqlite::params![
                 paper_id,
@@ -1166,7 +1370,7 @@ pub fn focus(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> 
 pub fn status(conn: &Connection, paper_id: i64) -> Result<DigestStatus, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT section_key, status, summary, points_json, attempts, error
+            "SELECT section_key, status, summary, points_json, datasets_json, results_json, attempts, error
              FROM outline_digest WHERE paper_id = ?1 ORDER BY position, id",
         )
         .map_err(|e| e.to_string())?;
@@ -1177,8 +1381,10 @@ pub fn status(conn: &Connection, paper_id: i64) -> Result<DigestStatus, String> 
                 status: row.get(1)?,
                 summary: row.get(2)?,
                 points: serde_json::from_str(&row.get::<_, String>(3)?).unwrap_or_default(),
-                attempts: row.get(4)?,
-                error: row.get(5)?,
+                datasets: serde_json::from_str(&row.get::<_, String>(4)?).unwrap_or_default(),
+                results: serde_json::from_str(&row.get::<_, String>(5)?).unwrap_or_default(),
+                attempts: row.get(6)?,
+                error: row.get(7)?,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -1270,6 +1476,10 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
         Ok(generated) => {
             let digest = generated.digest;
             let points = serde_json::to_string(&digest.points).unwrap_or_else(|_| "[]".to_string());
+            let datasets =
+                serde_json::to_string(&digest.datasets).unwrap_or_else(|_| "[]".to_string());
+            let results =
+                serde_json::to_string(&digest.results).unwrap_or_else(|_| "[]".to_string());
             // 丢了什么一并记下（五期 E-2/F8）：调质量时看得到这一节是怎么变薄的。
             let dropped =
                 serde_json::to_string(&generated.dropped).unwrap_or_else(|_| "[]".to_string());
@@ -1278,7 +1488,8 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
             let _ = conn.execute(
                 "UPDATE outline_digest
                  SET status = 'done', summary = ?2, points_json = ?3, model = ?4, error = '',
-                     prompt_tokens = ?6, completion_tokens = ?7, elapsed_ms = ?8, dropped_json = ?9,
+                     datasets_json = ?6, results_json = ?7, schema_version = ?8,
+                     prompt_tokens = ?9, completion_tokens = ?10, elapsed_ms = ?11, dropped_json = ?12,
                      updated_at = datetime('now')
                  WHERE id = ?1 AND fingerprint = ?5",
                 rusqlite::params![
@@ -1287,6 +1498,9 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
                     points,
                     endpoint.model,
                     job.fingerprint,
+                    datasets,
+                    results,
+                    SCHEMA_VERSION,
                     tokens(generated.usage.as_ref().and_then(|usage| usage.prompt_tokens)),
                     tokens(generated.usage.as_ref().and_then(|usage| usage.completion_tokens)),
                     elapsed_ms,
@@ -1421,19 +1635,35 @@ mod tests {
 
     #[test]
     fn parse_accepts_fenced_json_and_alias_keys() {
-        let paragraphs = vec!["准确率 83.1%。".to_string()];
-        let reply = "说明\n```json\n{\"summary\":\"方法概述\",\"points\":[{\"text\":\"准确率为 83.1%\",\"source\":\"1\"}]}\n```";
+        let paragraphs = vec!["在 AVeriTeC 上 macro-F1 为 83.1%。".to_string()];
+        let reply = "说明\n```json\n{\"summary\":\"方法概述\",\"points\":[{\"text\":\"macro-F1 为 83.1%\",\"source\":\"1\"}],\"datasets\":[{\"name\":\"AVeriTeC\",\"n\":1}],\"results\":[{\"metric\":\"macro-F1\",\"value\":\"83.1%\",\"n\":1}]}\n```";
         let parsed = parse_digest(reply, &paragraphs).expect("parse");
         assert_eq!(
             parsed,
             ParsedDigest {
                 summary: "方法概述".to_string(),
                 points: vec![DigestPoint {
-                    text: "准确率为 83.1%".to_string(),
+                    text: "macro-F1 为 83.1%".to_string(),
                     source: 1
+                }],
+                datasets: vec![DigestDataset {
+                    name: "AVeriTeC".to_string(),
+                    source: 1,
+                }],
+                results: vec![DigestResult {
+                    metric: "macro-F1".to_string(),
+                    value: "83.1%".to_string(),
+                    source: 1,
                 }],
             }
         );
+        // d / r 整个缺席（老格式、正文里没有数据集）：按空处理，不算错。
+        let plain = parse_digest(
+            "{\"s\":\"小结\",\"p\":[{\"t\":\"macro-F1 为 83.1%\",\"n\":1}]}",
+            &paragraphs,
+        )
+        .expect("parse");
+        assert!(plain.datasets.is_empty() && plain.results.is_empty());
         assert!(parse_digest("没有对象", &paragraphs).is_err());
         assert!(parse_digest("{\"s\": 截断", &paragraphs).is_err());
     }
@@ -1462,6 +1692,7 @@ mod tests {
                 ParsedDigest {
                     summary: String::new(),
                     points,
+                    ..ParsedDigest::default()
                 },
                 &paragraphs,
             )
@@ -1643,6 +1874,7 @@ mod tests {
                 ParsedDigest {
                     summary: summary.to_string(),
                     points: vec![],
+                    ..ParsedDigest::default()
                 },
                 &paragraphs,
             )
@@ -1747,9 +1979,10 @@ mod tests {
         );
         assert_eq!(status_of(&conn, 1), vec!["a:queued", "b:queued"]);
         assert_eq!(boosts_of(&conn), vec!["a:0", "b:1"]);
-        // 指纹没变：状态原样（已完成的继续有效）。
+        // 指纹没变、schema 版本也是现在的（2）：状态原样（已完成的继续有效）。
         conn.execute(
-            "UPDATE outline_digest SET status = 'done', summary = '旧小结' WHERE section_key = 'a'",
+            "UPDATE outline_digest SET status = 'done', summary = '旧小结', schema_version = 2
+             WHERE section_key = 'a'",
             [],
         )
         .expect("done");
@@ -1757,6 +1990,17 @@ mod tests {
             sync(&conn, 1, &[item("a", 0, "fp1"), item("b", 1, "fp2")], None).expect("sync");
         assert_eq!((again.done, again.queued), (1, 1));
         assert_eq!(status(&conn, 1).expect("status").items[0].summary, "旧小结");
+        // 版本还是 1（v0.4.2 生成的旧缓存）的完成行：指纹没变也重新排队——不硬解析旧缓存。
+        conn.execute(
+            "UPDATE outline_digest SET status = 'done', summary = '旧小结', schema_version = 1
+             WHERE section_key = 'a'",
+            [],
+        )
+        .expect("v1");
+        let old =
+            sync(&conn, 1, &[item("a", 0, "fp1"), item("b", 1, "fp2")], None).expect("sync");
+        assert_eq!((old.done, old.todo), (0, 1));
+        assert_eq!(status(&conn, 1).expect("status").items[0].summary, "");
         // 指纹变了：清掉旧结果、回到 todo，等前端补送。
         let changed = sync(
             &conn,
@@ -2299,6 +2543,7 @@ mod tests {
                 point("AVeriTeC 准确率 85.1% 再说一遍", 1),
                 point("   ", 1),
             ],
+            ..ParsedDigest::default()
         };
         let (digest, dropped) = validate_with_dropped(
             parsed,
@@ -2322,9 +2567,117 @@ mod tests {
             points: (0..20)
                 .map(|at| point(&format!("没有依据的 {at}%"), 1))
                 .collect(),
+            ..ParsedDigest::default()
         };
         let (_, dropped) = validate_with_dropped(many, &["正文。".to_string()]);
         assert_eq!(dropped.len(), MAX_DROPPED);
+    }
+
+    /// 「数据与结果」（v0.4.3 C 线第 5 条）：与要点同一套防编造——数据集名、指标名、数值
+    /// 必须真的出自所标的那一段；找不到依据的丢、重复的丢、超上限的丢。
+    #[test]
+    fn datasets_and_results_are_validated() {
+        let paragraphs = vec![
+            "我们在 AVeriTeC 与 PubHealth 两个基准上评估，AVeriTeC 的 gold labels 有 1,000 条。"
+                .to_string(),
+            "H-GBF 的 macro-F1 达到 64.46%，比 Vanilla 的 62.9% 高。".to_string(),
+            "训练语料来自 D1、D2、D3、D4、D5、D6、D7、D8、D9。".to_string(),
+        ];
+        let check = |datasets: Vec<DigestDataset>, results: Vec<DigestResult>| {
+            let (parsed, dropped) = validate_with_dropped(
+                ParsedDigest {
+                    summary: String::new(),
+                    points: vec![],
+                    datasets,
+                    results,
+                },
+                &paragraphs,
+            );
+            (
+                parsed
+                    .datasets
+                    .iter()
+                    .map(|dataset| format!("{}@{}", dataset.name, dataset.source))
+                    .collect::<Vec<_>>(),
+                parsed
+                    .results
+                    .iter()
+                    .map(|result| format!("{} {}@{}", result.metric, result.value, result.source))
+                    .collect::<Vec<_>>(),
+                dropped,
+            )
+        };
+        // 名称、数值都出自所标的段：留。
+        let (datasets, results, dropped) = check(
+            vec![
+                DigestDataset {
+                    name: "AVeriTeC".to_string(),
+                    source: 1,
+                },
+                DigestDataset {
+                    name: "PubHealth".to_string(),
+                    source: 1,
+                },
+            ],
+            vec![DigestResult {
+                metric: "macro-F1".to_string(),
+                value: "64.46%".to_string(),
+                source: 2,
+            }],
+        );
+        assert_eq!(datasets, ["AVeriTeC@1", "PubHealth@1"]);
+        assert_eq!(results, ["macro-F1 64.46%@2"]);
+        assert!(dropped.is_empty());
+        // 编的数据集与数值：丢，理由 unsupported（名称与数值必须原样出自那一段）。
+        let (datasets, results, dropped) = check(
+            vec![DigestDataset {
+                name: "FakeBench".to_string(),
+                source: 1,
+            }],
+            vec![DigestResult {
+                metric: "macro-F1".to_string(),
+                value: "99.9%".to_string(),
+                source: 2,
+            }],
+        );
+        assert!(datasets.is_empty());
+        assert!(results.is_empty());
+        assert_eq!(
+            dropped,
+            vec![
+                Dropped::dataset("unsupported", "FakeBench", 1),
+                Dropped::result("unsupported", "macro-F1 99.9%", 2),
+            ]
+        );
+        // 重复（大小写不同也算）：留第一条。
+        let (datasets, _, dropped) = check(
+            vec![
+                DigestDataset {
+                    name: "averitec".to_string(),
+                    source: 1,
+                },
+                DigestDataset {
+                    name: "AVeriTeC".to_string(),
+                    source: 1,
+                },
+            ],
+            vec![],
+        );
+        assert_eq!(datasets, ["averitec@1"]);
+        assert_eq!(dropped, vec![Dropped::dataset("duplicate", "AVeriTeC", 1)]);
+        // 上限 8：第 9 条起记 extra（九个数据集名称都出自第 3 段）。
+        let nine: Vec<DigestDataset> = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9"]
+            .iter()
+            .map(|name| DigestDataset {
+                name: (*name).to_string(),
+                source: 3,
+            })
+            .collect();
+        let (datasets, _, dropped) = check(nine, vec![]);
+        assert_eq!(datasets.len(), MAX_DATASETS);
+        assert_eq!(dropped.len(), 1);
+        assert_eq!(dropped[0].reason, "extra");
+        assert_eq!(dropped[0].kind, "dataset");
     }
 
     /// 丢了的东西记在缓存行上（P5E2/F8）：改写以后还超的、没过校验的、改写那一回没改出来的超长原稿、
