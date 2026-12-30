@@ -1,0 +1,36 @@
+v0.4.3 C 线质量快照（第 9 篇，schema v2 重新生成；联调桥 + owner 启用中的模型）
+模型：glm-5.3-flash；总用时 230.5 秒；prompt 66,892 / completion 13,891 token
+节：done 27、failed 0、其他 0（共 27）
+要点：可见（前 5 条）127 条 + 折叠（第 6 条起）44 条 = 171 条
+数据与结果：数据集 43 条、结果 32 条（上限各 8）
+出处命中率（数据与结果）:75 / 105 = 71.4%
+丢弃记录（kind:reason → 条数）：{"dataset:unsupported": 1, "point:extra": 34, "point:overlong": 43, "point:unsupported": 6, "result:unsupported": 29, "summary:unsupported": 1}
+字数：小结 1244、要点 4717、数据集名 307、结果（指标+数值）586
+逐节：
+  {"key": "0", "title": "Introduction", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 0}
+  {"key": "1", "title": "Related Work", "status": "done", "points": 7, "folded": 2, "datasets": 1, "results": 0}
+  {"key": "2", "title": "Evidential Graph Reasoning", "status": "done", "points": 3, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "2.0", "title": "Evidence Context Construction", "status": "done", "points": 5, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "2.1", "title": "Graph Belief Function", "status": "done", "points": 8, "folded": 3, "datasets": 4, "results": 3}
+  {"key": "3", "title": "Evaluation", "status": "done", "points": 3, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "3.0", "title": "Experimental Setup", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 3}
+  {"key": "3.1", "title": "Experiments", "status": "done", "points": 8, "folded": 3, "datasets": 4, "results": 4}
+  {"key": "3.2", "title": "Analysis", "status": "done", "points": 8, "folded": 3, "datasets": 4, "results": 5}
+  {"key": "4", "title": "Conclusion", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 0}
+  {"key": "5.0", "title": "Evidence Context Construction Details", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 0}
+  {"key": "5.1", "title": "LLM-guided Graph Extraction", "status": "done", "points": 7, "folded": 2, "datasets": 0, "results": 0}
+  {"key": "5.2", "title": "Graph Extractions Analyses", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 2}
+  {"key": "5.3.0", "title": "Indirect Entity Identification", "status": "done", "points": 4, "folded": 0, "datasets": 1, "results": 0}
+  {"key": "5.4", "title": "Entity Contextualization:", "status": "done", "points": 8, "folded": 3, "datasets": 0, "results": 0}
+  {"key": "5.7", "title": "Details of Validation and Score Generation", "status": "done", "points": 5, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "6", "title": "Triple Extraction Statistics", "status": "done", "points": 5, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "7", "title": "Computational cost", "status": "done", "points": 7, "folded": 2, "datasets": 2, "results": 0}
+  {"key": "8", "title": "Compositional Operator Definitions", "status": "done", "points": 6, "folded": 1, "datasets": 0, "results": 0}
+  {"key": "8.0", "title": "Effect of root-level top-k filtering", "status": "done", "points": 4, "folded": 0, "datasets": 4, "results": 2}
+  {"key": "9.0", "title": "Yager conflict mass", "status": "done", "points": 8, "folded": 3, "datasets": 4, "results": 6}
+  {"key": "10", "title": "Cost-sensitive Verdict Rule", "status": "done", "points": 8, "folded": 3, "datasets": 2, "results": 4}
+  {"key": "11.0", "title": "The Confidence Parameter", "status": "done", "points": 4, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "11.0.0", "title": "Sensitivity to  and", "status": "done", "points": 6, "folded": 1, "datasets": 4, "results": 2}
+  {"key": "12", "title": "Cross-LLM analysis", "status": "done", "points": 8, "folded": 3, "datasets": 1, "results": 1}
+  {"key": "14", "title": "L1 versus L2 BBA construction", "status": "done", "points": 4, "folded": 0, "datasets": 0, "results": 0}
+  {"key": "15", "title": "Summation versus Yager fusion", "status": "done", "points": 5, "folded": 0, "datasets": 2, "results": 0}

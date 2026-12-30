@@ -1,0 +1,24 @@
+{
+ "key": "3.2",
+ "marksBlocks": 0,
+ "markButtons": 0,
+ "dataBlock": true,
+ "datasets": [
+  "数据集：PubHealth",
+  "数据集：Docs",
+  "数据集：Gold",
+  "数据集：Answer"
+ ],
+ "results": [
+  "结果：准确率 (H-GBF) 67.75",
+  "结果：准确率 (Vanilla-LLM) 67.07",
+  "结果：承诺准确率 70.98%",
+  "结果：承诺率 55.6%",
+  "结果：REJ 精确率 57.4%、67.3%、56.2%"
+ ],
+ "dataRowsTotal": 9,
+ "pointsShown": 5,
+ "pointsToggleText": "展开更多（还有 3 条） ›",
+ "statusText": "",
+ "label": "4.3 分析p.8"
+}
