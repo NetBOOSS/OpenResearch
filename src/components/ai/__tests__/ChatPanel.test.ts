@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
 import type { AgentBackendStatus, AgentEvent, TurnOutcome } from "../../../api/agent";
 import type { ChatMessageRecord, ChatSession } from "../../../api/chat";
+import { parseRules } from "../../../testUtils/cssRules";
 
 const mocks = vi.hoisted(() => ({
   listChatSessions: vi.fn(),
@@ -261,6 +263,35 @@ describe("ChatPanel：内置科研技能启动器", () => {
     await store.openConversation(null);
     await settle(wrapper);
     expect(store.chat.activeSkillId).toBeNull();
+  });
+});
+
+describe("ChatPanel：技能条不截断（v0.4.5 验收修正 1）", () => {
+  it("技能片不收缩、不打省略号；整行横向滚动", () => {
+    const source = readFileSync("src/components/ai/ChatPanel.vue", "utf8");
+    const blocks = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
+      (match) => match[1],
+    );
+    const rules = parseRules(blocks.join("\n")).rules;
+    const row = rules.get(".skill-row");
+    const chip = rules.get(".skill-chip");
+    expect(row?.get("overflow-x")).toBe("auto");
+    expect(chip?.get("flex")).toBe("none");
+    expect(chip?.get("white-space")).toBe("nowrap");
+    expect(chip?.has("text-overflow")).toBe(false);
+    expect(chip?.has("max-width")).toBe(false);
+    expect(chip?.has("overflow")).toBe(false);
+  });
+
+  it("长技能名整枚显示，悬停提示带全文", async () => {
+    const name = "这是一个特别长的技能名字，用来确认横向滚动时不会被省略号截断";
+    mocks.listResearchSkills.mockResolvedValue([
+      { id: "long-skill", name, description: "说明", entry: "long-skill/SKILL.md" },
+    ]);
+    const { wrapper } = await mountPanel();
+    const chip = wrapper.find('[data-testid="skill-long-skill"]');
+    expect(chip.text()).toBe(name);
+    expect(chip.attributes("title")).toBe(`${name}：说明`);
   });
 });
 

@@ -301,9 +301,7 @@ watch(
 }
 
 .skill-chip {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
   border: 1px solid var(--border);
   border-radius: 999px;
