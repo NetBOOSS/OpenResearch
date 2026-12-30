@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-30T15:02:56.634Z",
+  "browser": "chrome",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "dark": {
+    "brainOverflow": 0,
+    "knowledgeOverflow": 0,
+    "pageErrors": [],
+    "screenshots": [
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-edge-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-detail-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-search-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-edge-dark.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-detail-dark.png"
+    ]
+  },
+  "light": {
+    "brainOverflow": 0,
+    "knowledgeOverflow": 0,
+    "pageErrors": [],
+    "screenshots": [
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-edge-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-detail-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-brain-search-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-edge-light.png",
+      "docs/reports/assets/v046-graph2d/chrome/v046-graph2d-knowledge-detail-light.png"
+    ]
+  },
+  "performance": {
+    "nodes": 1000,
+    "links": 3000,
+    "frames": 117,
+    "lastFrameMs": 0.8999999985098839,
+    "maxFrameMs": 1.7999999970197678,
+    "avgFrameMs": 0.7478632478314077,
+    "scale": 0.23687319065019374,
+    "panX": 421.8992267771783,
+    "panY": 409.65388826379893,
+    "fps": 1337.1428571997858,
+    "target": "1000 节点 / 3000 边，交互帧 <16ms 或 ≥30fps"
+  }
+}

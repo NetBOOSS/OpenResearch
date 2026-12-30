@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-30T15:03:14.019Z",
+  "browser": "webkit",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "dark": {
+    "brainOverflow": 0,
+    "knowledgeOverflow": 0,
+    "pageErrors": [],
+    "screenshots": [
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-edge-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-detail-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-search-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-edge-dark.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-detail-dark.png"
+    ]
+  },
+  "light": {
+    "brainOverflow": 0,
+    "knowledgeOverflow": 0,
+    "pageErrors": [],
+    "screenshots": [
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-edge-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-detail-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-brain-search-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-edge-light.png",
+      "docs/reports/assets/v046-graph2d/webkit/v046-graph2d-knowledge-detail-light.png"
+    ]
+  },
+  "performance": {
+    "nodes": 1000,
+    "links": 3000,
+    "frames": 118,
+    "lastFrameMs": 1,
+    "maxFrameMs": 2,
+    "avgFrameMs": 0.7711864406779662,
+    "scale": 0.23687319064043635,
+    "panX": 421.89922678742,
+    "panY": 409.6538882705468,
+    "fps": 1296.7032967032967,
+    "target": "1000 节点 / 3000 边，交互帧 <16ms 或 ≥30fps"
+  }
+}
