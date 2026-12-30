@@ -122,4 +122,39 @@ v043-B 证据合订本（备注可选颜色）
 - /tmp/v043b 留着（约 1M）：kit（已改好 B 线端口 / REPO 的工具箱）、prepare-iso.py、
   up/down/drive/ drive-retake 脚本、场景脚本、mutate.py、门禁与变异日志、rw-* 读数。
 - 别人的进程没碰（机器上有 p5b2c、v043c 工位的 tauri dev 与 focus-guard）。
-- heredoc：本轮 0 次。
+- heredoc：本轮 **1 次**（B3 收尾时一次空占位 heredoc——`cat >> 文件 << 'EOF'` 后跟空体再 EOF，
+  什么都没写入、当场发现并记下；此前 B1 / B2 / 真窗口各段 0 次）。
+
+
+================================================================
+七、追加 B3（a0b1a68）：编辑已有备注可换色
+================================================================
+[起因] PM 验收通过后追加：能设不能改在主理人眼里像缺陷；后端 update 本来就支持换色（B1 放开了
+  文字锚），缺的只是编辑浮层的 UI 与保存链路。
+[改动]（6 文件 +83/-20）
+- NoteEditor：initialColor prop（编辑时把备注现色带入，对应色块选中；旧四色不在预设行里——
+  没有任何块选中，不动就原色保持，不会误改成无色）；allowColor 的说明改为「添加与编辑都带」。
+- PdfReader：编辑浮层去掉 allow-color=false，传 :initial-color="editingNote.color"；
+  @save 改箭头函数带 (content, color)。首遍门禁在这里红过：箭头函数里 editingNote.id 丢了
+  v-if 的非空收窄（vue-tsc TS18047，verify exit 2），改 editingNote!.id 后第二遍全绿——
+  与功能无关，是本枚自己的模板写法；红遍日志被重跑覆盖（按轮次留档的教训），失败原因留档在
+  /tmp/v043b/commit-b3code.out。
+- annotationStore.saveNoteContent：加可选 color——给了就 { content, color } 一起发，
+  不给只发 { content }（后端 update 对没给的字段保持原值，Rust 端测试在 B1）。
+[单测]（四文件 194 条全绿）
+- NoteParts：initialColor="#6fd3c2" → 青色块 is-on、保存原样发回（不动就原色保持）；
+  initialColor="#ffd54a"（旧四色）→ 无块选中、原样发回；allowColor:false 仍可关行。
+- PdfReader：编辑带色的位置备注——色板行在场、橙色（现色）选中 → 点蓝 → 保存 →
+  updateNote 带 { content, color: "#8cb8f2" }、图钉内联色值跟着变、重开浮层蓝色选中；
+  无色备注编辑保存保持 color: ""。既有编辑用例补上 color 参（无色备注 = 空串）。
+- annotationStore：saveNoteContent 带色 → updateNote { content, color }；不给 → 只发 content 键。
+[变异]（2 条全部咬住，mutate-b3.py）
+- 编辑浮层无视现色（initialColor 恒按无色起）→ 2 failed | 153 passed
+- 编辑保存不带色（saveNoteContent 把 color 丢掉）→ 3 failed | 153 passed
+[真窗口没有重拍] B2 已在同一浮层上验过色板的真窗口行为（添加流），B3 是同一浮层的入色与
+  保存链路，jsdom 全覆盖；PM 要看就说一声（/tmp/v043b 的 kit 与场景都在）。
+[门禁]（gate-b3code.log 第二遍，2026-12-30 15:23–15:25）
+- 第一遍 GATE FAILED（verify exit 2，vue-tsc TS18047，15:19–15:20；日志被重跑覆盖）。
+- 第二遍：pnpm verify exit 0（Test Files 90 passed | 7 skipped、Tests 1565 passed | 16 skipped；
+  sidecar 42 / 0；clippy 干净）；cargo test exit 0（lib 466 passed / 0 failed / 7 ignored）
+  → GATE OK → 提交。
