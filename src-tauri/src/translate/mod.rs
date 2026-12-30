@@ -12,6 +12,8 @@
 //! 译文可疑（顺着往下写、整段没翻译）的段会开着思考重来一次，见 [`looks_untranslated_or_runaway`]。
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -25,6 +27,50 @@ use crate::llm::{self, ChatMessage, ChatOptions, Endpoint, LlmError, prompts};
 pub const DEFAULT_CONCURRENCY: usize = 2;
 /// 设置表里的并发度键。
 pub const SETTING_CONCURRENCY: &str = "translation_concurrency";
+
+/// 每篇文献这一轮整篇翻译的「取消」开关（v0.4.6/#8）。
+///
+/// 命令开始时登记一枚，[`cancel_translate_paper`](crate::commands::cancel_translate_paper)
+/// 拨它；翻译循环在派下一段之前看一眼，取消后掐掉在飞的请求并正常返回（已译完的段
+/// 逐段落库，所以保留）。取消是读者主动收手，不算失败：命令返回这一轮的段落缓存。
+#[derive(Debug, Default)]
+pub struct TranslationCancels {
+    running: Mutex<HashMap<i64, Arc<AtomicBool>>>,
+}
+
+impl TranslationCancels {
+    /// 登记一轮翻译，发它的取消开关。
+    pub fn begin(&self, paper_id: i64) -> Arc<AtomicBool> {
+        let token = Arc::new(AtomicBool::new(false));
+        self.running
+            .lock()
+            .expect("translate cancels lock")
+            .insert(paper_id, Arc::clone(&token));
+        token
+    }
+
+    /// 请求取消这一篇正在跑的那一轮；没有在跑就返回 false。
+    pub fn cancel(&self, paper_id: i64) -> bool {
+        match self.running.lock().expect("translate cancels lock").get(&paper_id) {
+            Some(token) => {
+                token.store(true, Ordering::SeqCst);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// 这一轮收尾：只摘掉自己那枚（期间可能已经换了新的一轮）。
+    pub fn finish(&self, paper_id: i64, token: &Arc<AtomicBool>) {
+        let mut running = self.running.lock().expect("translate cancels lock");
+        if running
+            .get(&paper_id)
+            .is_some_and(|current| Arc::ptr_eq(current, token))
+        {
+            running.remove(&paper_id);
+        }
+    }
+}
 
 /// 一段的缓存状态（与前端展示对应）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -427,6 +473,32 @@ pub async fn translate_all_with_events<F>(
     jobs: Vec<TranslateJob>,
     concurrency: usize,
     disable_thinking: bool,
+    on_event: F,
+) -> Result<(), LlmError>
+where
+    F: FnMut(SegmentEvent),
+{
+    translate_all_with_events_cancellable(
+        endpoint,
+        jobs,
+        concurrency,
+        disable_thinking,
+        Arc::new(AtomicBool::new(false)),
+        on_event,
+    )
+    .await
+}
+
+/// 同 [`translate_all_with_events`]，但中途可以取消（v0.4.6/#8 的「翻译中 · 取消」）。
+///
+/// 每次派下一段之前看一眼 `cancelled`；拨了就掐掉在飞的任务并返回 `Ok(())`。已经完成的段
+/// 照常回调过、落过库，所以取消之后它们留在缓存里（「保留已译页」）。
+pub async fn translate_all_with_events_cancellable<F>(
+    endpoint: &Endpoint,
+    jobs: Vec<TranslateJob>,
+    concurrency: usize,
+    disable_thinking: bool,
+    cancelled: Arc<AtomicBool>,
     mut on_event: F,
 ) -> Result<(), LlmError>
 where
@@ -444,8 +516,10 @@ where
     let mut next = 0usize;
     let mut in_flight = 0usize;
     let mut finished = 0usize;
+    let mut tasks: Vec<tokio::task::JoinHandle<()>> = Vec::new();
+    let cancelled_now = || cancelled.load(Ordering::SeqCst);
     while finished < total {
-        while in_flight < concurrency && next < total {
+        while in_flight < concurrency && next < total && !cancelled_now() {
             let job = jobs[next].clone();
             let tx = tx.clone();
             let endpoint = endpoint.clone();
@@ -453,7 +527,7 @@ where
             in_flight += 1;
             next += 1;
             on_event(SegmentEvent::Started(job.index));
-            tokio::spawn(async move {
+            tasks.push(tokio::spawn(async move {
                 let translated = translate_text(
                     &endpoint,
                     &system,
@@ -466,15 +540,32 @@ where
                     index: job.index,
                     translated,
                 });
-            });
+            }));
         }
-        match rx.recv().await {
-            Some(outcome) => {
+        if cancelled_now() {
+            for task in tasks {
+                task.abort();
+            }
+            return Ok(());
+        }
+        // 等下一段的结果时每 100ms 看一眼取消：在飞的请求可能要跑几十秒，读者点「取消」
+        // 不能等到它自己回来。取消后掐掉在飞的任务、正常返回（已译的段留在缓存里）。
+        match tokio::time::timeout(std::time::Duration::from_millis(100), rx.recv()).await {
+            Ok(Some(outcome)) => {
                 in_flight -= 1;
                 finished += 1;
+                tasks.retain(|task| !task.is_finished());
                 on_event(SegmentEvent::Done(outcome));
             }
-            None => break,
+            Ok(None) => break,
+            Err(_) => {
+                if cancelled_now() {
+                    for task in tasks {
+                        task.abort();
+                    }
+                    return Ok(());
+                }
+            }
         }
     }
     Ok(())
@@ -1173,6 +1264,90 @@ mod tests {
         );
         // 5 段全部完成。
         assert_eq!(server.requests().len(), 5);
+    }
+
+    #[tokio::test]
+    async fn cancelling_stops_dispatching_and_keeps_finished_segments() {
+        let server = MockServer::start(move |_| Scripted {
+            delay_before: std::time::Duration::from_millis(80),
+            ..Scripted::json(
+                200,
+                r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
+            )
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "", "test-model");
+        let jobs = (0..6)
+            .map(|i| {
+                build_job(
+                    &segments_from("一段。\n\n二段。\n\n三段。\n\n四段。\n\n五段。\n\n六段。"),
+                    i,
+                )
+            })
+            .collect::<Vec<_>>();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let trigger = Arc::clone(&cancelled);
+        let mut finished = Vec::new();
+
+        translate_all_with_events_cancellable(
+            &endpoint,
+            jobs,
+            2,
+            false,
+            Arc::clone(&cancelled),
+            |event| {
+                if let SegmentEvent::Done(outcome) = event {
+                    finished.push(outcome.index);
+                    // 第一段一完成就喊停：后面排着的段不该再派出去。
+                    trigger.store(true, Ordering::SeqCst);
+                }
+            },
+        )
+        .await
+        .expect("cancelled translate is not an error");
+
+        assert_eq!(finished.len(), 1, "{finished:?}");
+        // 并发度 2：停手前最多只有两条请求上路，剩下四段没有发出去。
+        assert!(server.requests().len() <= 2, "{}", server.requests().len());
+    }
+
+    #[tokio::test]
+    async fn cancelling_interrupts_an_in_flight_request() {
+        let server = MockServer::start(move |_| Scripted {
+            delay_before: std::time::Duration::from_secs(2),
+            ..Scripted::json(
+                200,
+                r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
+            )
+        });
+        let endpoint = Endpoint::new(format!("{}/v1", server.base_url), "", "test-model");
+        let jobs = (0..3)
+            .map(|i| build_job(&segments_from("一段。\n\n二段。\n\n三段。"), i))
+            .collect::<Vec<_>>();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let trigger = Arc::clone(&cancelled);
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            trigger.store(true, Ordering::SeqCst);
+        });
+
+        let started = std::time::Instant::now();
+        translate_all_with_events_cancellable(
+            &endpoint,
+            jobs,
+            2,
+            false,
+            Arc::clone(&cancelled),
+            |_| {},
+        )
+        .await
+        .expect("cancelled translate is not an error");
+
+        // 请求本身要 2 秒；取消不能等它自己回来（100ms 轮询 + 掐断）。
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(1),
+            "取消太慢：{:?}",
+            started.elapsed()
+        );
     }
 
     #[tokio::test]

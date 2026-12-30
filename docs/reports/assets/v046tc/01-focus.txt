@@ -1,0 +1,5 @@
+真窗口（Tauri/WebKit，pid 91155，窗口 16226）读数，devDrive eval 在页面里执行：
+activeElement = BUTTON[data-testid="translate-confirm-cancel"] "取消"
+title = 翻译全文？
+message = 共 9 页、约 7,104 词，预计约 2 分钟。
+buttons = ["取消", "翻译全文"]

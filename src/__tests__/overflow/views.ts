@@ -424,6 +424,16 @@ export async function translateWholePaper(page: Page): Promise<void> {
   if (await start.isEnabled()) {
     await start.click();
   }
+  // v0.4.6/#8：整篇翻译先弹按钮旁的确认浮层，确认才发请求（缓存全译完的不弹）。
+  const ask = page.locator(tid("translate-confirm"));
+  await waitFor(page, "翻译确认浮层或进度", () => {
+    const ok = document.querySelector('[data-testid="translate-confirm-ok"]');
+    const button = document.querySelector<HTMLButtonElement>('[data-testid="translate-start"]');
+    return !!ok || (button?.textContent ?? "").includes("翻译中");
+  });
+  if (await ask.count()) {
+    await page.locator(tid("translate-confirm-ok")).click();
+  }
   await waitFor(
     page,
     "整篇译完",

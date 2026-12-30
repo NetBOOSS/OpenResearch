@@ -29,6 +29,8 @@ pub struct AppState {
     pub tool_bridge: Option<crate::bridge::Bridge>,
     /// 科研大脑的抽取队列 worker（后台逐篇抽取；命令只改状态并 wake）。
     pub brain: std::sync::Arc<crate::brain::queue::QueueService>,
+    /// 每篇文献这一轮整篇翻译的取消开关（v0.4.6/#8「翻译中 · 取消」）。
+    pub translations: std::sync::Arc<crate::translate::TranslationCancels>,
 }
 
 /// 是不是调试构建（`tauri dev`、`tauri build --debug`）。前端据此跳过启动时的静默更新检查
@@ -756,16 +758,21 @@ pub async fn translate_paper(
     overwrite: Option<bool>,
     on_progress: Channel<TranslationProgress>,
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
-    run_translate_paper(
+    // 先登记取消开关再开工：读者在界面上点「取消」时这一轮已经找得到（v0.4.6/#8）。
+    let token = state.translations.begin(paper_id);
+    let result = run_translate_paper_cancellable(
         &state,
         paper_id,
         full_text,
         overwrite.unwrap_or(false),
+        std::sync::Arc::clone(&token),
         |progress| {
             let _ = on_progress.send(progress);
         },
     )
-    .await
+    .await;
+    state.translations.finish(paper_id, &token);
+    result
 }
 
 /// [`translate_paper`] 的本体（公开：不走 Tauri 的本地联调桥直接调它）。
@@ -774,6 +781,27 @@ pub async fn run_translate_paper(
     paper_id: i64,
     full_text: String,
     overwrite: bool,
+    on_progress: impl FnMut(TranslationProgress),
+) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
+    run_translate_paper_cancellable(
+        app,
+        paper_id,
+        full_text,
+        overwrite,
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        on_progress,
+    )
+    .await
+}
+
+/// [`run_translate_paper`] 的本体：带一枚取消开关（v0.4.6/#8）。取消后掐掉在飞的任务、
+/// 正常返回缓存——已译完的段逐段落过库，留在页面上。
+pub async fn run_translate_paper_cancellable(
+    app: &AppState,
+    paper_id: i64,
+    full_text: String,
+    overwrite: bool,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
     mut on_progress: impl FnMut(TranslationProgress),
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
     let segments = crate::llm::segment::split_into_segments(&full_text);
@@ -823,12 +851,13 @@ pub async fn run_translate_paper(
             translated: None,
         });
         let model = endpoint.model.clone();
-        crate::translate::translate_all_with_events(
+        crate::translate::translate_all_with_events_cancellable(
             &endpoint,
             jobs,
             concurrency,
             // 译文不需要先思考；服务端不认关思考参数时会自动退回（见 translation_options）。
             true,
+            std::sync::Arc::clone(&cancelled),
             |event| match event {
                 // 这一段开始译了：不发请求、不写库，只告诉界面。
                 crate::translate::SegmentEvent::Started(index) => {
@@ -883,6 +912,16 @@ pub async fn run_translate_paper(
             },
         )
         .await?;
+    }
+
+    // 读者点了取消：在飞的任务已经被掐掉，已译完的段留在缓存里。收尾复查（会再发请求）
+    // 也不再做——那是「这一轮真译过东西」之后的查漏补缺，取消就该立刻停手。
+    if cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+        let conn = app
+            .db
+            .lock()
+            .map_err(|_| crate::llm::LlmError::api("数据库正忙，请稍后重试。"))?;
+        return crate::translate::list_segments(&conn, paper_id).map_err(crate::llm::LlmError::api);
     }
 
     // 收尾复查（P5B2/C1）：下一段的译文开头把上一段又译了一遍的，开着思考把下一段单独重译
@@ -947,6 +986,14 @@ pub fn translation_needs_resync(
         .lock()
         .map_err(|_| "数据库正忙，请稍后重试。".to_string())?;
     translation_needs_resync_with(&conn, paper_id, &full_text)
+}
+
+/// 取消这一篇正在跑的整篇翻译（v0.4.6/#8「翻译中 · 取消」）。
+///
+/// 已译完的段留在缓存里（「保留已译页」），界面照常显示；没有在跑就返回 false。
+#[tauri::command]
+pub fn cancel_translate_paper(state: State<'_, AppState>, paper_id: i64) -> bool {
+    state.translations.cancel(paper_id)
 }
 
 /// [`translation_needs_resync`] 的本体（公开：单测与不走 Tauri 的调用方直接调它）。
@@ -1572,6 +1619,7 @@ mod tests {
             ui: std::sync::Arc::new(crate::bridge::UiContext::new()),
             perms: std::sync::Arc::new(crate::bridge::PermissionHub::new()),
             tool_bridge: None,
+            translations: std::sync::Arc::new(crate::translate::TranslationCancels::default()),
         };
         (Arc::new(app), server, dir)
     }
@@ -1936,6 +1984,55 @@ mod tests {
         );
         assert_eq!(marks.len(), 5, "{marks:?}");
         assert_eq!(server.requests().len(), 5);
+    }
+
+    /// v0.4.6/#8：翻译中点「取消」——在飞的请求掐掉、后面排着的段不再发，已译完的段留在缓存里。
+    #[test]
+    fn cancelling_a_running_paper_translation_keeps_the_finished_segments() {
+        let (app, server, _dir) = app_with_server("splash", |_| Scripted {
+            delay_before: std::time::Duration::from_millis(60),
+            ..Scripted::json(
+                200,
+                r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
+            )
+        });
+        let full_text = "一段。\n\n二段。\n\n三段。\n\n四段。\n\n五段。\n\n六段。";
+        let token = app.translations.begin(1);
+        let cancelling = Arc::clone(&app);
+        let running = Arc::clone(&app);
+        let running_token = Arc::clone(&token);
+        let segments = run("translate_paper cancel", move || {
+            tauri::async_runtime::block_on(run_translate_paper_cancellable(
+                &running,
+                1,
+                full_text.to_string(),
+                false,
+                Arc::clone(&running_token),
+                move |event| {
+                    // 第一段译完落库之后喊停：这一段要留下，后面的不再派。
+                    if !event.started && event.ok && event.segment_index >= 0 {
+                        assert!(cancelling.translations.cancel(1));
+                    }
+                },
+            ))
+        })
+        .expect("cancelled translation is not an error");
+        app.translations.finish(1, &token);
+
+        assert_eq!(segments.len(), 6);
+        let done = segments
+            .iter()
+            .filter(|segment| segment.status == "done")
+            .count();
+        assert!(done >= 1, "{segments:?}");
+        assert!(done < 6, "取消后不该把六段都译完：{segments:?}");
+        assert!(
+            server.requests().len() < 6,
+            "后面排着的段不该再发请求：{}",
+            server.requests().len()
+        );
+        // 取消不是失败：这一轮的段落缓存原样返回，界面上照常读得到已译的段。
+        assert!(segments.iter().all(|segment| segment.status != "failed"));
     }
 
     /// 收尾复查（P5B2/C1）：下一段的译文开头把上一段又译了一遍的，把下一段单独重译一次。

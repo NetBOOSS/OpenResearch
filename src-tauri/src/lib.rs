@@ -129,6 +129,7 @@ pub fn run() {
                 agent: std::sync::Arc::clone(&agent),
                 tool_bridge,
                 brain,
+                translations: std::sync::Arc::new(translate::TranslationCancels::default()),
             });
 
             // 预热（设计 4.5）：面板没打开也把 sidecar 拉起来；失败不致命
@@ -179,6 +180,7 @@ pub fn run() {
             commands::translate_selection,
             commands::warm_model,
             commands::translate_paper,
+            commands::cancel_translate_paper,
             commands::get_paper_translation,
             commands::translation_needs_resync,
             commands::retry_translation_segment,
