@@ -1,15 +1,11 @@
 <script setup lang="ts">
 /**
- * 软件级「科研大脑」视图（四期 M3 建，五期 v0.4 R2 重做）：左栏「科研大脑」按钮打开，
- * 主区盖住式铺满（阅读器不卸载、快捷键按 covered 关）。
+ * 软件级「科研大脑」视图（四期 M3 建，五期 v0.4 R2 重做，v0.4.6 改 2D）：
+ * 左栏「科研大脑」按钮打开，主区盖住式铺满（阅读器不卸载、快捷键按 covered 关）。
  *
- * v0.4 R2（owner 原话「类似地球情报网，搜索一个东西之后神经元被点亮」）：画布换成
- * globe.ts 的自绘球体引擎——深空底 + 星点，节点 = 发光神经元，细而微光的边；
- * 搜索命中触发点亮涟漪（命中 → 相邻逐波点亮 → 无关区域暗化，状态行报
- * 「命中 N · 一度 M · 二度 K · 涟漪完成」）；自动自转，悬停节点 / 拖拽 / 滚轮缩放暂停，
- * 移开约一秒缓慢恢复；节点标签双语（英文主 + 中文副标，UX1 的 name_zh，没有译名只显英文）。
- * 镜头（五期 B1）：滚轮缩放 0.65–4 倍（以指针为锚）、左键拖平移（五期 PAN：转球与压扁的手动入口去掉）、
- * 聚焦带缩放居中；镜头不在原位时 Esc 先退镜头，再按一次才关视图。
+ * v0.4.6：画布换成 `GraphCanvas2d` 的 2D 力导向图。全库合并图经 `libraryToView`
+ * 映射成视图数据，画布不访问 Tauri API；搜索、节点 / 边选择、实体详情、Esc 分层
+ * 由 `useGraphExplorer` 与本文全屏共享。点边看谓词；合并边没有 relationId，只读不进编辑。
  * 抽取状态总览条、超上限省略数、失败重抽全部、Esc / ✕ 退出照旧。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -23,18 +19,18 @@ import {
 import { listPapers } from "../../api/library";
 import { requestOpenPaper } from "../../ai/refs";
 import { requestKnowledgeJump } from "../../reader/knowledgeStore";
-import BrainGlobe from "./BrainGlobe.vue";
+import GraphCanvas2d from "./GraphCanvas2d.vue";
 import KnowledgeDetail from "./KnowledgeDetail.vue";
-import type { DetailGroup, DetailRow, DetailSource } from "./KnowledgeDetail.vue";
-import type { GlobeData, GlobeNode } from "./globe";
+import type { DetailSource } from "./KnowledgeDetail.vue";
+import { libraryToView, type GraphViewData, type GraphViewNode } from "./graphView";
+import { useGraphExplorer } from "./useGraphExplorer";
 import AppIcon from "../common/AppIcon.vue";
 
 const emit = defineEmits<{ close: [] }>();
 
-const globe = ref<InstanceType<typeof BrainGlobe> | null>(null);
+const graph = ref<InstanceType<typeof GraphCanvas2d> | null>(null);
 const card = ref<HTMLElement | null>(null);
-const search = ref("");
-const globeStatus = ref("");
+const graphStatus = ref("");
 const state = reactive({
   loading: true,
   error: "",
@@ -42,31 +38,19 @@ const state = reactive({
   status: null as BrainStatus | null,
   retrying: false,
 });
-const hoverNode = ref<GlobeNode | null>(null);
 
 let titles = new Map<number, string>();
 let timer: ReturnType<typeof setInterval> | null = null;
 
-const globeData = computed<GlobeData>(() => {
+const viewData = computed<GraphViewData>(() => {
   const library = state.graph;
   if (!library) {
-    return { nodes: [], links: [] };
+    return { scope: "library", nodes: [], links: [] };
   }
-  return {
-    nodes: library.nodes.map((node) => ({
-      key: node.key,
-      name: node.name,
-      nameZh: node.nameZh,
-      papers: node.papers,
-      mentionCount: node.mentionCount,
-    })),
-    links: library.links.map((link) => ({
-      source: link.source,
-      target: link.target,
-      predicate: link.predicate,
-    })),
-  };
+  return libraryToView(library);
 });
+
+const explorer = useGraphExplorer(viewData, graph);
 
 async function refreshStatus(): Promise<void> {
   try {
@@ -125,11 +109,7 @@ watch(
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== "Escape") return;
-  // 镜头不在原位（放大过 / 平移过 / 聚焦中）：Esc 先退回原位，再按一次才关视图。
-  if (globe.value?.isDefaultView() === false) {
-    resetGlobe();
-    return;
-  }
+  if (explorer.handleEscape()) return;
   emit("close");
 }
 
@@ -159,27 +139,14 @@ async function retryFailed() {
   }
 }
 
-/** 搜索点亮涟漪：命中节点先亮 → 相邻逐波点亮 → 无关区域暗化（状态行报结果）。 */
-function ignite() {
-  globe.value?.ignite(search.value);
-  search.value = "";
-}
-
-function resetGlobe() {
-  globe.value?.reset();
-  search.value = "";
-}
-
 /** 悬停卡片：名称（双语）+ 来源文献 + 度数 + 提及数。坐标是画布宿主相对的。 */
-function onGlobeHover(node: GlobeNode | null, x: number, y: number) {
+function onGraphHover(node: GraphViewNode | null, x: number, y: number) {
   if (!node || !card.value) {
     if (card.value) card.value.hidden = true;
-    hoverNode.value = null;
     return;
   }
-  hoverNode.value = node;
   const papers = node.papers.map((id) => titles.get(id) ?? `文献 ${id}`);
-  const degree = state.graph?.nodes.find((item) => item.key === node.key)?.degree ?? 0;
+  const degree = node.degree;
   const cardElement = card.value;
   cardElement.innerHTML =
     `<h3>${escapeHtml(node.name)}${node.nameZh && node.nameZh !== node.name ? ` · ${escapeHtml(node.nameZh)}` : ""}</h3>` +
@@ -190,86 +157,31 @@ function onGlobeHover(node: GlobeNode | null, x: number, y: number) {
   cardElement.style.top = `${Math.min(y + 16, Math.max(0, (cardElement.parentElement?.clientHeight ?? 400) - 130))}px`;
 }
 
-// ── 知识详情面板（v0.4 R2/T2）：点球体上的节点打开（全库级：出处是「来源文献」）。 ──
-const detailKey = ref<string | null>(null);
-const detailEntity = ref<GlobeNode | null>(null);
-const detailGroups = ref<DetailGroup[]>([]);
-const detailSources = ref<DetailSource[]>([]);
-
-function fillDetail(key: string): void {
-  const library = state.graph;
-  if (!library) return;
-  const node = library.nodes.find((item) => item.key === key) ?? null;
-  detailEntity.value = node;
-  detailKey.value = key;
-  const dualOf = (key: string) => {
-    const item = library.nodes.find((entry) => entry.key === key);
-    if (!item) return key;
-    return item.nameZh && item.nameZh !== item.name ? `${item.name} · ${item.nameZh}` : item.name;
-  };
-  const groups = new Map<string, DetailRow[]>();
-  for (const link of library.links) {
-    let direction: "out" | "in";
-    let other: string;
-    if (link.source === key) {
-      direction = "out";
-      other = dualOf(link.target);
-    } else if (link.target === key) {
-      direction = "in";
-      other = dualOf(link.source);
-    } else {
-      continue;
-    }
-    const list = groups.get(link.predicate) ?? [];
-    list.push({ other, direction, confidence: link.confidence });
-    groups.set(link.predicate, list);
-  }
-  detailGroups.value = [...groups.entries()]
-    .map(([predicate, rows]) => ({
-      predicate,
-      rows: rows.sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)),
-    }))
-    .sort((a, b) => b.rows.length - a.rows.length);
+const detailSources = computed<DetailSource[]>(() => {
+  const node = explorer.detailNode.value;
+  if (!node) return [];
   // 来源文献行：每篇带出处页（P5B3/E5 的 origins：该实体在这篇里涉及的三元组的最小 source_page）。
   // 旧后端没有 origins 时退回只有文献、不带页码。
-  detailSources.value =
-    node && node.origins && node.origins.length > 0
-      ? [...node.origins]
-          .sort((a, b) => a.paperId - b.paperId)
-          .map((origin) => ({
-            paperId: origin.paperId,
-            title: titles.get(origin.paperId) ?? `文献 ${origin.paperId}`,
-            page: origin.page,
-          }))
-      : (node?.papers ?? []).map((paperId) => ({
-          paperId,
-          title: titles.get(paperId) ?? `文献 ${paperId}`,
-        }));
-}
-
-function closeDetail(): void {
-  detailKey.value = null;
-  detailEntity.value = null;
-}
-
-function onSelect(node: GlobeNode | null): void {
-  if (node) fillDetail(node.key);
-  else closeDetail();
-}
-
-function onDetailFocus(): void {
-  const key = detailKey.value;
-  if (key === null) return;
-  closeDetail();
-  globe.value?.focusNode(key);
-}
+  return node.origins && node.origins.length > 0
+    ? [...node.origins]
+        .sort((a, b) => a.paperId - b.paperId)
+        .map((origin) => ({
+          paperId: origin.paperId,
+          title: titles.get(origin.paperId) ?? `文献 ${origin.paperId}`,
+          page: origin.page,
+        }))
+    : node.papers.map((paperId) => ({
+        paperId,
+        title: titles.get(paperId) ?? `文献 ${paperId}`,
+      }));
+});
 
 /** 来源文献行：退出大脑视图、打开那篇文献并翻到出处页，落到正文里那个实体（P5B3/E5）。 */
 function onDetailOpenPaper(source: DetailSource): void {
   emit("close");
   requestOpenPaper(source.paperId, source.page ?? 1);
   if (source.page != null) {
-    requestKnowledgeJump(source.paperId, source.page, detailEntity.value?.name ?? "");
+    requestKnowledgeJump(source.paperId, source.page, explorer.detailNode.value?.name ?? "");
   }
 }
 
@@ -279,7 +191,13 @@ function escapeHtml(text: string): string {
 
 /** 溢出护栏 / 驱动脚本用：按 key 直接打开知识详情面板（画布上节点的位置会漂移，点不准）。 */
 defineExpose({
-  openDetailByKey: (key: string) => fillDetail(key),
+  openDetailByKey: (key: string) => {
+    const node = viewData.value.nodes.find((item) => item.key === key);
+    if (node) {
+      graph.value?.clearEdgeSelection();
+      explorer.onSelectNode(node);
+    }
+  },
 });
 </script>
 
@@ -289,19 +207,19 @@ defineExpose({
       <h2 class="bv-title" title="科研大脑 · 全库知识图谱">科研大脑 · 全库知识图谱</h2>
       <div class="bv-search-row">
         <input
-          v-model="search"
+          v-model="explorer.search.value"
           class="bv-search"
           type="text"
           placeholder="搜索实体，如 Graph-RAG"
           aria-label="搜索实体"
           data-testid="brain-search"
-          @keydown.enter.prevent="ignite()"
+          @keydown.enter.prevent="explorer.ignite()"
         />
         <button
           type="button"
           class="btn btn-primary btn-sm"
           data-testid="brain-ignite"
-          @click="ignite()"
+          @click="explorer.ignite()"
         >
           点亮
         </button>
@@ -310,13 +228,13 @@ defineExpose({
           class="btn btn-ghost btn-sm"
           data-testid="brain-reset"
           title="清掉点亮与暗化，缩放平移回原位"
-          @click="resetGlobe()"
+          @click="explorer.reset()"
         >
           重置
         </button>
       </div>
-      <span class="mono bv-globe-status" data-testid="brain-globe-status" :title="globeStatus">{{
-        globeStatus
+      <span class="mono bv-globe-status" data-testid="brain-globe-status" :title="graphStatus">{{
+        graphStatus
       }}</span>
       <button
         type="button"
@@ -364,30 +282,27 @@ defineExpose({
       </button>
     </div>
     <div class="bv-stage">
-      <BrainGlobe
-        ref="globe"
-        :graph="globeData"
-        @status="globeStatus = $event"
-        @hover="onGlobeHover"
-        @select="onSelect"
+      <GraphCanvas2d
+        ref="graph"
+        :graph="viewData"
+        @status="graphStatus = $event"
+        @hover="onGraphHover"
+        @select="explorer.onSelectNode"
+        @select-edge="explorer.onSelectEdge"
       />
-      <!-- 知识详情面板（v0.4 R2/T2）：右滑出的浮层（右栏宽度），球体留在左侧可见。 -->
+      <!-- 知识详情面板（v0.4 R2/T2）：右滑出的浮层（右栏宽度），2D 图留在左侧可见。 -->
       <div class="bv-detail-layer">
         <KnowledgeDetail
-          :open="detailKey !== null"
-          :title="detailEntity?.name ?? ''"
-          :subtitle="detailEntity?.nameZh || '实体'"
-          :kind="
-            detailEntity
-              ? (state.graph?.nodes.find((item) => item.key === detailKey)?.entityType ?? '')
-              : ''
-          "
-          :groups="detailGroups"
+          :open="explorer.detailOpen.value"
+          :title="explorer.detailNode.value?.name ?? ''"
+          :subtitle="explorer.detailNode.value?.nameZh || '实体'"
+          :kind="explorer.detailNode.value?.entityType ?? ''"
+          :groups="explorer.detailGroups.value"
           :sources="detailSources"
           :source-jump="true"
-          @close="closeDetail"
+          @close="explorer.closeDetail"
           @open-paper="onDetailOpenPaper"
-          @focus="onDetailFocus"
+          @focus="explorer.focusSelected"
         />
       </div>
       <div ref="card" class="bv-card" hidden></div>
