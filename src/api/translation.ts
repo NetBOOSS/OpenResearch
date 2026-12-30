@@ -73,6 +73,16 @@ export function translatePaper(
 }
 
 /**
+ * 取消这一篇正在跑的整篇翻译（v0.4.6/#8「翻译中 · 取消」）。
+ *
+ * 后端掐掉在飞的请求、不再派后面的段；已经译完的段逐段落过库，所以留在缓存里
+ * （「保留已译页」）。没有在跑的那一轮时返回 false。
+ */
+export function cancelTranslatePaper(paperId: number): Promise<boolean> {
+  return invoke<boolean>("cancel_translate_paper", { paperId });
+}
+
+/**
  * 打开译文时的对账（P5B2/C1；后端只读、不写库）：按现在的切段规则把全文切一遍、与缓存配对，
  * 缓存里的段都译完了、却有段对不上时返回 true。切段规则改了（被页界、公式切断的半句现在接成
  * 一段），译完的旧缓存不会自己重切，界面据此接着把差的那几段译掉。

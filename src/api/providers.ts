@@ -198,6 +198,19 @@ export function listModelProviders(): Promise<ModelProvider[]> {
   return invoke<ModelProvider[]>("list_model_providers");
 }
 
+/**
+ * 有没有「当前使用」的模型（v0.4.6/#8：整篇翻译前先看一眼，没配就直接提示去设置）。
+ * 拿不到配置（开发服务器里没有 Tauri IPC）当作没配；启用中的配置模型名为空也不算。
+ */
+export async function hasActiveModelProvider(): Promise<boolean> {
+  try {
+    const providers = await listModelProviders();
+    return providers.some((provider) => provider.isActive && provider.model.trim() !== "");
+  } catch {
+    return false;
+  }
+}
+
 /** 新建（id=null）或更新配置，返回打码后的配置 */
 export function saveModelProvider(id: number | null, input: ProviderInput): Promise<ModelProvider> {
   return invoke<ModelProvider>("save_model_provider", { id, input });

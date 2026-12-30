@@ -21,6 +21,7 @@ import OutlineNode, { type OutlineNavItem } from "./OutlineNode.vue";
 import SelectionContextMenu from "./SelectionContextMenu.vue";
 import SearchBar from "./SearchBar.vue";
 import AppIcon from "../common/AppIcon.vue";
+import TranslateConfirm from "./TranslateConfirm.vue";
 import TranslateOverlay from "./TranslateOverlay.vue";
 import TranslationPinRail from "./TranslationPinRail.vue";
 import TranslatedPageLayer, { type TranslatedBlockMark } from "./TranslatedPageLayer.vue";
@@ -79,7 +80,9 @@ import {
   jobCanStart,
   jobOf,
   jobProgress,
+  jobProgressLabel,
   jobStartLabel,
+  cancelTranslation,
   openTranslation,
   resyncTranslation,
   saveConcurrency,
@@ -87,7 +90,9 @@ import {
   startTranslation,
 } from "../../ai/translationStore";
 import { CONCURRENCY_CHOICES } from "../../api/translation";
+import { hasActiveModelProvider } from "../../api/providers";
 import type { PaperRecord } from "../../api/library";
+import { countWords, estimateTranslationText } from "../../reader/translationEstimate";
 import {
   closeSelectionTranslation,
   openPinnedTranslation,
@@ -160,6 +165,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
+  /** 没配模型：确认浮层上的「去设置」要 App 打开独立设置页（v0.4.6/#8） */
+  "open-settings": [];
 }>();
 
 // ---------- 跳页（引用芯片 / open_paper，二期 E1/E2）----------
@@ -712,20 +719,22 @@ function pageLayoutOf(pageNumber: number): PageLayout | undefined {
 // 「包含表格翻译」开关（R5-B/B2；R7/F6 起也管图表标题）：开了之后表格段与图表题也出译文块——版面要按它重建。
 watch(includeTables, () => rebuildTranslateLayouts());
 
+/**
+ * 工具栏「全文翻译」：只开 / 收并排译文栏，不发请求（发请求的是译文条上的
+ * 「翻译全文 / 重新翻译」，那两颗先弹确认，见 askTranslate）。收着时点一下展开，
+ * 开着时点一下收起。
+ */
 function toggleTranslateView() {
   if (translateOpen.value) {
     closeTranslation();
     return;
   }
-  translateOpen.value = true;
-  // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
-  annotateMode.value = false;
-  // 读翻译缓存；再把全文要来（版面的段落几何靠它；页级缓存那条路通常已经抽完，立即返回）。
-  // 缓存全译完了、却对不上现在的切段规则时（P5B2/C1），接着把差的那几段译掉。
-  void openTranslation(props.paper.id)
-    .then(() => resyncTranslation(props.paper.id, translationTextOf))
-    .catch(() => undefined);
-  void fullTextOf().catch(() => undefined);
+  void openTranslationPane().then(() => {
+    // 缓存全译完了、却对不上现在的切段规则时（P5B2/C1），接着把差的那几段译掉。
+    if (translateOpen.value) {
+      void resyncTranslation(props.paper.id, translationTextOf);
+    }
+  });
 }
 
 /** 收起译文。 */
@@ -740,6 +749,129 @@ const translationJob = jobOf(props.paper.id);
 const inplaceProgress = computed(() => jobProgress(translationJob));
 const inplaceCanStart = computed(() => jobCanStart(translationJob));
 const inplaceStartLabel = computed(() => jobStartLabel(translationJob));
+const inplaceProgressLabel = computed(() =>
+  translationJob.cancelling ? "正在取消…" : jobProgressLabel(translationJob),
+);
+
+// ---------- 整篇翻译的确认浮层（v0.4.6/#8） ----------
+/** 全文词数（确认浮层报数用）：全文抽出来时更新。 */
+const fullTextWords = ref(0);
+
+/** 浮层现在问的是哪一件事：开始翻 / 重译 / 没配模型去设置；null = 关着。 */
+const translateAskKind = ref<"translate" | "restart" | "settings" | null>(null);
+/** 贴着哪一颗按钮摆（工具栏的「全文翻译」或译文条上的开始 / 重新翻译）。 */
+const translateAskAnchor = shallowRef<HTMLElement | null>(null);
+/** 确认键按下去到请求真正发出之间：连点只发一次。 */
+const translateConfirmBusy = ref(false);
+/** 译文条上的开始按钮：从文献列表「全文翻译」进来时，确认浮层贴在它旁边。 */
+const translateStartButton = ref<HTMLButtonElement | null>(null);
+
+const translateDoneCount = computed(
+  () => translationJob.segments.filter((segment) => segment.status === "done").length,
+);
+const translateRemainingCount = computed(
+  () => translationJob.segments.filter((segment) => segment.status !== "done").length,
+);
+
+const translateAskMessage = computed(() => {
+  const pages = pageCount.value > 0 ? `${pageCount.value} 页` : "页数待定";
+  const words =
+    fullTextWords.value > 0 ? `约 ${fullTextWords.value.toLocaleString("en-US")} 词` : "词数待定";
+  const base = `共 ${pages}、${words}，${estimateTranslationText(fullTextWords.value, concurrency.value)}。`;
+  if (translateAskKind.value === "translate" && translateDoneCount.value > 0) {
+    return `${base}已译 ${translateDoneCount.value} 段，这次只译剩下的 ${translateRemainingCount.value} 段。`;
+  }
+  return base;
+});
+
+/** 已译过、又要重来：明确说会覆盖旧译文（只有「重新翻译」会覆盖）。 */
+const translateAskWarning = computed(() =>
+  translateAskKind.value === "restart" && translateDoneCount.value > 0
+    ? `这篇已有 ${translateDoneCount.value} 段译文，重新翻译会把它们全部覆盖。`
+    : "",
+);
+
+/**
+ * 打开并排译文栏：只读缓存、抽全文，不发起翻译。发不发请求由调用方在读完缓存后决定
+ * （确认浮层确认之后才开始；缓存全译完只是看）。
+ */
+async function openTranslationPane(): Promise<void> {
+  translateOpen.value = true;
+  // 放置备注要点的是 PDF 页面，地方变小了就先退出放置模式。
+  annotateMode.value = false;
+  // 读翻译缓存；再把全文要来（版面的段落几何靠它；页级缓存那条路通常已经抽完，立即返回）。
+  await openTranslation(props.paper.id).catch(() => undefined);
+  void fullTextOf().catch(() => undefined);
+}
+
+/**
+ * 点了会发整篇翻译请求的按钮（v0.4.6/#8）：先弹按钮旁的确认浮层。
+ * 没配模型不问「翻译全文？」，直接换成「去设置」那一块浮层；正在跑则什么都不做（不并发）。
+ */
+async function askTranslate(kind: "translate" | "restart", anchor: HTMLElement) {
+  if (translationJob.translating || translationJob.loading || translateConfirmBusy.value) {
+    return;
+  }
+  if (kind === "translate" && translationJob.segments.length === 0) {
+    // 第一次翻也要报「已译几段」：先把缓存读出来（有的话）。
+    await openTranslation(props.paper.id).catch(() => undefined);
+    if (translationJob.translating) {
+      return;
+    }
+  }
+  // 全文在后台抽着；浮层先出来，词数到了会自己补上。
+  void fullTextOf().catch(() => undefined);
+  if (!(await hasActiveModelProvider())) {
+    translateAskKind.value = "settings";
+    translateAskAnchor.value = anchor;
+    return;
+  }
+  translateAskKind.value = kind;
+  translateAskAnchor.value = anchor;
+}
+
+function closeTranslateAsk() {
+  translateAskKind.value = null;
+  translateAskAnchor.value = null;
+}
+
+/** 没配模型那块浮层上的「去设置」：App 打开独立设置页。 */
+function openTranslateSettings() {
+  closeTranslateAsk();
+  emit("open-settings");
+}
+
+/** 确认浮层上的「翻译 / 重新翻译 / 去设置」。 */
+async function confirmTranslateAsk() {
+  const kind = translateAskKind.value;
+  if (kind === null || translateConfirmBusy.value) {
+    return;
+  }
+  translateConfirmBusy.value = true;
+  closeTranslateAsk();
+  try {
+    if (kind === "settings") {
+      emit("open-settings");
+      return;
+    }
+    if (kind === "translate") {
+      await openTranslationPane();
+      if (!translateOpen.value || translationJob.translating) {
+        return;
+      }
+      if (jobCanStart(translationJob)) {
+        await startTranslation(props.paper.id, translationTextOf);
+      } else {
+        // 展开后缓存读出来发现全译完（或对不上切段）：走对账，不重复发整篇。
+        await resyncTranslation(props.paper.id, translationTextOf);
+      }
+      return;
+    }
+    await startTranslation(props.paper.id, translationTextOf, { overwrite: true });
+  } finally {
+    translateConfirmBusy.value = false;
+  }
+}
 
 function onInplaceConcurrencyChange(event: Event) {
   void saveConcurrency(Number((event.target as HTMLSelectElement).value));
@@ -765,13 +897,25 @@ async function translationTextOf(): Promise<string> {
   return filtered.trim() === "" ? full : filtered;
 }
 
-function startInplaceTranslation() {
-  void startTranslation(props.paper.id, translationTextOf);
+/** 译文条上的「翻译全文」：先确认（v0.4.6/#8），确认才发请求。 */
+function startInplaceTranslation(event: MouseEvent) {
+  if (translationJob.translating) {
+    return;
+  }
+  void askTranslate("translate", event.currentTarget as HTMLElement);
 }
 
-/** 丢掉缓存重跑整篇：进度和完成状态继续复用同一条任务反馈。 */
-function restartInplaceTranslation() {
-  void startTranslation(props.paper.id, translationTextOf, { overwrite: true });
+/** 丢掉缓存重跑整篇：先确认会覆盖旧译文，进度和完成状态继续复用同一条任务反馈。 */
+function restartInplaceTranslation(event: MouseEvent) {
+  if (translationJob.translating) {
+    return;
+  }
+  void askTranslate("restart", event.currentTarget as HTMLElement);
+}
+
+/** 翻译中那颗按钮点下去是取消：已译完的页留在缓存里，后面排着的段不再发。 */
+function cancelInplaceTranslation() {
+  void cancelTranslation(props.paper.id);
 }
 
 // 译文段落变了（第一次切好段、重译后重读缓存）：排版保真的对位跟着重建。
@@ -2744,7 +2888,10 @@ async function extractFullText(): Promise<string> {
   rebuildTranslateLayouts();
   // 脉络页的节范围、要点输入也要这份素材（五期 E-2/F1、F3）：加一告诉它素材换了。
   layoutRevision.value += 1;
-  return joinPages(pageIndex.map((page) => page.text));
+  const fullText = joinPages(pageIndex.map((page) => page.text));
+  // 确认浮层报的词数（v0.4.6/#8）：同一份全文，顺手数一遍。
+  fullTextWords.value = countWords(fullText);
+  return fullText;
 }
 
 /**
@@ -2833,21 +2980,23 @@ async function open() {
       void cachePageTexts();
     }
     if (props.translateOnOpen) {
-      // 文献列表行尾菜单的「全文翻译」：一进来就是并排译文视图，并直接开始整篇翻译。
-      translateOpen.value = true;
-      void openTranslation(props.paper.id)
-        .catch(() => undefined)
-        .then(() => {
-          if (!translateOpen.value) {
-            return;
+      // 文献列表行尾菜单的「全文翻译」：一进来就是并排译文视图，但和手点一样先确认
+      // （v0.4.6/#8）：确认浮层贴在译文条的「翻译全文」旁边，确认才发请求。
+      void openTranslationPane().then(async () => {
+        if (!translateOpen.value) {
+          return;
+        }
+        if (jobCanStart(translationJob)) {
+          await nextTick();
+          const anchor = translateStartButton.value;
+          if (anchor !== null) {
+            await askTranslate("translate", anchor);
           }
-          if (jobCanStart(translationJob)) {
-            void startTranslation(props.paper.id, translationTextOf);
-          } else {
-            // 缓存全译完了：对一下现在的切段规则，对不上就把差的那几段译掉（P5B2/C1）。
-            void resyncTranslation(props.paper.id, translationTextOf);
-          }
-        });
+        } else {
+          // 缓存全译完了：对一下现在的切段规则，对不上就把差的那几段译掉（P5B2/C1）。
+          void resyncTranslation(props.paper.id, translationTextOf);
+        }
+      });
     }
     // 恢复到上次的页（连续模式下滚动过去）。带着跳页请求的不恢复：目标页优先。
     if (restored > 1 && pendingJump === null) {
@@ -3613,6 +3762,19 @@ async function flushProgress() {
         </select>
       </label>
       <button
+        v-if="translationJob.translating"
+        type="button"
+        class="start-button progress-button"
+        data-testid="translate-start"
+        :disabled="translationJob.cancelling"
+        title="取消这一轮翻译：已译完的页保留，后面排着的段不再发"
+        @click="cancelInplaceTranslation"
+      >
+        {{ inplaceProgressLabel }}
+      </button>
+      <button
+        v-else
+        ref="translateStartButton"
         type="button"
         class="start-button"
         data-testid="translate-start"
@@ -3937,6 +4099,31 @@ async function flushProgress() {
 
     <!-- 划选翻译的流式译文浮层 -->
     <TranslateOverlay />
+
+    <!-- 整篇翻译的确认浮层（v0.4.6/#8）：贴着点的那颗按钮，默认焦点在「取消」；
+         没配模型时同一块浮层换成「去设置」。划词翻译不走这里（照旧一键）。 -->
+    <TranslateConfirm
+      :open="translateAskKind !== null"
+      :anchor="translateAskAnchor"
+      :title="translateAskKind === 'settings' ? '尚未配置模型服务' : '翻译全文？'"
+      :message="
+        translateAskKind === 'settings'
+          ? '整篇翻译要先配置模型服务。配置好之后再回来翻译。'
+          : translateAskMessage
+      "
+      :warning="translateAskWarning"
+      :confirm-text="
+        translateAskKind === 'settings'
+          ? '去设置'
+          : translateAskKind === 'restart'
+            ? '重新翻译'
+            : '翻译全文'
+      "
+      :settings-action="translateAskKind === 'settings'"
+      @confirm="confirmTranslateAsk"
+      @settings="openTranslateSettings"
+      @cancel="closeTranslateAsk"
+    />
 
     <!-- 性能打点（视觉隐藏，验收实测读取） -->
     <span class="perf-timing" data-testid="perf-timing">{{ perfSummary }}</span>

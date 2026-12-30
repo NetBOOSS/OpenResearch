@@ -128,6 +128,7 @@ fn main() {
         ),
         ui,
         tool_bridge: Some(tool_bridge),
+        translations: std::sync::Arc::new(paper_reader_lib::translate::TranslationCancels::default()),
     });
     app.agent.set_bridge_runtime(
         app.tool_bridge

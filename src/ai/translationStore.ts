@@ -17,6 +17,7 @@ import {
   setTranslationIncludeTables,
   translatePaper,
   translationNeedsResync,
+  cancelTranslatePaper,
 } from "../api/translation";
 
 export interface TranslationJob {
@@ -39,6 +40,8 @@ export interface TranslationJob {
   running: Record<number, boolean>;
   /** 正在单独重译的段 */
   retrying: Record<number, boolean>;
+  /** 读者点了「取消」：等后端把在飞的请求掐掉、这一轮收尾（已译的段保留） */
+  cancelling: boolean;
 }
 
 /** 同时翻译的段数（全局设置，所有文献共用）。 */
@@ -67,6 +70,7 @@ function newJob(): TranslationJob {
     failures: {},
     running: {},
     retrying: {},
+    cancelling: false,
   };
 }
 
@@ -102,6 +106,17 @@ export function jobProgress(job: TranslationJob): JobProgress {
         ? `已译 ${done} / ${total} 段`
         : "";
   return { total, done, percent, text };
+}
+
+/**
+ * 「翻译中43%·取消」那一颗按钮上的字（v0.4.6/#8）：进度是这一轮已完成的百分比，
+ * 后缀提示这颗按钮现在点下去是取消。正在提取全文时还没有百分比，写成「翻译中…·取消」。
+ */
+export function jobProgressLabel(job: TranslationJob): string {
+  if (job.extracting || job.total === 0) {
+    return "翻译中…·取消";
+  }
+  return `翻译中${jobProgress(job).percent}%·取消`;
 }
 
 /** 可以开始：没有在跑、缓存已读完，并且要么还没段落（第一次翻译），要么还有没译完的段。 */
@@ -247,6 +262,7 @@ export async function startTranslation(
   } finally {
     job.extracting = false;
     job.translating = false;
+    job.cancelling = false;
     // 这一轮结束：进度改由缓存里的段落状态说话。还没收到结果的段不再算「正在译」。
     job.done = 0;
     job.total = 0;
@@ -257,6 +273,24 @@ export async function startTranslation(
       }
     }
     updates.delete(paperId);
+  }
+}
+
+/**
+ * 取消这一篇正在跑的整篇翻译（v0.4.6/#8）：已译完的段留在缓存里（后端逐段落库），
+ * 后面排着的段不再发。取消失败只把原因给出来，这一轮照旧跑完。
+ */
+export async function cancelTranslation(paperId: number): Promise<void> {
+  const job = jobOf(paperId);
+  if (!job.translating || job.cancelling) {
+    return;
+  }
+  job.cancelling = true;
+  try {
+    await cancelTranslatePaper(paperId);
+  } catch (error) {
+    job.cancelling = false;
+    job.error = `取消翻译失败：${describeLlmError(error)}`;
   }
 }
 

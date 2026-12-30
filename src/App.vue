@@ -338,6 +338,7 @@ function syncToolboxToWidth() {
         :jump="readerJump"
         :covered="activeView !== 'library'"
         @close="closePaper"
+        @open-settings="openSettings"
       />
       <PaperLibrary
         v-if="readingPaper === null && activeView === 'library'"
