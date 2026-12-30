@@ -1,0 +1,45 @@
+{
+  "pageWidthPt": 595.276,
+  "totalScale": 1.357353563725062,
+  "canvasScale": 1.3556736707006498,
+  "text": "ing external context, but the retrieved evidence",
+  "fontFamily": "sans-serif",
+  "fontSize": "13.5192px",
+  "scale-x": "0.8921750569749625",
+  "fontHeight": "9.96px",
+  "natural": 296.70623779296875,
+  "scaled": 264.71390460776865,
+  "spanRect": {
+    "left": 395.609375,
+    "right": 660.33447265625,
+    "width": 264.72509765625
+  },
+  "ink": {
+    "left": 396.5,
+    "right": 645.5
+  },
+  "inkWidth": 249,
+  "spaces": 6,
+  "item": {
+    "str": "ing external context, but the retrieved evidence",
+    "width": 184.25131318000007,
+    "widthPx": 250.09417656589557,
+    "height": 9.9626,
+    "transform": [
+      9.8530114,
+      0,
+      0,
+      9.9626,
+      87.874,
+      566.296
+    ],
+    "fontName": "g_d1_f2",
+    "hasEOL": true
+  },
+  "style": {
+    "fontFamily": "sans-serif",
+    "ascent": 0.678,
+    "descent": -0.216,
+    "vertical": false
+  }
+}

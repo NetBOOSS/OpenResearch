@@ -1,0 +1,244 @@
+{
+  "canvas": {
+    "width": 807,
+    "height": 1142
+  },
+  "paperWidth": 807,
+  "ratio": 1,
+  "marks": [
+    {
+      "cls": "hl-green",
+      "text": "eration (RAG) reduces hallucination by supply-",
+      "rect": {
+        "left": 395.61,
+        "top": 390.81,
+        "width": 265.83,
+        "height": 13.52,
+        "right": 661.44,
+        "bottom": 404.33
+      },
+      "markBox": {
+        "left": 119,
+        "top": 347,
+        "right": 385,
+        "bottom": 360
+      },
+      "ink": {
+        "left": 120,
+        "right": 371,
+        "top": 349,
+        "bottom": 358
+      },
+      "overflowRight": 14,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "ing external context, but the retrieved evidence",
+      "rect": {
+        "left": 395.61,
+        "top": 407.03,
+        "width": 264.73,
+        "height": 13.52,
+        "right": 660.33,
+        "bottom": 420.55
+      },
+      "markBox": {
+        "left": 119,
+        "top": 363,
+        "right": 384,
+        "bottom": 377
+      },
+      "ink": {
+        "left": 120,
+        "right": 369,
+        "top": 365,
+        "bottom": 375
+      },
+      "overflowRight": 15,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "is combined inside the model’s generation, so",
+      "rect": {
+        "left": 395.61,
+        "top": 423.25,
+        "width": 264.92,
+        "height": 13.52,
+        "right": 660.53,
+        "bottom": 436.77
+      },
+      "markBox": {
+        "left": 119,
+        "top": 379,
+        "right": 384,
+        "bottom": 393
+      },
+      "ink": {
+        "left": 120,
+        "right": 369,
+        "top": 381,
+        "bottom": 391
+      },
+      "overflowRight": 15,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "each fact’s influence on the verdict is not rep-",
+      "rect": {
+        "left": 395.61,
+        "top": 439.47,
+        "width": 275.3,
+        "height": 13.52,
+        "right": 670.91,
+        "bottom": 452.98
+      },
+      "markBox": {
+        "left": 119,
+        "top": 395,
+        "right": 394,
+        "bottom": 409
+      },
+      "ink": {
+        "left": 120,
+        "right": 370,
+        "top": 398,
+        "bottom": 407
+      },
+      "overflowRight": 24,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "resented, and a verdict is returned even when",
+      "rect": {
+        "left": 395.61,
+        "top": 455.69,
+        "width": 262.09,
+        "height": 13.52,
+        "right": 657.7,
+        "bottom": 469.2
+      },
+      "markBox": {
+        "left": 119,
+        "top": 412,
+        "right": 381,
+        "bottom": 425
+      },
+      "ink": {
+        "left": 120,
+        "right": 369,
+        "top": 414,
+        "bottom": 423
+      },
+      "overflowRight": 12,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "the evidence is weak or conflicting. We study",
+      "rect": {
+        "left": 395.61,
+        "top": 471.91,
+        "width": 265.97,
+        "height": 13.52,
+        "right": 661.58,
+        "bottom": 485.42
+      },
+      "markBox": {
+        "left": 119,
+        "top": 428,
+        "right": 385,
+        "bottom": 441
+      },
+      "ink": {
+        "left": 120,
+        "right": 369,
+        "top": 430,
+        "bottom": 439
+      },
+      "overflowRight": 16,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "whether structuring that evidence as a knowl-",
+      "rect": {
+        "left": 395.13,
+        "top": 488.11,
+        "width": 271.04,
+        "height": 13.52,
+        "right": 666.16,
+        "bottom": 501.63
+      },
+      "markBox": {
+        "left": 119,
+        "top": 444,
+        "right": 390,
+        "bottom": 458
+      },
+      "ink": {
+        "left": 119,
+        "right": 370,
+        "top": 446,
+        "bottom": 456
+      },
+      "overflowRight": 20,
+      "overflowLeft": 0
+    },
+    {
+      "cls": "hl-green",
+      "text": "edge graph (KG) of atomic facts and explicitly",
+      "rect": {
+        "left": 395.61,
+        "top": 504.33,
+        "width": 267.69,
+        "height": 13.52,
+        "right": 663.3,
+        "bottom": 517.84
+      },
+      "markBox": {
+        "left": 119,
+        "top": 460,
+        "right": 387,
+        "bottom": 474
+      },
+      "ink": {
+        "left": 120,
+        "right": 369,
+        "top": 462,
+        "bottom": 472
+      },
+      "overflowRight": 18,
+      "overflowLeft": 1
+    },
+    {
+      "cls": "hl-green",
+      "text": "modeling each fact’s contr",
+      "rect": {
+        "left": 395.61,
+        "top": 520.55,
+        "width": 154.48,
+        "height": 13.52,
+        "right": 550.09,
+        "bottom": 534.06
+      },
+      "markBox": {
+        "left": 119,
+        "top": 477,
+        "right": 274,
+        "bottom": 490
+      },
+      "ink": {
+        "left": 120,
+        "right": 285,
+        "top": 479,
+        "bottom": 488
+      },
+      "overflowRight": -11,
+      "overflowLeft": 1
+    }
+  ]
+}
