@@ -2629,11 +2629,18 @@ mod tests {
         assert_eq!(results, ["macro-F1 64.46%@2"]);
         assert!(dropped.is_empty());
         // 编的数据集与数值：丢，理由 unsupported（名称与数值必须原样出自那一段）。
+        // 「AVeriTeC Compute」半个名字在、半个不在：名称的每个词都得对得上，不许只对一半。
         let (datasets, results, dropped) = check(
-            vec![DigestDataset {
-                name: "FakeBench".to_string(),
-                source: 1,
-            }],
+            vec![
+                DigestDataset {
+                    name: "FakeBench".to_string(),
+                    source: 1,
+                },
+                DigestDataset {
+                    name: "AVeriTeC Compute".to_string(),
+                    source: 1,
+                },
+            ],
             vec![DigestResult {
                 metric: "macro-F1".to_string(),
                 value: "99.9%".to_string(),
@@ -2646,6 +2653,7 @@ mod tests {
             dropped,
             vec![
                 Dropped::dataset("unsupported", "FakeBench", 1),
+                Dropped::dataset("unsupported", "AVeriTeC Compute", 1),
                 Dropped::result("unsupported", "macro-F1 99.9%", 2),
             ]
         );
