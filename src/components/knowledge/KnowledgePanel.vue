@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 「知识」标签页（四期 M2，owner 原话：备注右边放一个「知识」的标签页）。
- * 三块内容：本文子图（2D 小图 + 「3D 全屏」按钮）、三元组列表（按谓词筛选、
+ * 三块内容：本文子图（2D 小图 + 「2D 全屏」按钮）、三元组列表（按谓词筛选、
  * 按置信度排序；行操作：跳出处 / 就地编辑 / 删除二次确认）、抽取状态条
  * （未抽取 → 立即抽取；抽取中 → 段进度；完成 → 菜单里的重抽）。
  * 编辑 / 删除写回 M1 的表（kg_update_triple / kg_delete_triple）后整块刷新。
@@ -213,7 +213,7 @@ function onDetailOpenPaper(source: DetailSource): void {
   requestOpenPaper(source.paperId, source.page ?? 1);
 }
 
-/** 在图谱中聚焦：开 3D 全屏并定位该实体 + 点亮邻域（经总线，全屏挂载时接住）。 */
+/** 在图谱中聚焦：开 2D 全屏并定位该实体 + 点亮邻域（经总线，全屏挂载时接住）。 */
 function onDetailFocus(): void {
   const key = detailKey.value;
   if (key === null) return;
@@ -418,7 +418,7 @@ async function confirmDelete(relationId: number) {
             :disabled="(state.graph?.nodes.length ?? 0) === 0"
             @click="emit('expand')"
           >
-            3D 全屏
+            2D 全屏
           </button>
         </div>
         <MiniGraph2d
