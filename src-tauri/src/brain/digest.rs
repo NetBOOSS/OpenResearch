@@ -1,7 +1,7 @@
 //! 脉络页每一节的小结与要点（五期 E-2，P5E2/F3）。
 //!
 //! 一节一次调用：输入是这一节自己的正文——前端按版面块切好、按段编号送来（有译文的段用
-//! 译文，没有的用英文原文）；输出是结构化 JSON：一句话小结、0–5 条要点，每条带来源段号。
+//! 译文，没有的用英文原文）；输出是结构化 JSON：一句话小结、0–8 条要点，每条带来源段号。
 //!
 //! 防编造（[`validate`]）：要点落不到来源段的不显示（段号越界的丢掉；标错段号但别的段里
 //! 有依据的改挂到那一段）；要点里的数字必须出自所标的那一段；点名的事物（模型名、数据集名、
@@ -39,8 +39,8 @@ pub const MAX_DROPPED: usize = 12;
 const MAX_DROPPED_CHARS: usize = 200;
 /// 单节最多试这么多次；都失败就标 failed，等读者点「重试」。
 pub const MAX_ATTEMPTS: i64 = 3;
-/// 要点条数上限。
-pub const MAX_POINTS: usize = 5;
+/// 要点条数上限（v0.4.3 C 线第 6 条放宽到 8；界面上前 5 条直接显示、其余折叠进「展开更多」）。
+pub const MAX_POINTS: usize = 8;
 /// 一条要点的字数上限。
 pub const MAX_POINT_CHARS: usize = 40;
 /// 小结留的上限（展示上是一句话；模型偶尔写长，超了截断）。
@@ -89,7 +89,7 @@ pub struct Dropped {
     pub kind: String,
     /// `overlong` = 改写了一遍还超过 40 个字（或者改写那一回没把它改出来）；
     /// `unsupported` = 所标的那一段和别的段里都找不到依据（防编造校验没过）；
-    /// `duplicate` = 与前面留下来的重复；`extra` = 超出 5 条的上限。
+    /// `duplicate` = 与前面留下来的重复；`extra` = 超出条数的上限。
     pub reason: String,
     pub text: String,
     /// 模型自己标的来源段号（小结没有段号，是 0）。
@@ -177,7 +177,7 @@ pub fn build_messages(title: &str, paragraphs: &[String]) -> Vec<ChatMessage> {
             "{\"s\":\"一句话小结\",\"p\":[{\"t\":\"要点\",\"n\":1}]}",
             "要求：",
             "- s：一句话概括这一节讲了什么，不超过 60 个字。",
-            "- p：0 到 5 条要点，按正文顺序；写这一节明确说了的事实、方法或结论。",
+            "- p：0 到 8 条要点，按正文顺序；写这一节明确说了的事实、方法或结论。",
             "每条必须短：不超过 40 个字（汉字、字母、数字、标点都算，写之前数一遍）；",
             "一条只说一件事，放不下的细节不要硬塞，宁可少写几条；超过 40 个字的不要输出。",
             "正文很短就少写或不写，不凑数；「本节介绍了方法」这类没有信息的话不要当要点。",
@@ -687,7 +687,7 @@ fn point_supported(point: &str, paragraph: &Facts) -> bool {
     has_anchor(point)
 }
 
-/// 防编造校验：段号越界的丢、超长的丢、重复的丢、整节里都找不到依据的丢；最多 5 条；
+/// 防编造校验：段号越界的丢、超长的丢、重复的丢、整节里都找不到依据的丢；最多 8 条；
 /// 小结里的数字和点名的事物在整节里找不到就不显示小结；小结截到上限。
 pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
     validate_with_dropped(parsed, paragraphs).0
@@ -1625,12 +1625,14 @@ mod tests {
         for (name, points, expected) in cases {
             assert_eq!(kept(points), expected, "{name}");
         }
-        // 最多 5 条。
-        let seven: Vec<DigestPoint> = ["甲", "乙", "丙", "丁", "戊", "己", "庚"]
+        // 最多 8 条：放宽以后（v0.4.3 C 线第 6 条）第 9 条起才算超出上限。
+        let nine: Vec<DigestPoint> = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬"]
             .iter()
             .map(|mark| point(&format!("The F1 为 64.46% {mark}"), 1))
             .collect();
-        assert_eq!(kept(seven).len(), MAX_POINTS);
+        let kept_nine = kept(nine);
+        assert_eq!(kept_nine.len(), MAX_POINTS);
+        assert_eq!(kept_nine.last().map(String::as_str), Some("The F1 为 64.46% 辛@1"));
     }
 
     #[test]
@@ -2289,8 +2291,11 @@ mod tests {
                 point("AVeriTeC 上的准确率 85.1%", 1),
                 point("85.1% 出自 AVeriTeC", 1),
                 point("AVeriTeC 准确率 85.1%", 1),
-                // 前面留下 5 条（第二条与第三条重复，只算一条）；再往后的是超出上限的。
+                // 前面留下 8 条（第二条与第三条重复，只算一条）；再往后的是超出上限的。
                 point("准确率 85.1% 来自 AVeriTeC", 1),
+                point("AVeriTeC 的准确率是 85.1%", 1),
+                point("准确率在 AVeriTeC 上是 85.1%", 1),
+                point("AVeriTeC 上 85.1% 的准确率没错", 1),
                 point("AVeriTeC 准确率 85.1% 再说一遍", 1),
                 point("   ", 1),
             ],

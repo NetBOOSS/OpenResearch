@@ -112,6 +112,10 @@ const pinned = ref<ReadonlySet<string>>(new Set());
 const dismissed = ref<ReadonlySet<string>>(new Set());
 /** 展开了「全部关系」的节。 */
 const relationsOpen = ref<ReadonlySet<string>>(new Set());
+/** 展开了「展开更多」的节（第 6 条起的要点；v0.4.3 C 线第 6 条）。 */
+const pointsOpen = ref<ReadonlySet<string>>(new Set());
+/** 直接显示的要点条数，其余折叠进「展开更多」。 */
+const POINTS_SHOWN = 5;
 
 const isOpen = (key: string): boolean =>
   key === currentKey.value ? !dismissed.value.has(key) : pinned.value.has(key);
@@ -145,6 +149,16 @@ function toggleRelations(key: string): void {
     next.add(key);
   }
   relationsOpen.value = next;
+}
+
+function togglePoints(key: string): void {
+  const next = new Set(pointsOpen.value);
+  if (next.has(key)) {
+    next.delete(key);
+  } else {
+    next.add(key);
+  }
+  pointsOpen.value = next;
 }
 
 const listEl = ref<HTMLElement | null>(null);
@@ -318,6 +332,7 @@ watch(
     pinned.value = new Set();
     dismissed.value = new Set();
     relationsOpen.value = new Set();
+    pointsOpen.value = new Set();
     actionError.value = "";
     graph.value = null;
     extraction.value = null;
@@ -684,8 +699,11 @@ const digestText = computed(() => {
 
           <section v-if="row.points.length > 0" class="op-block" data-testid="outline-points">
             <h4 class="op-block-title">要点</h4>
+            <!-- v0.4.3 C 线第 6 条：上限放宽到 8 条；前 5 条直接显示，第 6 条起折叠进
+                 「展开更多」（与「全部关系」同一副面孔）。 -->
             <button
               v-for="(point, at) in row.points"
+              v-show="at < POINTS_SHOWN || pointsOpen.has(row.key)"
               :key="at"
               type="button"
               class="op-point"
@@ -702,6 +720,20 @@ const digestText = computed(() => {
               <span class="op-point-page mono" data-testid="outline-point-page">
                 {{ pointPage(row, point) || "…" }}
               </span>
+            </button>
+            <button
+              v-if="row.points.length > POINTS_SHOWN"
+              type="button"
+              class="op-relations-toggle"
+              tabindex="-1"
+              :aria-expanded="pointsOpen.has(row.key)"
+              :data-testid="`outline-points-toggle-${row.key}`"
+              @click="togglePoints(row.key)"
+            >
+              展开更多（还有 {{ row.points.length - POINTS_SHOWN }} 条）
+              <span class="op-chevron" aria-hidden="true">{{
+                pointsOpen.has(row.key) ? "⌄" : "›"
+              }}</span>
             </button>
           </section>
 

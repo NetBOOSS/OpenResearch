@@ -655,6 +655,49 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
     expect(openKeys(wrapper)).toEqual([construction]);
   });
 
+  it("要点放宽到 8 条（v0.4.3 C 线第 6 条）：前 5 条直接显示，第 6 条起折叠进「展开更多」", async () => {
+    const construction = KEY["Evidence Context Construction"]!;
+    publishReader({
+      currentKey: construction,
+      digest: digestOf([
+        done(construction, "小结。", [
+          ["第一条要点。", 1],
+          ["第二条要点。", 1],
+          ["第三条要点。", 1],
+          ["第四条要点。", 1],
+          ["第五条要点。", 1],
+          ["第六条要点。", 1],
+          ["第七条要点。", 1],
+          ["第八条要点。", 1],
+        ]),
+      ]),
+    });
+    const wrapper = await open();
+    // jsdom 的 getComputedStyle 不给 @vue/test-utils 的 isVisible 折出 v-show 的 display:none，
+    // 直接看内联样式。
+    const visible = () =>
+      wrapper
+        .findAll(`[data-testid^='outline-point-${construction}-']`)
+        .filter((node) => !(node.attributes("style") ?? "").includes("display: none"))
+        .map((node) => node.find(".op-point-text").text());
+    expect(visible()).toEqual([
+      "第一条要点。",
+      "第二条要点。",
+      "第三条要点。",
+      "第四条要点。",
+      "第五条要点。",
+    ]);
+    const toggle = () => wrapper.find(`[data-testid="outline-points-toggle-${construction}"]`);
+    expect(toggle().text()).toContain("还有 3 条");
+    await toggle().trigger("click");
+    expect(visible()).toHaveLength(8);
+    expect(toggle().attributes("aria-expanded")).toBe("true");
+    // 收回去。
+    await toggle().trigger("click");
+    expect(visible()).toHaveLength(5);
+    expect(toggle().attributes("aria-expanded")).toBe("false");
+  });
+
   it("术语：本节里度数最高的实体在前，双语，点了落到它在本节的第一处出处", async () => {
     publishReader({ currentKey: CONSTRUCTION });
     const wrapper = await open();
