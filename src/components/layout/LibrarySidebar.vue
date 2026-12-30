@@ -22,7 +22,7 @@ import {
   listCollections,
   renameCollection,
 } from "../../api/collections";
-import { type PaperRecord, listPapers, movePaper } from "../../api/library";
+import { type PaperRecord, listPapers, movePaper, updatePaper } from "../../api/library";
 import { setTheme, theme, type ThemeName, type ThemePreference } from "../../theme";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
@@ -30,6 +30,7 @@ import InlineNameInput from "../common/InlineNameInput.vue";
 import CollectionTreeNode from "../library/CollectionTreeNode.vue";
 import TreePaperRow from "../library/TreePaperRow.vue";
 import { type LibraryTreeNode, attachPapers, papersByCollection } from "../library/tree";
+import { showToast } from "../../toast";
 
 const props = withDefaults(
   defineProps<{
@@ -58,6 +59,8 @@ const emit = defineEmits<{
   "open-settings": [];
   /** 点了树里的一篇（R6-A/E2）：打开那一篇。 */
   "open-paper": [paper: PaperRecord];
+  /** 树里原位改了文献标题（v0.4.6 #5）：开着的那篇要让阅读器跟着换标题。 */
+  "paper-renamed": [id: number, title: string];
   /** 「科研大脑」按钮（四期 M3，设计案 A）：打开全库 3D 图谱视图。 */
   "open-brain": [];
   /** 顶部「一起科研吧」按钮（R7/F7，owner 意见 7）：回首页。 */
@@ -135,7 +138,78 @@ async function handleRename(id: number, name: string) {
     await refresh();
     emit("changed");
   } catch (e) {
-    errorMessage.value = `重命名失败：${String(e)}`;
+    showToast(`重命名失败：${String(e)}`);
+  }
+}
+
+/** 找一个目录的父节点（根层返回 null）；查同级同名要用。 */
+function findParentNode(
+  nodes: LibraryTreeNode[],
+  id: number,
+): { parent: LibraryTreeNode | null; siblings: LibraryTreeNode[] } | null {
+  for (const node of nodes) {
+    if (node.children.some((child) => child.id === id)) {
+      return { parent: node, siblings: node.children };
+    }
+    const found = findParentNode(node.children, id);
+    if (found !== null) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/** 目录重名 / 非法字符的本地校验（v0.4.6 #5）：返回错误文案，空串 = 通过。 */
+function validateCollectionName(name: string, id: number): string {
+  if (name === "") {
+    return "名称不能为空";
+  }
+  // 目录名会当文件夹名用：斜杠、冒号这些在各个平台都容易出事。
+  if (/[\\/:*?"<>|]/u.test(name)) {
+    return '名称不能包含 / \\ : * ? " < > |';
+  }
+  if (/[\u0000-\u001f\u007f]/u.test(name)) {
+    return "名称不能包含控制字符";
+  }
+  const scope = findParentNode(tree.value, id);
+  const siblings = scope?.siblings ?? tree.value;
+  const duplicate = siblings.some((sibling) => sibling.id !== id && sibling.name.trim() === name);
+  return duplicate ? "已有同名目录" : "";
+}
+
+/** 文献标题重名 / 非法字符的本地校验（v0.4.6 #5）。标题不是文件名，只拦控制字符。 */
+function validatePaperTitle(title: string, id: number): string {
+  if (title === "") {
+    return "标题不能为空";
+  }
+  if (/[\u0000-\u001f\u007f]/u.test(title)) {
+    return "标题不能包含控制字符";
+  }
+  const target = allPapers.value.find((paper) => paper.id === id);
+  const duplicate = allPapers.value.some(
+    (paper) =>
+      paper.id !== id &&
+      paper.collectionId === target?.collectionId &&
+      paper.title.trim() === title,
+  );
+  return duplicate ? "同一目录下已有同名文献" : "";
+}
+
+/** 树里的文献原位重命名（v0.4.6 #5）：只改标题，其余元数据原样写回。 */
+async function handlePaperRename(paper: PaperRecord, title: string) {
+  try {
+    await updatePaper(paper.id, {
+      title,
+      authors: paper.authors,
+      year: paper.year,
+      journal: paper.journal,
+      remarks: paper.remarks,
+    });
+    await refresh();
+    emit("changed");
+    emit("paper-renamed", paper.id, title);
+  } catch (e) {
+    showToast(`重命名失败：${String(e)}`);
   }
 }
 
@@ -378,9 +452,11 @@ function onSelect(scope: PaperScope) {
             :node="node"
             :selected="selected"
             :reading-paper-id="readingPaperId"
+            :validate-rename="validateCollectionName"
             @select="onSelect"
             @create-child="handleCreateChild"
             @rename="handleRename"
+            @rename-paper="handlePaperRename"
             @delete-request="requestDelete"
             @drop-paper="(collectionId, paperId) => handleDropPaper(collectionId, paperId)"
             @open-paper="(paper) => emit('open-paper', paper)"
@@ -390,6 +466,8 @@ function onSelect(scope: PaperScope) {
             <TreePaperRow
               :paper="paper"
               :selected="paper.id === readingPaperId"
+              :validate-rename="validatePaperTitle"
+              @rename="(title) => handlePaperRename(paper, title)"
               @open-paper="(target) => emit('open-paper', target)"
             />
           </li>
