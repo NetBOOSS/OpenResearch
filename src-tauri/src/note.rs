@@ -21,7 +21,25 @@ pub const PALETTE: [&str; 4] = ["#ffd54a", "#a5d6a7", "#90caf9", "#f8bbd0"];
 pub const NO_COLOR: &str = "";
 
 fn color_is_allowed(color: &str) -> bool {
-    color == NO_COLOR || PALETTE.contains(&color)
+    color == NO_COLOR || PALETTE.contains(&color) || PRESETS.contains(&color)
+}
+
+/// v0.4.3/B 的预设色板：备注输入浮层里的六个色块，两种锚都能选。实色浅底，两套主题下
+/// 图标与文字都配固定的深墨色（见前端 `--note-ink`）；取的值与旧四色、与底色
+/// （正文高亮的 rgba 令牌，另一套功能）都不重合——备注与底色分家，别互相带色。
+pub const PRESETS: [&str; 6] = [
+    "#ffd66e", "#ffab76", "#93d982", "#6fd3c2", "#8cb8f2", "#c7a6f2",
+];
+
+/// 输入里要存的颜色：不给 / 给空串都是默认色（无色）；给了就得在两块色板里。
+fn color_of(input_color: &Option<String>) -> Result<String, String> {
+    let color = input_color
+        .clone()
+        .unwrap_or_else(|| NO_COLOR.to_string());
+    if !color_is_allowed(&color) {
+        return Err(format!("不支持的颜色：{color}"));
+    }
+    Ok(color)
 }
 
 /// 备注来源一侧的两档（与迁移 0020 的 CHECK 一致）：`original` = 在原文上加的，
@@ -52,7 +70,7 @@ pub struct NoteRecord {
     pub pos_x: f64,
     /// 相对页面高度的纵向位置（框的左上角），0..1；文字锚为 0。
     pub pos_y: f64,
-    /// 备注的颜色：位置锚的图钉色（空串 = 无色）；文字锚不着色，恒为空串。
+    /// 备注的颜色：预设色板或旧四色之一（空串 = 无色/默认）；两种锚都可以带色。
     pub color: String,
     /// 正文；允许为空串（先钉个位置，回头再写）。
     pub content: String,
@@ -167,7 +185,7 @@ pub fn list(conn: &Connection, paper_id: i64) -> Result<Vec<NoteRecord>, String>
 }
 
 /// 在某一页插入一条备注。位置锚的坐标会被收进 0..1；文字锚要求
-/// `text_start <= text_end` 且二者都给。颜色只对位置锚有意义（文字锚存默认色）。
+/// `text_start <= text_end` 且二者都给。两种锚都能带预设色；不给就是默认色（无色）。
 pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<NoteRecord, String> {
     if input.page < 1 {
         return Err("备注的页码不合法。".to_string());
@@ -192,17 +210,13 @@ pub fn create(conn: &Connection, paper_id: i64, input: &NoteInput) -> Result<Not
         if start < 0 || end < start {
             return Err("文字锚的选区偏移不合法。".to_string());
         }
-        ("text", 0.0, 0.0, NO_COLOR.to_string())
+        ("text", 0.0, 0.0, color_of(&input.color)?)
     } else {
-        let color = input.color.clone().unwrap_or_else(|| NO_COLOR.to_string());
-        if !color_is_allowed(&color) {
-            return Err(format!("不支持的颜色：{color}"));
-        }
         (
             "position",
             clamp01(input.pos_x.unwrap_or(0.0))?,
             clamp01(input.pos_y.unwrap_or(0.0))?,
-            color,
+            color_of(&input.color)?,
         )
     };
 
@@ -243,19 +257,15 @@ pub fn update(
     let current = fetch(conn, note_id)?;
     let content = input.content.as_deref().unwrap_or(&current.content);
     validate_content(content)?;
-    // 颜色只在位置锚上有意义；文字锚保持默认色。
-    let color = if current.anchor_type == "position" {
-        match input.color.as_deref() {
-            Some(color) => {
-                if !color_is_allowed(color) {
-                    return Err(format!("不支持的颜色：{color}"));
-                }
-                color.to_string()
+    // v0.4.3/B：两种锚都可以换预设色；不给就保持原色。
+    let color = match input.color.as_deref() {
+        Some(color) => {
+            if !color_is_allowed(color) {
+                return Err(format!("不支持的颜色：{color}"));
             }
-            None => current.color.clone(),
+            color.to_string()
         }
-    } else {
-        current.color.clone()
+        None => current.color.clone(),
     };
     let x = if current.anchor_type == "position" {
         clamp01(input.pos_x.unwrap_or(current.pos_x))?
@@ -445,6 +455,12 @@ mod tests {
             ..input(1, 0.1, 0.1)
         };
         assert!(create(&conn, 1, &bad_color).is_err());
+        // 色板外的颜色在文字锚上同样拒收（v0.4.3/B 起文字锚也带色）。
+        let bad_text_color = NoteInput {
+            color: Some("#123456".to_string()),
+            ..text_input(1, 3, 9)
+        };
+        assert!(create(&conn, 1, &bad_text_color).is_err());
         assert!(create(&conn, 1, &input(0, 0.1, 0.1)).is_err());
         let nan = NoteInput {
             pos_x: Some(f64::NAN),
@@ -455,9 +471,9 @@ mod tests {
     }
 
     #[test]
-    fn new_notes_default_to_no_color_and_still_accept_the_old_palette() {
+    fn new_notes_default_to_no_color_and_accept_both_palettes() {
         let (conn, _dir) = setup();
-        // R4/T5 起输入浮层没有色板：不给颜色就是无色（空串），显式给空串也一样。
+        // R4/T5 起新备注默认无色（空串），显式给空串也一样。
         let plain = NoteInput {
             color: None,
             ..input(1, 0.1, 0.1)
@@ -476,6 +492,21 @@ mod tests {
             };
             assert_eq!(create(&conn, 1, &legacy).expect("create").color, color);
         }
+        // v0.4.3/B 的六个预设色：位置锚照常存，文字锚也存（角标跟圆点跟着色）。
+        for color in PRESETS {
+            let pinned = NoteInput {
+                color: Some(color.to_string()),
+                ..input(4, 0.1, 0.1)
+            };
+            assert_eq!(create(&conn, 1, &pinned).expect("create").color, color);
+            let texted = NoteInput {
+                color: Some(color.to_string()),
+                ..text_input(4, 3, 9)
+            };
+            let created = create(&conn, 1, &texted).expect("create text note");
+            assert_eq!(created.anchor_type, "text");
+            assert_eq!(created.color, color);
+        }
     }
 
     #[test]
@@ -486,22 +517,23 @@ mod tests {
         assert_eq!(note.text_start, Some(12));
         assert_eq!(note.text_end, Some(40));
         assert_eq!(note.text_quote, "basis decomposition");
-        // 文字锚不占位置：坐标归零、不着色（空串 = 无色）。
+        // 文字锚不占位置：坐标归零；不带色就是无色（空串）。
         assert_eq!((note.pos_x, note.pos_y), (0.0, 0.0));
         assert_eq!(note.color, NO_COLOR);
 
-        // 换颜色 / 拖坐标对文字锚无效：角标跟选区走，不跟位置走。
+        // v0.4.3/B：文字锚可以换预设色（角标与列表圆点跟着色）；拖坐标仍然无效，
+        // 角标跟选区走，不跟位置走。
         let touched = update(
             &conn,
             note.id,
             &NoteUpdateInput {
-                color: Some(PALETTE[2].to_string()),
+                color: Some(PRESETS[3].to_string()),
                 pos_x: Some(0.9),
                 ..Default::default()
             },
         )
         .expect("update text note");
-        assert_eq!(touched.color, NO_COLOR);
+        assert_eq!(touched.color, PRESETS[3]);
         assert_eq!((touched.pos_x, touched.pos_y), (0.0, 0.0));
         let rewritten = update(
             &conn,
