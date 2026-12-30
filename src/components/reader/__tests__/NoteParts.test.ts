@@ -243,7 +243,7 @@ describe("NoteFlag：文字备注的行尾角标", () => {
 describe("NoteEditor：备注输入浮层", () => {
   const text = (wrapper: ReturnType<typeof mount>) => wrapper.find('[data-testid="note-text"]');
 
-  it("标题是「添加备注 · 第 N 页」（位置备注多「· 位置」）；一挂载焦点就在输入框里；没有色板", async () => {
+  it("标题是「添加备注 · 第 N 页」（位置备注多「· 位置」）；一挂载焦点就在输入框里；色板在场", async () => {
     const wrapper = mount(NoteEditor, {
       props: { page: 4, initial: "旧内容" },
       attachTo: document.body,
@@ -253,7 +253,9 @@ describe("NoteEditor：备注输入浮层", () => {
     expect((text(wrapper).element as HTMLTextAreaElement).value).toBe("旧内容");
     expect(document.activeElement).toBe(text(wrapper).element);
     expect(wrapper.find(".np-textarea").exists()).toBe(true);
-    expect(wrapper.find(".swatch, .note-swatch").exists()).toBe(false);
+    // v0.4.3/B：默认带预设色板行（无色 + 六色）。
+    expect(wrapper.find('[data-testid="note-colors"]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-testid^="note-color-"]')).toHaveLength(7);
     expect(wrapper.find(".pop-arrow").classes()).toEqual(["pop-arrow", "at-bottom"]);
 
     const pin = mount(NoteEditor, {
@@ -267,6 +269,9 @@ describe("NoteEditor：备注输入浮层", () => {
     ]);
     expect(pin.find(".pop-arrow").classes()).toEqual(["pop-arrow", "at-top", "arrow-pin"]);
     expect(pin.attributes("style")).toContain("--anchor-half: 13px");
+    // 编辑已有备注的浮层不带走色行（颜色只在添加时选）。
+    const plain = mount(NoteEditor, { props: { page: 1, allowColor: false } });
+    expect(plain.find('[data-testid="note-colors"]').exists()).toBe(false);
   });
 
   it("Enter 保存、Shift+Enter 换行、Esc 取消；输入法组字中的回车是上屏", async () => {
@@ -280,7 +285,7 @@ describe("NoteEditor：备注输入浮层", () => {
     expect(wrapper.emitted("save")).toBeUndefined();
 
     await text(wrapper).trigger("keydown", { key: "Enter" });
-    expect(wrapper.emitted("save")).toEqual([["第一行"]]);
+    expect(wrapper.emitted("save")).toEqual([["第一行", ""]]);
 
     await text(wrapper).trigger("keydown", { key: "Escape" });
     expect(wrapper.emitted("cancel")).toHaveLength(1);
@@ -294,7 +299,33 @@ describe("NoteEditor：备注输入浮层", () => {
     expect(wrapper.emitted("save")).toBeUndefined();
 
     await wrapper.find('[data-testid="note-save"]').trigger("click");
-    expect(wrapper.emitted("save")).toEqual([["写好了"]]);
+    expect(wrapper.emitted("save")).toEqual([["写好了", ""]]);
+  });
+
+  it("色板（v0.4.3/B）：默认选中「无色」；点色块换选中；保存把选的颜色一起发出来", async () => {
+    const wrapper = mount(NoteEditor, { props: { page: 1 } });
+    const none = wrapper.find('[data-testid="note-color-none"]');
+    expect(none.classes()).toContain("is-on");
+
+    // 点一个预设色：选中态换过去（互斥）。
+    await wrapper.find('[data-testid="note-color-nc-teal"]').trigger("click");
+    expect(none.classes()).not.toContain("is-on");
+    const teal = wrapper.find('[data-testid="note-color-nc-teal"]');
+    expect(teal.classes()).toContain("is-on");
+    // jsdom 把色值序列化成 rgb()。
+    expect(teal.attributes("style")).toContain("background: rgb(111, 211, 194)");
+
+    await text(wrapper).setValue("带色的备注");
+    await wrapper.find('[data-testid="note-save"]').trigger("click");
+    expect(wrapper.emitted("save")).toEqual([["带色的备注", "#6fd3c2"]]);
+
+    // 换回「无色」再存：颜色跟选择走。
+    await wrapper.find('[data-testid="note-color-none"]').trigger("click");
+    await wrapper.find('[data-testid="note-save"]').trigger("click");
+    expect(wrapper.emitted("save")).toEqual([
+      ["带色的备注", "#6fd3c2"],
+      ["带色的备注", ""],
+    ]);
   });
 
   it("点别处：写了东西就保存，没写就取消；点浮层里面不算", async () => {
@@ -308,7 +339,7 @@ describe("NoteEditor：备注输入浮层", () => {
     text(wrapper).element.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(wrapper.emitted("save")).toBeUndefined();
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    expect(wrapper.emitted("save")).toEqual([["点别处保存"]]);
+    expect(wrapper.emitted("save")).toEqual([["点别处保存", ""]]);
   });
 
   it("正在存库：按钮是「保存中」且点不动，Enter / Esc / 点别处都不再发", async () => {

@@ -1400,7 +1400,7 @@ function onDraftMoved(posX: number, posY: number) {
 }
 
 /** 位置备注存库（保存按钮 / Enter / 写了字点别处）。没写内容就只是收起，不建空备注。 */
-function onDraftSave(content: string) {
+function onDraftSave(content: string, color: string) {
   const draft = noteDraft.value;
   if (!draft) {
     return;
@@ -1410,7 +1410,7 @@ function onDraftSave(content: string) {
     return;
   }
   draft.saving = true;
-  void createNoteAt(props.paper.id, draft.page, draft.x, draft.y, content)
+  void createNoteAt(props.paper.id, draft.page, draft.x, draft.y, content, color)
     .then(() => {
       if (noteDraft.value === draft) {
         noteDraft.value = null;
@@ -1428,8 +1428,8 @@ function discardDraft() {
   noteDraft.value = null;
 }
 
-/** 文字备注存库：偏移与引文一起写进去（角标按它们落在选区行尾）。 */
-function onTextDraftSave(content: string) {
+/** 文字备注存库：偏移与引文一起写进去（角标按它们落在选区行尾）；选的预设色跟着存。 */
+function onTextDraftSave(content: string, color: string) {
   const draft = textDraft.value;
   if (!draft) {
     return;
@@ -1446,6 +1446,7 @@ function onTextDraftSave(content: string) {
     textQuote: draft.quote,
     content,
     side: "original",
+    color,
   })
     .then(() => {
       if (textDraft.value === draft) {
@@ -2523,8 +2524,8 @@ function discardTranslatedDraft() {
   translatedDraft.value = null;
 }
 
-/** 译文侧备注存库：偏移与引文是原文口径（原文栏的角标 / 高亮照常画得出）。 */
-function onTranslatedDraftSave(content: string) {
+/** 译文侧备注存库：偏移与引文是原文口径（原文栏的角标 / 高亮照常画得出）；预设色跟着存。 */
+function onTranslatedDraftSave(content: string, color: string) {
   const draft = translatedDraft.value;
   if (!draft) {
     return;
@@ -2541,6 +2542,7 @@ function onTranslatedDraftSave(content: string) {
     textQuote: draft.quote.slice(0, 2000),
     content,
     side: "translated",
+    color,
   })
     .then(() => {
       if (translatedDraft.value === draft) {
@@ -3673,7 +3675,7 @@ async function flushProgress() {
                 @save="onTextDraftSave"
                 @cancel="discardTextDraft"
               />
-              <!-- 编辑已有备注（图钉 / 角标都走这一款浮层） -->
+              <!-- 编辑已有备注（图钉 / 角标都走这一款浮层）；颜色只在添加时选，编辑时不带色板 -->
               <NoteEditor
                 v-if="editingNote !== null && editingNote.page === pageNumber"
                 :key="editingNote.id"
@@ -3683,6 +3685,7 @@ async function flushProgress() {
                 :initial="editingNote.content"
                 :anchor-half="isTextNote(editingNote) ? 0 : 13"
                 :saving="noteSaving"
+                :allow-color="false"
                 v-bind="editorSide(editingNote)"
                 @save="onNoteEditSave(editingNote.id, $event)"
                 @cancel="closeNoteEditing"

@@ -284,6 +284,20 @@ describe("三期 R4/T5：文字锚备注、无色默认、定位信号", () => {
     expect(store.noteColorClass("#ff00ff")).toBe("");
   });
 
+  it("noteMarker：v0.4.3 的六个预设色 → has-color + 内联色值；旧四色沿用 hl-*；无色 / 不认识 → 空类", async () => {
+    const store = await freshStore();
+    for (const preset of store.NOTE_PRESETS) {
+      const marker = store.noteMarker(preset.value);
+      expect(marker.class).toBe("has-color");
+      expect(marker.style).toEqual({ background: preset.value });
+    }
+    // 旧四色不走内联：沿用 hl-* 类，旧渲染一字不动。
+    expect(store.noteMarker("#ffd54a")).toEqual({ class: "hl-yellow" });
+    expect(store.noteMarker("#f8bbd0")).toEqual({ class: "hl-pink" });
+    expect(store.noteMarker("")).toEqual({ class: "" });
+    expect(store.noteMarker("#ff00ff")).toEqual({ class: "" });
+  });
+
   it("requestNoteFocus：认增量（阅读器点了角标 → 备注面板里那一条亮着）", async () => {
     const store = await freshStore();
     expect(store.noteUi.focus).toBeNull();

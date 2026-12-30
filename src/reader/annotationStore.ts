@@ -31,6 +31,34 @@ export function noteColorClass(color: string): string {
   return index === -1 ? "" : `hl-${HIGHLIGHT_COLORS[index]}`;
 }
 
+/**
+ * v0.4.3/B 的预设色板：备注输入浮层里的六个色块（与 Rust 端 note::PRESETS 一致）。
+ * 实色浅底，深浅主题下图标都配固定的深墨色（--note-ink）；取值与旧四色、与底色
+ * （正文高亮，另一套功能）都不重合——备注与底色分家，别互相带色。
+ */
+export const NOTE_PRESETS = [
+  { value: "#ffd66e", label: "黄", className: "nc-yellow" },
+  { value: "#ffab76", label: "橙", className: "nc-orange" },
+  { value: "#93d982", label: "绿", className: "nc-green" },
+  { value: "#6fd3c2", label: "青", className: "nc-teal" },
+  { value: "#8cb8f2", label: "蓝", className: "nc-blue" },
+  { value: "#c7a6f2", label: "紫", className: "nc-purple" },
+] as const;
+
+/**
+ * 备注标记（图钉 / 角标 / 列表圆点）怎么着色：v0.4.3 的预设色给 `has-color` 类，
+ * 色值由调用方内联画上去；旧四色沿用 hl-* 类（旧渲染不变）；无色 / 不认识的返回空类。
+ */
+export function noteMarker(color: string): { class: string; style?: { background: string } } {
+  const preset = (NOTE_PRESETS as ReadonlyArray<{ value: string; className: string }>).find(
+    (item) => item.value === color,
+  );
+  if (preset) {
+    return { class: "has-color", style: { background: preset.value } };
+  }
+  return { class: noteColorClass(color) };
+}
+
 export const noteStore = reactive({
   /** 按文献缓存的备注列表（后端已按页、创建顺序排好） */
   byPaper: {} as Record<number, NoteRecord[]>,
@@ -181,6 +209,7 @@ export async function setNoteColor(id: number, color: string): Promise<void> {
  * 在一段选区上放一条文字锚备注（三期 R4/T5）：偏移是该页文本层的字符偏移
  * （见 reader/textMarks.ts），`quote` 是选区原文、偏移对不上时的兜底线索。
  * `side`（五期 P5B2/D1）记是在哪一侧加的：译文栏里加的传 "translated"；不给 = 原文。
+ * `color`（v0.4.3/B）是可选的预设色：角标与列表圆点跟着色；不给 = 无色。
  * 两种情形存的锚都是原文口径（原文栏的角标 / 高亮照常画得出）。
  */
 export async function createTextNote(
@@ -192,6 +221,7 @@ export async function createTextNote(
     textQuote: string;
     content: string;
     side?: NoteSide;
+    color?: string;
   },
 ): Promise<NoteRecord> {
   try {

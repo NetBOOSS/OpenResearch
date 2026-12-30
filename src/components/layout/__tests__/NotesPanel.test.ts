@@ -283,6 +283,31 @@ describe("NotesPanel 三期 R4/T5：徽标与选中态", () => {
     expect(text.find(".note-time").text()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   });
 
+  it("颜色圆点（v0.4.3/B）：带色的备注有（预设色内联色值、旧四色走 hl-* 类）；无色的没有", async () => {
+    mocks.listNotes.mockResolvedValue([
+      note({ id: 31, color: "#6fd3c2", content: "预设色的" }),
+      note({ id: 32, color: "#90caf9", content: "旧四色的" }),
+      note({ id: 33, color: "", content: "无色的" }),
+    ]);
+    const wrapper = mountPanel();
+    await flushPromises();
+
+    const preset = wrapper.find(
+      '[data-testid="annotation-item-31"] [data-testid="note-color-dot-#6fd3c2"]',
+    );
+    expect(preset.classes()).toContain("has-color");
+    // jsdom 把色值序列化成 rgb()。
+    expect(preset.attributes("style")).toContain("background: rgb(111, 211, 194)");
+    expect(
+      wrapper
+        .find('[data-testid="annotation-item-32"] [data-testid="note-color-dot-#90caf9"]')
+        .classes(),
+    ).toContain("hl-blue");
+    expect(
+      wrapper.find('[data-testid="annotation-item-33"] [data-testid^="note-color-dot"]').exists(),
+    ).toBe(false);
+  });
+
   it("点一条：它亮着；阅读器里点了角标 / 图钉（noteUi.focus）：那一条亮着并滚到看得见的地方", async () => {
     mocks.listNotes.mockResolvedValue([note({ id: 1, page: 4 }), note({ id: 2, page: 5 })]);
     const scrolled: Element[] = [];

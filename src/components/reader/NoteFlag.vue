@@ -11,6 +11,7 @@
 import type { NoteRecord } from "../../api/annotations";
 import AppIcon from "../common/AppIcon.vue";
 import NoteHoverCard from "./NoteHoverCard.vue";
+import { noteMarker } from "../../reader/annotationStore";
 
 defineProps<{
   note: NoteRecord;
@@ -49,6 +50,8 @@ const emit = defineEmits<{
     <button
       type="button"
       class="note-flag"
+      :class="noteMarker(note.color).class"
+      :style="noteMarker(note.color).style"
       data-testid="note-flag-button"
       aria-label="查看这条备注"
       title="查看备注"

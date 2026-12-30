@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * 备注输入浮层（三期 R4/T5；原型 page-7 的 .note-input-pop）：文字备注与位置备注共用，
- * 没有色板（底色是独立功能，走右键菜单）。根元素是一个零尺寸的锚点，父组件用页内
+ * 备注输入浮层（三期 R4/T5；原型 page-7 的 .note-input-pop）：文字备注与位置备注共用。
+ * v0.4.3/B 起浮层里有一行预设色块（无色 + 六色，与底色右键菜单是两套，互不带色）——
+ * 编辑已有备注的浮层不带走色（颜色只在添加时选）。根元素是一个零尺寸的锚点，父组件用页内
  * 坐标把它摆到角标 / 图钉旁边（styles 见 annotations.css 的 .note-pop-anchor）。
  *
  * - Enter 保存、Shift+Enter 换行、Esc 取消；输入法组字时的回车是「上屏」。
@@ -9,6 +10,7 @@
  * - 保存没成（后端出错）由父组件把 saving 复位：浮层留着，写好的字不丢，可以再存。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { NOTE_PRESETS, NO_NOTE_COLOR } from "../../reader/annotationStore";
 
 const props = withDefaults(
   defineProps<{
@@ -25,6 +27,8 @@ const props = withDefaults(
     align?: "left" | "right";
     /** 触发它的东西的半宽（角标 0、图钉 13px）：浮层离它 10px */
     anchorHalf?: number;
+    /** 带不带预设色板行（添加时带；编辑已有备注时不带） */
+    allowColor?: boolean;
   }>(),
   {
     position: false,
@@ -33,17 +37,19 @@ const props = withDefaults(
     placement: "above",
     align: "left",
     anchorHalf: 0,
+    allowColor: true,
   },
 );
 
 const emit = defineEmits<{
-  save: [content: string];
+  save: [content: string, color: string];
   cancel: [];
 }>();
 
 const rootEl = ref<HTMLElement | null>(null);
 const textEl = ref<HTMLTextAreaElement | null>(null);
 const draft = ref(props.initial);
+const color = ref(NO_NOTE_COLOR);
 
 const title = `添加备注 · 第 ${props.page} 页${props.position ? " · 位置" : ""}`;
 const anchorStyle = { "--anchor-half": `${props.anchorHalf}px` };
@@ -76,7 +82,7 @@ function onOutsidePointerDown(event: PointerEvent) {
 
 function save() {
   if (!props.saving) {
-    emit("save", draft.value);
+    emit("save", draft.value, color.value);
   }
 }
 
@@ -87,7 +93,7 @@ function leave() {
   if (draft.value.trim() === "") {
     emit("cancel");
   } else {
-    emit("save", draft.value);
+    emit("save", draft.value, color.value);
   }
 }
 
@@ -139,6 +145,30 @@ function onKeydown(event: KeyboardEvent) {
         data-testid="note-text"
         @keydown="onKeydown"
       ></textarea>
+      <!-- 预设色板（v0.4.3/B）：无色 + 六色，存的是色值本身；行可换行，不撑破浮层。 -->
+      <div v-if="allowColor" class="np-colors" data-testid="note-colors">
+        <button
+          type="button"
+          class="np-color is-none"
+          :class="{ 'is-on': color === '' }"
+          title="默认（无色）"
+          aria-label="默认（无色）"
+          data-testid="note-color-none"
+          @click="color = ''"
+        ></button>
+        <button
+          v-for="preset in NOTE_PRESETS"
+          :key="preset.value"
+          type="button"
+          class="np-color"
+          :class="{ 'is-on': color === preset.value }"
+          :style="{ background: preset.value }"
+          :title="`备注颜色：${preset.label}`"
+          :aria-label="`备注颜色：${preset.label}`"
+          :data-testid="`note-color-${preset.className}`"
+          @click="color = preset.value"
+        ></button>
+      </div>
       <div class="np-foot">
         <div class="np-actions">
           <button

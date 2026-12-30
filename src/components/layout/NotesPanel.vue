@@ -20,6 +20,7 @@ import {
   clearNotesOf,
   isTextNote,
   loadNotes,
+  noteMarker,
   noteSnippet,
   noteUi,
   notesOf,
@@ -270,6 +271,15 @@ async function onClearConfirmed() {
             <span v-else class="note-badge mono note-badge-pos" data-testid="note-badge-position">
               P{{ note.page }} · <AppIcon name="crosshair" :size="10" />位置
             </span>
+            <!-- 颜色圆点（v0.4.3/B）：带色的备注才画（预设色内联色值、旧四色走 hl-* 类） -->
+            <span
+              v-if="note.color"
+              class="note-dot"
+              :class="noteMarker(note.color).class"
+              :style="noteMarker(note.color).style"
+              :data-testid="`note-color-dot-${note.color}`"
+              :title="note.color"
+            ></span>
             <!-- 来源小标签（五期 P5B2/D1）：原文描边、译文实底，一眼分得出在哪一侧加的。 -->
             <span
               class="note-side mono"
@@ -442,6 +452,29 @@ async function onClearConfirmed() {
   border-radius: var(--radius-sm);
   color: var(--fg-2);
   white-space: nowrap;
+}
+
+/* 颜色圆点（v0.4.3/B）：只给带色的备注画（预设色内联色值、旧四色走 hl-* 类）；
+   深浅主题都描一圈深墨细线，浅色页上也看得清。 */
+.note-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 3px;
+  border: 1px solid var(--note-ink-line);
+  border-radius: var(--radius-pill);
+}
+.note-dot.hl-yellow {
+  background: var(--hl-yellow);
+}
+.note-dot.hl-green {
+  background: var(--hl-green);
+}
+.note-dot.hl-blue {
+  background: var(--hl-blue);
+}
+.note-dot.hl-pink {
+  background: var(--hl-pink);
 }
 
 .note-side.is-translated {

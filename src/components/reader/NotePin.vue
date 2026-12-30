@@ -11,7 +11,7 @@
  */
 import { computed, onBeforeUnmount, ref } from "vue";
 import type { NoteRecord } from "../../api/annotations";
-import { noteColorClass } from "../../reader/annotationStore";
+import { noteMarker } from "../../reader/annotationStore";
 import AppIcon from "../common/AppIcon.vue";
 import NoteHoverCard from "./NoteHoverCard.vue";
 
@@ -33,7 +33,10 @@ const rootEl = ref<HTMLElement | null>(null);
 
 const empty = computed(() => props.note.content.trim() === "");
 /** R4 之前建的备注带颜色：图钉用对应的底色；无色就是中性的 surface-warm。 */
-const colorClass = computed(() => noteColorClass(props.note.color));
+// v0.4.3/B：预设色的色值直接画在图钉上（旧四色沿用 hl-* 类）；无色没有内联样式。
+const marker = computed(() => noteMarker(props.note.color));
+const colorClass = computed(() => marker.value.class);
+const chipStyle = computed(() => marker.value.style);
 
 // ---------- 位置与拖动（松手才保存；拖动时只改本地预览坐标） ----------
 const dragPos = ref<{ x: number; y: number } | null>(null);
@@ -155,6 +158,7 @@ onBeforeUnmount(() => {
       type="button"
       class="note-pin"
       :class="[colorClass, { dragging, 'is-empty': empty }]"
+      :style="chipStyle"
       data-testid="note-pin-button"
       :aria-label="empty ? '位置备注（还没写内容）' : '位置备注图钉'"
       :title="empty ? '位置备注（还没写内容）：点一下补写；按住可拖动' : undefined"

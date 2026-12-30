@@ -300,6 +300,22 @@
 .note-pin.hl-pink {
   background: var(--hl-pink);
 }
+
+/* ── 预设色（v0.4.3/B）：色值由模板内联画上去（存库的就是这个色值），
+   这里只管「带色标记」的墨色与描边——两套主题下图标都读得清。 ── */
+.note-pin.has-color {
+  color: var(--note-ink);
+}
+.note-flag.has-color {
+  color: var(--note-ink);
+  background: var(--bg);
+  border: 1px solid var(--note-ink-line);
+  border-radius: 3px;
+}
+.note-flag.has-color:hover {
+  color: var(--note-ink);
+  filter: brightness(0.94);
+}
 .note-pop-pin {
   display: flex;
   margin-bottom: 6px;
@@ -421,6 +437,36 @@
   display: flex;
   gap: 6px;
   flex: none;
+}
+/* 预设色板行（v0.4.3/B）：无色 + 六色；行可换行，色块总数远小于一行宽度，不会撑破浮层。 */
+.np-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.np-color {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--note-ink-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.np-color.is-none {
+  background: var(--bg);
+  /* 斜杠示「无色」 */
+  background-image: linear-gradient(
+    135deg,
+    transparent calc(50% - 1px),
+    var(--note-ink-line) 50%,
+    transparent calc(50% + 1px)
+  );
+}
+.np-color.is-on {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
 }
 
 /* ── 文档内搜索（三期 R4/T6；原型 page-1）────────────────────────

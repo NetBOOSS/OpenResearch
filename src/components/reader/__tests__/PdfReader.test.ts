@@ -2107,8 +2107,9 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
     // 浮层离页顶够远：放图钉上面；图钉离左缘只有 200px，320 宽的浮层放不下：左缘对齐。
     expect(editor(wrapper, 2).classes()).toContain("is-above");
     expect(editor(wrapper, 2).classes()).toContain("is-left");
-    // 浮层里没有色板（底色是独立功能）。
-    expect(editor(wrapper, 2).find(".note-swatch, .swatch").exists()).toBe(false);
+    // v0.4.3/B：浮层里有预设色板行（无色 + 六色）；默认选中「无色」。
+    expect(editor(wrapper, 2).find('[data-testid="note-colors"]').exists()).toBe(true);
+    expect(editor(wrapper, 2).find('[data-testid="note-color-none"]').classes()).toContain("is-on");
     expect(document.activeElement).toBe(editorText(wrapper, 2).element);
     expect(wrapper.find('[data-testid="annotations-draft-hint"]').exists()).toBe(true);
 
@@ -2173,6 +2174,39 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
     });
     expect(editor(wrapper, 1).exists()).toBe(false);
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
+  });
+
+  it("添加备注时选预设色（v0.4.3/B）：色存进备注，图钉带色；编辑同一枚备注的浮层没有色板", async () => {
+    stubRects({
+      "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 },
+    });
+    const wrapper = await openReader(true);
+    await placeAt(wrapper, 1, 300, 400);
+
+    await editor(wrapper, 1).find('[data-testid="note-color-nc-orange"]').trigger("click");
+    await editorText(wrapper, 1).setValue("带色的位置备注");
+    await editor(wrapper, 1).find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+
+    expect(annotationMocks.createNote).toHaveBeenLastCalledWith(7, {
+      page: 1,
+      posX: 0.3,
+      posY: 0.4,
+      color: "#ffab76",
+      content: "带色的位置备注",
+    });
+    // 图钉跟着色：has-color 类 + 内联色值（jsdom 把色值序列化成 rgb()）；不是旧四色的 hl-*。
+    const pin = pinButton(wrapper, 100);
+    expect(pin.classes()).toContain("has-color");
+    expect(pin.attributes("style")).toContain("background: rgb(255, 171, 118)");
+    expect(pin.classes()).not.toContain("hl-yellow");
+
+    // 编辑这条备注：浮层开着但没有色板行（颜色只在添加时选）。
+    await pin.trigger("click");
+    await nextTick();
+    expect(editor(wrapper, 1).exists()).toBe(true);
+    expect(editor(wrapper, 1).find('[data-testid="note-colors"]').exists()).toBe(false);
+    await editor(wrapper, 1).find('[data-testid="note-cancel"]').trigger("click");
   });
 
   it("Enter 保存、Esc 取消；没写内容时保存 / Enter / 点别处都只是收起，不建空备注；输入法组字时的回车是上屏", async () => {
@@ -2780,7 +2814,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     await editor(wrapper, 2).find('[data-testid="note-save"]').trigger("click");
     await flushPromises();
 
-    // 存的是文字锚：偏移 + 引文，不带位置；来源记「原文」（五期 P5B2/D1）。
+    // 存的是文字锚：偏移 + 引文，不带位置；来源记「原文」（五期 P5B2/D1）；没选色 = 无色。
     expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
       page: 2,
       textStart: 3,
@@ -2788,6 +2822,7 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       textQuote: "apply R-GCNs",
       content: "这两个任务的定义",
       side: "original",
+      color: "",
     });
     expect(editor(wrapper, 2).exists()).toBe(false);
     expect(wrapped(wrapper, 2, '.note-hl[data-note-id="100"]').map(textOf)).toEqual([
@@ -2798,6 +2833,38 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
       "这两个任务的定义",
     );
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 1");
+  });
+
+  it("添加备注时选预设色（v0.4.3/B）：色存进备注，行尾角标带色", async () => {
+    const wrapper = await openReader();
+    selectInLayer(wrapper, 2, 3, 15);
+    await rightClick(wrapper, 2);
+    await wrapper.find('[data-testid="ctx-note"]').trigger("click");
+    await nextTick();
+
+    // 点青色色块再保存：色值跟着一起存。
+    await wrapper.find('[data-testid="note-color-nc-teal"]').trigger("click");
+    await editorText(wrapper, 2).setValue("带色的文字备注");
+    await editor(wrapper, 2).find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+
+    expect(annotationMocks.createNote).toHaveBeenCalledWith(7, {
+      page: 2,
+      textStart: 3,
+      textEnd: 15,
+      textQuote: "apply R-GCNs",
+      content: "带色的文字备注",
+      side: "original",
+      color: "#6fd3c2",
+    });
+    // 角标跟着色：has-color 类 + 内联色值（jsdom 把色值序列化成 rgb()）；包裹与锚点照旧。
+    const flagButton = flagOf(wrapper, 100).find('[data-testid="note-flag-button"]');
+    expect(flagButton.classes()).toContain("has-color");
+    expect(flagButton.attributes("style")).toContain("background: rgb(111, 211, 194)");
+    expect(wrapped(wrapper, 2, '.note-hl[data-note-id="100"]').map(textOf)).toEqual([
+      "apply ",
+      "R-GCNs",
+    ]);
   });
 
   it("没选文字、或选的不是阅读器文本层里的文字：不出菜单，交给系统", async () => {

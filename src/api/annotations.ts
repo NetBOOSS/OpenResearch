@@ -23,7 +23,7 @@ export interface NoteRecord {
   posX: number;
   /** 位置锚：相对页面高度的纵向位置（0..1）；文字锚为 0 */
   posY: number;
-  /** 位置锚的调色板颜色（十六进制）；文字锚不着色，存默认色 */
+  /** 备注的颜色（v0.4.3 预设色或旧四色的十六进制）；空串 = 无色 / 默认 */
   color: string;
   /** 正文；允许为空串 */
   content: string;
