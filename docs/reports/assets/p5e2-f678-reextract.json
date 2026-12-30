@@ -1,0 +1,419 @@
+{
+  "paperId": 9,
+  "sectionKey": "0",
+  "elapsedMs": 191642,
+  "paneBefore": {
+    "extraction": "已抽取 466 条",
+    "digest": "",
+    "generating": 0,
+    "sectionOpen": true,
+    "relations": "全部关系 27 条 ›",
+    "terms": [
+      "证据图推理 · Evidential Graph Reasoning",
+      "复合算子",
+      "知识图谱三元组 · knowledge graph triples",
+      "检索增强生成 · retrieval-augmented generation",
+      "AVeriTeC（自动验证数据集） · AVeriTeC",
+      "图检索增强生成 · Graph-RAG",
+      "符号融合 · symbolic fusion",
+      "符号层"
+    ],
+    "points": 5
+  },
+  "paneAfter": {
+    "extraction": "已抽取 363 条",
+    "digest": "",
+    "generating": 0,
+    "sectionOpen": true,
+    "relations": "全部关系 24 条 ›",
+    "terms": [
+      "证据图推理 · Evidential Graph Reasoning",
+      "检索增强生成 · RAG",
+      "图检索增强生成 · Graph-RAG",
+      "graph belief function",
+      "幻觉 · hallucination",
+      "组合算子 · Compositional operators",
+      "登普斯特-谢弗赋值网络 · Dempster–Shafer valuation network",
+      "事实验证 · fact verification"
+    ],
+    "points": 5
+  },
+  "relationsOpenBefore": 27,
+  "relationsOpenAfter": 24,
+  "timeline": [
+    {
+      "ms": 101,
+      "extraction": "抽取排队中",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 2140,
+      "extraction": "抽取中 0/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 6208,
+      "extraction": "抽取中 1/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 8247,
+      "extraction": "抽取中 2/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 14370,
+      "extraction": "抽取中 3/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 20503,
+      "extraction": "抽取中 4/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 24594,
+      "extraction": "抽取中 5/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 30723,
+      "extraction": "抽取中 6/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 34820,
+      "extraction": "抽取中 7/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 40963,
+      "extraction": "抽取中 8/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 45055,
+      "extraction": "抽取中 9/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 48637,
+      "extraction": "抽取中 10/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 52726,
+      "extraction": "抽取中 11/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 58867,
+      "extraction": "抽取中 12/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 62962,
+      "extraction": "抽取中 13/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 67046,
+      "extraction": "抽取中 14/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 73174,
+      "extraction": "抽取中 15/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 77271,
+      "extraction": "抽取中 16/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 81353,
+      "extraction": "抽取中 17/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 87489,
+      "extraction": "抽取中 18/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 91581,
+      "extraction": "抽取中 19/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 97211,
+      "extraction": "抽取中 20/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 99253,
+      "extraction": "抽取中 21/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 103334,
+      "extraction": "抽取中 22/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 111517,
+      "extraction": "抽取中 23/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 117637,
+      "extraction": "抽取中 24/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 121728,
+      "extraction": "抽取中 25/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 123774,
+      "extraction": "抽取中 26/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 127866,
+      "extraction": "抽取中 27/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 131948,
+      "extraction": "抽取中 28/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 138087,
+      "extraction": "抽取中 29/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 142180,
+      "extraction": "抽取中 30/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 146274,
+      "extraction": "抽取中 31/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 151884,
+      "extraction": "抽取中 32/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 155977,
+      "extraction": "抽取中 33/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 158024,
+      "extraction": "抽取中 34/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 164158,
+      "extraction": "抽取中 35/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 166202,
+      "extraction": "抽取中 36/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 172331,
+      "extraction": "抽取中 37/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 176420,
+      "extraction": "抽取中 38/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 178468,
+      "extraction": "抽取中 39/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 182563,
+      "extraction": "抽取中 40/41",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    },
+    {
+      "ms": 188690,
+      "extraction": "已抽取 363 条",
+      "digest": "",
+      "pending": [],
+      "generating": 0
+    }
+  ],
+  "kg": {
+    "runsBefore": [
+      {
+        "id": 5,
+        "status": "done",
+        "model": "deepseek-flash",
+        "segmentsTotal": 41,
+        "segmentsDone": 41,
+        "triples": 466,
+        "promptTokens": 29367,
+        "completionTokens": 11178,
+        "error": "",
+        "startedAt": "2026-12-28 12:36:42",
+        "finishedAt": "2026-12-28 12:37:57"
+      }
+    ],
+    "runsAfter": [
+      {
+        "id": 5,
+        "status": "done",
+        "model": "glm-5.3-flash",
+        "segmentsTotal": 41,
+        "segmentsDone": 41,
+        "triples": 363,
+        "promptTokens": 31639,
+        "completionTokens": 13464,
+        "error": "",
+        "startedAt": "2026-12-30 00:16:54",
+        "finishedAt": "2026-12-30 00:20:01"
+      }
+    ],
+    "relationsBefore": 431,
+    "relationsAfter": 333,
+    "relationSetSame": false,
+    "entitiesBefore": 459,
+    "entitiesAfter": 351
+  },
+  "digest": {
+    "rowsBefore": 27,
+    "rowsAfter": 27,
+    "changed": [],
+    "untouched": [
+      "0",
+      "1",
+      "2",
+      "2.0",
+      "2.1",
+      "3",
+      "3.0",
+      "3.1",
+      "3.2",
+      "4",
+      "5.0",
+      "5.1",
+      "5.2",
+      "5.3.0",
+      "5.4",
+      "5.7",
+      "6",
+      "7",
+      "8",
+      "8.0",
+      "9.0",
+      "10",
+      "11.0",
+      "11.0.0",
+      "12",
+      "14",
+      "15"
+    ],
+    "removed": []
+  },
+  "pageErrors": []
+}

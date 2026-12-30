@@ -1,0 +1,27 @@
+paper 9: 27 行，状态 {'done': 27}；留下来的要点 110 条
+记了丢东西的节 20 个：[('0', 'Introduction', 5, 1), ('1', 'Related Work', 5, 2), ('2.1', 'Graph Belief Function', 4, 3), ('3.0', 'Experimental Setup', 5, 5), ('3.1', 'Experiments', 5, 5), ('3.2', 'Analysis', 5, 6), ('4', 'Conclusion', 5, 1), ('5.0', 'Evidence Context Construction Details', 5, 3), ('5.1', 'LLM-guided Graph Extraction', 5, 1), ('5.2', 'Graph Extractions Analyses', 4, 2), ('5.3.0', 'Indirect Entity Identification', 5, 2), ('5.4', 'Entity Contextualization:', 5, 1), ('5.7', 'Details of Validation and Score Generation', 5, 1), ('6', 'Triple Extraction Statistics', 3, 3), ('7', 'Computational cost', 5, 2), ('9.0', 'Yager conflict mass', 5, 4), ('10', 'Cost-sensitive Verdict Rule', 5, 2), ('11.0.0', 'Sensitivity to  and', 4, 4), ('12', 'Cross-LLM analysis', 2, 4), ('14', 'L1 versus L2 BBA construction', 1, 2)]
+按原因： {'point:overlong': 24, 'point:extra': 19, 'point:unsupported': 9, 'summary:unsupported': 2} ；合计 54 条；一节最多 6 条
+-- point:extra
+    [1 Related Work] AVeriTeC 的冲突证据与证据不足类最难，基线 F1 低，有的系统为零分。
+    [1 Related Work] 本文融合对所有来源做单一 n 元乘积，对证据顺序不变。
+    [3.0 Experimental Setup] Answer 上仅剔除 13%，因其证据直接针对声明。
+    [3.0 Experimental Setup] 用 GPT-4.1 少样本思维链抽证据图，选它是因 API 稳定而非质量。
+    [3.0 Experimental Setup] 检索用 Qwen3-Embedding-0.6B，阈值 τ=0.60。
+    [3.0 Experimental Setup] 文本基线用 FAISS，图基线用适配的 GraphRAG。
+-- point:overlong
+    [0 Introduction] 用Dempster–Shafer推理器给三元组赋支持/反驳度，融合后证据不足即弃权。
+    [2.1 Graph Belief Function] 证据极性用五点量表，+2直接支持到−2直接反驳；Wi是证据关系属性而非LLM置信度。
+    [3.0 Experimental Setup] 三个基准 Answer/Gold/Docs 噪声递增，用训练集前 1,200 条声明。
+    [3.1 Experiments] Gold/Docs/Answer 无极性三元组比例为 85.1%/91.6%/59.1%。
+    [3.1 Experiments] 被驳斥声明多数证据反方向：Answer 18.1% 到 PubHealth 49.7%。
+    [3.1 Experiments] 基线有 Vanilla-LLM、RAG、GraphRAG Adapted-Summary。
+-- point:unsupported
+    [2.1 Graph Belief Function] 复合节点原始BBA按自适应λφ混合LLM估计与算子界。
+    [2.1 Graph Belief Function] κ为反驳极性三元组归一化计数，范围[0,1]，无需额外模型调用。
+    [3.2 Analysis] PubHealth 上准确率 67.75 对 67.07 略升。
+    [3.2 Analysis] macro-F1 则由 56.45 降至 54.03。
+    [5.2 Graph Extractions Analyses] 其余为 Ent/Triple 与 Duplicate%。
+    [5.2 Graph Extractions Analyses] Ent/Triple 落在 0.79–1.21，无畸形或自指结构。
+-- summary:unsupported
+    [4 Conclusion] 结论总结 EGR 方法、实验结果、局限与伦理考量，并展望与智能体检索结合的未来方向。
+    [14 L1 versus L2 BBA construction] 本节将平方振幅替换为线性振幅 m_i=max(E_i,0) 并在固定其余配置下对比 L1 与 L2 BBA 构建，结果见表 13。

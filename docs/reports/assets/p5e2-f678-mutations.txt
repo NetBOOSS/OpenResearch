@@ -1,0 +1,33 @@
+P5E2 验收后补三件（F6 开关、F7 退路、F8 丢的条目有记录）的变异检查小结。
+
+做法：把产品代码里对应的那一处判断改坏，只跑新写的那几条用例，看会不会红；每处改坏跑完即恢复，
+最后核对文件与变异前一致（校验和相同）。日志在草稿区 p5e2/f678/mut-<线名>-M*.log；改坏的是哪一行，
+见 mutate-f6.sh / mutate-f7.sh / mutate-f8.sh。
+
+## F6
+- M1 改坏「面板不管开关，照写「要点生成中…」」：1 failed | 27 passed (28)；红的用例：「自动生成要点」关着（P5E2/F6）：状态行写「自动生成要点已关 · 去设置」，没有进度、不写生成中
+- M2 改坏「开关关着时状态行照写进度」：1 failed | 27 passed (28)；红的用例：「自动生成要点」关着（P5E2/F6）：状态行写「自动生成要点已关 · 去设置」，没有进度、不写生成中
+- M3 改坏「设置页的勾选框不读总览（恒勾着）」：1 failed | 9 passed (10)；红的用例：「自动生成要点」（五期 E-2/F6）：勾选框以总览里的开关为准，缺省勾着
+- M4 改坏「拨了不转告设置页（不发 changed）」：1 failed | 9 passed (10)；红的用例：拨一下「自动生成要点」：发命令、转告设置页（changed）
+- M5 改坏「开关关着时轮询不减速」：1 failed | 11 passed (12)；红的用例：「自动生成要点」关着（P5E2/F6）：读数里报出来；有节排队也读得慢一些，开关打开了回到 1.5 秒
+- M6 改坏「后台 step 不看开关」：0 passed; 1 failed; 0 ignored; 0 measured; 465 filtered out;；红的用例：brain::digest::tests::the_auto_digest_switch_pauses_the_queue
+
+## F7
+- M1 改坏「没有 low 这一档（被拒直接去掉参数）」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::a_switch_the_model_always_rejects_lands_on_the_low_effort
+- M2 改坏「只有 low 这一档（low 被拒不再去掉参数）」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::a_rejected_thinking_switch_falls_back_to_low_then_to_plain
+- M3 改坏「本来就是 low 的端点也重发一遍 low」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::an_endpoint_already_at_low_skips_the_low_rung
+- M4 改坏「没有参数可发的端点也去发 low」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::an_endpoint_without_a_switch_never_sends_low
+- M5 改坏「low 那一回其实没带参数」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::a_switch_the_model_always_rejects_lands_on_the_low_effort
+- M6 改坏「流式那一条不走阶梯」：0 passed; 1 failed; 0 ignored; 0 measured; 471 filtered out;；红的用例：llm::tests::rejected_thinking_switch_is_retried_before_the_stream_starts
+
+## F8
+- M1 改坏「超出 5 条上限的不记」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::validate_records_what_it_drops
+- M2 改坏「改写那一回没改出来的超长原稿不记」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M3 改坏「替换时不认「没有改写顶上来」」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M4 改坏「生成成功时不写 dropped_json（写空数组）」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M5 改坏「输入变了不清记录」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M6 改坏「这一回没生成出来时不清记录」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M7 改坏「读者重试时不清记录」：17 passed; 1 failed; 0 ignored; 0 measured; 453 filtered out;；红的用例：brain::digest::tests::a_section_keeps_what_it_dropped
+- M8 改坏「换了段号的改写不算顶上来」：17 passed; 1 failed; 0 ignored; 0 measured; 454 filtered out;；红的用例：brain::digest::tests::rewritten_points_go_back_where_the_long_one_was
+
+一共 20 处，20 处有用例红。

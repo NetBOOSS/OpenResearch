@@ -1,0 +1,679 @@
+{
+  "paper": 9,
+  "rows": 27,
+  "status": {
+    "done": 27
+  },
+  "kept": 110,
+  "sectionsWithDropped": [
+    [
+      "0",
+      "Introduction",
+      5,
+      1
+    ],
+    [
+      "1",
+      "Related Work",
+      5,
+      2
+    ],
+    [
+      "2.1",
+      "Graph Belief Function",
+      4,
+      3
+    ],
+    [
+      "3.0",
+      "Experimental Setup",
+      5,
+      5
+    ],
+    [
+      "3.1",
+      "Experiments",
+      5,
+      5
+    ],
+    [
+      "3.2",
+      "Analysis",
+      5,
+      6
+    ],
+    [
+      "4",
+      "Conclusion",
+      5,
+      1
+    ],
+    [
+      "5.0",
+      "Evidence Context Construction Details",
+      5,
+      3
+    ],
+    [
+      "5.1",
+      "LLM-guided Graph Extraction",
+      5,
+      1
+    ],
+    [
+      "5.2",
+      "Graph Extractions Analyses",
+      4,
+      2
+    ],
+    [
+      "5.3.0",
+      "Indirect Entity Identification",
+      5,
+      2
+    ],
+    [
+      "5.4",
+      "Entity Contextualization:",
+      5,
+      1
+    ],
+    [
+      "5.7",
+      "Details of Validation and Score Generation",
+      5,
+      1
+    ],
+    [
+      "6",
+      "Triple Extraction Statistics",
+      3,
+      3
+    ],
+    [
+      "7",
+      "Computational cost",
+      5,
+      2
+    ],
+    [
+      "9.0",
+      "Yager conflict mass",
+      5,
+      4
+    ],
+    [
+      "10",
+      "Cost-sensitive Verdict Rule",
+      5,
+      2
+    ],
+    [
+      "11.0.0",
+      "Sensitivity to  and",
+      4,
+      4
+    ],
+    [
+      "12",
+      "Cross-LLM analysis",
+      2,
+      4
+    ],
+    [
+      "14",
+      "L1 versus L2 BBA construction",
+      1,
+      2
+    ]
+  ],
+  "byReason": {
+    "point:overlong": 24,
+    "point:extra": 19,
+    "point:unsupported": 9,
+    "summary:unsupported": 2
+  },
+  "longest": 6,
+  "detail": [
+    {
+      "key": "0",
+      "title": "Introduction",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "用Dempster–Shafer推理器给三元组赋支持/反驳度，融合后证据不足即弃权。",
+      "source": 7,
+      "chars": 42,
+      "kept": 5
+    },
+    {
+      "key": "1",
+      "title": "Related Work",
+      "kind": "point",
+      "reason": "extra",
+      "text": "AVeriTeC 的冲突证据与证据不足类最难，基线 F1 低，有的系统为零分。",
+      "source": 5,
+      "chars": 39,
+      "kept": 5
+    },
+    {
+      "key": "1",
+      "title": "Related Work",
+      "kind": "point",
+      "reason": "extra",
+      "text": "本文融合对所有来源做单一 n 元乘积，对证据顺序不变。",
+      "source": 6,
+      "chars": 27,
+      "kept": 5
+    },
+    {
+      "key": "2.1",
+      "title": "Graph Belief Function",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "证据极性用五点量表，+2直接支持到−2直接反驳；Wi是证据关系属性而非LLM置信度。",
+      "source": 2,
+      "chars": 42,
+      "kept": 4
+    },
+    {
+      "key": "2.1",
+      "title": "Graph Belief Function",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "复合节点原始BBA按自适应λφ混合LLM估计与算子界。",
+      "source": 16,
+      "chars": 27,
+      "kept": 4
+    },
+    {
+      "key": "2.1",
+      "title": "Graph Belief Function",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "κ为反驳极性三元组归一化计数，范围[0,1]，无需额外模型调用。",
+      "source": 23,
+      "chars": 32,
+      "kept": 4
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "kind": "point",
+      "reason": "extra",
+      "text": "Answer 上仅剔除 13%，因其证据直接针对声明。",
+      "source": 5,
+      "chars": 27,
+      "kept": 5
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "kind": "point",
+      "reason": "extra",
+      "text": "用 GPT-4.1 少样本思维链抽证据图，选它是因 API 稳定而非质量。",
+      "source": 6,
+      "chars": 37,
+      "kept": 5
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "kind": "point",
+      "reason": "extra",
+      "text": "检索用 Qwen3-Embedding-0.6B，阈值 τ=0.60。",
+      "source": 6,
+      "chars": 35,
+      "kept": 5
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "kind": "point",
+      "reason": "extra",
+      "text": "文本基线用 FAISS，图基线用适配的 GraphRAG。",
+      "source": 6,
+      "chars": 29,
+      "kept": 5
+    },
+    {
+      "key": "3.0",
+      "title": "Experimental Setup",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "三个基准 Answer/Gold/Docs 噪声递增，用训练集前 1,200 条声明。",
+      "source": 1,
+      "chars": 43,
+      "kept": 5
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Gold/Docs/Answer 无极性三元组比例为 85.1%/91.6%/59.1%。",
+      "source": 2,
+      "chars": 45,
+      "kept": 5
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "被驳斥声明多数证据反方向：Answer 18.1% 到 PubHealth 49.7%。",
+      "source": 2,
+      "chars": 44,
+      "kept": 5
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "基线有 Vanilla-LLM、RAG、GraphRAG Adapted-Summary。",
+      "source": 3,
+      "chars": 45,
+      "kept": 5
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Docs 分层层判定率从 32.9% 升至 55.6%，准确率 55.10 升至 70.98。",
+      "source": 8,
+      "chars": 47,
+      "kept": 5
+    },
+    {
+      "key": "3.1",
+      "title": "Experiments",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "被驳斥声明的多数证据反方向比例从 Answer 18.1% 到 PubHealth 49.7%；notenough-evidence 达 67–93%。",
+      "source": 2,
+      "chars": 76,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "PubHealth 上准确率 67.75 对 67.07 略升。",
+      "source": 4,
+      "chars": 32,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "macro-F1 则由 56.45 降至 54.03。",
+      "source": 4,
+      "chars": 27,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "extra",
+      "text": "Docs 的匹配三元组中 91.6% 为中性。",
+      "source": 6,
+      "chars": 23,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "extra",
+      "text": "独立 H-GBF 承诺率 55.6%，承诺准确率 70.98%。",
+      "source": 6,
+      "chars": 32,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "extra",
+      "text": "Llama 仅对 2–19% 的论断生成复合标识符，GPT-4.1 约 ∼96%。",
+      "source": 8,
+      "chars": 41,
+      "kept": 5
+    },
+    {
+      "key": "3.2",
+      "title": "Analysis",
+      "kind": "point",
+      "reason": "extra",
+      "text": "H-GBF 因此退化为扁平融合，性能受限于组标识符的组合能力。",
+      "source": 8,
+      "chars": 31,
+      "kept": 5
+    },
+    {
+      "key": "4",
+      "title": "Conclusion",
+      "kind": "summary",
+      "reason": "unsupported",
+      "text": "结论总结 EGR 方法、实验结果、局限与伦理考量，并展望与智能体检索结合的未来方向。",
+      "source": 0,
+      "chars": 42,
+      "kept": 5
+    },
+    {
+      "key": "5.0",
+      "title": "Evidence Context Construction Details",
+      "kind": "point",
+      "reason": "extra",
+      "text": "匹配实体及其一跳邻居构成断言上下文图 Gctx=(V,E)。",
+      "source": 4,
+      "chars": 30,
+      "kept": 5
+    },
+    {
+      "key": "5.0",
+      "title": "Evidence Context Construction Details",
+      "kind": "point",
+      "reason": "extra",
+      "text": "用全斯坦纳树算法聚合连接终端集合 T 的最小斯坦纳树边集。",
+      "source": 5,
+      "chars": 29,
+      "kept": 5
+    },
+    {
+      "key": "5.0",
+      "title": "Evidence Context Construction Details",
+      "kind": "point",
+      "reason": "extra",
+      "text": "返回紧凑子图保留短多跳连接，数秒内算完，再剪枝至两跳邻域供 GBF 推理器使用。",
+      "source": 6,
+      "chars": 40,
+      "kept": 5
+    },
+    {
+      "key": "5.1",
+      "title": "LLM-guided Graph Extraction",
+      "kind": "point",
+      "reason": "extra",
+      "text": "后处理强制结构一致并为主题实体分配唯一标识符。",
+      "source": 7,
+      "chars": 23,
+      "kept": 5
+    },
+    {
+      "key": "5.2",
+      "title": "Graph Extractions Analyses",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "其余为 Ent/Triple 与 Duplicate%。",
+      "source": 1,
+      "chars": 28,
+      "kept": 4
+    },
+    {
+      "key": "5.2",
+      "title": "Graph Extractions Analyses",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "Ent/Triple 落在 0.79–1.21，无畸形或自指结构。",
+      "source": 3,
+      "chars": 33,
+      "kept": 4
+    },
+    {
+      "key": "5.3.0",
+      "title": "Indirect Entity Identification",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Claim 2 涉及 Trump，证据仅以 Mr. President 隐含提及。",
+      "source": 1,
+      "chars": 41,
+      "kept": 5
+    },
+    {
+      "key": "5.3.0",
+      "title": "Indirect Entity Identification",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "生成紧凑独特的 (relation_type, property_value) 对。",
+      "source": 4,
+      "chars": 42,
+      "kept": 5
+    },
+    {
+      "key": "5.4",
+      "title": "Entity Contextualization:",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "KGQA 与 Graph-RAG 通常提供推理实体至多 2 跳邻域，不适合大规模抽取。",
+      "source": 1,
+      "chars": 43,
+      "kept": 5
+    },
+    {
+      "key": "5.7",
+      "title": "Details of Validation and Score Generation",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "标签为 CONFIRMED、REJECTED 或 INSUFFICIENT_EVIDENCE。",
+      "source": 4,
+      "chars": 47,
+      "kept": 5
+    },
+    {
+      "key": "6",
+      "title": "Triple Extraction Statistics",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Gold 和 Docs 在门控丢弃 87–88% 三元组，Answer 仅 13%。",
+      "source": 3,
+      "chars": 42,
+      "kept": 3
+    },
+    {
+      "key": "6",
+      "title": "Triple Extraction Statistics",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "间接极性三元组平均强度 ¯W∈[0.36,0.51]，质量 ¯mC≈0.1。",
+      "source": 4,
+      "chars": 38,
+      "kept": 3
+    },
+    {
+      "key": "6",
+      "title": "Triple Extraction Statistics",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "证据预算跨一个数量级：Answer 每论断 5.3 个匹配三元组，Docs 92.2 个。",
+      "source": 3,
+      "chars": 45,
+      "kept": 3
+    },
+    {
+      "key": "7",
+      "title": "Computational cost",
+      "kind": "point",
+      "reason": "extra",
+      "text": "分数缓存后 GBF 不再增加 LLM 调用，消融复用缓存。",
+      "source": 3,
+      "chars": 29,
+      "kept": 5
+    },
+    {
+      "key": "7",
+      "title": "Computational cost",
+      "kind": "point",
+      "reason": "extra",
+      "text": "实验在 Intel Xeon Platinum 8480+ 节点运行。",
+      "source": 3,
+      "chars": 35,
+      "kept": 5
+    },
+    {
+      "key": "9.0",
+      "title": "Yager conflict mass",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Yager 把冲突 K 并入 m(Θ)，不可观测；作者用缓存 L2 BBA 重算 K。",
+      "source": 1,
+      "chars": 43,
+      "kept": 5
+    },
+    {
+      "key": "9.0",
+      "title": "Yager conflict mass",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "平均 K：PubHealth 0.21，Gold 0.16，Docs 0.11，Answer 0.03。",
+      "source": 1,
+      "chars": 52,
+      "kept": 5
+    },
+    {
+      "key": "9.0",
+      "title": "Yager conflict mass",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "原始 m(∅) 自冲突，随来源数增长趋于 1；Docs 上 Cohen's d 仅 0.08。",
+      "source": 6,
+      "chars": 47,
+      "kept": 5
+    },
+    {
+      "key": "9.0",
+      "title": "Yager conflict mass",
+      "kind": "point",
+      "reason": "extra",
+      "text": "无知驱动的弃权是冲突驱动的 3–6 倍。",
+      "source": 8,
+      "chars": 20,
+      "kept": 5
+    },
+    {
+      "key": "10",
+      "title": "Cost-sensitive Verdict Rule",
+      "kind": "point",
+      "reason": "extra",
+      "text": "两基准上 79–86% 判定来自延迟决策而非融合。",
+      "source": 5,
+      "chars": 25,
+      "kept": 5
+    },
+    {
+      "key": "10",
+      "title": "Cost-sensitive Verdict Rule",
+      "kind": "point",
+      "reason": "extra",
+      "text": "结论：主结果的两项差距是决策规则的产物；部署中保留未加权规则。",
+      "source": 5,
+      "chars": 31,
+      "kept": 5
+    },
+    {
+      "key": "11.0.0",
+      "title": "Sensitivity to  and",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "κ 固定于 [0,1]，且缩放至 0.5×–1.5×；γφ 固定于 [0,1]。",
+      "source": 1,
+      "chars": 40,
+      "kept": 4
+    },
+    {
+      "key": "11.0.0",
+      "title": "Sensitivity to  and",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Answer 和 Gold 上影响有限：κ 最多变 1.48 点，γφ 变 1.18 点。",
+      "source": 1,
+      "chars": 45,
+      "kept": 4
+    },
+    {
+      "key": "11.0.0",
+      "title": "Sensitivity to  and",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Answer 和 Gold 上影响有限：κ 最多变 1.48 点，γφ 最多变 1.18 点。",
+      "source": 1,
+      "chars": 47,
+      "kept": 4
+    },
+    {
+      "key": "11.0.0",
+      "title": "Sensitivity to  and",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Docs 和 PubHealth 上变化更大，达 5.70 和 3.63 点，且两参数方向一致单调。",
+      "source": 1,
+      "chars": 50,
+      "kept": 4
+    },
+    {
+      "key": "12",
+      "title": "Cross-LLM analysis",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "Llama在Gold、Answer、Docs仅7.3%、19.2%、2.0%声明输出复合体，GPT-4.1约96%。",
+      "source": 1,
+      "chars": 58,
+      "kept": 2
+    },
+    {
+      "key": "12",
+      "title": "Cross-LLM analysis",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "层级为空时归NEI，Docs上准确率66.83对67.03，与Vanilla难以区分。",
+      "source": 1,
+      "chars": 43,
+      "kept": 2
+    },
+    {
+      "key": "12",
+      "title": "Cross-LLM analysis",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "三模型REJ精确率57.4%、67.3%、56.2%（95% CI重叠），统计上无差异。",
+      "source": 2,
+      "chars": 44,
+      "kept": 2
+    },
+    {
+      "key": "12",
+      "title": "Cross-LLM analysis",
+      "kind": "point",
+      "reason": "overlong",
+      "text": "层级为空时归NEI，Docs上与Vanilla难以区分（66.83对67.03）。",
+      "source": 1,
+      "chars": 41,
+      "kept": 2
+    },
+    {
+      "key": "14",
+      "title": "L1 versus L2 BBA construction",
+      "kind": "summary",
+      "reason": "unsupported",
+      "text": "本节将平方振幅替换为线性振幅 m_i=max(E_i,0) 并在固定其余配置下对比 L1 与 L2 BBA 构建，结果见表 13。",
+      "source": 0,
+      "chars": 65,
+      "kept": 1
+    },
+    {
+      "key": "14",
+      "title": "L1 versus L2 BBA construction",
+      "kind": "point",
+      "reason": "unsupported",
+      "text": "除替换项外保持已部署配置其余组件固定，结果见表 13。",
+      "source": 3,
+      "chars": 27,
+      "kept": 1
+    }
+  ]
+}

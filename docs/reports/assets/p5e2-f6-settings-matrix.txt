@@ -1,0 +1,8 @@
+size=960x600 toolbox=default exit=0  Tests 2 passed | 10 skipped (12) 
+size=960x600 toolbox=560 exit=0  Tests 2 passed | 10 skipped (12) 
+size=1100x800 toolbox=default exit=0  Tests 2 passed | 10 skipped (12) 
+size=1100x800 toolbox=560 exit=0  Tests 2 passed | 10 skipped (12) 
+size=1280x800 toolbox=default exit=0  Tests 2 passed | 10 skipped (12) 
+size=1280x800 toolbox=560 exit=0  Tests 2 passed | 10 skipped (12) 
+size=1440x900 toolbox=default exit=0  Tests 2 passed | 10 skipped (12) 
+size=1440x900 toolbox=560 exit=0  Tests 2 passed | 10 skipped (12) 

@@ -53,6 +53,19 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-overflow-split-probe-rb.txt  (1,011 字节)
   p5e2-gates-rb.txt  (5,323 字节)
 
+三、验收后按五条拍板补三件的读数（报告第十四节）：开关在真实链路上关 / 开各量一遍、丢的条目、F7 之后重抽、护栏矩阵、变异检查与门禁的小结：
+  p5e2-f6-switch.json  (23,816 字节)
+  p5e2-f678-dropped.json  (16,317 字节)
+  p5e2-f678-dropped-stats.txt  (3,167 字节)
+  p5e2-f678-unsupported-why.txt  (2,238 字节)
+  p5e2-f678-digest-rows.json  (24,243 字节)
+  p5e2-f678-digest-db-stats.txt  (504 字节)
+  p5e2-f678-reextract.json  (8,434 字节)
+  p5e2-overflow-matrix-f678.txt  (828 字节)
+  p5e2-f6-settings-matrix.txt  (558 字节)
+  p5e2-f678-mutations.txt  (4,540 字节)
+  p5e2-f678-gates.txt  (1,282 字节)
+
 截图：
   p5e2-f5-outline-current.png
   p5e2-f5-outline-collapsed.png
@@ -99,5 +112,11 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-rb2-outline-expanded.png
   p5e2-resync-before.png
   p5e2-resync-after.png
+  p5e2-f6-switch-off.png
+  p5e2-f6-switch-on.png
+  p5e2-f678-reextract-before.png
+  p5e2-f678-reextract-after.png
+  p5e2-f6-settings-1100.png
+  p5e2-f6-settings-1440.png
 
 文本文件拷进仓库前过了一遍「像 Key 的字符串」检查（长的随机串 / Bearer / sk- 开头），没有命中。

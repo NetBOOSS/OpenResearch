@@ -1,0 +1,1241 @@
+{
+  "paperId": 9,
+  "offSeconds": 12,
+  "offTimeline": [
+    {
+      "ms": 13,
+      "db": {
+        "rows": {},
+        "touched": "",
+        "setting": "off"
+      },
+      "pane": {
+        "text": "",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 0,
+        "total": 0,
+        "pending": 0
+      }
+    },
+    {
+      "ms": 532,
+      "db": {
+        "rows": {
+          "queued": 27
+        },
+        "touched": "2026-12-30 00:14:21",
+        "setting": "off"
+      },
+      "pane": {
+        "text": "",
+        "button": "自动生成要点已关 · 去设置",
+        "generating": 0
+      },
+      "readout": {
+        "done": 0,
+        "total": 27,
+        "pending": 27
+      }
+    }
+  ],
+  "whileOff": {
+    "ms": 532,
+    "db": {
+      "rows": {
+        "queued": 27
+      },
+      "touched": "2026-12-30 00:14:21",
+      "setting": "off"
+    },
+    "pane": {
+      "text": "",
+      "button": "自动生成要点已关 · 去设置",
+      "generating": 0
+    },
+    "readout": {
+      "done": 0,
+      "total": 27,
+      "pending": 27
+    }
+  },
+  "onTimeline": [
+    {
+      "ms": 16,
+      "db": {
+        "rows": {
+          "queued": 27
+        },
+        "touched": "2026-12-30 00:14:21",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "",
+        "button": "自动生成要点已关 · 去设置",
+        "generating": 0
+      },
+      "readout": {
+        "done": 0,
+        "total": 27,
+        "pending": 27,
+        "autoDigest": false
+      }
+    },
+    {
+      "ms": 739,
+      "db": {
+        "rows": {
+          "queued": 26,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:34",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "",
+        "button": "自动生成要点已关 · 去设置",
+        "generating": 0
+      },
+      "readout": {
+        "done": 0,
+        "total": 27,
+        "pending": 27,
+        "autoDigest": false
+      }
+    },
+    {
+      "ms": 4342,
+      "db": {
+        "rows": {
+          "queued": 26,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:34",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 0/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 0,
+        "total": 27,
+        "pending": 27,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 7213,
+      "db": {
+        "rows": {
+          "done": 1,
+          "queued": 25,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:40",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 1/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 1,
+        "total": 27,
+        "pending": 26,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 11539,
+      "db": {
+        "rows": {
+          "done": 2,
+          "queued": 24,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:45",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 2/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 2,
+        "total": 27,
+        "pending": 25,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 13703,
+      "db": {
+        "rows": {
+          "done": 3,
+          "queued": 23,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:47",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 2/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 2,
+        "total": 27,
+        "pending": 25,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 14425,
+      "db": {
+        "rows": {
+          "done": 3,
+          "queued": 23,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:47",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 3/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 3,
+        "total": 27,
+        "pending": 24,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 15859,
+      "db": {
+        "rows": {
+          "done": 4,
+          "queued": 22,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:50",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 4/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 4,
+        "total": 27,
+        "pending": 23,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 23792,
+      "db": {
+        "rows": {
+          "done": 5,
+          "queued": 21,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:57",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 5/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 5,
+        "total": 27,
+        "pending": 22,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 24511,
+      "db": {
+        "rows": {
+          "done": 6,
+          "queued": 20,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:58",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 5/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 5,
+        "total": 27,
+        "pending": 22,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 25233,
+      "db": {
+        "rows": {
+          "done": 6,
+          "queued": 20,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:14:58",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 6/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 6,
+        "total": 27,
+        "pending": 21,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 31675,
+      "db": {
+        "rows": {
+          "done": 7,
+          "queued": 19,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:05",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 6/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 6,
+        "total": 27,
+        "pending": 21,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 32400,
+      "db": {
+        "rows": {
+          "done": 7,
+          "queued": 19,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:05",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 7/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 6,
+        "total": 27,
+        "pending": 21,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 33124,
+      "db": {
+        "rows": {
+          "done": 7,
+          "queued": 19,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:05",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 7/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 7,
+        "total": 27,
+        "pending": 20,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 39631,
+      "db": {
+        "rows": {
+          "done": 8,
+          "queued": 18,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:13",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 7/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 7,
+        "total": 27,
+        "pending": 20,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 40350,
+      "db": {
+        "rows": {
+          "done": 8,
+          "queued": 18,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:13",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 8/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 8,
+        "total": 27,
+        "pending": 19,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 50446,
+      "db": {
+        "rows": {
+          "done": 9,
+          "queued": 17,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:24",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 8/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 8,
+        "total": 27,
+        "pending": 19,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 51168,
+      "db": {
+        "rows": {
+          "done": 9,
+          "queued": 17,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:24",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 9/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 9,
+        "total": 27,
+        "pending": 18,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 54044,
+      "db": {
+        "rows": {
+          "done": 10,
+          "queued": 16,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:27",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 9/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 9,
+        "total": 27,
+        "pending": 18,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 55488,
+      "db": {
+        "rows": {
+          "done": 10,
+          "queued": 16,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:27",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 10/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 10,
+        "total": 27,
+        "pending": 17,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 59098,
+      "db": {
+        "rows": {
+          "done": 11,
+          "queued": 15,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:33",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 10/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 10,
+        "total": 27,
+        "pending": 17,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 59820,
+      "db": {
+        "rows": {
+          "done": 11,
+          "queued": 15,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:33",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 11/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 11,
+        "total": 27,
+        "pending": 16,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 64135,
+      "db": {
+        "rows": {
+          "done": 12,
+          "queued": 14,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:37",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 12/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 12,
+        "total": 27,
+        "pending": 15,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 69900,
+      "db": {
+        "rows": {
+          "done": 13,
+          "queued": 13,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:43",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 12/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 12,
+        "total": 27,
+        "pending": 15,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 70622,
+      "db": {
+        "rows": {
+          "done": 13,
+          "queued": 13,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:43",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 13/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 13,
+        "total": 27,
+        "pending": 14,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 74951,
+      "db": {
+        "rows": {
+          "done": 14,
+          "queued": 12,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:49",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 13/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 13,
+        "total": 27,
+        "pending": 14,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 76392,
+      "db": {
+        "rows": {
+          "done": 14,
+          "queued": 12,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:49",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 14/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 14,
+        "total": 27,
+        "pending": 13,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 80717,
+      "db": {
+        "rows": {
+          "done": 15,
+          "queued": 11,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:54",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 14/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 14,
+        "total": 27,
+        "pending": 13,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 81439,
+      "db": {
+        "rows": {
+          "done": 15,
+          "queued": 11,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:54",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 15/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 15,
+        "total": 27,
+        "pending": 12,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 85766,
+      "db": {
+        "rows": {
+          "done": 16,
+          "queued": 10,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:59",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 15/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 15,
+        "total": 27,
+        "pending": 12,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 87208,
+      "db": {
+        "rows": {
+          "done": 16,
+          "queued": 10,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:15:59",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 16/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 16,
+        "total": 27,
+        "pending": 11,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 91519,
+      "db": {
+        "rows": {
+          "done": 17,
+          "queued": 9,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:05",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 17/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 17,
+        "total": 27,
+        "pending": 10,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 96569,
+      "db": {
+        "rows": {
+          "done": 18,
+          "queued": 8,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:10",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 17/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 17,
+        "total": 27,
+        "pending": 10,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 98008,
+      "db": {
+        "rows": {
+          "done": 18,
+          "queued": 8,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:10",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 18/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 18,
+        "total": 27,
+        "pending": 9,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 99448,
+      "db": {
+        "rows": {
+          "done": 19,
+          "queued": 7,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:13",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 18/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 18,
+        "total": 27,
+        "pending": 9,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 100891,
+      "db": {
+        "rows": {
+          "done": 19,
+          "queued": 7,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:13",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 19/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 19,
+        "total": 27,
+        "pending": 8,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 101613,
+      "db": {
+        "rows": {
+          "done": 20,
+          "queued": 6,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:15",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 19/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 19,
+        "total": 27,
+        "pending": 8,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 102332,
+      "db": {
+        "rows": {
+          "done": 20,
+          "queued": 6,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:15",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 20/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 20,
+        "total": 27,
+        "pending": 7,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 110252,
+      "db": {
+        "rows": {
+          "done": 21,
+          "queued": 5,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:23",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 20/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 20,
+        "total": 27,
+        "pending": 7,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 110973,
+      "db": {
+        "rows": {
+          "done": 21,
+          "queued": 5,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:23",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 21/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 20,
+        "total": 27,
+        "pending": 7,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 111684,
+      "db": {
+        "rows": {
+          "done": 21,
+          "queued": 5,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:23",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 21/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 21,
+        "total": 27,
+        "pending": 6,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 115295,
+      "db": {
+        "rows": {
+          "done": 22,
+          "queued": 4,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:28",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 21/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 21,
+        "total": 27,
+        "pending": 6,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 116017,
+      "db": {
+        "rows": {
+          "done": 22,
+          "queued": 4,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:28",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 22/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 22,
+        "total": 27,
+        "pending": 5,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 117454,
+      "db": {
+        "rows": {
+          "done": 23,
+          "queued": 3,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:31",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 23/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 23,
+        "total": 27,
+        "pending": 4,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 122508,
+      "db": {
+        "rows": {
+          "done": 24,
+          "queued": 2,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:36",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 23/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 23,
+        "total": 27,
+        "pending": 4,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 123230,
+      "db": {
+        "rows": {
+          "done": 24,
+          "queued": 2,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:36",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 24/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 24,
+        "total": 27,
+        "pending": 3,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 128285,
+      "db": {
+        "rows": {
+          "done": 25,
+          "queued": 1,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:42",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 24/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 24,
+        "total": 27,
+        "pending": 3,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 129724,
+      "db": {
+        "rows": {
+          "done": 25,
+          "queued": 1,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:42",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 25/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 25,
+        "total": 27,
+        "pending": 2,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 130445,
+      "db": {
+        "rows": {
+          "done": 26,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:44",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 25/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 25,
+        "total": 27,
+        "pending": 2,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 131163,
+      "db": {
+        "rows": {
+          "done": 26,
+          "running": 1
+        },
+        "touched": "2026-12-30 00:16:44",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "要点生成 26/27",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 26,
+        "total": 27,
+        "pending": 1,
+        "autoDigest": true
+      }
+    },
+    {
+      "ms": 135479,
+      "db": {
+        "rows": {
+          "done": 27
+        },
+        "touched": "2026-12-30 00:16:49",
+        "setting": "on"
+      },
+      "pane": {
+        "text": "",
+        "button": "",
+        "generating": 0
+      },
+      "readout": {
+        "done": 27,
+        "total": 27,
+        "pending": 0,
+        "autoDigest": true
+      }
+    }
+  ],
+  "firstChangeMs": 16,
+  "allDoneMs": 135479,
+  "final": {
+    "rows": {
+      "done": 27
+    },
+    "touched": "2026-12-30 00:16:49",
+    "setting": "on"
+  },
+  "pageErrors": []
+}
