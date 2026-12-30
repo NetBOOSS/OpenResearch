@@ -15,7 +15,7 @@
  */
 
 import { createServer, type ViteDevServer } from "vite";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { chromium, webkit, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,13 @@ if (OUT_DIR) {
  */
 export const TOOLBOX_WIDTH = process.env.OVERFLOW_TOOLBOX_WIDTH ?? "";
 
+/**
+ * 用哪个引擎：默认本机的 Google Chrome（门禁）；设 OVERFLOW_BROWSER=webkit 用 Playwright 的 WebKit
+ * （与 Tauri 窗口的 WKWebView 同一族引擎——取证在它上面也跑一遍，mix-blend-mode、Range 的行矩形
+ * 这些引擎相关的东西才量得到）。WebKit 的构建要 `npx playwright install webkit` 装过。
+ */
+export const BROWSER_ENGINE = process.env.OVERFLOW_BROWSER === "webkit" ? "webkit" : "chrome";
+
 export interface Harness {
   browser: Browser;
   context: BrowserContext;
@@ -60,7 +67,9 @@ export interface Harness {
  */
 export async function launchBrowser(): Promise<Browser | null> {
   try {
-    return await chromium.launch({ channel: "chrome", headless: true });
+    return BROWSER_ENGINE === "webkit"
+      ? await webkit.launch({ headless: true })
+      : await chromium.launch({ channel: "chrome", headless: true });
   } catch {
     return null;
   }

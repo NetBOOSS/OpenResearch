@@ -120,6 +120,22 @@ const DATA = {
       progressPercent: 0,
       createdAt: AT,
     },
+    {
+      // 五期 UX2/A 取证用：两页的手写样本，第 2 页整页空白——知识跳转落到那一页时没有版面块，
+      // 走「未找到出处」那一档（什么都不画、提示）。
+      id: 6,
+      collectionId: null,
+      title: "Blank Page Sample",
+      authors: "",
+      year: 2026,
+      journal: "",
+      remarks: "",
+      filePath: "papers/blank-page.pdf",
+      currentPage: 1,
+      totalPages: 2,
+      progressPercent: 0,
+      createdAt: AT,
+    },
   ],
   collections: [
     {
@@ -431,7 +447,9 @@ function installFakeBackend(data: {
       ? "/src-tauri/tests/fixtures/1810.04805.pdf"
       : paperId === 4
         ? "/src-tauri/tests/fixtures/1902.10197.pdf"
-        : data.pdfUrl;
+        : paperId === 6
+          ? "/src/__tests__/overflow/fixtures/blank-page.pdf"
+          : data.pdfUrl;
 
   const handlers: Record<string, (args: Record<string, never>) => unknown> = {
     get_setting: (args) => data.settings[String(args.key)] ?? null,

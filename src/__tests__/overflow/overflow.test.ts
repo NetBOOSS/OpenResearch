@@ -35,6 +35,7 @@ import path from "node:path";
 import {
   BRIDGE,
   OUT_DIR,
+  TOOLBOX_WIDTH,
   VIEWPORT,
   launchBrowser,
   openApp,
@@ -389,7 +390,8 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
    * 会话很多时它只能自己滚：下面的对话区（输入框 + 发送钮）不能被挤出窗口。
    * 只跑假后端——会话是点「+ 新会话」现建的，不去动联调桥的库。与上面共用浏览器和开发服务器。
    */
-  describe.skipIf(BACKEND !== "fake")("右栏历史会话很多时的布局", () => {
+  // 这两组量的是 AI 面板在默认宽度下的布局；宽度被 OVERFLOW_TOOLBOX_WIDTH 钉死时量的就不是它了，跳过。
+  describe.skipIf(BACKEND !== "fake" || TOOLBOX_WIDTH !== "")("右栏历史会话很多时的布局", () => {
     for (const size of SIZES) {
       const sizeLabel = `${size.width}×${size.height}`;
       for (const theme of THEMES) {
@@ -595,7 +597,7 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
    * 整框在窗口里且不盖住头部、底色不透明；点「同意」就收起。
    * 假后端不产工具调用：待确认的请求直接放进页面里的对话状态（模块按地址取，和界面用的是同一份）。
    */
-  describe.skipIf(BACKEND !== "fake")("浮在内容上面的工具确认框", () => {
+  describe.skipIf(BACKEND !== "fake" || TOOLBOX_WIDTH !== "")("浮在内容上面的工具确认框", () => {
     for (const { shell, label, view, header, toolDock } of DIALOG_SHELLS) {
       for (const size of SIZES) {
         for (const theme of THEMES) {
@@ -688,7 +690,9 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
    * 「默认」标跟着挪、选中的还是这个会话自己那一档；提示条是一句话、只占一行；对话区（输入框 +
    * 发送钮）还在面板里、在窗口里，消息区没被挤没。只跑假后端——要去设置页点默认档，不动联调桥的库。
    */
-  describe.skipIf(BACKEND !== "fake")("右栏里的权限菜单与提示条", () => {
+  // 这一组自己管右栏宽度（默认那一轮不拖、最窄那一轮拖到 260）：外面用 OVERFLOW_TOOLBOX_WIDTH 把宽度
+  // 钉死的时候它量不到自己要的宽度，所以只在没钉宽度时跑（九格矩阵钉着宽度，这一组跳过）。
+  describe.skipIf(BACKEND !== "fake" || TOOLBOX_WIDTH !== "")("右栏里的权限菜单与提示条", () => {
     for (const dockWidth of [340, 260]) {
       for (const size of SIZES) {
         const sizeLabel = `${size.width}×${size.height}`;
