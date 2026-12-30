@@ -19,9 +19,20 @@ import {
   BUILD_VERSION,
   checkForUpdate,
   isDebugBuild,
+  recordUpdaterEvent,
   relaunchApp,
   type AvailableUpdate,
 } from "../api/updater";
+import {
+  nowIso,
+  sourceFromManifest,
+  type CheckEvent,
+  type CheckOutcome,
+  type InstallEvent,
+  type InstallOutcome,
+  type UpdaterEvent,
+  type UpdaterSource,
+} from "./telemetry";
 
 export type UpdaterStatus =
   | "idle"
@@ -54,6 +65,11 @@ interface UpdaterState {
   channelPending: boolean;
   /** 右下角的提示条这次运行里被收起了 */
   toastDismissed: boolean;
+  /**
+   * 这次运行里命中的更新来源（Gitee 镜像 / GitHub）；拿到清单后才有。设置页显示，埋点也记它。
+   * 清单来自哪个端点，下载地址就指向哪里，所以它就是「更新包从哪儿下载」。
+   */
+  lastSource: UpdaterSource | null;
 }
 
 function initialState(): UpdaterState {
@@ -67,10 +83,65 @@ function initialState(): UpdaterState {
     error: "",
     channelPending: false,
     toastDismissed: false,
+    lastSource: null,
   };
 }
 
 export const updater = reactive<UpdaterState>(initialState());
+
+/** 埋点只落本机；写失败（没有 Tauri IPC、磁盘满）不打扰读者，更新流程照常。 */
+function writeEvent(event: UpdaterEvent): void {
+  try {
+    void Promise.resolve(recordUpdaterEvent(event)).catch(() => undefined);
+  } catch {
+    // 埋点永远不该影响更新流程。
+  }
+}
+
+function baseEvent(update: AvailableUpdate | null, started: number, error: unknown) {
+  return {
+    ts: nowIso(),
+    source: update === null ? null : sourceFromManifest(update.manifest),
+    version: update === null ? null : update.version,
+    currentVersion: updater.currentVersion,
+    ms: Date.now() - started,
+    error: error === null ? null : describeLlmError(error),
+  };
+}
+
+function writeCheckEvent(
+  outcome: CheckOutcome,
+  update: AvailableUpdate | null,
+  silent: boolean,
+  started: number,
+  error: unknown,
+): void {
+  const event: CheckEvent = {
+    ...baseEvent(update, started, error),
+    kind: "check",
+    outcome,
+    silent,
+  };
+  writeEvent(event);
+}
+
+function writeInstallEvent(
+  outcome: InstallOutcome,
+  update: AvailableUpdate,
+  started: number,
+  bytes: number,
+  speedBps: number | null,
+  error: unknown,
+): void {
+  const event: InstallEvent = {
+    ...baseEvent(update, started, error),
+    kind: "install",
+    outcome,
+    bytes,
+    speedBps,
+  };
+  writeEvent(event);
+}
 
 /** 待装的更新包（带着插件那边的下载句柄）。界面状态之外的东西不放进 reactive。 */
 let pending: AvailableUpdate | null = null;
@@ -121,6 +192,7 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
   }
   const silent = options.silent === true;
   const previous = updater.status;
+  const started = Date.now();
   updater.status = "checking";
   updater.error = "";
   try {
@@ -130,6 +202,7 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
     if (update === null) {
       pending = null;
       updater.status = "upToDate";
+      writeCheckEvent("upToDate", null, silent, started, null);
       return;
     }
     pending = update;
@@ -137,9 +210,11 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
     updater.notes = update.notes;
     updater.downloadedBytes = 0;
     updater.totalBytes = null;
+    updater.lastSource = sourceFromManifest(update.manifest);
     // 手动查到的：设置页里已经写了新版本，右下角不再弹一遍。
     updater.toastDismissed = !silent;
     updater.status = "available";
+    writeCheckEvent("available", update, silent, started, null);
   } catch (error) {
     const message = describeLlmError(error);
     if (isChannelUnavailableMessage(message)) {
@@ -149,12 +224,14 @@ export async function checkForUpdates(options: { silent?: boolean } = {}): Promi
       updater.channelPending = true;
       updater.error = "";
       updater.status = silent ? previous : "idle";
+      writeCheckEvent("unavailable", null, silent, started, error);
       return;
     }
     updater.channelPending = false;
     // 静默那次失败：读者没要求检查，不值得为它弹一条错；回到检查前的样子。
     updater.status = silent ? previous : "error";
     updater.error = `${silent ? "上次检查没能完成" : "检查更新失败"}：${message}`;
+    writeCheckEvent("error", null, silent, started, error);
   }
 }
 
@@ -174,6 +251,8 @@ export async function installUpdate(): Promise<void> {
   if (update === null || busy()) {
     return;
   }
+  const started = Date.now();
+  let bytes = 0;
   updater.status = "downloading";
   updater.error = "";
   try {
@@ -181,8 +260,18 @@ export async function installUpdate(): Promise<void> {
       updater.status = phase;
       updater.downloadedBytes = downloaded;
       updater.totalBytes = total;
+      bytes = downloaded;
     });
     updater.status = "installed";
+    const ms = Date.now() - started;
+    writeInstallEvent(
+      "installed",
+      update,
+      started,
+      bytes,
+      ms > 0 ? Math.round((bytes / ms) * 1000) : null,
+      null,
+    );
     // 装好了直接重启（不经确认）。这一步抛错不算安装失败：新版本已经就位，
     // 只是没能自动重启——留在 installed 状态走「重启后生效」的手动提示。
     try {
@@ -193,6 +282,7 @@ export async function installUpdate(): Promise<void> {
   } catch (error) {
     // 包没装上：新版本还在，原因写明，读者可以再试一次。
     updater.status = "available";
+    writeInstallEvent("error", update, started, bytes, null, error);
     updater.error = `安装失败：${describeLlmError(error)}`;
   }
 }

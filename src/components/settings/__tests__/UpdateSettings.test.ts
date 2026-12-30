@@ -9,11 +9,19 @@ enableAutoUnmount(afterEach);
 const mocks = vi.hoisted(() => ({
   checkForUpdate: vi.fn(),
   isDebugBuild: vi.fn(),
+  recordUpdaterEvent: vi.fn(),
+  readUpdaterLog: vi.fn(),
 }));
 
 vi.mock("../../../api/updater", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/updater")>();
-  return { ...actual, checkForUpdate: mocks.checkForUpdate, isDebugBuild: mocks.isDebugBuild };
+  return {
+    ...actual,
+    checkForUpdate: mocks.checkForUpdate,
+    isDebugBuild: mocks.isDebugBuild,
+    recordUpdaterEvent: mocks.recordUpdaterEvent,
+    readUpdaterLog: mocks.readUpdaterLog,
+  };
 });
 
 type Report = (
@@ -27,6 +35,14 @@ function fakeUpdate(version = "0.2.0", script?: (report: Report) => void | Promi
     version,
     currentVersion: BUILD_VERSION,
     notes: "- 修复划选翻译偶尔不出现\n- 新增供应商预设",
+    manifest: {
+      platforms: {
+        "darwin-aarch64": {
+          signature: "SIG",
+          url: "https://gitee.com/netboss/OpenResearch/releases/download/v0.2.0/OpenResearch.app.tar.gz",
+        },
+      },
+    },
     install: vi.fn(async (onProgress?: Report) => {
       await script?.(onProgress ?? (() => undefined));
     }),
@@ -50,6 +66,7 @@ const resultText = (wrapper: Wrapper) => wrapper.find('[data-testid="update-resu
 beforeEach(() => {
   vi.clearAllMocks();
   resetUpdater();
+  mocks.recordUpdaterEvent.mockResolvedValue(undefined);
 });
 
 describe("UpdateSettings：设置页的「软件更新」分区（R2/T3；R4/T8 排成当前版本 + 说明 + 检查更新 + 读数）", () => {
@@ -205,5 +222,40 @@ describe("UpdateSettings：设置页的「软件更新」分区（R2/T3；R4/T8 
     );
     expect(wrapper.find('[data-testid="update-install"]').exists()).toBe(true);
     expect(statusText(wrapper)).toContain("发现新版本 0.2.0");
+  });
+
+  it("拿到清单后显示更新来源（Gitee 镜像）；没检查过时不显示", async () => {
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="update-source"]').exists()).toBe(false);
+    mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
+    await wrapper.find('[data-testid="update-check"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="update-source"]').text()).toContain("Gitee 镜像");
+  });
+
+  it("复制诊断信息：把最近 50 条汇总后写进剪贴板，读数显示已复制；不点不复制", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    mocks.readUpdaterLog.mockResolvedValue([
+      JSON.stringify({ kind: "install", outcome: "installed", source: "gitee" }),
+    ]);
+    const wrapper = await open();
+    expect(mocks.readUpdaterLog).not.toHaveBeenCalled();
+    await wrapper.find('[data-testid="update-copy-diagnostics"]').trigger("click");
+    await flushPromises();
+    expect(mocks.readUpdaterLog).toHaveBeenCalledWith(50);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain("OpenResearch 更新诊断");
+    expect(writeText.mock.calls[0][0]).toContain("insufficient-sample");
+    expect(wrapper.find('[data-testid="update-diagnostics-result"]').text()).toBe("✓ 已复制");
+    vi.unstubAllGlobals();
+  });
+
+  it("复制诊断信息：读不到日志（没有 Tauri IPC）时显示复制失败，不抛错", async () => {
+    mocks.readUpdaterLog.mockRejectedValue("no ipc");
+    const wrapper = await open();
+    await wrapper.find('[data-testid="update-copy-diagnostics"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="update-diagnostics-result"]').text()).toBe("✗ 复制失败");
   });
 });

@@ -35,12 +35,14 @@ describe("版本号", () => {
 });
 
 describe("更新通道的接线", () => {
-  it("更新清单的地址是 GitHub 发布页，走 https", () => {
+  it("更新清单的地址：先 Gitee 镜像（国内快），再 GitHub（权威源，兜底），都走 https", () => {
     const endpoints = tauriConf.plugins?.updater?.endpoints;
     expect(Array.isArray(endpoints)).toBe(true);
     expect(endpoints).toEqual([
+      "https://gitee.com/netboss/OpenResearch/releases/download/latest/latest.json",
       "https://github.com/NetBOOSS/OpenResearch/releases/latest/download/latest.json",
     ]);
+    expect((endpoints as string[]).every((endpoint) => endpoint.startsWith("https://"))).toBe(true);
   });
 
   it("内置了验签公钥（私钥在仓库外，不进 git）", () => {

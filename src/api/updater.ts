@@ -29,6 +29,8 @@ export interface AvailableUpdate {
   currentVersion: string;
   /** 发布说明；更新清单里没有就是空串 */
   notes: string;
+  /** 更新器拿到的整份清单（`platforms.<target>.url` 指向哪个源，更新包就从哪里下载；埋点据此判断来源） */
+  manifest: Record<string, unknown>;
   /**
    * 下载并安装。macOS 上装完不会自动重启，要重启应用才用上新版本。
    * `onProgress` 每收到一块数据回调一次，下载结束时带一次 `installing`。
@@ -50,6 +52,10 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
     version: update.version,
     currentVersion: update.currentVersion,
     notes: typeof update.body === "string" ? update.body : "",
+    manifest:
+      update.rawJson && typeof update.rawJson === "object" && !Array.isArray(update.rawJson)
+        ? update.rawJson
+        : {},
     install: async (onProgress) => {
       let downloaded = 0;
       let total: number | null = null;
@@ -86,4 +92,17 @@ export async function isDebugBuild(): Promise<boolean> {
  */
 export function relaunchApp(): Promise<void> {
   return invoke("relaunch_app");
+}
+
+/**
+ * 更新埋点（Gitee 镜像验收）：追加一行到应用数据目录的 updater-log.jsonl。只落本机、不上传。
+ * 事件的形状与判定线见 updater/telemetry。
+ */
+export function recordUpdaterEvent(event: object): Promise<void> {
+  return invoke("record_updater_event", { event });
+}
+
+/** 读最近 tail 条更新埋点（设置页「复制诊断信息」）。 */
+export function readUpdaterLog(tail: number): Promise<string[]> {
+  return invoke("read_updater_log", { tail });
 }
