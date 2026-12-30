@@ -206,9 +206,7 @@ describe("ChatView：整页聊天视图（R5-A/A1，owner 意见 1b/8/10a）", (
     const { wrapper } = await mountView();
 
     const right = wrapper.find('[data-testid="chat-view"] .header-right');
-    expect(right.find('[data-testid="chat-model-status"]').text()).toBe(
-      "科研助手 · 就绪 · qwen-test",
-    );
+    expect(right.find('[data-testid="chat-model-status"]').text()).toBe("科研助手 · qwen-test");
     expect(right.find('[data-testid="chat-clear"]').exists()).toBe(true);
     expect(right.find('[data-testid="permission-menu-toggle"]').exists()).toBe(true);
     // 整个视图里各只有一个（右栏不挂载）。

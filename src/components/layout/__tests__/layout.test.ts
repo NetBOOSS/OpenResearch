@@ -665,7 +665,9 @@ describe("App 设置页（R1/T4）", () => {
     // 首页 + 右栏：两个控件都在右栏里（权限菜单在科研助手那一行，清空钮在对话面板的作用域行）。
     expect(wrapper.findAll('[data-testid="permission-menu-toggle"]')).toHaveLength(1);
     expect(inside("permission-menu-toggle", "tool-dock")).toHaveLength(1);
-    expect(wrapper.find('.backend-row [data-testid="permission-menu-toggle"]').exists()).toBe(true);
+    expect(wrapper.find('.assistant-head [data-testid="permission-menu-toggle"]').exists()).toBe(
+      true,
+    );
     expect(wrapper.findAll('[data-testid="chat-clear"]')).toHaveLength(1);
     expect(inside("chat-clear", "tool-dock")).toHaveLength(1);
     expect(wrapper.find('[data-testid="chat-panel"] [data-testid="chat-clear"]').exists()).toBe(

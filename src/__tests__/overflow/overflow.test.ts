@@ -490,7 +490,7 @@ describe.skipIf(browser === null)(`双主题溢出护栏 · ${BACKEND}`, () => {
     return {
       dock: rect('[data-testid="tool-dock"]'),
       panel: rect(PICK),
-      statusRow: rect(`${PICK}.backend-row`),
+      statusRow: rect(`${PICK}.assistant-head`),
       toggle: rect(`${PICK}[data-testid="permission-menu-toggle"]`),
       menu: rect(`${PICK}[data-testid="permission-menu"]`),
       banner: rect(`${PICK}[data-testid="permission-banner"]`),

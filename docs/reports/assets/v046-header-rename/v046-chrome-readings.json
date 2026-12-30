@@ -1,0 +1,499 @@
+{
+  "header": [
+    {
+      "dockWidth": 400,
+      "head": {
+        "w": 375,
+        "h": 44,
+        "top": 101,
+        "left": 1053
+      },
+      "title": {
+        "w": 48,
+        "h": 17,
+        "top": 114,
+        "left": 1081
+      },
+      "titleVisible": true,
+      "titleLines": 1,
+      "visibleTitleLines": 1,
+      "visibleTitleHeight": 17,
+      "short": {
+        "w": 0,
+        "h": 0,
+        "top": 0,
+        "left": 0
+      },
+      "shortVisible": false,
+      "titleText": "科研助手",
+      "shortText": "助手",
+      "headText": "科研助手\nbridge\n·\nfake-model",
+      "state": null,
+      "buttons": [
+        {
+          "testid": "assistant-new",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1301
+          },
+          "display": "flex",
+          "title": "新对话",
+          "aria": "新对话"
+        },
+        {
+          "testid": "permission-menu-toggle",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1331
+          },
+          "display": "flex",
+          "title": "这个会话的权限：请求批准——存笔记、入库、联网检索要不要先问你",
+          "aria": "会话权限：请求批准"
+        },
+        {
+          "testid": "assistant-more-trigger",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1361
+          },
+          "display": "flex",
+          "title": "更多操作",
+          "aria": "更多操作"
+        },
+        {
+          "testid": "assistant-close",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1391
+          },
+          "display": "flex",
+          "title": "关闭",
+          "aria": "关闭"
+        }
+      ],
+      "modelLine": {
+        "w": 137.5,
+        "h": 21,
+        "top": 112.5,
+        "left": 1134
+      }
+    },
+    {
+      "dockWidth": 340,
+      "head": {
+        "w": 315,
+        "h": 44,
+        "top": 101,
+        "left": 1113
+      },
+      "title": {
+        "w": 48,
+        "h": 17,
+        "top": 114,
+        "left": 1141
+      },
+      "titleVisible": true,
+      "titleLines": 1,
+      "visibleTitleLines": 1,
+      "visibleTitleHeight": 17,
+      "short": {
+        "w": 0,
+        "h": 0,
+        "top": 0,
+        "left": 0
+      },
+      "shortVisible": false,
+      "titleText": "科研助手",
+      "shortText": "助手",
+      "headText": "科研助手\nbridge\n·\nfake-model",
+      "state": null,
+      "buttons": [
+        {
+          "testid": "assistant-new",
+          "rect": {
+            "w": 0,
+            "h": 0,
+            "top": 0,
+            "left": 0
+          },
+          "display": "none",
+          "title": "新对话",
+          "aria": "新对话"
+        },
+        {
+          "testid": "permission-menu-toggle",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1331
+          },
+          "display": "flex",
+          "title": "这个会话的权限：请求批准——存笔记、入库、联网检索要不要先问你",
+          "aria": "会话权限：请求批准"
+        },
+        {
+          "testid": "assistant-more-trigger",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1361
+          },
+          "display": "flex",
+          "title": "更多操作",
+          "aria": "更多操作"
+        },
+        {
+          "testid": "assistant-close",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1391
+          },
+          "display": "flex",
+          "title": "关闭",
+          "aria": "关闭"
+        }
+      ],
+      "modelLine": {
+        "w": 131,
+        "h": 21,
+        "top": 112.5,
+        "left": 1194
+      }
+    },
+    {
+      "dockWidth": 300,
+      "head": {
+        "w": 275,
+        "h": 44,
+        "top": 101,
+        "left": 1153
+      },
+      "title": {
+        "w": 48,
+        "h": 17,
+        "top": 114,
+        "left": 1181
+      },
+      "titleVisible": true,
+      "titleLines": 1,
+      "visibleTitleLines": 1,
+      "visibleTitleHeight": 17,
+      "short": {
+        "w": 0,
+        "h": 0,
+        "top": 0,
+        "left": 0
+      },
+      "shortVisible": false,
+      "titleText": "科研助手",
+      "shortText": "助手",
+      "headText": "科研助手\nbridge\n·\nfake-model",
+      "state": null,
+      "buttons": [
+        {
+          "testid": "assistant-new",
+          "rect": {
+            "w": 0,
+            "h": 0,
+            "top": 0,
+            "left": 0
+          },
+          "display": "none",
+          "title": "新对话",
+          "aria": "新对话"
+        },
+        {
+          "testid": "permission-menu-toggle",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1331
+          },
+          "display": "flex",
+          "title": "这个会话的权限：请求批准——存笔记、入库、联网检索要不要先问你",
+          "aria": "会话权限：请求批准"
+        },
+        {
+          "testid": "assistant-more-trigger",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1361
+          },
+          "display": "flex",
+          "title": "更多操作",
+          "aria": "更多操作"
+        },
+        {
+          "testid": "assistant-close",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1391
+          },
+          "display": "flex",
+          "title": "关闭",
+          "aria": "关闭"
+        }
+      ],
+      "modelLine": {
+        "w": 91,
+        "h": 21,
+        "top": 112.5,
+        "left": 1234
+      }
+    },
+    {
+      "dockWidth": 240,
+      "head": {
+        "w": 215,
+        "h": 44,
+        "top": 101,
+        "left": 1213
+      },
+      "title": {
+        "w": 0,
+        "h": 0,
+        "top": 0,
+        "left": 0
+      },
+      "titleVisible": false,
+      "titleLines": 0,
+      "visibleTitleLines": 1,
+      "visibleTitleHeight": 17,
+      "short": {
+        "w": 24,
+        "h": 17,
+        "top": 114,
+        "left": 1241
+      },
+      "shortVisible": true,
+      "titleText": "科研助手",
+      "shortText": "助手",
+      "headText": "助手",
+      "state": null,
+      "buttons": [
+        {
+          "testid": "assistant-new",
+          "rect": {
+            "w": 0,
+            "h": 0,
+            "top": 0,
+            "left": 0
+          },
+          "display": "none",
+          "title": "新对话",
+          "aria": "新对话"
+        },
+        {
+          "testid": "permission-menu-toggle",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1361
+          },
+          "display": "flex",
+          "title": "这个会话的权限：请求批准——存笔记、入库、联网检索要不要先问你",
+          "aria": "会话权限：请求批准"
+        },
+        {
+          "testid": "assistant-more-trigger",
+          "rect": {
+            "w": 28,
+            "h": 28,
+            "top": 109,
+            "left": 1391
+          },
+          "display": "flex",
+          "title": "更多操作",
+          "aria": "更多操作"
+        },
+        {
+          "testid": "assistant-close",
+          "rect": {
+            "w": 0,
+            "h": 0,
+            "top": 0,
+            "left": 0
+          },
+          "display": "none",
+          "title": "关闭",
+          "aria": "关闭"
+        }
+      ],
+      "modelLine": {
+        "w": 0,
+        "h": 0,
+        "top": 0,
+        "left": 0
+      }
+    }
+  ],
+  "moreMenu": [
+    {
+      "dockWidth": 400,
+      "items": [
+        {
+          "testid": "assistant-more-new",
+          "text": "新对话",
+          "visible": false,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-log",
+          "text": "日志",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-close",
+          "text": "收起工具箱",
+          "visible": false,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "dockWidth": 340,
+      "items": [
+        {
+          "testid": "assistant-more-new",
+          "text": "新对话",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-log",
+          "text": "日志",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-close",
+          "text": "收起工具箱",
+          "visible": false,
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "dockWidth": 240,
+      "items": [
+        {
+          "testid": "assistant-more-new",
+          "text": "新对话",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-log",
+          "text": "日志",
+          "visible": true,
+          "disabled": false
+        },
+        {
+          "testid": "assistant-more-close",
+          "text": "收起工具箱",
+          "visible": true,
+          "disabled": false
+        }
+      ]
+    }
+  ],
+  "permission": {
+    "options": 4,
+    "checked": "permission-option-ask",
+    "caption": "存笔记、入库、联网检索，每一步都先问你。"
+  },
+  "rename": {
+    "before": {
+      "row": {
+        "h": 30,
+        "top": 207.5,
+        "bottom": 237.5
+      },
+      "name": {
+        "h": 18,
+        "top": 213.5,
+        "left": 61
+      }
+    },
+    "editing": {
+      "rowH": 30,
+      "inputH": 18,
+      "inputTopInRow": 6,
+      "inputInRow": true,
+      "inputsInRow": 1,
+      "cancelExists": false,
+      "selectionStart": 0,
+      "selectionEnd": 5,
+      "value": "注意力机制"
+    },
+    "afterEsc": {
+      "row": {
+        "h": 30,
+        "top": 207.5,
+        "bottom": 237.5
+      },
+      "inputGone": true
+    },
+    "f2": 1,
+    "menu": {
+      "exists": true,
+      "items": [
+        "重命名"
+      ]
+    },
+    "fromMenu": 1,
+    "invalid": {
+      "exists": true,
+      "ariaInvalid": "true",
+      "value": "注意力机制",
+      "toast": "名称不能为空",
+      "actionsInRow": false
+    },
+    "afterBlur": 0,
+    "duplicate": {
+      "toast": "名称不能为空已有同名目录",
+      "ariaInvalid": "true"
+    },
+    "illegal": {
+      "toast": "名称不能为空已有同名目录名称不能包含 / \\ : * ? \" < > |",
+      "ariaInvalid": "true"
+    },
+    "committed": {
+      "inputGone": true,
+      "renamed": true
+    },
+    "imeStillEditing": 1,
+    "paperBefore": {
+      "h": 28
+    },
+    "paperEditing": {
+      "rowH": 28,
+      "inputInRow": true,
+      "cancelExists": false,
+      "value": "Attention Is All You Need",
+      "selectionEnd": 25
+    },
+    "paperAfter": {
+      "h": 28
+    }
+  }
+}

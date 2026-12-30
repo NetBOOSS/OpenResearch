@@ -104,16 +104,28 @@ describe("AiPanel 科研助手状态（二期 B7；R2/T1 起唯一的回答方�
   it("R2/T1：没有回答方式切换，只有一个「科研助手」标签", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountPanel();
-    expect(wrapper.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    // 标题里同时渲染全名与短名（容器查询整词切换，窄栏才露「助手」）；读全名那一个。
+    expect(wrapper.find('[data-testid="agent-backend-label"] .assistant-title-full').text()).toBe(
+      "科研助手",
+    );
+    expect(wrapper.find('[data-testid="agent-backend-label"] .assistant-title-short').text()).toBe(
+      "助手",
+    );
     // 三个切换按钮（科研助手 / Claude / 直连模型）都不在了。
     expect(wrapper.find('[data-testid="agent-backend-pi"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="agent-backend-claude"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="agent-backend-direct"]').exists()).toBe(false);
   });
 
-  it("状态芯片显示科研助手的状态：就绪 / 启动中 / 重启中 / 已降级 / 未检测到", async () => {
+  it("空闲态不显示任何状态（v0.4.6 #2：「就绪」整个去掉，不留变体）", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    const wrapper = await mountPanel();
+    expect(chip(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-testid="active-provider"]').text()).not.toContain("就绪");
+  });
+
+  it("有事才显示状态：启动中 / 重启中 / 已降级 / 未检测到 / 未启动", async () => {
     const cases: Array<[AgentBackendStatus["state"], string]> = [
-      ["ready", "就绪"],
       ["starting", "启动中…"],
       ["restarting", "重启中…"],
       ["degraded", "已降级"],
@@ -136,13 +148,18 @@ describe("AiPanel 科研助手状态（二期 B7；R2/T1 起唯一的回答方�
     );
     const wrapper = await mountPanel();
     expect(chip(wrapper).exists()).toBe(false);
-    expect(wrapper.find('[data-testid="agent-log-reveal"]').exists()).toBe(false);
+    // 日志在「更多」里：没有记录时置灰（不是不渲染，菜单不空）。
+    const trigger = wrapper.find('[data-testid="assistant-more-trigger"]');
+    await trigger.trigger("click");
+    const log = wrapper.find('[data-testid="assistant-more-log"]');
+    expect(log.exists()).toBe(true);
+    expect(log.attributes("disabled")).toBeDefined();
   });
 
   it("这一轮压缩中、启动中、停止中时，芯片先显示轮次的状态", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     const wrapper = await mountPanel();
-    expect(chip(wrapper).text()).toBe("就绪");
+    expect(chip(wrapper).exists()).toBe(false);
 
     chat.turnStatus = "compacting";
     await flushPromises();
@@ -159,14 +176,33 @@ describe("AiPanel 科研助手状态（二期 B7；R2/T1 起唯一的回答方�
 
     chat.turnStatus = null;
     await flushPromises();
-    expect(chip(wrapper).text()).toBe("就绪");
+    expect(chip(wrapper).exists()).toBe(false);
   });
 
-  it("「日志」在 Finder 里显示科研助手的运行日志", async () => {
+  it("生成中：头部底边 2px 进度条 +「生成中」短词；空闲态没有进度条", async () => {
+    mocks.listModelProviders.mockResolvedValue([]);
+    const wrapper = await mountPanel();
+    expect(wrapper.find(".assistant-progress").exists()).toBe(false);
+
+    chat.sending = true;
+    chat.turnStatus = null;
+    chat.backendState = "ready";
+    await flushPromises();
+    expect(chip(wrapper).text()).toBe("生成中");
+    expect(wrapper.find(".assistant-progress").exists()).toBe(true);
+
+    chat.sending = false;
+    await flushPromises();
+    expect(chip(wrapper).exists()).toBe(false);
+    expect(wrapper.find(".assistant-progress").exists()).toBe(false);
+  });
+
+  it("「更多」里的「日志」在 Finder 里显示科研助手的运行日志", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     mocks.revealItemInDir.mockResolvedValue(undefined);
     const wrapper = await mountPanel();
-    await wrapper.find('[data-testid="agent-log-reveal"]').trigger("click");
+    await wrapper.find('[data-testid="assistant-more-trigger"]').trigger("click");
+    await wrapper.find('[data-testid="assistant-more-log"]').trigger("click");
     expect(mocks.revealItemInDir).toHaveBeenCalledWith("/tmp/logs/sidecar.log");
   });
 });
@@ -505,8 +541,10 @@ describe("AiPanel 会话权限与清空当前对话（三期 R5-A/A4；R5-C 交�
     await openConversation(null);
     const wrapper = await mountPanel();
 
-    const row = wrapper.find(".backend-row");
-    expect(row.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    const row = wrapper.find(".assistant-head");
+    expect(row.find('[data-testid="agent-backend-label"] .assistant-title-full').text()).toBe(
+      "科研助手",
+    );
     expect(row.find('[data-testid="permission-menu-toggle"]').exists()).toBe(true);
     expect(row.find('[data-testid="permission-current"]').text()).toBe("接受编辑");
     // 两个控件各只有一个，清空钮在对话面板里、作用域芯片的同一行。
@@ -574,7 +612,9 @@ describe("AiPanel v0.4.3/A2：模型一行 + 历史会话默认折叠", () => {
     const wrapper = await mountPanel();
 
     const row = wrapper.find('[data-testid="active-provider"]');
-    expect(row.find('[data-testid="agent-backend-label"]').text()).toBe("科研助手");
+    expect(row.find('[data-testid="agent-backend-label"] .assistant-title-full').text()).toBe(
+      "科研助手",
+    );
     // 名字与模型收进同一行容器（原来是「当前模型」标签 / 名字 / 模型各占一行）。
     const line = row.find('[data-testid="active-provider-model-line"]');
     expect(line.exists()).toBe(true);

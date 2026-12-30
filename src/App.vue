@@ -14,6 +14,7 @@ import KnowledgeFullscreen from "./components/knowledge/KnowledgeFullscreen.vue"
 import BrainView from "./components/knowledge/BrainView.vue";
 import UpdateToast from "./components/layout/UpdateToast.vue";
 import PermissionDialog from "./components/ai/PermissionDialog.vue";
+import ToastHost from "./components/common/ToastHost.vue";
 import { panelOpen } from "./ai/store";
 import { expandToolbox, toolbox } from "./components/layout/toolboxStore";
 import { startModelWarmUp } from "./ai/warm";
@@ -91,6 +92,13 @@ function onTreeChanged() {
  */
 function onLibraryChanged() {
   void librarySidebar.value?.refresh();
+}
+
+/** 左栏原位改了文献标题（v0.4.6 #5）：正开着的那篇，阅读器标题与窗口标题跟着换。 */
+function onPaperRenamed(id: number, title: string) {
+  if (readingPaper.value !== null && readingPaper.value.id === id) {
+    readingPaper.value = { ...readingPaper.value, title };
+  }
 }
 
 /**
@@ -297,6 +305,7 @@ function syncToolboxToWidth() {
         activeView = 'library';
       "
       @changed="onTreeChanged"
+      @paper-renamed="onPaperRenamed"
       @open-settings="openSettings"
       @open-home="activeView = 'home'"
       @open-paper="openPaper($event)"
@@ -364,6 +373,8 @@ function syncToolboxToWidth() {
     <PermissionDialog class="app-permission" />
     <!-- 更新提示条（三期 R2/T3）：固定在右下角，只在静默检查发现新版本时出现。 -->
     <UpdateToast />
+    <!-- 全应用 toast（v0.4.6 #5）：原位重命名的校验失败 / 接口失败，窗口底部居中。 -->
+    <ToastHost />
   </div>
 </template>
 

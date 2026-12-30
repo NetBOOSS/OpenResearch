@@ -8,6 +8,7 @@ import LibrarySidebar from "../../layout/LibrarySidebar.vue";
 import { buildCollectionTree, type Collection, type PaperScope } from "../../../api/collections";
 import type { PaperRecord } from "../../../api/library";
 import { attachPapers, papersByCollection } from "../tree";
+import { clearToasts, toasts } from "../../../toast";
 
 // 聚焦类用例会把组件挂到真实文档上（不挂在文档里 focus() 不生效），用完必须摘掉。
 enableAutoUnmount(afterEach);
@@ -67,6 +68,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.listCollections.mockResolvedValue(treeFixture);
   mocks.listPapers.mockResolvedValue([]);
+  clearToasts();
 });
 
 describe("buildCollectionTree（纯函数）", () => {
@@ -150,28 +152,132 @@ describe("CollectionTreeNode", () => {
     expect(wrapper.emitted("create-child")?.[0]).toEqual([1, "新方向"]);
   });
 
-  it("重命名：预填旧名，回车 emit rename；ESC 取消", async () => {
+  it("重命名：预填旧名并全选，回车 emit rename；ESC 取消", async () => {
     const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
-    const input = wrapper.find('[data-testid="collection-input-1"]');
+    const input = wrapper.find('[data-testid="collection-rename-input-1"]');
     expect((input.element as HTMLInputElement).value).toBe("机器学习");
+    expect((input.element as HTMLInputElement).selectionStart).toBe(0);
+    expect((input.element as HTMLInputElement).selectionEnd).toBe("机器学习".length);
     await input.setValue("改个名");
     await input.trigger("keydown", { key: "Enter" });
     expect(wrapper.emitted("rename")?.[0]).toEqual([1, "改个名"]);
 
     // ESC 取消不发事件
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
-    const input2 = wrapper.find('[data-testid="collection-input-1"]');
+    const input2 = wrapper.find('[data-testid="collection-rename-input-1"]');
     await input2.setValue("再改");
     await input2.trigger("keydown", { key: "Escape" });
     expect(wrapper.emitted("rename")).toHaveLength(1);
-    expect(wrapper.find('[data-testid="collection-input-1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(false);
   });
 
   it("删除按钮 emit delete-request", async () => {
     const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-delete-1"]').trigger("click");
     expect(wrapper.emitted("delete-request")?.[0]).toEqual([1]);
+  });
+
+  it("v0.4.6 #5：双击 / F2 / 右键「重命名」都能开始；没有叉号、不新增行", async () => {
+    const wrapper = mountNode();
+    const row = wrapper.find('[data-testid="collection-node-1"]');
+    // 行里本来只有名字，没有输入框、没有叉号。
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="collection-rename-input-1-cancel"]').exists()).toBe(false);
+
+    await row.trigger("dblclick");
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(true);
+    // 原位：输入框就是行里名字那一块（在行内），不是行外另起一行。
+    expect(
+      wrapper
+        .find('[data-testid="collection-node-1"] [data-testid="collection-rename-input-1"]')
+        .exists(),
+    ).toBe(true);
+    expect(wrapper.find('[data-testid="collection-rename-input-1-cancel"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="collection-rename-input-1"]').trigger("keydown", {
+      key: "Escape",
+    });
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(false);
+
+    await row.trigger("keydown", { key: "F2" });
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="collection-rename-input-1"]').trigger("keydown", {
+      key: "Escape",
+    });
+
+    await row.trigger("contextmenu", { clientX: 120, clientY: 80 });
+    expect(wrapper.find('[data-testid="collection-menu-1"]').exists()).toBe(true);
+    await wrapper.find('[data-testid="collection-menu-1-rename"]').trigger("click");
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(true);
+  });
+
+  it("v0.4.6 #5：空名 / 同名 / 非法字符还原 + toast（回车留着改，失焦关掉还原）", async () => {
+    const validate = (name: string) =>
+      name === ""
+        ? "名称不能为空"
+        : name === "Transformer"
+          ? "已有同名目录"
+          : name.includes("/")
+            ? '名称不能包含 / \\ : * ? " < > |'
+            : "";
+    const wrapper = mount(CollectionTreeNode, {
+      props: {
+        node: {
+          id: 1,
+          name: "机器学习",
+          papers: [],
+          children: [{ id: 2, name: "Transformer", papers: [], children: [] }],
+        },
+        selected: { kind: "all" } as PaperScope,
+        validateRename: validate,
+      },
+      attachTo: document.body,
+    });
+    const input = () => wrapper.find('[data-testid="collection-rename-input-1"]');
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("dblclick");
+
+    await input().setValue("   ");
+    await input().trigger("keydown", { key: "Enter" });
+    // 回车：留在输入框里改，红框 + 名字还原成旧名；toast 说原因。
+    expect(input().exists()).toBe(true);
+    expect(input().attributes("aria-invalid")).toBe("true");
+    expect((input().element as HTMLInputElement).value).toBe("机器学习");
+    expect(toasts.items.map((item) => item.message)).toContain("名称不能为空");
+
+    await input().setValue("Transformer");
+    await input().trigger("keydown", { key: "Enter" });
+    expect(toasts.items.map((item) => item.message)).toContain("已有同名目录");
+    expect(wrapper.emitted("rename")).toBeUndefined();
+
+    await input().setValue("a/b");
+    await input().trigger("keydown", { key: "Enter" });
+    expect(toasts.items.map((item) => item.message).join("\n")).toContain("/");
+
+    // 失焦：关掉还原，名字还是旧的。
+    await input().trigger("blur");
+    expect(input().exists()).toBe(false);
+    expect(wrapper.emitted("rename")).toBeUndefined();
+    expect(wrapper.find('[data-testid="collection-node-1"]').text()).toContain("机器学习");
+  });
+
+  it("v0.4.6 #5：Tab 提交；输入法组字时的 Enter 不提交", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
+    const input = wrapper.find('[data-testid="collection-rename-input-1"]');
+    await input.setValue("Tab 改名");
+    await input.trigger("keydown", { key: "Tab" });
+    expect(wrapper.emitted("rename")?.[0]).toEqual([1, "Tab 改名"]);
+
+    await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
+    const input2 = wrapper.find('[data-testid="collection-rename-input-1"]');
+    await input2.setValue("中文");
+    await input2.trigger("keydown", { key: "Enter", isComposing: true });
+    expect(wrapper.emitted("rename")).toHaveLength(1);
+    // WebKit 组字结束那一下不带 isComposing，只留 keyCode 229：也不提交。
+    await input2.trigger("keydown", { key: "Enter", keyCode: 229 });
+    expect(wrapper.emitted("rename")).toHaveLength(1);
+    await input2.trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("rename")?.[1]).toEqual([1, "中文"]);
   });
 });
 
@@ -235,17 +341,20 @@ describe("M7 F2：新建目录的输入框可以取消", () => {
     expect(inputOf(wrapper).exists()).toBe(false);
   });
 
-  it("重命名：点外面算确认，× 才是取消", async () => {
+  it("重命名：点外面算确认；Esc 还原（原位输入框没有叉号）", async () => {
     const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
-    await inputOf(wrapper).setValue("点外面确认");
-    await inputOf(wrapper).trigger("blur");
+    const renameInput = wrapper.find('[data-testid="collection-rename-input-1"]');
+    await renameInput.setValue("点外面确认");
+    await renameInput.trigger("blur");
     expect(wrapper.emitted("rename")?.[0]).toEqual([1, "点外面确认"]);
 
     await wrapper.find('[data-testid="collection-rename-1"]').trigger("click");
-    await inputOf(wrapper).setValue("按 × 取消");
-    await wrapper.find('[data-testid="collection-input-1-cancel"]').trigger("click");
+    const again = wrapper.find('[data-testid="collection-rename-input-1"]');
+    await again.setValue("按 Esc 取消");
+    await again.trigger("keydown", { key: "Escape" });
     expect(wrapper.emitted("rename")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="collection-rename-input-1"]').exists()).toBe(false);
   });
 
   it("根目录：× / Esc / 点外面都不调新建接口，再打开不带旧草稿", async () => {

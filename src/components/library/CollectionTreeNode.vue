@@ -6,15 +6,19 @@
  * 阅读器），不在阅读时照旧切中间列表的范围（R4 的语义）。新建子目录、重命名（内联输入）、
  * 删除（向上请求二次确认）、接收文献拖放（T3.3）都还在。
  *
- * 内联输入框的交互（聚焦、回车确认、Esc / × 取消、失焦）在 InlineNameInput 里。
+ * 新建子目录的内联输入框（聚焦、回车确认、Esc / × 取消、失焦）在 InlineNameInput 里；
+ * 重命名（v0.4.6 #5）是原位的 InlineRenameInput（同一行同一高度、不带叉号）。
  */
 import { computed, ref } from "vue";
 import type { PaperScope } from "../../api/collections";
 import type { PaperRecord } from "../../api/library";
 import AppIcon from "../common/AppIcon.vue";
+import ContextMenu from "../common/ContextMenu.vue";
 import InlineNameInput from "../common/InlineNameInput.vue";
+import InlineRenameInput from "../common/InlineRenameInput.vue";
 import TreePaperRow from "./TreePaperRow.vue";
 import type { LibraryTreeNode } from "./tree";
+import { showToast } from "../../toast";
 
 const props = withDefaults(
   defineProps<{
@@ -23,14 +27,18 @@ const props = withDefaults(
     selected: PaperScope;
     /** 正在读的这一篇（文献行高亮）。 */
     readingPaperId?: number | null;
+    /** 重命名前的校验（v0.4.6 #5）：返回错误文案，空串 = 通过。由 LibrarySidebar 按整棵树查同名。 */
+    validateRename?: (name: string, id: number) => string;
   }>(),
-  { readingPaperId: null },
+  { readingPaperId: null, validateRename: undefined },
 );
 
 const emit = defineEmits<{
   select: [scope: PaperScope];
   "create-child": [parentId: number, name: string];
   rename: [id: number, name: string];
+  /** 树里的文献原位重命名（v0.4.6 #5）：向上发整条记录与新标题。 */
+  "rename-paper": [paper: PaperRecord, title: string];
   "delete-request": [id: number];
   /** 有文献被拖放到本目录 */
   "drop-paper": [collectionId: number, paperId: number];
@@ -41,6 +49,10 @@ const emit = defineEmits<{
 /** 本节点的内联输入状态：null=空闲，"create"=新建子目录，"rename"=重命名 */
 const editing = ref<null | "create" | "rename">(null);
 const draft = ref("");
+/** 重命名校验失败的原因（空串 = 没错）：输入框红框 + toast。 */
+const renameError = ref("");
+/** 右键菜单（v0.4.6 #5）：记右键的视口坐标，null = 关着。 */
+const contextMenu = ref<null | { x: number; y: number }>(null);
 /** 展开 / 收起（子目录 + 直属文献一起）；默认展开。 */
 const expanded = ref(true);
 /** 拖拽悬停高亮 */
@@ -62,16 +74,67 @@ function onDrop(event: DragEvent) {
 }
 
 function beginCreate() {
+  if (editing.value !== null) {
+    return;
+  }
   editing.value = "create";
   draft.value = "";
 }
 
 function beginRename() {
+  if (editing.value !== null) {
+    return;
+  }
   editing.value = "rename";
   draft.value = props.node.name;
+  renameError.value = "";
 }
 
-/** 回车（重命名时点外面也算）：有名字、有改动才发出去。 */
+/** 双击 / F2 / 右键「重命名」共用的入口（v0.4.6 #5）。 */
+function openContextMenu(event: MouseEvent) {
+  if (editing.value !== null) {
+    return;
+  }
+  contextMenu.value = { x: event.clientX, y: event.clientY };
+}
+
+/**
+ * 提交重命名：校验不过时 toast，并按提交方式决定去留——回车 / Tab 留在输入框里改
+ * （红框 + 名字还原成旧名），失焦直接关掉还原。校验通过且名字有改动才向上发。
+ */
+function commitRename(source: "enter" | "tab" | "blur") {
+  if (editing.value !== "rename") {
+    return;
+  }
+  const name = draft.value.trim();
+  const error = props.validateRename?.(name, props.node.id) ?? "";
+  if (error !== "") {
+    showToast(error);
+    if (source === "blur" || source === "tab") {
+      editing.value = null;
+      draft.value = "";
+      renameError.value = "";
+    } else {
+      renameError.value = error;
+      draft.value = props.node.name;
+    }
+    return;
+  }
+  editing.value = null;
+  renameError.value = "";
+  if (name !== props.node.name) {
+    emit("rename", props.node.id, name);
+  }
+}
+
+/** Esc 还原：输入框关掉，名字还是原来的。 */
+function cancelRename() {
+  editing.value = null;
+  draft.value = "";
+  renameError.value = "";
+}
+
+/** 新建子目录：回车有名字才建（Esc / × / 点外面取消）。 */
 function commit() {
   const mode = editing.value;
   if (mode === null) {
@@ -81,8 +144,6 @@ function commit() {
   editing.value = null;
   if (mode === "create" && name !== "") {
     emit("create-child", props.node.id, name);
-  } else if (mode === "rename" && name !== "" && name !== props.node.name) {
-    emit("rename", props.node.id, name);
   }
 }
 
@@ -90,6 +151,7 @@ function commit() {
 function cancel() {
   editing.value = null;
   draft.value = "";
+  renameError.value = "";
 }
 
 function isSelected(): boolean {
@@ -98,8 +160,19 @@ function isSelected(): boolean {
 
 /** 点目录行：原地展开 / 收起（owner 意见 6），再向上发 select（要不要切范围由 App 定）。 */
 function onRowClick() {
+  if (editing.value !== null) {
+    return;
+  }
   expanded.value = !expanded.value;
   emit("select", { kind: "collection", id: props.node.id });
+}
+
+/** F2（行上有焦点时）开始重命名；正在编辑时让输入框自己处理按键。 */
+function onRowKeydown(event: KeyboardEvent) {
+  if (event.key === "F2" && editing.value === null) {
+    event.preventDefault();
+    beginRename();
+  }
 }
 </script>
 
@@ -109,7 +182,11 @@ function onRowClick() {
       class="node-row"
       :class="{ selected: isSelected(), 'drop-hover': dropHover }"
       :data-testid="`collection-node-${node.id}`"
+      tabindex="0"
       @click="onRowClick"
+      @dblclick.prevent="beginRename"
+      @keydown="onRowKeydown"
+      @contextmenu.prevent="openContextMenu"
       @dragover.prevent="dropHover = true"
       @dragleave="dropHover = false"
       @drop.prevent="onDrop"
@@ -127,11 +204,25 @@ function onRowClick() {
       </button>
       <span v-else class="node-chev-spacer"></span>
       <span class="node-icon"><AppIcon name="folder" :size="13" /></span>
-      <span class="node-name" :title="node.name">{{ node.name }}</span>
-      <span class="node-count mono" :data-testid="`collection-count-${node.id}`">{{
-        node.papers.length
-      }}</span>
-      <span class="node-actions" @click.stop>
+      <!-- 原位重命名（v0.4.6 #5）：名字那一块换成输入框，同一行同一高度，没有叉号。 -->
+      <InlineRenameInput
+        v-if="editing === 'rename'"
+        v-model="draft"
+        class="node-name"
+        :test-id="`collection-rename-input-${node.id}`"
+        :aria-label="`目录名：${node.name}`"
+        :invalid="renameError"
+        @commit="commitRename"
+        @cancel="cancelRename"
+      />
+      <span v-else class="node-name" :title="node.name">{{ node.name }}</span>
+      <span
+        v-if="editing !== 'rename'"
+        class="node-count mono"
+        :data-testid="`collection-count-${node.id}`"
+        >{{ node.papers.length }}</span
+      >
+      <span v-if="editing !== 'rename'" class="node-actions" @click.stop>
         <button
           type="button"
           class="icon-btn mini"
@@ -165,13 +256,23 @@ function onRowClick() {
       </span>
     </div>
 
+    <!-- 右键「重命名」（v0.4.6 #5）：固定定位，点外面 / Esc 收起。 -->
+    <ContextMenu
+      :open="contextMenu !== null"
+      :x="contextMenu?.x ?? 0"
+      :y="contextMenu?.y ?? 0"
+      :items="[{ key: 'rename', label: '重命名', title: '原位改这个名字' }]"
+      :test-id="`collection-menu-${node.id}`"
+      @select="beginRename()"
+      @close="contextMenu = null"
+    />
+
     <InlineNameInput
-      v-if="editing !== null"
+      v-if="editing === 'create'"
       v-model="draft"
       class="node-edit"
       :test-id="`collection-input-${node.id}`"
-      :placeholder="editing === 'create' ? '新目录名' : '目录名'"
-      :commit-on-blur="editing === 'rename'"
+      placeholder="新目录名"
       @commit="commit"
       @cancel="cancel"
     />
@@ -184,9 +285,11 @@ function onRowClick() {
           :node="child"
           :selected="selected"
           :reading-paper-id="readingPaperId"
+          :validate-rename="validateRename"
           @select="(scope) => emit('select', scope)"
           @create-child="(parentId, name) => emit('create-child', parentId, name)"
           @rename="(id, name) => emit('rename', id, name)"
+          @rename-paper="(paper, title) => emit('rename-paper', paper, title)"
           @delete-request="(id) => emit('delete-request', id)"
           @drop-paper="(collectionId, paperId) => emit('drop-paper', collectionId, paperId)"
           @open-paper="(paper) => emit('open-paper', paper)"
@@ -197,6 +300,8 @@ function onRowClick() {
           <TreePaperRow
             :paper="paper"
             :selected="paper.id === readingPaperId"
+            :validate-rename="validateRename"
+            @rename="(title) => emit('rename-paper', paper, title)"
             @open-paper="(target) => emit('open-paper', target)"
           />
         </li>
@@ -268,9 +373,17 @@ function onRowClick() {
 .node-name {
   flex: 1 1 0;
   min-width: 0;
+  /* 与原位输入框的 18px 对齐（v0.4.6 #5）：编辑前后行高一致。 */
+  line-height: 18px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 键盘焦点（F2 重命名要先把焦点放到行上）：细边框，不改变布局。 */
+.node-row:focus-visible {
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
 }
 
 /* 目录行的计数 = 直属文献数（R6-A/E2；子目录里的不算，行内展开看得见它们）。 */
