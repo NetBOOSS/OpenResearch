@@ -1,0 +1,86 @@
+{
+  "backend": "bridge",
+  "pick": {
+    "kind": "data",
+    "section": "2 相关工作",
+    "needle": "Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a",
+    "page": 3
+  },
+  "first": {
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "tintCount": 0,
+    "kind": "data",
+    "degradedPoint": true
+  },
+  "stages": {
+    "1-scroll": {
+      "frames": 88,
+      "shownFrames": 88,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "paragraph",
+      "tintCount": 0
+    },
+    "2-zoom-in": {
+      "frames": 59,
+      "shownFrames": 58,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "paragraph",
+      "tintCount": 0
+    },
+    "3-zoom-out": {
+      "frames": 56,
+      "shownFrames": 55,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "paragraph",
+      "tintCount": 0
+    },
+    "4-resize": {
+      "frames": 85,
+      "shownFrames": 85,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "paragraph",
+      "tintCount": 0
+    }
+  },
+  "final": {
+    "count": 1,
+    "shown": true,
+    "tier": "paragraph",
+    "pageNumber": "3",
+    "frame": {
+      "left": 367.03125,
+      "top": 219.046875,
+      "width": 309.015625,
+      "height": 506.421875,
+      "right": 676.046875,
+      "bottom": 725.46875
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [],
+    "tintBlend": null,
+    "tintBg": null,
+    "tag": "定位到段",
+    "notice": "",
+    "misalign": null
+  },
+  "pageErrors": []
+}

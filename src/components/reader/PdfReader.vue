@@ -896,7 +896,9 @@ watch(
 // 字体加载之后按当前文本层重量一遍（rAF 合并，不存像素坐标）。文本层还没按当前比例重画出来
 // 的时候先不画（不然底色落在旧位置上，就是残影）。三档降级：文本层里找到命中是 hit；只有缓存
 // 页文本认出了段是 paragraph（只画框，标「定位到段」）；只剩页是 page（框页首块，标「定位到页」）；
-// 这一页连版面块都没有就什么都不画、提示「未找到出处」。纯视觉提示，不碰备注 / 底色的标记。
+// 这一页连版面块都没有就什么都不画、提示「未找到出处」。要点 / 数据 / 结果的原文只是来源段的
+// 段头（请求带 scope "paragraph"）：盖不住整段就不染底色、退到 paragraph，只画框。纯视觉提示，
+// 不碰备注 / 底色的标记。
 watch(
   knowledgeJump,
   (request) => {
@@ -906,7 +908,7 @@ watch(
     // 接下了就从总线上摘掉：换篇后阅读器重新挂载时不重放上一次的。
     knowledgeJump.value = null;
     // 阅读器刚挂载（下面的 immediate）时，这一段要用的东西还没初始化完：让出一拍再落地。
-    void Promise.resolve().then(() => landKnowledgeJump(request.page, request.text));
+    void Promise.resolve().then(() => landKnowledgeJump(request.page, request.text, request.scope));
   },
   // immediate：从科研大脑跳到另一篇文献时，请求先于阅读器发出——App 打开那一篇、阅读器
   // 重新挂载的那一刻请求已经在总线上，不等「变化」这一下就永远接不到。
@@ -1179,7 +1181,7 @@ watch([translatePaneOpen, translateLayouts], scheduleLandingRelayout);
  * 定档（hit / paragraph / page）→ 摆好隐形的框和底色当滚动目标 → 滚到视口中间、停稳 → 亮。
  * 中途又来一次新的跳转，这一次就地作废（token 对不上）。
  */
-async function landKnowledgeJump(page: number, text: string): Promise<void> {
+async function landKnowledgeJump(page: number, text: string, scope?: "paragraph"): Promise<void> {
   const token = ++landingToken;
   const alive = () => token === landingToken;
   // 旧高亮立刻清，新的一次从干净的开始。
@@ -1215,6 +1217,7 @@ async function landKnowledgeJump(page: number, text: string): Promise<void> {
     layer ? layerTextOf(layer) : null,
     pageIndex?.[target - 1] ?? null,
     pageLayoutOf(target),
+    scope,
   );
   // 这一页连版面块都没有（没字的页、或版面一直没建出来）：什么都不画，提示没找到。
   if (!state || !host) {

@@ -1,0 +1,36 @@
+{
+  "backend": "bridge",
+  "label": "p.1",
+  "landing": {
+    "count": 1,
+    "shown": true,
+    "tier": "hit",
+    "pageNumber": "1",
+    "frame": {
+      "left": 367.53125,
+      "top": 455.53125,
+      "width": 122.390625,
+      "height": 30.75,
+      "right": 489.921875,
+      "bottom": 486.28125
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [
+      {
+        "left": 372.53125,
+        "top": 463.296875,
+        "width": 112.390625,
+        "height": 18,
+        "right": 484.921875,
+        "bottom": 481.296875
+      }
+    ],
+    "tintBlend": "multiply",
+    "tintBg": "rgba(96, 165, 250, 0.14)",
+    "tag": "",
+    "notice": ""
+  },
+  "pageErrors": []
+}

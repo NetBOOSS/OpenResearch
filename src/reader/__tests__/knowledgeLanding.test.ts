@@ -210,6 +210,48 @@ describe("landingTierOf：落点的三档（五期 UX2/A）", () => {
     });
   });
 
+  it('scope "paragraph"（要点 / 数据 / 结果的原文只是段头）：盖不住整段就退到 paragraph 只画框；盖住了、或判不了，照旧 hit', () => {
+    const layer =
+      "Evidential Graph Reasoning combines evidence from multiple paths. R-GCNs are applied";
+    // 段头 34 个字，块 58 个字：底色会指到段头那句上，不拿它冒充那一句（v0.4.5 验收第 3 条）。
+    expect(
+      landingTierOf(3, "Evidential Graph Reasoning combines", layer, pageText, LAYOUT, "paragraph"),
+    ).toEqual({
+      tier: "paragraph",
+      page: 3,
+      start: 0,
+      end: 0,
+      text: "Evidential Graph Reasoning combines",
+    });
+    // 整段都在（块比段头长不了一成加几个字）：底色就是整段，hit。
+    expect(
+      landingTierOf(
+        3,
+        "Evidential Graph Reasoning combines evidence from multiple paths.",
+        layer,
+        pageText,
+        LAYOUT,
+        "paragraph",
+      )?.tier,
+    ).toBe("hit");
+    // 版面里对不上块（R-GCNs 不在任何一块里）、或版面没建出来：判不了，照旧 hit。
+    expect(landingTierOf(3, "R-GCNs", layer, pageText, LAYOUT, "paragraph")?.tier).toBe("hit");
+    expect(
+      landingTierOf(
+        3,
+        "Evidential Graph Reasoning combines",
+        layer,
+        pageText,
+        undefined,
+        "paragraph",
+      )?.tier,
+    ).toBe("hit");
+    // 不给 scope（节名 / 术语 / 关系的主语）：命中就染，与以前一样。
+    expect(
+      landingTierOf(3, "Evidential Graph Reasoning combines", layer, pageText, LAYOUT)?.tier,
+    ).toBe("hit");
+  });
+
   it("只剩页：没给文字、或文本层和页文本里都没有——只要这一页有版面块", () => {
     expect(landingTierOf(3, "", layerText, pageText, LAYOUT)).toEqual({
       tier: "page",

@@ -5718,6 +5718,34 @@ describe("PdfReader 知识跳转的落点（P5B3/E2、UX2/A）", () => {
     }
   });
 
+  it("要点 / 数据 / 结果的原文只是段头（scope paragraph）：盖不住整段就只画框、标「定位到段」；整段都在才染底色", async () => {
+    const wrapper = await openForLanding();
+    trackScroll();
+    mockRangeBox(HIT_BOX);
+    try {
+      vi.useFakeTimers();
+      // 版面里那一块是 "We apply R-GCNs to two tasks."：段头 "R-GCNs" 盖不住它，不拿段头
+      // 冒充要点说的那一句（v0.4.5 验收第 3 条）。
+      requestKnowledgeJump(7, 2, "R-GCNs", "paragraph");
+      await flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(240);
+      expect(landingLayer(wrapper).attributes("data-tier")).toBe("paragraph");
+      expect(landingLayer(wrapper).classes()).toContain("is-shown");
+      expect(tagOf(wrapper)).toBe("定位到段");
+      expect(frames(wrapper)).toHaveLength(1);
+      expect(tints(wrapper)).toHaveLength(0);
+      // 整段都在：照旧 hit，底色一行一个。
+      requestKnowledgeJump(7, 2, "We apply R-GCNs to two tasks.", "paragraph");
+      await flushMicrotasks();
+      await vi.advanceTimersByTimeAsync(240);
+      expect(landingLayer(wrapper).attributes("data-tier")).toBe("hit");
+      expect(tagOf(wrapper)).toBe("");
+      expect(tints(wrapper).length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("那一页连版面块都没有（空壳页）：只翻页，什么都不画，提示「未找到出处」", async () => {
     const wrapper = await openForLanding();
     const scroll = trackScroll();
