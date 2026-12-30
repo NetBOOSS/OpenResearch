@@ -39,6 +39,8 @@ import {
   agentBackendStatus,
   agentCancel,
   agentSend,
+  listResearchSkills,
+  type ResearchSkill,
   readImageFile,
   type TurnOutcome,
   updateUiContext,
@@ -158,6 +160,10 @@ export interface ChatState {
   sidecarLogPath: string;
   /** 等读者确认的工具请求（二期 E2/E3/E5）；null = 没有要确认的。 */
   permission: PermissionRequest | null;
+  /** 内置科研技能目录（应用启动面板时读一次）。 */
+  researchSkills: ResearchSkill[];
+  /** 面板选定的技能；只影响下一次发送，随会话切换清掉。 */
+  activeSkillId: string | null;
 }
 
 // 划选翻译（翻译卡 + 对照栏）的状态与动作在 ./selectionTranslation.ts（三期 R4/T7 搬过去的）；这里原样转出。
@@ -201,6 +207,8 @@ export const chat: ChatState = reactive({
   backendState: null,
   sidecarLogPath: "",
   permission: null,
+  researchSkills: [],
+  activeSkillId: null,
 });
 
 /** 流式增量先攒在这里，隔一段时间刷一次到界面上：不然每个增量都要整段重渲染。 */
@@ -531,6 +539,7 @@ export async function openConversation(
   chat.draft = "";
   chat.images = [];
   chat.degradedNotice = "";
+  chat.activeSkillId = null;
   chat.loadingHistory = true;
   syncTurnState();
   await showSessionList(token, true);
@@ -823,6 +832,24 @@ export function applyScopeChoice(scope: SessionScope): void {
   chat.scopeChoice = scope;
 }
 
+/** 面板展开时读内置技能目录；失败就保持空（界面上不显示技能区）。 */
+export async function loadResearchSkills(): Promise<void> {
+  if (chat.researchSkills.length > 0) {
+    return;
+  }
+  try {
+    const skills = await listResearchSkills();
+    chat.researchSkills = Array.isArray(skills) ? skills : [];
+  } catch {
+    chat.researchSkills = [];
+  }
+}
+
+/** 选定一个技能；再点同一个 = 取消。 */
+export function setActiveSkill(skillId: string): void {
+  chat.activeSkillId = chat.activeSkillId === skillId ? null : skillId;
+}
+
 /** 会话的作用域（老数据没有 scope 字样时按 kind 推）。 */
 export function scopeOfSession(session: ChatSession): SessionScope {
   if (session.scope === "directory" || session.scope === "software") {
@@ -1065,6 +1092,7 @@ export async function send(): Promise<void> {
         sessionId,
         userContent: text,
         ...context,
+        ...(chat.activeSkillId ? { skillId: chat.activeSkillId } : {}),
         // 没有图片时不带这个字段（与三期 R5-A/A3 之前的请求一字不差）。
         ...(images.length > 0 ? { images } : {}),
       },

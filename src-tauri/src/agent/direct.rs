@@ -135,6 +135,7 @@ mod tests {
             endpoint: crate::llm::Endpoint::new(base_url, "k", "test-model"),
             max_output_tokens: None,
             bridge_runtime: None,
+            skill_root: None,
             direct_read_timeout: None,
             images: Vec::new(),
         }

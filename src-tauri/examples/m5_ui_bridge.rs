@@ -500,6 +500,7 @@ fn stream_turn(
             user_content,
             page_number,
             page_text,
+            None,
             backend,
             images,
             move |event| sink.lock().expect("event queue").push_back(event),

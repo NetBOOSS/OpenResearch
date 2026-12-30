@@ -107,6 +107,10 @@ pub struct TurnWire {
     /// None = 这一轮不带工具。
     #[serde(default)]
     pub bridge_runtime: Option<String>,
+    /// 内置科研技能包的资源根（sidecar 的 load_research_skill 只在这个根里读取）。
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill_root: Option<String>,
 }
 
 /// 端点配置（来自 model_providers）。
@@ -1148,6 +1152,7 @@ mod tests {
             images: Vec::new(),
             session_ref: String::new(),
             bridge_runtime: None,
+            skill_root: None,
         }
     }
 
@@ -1165,6 +1170,7 @@ mod tests {
         assert_eq!(json["compaction"]["coveredCount"], 3);
         assert_eq!(json["compaction"]["baselineMessageCount"], 5);
         assert_eq!(json["text"], "问");
+        assert!(json.get("skillRoot").is_none());
         // wire 上没有思考开关（见 TurnWire 的说明）。
         assert!(json.get("thinking").is_none());
 

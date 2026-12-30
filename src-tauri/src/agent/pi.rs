@@ -232,6 +232,7 @@ async fn run(
             images: turn.images.clone(),
             session_ref: turn.session_ref.clone(),
             bridge_runtime: turn.bridge_runtime.clone(),
+            skill_root: turn.skill_root.clone(),
         })))
         .await?;
 
@@ -547,6 +548,7 @@ mod tests {
             endpoint: Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
             max_output_tokens: None,
             bridge_runtime: None,
+            skill_root: None,
             direct_read_timeout: None,
             images: Vec::new(),
         }

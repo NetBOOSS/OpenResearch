@@ -1,5 +1,6 @@
 /**
- * 工具的定义（二期 D4 八个只读 + E2/E3/E5 四个联动与写）：名字、参数 schema、中文描述。
+ * 工具的定义（二期 D4 的只读 + E2/E3/E5 的联动与写 + 内置科研技能加载）：
+ * 名字、参数 schema、中文描述。
  * 工具都经工具桥到主应用，只给面板里的科研助手（pi）用——联动 / 写工具另有读者确认
  * 把关；R2/T1 起 mcp-serve 外部入口退役，桥只服务 pi。
  *
@@ -8,8 +9,10 @@
  */
 import { formatAcademic, searchAcademic } from "./academic.mjs";
 import { callBridge, EXTERNAL_SEARCH_GATE } from "./bridge-client.mjs";
+import { readFile, realpath } from "node:fs/promises";
+import path from "node:path";
 
-/** 「只读」口径认的 8 个（白名单的一半；AGENT_TOOLS 再加联动 / 写）。 */
+/** 「只读」口径认的 9 个（AGENT_TOOLS 再加联动 / 写与内置技能加载）。 */
 export const READ_ONLY_TOOLS = [
   "search_library",
   "list_collections",
@@ -22,7 +25,7 @@ export const READ_ONLY_TOOLS = [
   "get_knowledge_graph",
 ];
 
-/** 面板里的 Agent（pi）可用的全部工具：8 个只读 + 4 个联动 / 写 + 学术检索（E2/E3/E4/E5）。
+/** 面板里的 Agent（pi）可用的全部工具：9 个只读 + 4 个联动 / 写 + 学术检索 + 技能加载。
  *  三期 R5-A/A4 起学术检索执行前先过桥的内部闸 `external_search`——闸不在这张表里：
  *  模型自己叫它会被白名单拦下，只有 sidecar 替 search_academic 去调。 */
 export const AGENT_TOOLS = [
@@ -32,6 +35,7 @@ export const AGENT_TOOLS = [
   "ask_user",
   "append_note",
   "import_papers",
+  "load_research_skill",
 ];
 
 const definitions = [
@@ -266,6 +270,36 @@ const definitions = [
       required: ["items"],
     },
   },
+  {
+    name: "load_research_skill",
+    label: "读取技能指南",
+    description:
+      "读取随应用分发的 Academic Research Skills 技能文件。写论文 / 修改、评审、全流程管线、" +
+      "深度研究、系统综述筛选等需求先读对应 SKILL.md；技能文件里提到的 references / templates / " +
+      "agents 文件按需再读。不读用户本机的 ~/.claude。",
+    parameters: {
+      type: "object",
+      properties: {
+        skill_id: {
+          type: "string",
+          enum: [
+            "academic-paper",
+            "academic-paper-reviewer",
+            "academic-pipeline",
+            "deep-research",
+            "sr-screener",
+          ],
+          description: "技能 id",
+        },
+        path: {
+          type: "string",
+          description:
+            "技能包根目录下的相对路径；默认是该技能的 SKILL.md。技能正文里的相对引用也可以传",
+        },
+      },
+      required: ["skill_id"],
+    },
+  },
 ];
 
 /**
@@ -279,12 +313,23 @@ const definitions = [
  * @param options `fetchImpl` 只给单测换假的 fetch（学术检索那一步），应用里不传
  */
 export function bridgeTools(runtimePath, caller, sessionId = null, options = {}) {
+  const skillRoot = options.skillRoot;
   const make = (definition) => ({
     ...definition,
     async execute(_toolCallId, params) {
       // 学术检索（E4）的 HTTP 在 sidecar 里（本地直连公开 API），不走工具桥取结果；但三期
       // R5-A/A4 起要先过桥的闸：桥按会话的权限档决定「直接放行」还是「先问读者」。
       // 没放行就把桥给的那句话当结果交回模型，不去检索（不出网）。
+      if (definition.name === "load_research_skill") {
+        if (!skillRoot) {
+          throw new Error("技能包资源没有随应用加载");
+        }
+        const text = await readResearchSkill(skillRoot, params ?? {});
+        return {
+          content: [{ type: "text", text }],
+          details: { chars: text.length, truncated: text.length >= 160_000 },
+        };
+      }
       if (definition.name === "search_academic") {
         const { source, query } = params ?? {};
         const gate = await callBridge(
@@ -330,6 +375,28 @@ export function bridgeTools(runtimePath, caller, sessionId = null, options = {})
   return definitions.map(make);
 }
 
+/** 技能包内的只读规则与 `research_skills.rs` 保持一致：限后缀、限根目录、限单文件大小。 */
+async function readResearchSkill(skillRoot, { skill_id, path: relativePath }) {
+  const relative =
+    typeof relativePath === "string" && relativePath.trim() !== ""
+      ? relativePath.trim()
+      : `${skill_id}/SKILL.md`;
+  const root = path.resolve(skillRoot);
+  const resolved = path.resolve(root, relative);
+  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+    throw new Error("技能路径越界，已拒绝读取");
+  }
+  if (!/\.(md|json|tex)$/i.test(resolved)) {
+    throw new Error("只允许读取技能包里的 .md / .json / .tex 文件");
+  }
+  const [realRoot, realFile] = await Promise.all([realpath(root), realpath(resolved)]);
+  if (realFile !== realRoot && !realFile.startsWith(`${realRoot}${path.sep}`)) {
+    throw new Error("技能路径越界，已拒绝读取");
+  }
+  const content = await readFile(realFile, "utf8");
+  return content.slice(0, 160_000);
+}
+
 /**
  * beforeToolCall 白名单（pi 侧的兜底，设计 5.1）：面板 Agent 的 12 个工具之外的名字
  * 一律拦。给 [`pi-agent.mjs`] 的 Agent 用；写与交互工具另有读者确认把关（E2/E3/E5）。
@@ -342,7 +409,7 @@ export async function blockUnknownTool({ toolCall }) {
   }
   return {
     block: true,
-    reason: `工具 ${toolCall.name} 不在白名单里（这个会话提供 8 个只读工具和 4 个联动 / 写工具）`,
+    reason: `工具 ${toolCall.name} 不在白名单里（这个会话提供只读、联动和内置技能加载工具）`,
     terminate: true,
   };
 }

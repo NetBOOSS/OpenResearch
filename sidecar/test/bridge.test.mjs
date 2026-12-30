@@ -110,7 +110,7 @@ test("bridgeTools 带上会话 id（R4/T4：桥按会话作用域把关）", asy
   }
 });
 
-test("bridgeTools 给出面板 Agent 的 13 个工具，schema 与名字对得上", async () => {
+test("bridgeTools 给出面板 Agent 的 15 个工具，schema 与名字对得上", async () => {
   const bridge = await fakeBridge();
   try {
     const tools = bridgeTools(bridge.runtimePath, "pi:7");
@@ -197,7 +197,7 @@ test("令牌不符与运行时文件缺失都有明确的报错", async () => {
   }
 });
 
-test("白名单：面板 Agent 的 13 个工具放行（含联动 / 写），别的拦下并说明", async () => {
+test("白名单：面板 Agent 的 15 个工具放行（含联动 / 写），别的拦下并说明", async () => {
   for (const name of AGENT_TOOLS) {
     assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
   }
@@ -208,6 +208,28 @@ test("白名单：面板 Agent 的 13 个工具放行（含联动 / 写），别
   // 联动 / 写工具确实在面板的白名单里（E2/E3/E5）。
   for (const name of ["open_paper", "ask_user", "append_note", "import_papers"]) {
     assert.equal(await blockUnknownTool({ toolCall: { name } }), undefined, name);
+  }
+});
+
+test("load_research_skill 只读随应用分发的技能包，越界直接拒绝", async () => {
+  const skillRoot = mkdtempSync(join(tmpdir(), "ars-skill-test-"));
+  writeFileSync(join(skillRoot, "deep-research.md"), "# Deep Research");
+  try {
+    const tools = bridgeTools(join(skillRoot, "none.runtime"), "pi:1", null, { skillRoot });
+    const result = await tools
+      .find((tool) => tool.name === "load_research_skill")
+      .execute("skill-1", { skill_id: "deep-research", path: "deep-research.md" });
+    assert.equal(result.content[0].text, "# Deep Research");
+    assert.deepEqual(result.details, { chars: 15, truncated: false });
+
+    await assert.rejects(
+      tools
+        .find((tool) => tool.name === "load_research_skill")
+        .execute("skill-2", { skill_id: "deep-research", path: "../outside.md" }),
+      /技能路径越界/,
+    );
+  } finally {
+    rmSync(skillRoot, { recursive: true, force: true });
   }
 });
 

@@ -286,6 +286,8 @@ pub struct TurnInput {
     pub user_content: String,
     pub page_number: i64,
     pub page_text: String,
+    /// 面板选定并随这一轮发送的技能；None = 不强制启用某个技能。
+    pub skill_id: Option<String>,
     /// 这条提问附的图片（三期 R5-A/A3）：前端已经缩好图的 base64；只发图片不写字也可以。
     pub images: Vec<ChatImage>,
 }
@@ -316,6 +318,8 @@ pub struct BackendTurn {
     /// 工具桥运行时文件的路径（二期 D）：pi 的 turn 消息带着它。没起桥是 None
     /// （那一轮没有工具）。
     pub bridge_runtime: Option<String>,
+    /// 技能包资源根（sidecar 的 load_research_skill 只在这个根里读取）。
+    pub skill_root: Option<String>,
     /// 备用通道轮的读超时（D 的顺手项）：Agent 已经等过一次失败（pi 首包看门狗 60 秒），
     /// 直连兜底再按默认 120 秒等下去，黑洞端点的整轮要 180 秒；降级路径上收紧到 30 秒
     /// （只收紧「等下一块」的间隔，正常流式回答不受总时长限制）。

@@ -545,6 +545,7 @@ pub async fn agent_send(
     user_content: String,
     page_number: i64,
     page_text: String,
+    skill_id: Option<String>,
     backend: Option<String>,
     images: Option<Vec<crate::chat::ChatImage>>,
     on_event: Channel<crate::agent::backend::AgentEvent>,
@@ -555,6 +556,7 @@ pub async fn agent_send(
         user_content,
         page_number,
         page_text,
+        skill_id,
         backend,
         images,
         move |event| {
@@ -572,6 +574,7 @@ pub async fn run_agent_send(
     user_content: String,
     page_number: i64,
     page_text: String,
+    skill_id: Option<String>,
     backend: Option<String>,
     images: Option<Vec<crate::chat::ChatImage>>,
     on_event: impl Fn(crate::agent::backend::AgentEvent) + Send + Sync,
@@ -587,6 +590,7 @@ pub async fn run_agent_send(
         user_content: content,
         page_number,
         page_text,
+        skill_id: skill_id.filter(|value| !value.trim().is_empty()),
         images,
     };
     app.agent
@@ -617,6 +621,12 @@ pub fn agent_cancel(state: State<'_, AppState>) -> bool {
 #[tauri::command]
 pub fn agent_backend_status(state: State<'_, AppState>) -> crate::agent::AgentStatus {
     state.agent.status()
+}
+
+/// 内置科研技能目录（资源随应用分发，不读用户机器上的 Claude 配置）。
+#[tauri::command]
+pub fn list_research_skills() -> Vec<crate::research_skills::ResearchSkill> {
+    crate::research_skills::list()
 }
 
 /// 划选翻译（T6.1）：流式译文，不写会话。
@@ -1217,7 +1227,9 @@ pub fn fts_search(
 
 /// 抽取产线总览（设置页「科研大脑」区与 M3 全库视图的数据源）。
 #[tauri::command]
-pub fn kg_brain_status(state: State<'_, AppState>) -> Result<crate::brain::query::BrainStatus, String> {
+pub fn kg_brain_status(
+    state: State<'_, AppState>,
+) -> Result<crate::brain::query::BrainStatus, String> {
     let conn = state.db.lock().expect("db lock");
     crate::brain::query::brain_status(&conn)
 }
@@ -1549,6 +1561,7 @@ mod tests {
                 "这篇文章讲什么？".into(),
                 1,
                 "当前页文本".into(),
+                None,
                 Some("direct".into()),
                 None,
                 |_| {},
@@ -1572,6 +1585,7 @@ mod tests {
                     content,
                     1,
                     String::new(),
+                    None,
                     None,
                     images,
                     |_| {},
@@ -1928,8 +1942,7 @@ mod tests {
             )
         });
         // 图表题后面小写起头的半句接不上段（图表题不算句子）：两段各成一段送译。
-        let full_text =
-            "Table 4: Accuracy on the three benchmarks\n\nwith the best model shown in bold for each column of the table.";
+        let full_text = "Table 4: Accuracy on the three benchmarks\n\nwith the best model shown in bold for each column of the table.";
         let translate = |full_text: &'static str| {
             let app = Arc::clone(&app);
             let events = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -2013,7 +2026,8 @@ mod tests {
         let whole = "First closed sentence.\n\nSecond closed sentence.";
         {
             let conn = app.db.lock().expect("db lock");
-            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1").expect("clear");
+            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1")
+                .expect("clear");
             conn.execute_batch(
                 "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
                  VALUES (1, 0, 'c', 'First closed sentence.', '第一句。', 'done', 'm'),
@@ -2034,7 +2048,8 @@ mod tests {
         // 报了之后照常跑整篇翻译：只有并出来的那一段要译。
         {
             let conn = app.db.lock().expect("db lock");
-            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1").expect("clear");
+            conn.execute_batch("DELETE FROM translations WHERE paper_id = 1")
+                .expect("clear");
             conn.execute_batch(
                 "INSERT INTO translations(paper_id, segment_index, source_hash, source_text, translated_text, status, model)
                  VALUES (1, 0, 'a', 'Graph-based RAGs: Several Graph-based ap-', '基于图的 RAG：若干基于图的方', 'done', 'm'),

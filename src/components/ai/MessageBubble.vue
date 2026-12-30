@@ -100,6 +100,7 @@ const TOOL_LABELS: Record<string, string> = {
   ask_user: "问读者",
   append_note: "存成笔记",
   import_papers: "入库文献",
+  load_research_skill: "读取技能指南",
 };
 
 /** 卡片的一句话标题：动作名 + 结果首行（例如「检索文献库 · 检索「注意力」命中 3 条」）。 */

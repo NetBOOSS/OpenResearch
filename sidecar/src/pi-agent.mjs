@@ -223,6 +223,7 @@ export async function runTurn(turn, emit, controller) {
         turn.bridgeRuntime,
         `pi:${turn.sessionRef || "session"}`,
         Number(turn.sessionRef) > 0 ? Number(turn.sessionRef) : null,
+        { skillRoot: turn.skillRoot },
       )
     : [];
   // 白名单兜底（设计 5.1）：8 个只读工具之外的名字一律拦（模型臆造的名字、

@@ -450,6 +450,38 @@ function installFakeBackend(data: {
       return data.papers;
     },
     list_collections: () => data.collections,
+    list_research_skills: () => [
+      {
+        id: "academic-paper",
+        name: "学术论文写作",
+        description: "论文规划、大纲、写作、修改、摘要、引用检查与格式转换。",
+        entry: "academic-paper/SKILL.md",
+      },
+      {
+        id: "academic-paper-reviewer",
+        name: "论文评审",
+        description: "多视角同行评审、复审、方法学聚焦与修改意见路线图。",
+        entry: "academic-paper-reviewer/SKILL.md",
+      },
+      {
+        id: "academic-pipeline",
+        name: "全流程科研管线",
+        description: "从研究到定稿的完整流程、诚信核查与阶段性收口。",
+        entry: "academic-pipeline/SKILL.md",
+      },
+      {
+        id: "deep-research",
+        name: "深度研究",
+        description: "研究问题、文献扫描、证据综合与系统综述式深研。",
+        entry: "deep-research/SKILL.md",
+      },
+      {
+        id: "sr-screener",
+        name: "系统综述筛选",
+        description: "按纳入 / 排除标准筛选题录或全文，并处理复核与报告计数。",
+        entry: "sr-screener/SKILL.md",
+      },
+    ],
     list_chat_sessions: (args) => {
       const paperId = args.paperId as number | null;
       return paperId === null || paperId === undefined

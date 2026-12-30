@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   agentSend: vi.fn(),
   agentCancel: vi.fn(),
   agentBackendStatus: vi.fn(),
+  listResearchSkills: vi.fn(),
 }));
 
 vi.mock("../../../api/chat", async (importOriginal) => {
@@ -137,6 +138,7 @@ beforeEach(() => {
   mocks.clearChat.mockResolvedValue(undefined);
   mocks.agentCancel.mockResolvedValue(true);
   mocks.agentBackendStatus.mockResolvedValue(sidecar("ready"));
+  mocks.listResearchSkills.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -230,6 +232,35 @@ describe("ChatPanel：思考过程与正文分开（T6.6）", () => {
     expect(bubble.find('[data-testid="reasoning-body"]').text()).toBe("先想一下平方的定义");
     // 公式已展开（不是源码）
     expect(bubble.find(".katex").exists()).toBe(true);
+  });
+});
+
+describe("ChatPanel：内置科研技能启动器", () => {
+  it("技能目录随面板加载；选定后发送带上 skillId，切会话取消", async () => {
+    mocks.listResearchSkills.mockResolvedValue([
+      {
+        id: "deep-research",
+        name: "深度研究",
+        description: "文献扫描与证据综合",
+        entry: "deep-research/SKILL.md",
+      },
+    ]);
+    const { wrapper, store } = await mountPanel();
+    expect(wrapper.find('[data-testid="research-skill-launcher"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="skill-deep-research"]').trigger("click");
+    expect(store.chat.activeSkillId).toBe("deep-research");
+    await wrapper.find('[data-testid="chat-input"]').setValue("请做研究扫描");
+    await wrapper.find('[data-testid="chat-form"]').trigger("submit");
+    await settle(wrapper);
+    expect(mocks.agentSend).toHaveBeenCalledWith(
+      expect.objectContaining({ skillId: "deep-research" }),
+      expect.any(Function),
+    );
+
+    await store.openConversation(null);
+    await settle(wrapper);
+    expect(store.chat.activeSkillId).toBeNull();
   });
 });
 

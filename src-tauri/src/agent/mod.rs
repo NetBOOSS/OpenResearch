@@ -288,6 +288,8 @@ pub struct AgentService {
     /// 工具桥运行时文件的路径（二期 D）：sidecar 的 turn 消息要引用它。没起桥是 None
     ///（Agent 没有工具）。
     bridge_runtime: Mutex<Option<PathBuf>>,
+    /// 内置科研技能包的资源根（路径随 Tauri bundle）；None 时 Agent 不提供技能工具。
+    skill_root: Mutex<Option<PathBuf>>,
     /// 拒过图片的模型（三期 R5-A/A3，键见 [`model_key`]）：记下之后这次运行里不再给这个模型
     /// 发图片——不然同一个会话每轮都要先失败一次再去掉图重问。只在内存里，重启应用就忘。
     image_blind_models: Mutex<HashSet<String>>,
@@ -323,6 +325,7 @@ impl AgentService {
             turn_gate: tokio::sync::Mutex::new(()),
             degraded_streak: AtomicU32::new(0),
             bridge_runtime: Mutex::new(None),
+            skill_root: Mutex::new(None),
             image_blind_models: Mutex::new(HashSet::new()),
         })
     }
@@ -336,6 +339,18 @@ impl AgentService {
         self.bridge_runtime
             .lock()
             .expect("agent bridge lock")
+            .as_ref()
+            .map(|path| path.to_string_lossy().into_owned())
+    }
+
+    pub fn set_skill_root(&self, path: Option<PathBuf>) {
+        *self.skill_root.lock().expect("agent skill root lock") = path;
+    }
+
+    fn skill_root(&self) -> Option<String> {
+        self.skill_root
+            .lock()
+            .expect("agent skill root lock")
             .as_ref()
             .map(|path| path.to_string_lossy().into_owned())
     }
@@ -412,7 +427,7 @@ impl AgentService {
         token: &CancellationToken,
         on_event: &EventSink<'_>,
     ) -> Result<TurnOutcome, AgentError> {
-        let mut turn = prepare(db, input, self.bridge_runtime())?;
+        let mut turn = prepare(db, input, self.bridge_runtime(), self.skill_root())?;
         // Agent 轮（默认，走内置的 pi）。跟踪是否已输出过正文 / 思考（降级判据）、累计文本
         //（中断时保留）、事件里读到的模型名；压缩一发生就落库（B4 约束 2），这个事件不往前端发。
         let _ = choice; // Auto 与 Pi 行为一致（R2/T1 起没有第二条路线）
@@ -815,6 +830,7 @@ fn prepare(
     db: &Db,
     input: &TurnInput,
     bridge_runtime: Option<String>,
+    skill_root: Option<String>,
 ) -> Result<BackendTurn, AgentError> {
     let conn = db
         .lock()
@@ -847,6 +863,8 @@ fn prepare(
             &input.page_text,
             &scope_note(&conn, &session)?,
             &permission_note(&conn, &session),
+            &crate::research_skills::catalog_for_prompt(),
+            input.skill_id.as_deref(),
         ),
         direct_system_prompt: match &paper_context {
             Some(context) => build_system_prompt(context, input.page_number, &input.page_text),
@@ -859,6 +877,7 @@ fn prepare(
         max_output_tokens: provider.max_output_tokens.map(|value| value as u32),
         session_ref,
         bridge_runtime,
+        skill_root,
         direct_read_timeout: None,
         images: input.images.clone(),
     })
@@ -998,6 +1017,7 @@ mod tests {
             user_content: text.into(),
             page_number: 3,
             page_text: "第 3 页的原文".into(),
+            skill_id: None,
             images: Vec::new(),
         }
     }
@@ -1009,6 +1029,7 @@ mod tests {
             user_content: text.into(),
             page_number: 1,
             page_text: String::new(),
+            skill_id: None,
             images: Vec::new(),
         }
     }
@@ -1545,6 +1566,7 @@ mod tests {
             endpoint: crate::llm::Endpoint::new("http://127.0.0.1:9/v1", "", "m"),
             max_output_tokens: None,
             bridge_runtime: None,
+            skill_root: None,
             direct_read_timeout: None,
             images: vec![image("QQ==")],
         };

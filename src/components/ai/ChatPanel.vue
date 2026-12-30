@@ -11,8 +11,8 @@
  * 右端是「清空当前对话」（ClearConversation，R5-C 从标签条交接过来）与「放大成整页聊天」
  * （R6-A/E1）；会话权限菜单在 AiPanel。
  */
-import { computed, nextTick, ref, watch } from "vue";
-import { applyScopeChoice, chat, stop } from "../../ai/store";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { applyScopeChoice, chat, loadResearchSkills, setActiveSkill, stop } from "../../ai/store";
 import { useScopeOptions } from "../../ai/scopeOptions";
 import AppIcon from "../common/AppIcon.vue";
 import MessageBubble from "./MessageBubble.vue";
@@ -34,6 +34,10 @@ const emit = defineEmits<{
   /** 「放大」：进主区的整页聊天视图（R6-A/E1，owner 意见 2）。 */
   expand: [];
 }>();
+
+onMounted(() => {
+  void loadResearchSkills();
+});
 
 // ---------- 自动滚动 ----------
 const scrollEl = ref<HTMLElement | null>(null);
@@ -118,6 +122,27 @@ watch(
         :message="message"
         :scope="chat.session?.scope ?? null"
       />
+    </div>
+
+    <div
+      v-if="chat.researchSkills.length > 0"
+      class="skill-row"
+      data-overflow-x
+      data-testid="research-skill-launcher"
+    >
+      <span class="skill-title">技能</span>
+      <button
+        v-for="skill in chat.researchSkills"
+        :key="skill.id"
+        type="button"
+        class="skill-chip"
+        :class="{ active: chat.activeSkillId === skill.id }"
+        :data-testid="`skill-${skill.id}`"
+        :title="`${skill.name}：${skill.description}`"
+        @click="setActiveSkill(skill.id)"
+      >
+        {{ skill.name }}
+      </button>
     </div>
 
     <div class="scope-row">
@@ -257,6 +282,43 @@ watch(
   display: flex;
   align-items: center;
   padding: 8px 10px 0;
+}
+
+.skill-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 6px 10px 0;
+  scrollbar-width: none;
+}
+
+.skill-title {
+  color: var(--fg-2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.skill-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-2);
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.skill-chip.active {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--fg);
 }
 
 /* 清空钮靠右（ClearConversation 是片段根组件，类传不进去，只能从这里选）。 */

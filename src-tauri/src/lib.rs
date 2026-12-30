@@ -11,6 +11,7 @@ pub mod note;
 pub mod outline_zh;
 pub mod paper;
 pub mod provider;
+pub mod research_skills;
 pub mod search;
 pub mod settings;
 pub mod sidecar;
@@ -82,6 +83,11 @@ pub fn run() {
                 sidecar_binary_path(),
                 logs.join("sidecar.log"),
             ));
+            let resource_dir = app
+                .path()
+                .resource_dir()
+                .map_err(|e| format!("无法定位应用资源目录：{e}"))?;
+            agent.set_skill_root(Some(resource_dir.join("resources").join("ars")));
             // 工具桥（二期 D3）：sidecar 经它调主应用的工具（R2/T1 起它是唯一的消费方）。
             // 起失败不致命（Agent 退化为没有工具），但要在状态里看得到。
             let shared_db = std::sync::Arc::new(Db::new(conn));
@@ -167,6 +173,7 @@ pub fn run() {
             commands::agent_send,
             commands::agent_cancel,
             commands::agent_backend_status,
+            commands::list_research_skills,
             commands::read_image_file,
             commands::translate_selection,
             commands::warm_model,

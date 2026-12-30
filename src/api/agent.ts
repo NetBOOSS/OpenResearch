@@ -96,6 +96,8 @@ export interface AgentSendInput {
   pageNumber: number;
   /** 当前页的文本（上下文） */
   pageText: string;
+  /** 面板选定并随这一轮发送的科研技能（None/undefined = 不强制启用）。 */
+  skillId?: string;
   /** 这条提问附的图片（三期 R5-A/A3）；没有就不带。只发图片不写字也可以。 */
   images?: ChatImage[];
 }
@@ -126,6 +128,18 @@ export function agentCancel(): Promise<boolean> {
 /** 后端状态：科研助手（pi sidecar）。 */
 export function agentBackendStatus(): Promise<AgentBackendStatus> {
   return invoke<AgentBackendStatus>("agent_backend_status");
+}
+
+/** 内置科研技能（资源随应用分发）。 */
+export interface ResearchSkill {
+  id: string;
+  name: string;
+  description: string;
+  entry: string;
+}
+
+export function listResearchSkills(): Promise<ResearchSkill[]> {
+  return invoke<ResearchSkill[]>("list_research_skills");
 }
 
 /** 界面当前的状态快照（与 Rust 端 bridge::UiSnapshot 对应，二期 D4）。 */
