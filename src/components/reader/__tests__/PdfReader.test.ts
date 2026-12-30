@@ -1631,8 +1631,14 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…");
-    expect(wrapper.find('[data-testid="translate-retry"]').text()).toBe("翻译中…");
+    expect(wrapper.find('[data-testid="translate-retry"]').text()).toBe("重新翻译");
     expect(wrapper.find('[data-testid="translate-retry"]').attributes("disabled")).toBeDefined();
+    // 工具条上只留一个「翻译中…」状态标签（v0.4.5 验收修正 7：并发 2 时原来出两个）。
+    const translatingLabels = wrapper
+      .find('[data-testid="translate-inplace-bar"]')
+      .findAll("*")
+      .filter((node) => node.text() === "翻译中…");
+    expect(translatingLabels).toHaveLength(1);
 
     // 这一轮翻译结束。
     finish([]);

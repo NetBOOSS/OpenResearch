@@ -3633,7 +3633,7 @@ async function flushProgress() {
         "
         @click="restartInplaceTranslation"
       >
-        {{ translationJob.translating ? "翻译中…" : "重新翻译" }}
+        重新翻译
       </button>
       <span
         v-if="translationJob.error !== '' || concurrencyError !== '' || includeTablesError !== ''"
