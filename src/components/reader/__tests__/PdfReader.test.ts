@@ -32,6 +32,7 @@ import { knowledgeJump, requestKnowledgeJump } from "../../../reader/knowledgeSt
 // 阅读器报给「脉络」的读数（P5B3/E1、E3）。
 import { readerNav } from "../../../reader/readerNav";
 import type { HighlightRecord } from "../../../api/highlights";
+import { jobOf } from "../../../ai/translationStore";
 
 // 上面 M5 的用例会把 document.getSelection 换成假的（不还原）；R4/T5 的用例要在真的
 // 文本层里选字，先把真的留住。
@@ -66,8 +67,6 @@ const mocks = vi.hoisted(() => ({
   /** 打开译文时的对账（P5B2/C1）：默认返回 undefined（不算对不上），用例按需改。 */
   translationNeedsResync: vi.fn(),
   setTranslationConcurrency: vi.fn(),
-  getTranslationIncludeTables: vi.fn(),
-  setTranslationIncludeTables: vi.fn(),
 }));
 
 // 对话现在走 agent_send（二期 B7）：界面上只认它的事件流和权威结果。
@@ -289,8 +288,6 @@ beforeEach(async () => {
   panelOpen.value = true;
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
-  mocks.getTranslationIncludeTables.mockResolvedValue(false);
-  mocks.setTranslationIncludeTables.mockResolvedValue(undefined);
   mocks.savePageTexts.mockResolvedValue({ written: 3, skipped: 0 });
   // 翻译缓存缺省是空的、并发度 2（五期 P5B2/D2 起书签栏一打开就读一遍缓存给中文名做零成本匹配）。
   mocks.getPaperTranslation.mockResolvedValue([]);
@@ -4483,9 +4480,9 @@ describe("PdfReader R5-B/B1：并排译文栏", () => {
   });
 });
 
-// ---------- R5-B/B2：表格默认不译，「包含表格翻译」开关 ----------
+// ---------- 表格永远不译、题注翻译（v0.4.5 验收修正 9） ----------
 
-describe("PdfReader R5-B/B2：表格翻译开关", () => {
+describe("PdfReader：表格不译、题注翻译", () => {
   /** 一页：表题 + 两行数据 + 一行正文。 */
   function tableDoc() {
     return {
@@ -4540,7 +4537,7 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     ...overrides,
   });
 
-  it("默认表格不译：译文块只在表题与正文上；开了「包含表格」表格行也出块，设置落库", async () => {
+  it("表格行不出块，表题照常译；缓存里的表格译文原样留着，界面上没有「包含表格翻译」开关", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: tableDoc(),
       destroy: () => Promise.resolve(),
@@ -4572,35 +4569,22 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
         .find('[data-testid="translate-pane"]')
         .findAll(".translate-block")
         .map((block) => block.text());
-    // 默认：只有正文有译文块——表格区域原样保留，表题（R7/F6）与表格同口径也不译。
-    expect(blocks()).toEqual(["这一块的译文。"]);
-
-    // 开「包含表格翻译」：表格行也出块，设置写进设置表。
-    // 开关态一眼可辨（R6-B/D4，owner 意见 8）：开着打勾着色、关着空框。
-    const toggle = wrapper.find('[data-testid="translate-tables-toggle"]');
-    expect(toggle.text()).toContain("包含表格翻译");
-    expect(toggle.classes()).not.toContain("on");
-    expect(toggle.find(".box").text()).toBe("");
-    await toggle.trigger("click");
-    await flushPromises();
-    expect(toggle.classes()).toContain("on");
-    expect(toggle.find(".box").text()).toBe("✓");
-    expect(blocks()).toEqual([
+    // 表题与正文各一块；两行表格数据不出块（原样保留原文）。
+    expect(blocks()).toEqual(["这一块的译文。", "这一块的译文。"]);
+    // 开关已经移除：工具条上只有「收起原文」这一个复选框样式的钮。
+    expect(wrapper.find('[data-testid="translate-tables-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="translate-original-toggle"]').exists()).toBe(true);
+    // 历史已翻译的表格数据不动：段落缓存照旧读出来，只是版面不给它们出块。
+    const job = jobOf(paper({}).id);
+    expect(job.segments.map((segment) => segment.translatedText)).toEqual([
       "这一块的译文。",
       "实体数 8,285 52,269 45,055 12,905",
       "关系数 45 23 103 133",
       "这一块的译文。",
     ]);
-    expect(mocks.setTranslationIncludeTables).toHaveBeenCalledWith(true);
-
-    // 再点一下关回去。
-    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
-    await flushPromises();
-    expect(blocks()).toEqual(["这一块的译文。"]);
-    expect(mocks.setTranslationIncludeTables).toHaveBeenLastCalledWith(false);
   });
 
-  it("送译的全文（R5-B 验收修正）：开关关闭（默认）表格段不产生翻译请求；打开才送", async () => {
+  it("送译的全文：表格段不产生翻译请求，表题照常送译", async () => {
     mocks.loadPdf.mockImplementation(async () => ({
       doc: tableDoc(),
       destroy: () => Promise.resolve(),
@@ -4617,22 +4601,14 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
     await flushPromises();
 
-    // 默认（关）：点「翻译全文」——送出去的全文里没有表格数据行，这些段不会请求模型。
+    // 点「翻译全文」——送出去的全文里没有表格数据行，这些段不会请求模型；表题照常送译。
     await wrapper.find('[data-testid="translate-start"]').trigger("click");
     await flushPromises();
     expect(sentTexts).toHaveLength(1);
     expect(sentTexts[0]).toContain("We use the datasets listed above");
+    expect(sentTexts[0]).toContain("Table 1: Dataset Statistics");
     expect(sentTexts[0]).not.toContain("Entities 8,285 52,269 45,055 12,905");
     expect(sentTexts[0]).not.toContain("Relations 45 23 103 133");
-
-    // 开「包含表格」：再点一轮——表格段回到送译文本里（会真的请求翻译）。
-    await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
-    await flushPromises();
-    await wrapper.find('[data-testid="translate-start"]').trigger("click");
-    await flushPromises();
-    expect(sentTexts).toHaveLength(2);
-    expect(sentTexts[1]).toContain("Entities 8,285 52,269 45,055 12,905");
-    expect(sentTexts[1]).toContain("Relations 45 23 103 133");
   });
 });
 

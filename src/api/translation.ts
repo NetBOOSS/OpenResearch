@@ -92,17 +92,3 @@ export async function getTranslationConcurrency(): Promise<number> {
 export function setTranslationConcurrency(value: number): Promise<void> {
   return invoke("set_setting", { key: SETTING_CONCURRENCY, value: String(value) });
 }
-
-/** 设置表里的「包含表格翻译」键（R5-B/B2）。 */
-const SETTING_INCLUDE_TABLES = "translation_include_tables";
-
-/** 表格也翻译吗（读不到时关：默认只译正文，表格原样保留）。 */
-export async function getTranslationIncludeTables(): Promise<boolean> {
-  const value = await invoke<string | null>("get_setting", { key: SETTING_INCLUDE_TABLES });
-  return value === "1";
-}
-
-/** 保存「包含表格翻译」。 */
-export function setTranslationIncludeTables(value: boolean): Promise<void> {
-  return invoke("set_setting", { key: SETTING_INCLUDE_TABLES, value: value ? "1" : "0" });
-}

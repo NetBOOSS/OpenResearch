@@ -1,0 +1,47 @@
+v0.4.5 验收修正（AI/翻译 lane）证据
+====================================
+
+真窗口：Playwright Chrome 1280×800（与 Tauri 窗口同尺寸），假后端 + 仓库里的真实
+MetaR PDF（arXiv 1902.04091）+ kgm2 库里 paper_id=7 的真实段落缓存（195 段）。
+修前截图取自基线 e41e099 的同一套前端；修后截图取自本分支。
+
+1) AI 助手「技能」横向滚动条文字被截断
+--------------------------------------
+修前（基线）：技能条在 260px 工具箱里把 5 枚技能片全部压成省略号（skills-before.png）。
+修后：技能片 flex:none、不设 max-width/overflow/text-overflow，整条横向滚动；
+      每枚技能名保持完整（skills-after.png；滚动到底可见整条）。
+读数：修后 rowClientWidth=235 / rowScrollWidth=444；每枚 clientWidth=scrollWidth，
+      textOverflow=clip。修前每枚 textOverflow=ellipsis（基线真机截图）。
+截图：docs/reports/assets/v045ai/skills-before.png
+      docs/reports/assets/v045ai/skills-after.png
+
+7) 翻译工具条出现两个「翻译中…」
+----------------------------------
+修前（基线 + 并发 2）：开始钮「翻译中…」+ 重译钮「翻译中…」，工具条里两枚状态标签
+      （toolbar-before.png）。
+修后：重译钮恒为「重新翻译」，翻译中只禁用不改文案；工具条只剩开始钮一枚「翻译中…」
+      （toolbar-after.png）。
+读数：修前 translatingLabels=2；修后 translatingLabels=1。
+截图：docs/reports/assets/v045ai/toolbar-before.png
+      docs/reports/assets/v045ai/toolbar-after.png
+
+9) MetaR 表 1 仍被翻译
+----------------------
+根因（两条都在）：
+  a) 历史设置遗留：验收用的 kgm2 / v045ai 库里 translation_include_tables=1，
+     「包含表格翻译」是开着的，表 1 按开关被整张送去翻译；
+  b) 绕过表格的 bug：表 1 是没有数字的标签表（Training / Task #1 / Support … / Query …），
+     原表格种子只认带数字的数据行，整张表认不出来；开关关着时也会被当正文翻译。
+     修前基线在第 3 页给表 1 的 11 行各出了一个译文块（table1-before.png）。
+修后：
+  - 移除「包含表格翻译」开关及读写设置；表格永远不译，题注（Table/Figure 题）照常译。
+  - 表格识别补两层：没有数字的标签表（比正文小、单行、无小写起头词、竖摞 ≥3 行）；
+    结果表里的 .188 / 短横占位也算数据格；数据行种子要求一半以上行是数据行。
+  - 修后第 3 页 11 块：表 1 的行一块不出，表题「表 1：知识图谱中 1-shot 链接预测的训练与
+    测试示例。」照常译（table1-after.png / after-full.png）。
+历史数据：paper_id=7 的 195 段缓存原样保留（含 segment 47–57 的表 1 旧译文），未删、
+          未重译；版面不再给它们出块。
+截图：docs/reports/assets/v045ai/table1-before.png
+      docs/reports/assets/v045ai/table1-after.png
+      docs/reports/assets/v045ai/before-full.png
+      docs/reports/assets/v045ai/after-full.png

@@ -105,7 +105,7 @@ describe.skipIf(browser === null)("R5-B 取证", () => {
     },
   );
 
-  it("B2 表格不译对照（开关前后各一张）", { timeout: 180_000 }, async () => {
+  it("B2 表格不译（没有开关，表格行永不出块）", { timeout: 180_000 }, async () => {
     if (!browser || !vite) throw new Error("运行环境没起来");
     const { context, page } = await openApp(browser, vite.base, "fake", fakeInitScript("dark"));
     try {
@@ -129,24 +129,13 @@ describe.skipIf(browser === null)("R5-B 取证", () => {
       await shot(page, "p3r5b-b2-tables-off.png");
       const before = await countTableBlocks(page);
 
-      // 打开「包含表格」：表格行也出块。
-      await page.locator('[data-testid="translate-tables-toggle"]').click();
-      await waitFor(
-        page,
-        "表格块出现",
-        (beforeCount: number) => {
-          const blocks = document.querySelectorAll(
-            '[data-testid="translate-layer-5"] .translate-block',
-          ).length;
-          return blocks > beforeCount;
-        },
-        { arg: before, timeout: 10_000 },
-      ).catch(() => undefined);
-      await page.waitForTimeout(600);
-      await shot(page, "p3r5b-b2-tables-on.png");
-      const after = await countTableBlocks(page);
-      readings.b2 = { tablePage, blocksWithTablesOff: before, blocksWithTablesOn: after };
-      expect(after).toBeGreaterThan(before);
+      // 「包含表格翻译」开关已经移除（v0.4.5 验收修正 9）：表格永远不译，
+      // 工具条上找不到开关，表格行的译文块也不会出现。
+      const toggleCount = await page.evaluate(
+        () => document.querySelectorAll('[data-testid="translate-tables-toggle"]').length,
+      );
+      readings.b2 = { tablePage, blocks: before, tableToggle: toggleCount };
+      expect(toggleCount).toBe(0);
     } finally {
       await context.close();
     }

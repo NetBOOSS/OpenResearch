@@ -115,21 +115,21 @@ describe.skipIf(browser === null)("R6-B 取证", () => {
       expect(afterRight.right!.ratio).toBeGreaterThan(0.6);
       expect(afterRight.left!.ratio).toBeGreaterThan(0.6);
 
-      // D4：开关两态（关 = 灰框空框）。
+      // D4：工具条上的复选框开关（「收起原文」）；「包含表格翻译」已移除（表格永远不译）。
       await page.evaluate(() =>
         document.querySelector('[data-testid="reader-scroll"]')?.scrollTo({ top: 0 }),
       );
       await page.waitForTimeout(400);
-      await shot(page, "p3r6b-d4-toggle-off.png");
-      await page.locator('[data-testid="translate-tables-toggle"]').click();
-      await page.waitForTimeout(500);
-      await shot(page, "p3r6b-d4-toggle-on.png");
+      await shot(page, "p3r6b-d4-toggle.png");
       readings.d4 = await page.evaluate(() => {
-        const el = document.querySelector<HTMLElement>('[data-testid="translate-tables-toggle"]');
-        return { className: el?.className ?? "", checked: el?.getAttribute("aria-checked") };
+        const el = document.querySelector<HTMLElement>('[data-testid="translate-original-toggle"]');
+        return {
+          className: el?.className ?? "",
+          checked: el?.getAttribute("aria-checked"),
+          tableToggle: document.querySelectorAll('[data-testid="translate-tables-toggle"]').length,
+        };
       });
-      await page.locator('[data-testid="translate-tables-toggle"]').click();
-      await page.waitForTimeout(300);
+      expect((readings.d4 as { tableToggle: number }).tableToggle).toBe(0);
     } finally {
       await context.close();
     }

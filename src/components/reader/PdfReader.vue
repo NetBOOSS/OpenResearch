@@ -74,8 +74,6 @@ import {
 import {
   concurrency,
   concurrencyError,
-  includeTables,
-  includeTablesError,
   jobCanStart,
   jobOf,
   jobProgress,
@@ -83,7 +81,6 @@ import {
   openTranslation,
   resyncTranslation,
   saveConcurrency,
-  saveIncludeTables,
   startTranslation,
 } from "../../ai/translationStore";
 import { CONCURRENCY_CHOICES } from "../../api/translation";
@@ -700,7 +697,6 @@ function rebuildTranslateLayouts() {
     buildPageLayouts(
       pageSources,
       translationJob.segments.map((segment) => segment.sourceText),
-      { includeTables: includeTables.value },
     ).map((page) => [page.pageNumber, page]),
   );
 }
@@ -708,9 +704,6 @@ function rebuildTranslateLayouts() {
 function pageLayoutOf(pageNumber: number): PageLayout | undefined {
   return translateLayouts.value.get(pageNumber);
 }
-
-// 「包含表格翻译」开关（R5-B/B2；R7/F6 起也管图表标题）：开了之后表格段与图表题也出译文块——版面要按它重建。
-watch(includeTables, () => rebuildTranslateLayouts());
 
 function toggleTranslateView() {
   if (translateOpen.value) {
@@ -745,19 +738,14 @@ function onInplaceConcurrencyChange(event: Event) {
   void saveConcurrency(Number((event.target as HTMLSelectElement).value));
 }
 
-/** 「包含表格翻译」开关（R5-B/B2）：翻了之后版面按新开关重建（见上方 watch）。 */
-function toggleIncludeTables() {
-  void saveIncludeTables(!includeTables.value);
-}
-
 /**
- * 送译的全文（R5-B 验收修正）：表格不译（默认）时把表格段剔掉——表格区域不产生翻译
- * 请求（省 token），译文页保持原文；开了「包含表格」才照常送译。页级缓存（cachePageTexts）
- * 与对话上下文仍用完整全文（fullTextOf），别处不受影响。
+ * 送译的全文：表格段整段剔掉——表格区域不产生翻译请求（省 token），译文页保持原文；
+ * 图表题（Table/Figure 题）照常送译。页级缓存（cachePageTexts）与对话上下文仍用完整全文
+ * （fullTextOf），别处不受影响。
  */
 async function translationTextOf(): Promise<string> {
   const full = await fullTextOf();
-  if (includeTables.value || pageSources === null) {
+  if (pageSources === null) {
     return full;
   }
   const filtered = translationTextWithoutTables(pageSources);
@@ -3549,25 +3537,6 @@ async function flushProgress() {
       <span class="presentation-label" title="排版保真：左原文右译文并排，图表公式在原位"
         >排版保真：左原文右译文并排，图表公式在原位</span
       >
-      <!-- 「包含表格翻译」开关（R6-B/D4，owner 意见 8：原来的按钮看不出选没选上）：
-           复选框样式，勾上打勾着色，一眼可辨。 -->
-      <button
-        type="button"
-        class="table-toggle"
-        role="switch"
-        :class="{ on: includeTables }"
-        :aria-checked="includeTables"
-        data-testid="translate-tables-toggle"
-        :title="
-          includeTables
-            ? '正在翻译表格与图表标题（Figure/Table 题）：这些区域也会覆盖译文，开关已打开。点一下回到默认——原样保留原文'
-            : '默认表格与图表标题（Figure/Table 题）不翻译（原样保留原文），开关关着。点一下把它们也译了（表格逐格摊回原位可能对不齐列）'
-        "
-        @click="toggleIncludeTables"
-      >
-        <span class="box" aria-hidden="true">{{ includeTables ? "✓" : "" }}</span>
-        包含表格翻译
-      </button>
       <!-- 收起原文（五期 UX1/G1，owner 意见 5）：收起后译文全宽，再点恢复原比例。
            左栏只是藏起来（移出文档流、布局不变），滚动位置与适宽全程保留。 -->
       <button
@@ -3636,18 +3605,12 @@ async function flushProgress() {
         重新翻译
       </button>
       <span
-        v-if="translationJob.error !== '' || concurrencyError !== '' || includeTablesError !== ''"
+        v-if="translationJob.error !== '' || concurrencyError !== ''"
         class="translate-error-text"
         data-testid="translate-error"
         role="alert"
       >
-        {{
-          translationJob.error !== ""
-            ? translationJob.error
-            : concurrencyError !== ""
-              ? concurrencyError
-              : includeTablesError
-        }}
+        {{ translationJob.error !== "" ? translationJob.error : concurrencyError }}
       </span>
     </div>
 
@@ -4245,7 +4208,7 @@ async function flushProgress() {
   background-color: var(--surface-hover);
 }
 
-/* 「包含表格翻译」开关（R6-B/D4）：复选框样式——框 + 勾，开着的时候框线、勾和文字
+/* 「收起原文」开关（R6-B/D4 的复选框样式）：框 + 勾，开着的时候框线、勾和文字
    都用强调色，关着的时候灰。两套主题里勾与未勾一眼分得开。 */
 .table-toggle {
   flex: 0 0 auto;
