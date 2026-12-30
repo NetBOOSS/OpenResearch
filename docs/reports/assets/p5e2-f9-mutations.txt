@@ -1,0 +1,16 @@
+P5E2/F9 的变异检查：把 numbers_in / thousands_comma 里的判断逐个改坏，跑 digest 模块的全部用例（19 条），
+看会不会红；每处改完从备份恢复，最后核对校验和（一致）。跑法见草稿区 mutate-f9.sh。
+
+改坏的五处：
+1. m1_group_bounds——千分位逗号后面的「三位数」改成两位（i+1..i+4 → i+1..i+3）：1,000 不再是千分位。
+2. m2_next_group_digit——删掉「三位后面不能再是数字」：12,3456 被当成一个数。
+3. m3_dot_needs_digit——小数点无条件收进数里：句尾的「12.」带着点。
+4. m4_flush_pushes——数字断开时不记（push 改成丢弃）：几乎全部用例没数可比。
+5. m5_trailing_push——文末不管读没读到都收（空串也收）：没有数字的文本多出一个空串。
+
+结果：
+m1_group_bounds：红了（test result: FAILED. 18 passed; 1 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.38s ）
+m2_next_group_digit：红了（test result: FAILED. 18 passed; 1 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.37s ）
+m3_dot_needs_digit：红了（test result: FAILED. 17 passed; 2 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.38s ）
+m4_flush_pushes：红了（test result: FAILED. 14 passed; 5 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.37s ）
+m5_trailing_push：红了（test result: FAILED. 16 passed; 3 failed; 0 ignored; 0 measured; 454 filtered out; finished in 0.39s ）

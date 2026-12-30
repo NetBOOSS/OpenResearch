@@ -28,6 +28,7 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-overflow-split-probe.txt  (3,761 字节)
   p5e2-window-dryrun.json  (21,827 字节)
   p5e2-window-dryrun.txt  (7,133 字节)
+  p5e2-f9-revalidate.txt  (1,870 字节)
 
 二、rebase 到 main 0e54c3d 之后的读数（报告第十三节）：rb2 复核轮、rs 补充轮、rb1 撞上 C1 对账那一次、门禁与溢出矩阵的日志：
   p5e2-rb2-quality.md  (43,638 字节)
@@ -65,6 +66,7 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-f6-settings-matrix.txt  (558 字节)
   p5e2-f678-mutations.txt  (4,540 字节)
   p5e2-f678-gates.txt  (1,282 字节)
+  p5e2-f9-mutations.txt  (1,503 字节)
 
 截图：
   p5e2-f5-outline-current.png

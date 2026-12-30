@@ -1,0 +1,19 @@
+P5E2/F9 的真实数据重放：拿 F8 那一轮（第 9 篇，f678）存档的结果——110 条要点、27 节的小结、
+54 条丢的——连同每节的输入段落，过一遍改完的校验（validate_with_dropped / point_supported，
+就是产品代码里那一份）。跑法见草稿区 f9-probe.sh（临时用例 zz_f9_revalidate 不进仓库）。
+
+读法：
+- LOST 行 = 存下的要点被改完的校验丢掉（有这种行就是改坏了）；LOST-SUMMARY 行 = 小结不再被认。
+- DROPPED-AGAIN 行 = 原来没过校验丢掉的 54 条里的 unsupported 9 条逐条复查：
+  「现在过得了」的正是冤枉的区间 3 条；其余 6 条照旧（名称写法、λ 符号、表 13 段号、中文二元组）。
+
+DROPPED-AGAIN [2.1] String("unsupported") 还是不过：复合节点原始BBA按自适应λφ混合LLM估计与算子界。
+DROPPED-AGAIN [2.1] String("unsupported") 现在过得了：κ为反驳极性三元组归一化计数，范围[0,1]，无需额外模型调
+DROPPED-AGAIN [3.2] String("unsupported") 还是不过：PubHealth 上准确率 67.75 对 67.07 略
+DROPPED-AGAIN [3.2] String("unsupported") 还是不过：macro-F1 则由 56.45 降至 54.03。
+DROPPED-AGAIN [5.2] String("unsupported") 还是不过：其余为 Ent/Triple 与 Duplicate%。
+DROPPED-AGAIN [5.2] String("unsupported") 还是不过：Ent/Triple 落在 0.79–1.21，无畸形或自指
+DROPPED-AGAIN [6] String("unsupported") 现在过得了：间接极性三元组平均强度 ¯W∈[0.36,0.51]，质量
+DROPPED-AGAIN [11.0.0] String("unsupported") 现在过得了：κ 固定于 [0,1]，且缩放至 0.5×–1.5×；γφ
+DROPPED-AGAIN [14] String("unsupported") 还是不过：除替换项外保持已部署配置其余组件固定，结果见表 13。
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 473 filtered out; finished in 0.06s
