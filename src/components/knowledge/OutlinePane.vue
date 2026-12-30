@@ -18,6 +18,11 @@
  * 当前节变了把它那一行滚进可见范围——只滚自己这个列表，不动页面、不抢键盘焦点；
  * 读者正在这个列表里滚动时不抢。
  *
+ * 层次（五期 UX2/B）：节一张卡。当前节的卡有卡面（surface-1）、1px 边框、左缘 3px 强调条，
+ * 节名 13px/600；非当前节的卡透明。卡内按块分组，分组标签 11px/600 弱化色带一道发丝线；
+ * 条目行（要点、数据与结果、关系）13px/400、行高 1.5，页码靠右 11px/500；术语 chip 12px；
+ * 关系默认折叠成一行。
+ *
  * 状态行（P5E2/F0）：抽取状态在脉络一侧也能看、能用（节内的术语和关系靠它）；
  * 要点生成的进度、没配模型或「自动生成要点」关着时去设置的入口（P5E2/F3、F6）。
  */
@@ -75,6 +80,8 @@ const emit = defineEmits<{
 /** 显示层级：超过 3 级的并到第 3 级。 */
 const MAX_INDENT_LEVEL = 3;
 const INDENT_PX = 12;
+/** 卡的内边距（左右）：层级的缩进从它起算。 */
+const CARD_PAD_X = 10;
 /** 读者在这个列表里滚动之后这么久之内，不跟着当前节滚。 */
 const USER_SCROLL_HOLD_MS = 1200;
 /** 抽取排队中 / 进行中多久看一次进度。 */
@@ -630,10 +637,12 @@ const digestText = computed(() => {
         :data-level="row.level"
         :data-located="row.span.located"
       >
-        <!-- 折叠行：节名（中文优先）+ 页码。点行展开收起，不跳走；页码是按钮，点了落到这一节开头。 -->
+        <!-- 节一张卡（五期 UX2/B）：当前节 = 卡面（surface-1）+ 1px 边框 + 左缘 3px 强调条；
+             非当前节的卡是透明的，只剩一行节名。卡头：节名（中文优先）+ 页码。点行展开收起，
+             不跳走；页码是按钮，点了落到这一节开头。 -->
         <div
           class="op-row"
-          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          :style="{ paddingLeft: `${CARD_PAD_X + row.level * INDENT_PX}px` }"
           role="button"
           tabindex="-1"
           :aria-expanded="row.open"
@@ -641,7 +650,6 @@ const digestText = computed(() => {
           :data-page="row.span.page ?? undefined"
           @click="toggleRow(row.key)"
         >
-          <span class="op-bar" aria-hidden="true"></span>
           <span class="op-label" :title="row.label">{{ row.label }}</span>
           <button
             type="button"
@@ -665,7 +673,7 @@ const digestText = computed(() => {
           class="op-summary op-summary-clamp"
           role="button"
           tabindex="-1"
-          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          :style="{ paddingLeft: `${CARD_PAD_X + row.level * INDENT_PX}px` }"
           :data-testid="`outline-summary-${row.key}`"
           :aria-expanded="false"
           @click="toggleRow(row.key)"
@@ -679,7 +687,7 @@ const digestText = computed(() => {
         <div
           v-if="row.open"
           class="op-detail"
-          :style="{ paddingLeft: `${8 + row.level * INDENT_PX}px` }"
+          :style="{ paddingLeft: `${CARD_PAD_X + row.level * INDENT_PX}px` }"
           :data-testid="`outline-slot-${row.key}`"
         >
           <p
@@ -939,7 +947,7 @@ const digestText = computed(() => {
   margin: 0;
   padding: 0 4px;
   font-size: var(--text-xs, 12px);
-  color: var(--muted);
+  color: var(--fg-2);
 }
 
 .op-note {
@@ -954,32 +962,57 @@ const digestText = computed(() => {
   padding: 0 2px 0 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  /* 节一张卡：卡与卡之间留一点缝，当前节的卡面才看得出是一张卡 */
+  gap: 3px;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
 }
 
+/* 节 = 一张卡（五期 UX2/B）：非当前节的卡透明无边；当前节的卡 = 卡面 + 1px 边框 + 左缘强调条 */
 .op-item {
+  position: relative;
   min-width: 0;
-  border-radius: var(--radius-lg, 4px);
+  border: 1px solid transparent;
+  border-radius: 6px;
 }
 
-/* 折叠行 */
+/* 当前节（跟着阅读滚动切换）：卡面 surface-1 + 1px 边框，节名加粗；其余节的卡透明不变淡。 */
+.op-item.is-current {
+  border-color: var(--border);
+  background: var(--surface-warm);
+}
+
+/* 左缘 3px 强调条（只有当前节有；与正文上当前节标题的强调条同一个意思）：压在卡的左边框上 */
+.op-item.is-current::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(96, 165, 250, 0.95);
+  pointer-events: none;
+}
+
+/* 卡头：节名 13px + 页码。点行展开收起，不跳走。 */
 .op-row {
   display: flex;
   align-items: baseline;
   gap: var(--space-2, 8px);
   min-width: 0;
   width: 100%;
-  padding: 5px 8px 5px 8px;
+  padding: 6px 10px;
   border: none;
-  border-radius: var(--radius-lg, 4px);
+  border-radius: 6px;
   background: transparent;
   color: var(--fg-2);
   font-family: inherit;
   font-size: var(--text-sm, 13px);
+  font-weight: 400;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
   user-select: none;
@@ -998,26 +1031,15 @@ const digestText = computed(() => {
   background: var(--surface);
 }
 
-/* 行首强调条：只有当前节有（与正文上当前节标题的强调条同一个意思）。 */
-.op-bar {
-  flex: none;
-  align-self: center;
-  width: 3px;
-  height: 14px;
-  margin-left: -6px;
-  border-radius: 2px;
-  background: transparent;
-}
-
-.op-item.is-current > .op-row .op-bar {
-  background: rgba(96, 165, 250, 0.95);
-}
-
-/* 当前节（跟着阅读滚动切换）：与工具箱标签选中同一副面孔，节名加粗；其余节不变淡。 */
+/* 当前节的卡头不另上底色（卡面已经在卡上），节名 13px/600 */
 .op-item.is-current > .op-row {
-  background: var(--surface-warm);
+  background: transparent;
   color: var(--fg);
   font-weight: 600;
+}
+
+.op-item.is-current > .op-row:hover {
+  background: var(--surface-hover);
 }
 
 .op-label {
@@ -1028,15 +1050,19 @@ const digestText = computed(() => {
   text-overflow: ellipsis;
 }
 
+/* 页码：靠右、11px/500；用 fg-2 而不是 muted——muted 在浅色主题的卡面上只有 3.1:1（UX2/B 对比度） */
 .op-page {
   flex: none;
   padding: 1px 5px;
   border: 1px solid transparent;
-  border-radius: var(--radius-lg, 4px);
+  border-radius: 4px;
   background: transparent;
-  color: var(--muted);
+  color: var(--fg-2);
   font-family: inherit;
-  font-size: var(--text-xs, 12px);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: right;
   cursor: pointer;
 }
 
@@ -1047,7 +1073,7 @@ const digestText = computed(() => {
 }
 
 .op-page:disabled {
-  color: var(--muted);
+  color: var(--fg-2);
   cursor: default;
 }
 
@@ -1056,7 +1082,7 @@ const digestText = computed(() => {
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0 8px 6px;
+  padding: 0 10px 6px;
   border: none;
   background: transparent;
   color: var(--fg-2);
@@ -1081,9 +1107,9 @@ const digestText = computed(() => {
 .op-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: 8px;
   min-width: 0;
-  padding: 0 8px 8px;
+  padding: 0 10px 8px;
 }
 
 .op-detail > :last-child {
@@ -1094,11 +1120,24 @@ const digestText = computed(() => {
   margin: 0;
 }
 
+/* 卡内的分组标签（要点 / 数据与结果 / 术语）：11px/600 弱化色（fg-2：比条目的 fg 弱、两套主题都 ≥ 4.5:1），
+   右边一道发丝线 */
 .op-block-title {
-  margin: 0 0 3px;
-  font-size: var(--text-xs, 12px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 2px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--muted);
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.op-block-title::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: var(--border-soft);
 }
 
 /* 要点：一条一行，行尾页码；整条可点，落到来源段。 */
@@ -1108,13 +1147,14 @@ const digestText = computed(() => {
   align-items: baseline;
   gap: var(--space-2, 8px);
   width: 100%;
-  padding: 2px 4px;
+  padding: 3px 4px;
   border: none;
-  border-radius: var(--radius-lg, 4px);
+  border-radius: 4px;
   background: transparent;
   color: var(--fg);
   font-family: inherit;
-  font-size: var(--text-xs, 12px);
+  font-size: var(--text-sm, 13px);
+  font-weight: 400;
   line-height: 1.5;
   text-align: left;
   cursor: pointer;
@@ -1137,18 +1177,21 @@ const digestText = computed(() => {
 
 .op-point-page {
   flex: none;
-  color: var(--muted);
-  font-size: var(--text-xs, 12px);
+  color: var(--fg-2);
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
+  text-align: right;
 }
 
 /* 术语：排不下就折行 */
 .op-terms {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
+/* 术语 chip：12px */
 .op-term {
   max-width: 100%;
   padding: 1px 7px;
@@ -1157,7 +1200,8 @@ const digestText = computed(() => {
   background: transparent;
   color: var(--fg-2);
   font-family: inherit;
-  font-size: var(--text-xs, 12px);
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -1174,15 +1218,19 @@ const digestText = computed(() => {
   align-items: center;
   gap: 4px;
   width: 100%;
-  padding: 2px 4px;
+  padding: 3px 4px;
   border: none;
-  border-radius: var(--radius-lg, 4px);
+  border-radius: 4px;
   background: transparent;
   color: var(--fg-2);
   font-family: inherit;
-  font-size: var(--text-xs, 12px);
+  font-size: var(--text-sm, 13px);
+  font-weight: 400;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
+  /* 一行：折了就不再是「默认折叠一行」 */
+  white-space: nowrap;
 }
 
 .op-relations-toggle:hover {
@@ -1205,13 +1253,16 @@ const digestText = computed(() => {
 .op-rel-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
+/* 关系组里的谓词 = 分组标签（11px/600 弱化色） */
 .op-rel-predicate {
-  font-size: var(--text-xs, 12px);
-  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--fg-2);
 }
 
 .op-rel-row {
@@ -1222,11 +1273,12 @@ const digestText = computed(() => {
   width: 100%;
   padding: 1px 4px;
   border: none;
-  border-radius: var(--radius-lg, 4px);
+  border-radius: 4px;
   background: transparent;
   color: var(--fg);
   font-family: inherit;
-  font-size: var(--text-xs, 12px);
+  font-size: var(--text-sm, 13px);
+  font-weight: 400;
   line-height: 1.5;
   text-align: left;
   cursor: pointer;
@@ -1254,13 +1306,16 @@ const digestText = computed(() => {
 
 .op-rel-page {
   flex: none;
-  color: var(--muted);
+  color: var(--fg-2);
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .op-failed {
   margin: 0;
-  font-size: var(--text-xs, 12px);
+  font-size: var(--text-sm, 13px);
+  line-height: 1.5;
   color: var(--danger);
 }
 
