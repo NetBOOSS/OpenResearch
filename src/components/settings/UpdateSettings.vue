@@ -2,10 +2,28 @@
 /**
  * 设置页的「软件更新」分区（三期 R2/T3；三期 R4/T8 按原型 06 页排成「当前版本 + 说明 + 检查更新 + 读数」）。
  * 状态在 updater/store——右下角的提示条读的也是同一份。
+ * 「更新来源」与「复制诊断信息」（Gitee 镜像验收）：埋点只落本机，复制由读者主动触发。
  */
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { BUILD_VERSION } from "../../api/updater";
 import { checkForUpdates, installUpdate, progressText, updater } from "../../updater/store";
+import { SOURCE_LABEL, collectDiagnostics } from "../../updater/telemetry";
+
+/** 「复制诊断信息」的结果：没点过 / 已复制 / 复制失败（没有剪贴板或读不到日志）。 */
+const diagnostics = ref<"idle" | "copied" | "failed">("idle");
+
+async function copyDiagnostics(): Promise<void> {
+  try {
+    const text = await collectDiagnostics(50);
+    if (!navigator.clipboard) {
+      throw new Error("no clipboard");
+    }
+    await navigator.clipboard.writeText(text);
+    diagnostics.value = "copied";
+  } catch {
+    diagnostics.value = "failed";
+  }
+}
 
 /** 检查、下载、安装进行中：按钮暂时点不动（字样不变，进行中写在右边的读数里）。 */
 const busy = computed(
@@ -91,6 +109,10 @@ const showNotes = computed(
       <p v-if="updater.error !== ''" class="meta-note is-error" data-testid="update-error">
         {{ updater.error }}
       </p>
+      <p v-if="updater.lastSource !== null" class="meta-note" data-testid="update-source">
+        本次更新来源：{{ SOURCE_LABEL[updater.lastSource] }}（国内走 Gitee 镜像，拿不到时回退
+        GitHub）
+      </p>
     </div>
     <div class="cache-actions">
       <button
@@ -111,6 +133,23 @@ const showNotes = computed(
       >
         检查更新
       </button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        data-testid="update-copy-diagnostics"
+        title="把本机的更新日志（最近 50 条）汇总后复制到剪贴板；只在你点的时候才复制"
+        @click="copyDiagnostics"
+      >
+        复制诊断信息
+      </button>
+      <span
+        v-if="diagnostics !== 'idle'"
+        class="mono cache-meta"
+        :class="{ 'is-ok': diagnostics === 'copied', 'is-failed': diagnostics === 'failed' }"
+        data-testid="update-diagnostics-result"
+      >
+        {{ diagnostics === "copied" ? "✓ 已复制" : "✗ 复制失败" }}
+      </span>
       <span
         class="mono cache-meta"
         :class="{

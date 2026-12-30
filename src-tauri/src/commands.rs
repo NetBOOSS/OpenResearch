@@ -45,6 +45,31 @@ pub fn relaunch_app(app: tauri::AppHandle) {
     app.restart();
 }
 
+/// 更新埋点（Gitee 镜像验收）：追加一行到 <app_data_dir>/updater-log.jsonl（见 [`crate::updater_log`]）。
+/// 前端在每次检查 / 安装结束调一次；只落本机、不上传。失败只把原因返回去，不影响更新流程。
+#[tauri::command]
+pub fn record_updater_event(
+    app: tauri::AppHandle,
+    event: serde_json::Value,
+) -> Result<(), String> {
+    let dir = tauri::Manager::path(&app)
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    crate::updater_log::append_event(&dir.join(crate::updater_log::UPDATER_LOG_FILENAME), &event)
+        .map_err(|error| error.to_string())
+}
+
+/// 读最近 `tail` 条更新埋点（设置页「复制诊断信息」用；读者主动复制才会离开本机）。
+#[tauri::command]
+pub fn read_updater_log(app: tauri::AppHandle, tail: usize) -> Result<Vec<String>, String> {
+    let dir = tauri::Manager::path(&app)
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    crate::updater_log::tail_events(&dir.join(crate::updater_log::UPDATER_LOG_FILENAME), tail)
+        .map_err(|error| error.to_string())
+}
+
 /// 界面状态上报（二期 D4 `get_session_context` 的数据源）：打开文献 / 翻页 / 划选变化时
 /// 前端调一次。`paper_id` 为 null 表示没开文献；`selection` 给空串清掉划选。
 #[tauri::command]

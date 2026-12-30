@@ -638,6 +638,9 @@ function installFakeBackend(data: {
     agent_backend_status: () => data.backendStatus,
     warm_model: () => null,
     is_debug_build: () => false,
+    // 更新埋点（Gitee 镜像验收）：假后端收下不落盘；读日志给空列表。
+    record_updater_event: () => null,
+    read_updater_log: () => [],
     papers_missing_page_texts: () => [],
     // 科研大脑（四期 M1）：抽取队列总览 + 控制命令。假后端给一个「跑完了」的空库。
     kg_brain_status: () => ({

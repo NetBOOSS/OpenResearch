@@ -14,8 +14,26 @@ import {
 const mocks = vi.hoisted(() => ({
   checkForUpdate: vi.fn(),
   isDebugBuild: vi.fn(),
+  recordUpdaterEvent: vi.fn(),
   relaunchApp: vi.fn(),
 }));
+
+const GITEE_MANIFEST = {
+  platforms: {
+    "darwin-aarch64": {
+      signature: "SIG",
+      url: "https://gitee.com/netboss/OpenResearch/releases/download/v0.2.0/OpenResearch.app.tar.gz",
+    },
+  },
+};
+const GITHUB_MANIFEST = {
+  platforms: {
+    "darwin-aarch64": {
+      signature: "SIG",
+      url: "https://github.com/NetBOOSS/OpenResearch/releases/download/v0.2.0/OpenResearch.app.tar.gz",
+    },
+  },
+};
 
 vi.mock("../../api/updater", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/updater")>();
@@ -23,6 +41,7 @@ vi.mock("../../api/updater", async (importOriginal) => {
     ...actual,
     checkForUpdate: mocks.checkForUpdate,
     isDebugBuild: mocks.isDebugBuild,
+    recordUpdaterEvent: mocks.recordUpdaterEvent,
     relaunchApp: mocks.relaunchApp,
   };
 });
@@ -34,11 +53,16 @@ type Report = (
 ) => void;
 
 /** 一个假的更新包：`install` 按脚本回调进度（脚本里可以顺手断言那一刻的界面状态）。 */
-function fakeUpdate(version = "0.2.0", script?: (report: Report) => Promise<void> | void) {
+function fakeUpdate(
+  version = "0.2.0",
+  script?: (report: Report) => Promise<void> | void,
+  manifest: Record<string, unknown> = GITEE_MANIFEST,
+) {
   return {
     version,
     currentVersion: BUILD_VERSION,
     notes: "修复了一些问题",
+    manifest,
     install: vi.fn(async (onProgress?: Report) => {
       if (script) {
         await script(onProgress ?? (() => undefined));
@@ -52,6 +76,7 @@ beforeEach(() => {
   resetUpdater();
   mocks.isDebugBuild.mockResolvedValue(false);
   mocks.relaunchApp.mockResolvedValue(undefined);
+  mocks.recordUpdaterEvent.mockResolvedValue(undefined);
 });
 
 describe("updater 静默检查（应用启动时）", () => {
@@ -308,5 +333,102 @@ describe("进度文案", () => {
     expect(progressText(4_100_000, 4_000_000)).toBe("3.9 MB / 3.8 MB（100%）");
     expect(progressText(1_000_000, 0)).toBe("已下载 977 KB");
     expect(progressText(1_000_000, null)).toBe("已下载 977 KB");
+  });
+});
+
+describe("updater 埋点（本机 updater-log.jsonl；Gitee 镜像验收）", () => {
+  type Event = Record<string, unknown>;
+  const events = () => mocks.recordUpdaterEvent.mock.calls.map(([event]) => event as Event);
+  const last = () => events()[events().length - 1] as Event;
+
+  it("检查结束各记一条：没有新版 → upToDate、source 为空", async () => {
+    mocks.checkForUpdate.mockResolvedValue(null);
+    await checkForUpdates();
+    expect(events()).toHaveLength(1);
+    expect(last()).toMatchObject({
+      kind: "check",
+      outcome: "upToDate",
+      source: null,
+      version: null,
+      silent: false,
+      error: null,
+      currentVersion: BUILD_VERSION,
+    });
+    expect(typeof last().ts).toBe("string");
+    expect(last().ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it("有新版：来源按清单里的下载地址推（Gitee 镜像 / GitHub），设置页读的 lastSource 同步更新", async () => {
+    mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
+    await checkForUpdates();
+    expect(last()).toMatchObject({
+      kind: "check",
+      outcome: "available",
+      source: "gitee",
+      version: "0.2.0",
+    });
+    expect(updater.lastSource).toBe("gitee");
+
+    mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0", undefined, GITHUB_MANIFEST));
+    await checkForUpdates();
+    expect(last()).toMatchObject({ outcome: "available", source: "github" });
+    expect(updater.lastSource).toBe("github");
+  });
+
+  it("静默检查记 silent: true；通道未启用记 unavailable；真故障记 error 和原因", async () => {
+    mocks.checkForUpdate.mockRejectedValue("HTTP 404");
+    await checkSilentlyOnStartup();
+    expect(last()).toMatchObject({
+      kind: "check",
+      outcome: "unavailable",
+      silent: true,
+      source: null,
+    });
+
+    mocks.checkForUpdate.mockRejectedValue("网络不可达");
+    await checkForUpdates({ silent: true });
+    expect(last()).toMatchObject({ outcome: "error", silent: true, error: "网络不可达" });
+  });
+
+  it("安装成功：记字节数、用时和平均速度；安装失败：记 error 和原因", async () => {
+    mocks.checkForUpdate.mockResolvedValue(
+      fakeUpdate("0.2.0", (report) => {
+        report("downloading", 4_000_000, 4_000_000);
+      }),
+    );
+    await checkForUpdates();
+    await installUpdate();
+    expect(last()).toMatchObject({
+      kind: "install",
+      outcome: "installed",
+      source: "gitee",
+      version: "0.2.0",
+      bytes: 4_000_000,
+      error: null,
+    });
+    expect(last().ms).toBeGreaterThanOrEqual(0);
+    // 速度 = 字节 / 秒；测试里几乎瞬间完成，可能为 0 或 null，但不能是负数或 NaN。
+    const speed = last().speedBps;
+    expect(speed === null || (typeof speed === "number" && speed >= 0)).toBe(true);
+
+    mocks.checkForUpdate.mockResolvedValue(
+      fakeUpdate("0.2.0", () => {
+        throw new Error("signature mismatch");
+      }),
+    );
+    await checkForUpdates();
+    await installUpdate();
+    expect(last()).toMatchObject({
+      kind: "install",
+      outcome: "error",
+      error: "signature mismatch",
+    });
+  });
+
+  it("埋点写不进去（没有 IPC、磁盘满）不影响检查与安装", async () => {
+    mocks.recordUpdaterEvent.mockRejectedValue(new Error("no ipc"));
+    mocks.checkForUpdate.mockResolvedValue(null);
+    await expect(checkForUpdates()).resolves.toBeUndefined();
+    expect(updater.status).toBe("upToDate");
   });
 });

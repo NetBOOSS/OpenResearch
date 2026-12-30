@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# 发版：升版本号 → 门禁 → 打包并签名 → 验签并生成更新清单 → 提交、打标签、推送 → 建 GitHub Release 并上传。
+# 发版：升版本号 → 门禁 → 打包并签名 → 验签并生成更新清单 → 提交、打标签、推送 → 建 GitHub Release 并上传
+#      → 同步到 Gitee 镜像（更新下载加速；GitHub 是权威源，同步只写 Gitee）。
 #
 #   scripts/release.sh <version>                 例如 scripts/release.sh 0.2.0
 #   RELEASE_DRY_RUN=1 scripts/release.sh 0.2.0   走到生成清单为止：不提交、不推送、不发版，版本号改回原样
 #   RELEASE_SKIP_TESTS=1 scripts/release.sh …    跳过门禁（风险自负）
+#   GITEE_SYNC=0 scripts/release.sh …            不同步 Gitee 镜像（会大声提醒；镜像落后时更新器自动回退 GitHub）
 #
 # 签名私钥默认在 ~/.paper_reader/updater.key，不进仓库。丢了它，已经装出去的版本就再也收不到更新。
+# Gitee 的 Personal Access Token：GITEE_TOKEN 环境变量，或 ~/.paper_reader/gitee.token（projects 权限，同样不进仓库）。
 # 背景与已知限制（私有仓库拿不到清单、没有 Apple 开发者证书）见 README 的「发版与更新通道」。
 set -euo pipefail
 
@@ -13,7 +16,9 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 
 readonly HELPERS=scripts/release-helpers.mjs
+readonly GITEE_SYNC_SCRIPT=scripts/release-sync-gitee.mjs
 readonly REPO=NetBOOSS/OpenResearch
+readonly GITEE_REPO=netboss/OpenResearch
 readonly BUNDLE=src-tauri/target/release/bundle
 readonly VERSION_FILES="package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json"
 
@@ -33,6 +38,7 @@ usage() {
   echo "用法：scripts/release.sh <version>                      例如 scripts/release.sh 0.2.0"
   echo "      RELEASE_DRY_RUN=1 scripts/release.sh <version>    试跑：不提交、不推送、不发版"
   echo "      RELEASE_SKIP_TESTS=1 scripts/release.sh <version>  跳过门禁（风险自负）"
+  echo "      GITEE_SYNC=0 scripts/release.sh <version>          不同步 Gitee 镜像（会大声提醒）"
 }
 
 case "$VERSION" in
@@ -178,6 +184,9 @@ say "产物（sha256）"
 shasum -a 256 "$APP_TAR" "$APP_SIG" "$DMG" "$LATEST"
 
 if [ -n "$DRY_RUN" ]; then
+  say "试跑镜像清单（不连 Gitee）"
+  node "$GITEE_SYNC_SCRIPT" --dry-run --tag "v$VERSION" --repo "$GITEE_REPO" \
+    --manifest "$LATEST" --assets "$APP_TAR" "$APP_SIG" "$DMG"
   exit 0
 fi
 
@@ -203,6 +212,16 @@ fi
 
 say "Release 附件"
 gh release view "v$VERSION" --repo "$REPO" --json assets --jq '.assets[].name'
+# Gitee 镜像：GitHub 发完之后才同步，同步失败不可能污染 GitHub。失败必须大声（非零退出 + 补发命令）。
+if [ "${GITEE_SYNC:-1}" = "0" ]; then
+  say "⚠ 没有同步 Gitee 镜像（GITEE_SYNC=0）：镜像落后于 GitHub，更新器会回退到 GitHub 直拉。"
+  say "  补发：node $GITEE_SYNC_SCRIPT --tag v$VERSION --repo $GITEE_REPO --from-github"
+else
+  say "同步 Gitee 镜像（GitHub 是权威源，这一步只写 Gitee）"
+  node "$GITEE_SYNC_SCRIPT" --tag "v$VERSION" --repo "$GITEE_REPO" --notes "$NOTES" \
+    --manifest "$LATEST" --assets "$APP_TAR" "$APP_SIG" "$DMG" --keep "${GITEE_KEEP:-3}" \
+    || die "GitHub Release 已经发出，但 Gitee 镜像没有同步成功（GitHub 不受影响）。补发：node $GITEE_SYNC_SCRIPT --tag v$VERSION --repo $GITEE_REPO --from-github"
+fi
 VISIBILITY=$(gh repo view "$REPO" --json visibility --jq .visibility 2>/dev/null || echo UNKNOWN)
 if [ "$VISIBILITY" = "PRIVATE" ]; then
   say "提醒：仓库是私有的，应用里的更新检查拿不到 latest.json（404）。要让更新通道生效，见 README「发版与更新通道」里的「已知限制」。"

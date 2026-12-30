@@ -17,6 +17,7 @@ pub mod settings;
 pub mod sidecar;
 pub mod storage;
 pub mod translate;
+pub mod updater_log;
 
 use commands::AppState;
 use db::Db;
@@ -223,7 +224,9 @@ pub fn run() {
             commands::pending_permissions,
             commands::answer_permission,
             commands::is_debug_build,
-            commands::relaunch_app
+            commands::relaunch_app,
+            commands::record_updater_event,
+            commands::read_updater_log
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

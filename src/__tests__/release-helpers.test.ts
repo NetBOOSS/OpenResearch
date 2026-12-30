@@ -258,16 +258,29 @@ describe("release-helpers manifest：清单与签名里记的信息", () => {
     expect(manifest().err).toContain("不是「OpenResearch.app.tar.gz」");
   });
 
-  it("下载地址、应用里配的检查端点、发版脚本用的是同一个仓库", () => {
-    // 三处各写了一遍仓库路径；应用按清单里的地址下载，任何一处拼错，用户那边都是 404。
+  it("下载地址、应用里配的两个检查端点、发版脚本用的是同一对仓库：GitHub 权威源在前，Gitee 镜像优先", () => {
+    // 各处都写了一遍仓库路径；应用按清单里的地址下载，任何一处拼错，用户那边都是 404。
     const repo = process.cwd();
-    const endpoint: string = JSON.parse(
+    const endpoints: string[] = JSON.parse(
       readFileSync(join(repo, "src-tauri/tauri.conf.json"), "utf8"),
-    ).plugins.updater.endpoints[0];
-    const slug = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\//u.exec(endpoint)?.[1];
+    ).plugins.updater.endpoints;
+    // 更新器按顺序试端点：第一个是 Gitee 镜像（国内快），第二个是 GitHub（权威源，兜底）。
+    expect(endpoints).toHaveLength(2);
+    const mirror =
+      /^https:\/\/gitee\.com\/([^/]+\/[^/]+)\/releases\/download\/latest\/latest\.json$/u.exec(
+        endpoints[0],
+      )?.[1];
+    const slug =
+      /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/latest\/download\/latest\.json$/u.exec(
+        endpoints[1],
+      )?.[1];
     expect(slug).toBe("NetBOOSS/OpenResearch");
-    expect(readFileSync(join(repo, "scripts/release.sh"), "utf8")).toContain(
-      `readonly REPO=${slug}`,
+    expect(mirror).toBe("netboss/OpenResearch");
+    const releaseSh = readFileSync(join(repo, "scripts/release.sh"), "utf8");
+    expect(releaseSh).toContain(`readonly REPO=${slug}`);
+    expect(releaseSh).toContain(`readonly GITEE_REPO=${mirror}`);
+    expect(readFileSync(join(repo, "scripts/release-sync-gitee.mjs"), "utf8")).toContain(
+      `export const DEFAULT_GITEE_REPO = "${mirror}";`,
     );
 
     setUp();
