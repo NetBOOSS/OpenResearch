@@ -1,0 +1,6 @@
+真窗口（Tauri/WebKit，pid 91155，窗口 16226）devDrive 读数（删掉隔离库里的 model_providers 之后）：
+title = 尚未配置模型服务
+message = 整篇翻译要先配置模型服务。配置好之后再回来翻译。
+确认键 = 去设置；activeElement = translate-confirm-ok
+点「去设置」应打开设置页（本次只验到浮层文案与焦点；设置页跳转在单测里验）。
+点「去设置」后：确认浮层关闭，设置页出现（settings-page=true，标题含「设置」）。

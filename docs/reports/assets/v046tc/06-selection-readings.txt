@@ -1,0 +1,4 @@
+真窗口（Tauri/WebKit，pid 91155，窗口 16226）devDrive 读数：
+在原文文本层选中「University of Amsterdam」→ 右键菜单点「翻译」：
+translate-confirm 存在 = false（没有确认浮层，照旧一键）
+translate-overlay 存在 = true，内容以「划线翻译 University of Amsterdam 演示译文…」开头

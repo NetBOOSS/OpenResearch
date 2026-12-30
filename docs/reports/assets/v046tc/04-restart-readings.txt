@@ -1,0 +1,9 @@
+真窗口（Tauri/WebKit，pid 91155，窗口 16226）devDrive 读数：
+点「重新翻译」后：
+title = 翻译全文？
+message = 共 9 页、约 7,104 词，预计约 2 分钟。
+warning = 这篇已有 160 段译文，重新翻译会把它们全部覆盖。
+确认键 = 重新翻译；activeElement = translate-confirm-cancel
+部分已译（14 / 161）再点「翻译全文」：
+message = 共 9 页、约 7,104 词，预计约 2 分钟。已译 14 段，这次只译剩下的 147 段。
+warning = 空（续译不覆盖旧译文）；activeElement = translate-confirm-cancel
