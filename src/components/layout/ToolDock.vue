@@ -179,6 +179,7 @@ onBeforeUnmount(() => {
       :settings-version="props.settingsVersion"
       @open-settings="emit('open-settings')"
       @open-chat="emit('open-chat')"
+      @collapse="toolbox.collapsed = true"
     />
     <NotesPanel v-else-if="toolbox.tab === 'notes'" :paper="props.paper" />
     <OutlineTab

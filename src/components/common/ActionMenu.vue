@@ -14,6 +14,10 @@ export interface ActionMenuItem {
   label: string;
   /** 悬停时的一句话说明 */
   title?: string;
+  /** 置灰不可点（例如日志还没生成） */
+  disabled?: boolean;
+  /** 挂在菜单项上的类名（容器查询据此整项显隐） */
+  class?: string;
 }
 
 const props = defineProps<{
@@ -174,8 +178,10 @@ onBeforeUnmount(stopListening);
         type="button"
         role="menuitem"
         class="menu-item"
+        :class="item.class"
         :data-testid="`${props.testId}-${item.key}`"
         :title="item.title"
+        :disabled="item.disabled"
         @click="choose(item.key)"
       >
         {{ item.label }}
@@ -221,5 +227,14 @@ onBeforeUnmount(stopListening);
   background-color: var(--surface);
   color: var(--fg);
   outline: none;
+}
+
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.menu-item:disabled:hover {
+  background-color: transparent;
 }
 </style>

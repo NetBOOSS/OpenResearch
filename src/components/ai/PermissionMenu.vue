@@ -21,6 +21,14 @@ import {
 } from "../../ai/permissionLevels";
 import AppIcon from "../common/AppIcon.vue";
 
+const props = withDefaults(
+  defineProps<{
+    /** 紧凑形态（AI 面板头部，v0.4.6 #2）：28×28 纯图标，当前档只在悬停提示里给全名 */
+    compact?: boolean;
+  }>(),
+  { compact: false },
+);
+
 const open = ref(false);
 const wrap = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);
@@ -31,6 +39,13 @@ const info = computed(() => PERMISSION_LEVEL_INFO[current.value]);
 
 /** 还没有会话：权限档是按会话记的，没法设。 */
 const noSession = computed(() => chat.session === null);
+
+/** 悬停提示：紧凑形态下按钮上没有档名，提示里补全「当前是哪一档」。 */
+const toggleTitle = computed(() =>
+  noSession.value
+    ? `现在按设置里的默认档「${info.value.label}」；开始对话后可以按会话调整`
+    : `这个会话的权限：${info.value.label}——存笔记、入库、联网检索要不要先问你`,
+);
 
 function toggle() {
   open.value = !open.value;
@@ -83,15 +98,13 @@ onBeforeUnmount(() => {
       ref="trigger"
       type="button"
       class="permission-toggle"
+      :class="{ 'is-compact': props.compact }"
       data-testid="permission-menu-toggle"
       :aria-haspopup="true"
       :aria-expanded="open"
       :disabled="noSession"
-      :title="
-        noSession
-          ? `现在按设置里的默认档「${info.label}」；开始对话后可以按会话调整`
-          : '这个会话的权限：存笔记、入库、联网检索要不要先问你'
-      "
+      :title="toggleTitle"
+      :aria-label="`会话权限：${info.label}`"
       @click="toggle"
     >
       <AppIcon :name="info.icon" :size="13" />
@@ -162,6 +175,24 @@ onBeforeUnmount(() => {
 .permission-toggle[aria-expanded="true"] {
   background-color: var(--surface-hover);
   border-color: var(--border-strong);
+}
+
+.permission-toggle.is-compact {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+
+.permission-toggle.is-compact:hover:not(:disabled),
+.permission-toggle.is-compact[aria-expanded="true"] {
+  border-color: var(--border);
+}
+
+.permission-toggle.is-compact .permission-label,
+.permission-toggle.is-compact .chev {
+  display: none;
 }
 
 .permission-toggle:disabled {

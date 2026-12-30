@@ -93,15 +93,22 @@ const backendStateText = computed(() => {
     case "stopped":
       return "未启动";
     default:
-      return activeProvider.value === null ? "未配置模型" : "就绪";
+      // v0.4.6 #2：空闲态的「就绪」整个去掉，不留任何变体；没配模型仍提示一句。
+      return activeProvider.value === null ? "未配置模型" : "";
   }
 });
 
 /** 头部右侧那一行字：科研助手 · 状态 · 模型名。窄窗口下会被省略号截断，所以同时挂成悬停提示。 */
-const modelStatusText = computed(
-  () =>
-    `科研助手 · ${backendStateText.value}${activeProvider.value !== null ? ` · ${activeProvider.value.model}` : ""}`,
-);
+const modelStatusText = computed(() => {
+  const parts = ["科研助手"];
+  if (backendStateText.value !== "") {
+    parts.push(backendStateText.value);
+  }
+  if (activeProvider.value !== null) {
+    parts.push(activeProvider.value.model);
+  }
+  return parts.join(" · ");
+});
 
 // ---------- 会话菜单（聊天视图里右栏藏着，切换 / 新建 / 改名 / 删除都在这里） ----------
 
