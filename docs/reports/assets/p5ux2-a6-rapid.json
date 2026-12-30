@@ -1,0 +1,58 @@
+{
+  "clicks": [
+    {
+      "kind": "section",
+      "section": "1 引言",
+      "page": 1
+    },
+    {
+      "kind": "section",
+      "section": "2 相关工作",
+      "page": 2
+    },
+    {
+      "kind": "section",
+      "section": "3 证据图推理",
+      "page": 3
+    },
+    {
+      "kind": "section",
+      "section": "3.1 证据上下文构建",
+      "page": 3
+    }
+  ],
+  "samples": 97,
+  "maxCount": 1,
+  "maxFrames": 1,
+  "final": {
+    "count": 1,
+    "shown": true,
+    "tier": "hit",
+    "pageNumber": "3",
+    "frame": {
+      "left": 686.515625,
+      "top": 456.078125,
+      "width": 251.78125,
+      "height": 31,
+      "right": 938.296875,
+      "bottom": 487.078125
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [
+      {
+        "left": 691.53125,
+        "top": 461.078125,
+        "width": 241.78125,
+        "height": 21,
+        "right": 933.3125,
+        "bottom": 482.078125
+      }
+    ],
+    "tintBlend": "multiply",
+    "tintBg": "rgba(96, 165, 250, 0.14)",
+    "tag": "",
+    "notice": ""
+  }
+}

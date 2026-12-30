@@ -1,0 +1,100 @@
+{
+  "backend": "bridge",
+  "pick": {
+    "kind": "data",
+    "section": "2 相关工作",
+    "needle": "Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a",
+    "page": 3
+  },
+  "first": {
+    "tier": "hit",
+    "tintCount": 2
+  },
+  "stages": {
+    "1-scroll": {
+      "frames": 82,
+      "shownFrames": 82,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0.0190887451171875,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "hit",
+      "tintCount": 2
+    },
+    "2-zoom-in": {
+      "frames": 58,
+      "shownFrames": 54,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0.0230712890625,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "hit",
+      "tintCount": 2
+    },
+    "3-zoom-out": {
+      "frames": 56,
+      "shownFrames": 52,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0.0230712890625,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "hit",
+      "tintCount": 2
+    },
+    "4-resize": {
+      "frames": 86,
+      "shownFrames": 86,
+      "maxCount": 1,
+      "maxFrames": 1,
+      "maxMisalign": 0.019073486328125,
+      "landingCount": 1,
+      "shown": true,
+      "tier": "hit",
+      "tintCount": 2
+    }
+  },
+  "final": {
+    "count": 1,
+    "shown": true,
+    "tier": "hit",
+    "pageNumber": "3",
+    "frame": {
+      "left": 365.46875,
+      "top": 442.859375,
+      "width": 309.359375,
+      "height": 500.890625,
+      "right": 674.828125,
+      "bottom": 943.75
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [
+      {
+        "left": 385.640625,
+        "top": 447.875,
+        "width": 284.1875,
+        "height": 20.46875,
+        "right": 669.828125,
+        "bottom": 468.34375
+      },
+      {
+        "left": 370.46875,
+        "top": 466.03125,
+        "width": 197.34375,
+        "height": 20.46875,
+        "right": 567.8125,
+        "bottom": 486.5
+      }
+    ],
+    "tintBlend": "multiply",
+    "tintBg": "rgba(96, 165, 250, 0.14)",
+    "tag": "",
+    "notice": "",
+    "misalign": 0
+  },
+  "pageErrors": []
+}

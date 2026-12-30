@@ -1,0 +1,25 @@
+{
+  "page": 2,
+  "landing": {
+    "count": 1,
+    "shown": true,
+    "tier": "page",
+    "pageNumber": "2",
+    "frame": {
+      "left": 367.5625,
+      "top": 322.328125,
+      "width": 308.359375,
+      "height": 120.265625,
+      "right": 675.921875,
+      "bottom": 442.59375
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [],
+    "tintBlend": null,
+    "tintBg": null,
+    "tag": "定位到页",
+    "notice": ""
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "pick": {
+    "kind": "point",
+    "section": "2 相关工作",
+    "page": 2,
+    "needle": "Decompositional Fact Verification: FactScore (Min et al., 2023) is a"
+  },
+  "landing": {
+    "count": 1,
+    "shown": true,
+    "tier": "paragraph",
+    "pageNumber": "2",
+    "frame": {
+      "left": 686.03125,
+      "top": 273.984375,
+      "width": 308.84375,
+      "height": 395.84375,
+      "right": 994.875,
+      "bottom": 669.828125
+    },
+    "framePadding": "3px",
+    "frameBorder": "2px",
+    "frameBorderColor": "rgb(59, 130, 246)",
+    "tints": [],
+    "tintBlend": null,
+    "tintBg": null,
+    "tag": "定位到段",
+    "notice": ""
+  }
+}
