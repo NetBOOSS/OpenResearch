@@ -1,0 +1,47 @@
+{
+ "clickedAt": 1798606625883,
+ "frameAfterMs": 346,
+ "before": {
+  "line": {
+   "page": 1,
+   "ratio": 0.24981522542498155
+  },
+  "pane": {
+   "side": "脉络",
+   "source": "PDF 书签 · 34 节",
+   "items": 34,
+   "currentKey": null,
+   "currentLabel": null,
+   "currentPage": null,
+   "currentOpen": false,
+   "openedKeys": [
+    "1"
+   ],
+   "barKey": null,
+   "barPage": null,
+   "status": "已抽取 466 条重新抽取",
+   "split": false
+  },
+  "point": "FactScore 分解主张为句子而非三元组，本文同时分解主张与证据图。",
+  "page": "p2",
+  "landing": {
+   "page": null,
+   "hasFrame": false,
+   "hasFlash": false,
+   "frame": null
+  }
+ },
+ "landedEarly": {
+  "page": "2",
+  "hasFrame": true,
+  "hasFlash": true,
+  "frame": {
+   "x": 603.7,
+   "y": 397.7,
+   "w": 236.3,
+   "h": 305,
+   "right": 840,
+   "bottom": 702.8
+  }
+ }
+}

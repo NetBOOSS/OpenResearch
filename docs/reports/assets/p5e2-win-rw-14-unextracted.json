@@ -1,0 +1,70 @@
+{
+ "engine": {
+  "webkit": true,
+  "chromium": false
+ },
+ "paperId": 2,
+ "engineWebkit": true,
+ "spans": 20,
+ "located": {
+  "title": 20,
+  "dest": 0,
+  "page": 0,
+  "none": 0
+ },
+ "digest": {
+  "modelConfigured": false,
+  "done": 0,
+  "total": 20,
+  "pending": 20,
+  "failed": 0
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 20 节",
+  "items": 20,
+  "currentKey": null,
+  "currentLabel": null,
+  "currentPage": null,
+  "currentOpen": false,
+  "openedKeys": [],
+  "barKey": null,
+  "barPage": null,
+  "status": "未抽取立即抽取本文·配置模型后生成要点",
+  "split": false
+ },
+ "first": [
+  {
+   "key": "0",
+   "label": "1 Introduction",
+   "page": 1,
+   "located": "title"
+  },
+  {
+   "key": "1",
+   "label": "2 LSTM-CRF Model",
+   "page": 2,
+   "located": "title"
+  },
+  {
+   "key": "1.0",
+   "label": "2.1 LSTM",
+   "page": 2,
+   "located": "title"
+  },
+  {
+   "key": "1.1",
+   "label": "2.2 CRF Tagging Models",
+   "page": 2,
+   "located": "title"
+  }
+ ],
+ "status": {
+  "row": "未抽取立即抽取本文·配置模型后生成要点",
+  "extraction": "未抽取",
+  "action": "立即抽取本文",
+  "digest": "",
+  "settingsEntry": "配置模型后生成要点",
+  "dot": "op-dot dot dot-grey"
+ }
+}

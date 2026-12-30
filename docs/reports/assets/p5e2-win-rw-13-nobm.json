@@ -1,0 +1,80 @@
+{
+ "engine": {
+  "webkit": true,
+  "chromium": false
+ },
+ "paperId": 6,
+ "engineWebkit": true,
+ "spans": 13,
+ "located": {
+  "title": 13,
+  "dest": 0,
+  "page": 0,
+  "none": 0
+ },
+ "digest": {
+  "modelConfigured": false,
+  "done": 0,
+  "total": 11,
+  "pending": 11,
+  "failed": 0
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "从页文本认出的标题 · 13 节",
+  "items": 13,
+  "currentKey": null,
+  "currentLabel": null,
+  "currentPage": null,
+  "currentOpen": false,
+  "openedKeys": [],
+  "barKey": null,
+  "barPage": null,
+  "status": "已抽取 225 条重新抽取·配置模型后生成要点",
+  "split": false
+ },
+ "first": [
+  {
+   "key": "h1.0",
+   "label": "1 引言",
+   "page": 1,
+   "located": "title"
+  },
+  {
+   "key": "h2.0",
+   "label": "2 神经关系建模",
+   "page": 2,
+   "located": "title"
+  },
+  {
+   "key": "h2.1",
+   "label": "2.1 关系图卷积网络",
+   "page": 2,
+   "located": "title"
+  },
+  {
+   "key": "h2.2",
+   "label": "2.2 正则化",
+   "page": 2,
+   "located": "title"
+  },
+  {
+   "key": "h3.0",
+   "label": "3 实体分类",
+   "page": 3,
+   "located": "title"
+  },
+  {
+   "key": "h3.1",
+   "label": "4 链接预测",
+   "page": 3,
+   "located": "title"
+  }
+ ],
+ "spansReady": true,
+ "count": 13,
+ "line": {
+  "page": 1,
+  "ratio": 0.27313131313131317
+ }
+}

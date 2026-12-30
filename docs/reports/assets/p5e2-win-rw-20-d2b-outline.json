@@ -1,0 +1,146 @@
+{
+ "floating": {
+  "panelBox": {
+   "x": 260,
+   "y": 80,
+   "w": 220,
+   "h": 688,
+   "right": 480,
+   "bottom": 768
+  },
+  "paneWidthUnchanged": true,
+  "atLeftEdge": false,
+  "rows": 34,
+  "zhFirstRows": 29,
+  "firstThree": [
+   {
+    "text": "1 引言Introduction",
+    "zh": {
+     "onTop": true,
+     "fontSize": "12px",
+     "box": {
+      "x": 276,
+      "y": 120.1,
+      "w": 33.8,
+      "h": 16.8,
+      "right": 309.8,
+      "bottom": 136.9
+     }
+    },
+    "en": {
+     "below": true,
+     "fontSize": "11.5px",
+     "box": {
+      "x": 276,
+      "y": 138.6,
+      "w": 66.7,
+      "h": 16.1,
+      "right": 342.7,
+      "bottom": 154.7
+     }
+    },
+    "zhFirstClass": true
+   },
+   {
+    "text": "2 相关工作Related Work",
+    "zh": {
+     "onTop": true,
+     "fontSize": "12px",
+     "box": {
+      "x": 276,
+      "y": 163.3,
+      "w": 60.7,
+      "h": 16.8,
+      "right": 336.7,
+      "bottom": 180.2
+     }
+    },
+    "en": {
+     "below": true,
+     "fontSize": "11.5px",
+     "box": {
+      "x": 276,
+      "y": 181.8,
+      "w": 74.9,
+      "h": 16.1,
+      "right": 350.9,
+      "bottom": 197.9
+     }
+    },
+    "zhFirstClass": true
+   },
+   {
+    "text": "3 证据图推理Evidential Graph Reasoning",
+    "zh": {
+     "onTop": true,
+     "fontSize": "12px",
+     "box": {
+      "x": 276,
+      "y": 206.6,
+      "w": 73,
+      "h": 16.8,
+      "right": 349,
+      "bottom": 223.4
+     }
+    },
+    "en": {
+     "below": true,
+     "fontSize": "11.5px",
+     "box": {
+      "x": 276,
+      "y": 225.1,
+      "w": 153.5,
+      "h": 16.1,
+      "right": 429.5,
+      "bottom": 241.2
+     }
+    },
+    "zhFirstClass": true
+   }
+  ],
+  "noZhRows": [
+   {
+    "text": "Evidence Context Construction Details",
+    "hasZh": false,
+    "zhFirstClass": false
+   },
+   {
+    "text": "Details of Validation and Score Generation",
+    "hasZh": false,
+    "zhFirstClass": false
+   }
+  ]
+ },
+ "docked": {
+  "rows": 34,
+  "first": {
+   "text": "Introduction1 引言",
+   "zh": {
+    "onTop": false,
+    "fontSize": "11.5px",
+    "box": {
+     "x": 276,
+     "y": 102.6,
+     "w": 32.4,
+     "h": 16.1,
+     "right": 308.4,
+     "bottom": 118.7
+    }
+   },
+   "en": {
+    "below": false,
+    "fontSize": "12px",
+    "box": {
+     "x": 276,
+     "y": 84.1,
+     "w": 69.6,
+     "h": 16.8,
+     "right": 345.6,
+     "bottom": 100.9
+    }
+   },
+   "zhFirstClass": false
+  },
+  "zhFirstRows": 0
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "name": "附录标题之下",
+ "asked": {
+  "page": 13,
+  "y": 711.8958931698774
+ },
+ "line": {
+  "page": 13,
+  "ratio": 0.15336289726533633
+ },
+ "expected": {
+  "key": "5.0",
+  "label": "Evidence Context Construction Details"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "5.0",
+  "currentLabel": "Evidence Context Construction Details",
+  "currentPage": "p.13",
+  "currentOpen": true,
+  "openedKeys": [
+   "5.0"
+  ],
+  "barKey": "5.0",
+  "barPage": "13",
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ },
+ "label": "Evidence Context Construction Details",
+ "match": true,
+ "barMatches": true,
+ "rowVisibleInList": true,
+ "pageIndicator": "13 / 21"
+}

@@ -1,0 +1,23 @@
+{
+ "key": "0",
+ "level": 0,
+ "open": false,
+ "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。",
+ "clamp": "2",
+ "summaryHeight": 42,
+ "lineHeight": 18,
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "0",
+  "currentLabel": "1 引言",
+  "currentPage": "p.1",
+  "currentOpen": false,
+  "openedKeys": [],
+  "barKey": "0",
+  "barPage": "1",
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ }
+}

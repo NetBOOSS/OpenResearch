@@ -29,6 +29,35 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-window-dryrun.json  (21,827 字节)
   p5e2-window-dryrun.txt  (7,133 字节)
   p5e2-f9-revalidate.txt  (1,870 字节)
+  p5e2-win-rw-01-open.json  (968 字节)
+  p5e2-win-rw-02-position-first.json  (628 字节)
+  p5e2-win-rw-03-expanded.json  (2,357 字节)
+  p5e2-win-rw-04-collapsed.json  (535 字节)
+  p5e2-win-rw-05-restore.json  (286 字节)
+  p5e2-win-rw-06-position-1.json  (618 字节)
+  p5e2-win-rw-06-position-10.json  (661 字节)
+  p5e2-win-rw-06-position-2.json  (628 字节)
+  p5e2-win-rw-06-position-3.json  (663 字节)
+  p5e2-win-rw-06-position-4.json  (694 字节)
+  p5e2-win-rw-06-position-5.json  (660 字节)
+  p5e2-win-rw-06-position-6.json  (685 字节)
+  p5e2-win-rw-06-position-7.json  (672 字节)
+  p5e2-win-rw-06-position-8.json  (727 字节)
+  p5e2-win-rw-06-position-9.json  (651 字节)
+  p5e2-win-rw-07-split-between.json  (723 字节)
+  p5e2-win-rw-08-split-below.json  (755 字节)
+  p5e2-win-rw-09-unsplit.json  (407 字节)
+  p5e2-win-rw-10-reopen.json  (968 字节)
+  p5e2-win-rw-11-jump.json  (862 字节)
+  p5e2-win-rw-12-jump-after.json  (486 字节)
+  p5e2-win-rw-13-nobm.json  (1,306 字节)
+  p5e2-win-rw-14-unextracted.json  (1,239 字节)
+  p5e2-win-rw-15-reopen.json  (968 字节)
+  p5e2-win-rw-16-c2-align.json  (969 字节)
+  p5e2-win-rw-17-reopen.json  (998 字节)
+  p5e2-win-rw-18-c2-jump.json  (661 字节)
+  p5e2-win-rw-19-c2-jump-after.json  (531 字节)
+  p5e2-win-rw-20-d2b-outline.json  (2,413 字节)
 
 二、rebase 到 main 0e54c3d 之后的读数（报告第十三节）：rb2 复核轮、rs 补充轮、rb1 撞上 C1 对账那一次、门禁与溢出矩阵的日志：
   p5e2-rb2-quality.md  (43,638 字节)
@@ -120,5 +149,53 @@ P5E2 验收报告的证据清单（都在本目录，p5e2- 前缀）。
   p5e2-f678-reextract-after.png
   p5e2-f6-settings-1100.png
   p5e2-f6-settings-1440.png
+  p5e2-win-c2-align.png
+  p5e2-win-c2-jump-01.png
+  p5e2-win-c2-jump-02.png
+  p5e2-win-c2-jump-03.png
+  p5e2-win-c2-jump-04.png
+  p5e2-win-c2-jump-05.png
+  p5e2-win-c2-jump-06.png
+  p5e2-win-c2-jump-07.png
+  p5e2-win-c2-jump-08.png
+  p5e2-win-c2-jump-09.png
+  p5e2-win-c2-jump-10.png
+  p5e2-win-c2-jump-11.png
+  p5e2-win-c2-jump-12.png
+  p5e2-win-c2-jump-13.png
+  p5e2-win-c2-jump-14.png
+  p5e2-win-c2-jump-settled.png
+  p5e2-win-collapsed.png
+  p5e2-win-d2b-outline.png
+  p5e2-win-expanded.png
+  p5e2-win-jump-01.png
+  p5e2-win-jump-02.png
+  p5e2-win-jump-03.png
+  p5e2-win-jump-04.png
+  p5e2-win-jump-05.png
+  p5e2-win-jump-06.png
+  p5e2-win-jump-07.png
+  p5e2-win-jump-08.png
+  p5e2-win-jump-09.png
+  p5e2-win-jump-10.png
+  p5e2-win-jump-11.png
+  p5e2-win-jump-12.png
+  p5e2-win-jump-13.png
+  p5e2-win-jump-14.png
+  p5e2-win-jump-settled.png
+  p5e2-win-nobm.png
+  p5e2-win-position-1.png
+  p5e2-win-position-10.png
+  p5e2-win-position-2.png
+  p5e2-win-position-3.png
+  p5e2-win-position-4.png
+  p5e2-win-position-5.png
+  p5e2-win-position-6.png
+  p5e2-win-position-7.png
+  p5e2-win-position-8.png
+  p5e2-win-position-9.png
+  p5e2-win-split-below.png
+  p5e2-win-split-between.png
+  p5e2-win-unextracted.png
 
 文本文件拷进仓库前过了一遍「像 Key 的字符串」检查（长的随机串 / Bearer / sk- 开头），没有命中。

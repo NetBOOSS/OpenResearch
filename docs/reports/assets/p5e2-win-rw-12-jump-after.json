@@ -1,0 +1,29 @@
+{
+ "line": {
+  "page": 2,
+  "ratio": 0.44161123429416116
+ },
+ "expected": {
+  "key": "0",
+  "label": "1 引言"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "0",
+  "currentLabel": "1 引言",
+  "currentPage": "p.1",
+  "currentOpen": true,
+  "openedKeys": [
+   "0",
+   "1"
+  ],
+  "barKey": "0",
+  "barPage": "1",
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ },
+ "label": "1 引言",
+ "pageIndicator": "2 / 21"
+}

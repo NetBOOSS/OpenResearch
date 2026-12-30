@@ -1,0 +1,29 @@
+{
+ "line": {
+  "page": 2,
+  "ratio": 0.9152810768012669
+ },
+ "expected": {
+  "key": "1",
+  "label": "2 相关工作"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "1",
+  "currentLabel": "2 相关工作",
+  "currentPage": "p.2",
+  "currentOpen": true,
+  "openedKeys": [
+   "1",
+   "2"
+  ],
+  "barKey": "1",
+  "barPage": "2",
+  "status": "已抽取 466 条重新抽取·配置模型后生成要点",
+  "split": true
+ },
+ "label": "2 相关工作",
+ "pageIndicator": "3 / 21"
+}

@@ -1,0 +1,42 @@
+{
+ "asked": {
+  "page": 3,
+  "y": 635.9636077057794
+ },
+ "line": {
+  "page": 3,
+  "ratio": 0.23594615993665885
+ },
+ "expected": {
+  "key": "2",
+  "label": "3 证据图推理"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "2",
+  "currentLabel": "3 证据图推理",
+  "currentPage": "p.3",
+  "currentOpen": true,
+  "openedKeys": [
+   "1",
+   "2"
+  ],
+  "barKey": "2",
+  "barPage": "3",
+  "status": "已抽取 466 条重新抽取",
+  "split": true
+ },
+ "label": "3 证据图推理",
+ "match": true,
+ "barMatches": true,
+ "widths": {
+  "reader": 340,
+  "translate": 333,
+  "toolbox": 340,
+  "window": 1280
+ },
+ "translateBlocksVisible": 16,
+ "pageIndicator": "3 / 21"
+}

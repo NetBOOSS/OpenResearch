@@ -1,0 +1,80 @@
+{
+ "side": "脉络",
+ "source": "PDF 书签 · 34 节",
+ "items": 34,
+ "currentKey": "0",
+ "currentLabel": "1 引言",
+ "currentPage": "p.1",
+ "currentOpen": true,
+ "openedKeys": [
+  "0"
+ ],
+ "barKey": "0",
+ "barPage": "1",
+ "status": "已抽取 466 条重新抽取",
+ "split": false,
+ "label": "1 引言",
+ "line": {
+  "page": 1,
+  "ratio": 0.804138950480414
+ },
+ "block": {
+  "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。",
+  "points": [
+   "RAG中证据影响不显式，证据冲突时模型仍会给判定。p1",
+   "提出Dempster–Shafer推理器：给三元组分支持/反驳度、融合并可弃权。p1",
+   "在AVeriTeC和PubHealth上发现检索绑定边界：需方向性信号才有提升。p1",
+   "59–92%匹配三元组不带极性，LLM倾向过度断言而非弃权。p2",
+   "贡献：三元组级质量分配与组合算子、判定/弃权规则及何时有效的评估。p2"
+  ],
+  "pointPages": [
+   "p1",
+   "p1",
+   "p1",
+   "p2",
+   "p2"
+  ],
+  "terms": [
+   "证据图推理 · Evidential Graph Reasoning",
+   "复合算子",
+   "知识图谱三元组 · knowledge graph triples",
+   "检索增强生成 · retrieval-augmented generation",
+   "AVeriTeC（自动验证数据集） · AVeriTeC",
+   "图检索增强生成 · Graph-RAG",
+   "符号融合 · symbolic fusion",
+   "符号层"
+  ],
+  "marks": [],
+  "relations": "全部关系 27 条 ›",
+  "generating": 0
+ },
+ "digestState": {
+  "key": "0",
+  "status": "done",
+  "summary": "介绍RAG证据贡献不透明的问题，提出基于Dempster–Shafer的证据图推理方法及其实验发现。",
+  "points": [
+   {
+    "text": "RAG中证据影响不显式，证据冲突时模型仍会给判定。",
+    "source": 6
+   },
+   {
+    "text": "提出Dempster–Shafer推理器：给三元组分支持/反驳度、融合并可弃权。",
+    "source": 7
+   },
+   {
+    "text": "在AVeriTeC和PubHealth上发现检索绑定边界：需方向性信号才有提升。",
+    "source": 8
+   },
+   {
+    "text": "59–92%匹配三元组不带极性，LLM倾向过度断言而非弃权。",
+    "source": 15
+   },
+   {
+    "text": "贡献：三元组级质量分配与组合算子、判定/弃权规则及何时有效的评估。",
+    "source": 16
+   }
+  ],
+  "attempts": 0,
+  "error": ""
+ }
+}

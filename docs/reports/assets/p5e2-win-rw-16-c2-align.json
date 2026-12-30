@@ -1,0 +1,40 @@
+{
+ "page": "2",
+ "blockKey": "2-0-0",
+ "selected": "驳该主张的匹配三元组所占比例。右：被反驳的主张中，其检索到的三元组支持该主张的次",
+ "selectedChars": 56,
+ "menuOpen": true,
+ "menuItems": [
+  "ctx-ask",
+  "ctx-copy",
+  "ctx-note",
+  "ctx-color"
+ ],
+ "anchored": true,
+ "colored": true,
+ "sourceMarks": {
+  "spans": 12,
+  "markedChars": 446,
+  "pageChars": 4330
+ },
+ "markedIsSubrange": true,
+ "translatedTintChars": 112,
+ "tintPieces": [
+  {
+   "blockKey": "2-0-0",
+   "parentClass": "translate-block",
+   "chars": 56,
+   "text": "驳该主张的匹配三元组所占比例。右：被反驳的主张中，其检索到的三元组支持该主张的次"
+  },
+  {
+   "blockKey": "2-7-0",
+   "parentClass": "translate-block",
+   "chars": 56,
+   "text": "。与本研究不同，我们不仅进行分解与标注，还通过一个显式的信念函数将分解后的证据加"
+  }
+ ],
+ "sentences": {
+  "src": 23,
+  "dst": 28
+ }
+}

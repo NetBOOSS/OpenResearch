@@ -1,0 +1,39 @@
+{
+ "clickedAt": 1798606669807,
+ "frameAfterMs": 611,
+ "before": {
+  "key": "2",
+  "line": {
+   "page": 1,
+   "ratio": 0.5447347585114807
+  },
+  "point": "判定由信念函数融合图证据计算，而非语言模型。",
+  "page": "p3",
+  "landing": {
+   "page": null,
+   "hasFrame": false,
+   "hasFlash": false,
+   "frame": null
+  },
+  "translatedTopPage": "1"
+ },
+ "landedEarly": {
+  "page": "3",
+  "hasFrame": true,
+  "hasFlash": true,
+  "frame": {
+   "x": 429,
+   "y": 422.5,
+   "w": 110.4,
+   "h": 81.4,
+   "right": 539.4,
+   "bottom": 503.9
+  }
+ },
+ "translatedTopPageAfter": "2",
+ "widths": {
+  "reader": 340,
+  "translate": 333,
+  "window": 1280
+ }
+}

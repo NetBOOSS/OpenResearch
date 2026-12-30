@@ -1,0 +1,34 @@
+{
+ "name": "文首（第一个标题之前）",
+ "asked": {
+  "page": 1,
+  "y": 643.3356742556917
+ },
+ "line": {
+  "page": 1,
+  "ratio": 0.24981522542498155
+ },
+ "expected": {
+  "key": null,
+  "label": null
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": null,
+  "currentLabel": null,
+  "currentPage": null,
+  "currentOpen": false,
+  "openedKeys": [],
+  "barKey": null,
+  "barPage": null,
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ },
+ "label": null,
+ "match": true,
+ "barMatches": true,
+ "rowVisibleInList": null,
+ "pageIndicator": "1 / 21"
+}

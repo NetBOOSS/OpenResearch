@@ -1,0 +1,36 @@
+{
+ "name": "子节标题之上（还没到它）",
+ "asked": {
+  "page": 3,
+  "y": 550.4476357267952
+ },
+ "line": {
+  "page": 3,
+  "ratio": 0.34515890613451594
+ },
+ "expected": {
+  "key": "2",
+  "label": "3 证据图推理"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "2",
+  "currentLabel": "3 证据图推理",
+  "currentPage": "p.3",
+  "currentOpen": true,
+  "openedKeys": [
+   "2"
+  ],
+  "barKey": "2",
+  "barPage": "3",
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ },
+ "label": "3 证据图推理",
+ "match": true,
+ "barMatches": true,
+ "rowVisibleInList": true,
+ "pageIndicator": "3 / 21"
+}

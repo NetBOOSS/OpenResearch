@@ -1,0 +1,36 @@
+{
+ "name": "同页第二个标题之下",
+ "asked": {
+  "page": 3,
+  "y": 478.9385901926445
+ },
+ "line": {
+  "page": 3,
+  "ratio": 0.4305247597930525
+ },
+ "expected": {
+  "key": "2.0",
+  "label": "3.1 证据上下文构建"
+ },
+ "pane": {
+  "side": "脉络",
+  "source": "PDF 书签 · 34 节",
+  "items": 34,
+  "currentKey": "2.0",
+  "currentLabel": "3.1 证据上下文构建",
+  "currentPage": "p.3",
+  "currentOpen": true,
+  "openedKeys": [
+   "2.0"
+  ],
+  "barKey": "2.0",
+  "barPage": "3",
+  "status": "已抽取 466 条重新抽取",
+  "split": false
+ },
+ "label": "3.1 证据上下文构建",
+ "match": true,
+ "barMatches": true,
+ "rowVisibleInList": true,
+ "pageIndicator": "3 / 21"
+}
