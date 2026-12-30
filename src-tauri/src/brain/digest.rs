@@ -281,25 +281,57 @@ fn is_cjk(ch: char) -> bool {
     matches!(ch, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}')
 }
 
-/// 文本里的数字（整数、小数、带千分位的）：`83`、`12.4`、`1,000`、`83.1%` 取 `83.1`。
+/// 文本里的数字，表驱动（F9）。认的写法：
+/// 单值 `83`、小数 `12.4`、百分数 `83.1%`（% 不进数里）、负数 `-2.5` / `−2.5`（负号是贴着
+/// 数字的减号，记不进数里——比对认的是数值本身，一边带号一边不带是同一个数）、
+/// 千分位 `1,000`、区间 `"[0,1]"` / `"(0,1)"` / `"[0, 1]"`（括号只是围着，认出来是里面
+/// 的两个数）。区间和千分位分得开靠一条规则：**千分位的逗号后面必须正好是三位数**
+/// （`1,000`、`12,345`、`1,000,000` 算；`0,1`、`12,34`、`12,3456` 不算，是两个独立的数）。
+/// 第 9 篇有三条对的要点（「范围[0,1]」「¯W∈[0.36,0.51]」）冤枉在这里，见验收报告十四。
 pub fn numbers_in(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
     let mut numbers = Vec::new();
     let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_ascii_digit() || (!current.is_empty() && (ch == '.' || ch == ',')) {
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch.is_ascii_digit() {
             current.push(ch);
+            i += 1;
         } else if !current.is_empty() {
-            numbers.push(std::mem::take(&mut current));
+            // 数字中途遇到符号：小数点后面得跟数字（句尾的「12.」不算），千分位的逗号按上面的规则认。
+            // 负号、百分号这类不接着读的符号本来就在这里断开——负号记不进数里。
+            let continues = match ch {
+                '.' => chars.get(i + 1).is_some_and(|next| next.is_ascii_digit()),
+                ',' => thousands_comma(&chars, i),
+                _ => false,
+            };
+            if continues {
+                current.push(ch);
+                i += 1;
+            } else {
+                numbers.push(std::mem::take(&mut current));
+                i += 1;
+            }
+        } else {
+            i += 1;
         }
     }
     if !current.is_empty() {
         numbers.push(current);
     }
     numbers
-        .into_iter()
-        .map(|number| number.trim_matches(['.', ',']).to_string())
-        .filter(|number| !number.is_empty())
-        .collect()
+}
+
+/// `chars[i]` 是不是千分位的逗号：后面正好三位数字，而且这三位后面不能再是数字
+/// （`1,000`、`12,345` 算；`0,1`、`12,34`、`12,3456` 不算）。区间 `[1,000, 2,000]` 里的
+/// 千分位也认：逗号后面三位数，再往后是分隔的逗号加空格，那一位不是数字，所以
+/// 第一个逗号仍算千分位，数在「1,000」处结束，接着认出「2,000」。
+fn thousands_comma(chars: &[char], i: usize) -> bool {
+    chars
+        .get(i + 1..i + 4)
+        .is_some_and(|group| group.iter().all(|ch| ch.is_ascii_digit()))
+        && !chars.get(i + 4).is_some_and(|ch| ch.is_ascii_digit())
 }
 
 fn is_word_char(ch: char) -> bool {
@@ -1419,6 +1451,7 @@ mod tests {
             "置信度 \\gamma_\\phi 由组标识符提供，并出现两次：一次在混合权重 \\lambda_\\phi 中。"
                 .to_string(),
             "Yager 规则在冲突最多的基准上能区分冲突与无知。".to_string(),
+            "κ 是取值 [0, 1] 的反驳极性归一化计数；¯W 落在 [0.36, 0.51]。".to_string(),
         ];
         let point = |text: &str, source: usize| DigestPoint {
             text: text.to_string(),
@@ -1485,6 +1518,21 @@ mod tests {
                 "千分位的数两种写法都认",
                 vec![point("金标覆盖 1,000 条声明", 3), point("共 1000 条", 3)],
                 vec!["金标覆盖 1,000 条声明@3", "共 1000 条@3"],
+            ),
+            (
+                "区间 [0,1] 对上原文 [0, 1]：留（第 9 篇冤枉的三条就是这种）",
+                vec![point("κ为反驳极性三元组归一化计数，范围[0,1]", 8)],
+                vec!["κ为反驳极性三元组归一化计数，范围[0,1]@8"],
+            ),
+            (
+                "区间里是小数的也一样：留",
+                vec![point("¯W∈[0.36,0.51]", 8)],
+                vec!["¯W∈[0.36,0.51]@8"],
+            ),
+            (
+                "区间里的数哪一段都没有：丢",
+                vec![point("κ固定于 [2,7]", 1)],
+                vec![],
             ),
             (
                 "点名的事物哪一段都没有：丢",
@@ -1635,6 +1683,33 @@ mod tests {
         for name in ["Yager", "Wikidata", "Smets", "Gctx", "Vanilla", "Table"] {
             assert!(is_term(name), "{name}");
         }
+    }
+
+    /// 表驱动：数字的每种写法（P5E2/F9）。
+    #[test]
+    fn number_forms_table() {
+        // 单值 / 小数 / 百分数 / 负号（记不进数里）。
+        assert_eq!(numbers_in("准确率 83.1%"), ["83.1"]);
+        assert_eq!(numbers_in("−0.2 到 0.8 之间"), ["0.2", "0.8"]);
+        assert_eq!(numbers_in("下降 -2.5%"), ["2.5"]);
+        assert_eq!(numbers_in("下降 3-5 个点"), ["3", "5"]);
+        // 区间的三种括号、带不带空格，认出来都是里面的两个数。
+        assert_eq!(numbers_in("范围[0,1]，无需额外调用"), ["0", "1"]);
+        assert_eq!(numbers_in("开区间 (0,1)"), ["0", "1"]);
+        assert_eq!(numbers_in("固定于 [0, 1]"), ["0", "1"]);
+        assert_eq!(numbers_in("¯W∈[0.36,0.51]"), ["0.36", "0.51"]);
+        // 千分位还是千分位：逗号后面必须正好三位数。
+        assert_eq!(numbers_in("1,000 条与 12,345 条"), ["1,000", "12,345"]);
+        assert_eq!(numbers_in("共 1,000,000 条"), ["1,000,000"]);
+        assert_eq!(numbers_in("[1,000, 2,000]"), ["1,000", "2,000"]);
+        assert_eq!(numbers_in("12,34 条"), ["12", "34"]);
+        assert_eq!(numbers_in("12,3456 条"), ["12", "3456"]);
+        // 句尾的小数点、旧用例照旧。
+        assert_eq!(
+            numbers_in("83.1% vs 12,000; 在 2024."),
+            ["83.1", "12,000", "2024"]
+        );
+        assert_eq!(numbers_in("第 3 章、12. 的"), ["3", "12"]);
     }
 
     #[test]
