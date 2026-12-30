@@ -233,6 +233,66 @@ function reachOf(paragraph: PlacedParagraph): Box {
   return paragraph.lines.map((line) => lineBoxOf(line).box).reduce(unionOf);
 }
 
+/**
+ * 没有数字的「标签表」（v0.4.5 验收修正 9）：格子全是短标签（Training / Support (China, …) /
+ * Query …），一行数字都没有，数据行种子认不出来，整张表就绕过了表格识别。这样的表比正文小、
+ * 每格自成一行、字面上没有小写起头的词（looksLikeTablePart），竖着摞起来至少三行、行距在
+ * 两个字号的带子里、左右搭得上——摞起来就是一张表。图表里的短标签也可能被认进来：它们本来
+ * 就原样保留（keepsOriginal），不会因此少译正文。
+ */
+function labelTableSeeds(paragraphs: PlacedParagraphBox[], bodySize: number): PlacedParagraphBox[] {
+  const candidates = paragraphs.filter((box) => {
+    const text = box.paragraph.text.trim();
+    const line = box.paragraph.lines[0];
+    if (!line || box.paragraph.lines.length !== 1 || text === "" || CAPTION.test(text)) {
+      return false;
+    }
+    if (bodySize > 0 && line.size >= bodySize * 0.95) {
+      return false;
+    }
+    return text.length <= 100 && text.split(/\s+/).length <= 12 && looksLikeTablePart(text);
+  });
+  const ordered = [...candidates].sort(
+    (a, b) => reachOf(b.paragraph).top - reachOf(a.paragraph).top,
+  );
+  const seeds: PlacedParagraphBox[] = [];
+  let stack: PlacedParagraphBox[] = [];
+  const flush = () => {
+    if (stack.length >= 3) {
+      seeds.push(...stack);
+    }
+    stack = [];
+  };
+  for (const box of ordered) {
+    const reach = reachOf(box.paragraph);
+    const previous = stack[stack.length - 1];
+    if (previous) {
+      const prior = reachOf(previous.paragraph);
+      const size = previous.paragraph.lines[0]!.size;
+      const gap = prior.bottom - reach.top;
+      const overlaps = Math.min(prior.right, reach.right) - Math.max(prior.left, reach.left) > 0;
+      // 中间隔着别的段落（正文、表注）就不是同一摞。
+      const interrupted = paragraphs.some((other) => {
+        if (other === previous || other === box) {
+          return false;
+        }
+        const between = reachOf(other.paragraph);
+        return (
+          between.top < prior.bottom &&
+          between.bottom > reach.top &&
+          Math.min(between.right, reach.right) - Math.max(between.left, reach.left) > 0
+        );
+      });
+      if (gap > size * 2.5 || gap < -size || !overlaps || interrupted) {
+        flush();
+      }
+    }
+    stack.push(box);
+  }
+  flush();
+  return seeds;
+}
+
 /** 两个矩形合起来。 */
 function unionOf(one: Box, other: Box): Box {
   return {
@@ -370,10 +430,12 @@ function keepsOriginal(paragraph: PlacedParagraph, bodySize: number, fonts: Set<
   );
 }
 
-/** 一个不带括号、不带尾随标点的数："72.9"、"544,303"、"1,000"、"50%"。 */
-const PLAIN_NUMBER = /^\(?-?\d+(?:[.,]\d+)*%?\)?$/;
+/** 一个不带括号、不带尾随标点的数："72.9"、".188"、"544,303"、"1,000"、"50%"。 */
+const PLAIN_NUMBER = /^\(?-?(?:\d+(?:[.,]\d*)?|[.,]\d+)%?\)?$/;
 /** 数或者引用号（"[14]"、"[43,"、"171]."）：只用来认数据行的轮廓。 */
-const NUMBERISH_TOKEN = /^\W*\d+(?:[.,]\d+)*\W*$/;
+const NUMBERISH_TOKEN = /^\W*\d+(?:[.,]\d*)*\W*$/;
+/** 表格里的空格占位（结果表里「没有这一项」的短横 / 省略号）：算数据格，不算数。 */
+const PLACEHOLDER_CELL = /^(?:[–—-]+|\.{3})$/;
 
 /**
  * 数据格里的一个数。方括号里的引用号（"[43,"）不算；年份（1900–2099 的整数）多半是正文里的，也不算。
@@ -393,7 +455,9 @@ function isCellNumber(token: string): boolean {
  */
 function isTableRowish(line: Line): boolean {
   const tokens = line.text.trim().split(/\s+/);
-  const numeric = tokens.filter((token) => NUMBERISH_TOKEN.test(token)).length;
+  const numeric = tokens.filter(
+    (token) => NUMBERISH_TOKEN.test(token) || PLACEHOLDER_CELL.test(token),
+  ).length;
   const cells = tokens.filter(isCellNumber).length;
   return tokens.length >= 2 && numeric >= 2 && numeric / tokens.length >= 0.5 && cells >= 1;
 }
@@ -406,10 +470,11 @@ function sameSize(paragraph: PlacedParagraph, size: number): boolean {
 
 /**
  * 这一页里属于表格的段落。表格不覆盖——逐格译了再摊回原位对不齐列，原样留着最像原版；
- * 表格原样保留（R5-B/B2 起有「包含表格翻译」开关）。
+ * 表格原样保留：表格里的字不译（逐格译了摊回原位对不齐列），图表题（Table/Figure 题）照常译。
  *
  * 表格是一整块版面，分两步认：
- * 1. 种子：带数据行的段落（至少两行是数据行；只有一行时整段还得像表格里的标签——没有小写起头的词）。
+ * 1. 种子：带数据行的段落（至少两行、而且一半以上是数据行；只有一行时整段还得像表格里的
+ *    标签——没有小写起头的词）。没有数字的标签表另由 labelTableSeeds 认。
  * 2. 从种子往外一层层扩：跟已在表格里的某一段上下相接（隔不出一个字号）、左右搭得上、同一字号的
  *    段落，只要像表格里的标签，或者带着两个以上的数，或者上下已经被表格夹住，就并进来。表头行、
  *    并排的另一半（pdf.js 把同一行的几个格各拆成一段）、折行下来的零碎行都是这样认全的——综述类
@@ -419,13 +484,24 @@ function sameSize(paragraph: PlacedParagraph, size: number): boolean {
  * 表格上下的表题（「Table 1 …」「Figure 2 …」起头）、下面的表注（是一句话，有小写起头的词）和
  * 小节标题（字号不同）不会被并进来。
  */
-function tableParagraphs(paragraphs: PlacedParagraphBox[]): Set<PlacedParagraphBox> {
+function tableParagraphs(
+  paragraphs: PlacedParagraphBox[],
+  bodySize: number,
+): Set<PlacedParagraphBox> {
   const rowsOf = (box: PlacedParagraphBox) => box.paragraph.lines.filter(isTableRowish).length;
   const seeds = paragraphs.filter((box) => {
     const rows = rowsOf(box);
-    return rows >= 2 || (rows >= 1 && looksLikeTablePart(box.paragraph.text));
+    // 至少两行、而且一半以上的行是数据行才算种子：一整栏长的正文里碰巧有两三行
+    // 带数字（"1-shot and 5-shot … 0.279 …"），不是表格。
+    return (
+      (rows >= 2 && rows / box.paragraph.lines.length >= 0.5) ||
+      (rows >= 1 && looksLikeTablePart(box.paragraph.text))
+    );
   });
   const table = new Set(seeds);
+  for (const seed of labelTableSeeds(paragraphs, bodySize)) {
+    table.add(seed);
+  }
   if (table.size === 0) {
     return table;
   }
@@ -450,11 +526,14 @@ function tableParagraphs(paragraphs: PlacedParagraphBox[]): Set<PlacedParagraphB
       // 上下都被表格夹住（跟它相接的几段合起来包住了它）：不管字面，都是表格里的格子。
       const around = near.reduce(unionOf);
       const flanked = reach.top < around.top && reach.bottom > around.bottom;
-      const cells = box.paragraph.lines.reduce(
-        (count, line) => count + line.text.trim().split(/\s+/).filter(isCellNumber).length,
-        0,
-      );
-      if (!flanked && cells < 2 && !looksLikeTablePart(box.paragraph.text)) {
+      // 像表格里的行：字面上没有小写起头的词（表头、标签），或者一行里数字占了一半以上
+      // （数据行）。只带着几个数的句子（"sizes … are 500, 200 and 250, 100 …"）不算。
+      const tableish =
+        looksLikeTablePart(box.paragraph.text) || box.paragraph.lines.some(isTableRowish);
+      // 被表格上下夹住的小段（一行到三行的格子）不管字面都算；一整栏长的正文不算——
+      // 它只是刚好排在表格旁边，上下被别的表格段「夹住」而已。
+      const short = box.paragraph.lines.length <= 3 && box.paragraph.text.length <= 200;
+      if (!tableish && !(flanked && short)) {
         continue;
       }
       table.add(box);
@@ -468,37 +547,20 @@ function tableParagraphs(paragraphs: PlacedParagraphBox[]): Set<PlacedParagraphB
   return table;
 }
 
-/** buildPageLayouts 的选项。 */
-export interface LayoutOptions {
-  /**
-   * 表格段与图表标题也出译文块（R5-B/B2 的「包含表格翻译」开关，默认关）：表格逐格摊回
-   * 原位对不齐列、图表标题（Figure X / Table X / 图 / 表 起头的 caption）默认同样不译
-   * （R7/F6，owner 意见 6「把附录的图的标题翻译了」——是让它默认不译），原文侧原样保留；
-   * 开了才按正文同样的规则覆盖。图表里的文字（keepsOriginal）不受这个开关影响，一律留在原位。
-   */
-  includeTables?: boolean;
-}
-
-/** 图表标题段（Figure X … / Table X … / 图 X / 表 X 起头；含附录的）：R7/F6 与表格同口径。 */
-function isCaptionParagraph(box: PlacedParagraphBox): boolean {
-  return CAPTION_START.test(box.paragraph.text.trim());
-}
-
 /**
- * 送译的全文：表格与图表标题不译（默认）时整段剔掉——这些区域不产生翻译请求（省 token），
- * 译文页保持原文。表格用的是同一套 R3 表格种子 / 几何规则（tableParagraphs），图表标题按
- * CAPTION_START 认段，与 buildPageLayouts 认的完全一致：开关关闭时两边都不含这些段，
- * 开关打开时调用方直接送全文，两边又都含——段落对位（locateSpans 按段原文找位置）在两种
- * 情形下都对得上。页与页的拼接、空页跳过与 joinPages 相同。
+ * 送译的全文：表格段整段剔掉——这些区域不产生翻译请求（省 token），译文页保持原文；
+ * 图表题（Table/Figure 题）照常送译。表格用的是同一套 R3 表格种子 / 几何规则
+ * （tableParagraphs），与 buildPageLayouts 认的完全一致：两边都不含表格段，段落对位
+ * （locateSpans 按段原文找位置）对得上。页与页的拼接、空页跳过与 joinPages 相同。
  */
 export function translationTextWithoutTables(sources: PageTextSource[]): string {
   const boxed = pageParagraphs(sources);
   const bodySize = bodyFontSize(pageLines(sources));
   const pageTexts = boxed.map((paragraphs) => {
     const display = mergeTitleParagraphBoxes(paragraphs, bodySize);
-    const table = tableParagraphs(display);
+    const table = tableParagraphs(display, bodySize);
     return display
-      .filter((item) => !table.has(item) && !isCaptionParagraph(item))
+      .filter((item) => !table.has(item))
       .map((item) => item.paragraph.text)
       .join("\n\n");
   });
@@ -510,11 +572,7 @@ export function translationTextWithoutTables(sources: PageTextSource[]): string 
  * 翻译段的「原文文本」是分段依据，段落状态与译文变了不用重跑——渲染层按 segmentIndex
  * 现取现用（见 [`blockViewOf`]）。
  */
-export function buildPageLayouts(
-  sources: PageTextSource[],
-  segmentTexts: string[],
-  options: LayoutOptions = {},
-): PageLayout[] {
+export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string[]): PageLayout[] {
   const started = nowMs();
   /** 每页的正文行（含成不了段落的公式碎片）：遮白时用来找正文行旁边散落的上下标。 */
   const bodyLines = pageLines(sources);
@@ -554,12 +612,9 @@ export function buildPageLayouts(
   };
   const fonts = documentFonts(bodyLines, bodySize);
   boxed.forEach((paragraphs, pageIndex) => {
-    const table = tableParagraphs(paragraphs);
+    const table = tableParagraphs(paragraphs, bodySize);
     paragraphs.forEach((item) => {
-      if (
-        (!options.includeTables && (table.has(item) || isCaptionParagraph(item))) ||
-        keepsOriginal(item.paragraph, bodySize, fonts)
-      ) {
+      if (table.has(item) || keepsOriginal(item.paragraph, bodySize, fonts)) {
         return;
       }
       piecesOf(item).forEach((piece) => {

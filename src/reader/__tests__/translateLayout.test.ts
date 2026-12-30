@@ -370,8 +370,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       wideLine("We use the datasets listed above for all of the following experiments.", 604),
       wideLine("Each model is trained for at most 200 epochs on every dataset.", 592),
     ]);
-    // R7/F6 起图表标题默认不译（与表格同一开关）：表题块也不出了。
-    expect(topsOf(page)).toEqual([702, 634, 614]);
+    // 表题照常译；表格里的行不出块。
+    expect(topsOf(page)).toEqual([750, 702, 634, 614]);
   });
 
   it("并排的两半是一张表：左半的格子没有数、与右半的数据行也不在同一条基线上（综述第 9 页的形状）", () => {
@@ -439,8 +439,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
         543,
       ),
     ]);
-    // R7/F6：表题（Table 1. …）默认不译，不出块。
-    expect(topsOf(page)).toEqual([717, 565]);
+    // 表题（Table 1. …）照常译，出块。
+    expect(topsOf(page)).toEqual([717, 587, 565]);
   });
 
   it("同一栏里一上一下两张表：各扩各的，夹在中间的正文和表下的正文照常译（R-GCN 第 4 页的形状）", () => {
@@ -473,8 +473,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       // 数字占了一半，但带着小写的词：是一句话，不是表格。
       { text: "batch sizes 32 64 128", y: 600, x: 54, width: 100 },
     ]);
-    // R7/F6：表题（Table 2: …）默认不译，不出块（650 那一块没了）。
-    expect(topsOf(page)).toEqual([730, 710, 690, 630, 610]);
+    // 表题（Table 2: …）照常译，出块。
+    expect(topsOf(page)).toEqual([730, 710, 690, 650, 630, 610]);
   });
 
   it("正文里堆引用号的行不是表格：一行里全是「[43,」「91,」这样的引用号，没有一个真正的数（综述第 2、16 页的形状）", () => {
@@ -517,8 +517,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       },
       { text: "and another one.", y: 590, x: 54, size: 7.75, width: 60 },
     ]);
-    // R7/F6：图表题（Figure 1: …）默认不译，不出块（667.5 那一块没了）。
-    expect(topsOf(page)).toEqual([750, 650, 628.25, 609]);
+    // 图表题（Figure 1: …）照常译，出块。
+    expect(topsOf(page)).toEqual([750, 667.5, 650, 628.25, 609]);
   });
 
   it("用的不是论文自己的字体的段落（图里的栏头、类别名，只比正文小一号）不覆盖；与正文同一行出现过的字体、不小于正文字号的照常译", () => {
@@ -583,8 +583,8 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
       item("A bold note line", 54, 578, { size: 9, width: 60, font: "bold" }),
       item("Figure 2: Details.", 54, 558, { size: 9, width: 60, font: "fig" }),
     ]);
-    // R7/F6：图表题（Figure 2: …）默认不译，不出块（567 那一块没了）。
-    expect(topsOf(page)).toEqual([750, 722, 640, 628, 607, 587]);
+    // 图表题（Figure 2: …）照常译，出块。
+    expect(topsOf(page)).toEqual([750, 722, 640, 628, 607, 587, 567]);
   });
 
   it("正文行旁边散落的上下标（脚注记号、被拆成独立小行的指数）跟着这一行一起遮白；离基线远的、横向上离得远的、字数多的不碰", () => {
@@ -918,7 +918,7 @@ describe("跨公式拼句的排版保真（R5-B/B2）", () => {
   });
 });
 
-describe("表格翻译开关（R5-B/B2）", () => {
+describe("表格不译、题注翻译", () => {
   const tablePage = () =>
     srcPage([
       wideLine("Table 1: Dataset Statistics", 740),
@@ -928,36 +928,148 @@ describe("表格翻译开关（R5-B/B2）", () => {
       wideLine("We use the datasets listed above for all of the following experiments.", 690),
     ]);
 
-  it("默认表格不译：表格区域不出块（原样保留原文）；表题（R7/F6）与表格同口径也不出块，表下的正文照常译", () => {
+  it("表格区域不出块（原样保留原文）；表题照常译，表下的正文照常译", () => {
     const blocks = buildPageLayouts([tablePage()], [])[0]!.blocks;
-    expect(blocks.map((block) => block.rect.top)).toEqual([700]);
+    expect(blocks.map((block) => block.rect.top)).toEqual([750, 700]);
   });
 
-  it("开了「包含表格翻译」：表格行与图表标题也出块，按正文同样的规则对到翻译段", () => {
-    const blocks = buildPageLayouts([tablePage()], [], { includeTables: true })[0]!.blocks;
-    // 表题 + 三行表格 + 正文：都出了块，纵向顺序与版面一致。
-    expect(blocks.map((block) => block.rect.top)).toEqual([750, 738, 726, 714, 700]);
+  it("缓存里带着表格行的译文也不出块：表格永远不译，表题与正文按同样的规则对到翻译段", () => {
+    const blocks = buildPageLayouts(
+      [tablePage()],
+      [
+        "Table 1: Dataset Statistics",
+        "Model AIFB MUTAG BGS AM",
+        "Entities 8,285 52,269 45,055 12,905",
+        "Relations 45 23 103 133",
+        "We use the datasets listed above for all of the following experiments.",
+      ],
+    )[0]!.blocks;
+    // 表题 + 正文出块；两行表格数据不出块。
+    expect(blocks.map((block) => block.rect.top)).toEqual([750, 700]);
+    expect(blocks.map((block) => block.segmentIndex)).toEqual([0, 4]);
   });
 
-  it("送译的全文（R5-B 验收修正 + R7/F6）：表格与图表标题不译时整段剔掉、不产生翻译请求", () => {
-    // 默认（关）：全文里没有表格数据行、也没有图表标题——这些段不会送模型（省 token），
-    // 译文页保持原文。
+  it("送译的全文：表格段整段剔掉、不产生翻译请求；图表题照常送译", () => {
+    // 全文里没有表格数据行——这些段不会送模型（省 token），译文页保持原文；表题照常送译。
     const filtered = translationTextWithoutTables([tablePage()]);
     expect(filtered).not.toContain("Entities 8,285 52,269 45,055 12,905");
     expect(filtered).not.toContain("Relations 45 23 103 133");
-    expect(filtered).not.toContain("Table 1: Dataset Statistics");
     expect(filtered.split("\n\n")).toEqual([
+      "Table 1: Dataset Statistics",
       "We use the datasets listed above for all of the following experiments.",
     ]);
-    // 开（调用方直接送全文）：表格段与图表标题回到送译文本里。
-    expect(pageTextIndex([tablePage()])[0]!.text).toContain("Entities 8,285 52,269 45,055 12,905");
+    // 表题在全文里，表格数据行不在。
     expect(pageTextIndex([tablePage()])[0]!.text).toContain("Table 1: Dataset Statistics");
     // 跨页：每页各剔各的，页间照旧空一行；没有表格的页原样。
     const secondPage = srcPage([wideLine("Second page prose paragraph about benchmarks.", 700)]);
     const across = translationTextWithoutTables([tablePage(), secondPage]);
     expect(across.split("\n\n")).toEqual([
+      "Table 1: Dataset Statistics",
       "We use the datasets listed above for all of the following experiments.",
       "Second page prose paragraph about benchmarks.",
     ]);
+  });
+
+  it("没有数字的标签表也认得出（MetaR 表 1）：格子全是短标签，表格行不出块、不送译，表题照常译", () => {
+    // v0.4.5 验收修正 9 的真机形状：表里一行数字都没有（Training / Support (China, …) /
+    // Query …），数据行种子认不出来；格子比正文小、竖着摞了十一行、左右两栏搭得上。
+    const label = (text: string, y: number, x = 200, width = 140): LineSpec => ({
+      text,
+      y,
+      x,
+      size: 7,
+      width,
+    });
+    const caption = "Table 1: The training and testing examples of 1-shot link prediction in KGs.";
+    const bodyAbove = "Several meta-learning models have been proposed recently.";
+    const bodyBelow = "In this section, we present the formal definition of a knowledge graph.";
+    const tail = [
+      full("The tail paragraph carries enough body text to keep the body font size at ten."),
+      full("Another tail line follows the first one with the same font size and column width."),
+      full("A third tail line keeps the body weight above the table rows in the font size vote."),
+      full("The fourth tail line is here for the same reason as the third one above it."),
+      full("The fifth tail line finishes the body block and keeps the page looking like a paper."),
+    ];
+    const page = srcPage([
+      wideLine(bodyAbove, 745),
+      label("Training", 730, 240, 50),
+      label("Task #1 (CountryCapital)", 714, 200, 120),
+      label("Support (China, CountryCapital, Beijing)", 698, 200, 180),
+      label("Query (France, CountryCapital, Paris)", 682, 200, 180),
+      label("Task #2 (CEOof)", 666, 200, 100),
+      label("Support (Satya Nadella, CEOof, Microsoft)", 650, 200, 190),
+      label("Query (Jack Dorsey, CEOof, Twitter)", 634, 200, 180),
+      label("Testing", 618, 240, 50),
+      label("Task #1 (OfficialLanguage)", 602, 200, 130),
+      label("Support (Japan, OfficialLanguage, Japanese)", 586, 200, 200),
+      label("Query (Spain, OfficialLanguage, Spanish)", 570, 200, 190),
+      { text: caption, y: 540, size: 10, width: 300 },
+      wideLine(bodyBelow, 520),
+      ...tail.map((text, index) => wideLine(text, 500 - index * 12)),
+    ]);
+    const tableRows = [
+      "Training",
+      "Task #1 (CountryCapital)",
+      "Support (China, CountryCapital, Beijing)",
+      "Query (France, CountryCapital, Paris)",
+      "Task #2 (CEOof)",
+      "Support (Satya Nadella, CEOof, Microsoft)",
+      "Query (Jack Dorsey, CEOof, Twitter)",
+      "Testing",
+      "Task #1 (OfficialLanguage)",
+      "Support (Japan, OfficialLanguage, Japanese)",
+      "Query (Spain, OfficialLanguage, Spanish)",
+    ];
+    // 送译全文：表题与上下正文都在，表格行一条也不在。
+    const filtered = translationTextWithoutTables([page]);
+    expect(filtered).toContain(caption);
+    expect(filtered).toContain(bodyAbove);
+    expect(filtered).toContain(bodyBelow);
+    for (const row of tableRows) {
+      expect(filtered).not.toContain(row);
+    }
+    // 版面：缓存里即使带着表格行的译文，表格行也不出块；表题与正文照常出块。
+    const blocks = buildPageLayouts(
+      [page],
+      [bodyAbove, ...tableRows, caption, bodyBelow],
+    )[0]!.blocks.filter((block) => [bodyAbove, caption, bodyBelow].includes(block.sourceText));
+    expect(blocks.map((block) => block.segmentIndex)).toEqual([0, 12, 13]);
+    expect(blocks.map((block) => block.sourceText)).toEqual([bodyAbove, caption, bodyBelow]);
+  });
+
+  it("结果表里的短横占位也算数据格（MetaR 表 4）：.188 – .305 – … 的行不出块，表题与正文照常译", () => {
+    const bodyAbove = "We compare against several competitive baselines on the benchmark.";
+    const caption = "Table 4: Results of few-shot link prediction in NELL-One and Wiki-One.";
+    const bodyBelow = "Thus for the first question we want to explore the results in detail.";
+    const page = srcPage([
+      wideLine(bodyAbove, 745),
+      { text: "MRR Hits@10 Hits@5 Hits@1", y: 730, x: 100, width: 200 },
+      { text: "NELL-One 1-shot 5-shot 1-shot 5-shot", y: 714, x: 100, width: 260 },
+      { text: "GMatching RESCAL .188 – .305 – .243 – .133 –", y: 698, x: 100, width: 320 },
+      { text: "GMatching ComplEx .185 .201 .313 .311 .260 .264", y: 682, x: 100, width: 340 },
+      { text: "MetaR (BG:In-Train) .250 .261 .401 .437", y: 666, x: 100, width: 300 },
+      { text: caption, y: 640, size: 10, width: 360 },
+      wideLine(bodyBelow, 620),
+    ]);
+    const filtered = translationTextWithoutTables([page]);
+    expect(filtered).toContain(caption);
+    expect(filtered).toContain(bodyAbove);
+    expect(filtered).toContain(bodyBelow);
+    expect(filtered).not.toContain("GMatching RESCAL");
+    expect(filtered).not.toContain("MetaR (BG:In-Train)");
+    const blocks = buildPageLayouts(
+      [page],
+      [
+        bodyAbove,
+        "MRR Hits@10 Hits@5 Hits@1",
+        "NELL-One 1-shot 5-shot 1-shot 5-shot",
+        "GMatching RESCAL .188 – .305 – .243 – .133 –",
+        "GMatching ComplEx .185 .201 .313 .311 .260 .264",
+        "MetaR (BG:In-Train) .250 .261 .401 .437",
+        caption,
+        bodyBelow,
+      ],
+    )[0]!.blocks.filter((block) => [bodyAbove, caption, bodyBelow].includes(block.sourceText));
+    expect(blocks.map((block) => block.segmentIndex)).toEqual([0, 6, 7]);
   });
 });

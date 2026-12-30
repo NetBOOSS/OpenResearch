@@ -196,7 +196,6 @@ export function useSectionOutline(deps: SectionOutlineDeps) {
       digestLayouts = buildPageLayouts(
         sources,
         segments.map((segment) => segment.sourceText),
-        { includeTables: false },
       );
       digestLayoutKey = { sources, segments };
     }
