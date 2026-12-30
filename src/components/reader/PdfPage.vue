@@ -204,8 +204,9 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
            不要文本层的页（并排译文栏）连挂载点都不留 -->
       <div v-if="textLayer" ref="textLayerEl" class="textLayer text-layer-mount"></div>
       <!-- 页内原位备注（T7.1）：父组件按页填入备注框，位置用比例、缩放不挪位。
-           inView：这一页此刻露在滚动区里（按需渲染的同一个判定）——译文覆盖层（三期 R3/T1）只在露出来时才挂 -->
-      <slot name="overlay" :page-number="pageNumber" :in-view="inView"></slot>
+           inView：这一页此刻露在滚动区里（按需渲染的同一个判定）——译文覆盖层（三期 R3/T1）只在露出来时才挂；
+           rendered：这一页的图此刻是不是画着的（缩放后重画的那一段是 false）——画在页盒里的东西据此先收 -->
+      <slot name="overlay" :page-number="pageNumber" :in-view="inView" :rendered="rendered"></slot>
     </div>
   </div>
 </template>

@@ -65,7 +65,6 @@ import {
   offsetsIntoQuote,
   pageTextOf as layerTextOf,
   placeAnchor,
-  pointOfOffset,
   quoteRangeIntoPage,
   rangeOffsets,
   rectOf,
@@ -119,12 +118,20 @@ import { clearReaderNav, publishReaderNav } from "../../reader/readerNav";
 import { destPointOf, type DestPoint } from "../../reader/sectionMap";
 import { useSectionEmphasis } from "./useSectionEmphasis";
 import { useSectionOutline } from "./useSectionOutline";
-// 知识跳转的落点（P5B3/E2）：在文本层 / 缓存页文本 / 版面里找命中与它所在的段落。
+// 知识跳转的落点（P5B3/E2；五期 UX2/A 重做底色定位）：在文本层 / 缓存页文本 / 版面里找命中与
+// 它所在的段落，量出蓝框与底色的行矩形。
 import {
-  blockRectPx,
-  blocksForText,
-  findTextInLayer,
-  paragraphInPageText,
+  frameBoxOf,
+  hitLineRects,
+  landingTagOf,
+  landingTierOf,
+  nearestBlockFor,
+  outsetRect,
+  unionRects,
+  LANDING_FRAME_BORDER,
+  LANDING_FRAME_PAD,
+  type LandingState,
+  type PxRect,
 } from "../../reader/knowledgeLanding";
 import type { TextRange } from "../../reader/textMarks";
 import {
@@ -293,6 +300,8 @@ watch(scrollEl, (el) => {
       if (width > 0) {
         containerWidth.value = width;
       }
+      // 窗口 / 侧栏变了宽度：知识跳转的落点按当前文本层重量一遍（五期 UX2/A）。
+      scheduleLandingRelayout();
     });
     resizeObserver.observe(el);
   }
@@ -365,6 +374,11 @@ const pinRailOpen = computed(() => selectionPins.items.length > 0);
 
 /** 点正文上「固定过的划线译文」的标记（三期 R4/T7）：那一条重新打开成翻译卡。 */
 function onReaderClick(event: MouseEvent) {
+  // 点在正文的空白上（滚动区底、页边、没字的纸面）：知识跳转留下的框和底色收掉（五期 UX2/A）。
+  if (landing.value !== null && isBlankReaderClick(event)) {
+    clearLanding();
+    return;
+  }
   const mark =
     event.target instanceof Element ? event.target.closest<HTMLElement>(".pin-mark") : null;
   const pinId = Number(mark?.dataset.pinId);
@@ -373,6 +387,28 @@ function onReaderClick(event: MouseEvent) {
   }
   const rect = mark.getBoundingClientRect();
   openPinnedTranslation(pinId, { left: rect.left, top: rect.top, bottom: rect.bottom });
+}
+
+/**
+ * 这一下点在正文的空白上吗：落在滚动区里（滚动区自己的底、页盒、没字的纸面、文本层的空隙），
+ * 但不在任何标记 / 按钮 / 备注 / 文字上。点在字上（文本层的片段）不算空白——那是划选、定位光标。
+ */
+function isBlankReaderClick(event: MouseEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (target === scrollEl.value) {
+    return true;
+  }
+  if (!target.closest(".pdf-page")) {
+    return false;
+  }
+  return (
+    target.closest(
+      "button, a, input, textarea, select, [data-text-mark], .textLayer span, .textLayer br, .note-pin, .note-flag-anchor, .note-pop, .ctx-menu, .hl-pop, .annotation-layer, .sec-title-bar",
+    ) === null
+  );
 }
 
 // ---------- 整篇译文（T6.5；M7 F6 分栏；三期 R3/T1 起默认是排版保真视图）----------
@@ -849,11 +885,18 @@ watch(
   },
 );
 
-// ---------- 知识跳转的落点（四期 M2 建；五期第 3 批 E 线 P5B3/E2 升级到段）----------
-// 「脉络」点节名、「知识」标签 / 3D 全屏点「跳出处」、科研大脑详情的来源行，都发 knowledgeJump：
-// 翻到那一页，把命中的原文滚到视口中间，闪 1.5 秒，并把包含命中的原文段落框 1.5 秒
-// （段落矩形取自排版保真的版面）。只承诺到段：文本层里找不到命中、或那一页没画出文本层时，
-// 退回按缓存页文本的段落定位；再找不到就只翻页。浮层是纯视觉提示，不碰备注 / 底色的标记。
+// ---------- 知识跳转的落点（四期 M2 建；五期第 3 批 E 线 P5B3/E2 升级到段；五期 UX2/A 重做）----------
+// 「脉络」点节名 / 要点 / 术语 / 关系、「知识」标签 / 3D 全屏点「跳出处」、科研大脑详情的来源行，
+// 都发 knowledgeJump：翻到那一页，把命中的原文滚到视口中间，滚动停下之后正文上留下两样东西，
+// 一直留到下一次跳转、点正文空白、Esc、换文献：
+// - 蓝框：框住命中文字块（版面块，2px 线 + 3px 内边距）；
+// - 底色：只染条目指向的那一句 / 范围——按当前文本层量出的行矩形，跨行一行一个，multiply 14%
+//   （黑字压不糊，白纸染成浅蓝）。
+// 两样都画在页盒里（正文文档坐标系）：跟着滚动、缩放、翻页走；滚动、缩放、并排开关、重排、
+// 字体加载之后按当前文本层重量一遍（rAF 合并，不存像素坐标）。文本层还没按当前比例重画出来
+// 的时候先不画（不然底色落在旧位置上，就是残影）。三档降级：文本层里找到命中是 hit；只有缓存
+// 页文本认出了段是 paragraph（只画框，标「定位到段」）；只剩页是 page（框页首块，标「定位到页」）；
+// 这一页连版面块都没有就什么都不画、提示「未找到出处」。纯视觉提示，不碰备注 / 底色的标记。
 watch(
   knowledgeJump,
   (request) => {
@@ -871,43 +914,71 @@ watch(
 );
 
 /**
- * 落点浮层（闪一下的命中 + 段落框）与它停留时长的计时器：新的一次落地先清上一次的。
- * 等待（landingWait / landingSettled）用自己的计时器，由 landingToken 作废——不能挂在这一个上：
- * 阅读器刚挂载时适宽比例会变一次，下面的 watch 会清浮层，顺带把等待也清掉的话落地就永远挂着
- * （真窗口里从科研大脑跳到没开着的文献，落点不出现，就是这个）。
+ * 这一次落地的状态（与像素无关）：
+ * - landing：落在哪一页、哪一档、命中在哪（文本层偏移 + 原文）——重量时拿它按当前文本层重新对位；
+ * - landingShown：滚动停下之前是 false（框和底色都隐形，只当滚动目标），停下才亮；
+ * - landingView：重量出来的页内像素（框、每行的底色、滚动目标），不缓存——每次触发都重量。
+ * 新的一次跳转一开始就 clearLanding（旧高亮立刻清）；中途又来一次，前一次靠 token 作废。
  */
-const landingOverlays: HTMLElement[] = [];
-let landingShowTimer: ReturnType<typeof setTimeout> | null = null;
+const landing = shallowRef<LandingState | null>(null);
+const landingShown = shallowRef(false);
+const landingView = shallowRef<LandingView | null>(null);
+/** 「未找到出处」的提示（阅读区顶部，几秒后自己收）；空串不显示。 */
+const landingNotice = ref("");
+let landingNoticeTimer: ReturnType<typeof setTimeout> | null = null;
 let landingToken = 0;
+
+interface LandingView {
+  page: number;
+  frame: PxRect | null;
+  /** 底色：命中范围此刻的行矩形（一行一个）。 */
+  tints: PxRect[];
+  /** 滚动目标（隐形的）：hit 是底色那几行的外接框，paragraph / page 是框。 */
+  probe: PxRect | null;
+}
+
 /** 等滚动停稳：每 60ms 量一次，至少等 180ms（给平滑滚动起步），最多 1.5 秒。 */
 const LANDING_STEP_MS = 60;
 const LANDING_MIN_MS = 180;
 const LANDING_MAX_MS = 1500;
-/** 闪烁与段落框的停留时长（视觉增强，不加码）。 */
-const LANDING_SHOW_MS = 1500;
 /** 那一页没在视口里时要等它渲染出文本层，最多等这么久。 */
 const LANDING_RENDER_MS = 5000;
+/** 「未找到出处」停留的时长。 */
+const LANDING_NOTICE_MS = 3200;
 
-function clearKnowledgeLanding() {
-  if (landingShowTimer !== null) {
-    clearTimeout(landingShowTimer);
-    landingShowTimer = null;
-  }
-  for (const overlay of landingOverlays) {
-    overlay.remove();
-  }
-  landingOverlays.length = 0;
+/** 清掉这一次的落点（框、底色、滚动目标一起没了）。 */
+function clearLanding(): void {
+  landing.value = null;
+  landingShown.value = false;
+  landingView.value = null;
 }
 
-// 缩放后页面重画，浮层的像素位置就对不上了：直接收掉。落地流程本身不作废（见上面的说明）。
-watch(effectiveScale, clearKnowledgeLanding);
-// 卸载：收掉浮层，并让还在等的那一次落地作废（等它的计时器最多再跳一拍就停）。
+function showLandingNotice(text: string): void {
+  landingNotice.value = text;
+  if (landingNoticeTimer !== null) {
+    clearTimeout(landingNoticeTimer);
+  }
+  landingNoticeTimer = setTimeout(() => {
+    landingNoticeTimer = null;
+    landingNotice.value = "";
+  }, LANDING_NOTICE_MS);
+}
+
+/** 落点的标签：只有降级的两档才标（hit 的框和底色已经说明落在哪）。 */
+const landingTag = computed(() => (landing.value ? landingTagOf(landing.value.tier) : ""));
+
+// 卸载：清落点、让还在等的那一次作废（等它的计时器最多再跳一拍就停）。
 onBeforeUnmount(() => {
   landingToken += 1;
-  clearKnowledgeLanding();
+  clearLanding();
+  if (landingNoticeTimer !== null) {
+    clearTimeout(landingNoticeTimer);
+  }
 });
-// 卸载时把报给「脉络」的读数收走（P5B3/E3）：挂在 自己的区域里，不并进下面共用的卸载钩子。
+// 卸载时把报给「脉络」的读数收走（P5B3/E3）：挂在自己的区域里，不并进下面共用的卸载钩子。
 onBeforeUnmount(() => clearReaderNav(props.paper.id));
+// 换文献：上一次的落点不带走。
+watch(() => props.paper.id, clearLanding);
 
 /** 这一页现挂着的文本层（单页模式下换页会留下上一层：已从文档里摘掉的不算）。 */
 function liveLayerOf(page: number): HTMLElement | null {
@@ -962,7 +1033,7 @@ function landingSettled(alive: () => boolean, target: HTMLElement): Promise<void
       last = rect.top;
       const port = scrollEl.value?.getBoundingClientRect();
       const centered =
-        !port || Math.abs((rect.top + rect.bottom) / 2 - (port.top + port.height / 2)) < 24;
+        !port || Math.abs((rect.top + rect.bottom) / 2 - (port.top + port.height) / 2) < 24;
       if ((waited >= LANDING_MIN_MS && (centered || still >= 2)) || waited >= LANDING_MAX_MS) {
         resolve();
         return;
@@ -971,57 +1042,6 @@ function landingSettled(alive: () => boolean, target: HTMLElement): Promise<void
     };
     setTimeout(tick, LANDING_STEP_MS);
   });
-}
-
-/**
- * 在页上摆一个浮层盒（页内像素位置）。停稳之前它是隐形的（visibility，不是 opacity：
- * 隐形也占位、也量得出位置），只当滚动目标。
- */
-function mountLandingBox(
-  host: HTMLElement,
-  box: { left: number; top: number; width: number; height: number },
-  zIndex: number,
-): HTMLElement {
-  const element = document.createElement("div");
-  element.style.cssText =
-    `position:absolute;left:${box.left}px;top:${box.top}px;` +
-    `width:${box.width}px;height:${box.height}px;pointer-events:none;visibility:hidden;z-index:${zIndex}`;
-  host.appendChild(element);
-  landingOverlays.push(element);
-  return element;
-}
-
-/** 停稳之后才亮：亮 900ms，再用 500ms 淡出，1.5 秒整收掉（与原来的闪一样长）。 */
-function revealLandingBox(element: HTMLElement, look: string) {
-  element.style.visibility = "visible";
-  element.style.cssText += `;${look};transition:opacity 500ms ease 900ms`;
-  requestAnimationFrame(() => {
-    element.style.opacity = "0";
-  });
-}
-
-/** 命中在页面里的像素位置（按命中的文字范围量；量不出返回 null）。 */
-function hitBoxOf(layer: HTMLElement, host: HTMLElement, hit: TextRange) {
-  const start = pointOfOffset(layer, hit.start);
-  const end = pointOfOffset(layer, hit.end);
-  if (!start || !end) {
-    return null;
-  }
-  const range = document.createRange();
-  range.setStart(start.node, start.offset);
-  range.setEnd(end.node, end.offset);
-  const rect = rectOf(range);
-  const hostRect = host.getBoundingClientRect();
-  if (!rect || rect.width === 0) {
-    return null;
-  }
-  // 与原来的闪一样：四周各放出一点。
-  return {
-    left: rect.left - hostRect.left - 4,
-    top: rect.top - hostRect.top - 2,
-    width: rect.width + 8,
-    height: rect.height + 4,
-  };
 }
 
 /**
@@ -1045,102 +1065,126 @@ function renderedScaleOf(
   };
 }
 
-/** 包含这段原文的块：不止一个时取离命中最近的那个（同一个名字一页里出现几次）。 */
-function paragraphBoxOf(
-  page: number,
+/**
+ * 文本层是不是按当前比例画的那一层：PdfPage 画文本层时把总缩放写在它的 --total-scale-factor 上，
+ * 缩放之后新的一层还没出来时旧层的字都还在，但位置已经是旧比例的——拿它量底色就落在旧位置
+ * （残影）。量不出比例（没排版的测试环境）当作是新的。
+ */
+function layerIsCurrent(
+  layer: HTMLElement,
   host: HTMLElement,
-  text: string,
-  near: { top: number; height: number } | null,
-): { left: number; top: number; width: number; height: number } | null {
-  const layout = pageLayoutOf(page);
-  if (!layout) {
-    return null;
+  layout: PageLayout | undefined,
+): boolean {
+  // 画新层的那一刻 PdfPage 先把挂载点清空（replaceChildren）再摆新片段：中间这一拍层是空的，
+  // 拿它量底色就是空的——当作旧层，等 onTextLayer 再量。
+  if (layerTextOf(layer).trim() === "") {
+    return false;
   }
-  const blocks = blocksForText(layout, text);
-  if (blocks.length === 0) {
-    return null;
+  const declared = layer.style.getPropertyValue("--total-scale-factor");
+  const value = declared === "" ? NaN : Number.parseFloat(declared);
+  if (!Number.isFinite(value) || value <= 0) {
+    return true;
   }
-  const { scale, offsetX, offsetY } = renderedScaleOf(host, layout);
-  const boxes = blocks.map((block) => blockRectPx(layout, block, scale));
-  const middle = (box: { top: number; height: number }) => box.top + box.height / 2;
-  const chosen = near
-    ? boxes.reduce((best, box) =>
-        Math.abs(middle(box) - middle(near)) < Math.abs(middle(best) - middle(near)) ? box : best,
-      )
-    : boxes[0]!;
-  return {
-    left: offsetX + chosen.left,
-    top: offsetY + chosen.top,
-    width: chosen.width,
-    height: chosen.height,
+  const scale = layout ? renderedScaleOf(host, layout).scale : effectiveScale.value;
+  return Math.abs(scale - value) < 0.01;
+}
+
+const rectStyle = (rect: PxRect): Record<string, string> => ({
+  left: `${rect.left}px`,
+  top: `${rect.top}px`,
+  width: `${rect.width}px`,
+  height: `${rect.height}px`,
+});
+
+/**
+ * 按当前文本层重量一遍：框从版面块（按此刻的渲染比例换算）来；底色从文本层里命中范围此刻的
+ * 行矩形来；滚动目标是底色的外接框（hit）或框（另两档）。页还没出图、或 hit 档的文本层还是旧
+ * 比例的：先不画（view 置空），等 onRendered / onTextLayer 再量。
+ */
+function relayoutLanding(): void {
+  const state = landing.value;
+  if (state === null) {
+    landingView.value = null;
+    return;
+  }
+  const host = pageElementOf(state.page);
+  if (!host || host.dataset.rendered !== "true") {
+    landingView.value = null;
+    return;
+  }
+  const layout = pageLayoutOf(state.page);
+  const layer = liveLayerOf(state.page);
+  const current = layer !== null && layerIsCurrent(layer, host, layout);
+  if (state.tier === "hit" && !current) {
+    landingView.value = null;
+    return;
+  }
+  const scale = layout ? renderedScaleOf(host, layout).scale : effectiveScale.value;
+  const tints = state.tier === "hit" && layer ? hitLineRects(layer, state, host) : [];
+  const near = unionRects(tints);
+  let frame: PxRect | null = null;
+  if (state.tier === "page") {
+    frame = frameBoxOf(layout, layout?.blocks[0], host, effectiveScale.value);
+  } else if (state.tier === "paragraph") {
+    frame = frameBoxOf(
+      layout,
+      nearestBlockFor(layout, state.text, null, scale),
+      host,
+      effectiveScale.value,
+    );
+  } else {
+    // 命中的块：版面里包含这段原文、离命中最近的那一块，并把命中那几行并进来（框一定框得住字）；
+    // 版面里对不上就拿底色那几行的外接框。
+    frame =
+      frameBoxOf(
+        layout,
+        nearestBlockFor(layout, state.text, near, scale),
+        host,
+        effectiveScale.value,
+        near,
+      ) ?? (near ? outsetRect(near, LANDING_FRAME_PAD + LANDING_FRAME_BORDER) : null);
+  }
+  landingView.value = {
+    page: state.page,
+    frame,
+    tints,
+    // 滚动目标：底色那几行的外接框；量不出底色（没排版的测试环境）就滚框。
+    probe: near ?? frame,
   };
 }
 
-/** 文本层里找到了命中：先把命中滚到视口中间，停稳了再闪、再把段落框出来。 */
-async function landOnHit(
-  page: number,
-  host: HTMLElement,
-  layer: HTMLElement,
-  hit: TextRange,
-  token: number,
-): Promise<void> {
-  const alive = () => token === landingToken;
-  const box = hitBoxOf(layer, host, hit);
-  if (!box) {
+let landingRelayoutFrame = 0;
+
+/** 把落点重量一遍（rAF 合并：一拍里来的几个触发只量一次）。没有落点就什么都不做。 */
+function scheduleLandingRelayout(): void {
+  if (landing.value === null || landingRelayoutFrame !== 0) {
     return;
   }
-  const flash = mountLandingBox(host, box, 6);
-  flash.scrollIntoView?.({ block: "center", behavior: "smooth" });
-  await landingSettled(alive, flash);
-  if (!alive()) {
-    return;
-  }
-  flash.className = "kg-flash";
-  flash.dataset.testid = "kg-flash";
-  revealLandingBox(flash, "border-radius:3px;background:var(--hl-blue, rgba(96,165,250,0.35))");
-  const frameBox = paragraphBoxOf(page, host, layerTextOf(layer).slice(hit.start, hit.end), box);
-  if (frameBox) {
-    const frame = mountLandingBox(host, frameBox, 5);
-    frame.className = "kg-para-frame";
-    frame.dataset.testid = "kg-para-frame";
-    // 与 --hl-blue 同一个蓝，线要实一点才看得见是框。
-    revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
-  }
-  landingShowTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
+  landingRelayoutFrame = requestAnimationFrame(() => {
+    landingRelayoutFrame = 0;
+    relayoutLanding();
+  });
 }
 
-/** 文本层里找不到命中：按缓存页文本认出它在哪一段，把那一段滚到视口中间并框出来。 */
-async function landOnParagraph(page: number, needle: string, token: number): Promise<void> {
-  const alive = () => token === landingToken;
-  const host = pageElementOf(page);
-  const entry = pageIndex?.[page - 1];
-  // 空串在 paragraphInPageText 里本来就认不出（只给了页码的跳转到这一步什么都不画）。
-  const found = host && entry ? paragraphInPageText(entry, needle) : null;
-  const box = found && host ? paragraphBoxOf(page, host, found.text, null) : null;
-  if (!host || !box) {
-    return;
-  }
-  const frame = mountLandingBox(host, box, 5);
-  frame.scrollIntoView?.({ block: "center", behavior: "smooth" });
-  await landingSettled(alive, frame);
-  if (!alive()) {
-    return;
-  }
-  frame.className = "kg-para-frame";
-  frame.dataset.testid = "kg-para-frame";
-  revealLandingBox(frame, "border:2px solid rgba(96,165,250,0.9);border-radius:4px");
-  landingShowTimer = setTimeout(clearKnowledgeLanding, LANDING_SHOW_MS);
-}
+// 缩放：页面马上按新比例重排，旧文本层的字就落在旧位置上——先把框和底色收掉，等新的一层
+// 画好（onTextLayer）再按它重量。落地流程本身不作废。
+watch(effectiveScale, () => {
+  landingView.value = null;
+});
+// 并排开关、版面重排：重量一次（框从版面来，版面换了框也得换）。
+watch([translatePaneOpen, translateLayouts], scheduleLandingRelayout);
 
 /**
  * 一次知识跳转的落地：等文献加载完 → 那一页不在视口里就先翻过去、等文本层画出来 →
- * 在文本层里找命中，找到就把命中滚到视口中间再闪、再框段落；找不到退回按段落定位。
+ * 定档（hit / paragraph / page）→ 摆好隐形的框和底色当滚动目标 → 滚到视口中间、停稳 → 亮。
  * 中途又来一次新的跳转，这一次就地作废（token 对不上）。
  */
 async function landKnowledgeJump(page: number, text: string): Promise<void> {
   const token = ++landingToken;
   const alive = () => token === landingToken;
-  clearKnowledgeLanding();
+  // 旧高亮立刻清，新的一次从干净的开始。
+  clearLanding();
+  landingNotice.value = "";
   // 文献还在加载（换篇后跟着 openRequest 一起进来的跳转）：等它加载完。
   if (!(await landingWait(alive, () => !loading.value, LANDING_RENDER_MS * 4))) {
     return;
@@ -1151,7 +1195,7 @@ async function landKnowledgeJump(page: number, text: string): Promise<void> {
   if (!liveLayerOf(target) && landingPage !== target) {
     goToPage(target);
   }
-  const layered = await landingWait(alive, () => liveLayerOf(target) !== null, LANDING_RENDER_MS);
+  await landingWait(alive, () => liveLayerOf(target) !== null, LANDING_RENDER_MS);
   if (!alive()) {
     return;
   }
@@ -1163,15 +1207,46 @@ async function landKnowledgeJump(page: number, text: string): Promise<void> {
   if (!alive()) {
     return;
   }
-  const layer = liveLayerOf(target);
   const host = pageElementOf(target);
-  if (layered && layer && host && needle !== "") {
-    const hit = findTextInLayer(layerTextOf(layer), needle);
-    if (hit && hitBoxOf(layer, host, hit)) {
-      return landOnHit(target, host, layer, hit, token);
+  const layer = liveLayerOf(target);
+  const state = landingTierOf(
+    target,
+    needle,
+    layer ? layerTextOf(layer) : null,
+    pageIndex?.[target - 1] ?? null,
+    pageLayoutOf(target),
+  );
+  // 这一页连版面块都没有（没字的页、或版面一直没建出来）：什么都不画，提示没找到。
+  if (!state || !host) {
+    if (alive()) {
+      showLandingNotice("未找到出处");
     }
+    return;
   }
-  return landOnParagraph(target, needle, token);
+  landing.value = state;
+  await nextTick();
+  relayoutLanding();
+  await nextTick();
+  if (!alive()) {
+    return;
+  }
+  // 滚到视口中间（page 档滚页顶）；停稳之前框和底色都是隐形的。
+  const probe = host.querySelector<HTMLElement>('[data-testid="kg-probe"]');
+  if (state.tier === "page") {
+    scrollToPage(target, true);
+    await landingSettled(alive, host);
+  } else if (probe) {
+    probe.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    await landingSettled(alive, probe);
+  } else {
+    await landingSettled(alive, host);
+  }
+  if (!alive()) {
+    return;
+  }
+  landingShown.value = true;
+  // 滚动途中版面 / 比例可能又变了：亮之前再按当前文本层量一次。
+  relayoutLanding();
 }
 
 const notesByPage = computed(() => {
@@ -1688,6 +1763,10 @@ const flagPositions = ref<Map<number, FlagPosition>>(new Map());
 
 function onTextLayer(pageNumber: number, layer: HTMLElement) {
   textLayers.set(pageNumber, layer);
+  // 这一层是刚按当前比例画的：落点在这一页上就按它重量（缩放、翻页回来、按需渲染都走这里）。
+  if (landing.value?.page === pageNumber) {
+    scheduleLandingRelayout();
+  }
   // 当前节的标题在这一页上：它的字要加粗（五期 E-2/F4）。
   sectionEmphasis.onTextLayer(pageNumber);
   // 这一页有底色 / 文字备注，或者有搜索命中（文档内搜索，三期 R4/T6），才要重画。
@@ -2586,6 +2665,8 @@ function onReaderScroll() {
   if (selection.open) {
     closeSelectionTranslation();
   }
+  // 落点画在页盒里，滚动不改它在页内的位置；重量一遍是与其它触发同一套路（rAF 合并）。
+  scheduleLandingRelayout();
   // 并排译文栏（R6-B/D1 双向）：任一侧滚另一侧跟——平滑跳转的途中也跟着走，两栏始终对得上。
   onLeftPaneScroll();
   if (landingPage !== null) {
@@ -2697,10 +2778,14 @@ onMounted(() => {
     pageText: pageTextOf,
   });
   window.addEventListener("keydown", onKeydown);
+  // 字体加载完（正文栏的界面字体变了、行高跟着变）：落点按当前文本层重量一遍。
+  document.fonts?.addEventListener("loadingdone", scheduleLandingRelayout);
+  void document.fonts?.ready.then(scheduleLandingRelayout);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
+  document.fonts?.removeEventListener("loadingdone", scheduleLandingRelayout);
   closeSelectionTranslation();
   resizeObserver?.disconnect();
   registerReader(null);
@@ -3063,9 +3148,13 @@ function submitPageNumber() {
 }
 
 /** PdfPage 首次渲染完成：结算首页出图耗时。 */
-function onRendered() {
+function onRendered(pageNumber?: number) {
   if (perf.value.renderMs === 0 && openStart.value !== null) {
     perf.value.renderMs = Math.round(performance.now() - openStart.value);
+  }
+  // 页出图了（缩放后重画、翻回来、按需渲染）：落点在这一页上就按当前文本层重量一遍。
+  if (pageNumber === undefined || landing.value?.page === pageNumber) {
+    scheduleLandingRelayout();
   }
 }
 
@@ -3171,6 +3260,8 @@ function onKeydown(event: KeyboardEvent) {
       zoomOut();
       break;
     case "Escape":
+      // 知识跳转留下的框和底色：Esc 收掉（五期 UX2/A）；下面几样照旧先关。
+      clearLanding();
       // 查找栏开着（焦点不在它的输入框里）：先关查找栏。
       if (search.state.open) {
         search.close();
@@ -3587,10 +3678,13 @@ async function flushProgress() {
 
       <!-- 备注的放置提示与出错提示（R1/T3 起备注列表在工具箱的备注标签里，这里只剩提示条） -->
       <div
-        v-if="annotateMode || noteDraft !== null || noteErrorText !== ''"
+        v-if="annotateMode || noteDraft !== null || noteErrorText !== '' || landingNotice !== ''"
         class="annotation-status"
         data-testid="annotation-status"
       >
+        <div v-if="landingNotice !== ''" class="annotations-hint" data-testid="landing-notice">
+          {{ landingNotice }}
+        </div>
         <div v-if="annotateMode" class="annotations-hint" data-testid="annotations-hint">
           点页面上的任意位置放一条备注，写完点别处保存；Esc 取消放置。
         </div>
@@ -3635,7 +3729,7 @@ async function flushProgress() {
           @rendered="onRendered"
           @textlayer="onTextLayer"
         >
-          <template #overlay="{ pageNumber }">
+          <template #overlay="{ pageNumber, rendered }">
             <!-- 原文栏只放备注层（可点可拖）；译文在右栏（R5-B/B1 起并排） -->
             <div
               class="annotation-layer"
@@ -3718,6 +3812,41 @@ async function flushProgress() {
               :data-key="sectionTitleMarker.key"
               data-testid="section-title-bar"
             ></div>
+            <!-- 知识跳转的落点（五期 UX2/A）：画在页盒里（正文文档坐标系）。底色一行一个矩形、
+                 multiply；蓝框框住命中文字块（版面块 + 内边距）；降级时框上挂一枚标签。
+                 滚动停下之前整层隐形（is-shown 才亮）；这一页在重画（rendered 为 false）时整层先收，
+                 新的文本层画好再按它重量——旧层上的位置就是残影。只看不点，不挡备注层。 -->
+            <div
+              v-if="landingView && landingView.page === pageNumber && rendered"
+              class="kg-landing"
+              :class="{ 'is-shown': landingShown }"
+              :data-tier="landing?.tier"
+              data-testid="kg-landing"
+            >
+              <div
+                v-for="(rect, at) in landingView.tints"
+                :key="`tint-${at}`"
+                class="kg-tint"
+                :style="rectStyle(rect)"
+                data-testid="kg-tint"
+              ></div>
+              <div
+                v-if="landingView.frame"
+                class="kg-frame"
+                :style="rectStyle(landingView.frame)"
+                data-testid="kg-frame"
+              >
+                <span v-if="landingTag !== ''" class="kg-frame-tag" data-testid="kg-frame-tag">{{
+                  landingTag
+                }}</span>
+              </div>
+              <div
+                v-if="landingView.probe"
+                class="kg-probe"
+                :style="rectStyle(landingView.probe)"
+                data-testid="kg-probe"
+              ></div>
+            </div>
           </template>
         </PdfPage>
       </div>
@@ -4249,6 +4378,58 @@ async function flushProgress() {
   background: rgba(96, 165, 250, 0.95);
   pointer-events: none;
   z-index: 3;
+}
+
+/* 知识跳转的落点（五期 UX2/A）：整层画在页盒里（正文文档坐标系），跟着滚动 / 缩放 / 翻页走。
+   容器故意不带 z-index、不隔离：底色要 multiply 到纸面上，得和 canvas 在同一个合成组里
+   （文本层自己是 z-index 0 的一组，底色放进它里面就只乘得到透明）。滚动停下之前整层隐形；
+   隐形也占位、也量得出位置——滚动目标（kg-probe）就靠它。 */
+.kg-landing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.kg-landing.is-shown {
+  visibility: visible;
+}
+
+/* 底色：只染命中的那一行行（一行一个矩形），multiply 14%——白纸染成浅蓝，黑字压不糊。 */
+.kg-tint {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(96, 165, 250, 0.14);
+  mix-blend-mode: multiply;
+}
+
+/* 蓝框：框住命中文字块。内缘离文字 3px（内边距），线 2px 画在外面。 */
+.kg-frame {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 2px solid #3b82f6;
+  border-radius: 4px;
+}
+
+/* 降级的标签（「定位到段」/「定位到页」）：骑在框的上线上，纸面是白的，用深蓝底白字。 */
+.kg-frame-tag {
+  position: absolute;
+  top: -10px;
+  left: 8px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.kg-probe {
+  position: absolute;
+  visibility: hidden;
 }
 </style>
 

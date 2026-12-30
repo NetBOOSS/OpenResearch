@@ -3,7 +3,15 @@ import {
   blockRectPx,
   blocksForText,
   findTextInLayer,
+  frameBoxOf,
+  landingTagOf,
+  landingTierOf,
+  mergeLineRects,
+  nearestBlockFor,
+  outsetRect,
+  unionRects,
   paragraphInPageText,
+  LANDING_FRAME_PAD,
 } from "../knowledgeLanding";
 import type { PageTextIndex } from "../text";
 import type { LayoutBlock, PageLayout } from "../translateLayout";
@@ -165,5 +173,134 @@ describe("blocksForText / blockRectPx：段落矩形取自排版保真的版面"
       width: (504 - 108) * 2,
       height: (650 - 626) * 2,
     });
+  });
+});
+
+describe("landingTierOf：落点的三档（五期 UX2/A）", () => {
+  // 文本层是 pdf.js 片段的原样拼接：行尾没有空格的行和下一行粘在一起、断词的连字符还在。
+  const layerText =
+    "3.1 Evidence Context ConstructionWe release knowl-\nedge graphs. R-GCNs are applied";
+  const pageText = page([
+    "3.1 Evidence Context Construction",
+    "We release the knowledge graphs generated in our experiments.",
+    "Evidential Graph Reasoning combines evidence from multiple paths.",
+  ]);
+
+  it("文本层里找得到：hit（偏移按文本层算，原文是文本层里的写法）", () => {
+    expect(landingTierOf(3, "R-GCNs", layerText, pageText, LAYOUT)).toEqual({
+      tier: "hit",
+      page: 3,
+      start: 64,
+      end: 70,
+      text: "R-GCNs",
+    });
+    // 文本层还没有（那一页没画出文本层）：不算 hit。
+    expect(landingTierOf(3, "R-GCNs", null, pageText, LAYOUT)?.tier).not.toBe("hit");
+  });
+
+  it("文本层里没有、缓存页文本认出了段、段在版面里有块：paragraph", () => {
+    // 这一页没画出文本层（layerText 空）：按缓存页文本认出包含它的那一段，段在版面里有块。
+    const state = landingTierOf(3, "generated in our experiments", "", pageText, LAYOUT);
+    expect(state).toEqual({
+      tier: "paragraph",
+      page: 3,
+      start: 0,
+      end: 0,
+      text: "We release the knowledge graphs generated in our experiments.",
+    });
+  });
+
+  it("只剩页：没给文字、或文本层和页文本里都没有——只要这一页有版面块", () => {
+    expect(landingTierOf(3, "", layerText, pageText, LAYOUT)).toEqual({
+      tier: "page",
+      page: 3,
+      start: 0,
+      end: 0,
+      text: "",
+    });
+    expect(landingTierOf(3, "zzz not anywhere", layerText, pageText, LAYOUT)?.tier).toBe("page");
+    // 段在页文本里有、但版面里对不上任何一块（版面块跟页文本不是一套）：也算只剩页。
+    const textOnlyLayout: PageLayout = { ...LAYOUT, blocks: [] };
+    expect(
+      landingTierOf(3, "generated in our experiments", "", pageText, textOnlyLayout),
+    ).toBeNull();
+  });
+
+  it("这一页连版面块都没有：null（什么都不画，提示未找到出处）", () => {
+    // 文本层里有命中，版面却没有：仍然是 hit（框退到底色的外接框，见阅读器里的重量）。
+    expect(landingTierOf(3, "R-GCNs", layerText, pageText, undefined)?.tier).toBe("hit");
+    expect(landingTierOf(3, "", null, null, undefined)).toBeNull();
+    const empty: PageLayout = { ...LAYOUT, blocks: [] };
+    expect(landingTierOf(3, "R-GCNs", "", null, empty)).toBeNull();
+  });
+
+  it("标签：hit 不标，paragraph「定位到段」，page「定位到页」", () => {
+    expect(landingTagOf("hit")).toBe("");
+    expect(landingTagOf("paragraph")).toBe("定位到段");
+    expect(landingTagOf("page")).toBe("定位到页");
+  });
+});
+
+describe("mergeLineRects：跨行一行一矩形", () => {
+  const base = { left: 100, top: 50 } as DOMRect;
+  const rect = (left: number, top: number, width: number, height: number) =>
+    ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
+  it("同一行上的几段（pdf.js 把一行切成几个片段）并成一个；不同行各一个；换算到页盒坐标", () => {
+    const lines = mergeLineRects(
+      [
+        rect(100, 60, 40, 12), // 第一行第一段
+        rect(140, 60, 30, 12), // 第一行第二段（紧挨着）
+        rect(100, 76, 20, 12), // 第二行
+        rect(120, 74, 10, 16), // 第二行里的上下标：顶不齐、矮，竖向重叠过半算同一行
+      ],
+      base,
+    );
+    expect(lines).toEqual([
+      { left: 0, top: 10, width: 70, height: 12 },
+      { left: 0, top: 24, width: 30, height: 16 },
+    ]);
+  });
+
+  it("宽或高为 0 的框（量不出来的）丢掉", () => {
+    expect(mergeLineRects([rect(100, 60, 0, 12), rect(100, 60, 30, 0)], base)).toEqual([]);
+  });
+});
+
+describe("nearestBlockFor / frameBoxOf：蓝框框住命中文字块", () => {
+  it("同一个名字在几块里都有：取离命中（页内像素）最近的那块；没给 near 取第一块", () => {
+    const near = { left: 72, top: 100, width: 396, height: 24 };
+    // 3-2 的块顶 650、3-3 的块顶 610（用户空间）；按 scale 2 换成页内像素是 284 和 364——离 100 近的是 3-2。
+    expect(nearestBlockFor(LAYOUT, "Evidential Graph Reasoning", near, 2)?.key).toBe("3-2");
+    expect(
+      nearestBlockFor(
+        LAYOUT,
+        "Evidential Graph Reasoning",
+        { left: 72, top: 360, width: 396, height: 24 },
+        2,
+      )?.key,
+    ).toBe("3-3");
+    expect(nearestBlockFor(LAYOUT, "Evidential Graph Reasoning", null, 2)?.key).toBe("3-2");
+    expect(nearestBlockFor(LAYOUT, "nothing like this", near, 2)).toBeUndefined();
+  });
+
+  it("框 = 块的矩形按比例换算 + 四周放出内边距；块或版面没有就没有框", () => {
+    expect(outsetRect({ left: 10, top: 20, width: 30, height: 40 }, LANDING_FRAME_PAD)).toEqual({
+      left: 7,
+      top: 17,
+      width: 36,
+      height: 46,
+    });
+    expect(unionRects([])).toBeNull();
+    expect(
+      unionRects([
+        { left: 10, top: 20, width: 30, height: 40 },
+        { left: 0, top: 30, width: 10, height: 10 },
+      ]),
+    ).toEqual({ left: 0, top: 20, width: 40, height: 40 });
+    // 没有版面 / 块：frameBoxOf 不画（DOM 那一层在阅读器里量，这里只验空入参）。
+    const host = document.createElement("div");
+    expect(frameBoxOf(undefined, undefined, host, 1)).toBeNull();
+    expect(frameBoxOf(LAYOUT, undefined, host, 1)).toBeNull();
   });
 });

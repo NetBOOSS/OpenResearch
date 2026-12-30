@@ -7,7 +7,7 @@
  * 断词的差异），找到就把命中滚到视口中间、闪一下，再把包含命中的原文段落框出来
  * （段落矩形取自排版保真的版面）；文本层里找不到的，退回按缓存页文本的段落锚点定位。
  */
-import { resolveMarkOffsets, type TextRange } from "./textMarks";
+import { pageTextOf, pointOfOffset, rectOf, resolveMarkOffsets, type TextRange } from "./textMarks";
 import type { PageTextIndex, ParagraphAnchor } from "./text";
 import type { LayoutBlock, PageLayout } from "./translateLayout";
 
@@ -136,4 +136,234 @@ export function blockRectPx(
     width: (block.rect.right - block.rect.left) * scale,
     height: (block.rect.top - block.rect.bottom) * scale,
   };
+}
+
+// ── 落点的三档与几何（五期 UX2/A：底色定位修复）─────────────────────────────
+//
+// 点了脉络条目之后正文上留下的那套东西：蓝框框住命中文字块（2–3px 内边距）、底色只染条目
+// 指向的句子 / 范围（跨行一行一矩形、multiply）。落点分三档：
+// - hit：文本层里找到了命中——蓝框 + 底色；
+// - paragraph：文本层里没有、缓存页文本里认出了它所在的段——只画蓝框，标「定位到段」；
+// - page：只知道页（没给文字、或这一页上哪里都找不到）——框页首块，标「定位到页」；
+// 三档都对不上（这一页没有版面块）才是「未找到出处」，什么都不画。
+// 这里只有纯函数：不碰 DOM 的那几段给阅读器和单测共用，碰 DOM 的只做量尺。
+
+export type LandingTier = "hit" | "paragraph" | "page";
+
+/** 一次落地要画的东西（与像素无关：偏移和原文，每次按当前文本层重新量）。 */
+export interface LandingState {
+  tier: LandingTier;
+  page: number;
+  /** hit：命中在文本层文字里的起止偏移（end 不含）；另两档是 0。 */
+  start: number;
+  end: number;
+  /** 拿去版面里找块、也拿去当前文本层里重新对位的原文；page 档是空串（框页首块）。 */
+  text: string;
+}
+
+/** 页内像素矩形（原点 = 页盒左上角，与版面块换算出来的同一套坐标）。 */
+export interface PxRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** 蓝框的内边距（框的内缘离文字块这么远）；线宽另算在样式里。 */
+export const LANDING_FRAME_PAD = 3;
+/** 蓝框的线宽（与样式里 .kg-frame 的 border 一致）：版面里对不上块、拿底色外接框当框时要多放这么多。 */
+export const LANDING_FRAME_BORDER = 2;
+
+/**
+ * 这一次跳转落在哪一档：文本层里有命中是 hit；没有就看缓存页文本里有没有包含它的段
+ * （段还得在版面里找得到块，找不到也算只有页）；再没有就只剩页（这一页得有版面块）；
+ * 都没有返回 null（不画，提示未找到出处）。
+ */
+export function landingTierOf(
+  page: number,
+  needle: string,
+  layerText: string | null,
+  pageText: PageTextIndex | null,
+  layout: PageLayout | undefined,
+): LandingState | null {
+  const quote = needle.trim();
+  if (quote !== "" && layerText !== null) {
+    const hit = findTextInLayer(layerText, quote);
+    if (hit) {
+      return { tier: "hit", page, start: hit.start, end: hit.end, text: hit.text };
+    }
+  }
+  if (quote !== "" && pageText && layout) {
+    const paragraph = paragraphInPageText(pageText, quote);
+    if (paragraph && blocksForText(layout, paragraph.text).length > 0) {
+      return { tier: "paragraph", page, start: 0, end: 0, text: paragraph.text };
+    }
+  }
+  if (layout && layout.blocks.length > 0) {
+    return { tier: "page", page, start: 0, end: 0, text: "" };
+  }
+  return null;
+}
+
+/** 各档的标签：hit 不标（框和底色已经说明落在哪），另两档如实写出只定位到哪。 */
+export function landingTagOf(tier: LandingTier): string {
+  switch (tier) {
+    case "paragraph":
+      return "定位到段";
+    case "page":
+      return "定位到页";
+    default:
+      return "";
+  }
+}
+
+/** 矩形向外放这么多（四边一样）。 */
+export function outsetRect(rect: PxRect, by: number): PxRect {
+  return {
+    left: rect.left - by,
+    top: rect.top - by,
+    width: rect.width + by * 2,
+    height: rect.height + by * 2,
+  };
+}
+
+/** 几个矩形的外接框；空数组返回 null。 */
+export function unionRects(rects: readonly PxRect[]): PxRect | null {
+  if (rects.length === 0) {
+    return null;
+  }
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.left + rect.width));
+  const bottom = Math.max(...rects.map((rect) => rect.top + rect.height));
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+/**
+ * 一段选区的行矩形（页内像素）：Range 量出来的每个行框换算到页盒坐标，同一行上的几段
+ * （pdf.js 把一行切成几个片段，Range 就给几个框）并成一个——「跨行一行一矩形」。
+ * 竖向重叠过半的算同一行（上下标、行内公式的框比正文矮，顶也不齐）。
+ */
+export function mergeLineRects(rects: readonly DOMRect[], base: DOMRect): PxRect[] {
+  const boxes = rects
+    .filter((rect) => rect.width > 0 && rect.height > 0)
+    .map((rect) => ({
+      left: rect.left - base.left,
+      top: rect.top - base.top,
+      width: rect.width,
+      height: rect.height,
+    }))
+    .sort((a, b) => a.top - b.top || a.left - b.left);
+  const lines: PxRect[] = [];
+  for (const box of boxes) {
+    const line = lines.find((item) => {
+      const overlap =
+        Math.min(item.top + item.height, box.top + box.height) - Math.max(item.top, box.top);
+      return overlap >= Math.min(item.height, box.height) * 0.5;
+    });
+    if (!line) {
+      lines.push({ ...box });
+      continue;
+    }
+    const right = Math.max(line.left + line.width, box.left + box.width);
+    const bottom = Math.max(line.top + line.height, box.top + box.height);
+    line.left = Math.min(line.left, box.left);
+    line.top = Math.min(line.top, box.top);
+    line.width = right - line.left;
+    line.height = bottom - line.top;
+  }
+  return lines;
+}
+
+/**
+ * 命中范围此刻在文本层里占的行矩形：按当前文本层重新对位（存下来的偏移先拿原文兜底再对
+ * 一次，与底色标记同一套对法），Range 的行框换算到页盒。量不出（没排版的测试环境、
+ * 文本层里对不上）返回空数组。
+ */
+export function hitLineRects(layer: HTMLElement, state: LandingState, page: HTMLElement): PxRect[] {
+  const resolved = resolveMarkOffsets(pageTextOf(layer), state.start, state.end, state.text);
+  if (!resolved) {
+    return [];
+  }
+  const start = pointOfOffset(layer, resolved.start);
+  const end = pointOfOffset(layer, resolved.end);
+  if (!start || !end) {
+    return [];
+  }
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  // 原点取页盒（.page-placeholder）：落点那一层就画在它里面（.pdf-page 比页盒宽，差的一半是居中的留白）。
+  const base = (
+    (page.querySelector(".page-placeholder") as HTMLElement | null) ?? page
+  ).getBoundingClientRect();
+  if (typeof range.getClientRects === "function") {
+    const rects = Array.from(range.getClientRects());
+    if (rects.length > 0) {
+      return mergeLineRects(rects, base);
+    }
+  }
+  const whole = rectOf(range);
+  return whole ? mergeLineRects([whole], base) : [];
+}
+
+/**
+ * 蓝框的盒子（页内像素，box-sizing: border-box）：版面块的矩形按当前渲染比例换算，再把
+ * `enclose`（命中那几行的外接框——文本层量出来的字比版面块的几何宽出两三像素时也不伸出框）
+ * 并进来，四周放出内边距 + 线宽：框的内缘离文字 LANDING_FRAME_PAD，线 2px 画在外面。
+ * 比例量页盒的实际宽度（适宽之后也是对的）；量不出就按阅读器给的 effectiveScale。
+ */
+export function frameBoxOf(
+  layout: PageLayout | undefined,
+  block: LayoutBlock | undefined,
+  page: HTMLElement,
+  fallbackScale: number,
+  enclose: PxRect | null = null,
+): PxRect | null {
+  if (!layout || !block) {
+    return null;
+  }
+  const paper = (page.querySelector(".page-placeholder") as HTMLElement | null) ?? page;
+  const paperRect = paper.getBoundingClientRect();
+  const scale =
+    paperRect.width > 0 && layout.pageWidth > 0
+      ? paperRect.width / layout.pageWidth
+      : fallbackScale;
+  if (!(scale > 0)) {
+    return null;
+  }
+  // blockRectPx 已经是页盒里的像素（原点 = 页面范围）；落点那一层就画在页盒里。
+  const inPage = blockRectPx(layout, block, scale);
+  return outsetRect(
+    unionRects(enclose ? [inPage, enclose] : [inPage])!,
+    LANDING_FRAME_PAD + LANDING_FRAME_BORDER,
+  );
+}
+
+/**
+ * 包含这段原文、离 `near`（页内像素）最近的版面块（同一个名字一页里出现几次时取近的）；
+ * 没给 near 取第一个。
+ */
+export function nearestBlockFor(
+  layout: PageLayout | undefined,
+  text: string,
+  near: PxRect | null,
+  scale: number,
+): LayoutBlock | undefined {
+  if (!layout || text.trim() === "") {
+    return undefined;
+  }
+  const blocks = blocksForText(layout, text);
+  if (blocks.length === 0) {
+    return undefined;
+  }
+  if (!near || blocks.length === 1) {
+    return blocks[0];
+  }
+  const middle = (block: LayoutBlock) =>
+    (layout.pageTop - (block.rect.top + block.rect.bottom) / 2) * scale;
+  const target = near.top + near.height / 2;
+  return blocks.reduce((best, block) =>
+    Math.abs(middle(block) - target) < Math.abs(middle(best) - target) ? block : best,
+  );
 }
