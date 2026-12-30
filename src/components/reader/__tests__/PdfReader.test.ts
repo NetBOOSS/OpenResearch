@@ -63,6 +63,7 @@ const mocks = vi.hoisted(() => ({
   getPaperTranslation: vi.fn(),
   getTranslationConcurrency: vi.fn(),
   translatePaper: vi.fn(),
+  cancelTranslatePaper: vi.fn(),
   /** 打开译文时的对账（P5B2/C1）：默认返回 undefined（不算对不上），用例按需改。 */
   translationNeedsResync: vi.fn(),
   setTranslationConcurrency: vi.fn(),
@@ -123,6 +124,16 @@ vi.mock("../../../api/chat", async (importOriginal) => {
 vi.mock("../../../api/translation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/translation")>();
   return { ...actual, ...mocks };
+});
+
+// v0.4.6/#8：整篇翻译前先看有没有启用中的模型。缺省当作配好了（要验「没配模型」的用例自己改）。
+const providerMocks = vi.hoisted(() => ({
+  hasActiveModelProvider: vi.fn(),
+}));
+
+vi.mock("../../../api/providers", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../api/providers")>();
+  return { ...actual, ...providerMocks };
 });
 
 // 书签标题批量译名（五期 P5B2/D2）：缺省回空表（= 一个都译不出）。
@@ -194,6 +205,20 @@ async function settleOverlay(wrapper: VueWrapper) {
       return;
     }
   }
+}
+
+/**
+ * v0.4.6/#8：整篇翻译先弹按钮旁的确认浮层，点「翻译全文 / 重新翻译」才发请求。
+ * 浮层 Teleport 到 body，不走 wrapper.find。
+ */
+async function confirmTranslate() {
+  await flushPromises();
+  const ok = document.body.querySelector<HTMLButtonElement>('[data-testid="translate-confirm-ok"]');
+  if (!ok) {
+    throw new Error("确认浮层没出来");
+  }
+  ok.click();
+  await flushPromises();
 }
 
 function fakeDoc(numPages: number) {
@@ -295,6 +320,8 @@ beforeEach(async () => {
   // 翻译缓存缺省是空的、并发度 2（五期 P5B2/D2 起书签栏一打开就读一遍缓存给中文名做零成本匹配）。
   mocks.getPaperTranslation.mockResolvedValue([]);
   mocks.getTranslationConcurrency.mockResolvedValue(2);
+  mocks.cancelTranslatePaper.mockResolvedValue(true);
+  providerMocks.hasActiveModelProvider.mockResolvedValue(true);
   outlineMocks.translateOutlineTitles.mockResolvedValue({});
   mocks.loadPdf.mockImplementation(async () => ({
     doc: fakeDoc(3),
@@ -1610,7 +1637,7 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     expect(wrapper.find('[data-testid="translate-toggle"]').text()).toBe("全文翻译");
   });
 
-  it("行菜单的「全文翻译」：一打开就是并排译文并直接开始翻译（R3/T1）；收起后再展开不会重新发起", async () => {
+  it("行菜单的「全文翻译」：一打开就是并排译文并弹确认（v0.4.6/#8），确认才开始；收起后再展开不会重新发起", async () => {
     mocks.getPaperTranslation.mockResolvedValue([]);
     mocks.getTranslationConcurrency.mockResolvedValue(2);
     let finish: (segments: unknown[]) => void = () => undefined;
@@ -1625,12 +1652,23 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
       attachTo: document.body,
     });
     await flushPromises();
+    // 先弹确认浮层：贴着译文条的「翻译全文」，不发请求；默认焦点在「取消」。
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    const ask = document.body.querySelector('[data-testid="translate-confirm"]');
+    expect(ask).not.toBeNull();
+    expect(
+      document.body.querySelector('[data-testid="translate-confirm-title"]')?.textContent,
+    ).toBe("翻译全文？");
+    expect(document.activeElement).toBe(
+      document.body.querySelector('[data-testid="translate-confirm-cancel"]'),
+    );
+    await confirmTranslate();
     await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
     // PDF 还在（左栏），右栏是译文页。
     expect(wrapper.find('[data-testid="reader-scroll"]').isVisible()).toBe(true);
     expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…");
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…·取消");
     expect(wrapper.find('[data-testid="translate-retry"]').text()).toBe("翻译中…");
     expect(wrapper.find('[data-testid="translate-retry"]').attributes("disabled")).toBeDefined();
 
@@ -1656,6 +1694,179 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-pane"]').exists()).toBe(false);
     expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("译文条上的「翻译全文」：先弹按钮旁确认，报页数词数预计耗时；连点确认只发一次（v0.4.6/#8）", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    let finish: (segments: unknown[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+
+    // 确认之前一个请求都不发；默认焦点在「取消」。
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(
+      document.body.querySelector('[data-testid="translate-confirm-title"]')?.textContent,
+    ).toBe("翻译全文？");
+    const message =
+      document.body.querySelector('[data-testid="translate-confirm-message"]')?.textContent ?? "";
+    expect(message).toContain("页");
+    expect(message).toContain("词");
+    expect(message).toContain("预计");
+    expect(document.activeElement).toBe(
+      document.body.querySelector('[data-testid="translate-confirm-cancel"]'),
+    );
+
+    // 连点确认两下：只发一次。
+    const ok = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="translate-confirm-ok"]',
+    );
+    expect(ok).not.toBeNull();
+    ok!.click();
+    ok!.click();
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…·取消");
+    expect(document.body.querySelector('[data-testid="translate-confirm"]')).toBeNull();
+
+    finish([]);
+    await flushPromises();
+  });
+
+  it("确认浮层上点「取消」：请求一个都不发，浮层收起", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+    await document
+      .querySelector<HTMLButtonElement>('[data-testid="translate-confirm-cancel"]')!
+      .click();
+    await flushPromises();
+
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[data-testid="translate-confirm"]')).toBeNull();
+    expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
+  });
+
+  it("「重新翻译」的确认提醒会覆盖旧译文；取消就不发", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([
+      {
+        paperId: 7,
+        segmentIndex: 0,
+        sourceText: "第一段",
+        translatedText: "旧译文",
+        status: "done" as const,
+        model: "fake-model",
+        updatedAt: "",
+      },
+    ]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(
+      document.body.querySelector('[data-testid="translate-confirm-warning"]')?.textContent,
+    ).toContain("覆盖");
+    await document
+      .querySelector<HTMLButtonElement>('[data-testid="translate-confirm-cancel"]')!
+      .click();
+    await flushPromises();
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("没配模型：不问「翻译全文？」，直接换成「去设置」", async () => {
+    providerMocks.hasActiveModelProvider.mockResolvedValue(false);
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+    expect(
+      document.body.querySelector('[data-testid="translate-confirm-title"]')?.textContent,
+    ).toBe("尚未配置模型服务");
+    const ok = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="translate-confirm-ok"]',
+    );
+    expect(ok?.textContent).toBe("去设置");
+    ok!.click();
+    await flushPromises();
+    expect(wrapper.emitted("open-settings")).toHaveLength(1);
+    expect(mocks.translatePaper).not.toHaveBeenCalled();
+  });
+
+  it("确认后按钮变「翻译中43%·取消」：点一下取消、保留已译页，且已有任务不并发", async () => {
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.getTranslationConcurrency.mockResolvedValue(2);
+    let push: ((update: unknown) => void) | null = null;
+    let finish: (segments: unknown[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _fullText: string, onProgress: (update: unknown) => void) => {
+        push = onProgress;
+        return new Promise<unknown[]>((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) }, attachTo: document.body });
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
+    await flushPromises();
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await confirmTranslate();
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+
+    push!({
+      done: 43,
+      total: 100,
+      segmentIndex: 42,
+      started: false,
+      ok: true,
+      error: null,
+      translated: "译文",
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中43%·取消");
+
+    // 已经在跑：再点「重新翻译」不会弹第二个确认，也不会再发一条。
+    await wrapper.find('[data-testid="translate-retry"]').trigger("click");
+    await flushPromises();
+    expect(document.body.querySelector('[data-testid="translate-confirm"]')).toBeNull();
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
+
+    // 点这颗按钮是取消，不是再发一次。
+    await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await flushPromises();
+    expect(mocks.cancelTranslatePaper).toHaveBeenCalledWith(7);
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("正在取消…");
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
+
+    // 后端收尾：已译的段保留，按钮恢复。
+    finish([]);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译全文");
   });
 
   it("已译完的旧缓存对不上现在的切段（P5B2/C1）：打开译文时对账，对不上就把差的段译掉", async () => {
@@ -2798,6 +3009,8 @@ describe("PdfReader 三期 R4/T5：文字备注的行尾角标、底色与选区
     expect(mocks.streamTranslation.mock.calls[0]?.[0]).toBe("We apply");
     expect(selection.open).toBe(true);
     expect(wrapper.find('[data-testid="selection-context-menu"]').exists()).toBe(false);
+    // 划词翻译照旧一键（v0.4.6/#8 只给整篇翻译加确认）：确认浮层不该出现。
+    expect(document.body.querySelector('[data-testid="translate-confirm"]')).toBeNull();
   });
 
   it("R7/F3：文字备注的浮层默认往右伸；行尾离页右缘不到 320px 时右缘对齐、往左伸（不出页）", async () => {
@@ -3629,6 +3842,7 @@ describe("PdfReader R3/T1：排版保真视图的数据", () => {
 
     // 点「翻译剩余 1 段」跑一轮：进度事件把第二段顶上屏，角标消失。
     await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await confirmTranslate();
     await flushPromises();
     expect(push).not.toBeNull();
     push!({
@@ -4613,6 +4827,7 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
 
     // 默认（关）：点「翻译全文」——送出去的全文里没有表格数据行，这些段不会请求模型。
     await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await confirmTranslate();
     await flushPromises();
     expect(sentTexts).toHaveLength(1);
     expect(sentTexts[0]).toContain("We use the datasets listed above");
@@ -4623,6 +4838,7 @@ describe("PdfReader R5-B/B2：表格翻译开关", () => {
     await wrapper.find('[data-testid="translate-tables-toggle"]').trigger("click");
     await flushPromises();
     await wrapper.find('[data-testid="translate-start"]').trigger("click");
+    await confirmTranslate();
     await flushPromises();
     expect(sentTexts).toHaveLength(2);
     expect(sentTexts[1]).toContain("Entities 8,285 52,269 45,055 12,905");

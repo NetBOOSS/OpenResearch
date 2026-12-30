@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getTranslationConcurrency: vi.fn(),
   setTranslationConcurrency: vi.fn(),
   translationNeedsResync: vi.fn(),
+  cancelTranslatePaper: vi.fn(),
 }));
 
 vi.mock("../../api/translation", async (importOriginal) => {
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getTranslationConcurrency.mockResolvedValue(3);
   mocks.setTranslationConcurrency.mockResolvedValue(undefined);
+  mocks.cancelTranslatePaper.mockResolvedValue(true);
   fullText.mockResolvedValue("全文文本");
 });
 
@@ -75,6 +77,52 @@ describe("openTranslation：缓存优先（T6.4 重开不重译）", () => {
 });
 
 describe("startTranslation：逐段翻译与进度（T6.4）", () => {
+  it("进度按钮的字：没开场事件前是「翻译中…·取消」，有进度就报百分比（v0.4.6/#8）", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    let push: ((update: TranslationProgress) => void) | null = null;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _fullText: string, onProgress: (update: TranslationProgress) => void) => {
+        push = onProgress;
+        return new Promise<TranslationSegment[]>(() => undefined);
+      },
+    );
+
+    void store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+    const job = store.jobOf(7);
+    expect(store.jobProgressLabel(job)).toBe("翻译中…·取消");
+
+    push!({
+      done: 43,
+      total: 100,
+      segmentIndex: 0,
+      started: false,
+      ok: true,
+      error: null,
+      translated: "译文",
+    });
+    expect(store.jobProgressLabel(job)).toBe("翻译中43%·取消");
+  });
+
+  it("取消：只发一次 cancel；失败时把原因给出来、cancelling 清回去", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([]);
+    mocks.translatePaper.mockImplementation(
+      () => new Promise<TranslationSegment[]>(() => undefined),
+    );
+    void store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
+
+    mocks.cancelTranslatePaper.mockRejectedValue(new Error("IPC 断了"));
+    const first = store.cancelTranslation(7);
+    const second = store.cancelTranslation(7);
+    await Promise.all([first, second]);
+    expect(mocks.cancelTranslatePaper).toHaveBeenCalledTimes(1);
+    expect(store.jobOf(7).cancelling).toBe(false);
+    expect(store.jobOf(7).error).toContain("取消翻译失败");
+  });
+
   it("提取全文后发起整篇翻译；每段完成即显示译文，失败的段记下原因", async () => {
     const store = await freshStore();
     mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1), segment(2)]);
