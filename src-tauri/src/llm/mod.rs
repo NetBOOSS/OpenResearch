@@ -39,7 +39,7 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const TEST_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// 关思考的请求写法。各家 OpenAI 兼容服务认的参数不一样，按服务商类型选
-///（见 [`crate::provider::thinking_style`]）。
+///（见 [`crate::provider::thinking_style`]）；服务端不认时的退路见 `open_chat`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThinkingStyle {
     /// OpenAI 的写法：`reasoning_effort: "none"`。Ollama 的兼容端点和多数云端网关也认它。
@@ -184,7 +184,7 @@ pub struct ChatOptions {
     /// 采样温度；None 用服务端默认值。
     pub temperature: Option<f64>,
     /// 让思考模型直接给正文、不先输出思考过程。具体发哪个参数由端点的
-    /// [`ThinkingStyle`] 决定。
+    /// [`ThinkingStyle`] 决定；服务端不认时先降到 low 档、再去掉参数重发（见 `open_chat`）。
     pub disable_thinking: bool,
     /// 读超时（相邻两次读到数据之间的上限；也是等首块的上限）。None = 默认 120 秒。
     /// 降级直连轮用它收紧（二期 D 的顺手项）。
@@ -360,11 +360,26 @@ fn rejects_parameters(status: reqwest::StatusCode) -> bool {
         || status == reqwest::StatusCode::UNPROCESSABLE_ENTITY
 }
 
+/// 关思考被拒（400 / 422）以后的退路，按顺序试：(写法, 这一回带不带「关思考」)。
+///
+/// 先压到最低档（`reasoning_effort: "low"`），最低档也被拒再去掉参数。第一回发的就是 low 的端点
+/// （Kimi）不重发一遍一样的；没有参数可发的端点（OpenRouter）只走最后一档。
+fn thinking_fallbacks(style: ThinkingStyle) -> Vec<(ThinkingStyle, bool)> {
+    let plain = (ThinkingStyle::Unspecified, false);
+    match style {
+        ThinkingStyle::ReasoningLow | ThinkingStyle::Unspecified => vec![plain],
+        _ => vec![(ThinkingStyle::ReasoningLow, true), plain],
+    }
+}
+
 /// 发出对话请求，拿到成功（2xx）的响应；不成功时返回归类后的错误。
 ///
-/// 关思考的参数各家写法不一，云端那几家只对照了文档、没法逐一实测。所以留一条退路：
-/// 服务端以 400 / 422 拒绝时，去掉这个参数按普通模式重发一次——最坏是这一次没关成思考，
-/// 而不是请求失败。重发发生在开始生成之前，不计费。
+/// 关思考的参数各家写法不一，云端那几家只对照了文档、没法逐一实测。所以留一条退路
+/// （[`thinking_fallbacks`]，五期 E-2/F7）：服务端以 400 / 422 拒绝时，先把思考压到最低档
+/// （`reasoning_effort: "low"`）重发；最低档也被拒，再去掉这个参数按普通模式重发——最坏是
+/// 这一次没关成思考，而不是请求失败。关不掉思考的模型（智谱 GLM-5.3 起：`thinking.type:
+/// disabled` 被 1210 拒，点名让用 low / high / max）这样就落在 low 上，不再是默认档的长思考。
+/// 重发都发生在开始生成之前，不计费。
 async fn open_chat(
     client: &reqwest::Client,
     endpoint: &Endpoint,
@@ -379,12 +394,20 @@ async fn open_chat(
     )
     .await?;
     if options.disable_thinking && rejects_parameters(response.status()) {
-        let plain = ChatOptions {
-            disable_thinking: false,
-            ..options.clone()
-        };
-        let request = chat_request(client, &url, endpoint, messages, &plain, stream)?;
-        response = send(request, endpoint).await?;
+        for (style, disable_thinking) in thinking_fallbacks(endpoint.thinking_style) {
+            if !rejects_parameters(response.status()) {
+                // 上一档已经被接受（或是与参数无关的错误）：不再往下试。
+                break;
+            }
+            let retry = ChatOptions {
+                disable_thinking,
+                ..options.clone()
+            };
+            let mut variant = endpoint.clone();
+            variant.thinking_style = style;
+            let request = chat_request(client, &url, &variant, messages, &retry, stream)?;
+            response = send(request, endpoint).await?;
+        }
     }
     if !response.status().is_success() {
         return Err(status_error(response, &endpoint.api_key).await);
@@ -737,8 +760,9 @@ impl StreamAccumulator {
 
 #[cfg(test)]
 mod tests {
-    use super::mock::{MockServer, Scripted};
+    use super::mock::{MockServer, RecordedRequest, Scripted};
     use super::*;
+    use std::sync::Arc;
 
     /// 明显是测试用的假 Key。
     const TEST_KEY: &str = "test-key-1234567890abcd";
@@ -1142,31 +1166,138 @@ mod tests {
         })
     }
 
+    /// 什么样的请求都拒的服务（400）：三档都试过之后，把拒的理由原样报出来。
     #[tokio::test]
-    async fn rejected_thinking_switch_is_retried_without_it() {
+    async fn a_request_rejected_all_the_way_reports_the_rejection() {
+        let server = MockServer::start(move |_| {
+            Scripted::json(400, r#"{"error":{"message":"context length exceeded"}}"#)
+        });
+        let options = ChatOptions {
+            disable_thinking: true,
+            read_timeout: None,
+            ..ChatOptions::default()
+        };
+        let error = chat_once(&api(&server), &user_prompt(), &options)
+            .await
+            .expect_err("still rejected");
+        assert!(error.message.contains("context length"), "{error:?}");
+        assert_eq!(server.requests().len(), 3);
+    }
+
+    /// 关思考的写法被拒（P5E2/F7）：先压到 low 档重发，low 也被拒才去掉参数。
+    #[tokio::test]
+    async fn a_rejected_thinking_switch_falls_back_to_low_then_to_plain() {
         let server = picky_server(Scripted::json(200, PONG));
         let options = ChatOptions {
             disable_thinking: true,
             read_timeout: None,
+            max_tokens: Some(64),
             ..ChatOptions::default()
         };
         let outcome = chat_once(&api(&server), &user_prompt(), &options)
             .await
             .expect("falls back to the normal mode");
 
-        // 回答照常拿到；第二次请求没有关思考参数。
+        // 回答照常拿到；三回：关 → low → 不带。
         assert_eq!(outcome.content, "pong");
         let requests = server.requests();
-        assert_eq!(requests.len(), 2);
+        assert_eq!(requests.len(), 3);
         assert_eq!(requests[0].json()["reasoning_effort"], "none");
-        assert_no_thinking_switch(&requests[1].json());
-        // 除了关思考参数，两次请求的其余部分一样（超时、温度这些选项不丢）。
+        assert_eq!(requests[1].json()["reasoning_effort"], "low");
+        assert_no_thinking_switch(&requests[2].json());
+        // 除了关思考参数，三回请求的其余部分一样（输出上限这些选项不丢）。
         let mut first = requests[0].json();
+        first["reasoning_effort"] = json!("low");
+        assert_eq!(first, requests[1].json());
         first
             .as_object_mut()
             .expect("object")
             .remove("reasoning_effort");
-        assert_eq!(first, requests[1].json());
+        assert_eq!(first, requests[2].json());
+    }
+
+    /// 关不掉思考的模型（智谱 GLM-5.3 起）：`thinking: disabled` 被 400 拒（1210「该模型始终思考，
+    /// 不支持关闭思考；请使用 low、high 或 max」），`reasoning_effort: low` 认。这一类服务落在 low
+    /// 档上，不再按默认档长思考。
+    #[tokio::test]
+    async fn a_switch_the_model_always_rejects_lands_on_the_low_effort() {
+        let server = MockServer::start(move |request: &RecordedRequest| {
+            if request.json().get("thinking").is_some() {
+                Scripted::json(
+                    400,
+                    r#"{"error":{"code":"1210","message":"该模型始终思考，不支持关闭思考；请使用 low、high 或 max"}}"#,
+                )
+            } else {
+                Scripted::json(200, PONG)
+            }
+        });
+        let options = ChatOptions {
+            disable_thinking: true,
+            read_timeout: None,
+            ..ChatOptions::default()
+        };
+        let endpoint = api(&server).with_thinking_style(ThinkingStyle::ThinkingDisabled);
+        let outcome = chat_once(&endpoint, &user_prompt(), &options)
+            .await
+            .expect("lands on low");
+
+        assert_eq!(outcome.content, "pong");
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].json()["thinking"]["type"], "disabled");
+        // 第二回只带 low，不带原来的那个写法。
+        assert_eq!(requests[1].json()["reasoning_effort"], "low");
+        assert!(requests[1].json().get("thinking").is_none());
+    }
+
+    /// 第一回发的就是 low 的端点（Kimi）：被拒以后不重发一遍一样的，直接去掉参数。
+    #[tokio::test]
+    async fn an_endpoint_already_at_low_skips_the_low_rung() {
+        let server = picky_server(Scripted::json(200, PONG));
+        let options = ChatOptions {
+            disable_thinking: true,
+            read_timeout: None,
+            ..ChatOptions::default()
+        };
+        let endpoint = api(&server).with_thinking_style(ThinkingStyle::ReasoningLow);
+        chat_once(&endpoint, &user_prompt(), &options)
+            .await
+            .expect("falls back to the normal mode");
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].json()["reasoning_effort"], "low");
+        assert_no_thinking_switch(&requests[1].json());
+    }
+
+    /// 没有参数可发的端点（OpenRouter）：第一回不带任何写法；被拒（与参数无关的 400）时不试 low
+    /// （那家不认），只按原样重发一回。
+    #[tokio::test]
+    async fn an_endpoint_without_a_switch_never_sends_low() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let seen = Arc::new(AtomicUsize::new(0));
+        let server = MockServer::start(move |_request: &RecordedRequest| {
+            if seen.fetch_add(1, Ordering::SeqCst) == 0 {
+                Scripted::json(400, r#"{"error":{"message":"bad request"}}"#)
+            } else {
+                Scripted::json(200, PONG)
+            }
+        });
+        let options = ChatOptions {
+            disable_thinking: true,
+            read_timeout: None,
+            ..ChatOptions::default()
+        };
+        let endpoint = api(&server).with_thinking_style(ThinkingStyle::Unspecified);
+        chat_once(&endpoint, &user_prompt(), &options)
+            .await
+            .expect("falls back to the normal mode");
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 2);
+        for request in requests {
+            assert_no_thinking_switch(&request.json());
+        }
     }
 
     #[tokio::test]
@@ -1179,10 +1310,12 @@ mod tests {
         };
         let (result, events) = collect_with(&api(&server), &options).await;
 
-        // 退路走通：流是正常开始的，一个增量都没丢。
+        // 退路走通：流是正常开始的，一个增量都没丢（关 → low → 不带）。
         assert_expected(&result, &events);
-        assert_eq!(server.requests().len(), 2);
-        assert_no_thinking_switch(&server.requests()[1].json());
+        let requests = server.requests();
+        assert_eq!(requests.len(), 3);
+        assert_eq!(requests[1].json()["reasoning_effort"], "low");
+        assert_no_thinking_switch(&requests[2].json());
     }
 
     #[tokio::test]
@@ -1201,23 +1334,6 @@ mod tests {
             .expect_err("unauthorized");
         assert_eq!(error.status, Some(401));
         assert_eq!(server.requests().len(), 1);
-    }
-
-    #[tokio::test]
-    async fn a_request_rejected_twice_reports_the_rejection() {
-        let server = MockServer::start(move |_| {
-            Scripted::json(400, r#"{"error":{"message":"context length exceeded"}}"#)
-        });
-        let options = ChatOptions {
-            disable_thinking: true,
-            read_timeout: None,
-            ..ChatOptions::default()
-        };
-        let error = chat_once(&api(&server), &user_prompt(), &options)
-            .await
-            .expect_err("still rejected");
-        assert!(error.message.contains("context length"), "{error:?}");
-        assert_eq!(server.requests().len(), 2);
     }
 
     const PONG: &str =

@@ -61,8 +61,10 @@ pub fn default_base_url(provider_type: &str) -> &'static str {
 /// | 其余（ollama、tokenplus、custom） | `reasoning_effort: "none"` | OpenAI 的写法；Ollama 的兼容端点也认 |
 ///
 /// 云端那几档里只有 deepseek、zhipu、tokenplus 用真实 Key 实测过，其余只对照了文档。
-/// 所以请求层留了退路：服务端以 400 / 422 拒绝时，去掉这个参数按普通模式重发
-/// （见 `llm` 的 `open_chat`）——最坏是没关成思考，不是请求失败。
+/// 所以请求层留了退路：服务端以 400 / 422 拒绝时，先把思考压到 low 档重发，low 也被拒再去掉
+/// 这个参数按普通模式重发（见 `llm` 的 `open_chat`，五期 E-2/F7）——最坏是没关成思考，
+/// 不是请求失败。智谱 GLM-5.3 起就落在这条退路的 low 档上（它关不掉思考，见
+/// [`digest_thinking_style`]）。
 pub fn thinking_style(provider_type: &str) -> crate::llm::ThinkingStyle {
     use crate::llm::ThinkingStyle;
     match provider_type {
@@ -79,11 +81,11 @@ pub fn thinking_style(provider_type: &str) -> crate::llm::ThinkingStyle {
 ///
 /// 这类调用短小、格式约束紧，后台一节一节地出、读者正等着看，要的是快。智谱 GLM-5.3 起
 /// 关不掉思考：`thinking.type: disabled` 被 400 拒（1210「该模型始终思考，不支持关闭思考；
-/// 请使用 low、high 或 max」），请求层的退路是去掉参数重发——实测（输出上限 16000）两节
-/// 分别思考 2131 和 7494 个 token、用时 32 秒和 97 秒；上限开小了，正文就被思考挤掉。
-/// 所以这一类调用对智谱直接发 `reasoning_effort: "low"`（1210 里点名的档位；实测第 9 篇
-/// 27 节平均 2.85 秒、最长 4.58 秒）。别家与 [`thinking_style`] 相同。只给要点这一类调用
-/// 用：对话、翻译、抽取那一类怎么对待智谱的新模型，另议。
+/// 请使用 low、high 或 max」）。请求层的退路现在会落到 `reasoning_effort: "low"`（五期
+/// E-2/F7，所有调用都一样）；这里直接对智谱发 low，省掉每回先吃的那一个 400（F7 之前退路是
+/// 去掉参数、落在默认档：输出上限 16000 时实测两节分别思考 2131 和 7494 个 token、用时
+/// 32 秒和 97 秒；low 档第 9 篇 27 节平均 2.85 秒、最长 4.58 秒）。别家与
+/// [`thinking_style`] 相同。
 pub fn digest_thinking_style(provider_type: &str) -> crate::llm::ThinkingStyle {
     use crate::llm::ThinkingStyle;
     match provider_type {

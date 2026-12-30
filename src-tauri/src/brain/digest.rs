@@ -652,9 +652,10 @@ pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
 }
 
 /// 一次调用的输出上限（token）。正文本身几百个 token 就够；给到这么多是留给思考的——关不掉
-/// 思考的模型（服务端不认「关思考」的参数时，llm 那一层会去掉参数重发，等于按默认档思考）
-/// 先把上限花在思考上，给小了正文就是空的（五期 E-2 第 9 篇实测：智谱 glm-5.3-flash 关思考
-/// 被 400 拒了，900 个 token 全成了思考；默认档下一节思考两千到七千多个 token）。
+/// 思考的模型（服务端不认「关思考」的参数时，llm 那一层先降到 low 档重发，low 也不认才去掉
+/// 参数、等于按默认档思考）先把上限花在思考上，给小了正文就是空的（五期 E-2 第 9 篇实测：
+/// 智谱 glm-5.3-flash 关思考被 400 拒了，900 个 token 全成了思考；默认档下一节思考两千到
+/// 七千多个 token）。
 /// 要点这一类调用对智谱改发 reasoning_effort: low（provider::digest_thinking_style），平时用不到这么多。
 pub const OUTPUT_BUDGET_TOKENS: u32 = 16000;
 
