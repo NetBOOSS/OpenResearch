@@ -296,7 +296,8 @@ async function findReleaseByTag(ctx, tag) {
     method: "GET",
     path: `/repos/${ctx.repo.owner}/${ctx.repo.repo}/releases/tags/${encodeURIComponent(tag)}`,
   });
-  if (result.status === 404) {
+  // 没有 Release 的 tag：接口文档说 404，真实 Gitee 实测是 200 + 正文 "null"（2026-12-30 首次回填时碰到）。
+  if (result.status === 404 || (result.ok && /^null$/u.test(result.text.trim()))) {
     return null;
   }
   return expectOk(result, `查 Gitee 上的 Release ${tag} 失败`, ctx.token);

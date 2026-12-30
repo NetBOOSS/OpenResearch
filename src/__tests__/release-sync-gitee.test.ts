@@ -303,7 +303,8 @@ class FakeHosts {
     const byTag = /^\/releases\/tags\/(.+)$/u.exec(api);
     if (byTag && method === "GET") {
       const release = this.releaseByTag(decodeURIComponent(byTag[1]));
-      this.json(res, release ? 200 : 404, release ?? { message: "404 Not Found" });
+      // 真实 Gitee：没有这个 tag 的 Release 时是 200 + null，不是 404（首次回填实测）。
+      this.json(res, 200, release ?? null);
       return;
     }
     if (api === "/releases" && method === "POST") {
