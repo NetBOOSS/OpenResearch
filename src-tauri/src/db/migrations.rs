@@ -53,6 +53,8 @@ pub const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("migrations/0022_p5b3_entity_first_seen_page.sql"),
     ),
     (23, include_str!("migrations/0023_p5e2_outline_digest.sql")),
+    // 五期 E-2 返修：要点缓存行记下丢掉的条目（P5E2/F8）。
+    (24, include_str!("migrations/0024_p5e2_digest_dropped.sql")),
 ];
 
 /// 把所有未应用的迁移依次应用到数据库。重复调用是幂等的。
@@ -1417,5 +1419,83 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
             .expect("count");
         assert_eq!(versions, MIGRATIONS.len() as i64);
+    }
+
+    /// 五期 E-2 返修（P5E2/F8）的验收口径：带着要点的 0023 库升过 0024，要点缓存表多出
+    /// dropped_json 一列；存量行的小结和要点原样，丢的条目从空数组开始；重放不多出列。
+    #[test]
+    fn upgrading_a_v23_database_adds_the_dropped_column() {
+        let path = temp_db();
+        let conn = Connection::open(&path).expect("open");
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .expect("pragma");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                 version INTEGER PRIMARY KEY,
+                 applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+             );",
+        )
+        .expect("migration bookkeeping");
+        crate::search::register_bigram_function(&conn).expect("register fts_bigram");
+        let v23 = MIGRATIONS
+            .iter()
+            .position(|m| m.0 == 23)
+            .expect("0023 registered")
+            + 1;
+        for &(version, sql) in MIGRATIONS.iter().take(v23) {
+            conn.execute_batch(sql).expect("apply old migration");
+            conn.execute(
+                "INSERT INTO schema_migrations(version) VALUES (?1)",
+                [version],
+            )
+            .expect("record version");
+        }
+        conn.execute_batch(
+            "INSERT INTO papers(id, title, file_path, file_hash, file_size)
+             VALUES (1, '老论文', 'papers/a.pdf', 'h', 1);
+             INSERT INTO outline_digest(paper_id, section_key, title, fingerprint, paragraphs_json,
+                                        summary, points_json, status)
+             VALUES (1, '0', 'Introduction', 'fp', '[\"正文\"]', '存量小结',
+                     '[{\"text\":\"存量要点\",\"source\":1}]', 'done');",
+        )
+        .expect("seed v23 data");
+
+        run_migrations(&conn).expect("upgrade");
+
+        let row: (String, String, String, String) = conn
+            .query_row(
+                "SELECT summary, points_json, status, dropped_json FROM outline_digest WHERE paper_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .expect("row");
+        assert_eq!(
+            row,
+            (
+                "存量小结".to_string(),
+                "[{\"text\":\"存量要点\",\"source\":1}]".to_string(),
+                "done".to_string(),
+                "[]".to_string(),
+            ),
+            "存量行原样，丢的条目从空数组开始"
+        );
+
+        // 幂等：重放一遍，这一列只有一个。
+        run_migrations(&conn).expect("replay");
+        let mut stmt = conn
+            .prepare("SELECT name FROM pragma_table_info('outline_digest')")
+            .expect("prepare");
+        let columns: Vec<String> = stmt
+            .query_map([], |r| r.get(0))
+            .expect("columns")
+            .collect::<Result<_, _>>()
+            .expect("column names");
+        assert_eq!(
+            columns
+                .iter()
+                .filter(|name| name.as_str() == "dropped_json")
+                .count(),
+            1
+        );
     }
 }

@@ -18,6 +18,9 @@
 //!
 //! 设置里的「自动生成要点」开关（五期 E-2/F6，[`SETTING_AUTO_DIGEST`]，缺省开）：关掉以后
 //! [`step`] 不再认领新的节，排队的节原地等着；已经生成的要点照常显示。
+//!
+//! 丢了什么有记录（五期 E-2/F8）：生成一节时没被采用的要点、被拒的小结原稿，连同原因
+//! （[`Dropped`]）存在这一行的 `dropped_json` 里。界面不显示，只供调质量时查询。
 
 use std::collections::HashSet;
 
@@ -30,6 +33,10 @@ use crate::llm::{self, ChatMessage, ChatOptions, Endpoint};
 
 /// 设置键：「自动生成要点」（"on"/"off"，缺省 on）。关掉后后台不再生成新的要点。
 pub const SETTING_AUTO_DIGEST: &str = "brain.auto_digest";
+/// 一节最多记这么多条丢掉的东西（够看清这一节是怎么变薄的就行，行不能无限长）。
+pub const MAX_DROPPED: usize = 12;
+/// 丢掉的那一条留多少字。
+const MAX_DROPPED_CHARS: usize = 200;
 /// 单节最多试这么多次；都失败就标 failed，等读者点「重试」。
 pub const MAX_ATTEMPTS: i64 = 3;
 /// 要点条数上限。
@@ -71,6 +78,42 @@ pub struct DigestInput {
 pub struct DigestPoint {
     pub text: String,
     pub source: usize,
+}
+
+/// 一条没被采用的东西（五期 E-2/F8）：生成这一节时丢掉的要点，或者被拒的小结原稿。
+/// 存在要点缓存行的 `dropped_json` 里，界面不显示；调质量时查「丢了哪一条、因为什么丢」。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Dropped {
+    /// `point` = 一条要点；`summary` = 被拒的小结原稿。
+    pub kind: String,
+    /// `overlong` = 改写了一遍还超过 40 个字（或者改写那一回没把它改出来）；
+    /// `unsupported` = 所标的那一段和别的段里都找不到依据（防编造校验没过）；
+    /// `duplicate` = 与前面留下来的重复；`extra` = 超出 5 条的上限。
+    pub reason: String,
+    pub text: String,
+    /// 模型自己标的来源段号（小结没有段号，是 0）。
+    pub source: usize,
+}
+
+impl Dropped {
+    fn point(reason: &str, text: &str, source: usize) -> Dropped {
+        Dropped {
+            kind: "point".to_string(),
+            reason: reason.to_string(),
+            text: clamp_chars(text, MAX_DROPPED_CHARS),
+            source,
+        }
+    }
+
+    fn summary(text: &str) -> Dropped {
+        Dropped {
+            kind: "summary".to_string(),
+            reason: "unsupported".to_string(),
+            text: clamp_chars(text, MAX_DROPPED_CHARS),
+            source: 0,
+        }
+    }
 }
 
 /// 模型输出解析并校验后的结果。
@@ -615,27 +658,54 @@ fn point_supported(point: &str, paragraph: &Facts) -> bool {
 /// 防编造校验：段号越界的丢、超长的丢、重复的丢、整节里都找不到依据的丢；最多 5 条；
 /// 小结里的数字和点名的事物在整节里找不到就不显示小结；小结截到上限。
 pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
+    validate_with_dropped(parsed, paragraphs).0
+}
+
+/// 与 [`validate`] 相同，另外把丢了的东西逐条交出来（五期 E-2/F8）：调质量时要看得到
+/// 「丢了哪一条、因为什么丢」。留不下的小结原稿也在里面。
+pub fn validate_with_dropped(
+    parsed: ParsedDigest,
+    paragraphs: &[String],
+) -> (ParsedDigest, Vec<Dropped>) {
     let facts: Vec<Facts> = paragraphs.iter().map(|text| Facts::of(text)).collect();
     let whole = Facts::of(&paragraphs.join("\n"));
+    let mut dropped = Vec::new();
     let summary = squash(&parsed.summary);
     let summary = if whole.names_supported(&summary) {
         clamp_chars(&summary, MAX_SUMMARY_CHARS)
     } else {
+        dropped.push(Dropped::summary(&summary));
         String::new()
     };
     let mut points = Vec::new();
     for point in parsed.points {
+        // 没有文字的条目没什么可记的，直接跳过（后面几档判断都当它不存在）。
+        if point.text.trim().is_empty() {
+            continue;
+        }
         if points.len() >= MAX_POINTS {
-            break;
+            record(
+                &mut dropped,
+                Dropped::point("extra", &squash(&point.text), point.source),
+            );
+            continue;
         }
         let text = squash(&point.text);
         // 超过 40 个字的整条不要，不截：在分句处截出来的是半句话——第 9 篇首轮 112 条里有 8 条
         // 截成了残句（「输出限定为 CONFIRMED、REJECTED」漏了第三种结果，「实验在 Intel(R) Xeon」
         // 没了下半句）。到这里还超的，是 [`generate`] 让模型重写了一遍以后仍然超的那几条。
-        if text.is_empty() || over_limit(&text) {
+        if over_limit(&text) {
+            record(
+                &mut dropped,
+                Dropped::point("overlong", &text, point.source),
+            );
             continue;
         }
         if points.iter().any(|kept: &DigestPoint| kept.text == text) {
+            record(
+                &mut dropped,
+                Dropped::point("duplicate", &text, point.source),
+            );
             continue;
         }
         // 先看它自己标的段；标错了（别的段里有依据）就改挂到那一段；都没有依据的丢掉。
@@ -644,11 +714,22 @@ pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
             .filter(|source| (1..=facts.len()).contains(source))
             .find(|source| point_supported(&text, &facts[source - 1]));
         let Some(source) = source else {
+            record(
+                &mut dropped,
+                Dropped::point("unsupported", &text, point.source),
+            );
             continue;
         };
         points.push(DigestPoint { text, source });
     }
-    ParsedDigest { summary, points }
+    (ParsedDigest { summary, points }, dropped)
+}
+
+/// 记一条丢掉的东西；到了上限就不再记（行不能无限长，前面这些已经够看出是怎么变薄的）。
+fn record(dropped: &mut Vec<Dropped>, entry: Dropped) {
+    if dropped.len() < MAX_DROPPED {
+        dropped.push(entry);
+    }
 }
 
 /// 一次调用的输出上限（token）。正文本身几百个 token 就够；给到这么多是留给思考的——关不掉
@@ -659,10 +740,12 @@ pub fn validate(parsed: ParsedDigest, paragraphs: &[String]) -> ParsedDigest {
 /// 要点这一类调用对智谱改发 reasoning_effort: low（provider::digest_thinking_style），平时用不到这么多。
 pub const OUTPUT_BUDGET_TOKENS: u32 = 16000;
 
-/// 一次调用的产出：校验过的小结与要点，连同这一回的用量（服务端没报就是 None）。
+/// 一次调用的产出：校验过的小结与要点，连同这一回的用量（服务端没报就是 None），
+/// 以及这一节丢掉的东西（五期 E-2/F8）。
 pub struct Generated {
     pub digest: ParsedDigest,
     pub usage: Option<llm::TokenUsage>,
+    pub dropped: Vec<Dropped>,
 }
 
 /// 生成一个节的小结与要点（校验过的那一稿）：一次调用；有超长的要点时，只让模型把那几条
@@ -672,6 +755,8 @@ pub struct Generated {
 /// 超了的不截——在分句处截出来的是半句话（截出过「输出限定为 CONFIRMED、REJECTED」，漏了第三种
 /// 结果）——而是把那几条单独拎出来让它改写到 40 个字以内，改好的放回原位；改写以后还超的、
 /// 或者改得没有依据的，整条不采用（见 [`validate`]）。别处没超的要点一个字不动。
+/// 丢了什么记在 [`Generated::dropped`]：校验时丢的那几条，加上改写那一回没有改出来的超长原稿
+/// （它们在校验以前就不在名单里了，校验看不见）。
 pub async fn generate(
     endpoint: &Endpoint,
     title: &str,
@@ -694,6 +779,7 @@ pub async fn generate(
         .filter(|(_, point)| over_limit(&squash(&point.text)))
         .map(|(index, _)| index)
         .collect();
+    let mut lost = Vec::new();
     let points = if over.is_empty() {
         draft.points
     } else {
@@ -711,26 +797,45 @@ pub async fn generate(
             }
             Err(_) => Vec::new(),
         };
-        splice(draft.points, &over, rewritten)
+        let (spliced, missing) = splice_with_losses(draft.points, &over, rewritten);
+        lost = missing;
+        spliced
     };
+    let (digest, mut dropped) = validate_with_dropped(
+        ParsedDigest {
+            summary: draft.summary,
+            points,
+        },
+        paragraphs,
+    );
+    // 改写那一回没有顶上来的超长原稿：就这样丢了，也记一笔。
+    for point in lost {
+        record(
+            &mut dropped,
+            Dropped::point("overlong", &squash(&point.text), point.source),
+        );
+    }
     Ok(Generated {
-        digest: validate(
-            ParsedDigest {
-                summary: draft.summary,
-                points,
-            },
-            paragraphs,
-        ),
+        digest,
         usage,
+        dropped,
     })
 }
 
 /// 把第一稿里超长的那几条（`over` 是它们的下标）换成改写以后的：段号跟得上的放回原条目的
 /// 位置上；段号变了的按段号插进正文顺序里。文字重复的只留第一条。
-fn splice(mut points: Vec<DigestPoint>, over: &[usize], rewritten: Vec<DigestPoint>) -> Vec<DigestPoint> {
+///
+/// 另外交出没有改写顶上来的超长原稿：改写那一回没把它改出来，这一条就从名单里消失了——
+/// 校验看不见它，得在这里记下来（五期 E-2/F8）。换了段号的改写也算顶上来了一条（按条数相抵）。
+fn splice_with_losses(
+    mut points: Vec<DigestPoint>,
+    over: &[usize],
+    rewritten: Vec<DigestPoint>,
+) -> (Vec<DigestPoint>, Vec<DigestPoint>) {
     let mut rest = rewritten;
     let mut seen = HashSet::new();
     let mut result: Vec<DigestPoint> = Vec::new();
+    let mut lost = Vec::new();
     for (index, point) in points.drain(..).enumerate() {
         if over.contains(&index) {
             // 这一条的改写：段号相同的那些。
@@ -740,11 +845,17 @@ fn splice(mut points: Vec<DigestPoint>, over: &[usize], rewritten: Vec<DigestPoi
                 .cloned()
                 .collect();
             rest.retain(|item| item.source != point.source);
+            if mine.is_empty() {
+                lost.push(point);
+            }
             result.extend(mine);
         } else {
             result.push(point);
         }
     }
+    // 换了段号的改写也算顶上来了一条：按条数与没对上的原稿相抵（先到先配）。
+    let covered = lost.len().min(rest.len());
+    lost.drain(..covered);
     for point in rest {
         let at = result
             .iter()
@@ -753,7 +864,7 @@ fn splice(mut points: Vec<DigestPoint>, over: &[usize], rewritten: Vec<DigestPoi
         result.insert(at, point);
     }
     result.retain(|point| seen.insert(point.text.clone()));
-    result
+    (result, lost)
 }
 
 /// 发一回；回空正文（思考把输出上限花光了）按失败报。
@@ -930,6 +1041,8 @@ pub fn sync(
                                 THEN outline_digest.summary ELSE '' END,
                  points_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
                                     THEN outline_digest.points_json ELSE '[]' END,
+                 dropped_json = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
+                                     THEN outline_digest.dropped_json ELSE '[]' END,
                  error = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
                               THEN outline_digest.error ELSE '' END,
                  updated_at = CASE WHEN outline_digest.fingerprint = excluded.fingerprint
@@ -993,7 +1106,8 @@ pub fn retry(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> 
     let changed = conn
         .execute(
             "UPDATE outline_digest
-             SET status = 'queued', attempts = 0, error = '', updated_at = datetime('now')
+             SET status = 'queued', attempts = 0, error = '', dropped_json = '[]',
+                 updated_at = datetime('now')
              WHERE paper_id = ?1 AND section_key = ?2 AND status = 'failed' AND paragraphs_json != ''",
             rusqlite::params![paper_id, key],
         )
@@ -1124,12 +1238,15 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
         Ok(generated) => {
             let digest = generated.digest;
             let points = serde_json::to_string(&digest.points).unwrap_or_else(|_| "[]".to_string());
+            // 丢了什么一并记下（五期 E-2/F8）：调质量时看得到这一节是怎么变薄的。
+            let dropped =
+                serde_json::to_string(&generated.dropped).unwrap_or_else(|_| "[]".to_string());
             // 用量记下来（服务端没报是 0）：排查「怎么这么慢 / 这么贵」用。
             let tokens = |value: Option<u64>| value.and_then(|v| i64::try_from(v).ok()).unwrap_or(0);
             let _ = conn.execute(
                 "UPDATE outline_digest
                  SET status = 'done', summary = ?2, points_json = ?3, model = ?4, error = '',
-                     prompt_tokens = ?6, completion_tokens = ?7, elapsed_ms = ?8,
+                     prompt_tokens = ?6, completion_tokens = ?7, elapsed_ms = ?8, dropped_json = ?9,
                      updated_at = datetime('now')
                  WHERE id = ?1 AND fingerprint = ?5",
                 rusqlite::params![
@@ -1140,7 +1257,8 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
                     job.fingerprint,
                     tokens(generated.usage.as_ref().and_then(|usage| usage.prompt_tokens)),
                     tokens(generated.usage.as_ref().and_then(|usage| usage.completion_tokens)),
-                    elapsed_ms
+                    elapsed_ms,
+                    dropped
                 ],
             );
         }
@@ -1151,9 +1269,10 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
             } else {
                 "queued"
             };
+            // 这一回没生成出来，没有「丢了什么」可记；上一回留下的清掉。
             let _ = conn.execute(
                 "UPDATE outline_digest
-                 SET status = ?2, attempts = ?3, error = ?4, elapsed_ms = ?6,
+                 SET status = ?2, attempts = ?3, error = ?4, elapsed_ms = ?6, dropped_json = '[]',
                      updated_at = datetime('now')
                  WHERE id = ?1 AND fingerprint = ?5",
                 rusqlite::params![
@@ -1740,7 +1859,7 @@ mod tests {
             point("丙二", 5),
             point(&long("丁"), 6),
         ];
-        let out = splice(
+        let (out, lost) = splice_with_losses(
             points,
             &[1, 3],
             vec![
@@ -1750,6 +1869,8 @@ mod tests {
                 point("丁改了段号", 9),
             ],
         );
+        // 两条超长的都有改写顶上来（丁那条换了段号）：没有丢的。
+        assert!(lost.is_empty());
         assert_eq!(
             out,
             vec![
@@ -1760,6 +1881,24 @@ mod tests {
                 point("丁改了段号", 9),
             ]
         );
+
+        // 改写那一回只改出来一条：没被改写顶上来的那条原稿交出来，调用方记进「丢了什么」。
+        let (out, lost) = splice_with_losses(
+            vec![point(&long("乙"), 3), point(&long("丁"), 6)],
+            &[0, 1],
+            vec![point("乙改了", 3)],
+        );
+        assert_eq!(out, vec![point("乙改了", 3)]);
+        assert_eq!(lost, vec![point(&long("丁"), 6)]);
+
+        // 换了段号的改写也算顶上来了一条：两条超长的，一条改回原段号、一条改了段号，都不算丢。
+        let (out, lost) = splice_with_losses(
+            vec![point(&long("乙"), 3), point(&long("丁"), 6)],
+            &[0, 1],
+            vec![point("乙改了", 3), point("丁改了段号", 9)],
+        );
+        assert_eq!(out, vec![point("乙改了", 3), point("丁改了段号", 9)]);
+        assert!(lost.is_empty());
     }
 
     /// 模型不守 40 个字：只让它把超长的那几条改写一遍，改好的放回原位；改写以后还超的整条不采用，
@@ -2028,5 +2167,226 @@ mod tests {
         assert!(!step(&db, &endpoint).await);
         assert_eq!(server.requests().len(), 1);
         assert_eq!(status_of(&db.lock().expect("lock"), 1), vec!["a:done"]);
+    }
+
+    /// 这一节缓存行上记的「丢了什么」（JSON 原样）；没丢过是空数组。
+    fn dropped_of(conn: &Connection, key: &str) -> String {
+        conn.query_row(
+            "SELECT dropped_json FROM outline_digest WHERE section_key = ?1",
+            [key],
+            |row| row.get(0),
+        )
+        .expect("dropped")
+    }
+
+    /// 请求问的是哪一节、是不是改写那一回（改写时带着头一稿和追问，共 4 条消息）。
+    fn ask_of(request: &RecordedRequest) -> (String, bool) {
+        let messages = request.json()["messages"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let title = messages
+            .get(1)
+            .and_then(|message| message["content"].as_str())
+            .and_then(|content| content.lines().next())
+            .and_then(|line| line.strip_prefix("节标题："))
+            .unwrap_or("")
+            .to_string();
+        (title, messages.len() == 4)
+    }
+
+    /// 校验时丢的每一条都带着原因交出来（P5E2/F8）：没过校验的、重复的、超长的、超出 5 条上限的，
+    /// 连同被拒的小结原稿；没有文字的条目不记。
+    #[test]
+    fn validate_records_what_it_drops() {
+        let point = |text: &str, source: usize| DigestPoint {
+            text: text.to_string(),
+            source,
+        };
+        let long = format!("AVeriTeC 上取得 85.1% 的准确率{}", "，很长".repeat(12));
+        let parsed = ParsedDigest {
+            summary: "在 PubHealth 上取得 90% 的准确率".to_string(),
+            points: vec![
+                point("准确率是 99.9%", 1),
+                point("AVeriTeC 上取得 85.1% 的准确率", 1),
+                point("AVeriTeC 上取得 85.1% 的准确率", 1),
+                point(&long, 1),
+                point("AVeriTeC 上的准确率 85.1%", 1),
+                point("85.1% 出自 AVeriTeC", 1),
+                point("AVeriTeC 准确率 85.1%", 1),
+                // 前面留下 5 条（第二条与第三条重复，只算一条）；再往后的是超出上限的。
+                point("准确率 85.1% 来自 AVeriTeC", 1),
+                point("AVeriTeC 准确率 85.1% 再说一遍", 1),
+                point("   ", 1),
+            ],
+        };
+        let (digest, dropped) = validate_with_dropped(
+            parsed,
+            &["方法在 AVeriTeC 上取得 85.1% 的准确率。".to_string()],
+        );
+        assert_eq!(digest.summary, "");
+        assert_eq!(digest.points.len(), MAX_POINTS);
+        assert_eq!(
+            dropped,
+            vec![
+                Dropped::summary("在 PubHealth 上取得 90% 的准确率"),
+                Dropped::point("unsupported", "准确率是 99.9%", 1),
+                Dropped::point("duplicate", "AVeriTeC 上取得 85.1% 的准确率", 1),
+                Dropped::point("overlong", &long, 1),
+                Dropped::point("extra", "AVeriTeC 准确率 85.1% 再说一遍", 1),
+            ]
+        );
+        // 记录有上限：再多的也只留前 12 条。
+        let many = ParsedDigest {
+            summary: String::new(),
+            points: (0..20)
+                .map(|at| point(&format!("没有依据的 {at}%"), 1))
+                .collect(),
+        };
+        let (_, dropped) = validate_with_dropped(many, &["正文。".to_string()]);
+        assert_eq!(dropped.len(), MAX_DROPPED);
+    }
+
+    /// 丢了的东西记在缓存行上（P5E2/F8）：改写以后还超的、没过校验的、改写那一回没改出来的超长原稿、
+    /// 被拒的小结原稿。输入变了、读者重试、这一回没生成出来的时候清掉。
+    #[tokio::test]
+    async fn a_section_keeps_what_it_dropped() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            sync(
+                &conn,
+                1,
+                &[item("a", 0, "fp"), item("b", 1, "fp"), item("c", 2, "fp")],
+                None,
+            )
+            .expect("sync");
+            put_inputs(
+                &conn,
+                1,
+                &[
+                    input("a", "fp", &["正文甲。"]),
+                    input("b", "fp", &["正文乙。"]),
+                    input("c", "fp", &["正文丙。"]),
+                ],
+            )
+            .expect("put");
+            // 建行时不写这一列：读出来是空数组。
+            assert_eq!(dropped_of(&conn, "a"), "[]");
+        }
+        let long = format!("很长{}", "长".repeat(45));
+        let still = format!("改短以后还是很长{}", "长".repeat(40));
+        let (long_text, still_text) = (long.clone(), still.clone());
+        let a_calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = Arc::clone(&a_calls);
+        let server = MockServer::start(move |request: &RecordedRequest| {
+            let long = long.clone();
+            let still = still.clone();
+            let (title, rewriting) = ask_of(request);
+            match (title.as_str(), rewriting) {
+                // 甲：一条超长的改写以后还超，另一条没有依据。第一轮过后服务端出错。
+                ("节 a", false)
+                    if counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 1 =>
+                {
+                    reply(&serde_json::json!(
+                        {"s": "小结甲。", "p": [{"t": long, "n": 1}, {"t": "没有依据的 99%", "n": 1}]}
+                    ))
+                }
+                ("节 a", true) => reply(&serde_json::json!({"p": [{"t": still, "n": 1}]})),
+                ("节 a", false) => Scripted::json(500, "服务端出错"),
+                // 乙：改写那一回什么都没给，超长的原稿就这样丢了。
+                ("节 b", false) => reply(
+                    &serde_json::json!({"s": "小结乙。", "p": [{"t": long, "n": 1}, {"t": "正文很长", "n": 1}]}),
+                ),
+                ("节 b", true) => reply(&serde_json::json!({"p": []})),
+                // 丙：小结里有整节找不到的数字，小结不显示。
+                ("节 c", _) => reply(
+                    &serde_json::json!({"s": "在 PubHealth 上取得 90% 的准确率", "p": [{"t": "正文很长", "n": 1}]}),
+                ),
+                _ => Scripted::json(500, "不该再问了"),
+            }
+        });
+        let endpoint = endpoint_of(&server);
+        for _ in 0..3 {
+            assert!(step(&db, &endpoint).await);
+        }
+        assert!(!step(&db, &endpoint).await);
+        {
+            let conn = db.lock().expect("lock");
+            let items = status(&conn, 1).expect("status").items;
+            assert!(items.iter().all(|item| item.status == "done"));
+            // 甲：改写以后还超的那条记改写以后的话，没过校验的那条原样记下。
+            assert!(items[0].points.is_empty());
+            assert_eq!(
+                read_dropped(&dropped_of(&conn, "a")),
+                vec![
+                    Dropped::point("overlong", &still_text, 1),
+                    Dropped::point("unsupported", "没有依据的 99%", 1),
+                ]
+            );
+            // 乙：改写那一回没改出来的超长原稿也记下了；没超的那条照常留着。
+            assert_eq!(
+                items[1].points,
+                vec![DigestPoint {
+                    text: "正文很长".to_string(),
+                    source: 1
+                }]
+            );
+            assert_eq!(
+                read_dropped(&dropped_of(&conn, "b")),
+                vec![Dropped::point("overlong", &long_text, 1)]
+            );
+            // 丙：被拒的小结原稿。
+            assert_eq!(items[2].summary, "");
+            assert_eq!(
+                read_dropped(&dropped_of(&conn, "c")),
+                vec![Dropped::summary("在 PubHealth 上取得 90% 的准确率")]
+            );
+        }
+        let stale = r#"[{"kind":"point","reason":"overlong","text":"上一回的记录","source":1}]"#;
+        {
+            let conn = db.lock().expect("lock");
+            // 输入变了：这一节回到 todo，上一份的记录清掉。
+            sync(
+                &conn,
+                1,
+                &[
+                    item("a", 0, "fp-new"),
+                    item("b", 1, "fp"),
+                    item("c", 2, "fp"),
+                ],
+                None,
+            )
+            .expect("sync");
+            assert_eq!(dropped_of(&conn, "a"), "[]");
+            put_inputs(&conn, 1, &[input("a", "fp-new", &["正文甲。"])]).expect("put");
+            // 这一回没生成出来：清掉，不留下上一回的。
+            conn.execute(
+                "UPDATE outline_digest SET dropped_json = ?1 WHERE section_key = 'a'",
+                [stale],
+            )
+            .expect("stale");
+        }
+        assert!(step(&db, &endpoint).await);
+        {
+            let conn = db.lock().expect("lock");
+            let items = status(&conn, 1).expect("status").items;
+            assert_eq!((items[0].status.as_str(), items[0].attempts), ("queued", 1));
+            assert_eq!(dropped_of(&conn, "a"), "[]");
+            // 读者点重试：记录也从头来。
+            conn.execute(
+                "UPDATE outline_digest SET status = 'failed', attempts = 3, dropped_json = ?1
+                 WHERE section_key = 'a'",
+                [stale],
+            )
+            .expect("failed");
+            retry(&conn, 1, "a").expect("retry");
+            assert_eq!(dropped_of(&conn, "a"), "[]");
+        }
+    }
+
+    fn read_dropped(json: &str) -> Vec<Dropped> {
+        serde_json::from_str(json).expect("dropped json")
     }
 }
