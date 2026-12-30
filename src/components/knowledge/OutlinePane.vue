@@ -39,7 +39,7 @@ import {
 } from "../../api/digest";
 import type { PaperRecord } from "../../api/library";
 import { requestOpenPaper } from "../../ai/refs";
-import { notesOf, requestNoteJump } from "../../reader/annotationStore";
+import { notesOf } from "../../reader/annotationStore";
 import { highlightsOf } from "../../reader/highlightStore";
 import { requestKnowledgeJump } from "../../reader/knowledgeStore";
 import {
@@ -47,7 +47,6 @@ import {
   groupRelations,
   sectionJumpOf,
   termJumpOf,
-  type SectionMark,
   type SectionRelation,
   type Term,
 } from "../../reader/sectionContent";
@@ -352,7 +351,6 @@ interface Row {
   summary: string;
   points: DigestPoint[];
   terms: Term[];
-  marks: SectionMark[];
   relationGroups: Array<{ predicate: string; rows: SectionRelation[] }>;
   relationCount: number;
 }
@@ -373,7 +371,6 @@ const rows = computed<Row[]>(() =>
       summary: state?.status === "done" ? state.summary : "",
       points: state?.status === "done" ? state.points : [],
       terms: item?.terms ?? [],
-      marks: item?.marks ?? [],
       relationGroups: item ? groupRelations(item.relations) : [],
       relationCount: item?.relations.length ?? 0,
     };
@@ -422,17 +419,6 @@ function jumpToTerm(row: Row, term: Term): void {
   }
 }
 
-/** 点标记：备注走备注的跳转（翻页并高亮这一条）；底色拿引文去页面上闪。 */
-function jumpToMark(mark: SectionMark): void {
-  if (mark.note) {
-    requestNoteJump(mark.note);
-    return;
-  }
-  if (mark.highlight) {
-    jumpTo(mark.page, mark.highlight.textQuote);
-  }
-}
-
 /** 点关系：落到出处（在文本层里闪主语原名，找不到闪宾语）。 */
 function jumpToRelation(relation: SectionRelation): void {
   jumpTo(relation.sourcePage, relation.subject || relation.object);
@@ -444,16 +430,6 @@ const endOf = (name: string, nameZh: string): string => nameZh || name;
 /** 术语的双语写法：译名为空、或与原名相同（音译不了的缩写）就只写原名。 */
 const termLabel = (term: Term): string =>
   term.nameZh && term.nameZh !== term.name ? `${term.nameZh} · ${term.name}` : term.name;
-
-/** 标记的色点：底色用它自己的颜色，备注用备注的颜色，没有颜色是灰的。 */
-function markColor(mark: SectionMark): string {
-  if (mark.highlight) {
-    return `var(--hl-${mark.highlight.color}, var(--muted))`;
-  }
-  return mark.note?.color || "var(--muted)";
-}
-
-const markKind = (mark: SectionMark): string => (mark.kind === "highlight" ? "底色" : "备注");
 
 // ── 状态行 ─────────────────────────────────────────────────────
 
@@ -676,7 +652,9 @@ const digestText = computed(() => {
           {{ row.summary }}
         </div>
 
-        <!-- 展开块（当前节，或读者手动点开的节）：小结 → 要点 → 术语 → 我的标记 → 全部关系 -->
+        <!-- 展开块（当前节，或读者手动点开的节）：小结 → 要点 → 术语 → 全部关系。
+             「我的标记」按主理人的意见（2026-12-30，v0.4.3 C 线第 3 条）不再显示——标记还在
+             备注与底色那一侧，这里只少一个块，数据层没动。 -->
         <div
           v-if="row.open"
           class="op-detail"
@@ -744,28 +722,8 @@ const digestText = computed(() => {
             </div>
           </section>
 
-          <!-- 本节没有标记时这一块不出现。 -->
-          <section v-if="row.marks.length > 0" class="op-block" data-testid="outline-marks">
-            <h4 class="op-block-title">我的标记</h4>
-            <button
-              v-for="mark in row.marks"
-              :key="`${mark.kind}-${mark.id}`"
-              type="button"
-              class="op-mark"
-              tabindex="-1"
-              :data-testid="`outline-mark-${mark.kind}-${mark.id}`"
-              :title="`${markKind(mark)}：落到标记处`"
-              @click="jumpToMark(mark)"
-            >
-              <span
-                class="op-mark-dot"
-                :style="{ background: markColor(mark) }"
-                aria-hidden="true"
-              ></span>
-              <span class="op-mark-text">{{ mark.excerpt || "（空备注）" }}</span>
-            </button>
-          </section>
-
+          <!-- 本节没有标记时这一块不出现；按主理人的意见（2026-12-30，v0.4.3 C 线第 3 条）
+               脉络页不再显示「我的标记」——标记仍在备注/底色那一侧，数据层没动。 -->
           <!-- 关系默认折叠；展开后按谓词分组，每条可跳出处。只读：编辑、删除在「图谱」一侧。 -->
           <section v-if="row.relationCount > 0" class="op-block" data-testid="outline-relations">
             <button
@@ -1117,42 +1075,6 @@ const digestText = computed(() => {
 .op-term:hover {
   color: var(--fg);
   background: var(--surface);
-}
-
-/* 我的标记：色点 + 摘录前 20 字 */
-.op-mark {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  width: 100%;
-  padding: 2px 4px;
-  border: none;
-  border-radius: var(--radius-lg, 4px);
-  background: transparent;
-  color: var(--fg-2);
-  font-family: inherit;
-  font-size: var(--text-xs, 12px);
-  line-height: 1.5;
-  text-align: left;
-  cursor: pointer;
-}
-
-.op-mark:hover {
-  color: var(--fg);
-  background: var(--surface);
-}
-
-.op-mark-dot {
-  flex: none;
-  align-self: center;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.op-mark-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* 关系：默认折叠，展开后按谓词分组 */

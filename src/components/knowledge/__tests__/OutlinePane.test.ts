@@ -710,24 +710,13 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
     mocks.notesOf.mockReturnValue([note]);
     publishReader({ currentKey: construction });
     const wrapper = await open();
-    const marks = wrapper.findAll(`[data-testid="outline-marks"] .op-mark`);
-    expect(marks.map((node) => node.find(".op-mark-text").text())).toEqual([
-      "Retrieved triples",
-      "evidence context",
-    ]);
-    // jsdom 把颜色值规范化成 rgb()。
-    expect(marks.map((node) => node.find(".op-mark-dot").attributes("style"))).toEqual([
-      "background: var(--hl-yellow, var(--muted));",
-      "background: rgb(165, 214, 167);",
-    ]);
-    await marks[0]!.trigger("click");
-    expect(mocks.requestKnowledgeJump).toHaveBeenCalledWith(9, 2, "Retrieved triples");
-    await marks[1]!.trigger("click");
-    expect(mocks.requestNoteJump).toHaveBeenCalledWith(note);
-    // 别的节没有标记：没有这一块。
-    publishCurrentSection(KEY["Method"]!);
-    await flushPromises();
+    // v0.4.3 C 线第 3 条（主理人 2026-12-30）：脉络节内容不再显示「我的标记」——
+    // 底色和备注都在（术语、关系照旧），只是这一个块从脉络页拿掉了，数据层没动。
     expect(wrapper.findAll('[data-testid="outline-marks"]')).toHaveLength(0);
+    expect(wrapper.findAll(".op-mark")).toHaveLength(0);
+    expect(wrapper.findAll('[data-testid="outline-terms"]')).toHaveLength(1);
+    expect(mocks.notesOf).toHaveBeenCalled();
+    expect(mocks.highlightsOf).toHaveBeenCalled();
   });
 
   it("关系：默认折叠的「全部关系 N 条」，展开后按谓词分组（提出 / 使用 / 评估于 / 优于 在前），每条可跳出处；只读", async () => {
