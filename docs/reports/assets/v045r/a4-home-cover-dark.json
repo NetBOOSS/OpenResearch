@@ -1,0 +1,93 @@
+{
+  "reading": {
+    "cover": {
+      "home": {
+        "left": 260,
+        "top": 0,
+        "width": 840,
+        "height": 900,
+        "right": 1100,
+        "bottom": 900
+      },
+      "pane": {
+        "left": 260,
+        "top": 0,
+        "width": 840,
+        "height": 900,
+        "right": 1100,
+        "bottom": 900
+      },
+      "reader": {
+        "left": 260,
+        "top": 0,
+        "width": 840,
+        "height": 900,
+        "right": 1100,
+        "bottom": 900
+      },
+      "readerCovered": true,
+      "readerVisibility": "hidden",
+      "title": "一起科研吧！",
+      "composer": {
+        "left": 320,
+        "top": 147.59375,
+        "width": 720,
+        "height": 158,
+        "right": 1040,
+        "bottom": 305.59375
+      },
+      "input": {
+        "left": 335,
+        "top": 162.59375,
+        "width": 690,
+        "height": 84,
+        "right": 1025,
+        "bottom": 246.59375
+      },
+      "history": {
+        "left": 320,
+        "top": 323.59375,
+        "width": 640,
+        "height": 165.5,
+        "right": 960,
+        "bottom": 489.09375
+      },
+      "position": "absolute",
+      "zIndex": "2",
+      "backgroundColor": "rgb(31, 34, 40)",
+      "clientHeight": 900,
+      "scrollHeight": 900
+    },
+    "report": {
+      "viewport": {
+        "w": 1440,
+        "h": 900
+      },
+      "theme": "dark",
+      "pageScrollWidth": 1440,
+      "clientWidth": 1440,
+      "counts": {
+        "横向溢出": 0,
+        "截断且无悬停提示": 0,
+        "越界元素": 0
+      },
+      "findings": []
+    }
+  },
+  "report": {
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "theme": "dark",
+    "pageScrollWidth": 1440,
+    "clientWidth": 1440,
+    "counts": {
+      "横向溢出": 0,
+      "截断且无悬停提示": 0,
+      "越界元素": 0
+    },
+    "findings": []
+  },
+  "pageErrors": []
+}

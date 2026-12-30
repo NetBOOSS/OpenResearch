@@ -1,0 +1,244 @@
+{
+  "tag": "before",
+  "issue3": [
+    {
+      "at": 2,
+      "pointText": "",
+      "source": 5,
+      "anchor": {
+        "block": 7,
+        "page": 1,
+        "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+      },
+      "landing": {
+        "tier": "hit",
+        "pageNumber": "1",
+        "tag": "",
+        "notice": ""
+      },
+      "tints": [
+        {
+          "left": 369.65625,
+          "top": 392.28125,
+          "width": 213.90625,
+          "height": 14.9375,
+          "right": 583.5625,
+          "bottom": 407.21875
+        },
+        {
+          "left": 370.15625,
+          "top": 405.109375,
+          "width": 134.6875,
+          "height": 14.9375,
+          "right": 504.84375,
+          "bottom": 420.046875
+        }
+      ],
+      "frame": {
+        "left": 364.65625,
+        "top": 387.203125,
+        "width": 223.90625,
+        "height": 138.875,
+        "right": 588.5625,
+        "bottom": 526.078125
+      },
+      "tintedText": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner over knowledge-graph triples that (i) attributes graded support",
+      "needleHit": {
+        "start": 818,
+        "end": 882,
+        "text": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner"
+      },
+      "tintedIsNeedle": true
+    },
+    {
+      "at": 3,
+      "pointText": "融合质量不支持任何判定时弃权并回退到LLM。",
+      "source": 5,
+      "anchor": {
+        "block": 7,
+        "page": 1,
+        "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+      },
+      "landing": {
+        "tier": "hit",
+        "pageNumber": "1",
+        "tag": "",
+        "notice": ""
+      },
+      "tints": [
+        {
+          "left": 369.65625,
+          "top": 392.28125,
+          "width": 213.90625,
+          "height": 14.9375,
+          "right": 583.5625,
+          "bottom": 407.21875
+        },
+        {
+          "left": 370.15625,
+          "top": 405.109375,
+          "width": 134.6875,
+          "height": 14.9375,
+          "right": 504.84375,
+          "bottom": 420.046875
+        }
+      ],
+      "frame": {
+        "left": 364.65625,
+        "top": 387.203125,
+        "width": 223.90625,
+        "height": 138.875,
+        "right": 588.5625,
+        "bottom": 526.078125
+      },
+      "tintedText": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner over knowledge-graph triples that (i) attributes graded support",
+      "needleHit": {
+        "start": 818,
+        "end": 882,
+        "text": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner"
+      },
+      "tintedIsNeedle": true
+    },
+    {
+      "at": 1,
+      "source": 4,
+      "anchor": {
+        "block": 6,
+        "page": 1,
+        "needle": "In claim verification, retrieval-augmented generation (RAG) reduces"
+      },
+      "landing": {
+        "tier": "hit",
+        "pageNumber": "1"
+      },
+      "tintedText": "In claim verification, retrieval-augmented gen-eration (RAG) reduces hallucination by supply-ing external context, but the retrieved evidence"
+    }
+  ],
+  "issue4": {
+    "font": {
+      "text": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion",
+      "fontFamily": "sans-serif",
+      "lang": "",
+      "htmlLang": "zh-CN",
+      "fontSize": "15.379925px",
+      "scaleX": 0.9853360747729809,
+      "naturalWidth": 543.28,
+      "width": 535.31
+    },
+    "overflow": {
+      "ratio": 1,
+      "marks": [
+        {
+          "cls": "hl-green",
+          "text": "eration (RAG) reduces hallucination by supply-",
+          "width": 219.8,
+          "overflowRight": 21,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "ing external context, but the retrieved evidence",
+          "width": 219.22,
+          "overflowRight": 22,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "is combined inside the model’s generation, so",
+          "width": 219,
+          "overflowRight": 22,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "each fact’s influence on the verdict is not rep-",
+          "width": 227.81,
+          "overflowRight": -8,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "resented, and a verdict is returned even when",
+          "width": 216.71,
+          "overflowRight": 20,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "the evidence is weak or conflicting. We study",
+          "width": 219.8,
+          "overflowRight": 24,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "whether structuring that evidence as a knowl-",
+          "width": 224.02,
+          "overflowRight": -12,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "edge graph (KG) of atomic facts and explicitly",
+          "width": 221.45,
+          "overflowRight": 25,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "modeling each fact’s contr",
+          "width": 127.65,
+          "overflowRight": -11,
+          "overflowLeft": 1
+        }
+      ]
+    }
+  },
+  "issue10": {
+    "home": {
+      "left": 260,
+      "top": 0,
+      "width": 680,
+      "height": 84,
+      "display": "block",
+      "visibility": "visible"
+    },
+    "sub": {
+      "left": 304,
+      "top": 100.59375,
+      "width": 582,
+      "height": 21,
+      "display": "block",
+      "visibility": "visible"
+    },
+    "composer": {
+      "left": 304,
+      "top": 147.59375,
+      "width": 582,
+      "height": 158,
+      "display": "flex",
+      "visibility": "visible"
+    },
+    "pane": {
+      "left": 260,
+      "top": 0,
+      "width": 680,
+      "height": 768,
+      "display": "flex",
+      "visibility": "visible"
+    },
+    "reader": {
+      "left": 260,
+      "top": 84,
+      "width": 680,
+      "height": 684,
+      "display": "flex",
+      "visibility": "hidden"
+    },
+    "homeScrollHeight": 501,
+    "homeClientHeight": 84,
+    "subText": "描述你想做的事，或直接丢几篇文献进来",
+    "activeElement": "BODY"
+  },
+  "pageErrors": []
+}

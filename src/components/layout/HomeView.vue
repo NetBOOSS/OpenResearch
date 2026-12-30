@@ -316,10 +316,16 @@ async function confirmNameConfirm() {
 <style scoped>
 /* 原型 index.html 的首页样式。 */
 .home-stage {
-  flex: 1 1 0;
-  min-height: 0;
+  /* 铺满中间区，盖在阅读器上面（开着文献时阅读器只是被盖住、不卸载，见 App）：与设置页 /
+     聊天视图同一待遇。做成 flex 子项时，被盖住的阅读器（visibility: hidden，照旧占位）会和
+     首页分这一栏的高度，首页只剩标题那一截、其余是栏底（v0.4.5 验收第 10 条：从文章页点
+     「一起科研吧」只剩标题，其余全白）。 */
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   overflow-y: auto;
   padding: 36px 44px 48px;
+  background-color: var(--bg);
 }
 
 .home-inner {

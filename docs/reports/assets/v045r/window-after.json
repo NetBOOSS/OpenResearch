@@ -1,0 +1,210 @@
+{
+  "tag": "after",
+  "issue3": [
+    {
+      "at": 2,
+      "pointText": "",
+      "source": 5,
+      "anchor": {
+        "block": 7,
+        "page": 1,
+        "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+      },
+      "landing": {
+        "tier": "paragraph",
+        "pageNumber": "1",
+        "tag": "定位到段",
+        "notice": ""
+      },
+      "tints": [],
+      "frame": {
+        "left": 364.671875,
+        "top": 336.203125,
+        "width": 209.734375,
+        "height": 138.875,
+        "right": 574.40625,
+        "bottom": 475.078125
+      },
+      "tintedText": "",
+      "needleHit": {
+        "start": 818,
+        "end": 882,
+        "text": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner"
+      },
+      "tintedIsNeedle": false
+    },
+    {
+      "at": 3,
+      "pointText": "融合质量不支持任何判定时弃权并回退到LLM。",
+      "source": 5,
+      "anchor": {
+        "block": 7,
+        "page": 1,
+        "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner"
+      },
+      "landing": {
+        "tier": "paragraph",
+        "pageNumber": "1",
+        "tag": "定位到段",
+        "notice": ""
+      },
+      "tints": [],
+      "frame": {
+        "left": 364.671875,
+        "top": 336.203125,
+        "width": 209.734375,
+        "height": 138.875,
+        "right": 574.40625,
+        "bottom": 475.078125
+      },
+      "tintedText": "",
+      "needleHit": {
+        "start": 818,
+        "end": 882,
+        "text": "We propose Evidential Graph Reasoning, aDempster–Shafer reasoner"
+      },
+      "tintedIsNeedle": false
+    },
+    {
+      "at": 1,
+      "source": 4,
+      "anchor": {
+        "block": 6,
+        "page": 1,
+        "needle": "In claim verification, retrieval-augmented generation (RAG) reduces"
+      },
+      "landing": {
+        "tier": "paragraph",
+        "pageNumber": "1"
+      },
+      "tintedText": ""
+    }
+  ],
+  "issue4": {
+    "font": {
+      "text": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusion",
+      "fontFamily": "sans-serif",
+      "lang": "und",
+      "htmlLang": "zh-CN",
+      "fontSize": "15.379925px",
+      "scaleX": 0.9853360747729809,
+      "naturalWidth": 493.27,
+      "width": 486.04
+    },
+    "overflow": {
+      "ratio": 1,
+      "marks": [
+        {
+          "cls": "hl-green",
+          "text": "eration (RAG) reduces hallucination by supply-",
+          "width": 199.26,
+          "overflowRight": 0,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "ing external context, but the retrieved evidence",
+          "width": 197.48,
+          "overflowRight": 1,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "is combined inside the model’s generation, so",
+          "width": 197.48,
+          "overflowRight": 1,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "each fact’s influence on the verdict is not rep-",
+          "width": 199.26,
+          "overflowRight": 0,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "resented, and a verdict is returned even when",
+          "width": 197.48,
+          "overflowRight": 1,
+          "overflowLeft": 1
+        },
+        {
+          "cls": "hl-green",
+          "text": "the evidence is weak or conflicting. We study",
+          "width": 197.86,
+          "overflowRight": 2,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "whether structuring that evidence as a knowl-",
+          "width": 199.64,
+          "overflowRight": 0,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "edge graph (KG) of atomic facts and explicitly",
+          "width": 197.86,
+          "overflowRight": 1,
+          "overflowLeft": 0
+        },
+        {
+          "cls": "hl-green",
+          "text": "modeling each fact’s contr",
+          "width": 113,
+          "overflowRight": -12,
+          "overflowLeft": 1
+        }
+      ]
+    }
+  },
+  "issue10": {
+    "home": {
+      "left": 260,
+      "top": 0,
+      "width": 680,
+      "height": 768,
+      "display": "block",
+      "visibility": "visible"
+    },
+    "sub": {
+      "left": 304,
+      "top": 100.59375,
+      "width": 592,
+      "height": 21,
+      "display": "block",
+      "visibility": "visible"
+    },
+    "composer": {
+      "left": 304,
+      "top": 147.59375,
+      "width": 592,
+      "height": 158,
+      "display": "flex",
+      "visibility": "visible"
+    },
+    "pane": {
+      "left": 260,
+      "top": 0,
+      "width": 680,
+      "height": 768,
+      "display": "flex",
+      "visibility": "visible"
+    },
+    "reader": {
+      "left": 260,
+      "top": 0,
+      "width": 680,
+      "height": 768,
+      "display": "flex",
+      "visibility": "hidden"
+    },
+    "homeScrollHeight": 768,
+    "homeClientHeight": 768,
+    "subText": "描述你想做的事，或直接丢几篇文献进来",
+    "activeElement": "BODY"
+  },
+  "pageErrors": []
+}
