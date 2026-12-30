@@ -392,6 +392,7 @@ fn dispatch(app: &Arc<AppState>, cmd: &str, args: &Value, reply: &mut Reply<'_>)
             app,
             num("paperId"),
             text("fullText"),
+            arg("overwrite").as_bool().unwrap_or(false),
             |progress| reply.event(&progress),
         ))),
         "retry_translation_segment" => settle(run(commands::run_retry_translation_segment(

@@ -264,6 +264,51 @@ function bodyFontSize(pages: Line[][]): number {
 }
 
 /**
+ * 标题的折行行被分段启发式拆成几个短段：第一行通常排满、第二行居中且字号一致。
+ * 第一行没收尾、第二行小写起头时，整篇翻译的后端会把它们接回同一段；这里按同一口径合并。
+ * 若在版面上仍按两个一行块渲染，译文会被按行切开、自适应字号后互相挤压。
+ * 正文和作者行不受影响。
+ */
+function mergeTitleParagraphBoxes(
+  boxes: PlacedParagraphBox[],
+  bodySize: number,
+): PlacedParagraphBox[] {
+  const merged: PlacedParagraphBox[] = [];
+  const isTitle = (box: PlacedParagraphBox) =>
+    box.paragraph.lines.length === 1 && box.paragraph.lines[0]!.size >= bodySize * 1.25;
+  const canMerge = (one: PlacedParagraphBox, two: PlacedParagraphBox) => {
+    if (!isTitle(one) || !isTitle(two)) {
+      return false;
+    }
+    const oneLine = one.paragraph.lines[0]!;
+    const twoLine = two.paragraph.lines[0]!;
+    const size = Math.max(oneLine.size, twoLine.size);
+    return (
+      oneLine.size / twoLine.size <= 1.15 &&
+      twoLine.size / oneLine.size <= 1.15 &&
+      !/[.。!！?？;；:：]["”’」』）)]*$/.test(one.paragraph.text.trimEnd()) &&
+      /^[a-z\u03b0-\u03c9]/.test(two.paragraph.text.trimStart()) &&
+      two.paragraph.top - one.paragraph.bottom <= size * 0.35
+    );
+  };
+  for (const box of boxes) {
+    const previous = merged[merged.length - 1];
+    if (previous && canMerge(previous, box)) {
+      previous.paragraph = {
+        text: joinLines(previous.paragraph.text, box.paragraph.text),
+        top: Math.max(previous.paragraph.top, box.paragraph.top),
+        bottom: Math.min(previous.paragraph.bottom, box.paragraph.bottom),
+        lines: [...previous.paragraph.lines, ...box.paragraph.lines],
+      };
+      previous.end = box.end;
+      continue;
+    }
+    merged.push({ ...box });
+  }
+  return merged;
+}
+
+/**
  * 论文自己的字体：正文字号的行里字数最多的那个字体（正文常规体），连同与它在同一行出现过的
  * （斜体、粗体、数学记号）。作图软件嵌进矢量图的那套字体不在其中——图里的文字不会和正文排在
  * 同一行。素材没给字体（测试里手搭的行）时是空集，字体这条规则也就不生效。
@@ -448,9 +493,11 @@ function isCaptionParagraph(box: PlacedParagraphBox): boolean {
  */
 export function translationTextWithoutTables(sources: PageTextSource[]): string {
   const boxed = pageParagraphs(sources);
+  const bodySize = bodyFontSize(pageLines(sources));
   const pageTexts = boxed.map((paragraphs) => {
-    const table = tableParagraphs(paragraphs);
-    return paragraphs
+    const display = mergeTitleParagraphBoxes(paragraphs, bodySize);
+    const table = tableParagraphs(display);
+    return display
       .filter((item) => !table.has(item) && !isCaptionParagraph(item))
       .map((item) => item.paragraph.text)
       .join("\n\n");
@@ -469,9 +516,12 @@ export function buildPageLayouts(
   options: LayoutOptions = {},
 ): PageLayout[] {
   const started = nowMs();
-  const boxed = pageParagraphs(sources);
   /** 每页的正文行（含成不了段落的公式碎片）：遮白时用来找正文行旁边散落的上下标。 */
   const bodyLines = pageLines(sources);
+  const bodySize = bodyFontSize(bodyLines);
+  const boxed = pageParagraphs(sources).map((paragraphs) =>
+    mergeTitleParagraphBoxes(paragraphs, bodySize),
+  );
   const pageTexts = boxed.map((paragraphs) =>
     paragraphs.map((item) => item.paragraph.text).join("\n\n"),
   );
@@ -502,7 +552,6 @@ export function buildPageLayouts(
     });
     groupStart = entries.length;
   };
-  const bodySize = bodyFontSize(bodyLines);
   const fonts = documentFonts(bodyLines, bodySize);
   boxed.forEach((paragraphs, pageIndex) => {
     const table = tableParagraphs(paragraphs);

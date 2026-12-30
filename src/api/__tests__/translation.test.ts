@@ -44,7 +44,7 @@ describe("translation API", () => {
     const pending = api.translatePaper(7, "全文", onProgress);
     const args = mocks.invoke.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(mocks.invoke.mock.calls[0]?.[0]).toBe("translate_paper");
-    expect(args).toMatchObject({ paperId: 7, fullText: "全文" });
+    expect(args).toMatchObject({ paperId: 7, fullText: "全文", overwrite: false });
 
     const channel = args.onProgress as { onmessage?: (p: TranslationProgress) => void };
     channel.onmessage?.({
@@ -90,6 +90,20 @@ describe("translation API", () => {
 
     const result = await pending;
     expect(result.map((s) => s.status)).toEqual(["done", "failed"]);
+  });
+
+  it("重新翻译把 overwrite 传给后端", async () => {
+    const api = await import("../translation");
+    mocks.invoke.mockResolvedValue([segment(0)]);
+
+    await api.translatePaper(7, "全文", vi.fn(), { overwrite: true });
+
+    expect(mocks.invoke).toHaveBeenLastCalledWith("translate_paper", {
+      paperId: 7,
+      fullText: "全文",
+      overwrite: true,
+      onProgress: expect.any(Object),
+    });
   });
 
   it("打开译文时的对账（P5B2/C1）：只读，带上按现在的切法要切的全文", async () => {

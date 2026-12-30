@@ -220,6 +220,7 @@ export async function openTranslation(paperId: number): Promise<void> {
 export async function startTranslation(
   paperId: number,
   getFullText: () => Promise<string>,
+  options: { overwrite?: boolean } = {},
 ): Promise<void> {
   const job = jobOf(paperId);
   if (job.translating || job.loading) {
@@ -235,7 +236,12 @@ export async function startTranslation(
     job.extracting = false;
     // 段落列表由后端的「开场」进度事件触发读取（见 onProgress），这里不抢跑：
     // 那时后端可能还没切分，读到的会是旧缓存。
-    job.segments = await translatePaper(paperId, fullText, (update) => onProgress(paperId, update));
+    job.segments = await translatePaper(
+      paperId,
+      fullText,
+      (update) => onProgress(paperId, update),
+      { overwrite: options.overwrite ?? false },
+    );
   } catch (error) {
     job.error = describeLlmError(error);
   } finally {

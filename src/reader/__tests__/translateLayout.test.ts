@@ -129,6 +129,32 @@ describe("段落 ↔ 翻译段的对位（buildPageLayouts）", () => {
     expect(blockViewOf(tail, states).text).not.toBe(blockViewOf(head, states).text);
   });
 
+  it("标题折行被后端接成一段：版面也合并成一个多行块，不再拆成两个一行块", () => {
+    const titleHead = "Evidential Graph Reasoning for LLM Factuality";
+    const titleTail = "of Retrieved Triples";
+    const body = "The body starts under the title. ".repeat(5).trim();
+    const pages = [
+      srcPage([
+        { text: titleHead, y: 700, size: 14, width: 420 },
+        { text: titleTail, x: 190, y: 684, size: 14, width: 180 },
+        wideLine(body, 660),
+      ]),
+    ];
+    const layouts = buildPageLayouts(pages, [`${titleHead} ${titleTail}`, body]);
+
+    expect(layouts[0]!.blocks).toHaveLength(2);
+    const title = layouts[0]!.blocks[0]!;
+    const squeeze = (text: string) => text.split(/\s+/u).filter(Boolean).join(" ");
+    expect(squeeze(title.sourceText)).toBe(squeeze(`${titleHead} ${titleTail}`));
+    expect(title.lineCount).toBe(2);
+    expect(title.segmentIndex).toBe(0);
+    expect(title.from).toBe(0);
+    expect(title.to).toBe(1);
+    const states = [segment({ translatedText: "中文标题完整地放回标题区。" }), segment({})];
+    expect(blockViewOf(title, states).oneLine).toBe(false);
+    expect(translationTextWithoutTables(pages)).toContain(`${titleHead} ${titleTail}`);
+  });
+
   it("段落里混进一条超出栏宽的行（栏内块 + 整宽块）：份额按面积分摊", () => {
     // 第二行一直排到 420（超出左栏的 296）：它不属于任何栏，自成整宽一块；
     // 一、三两行留在左栏，合成另一块——两块各拿按面积分摊的一截译文。

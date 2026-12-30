@@ -1630,11 +1630,15 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     expect(wrapper.find('[data-testid="translate-inplace-bar"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-layer-1"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译中…");
+    expect(wrapper.find('[data-testid="translate-retry"]').text()).toBe("翻译中…");
+    expect(wrapper.find('[data-testid="translate-retry"]').attributes("disabled")).toBeDefined();
 
     // 这一轮翻译结束。
     finish([]);
     await flushPromises();
     expect(wrapper.find('[data-testid="translate-start"]').text()).toBe("翻译全文");
+    expect(wrapper.find('[data-testid="translate-retry"]').text()).toBe("重新翻译");
+    expect(wrapper.find('[data-testid="translate-retry"]').attributes("disabled")).toBeUndefined();
 
     // 收起、再从工具栏展开：只是看译文，不会重新发起。
     await wrapper.find('[data-testid="translate-toggle"]').trigger("click");
@@ -1686,7 +1690,9 @@ describe("PdfReader M5→R5-B：全文翻译的入口（并排双栏，R5-B/B4 �
     await vi.waitFor(() => expect(mocks.translatePaper).toHaveBeenCalledTimes(1));
     // 送去对账的和送去翻译的是同一份全文。
     expect(mocks.translationNeedsResync).toHaveBeenCalledWith(7, expect.any(String));
-    expect(mocks.translatePaper).toHaveBeenCalledWith(7, expect.any(String), expect.any(Function));
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, expect.any(String), expect.any(Function), {
+      overwrite: false,
+    });
     expect(mocks.translatePaper.mock.calls[0]?.[1]).toBe(
       mocks.translationNeedsResync.mock.calls[0]?.[1],
     );

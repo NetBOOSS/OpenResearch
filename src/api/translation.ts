@@ -60,12 +60,14 @@ export function translatePaper(
   paperId: number,
   fullText: string,
   onProgress: (progress: TranslationProgress) => void,
+  options: { overwrite?: boolean } = {},
 ): Promise<TranslationSegment[]> {
   const channel = new Channel<TranslationProgress>();
   channel.onmessage = onProgress;
   return invoke<TranslationSegment[]>("translate_paper", {
     paperId,
     fullText,
+    overwrite: options.overwrite ?? false,
     onProgress: channel,
   });
 }

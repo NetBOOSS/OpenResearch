@@ -293,6 +293,18 @@ pub fn reset_running(conn: &Connection, paper_id: i64) -> Result<usize, String> 
     .map_err(|e| format!("复位中断段落失败：{e}"))
 }
 
+/// 把这篇文献的所有旧译文作废：重翻时后端不再按原文指纹复用它们。
+/// 段落原文先由 [`sync_segments`] 按当前全文重写；这里只负责把旧结果放回待译状态。
+pub fn invalidate_translations(conn: &Connection, paper_id: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE translations
+         SET translated_text = '', status = 'pending', model = '', updated_at = datetime('now')
+         WHERE paper_id = ?1",
+        [paper_id],
+    )
+    .map_err(|e| format!("作废旧译文失败：{e}"))
+}
+
 /// 一段翻译任务（prompt 在派发前就绪，任务里只做网络请求）。
 #[derive(Debug, Clone)]
 pub struct TranslateJob {

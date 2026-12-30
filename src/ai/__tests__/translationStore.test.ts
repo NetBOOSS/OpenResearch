@@ -95,7 +95,9 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
 
     await vi.waitFor(() => expect(report).toBeDefined());
     expect(fullText).toHaveBeenCalledTimes(1);
-    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function));
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function), {
+      overwrite: false,
+    });
     expect(store.jobOf(7).extracting).toBe(false);
     // 后端还没切分段落之前不读缓存（读了也是旧的）。
     expect(mocks.getPaperTranslation).not.toHaveBeenCalled();
@@ -363,6 +365,30 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobOf(7).segments[0]?.translatedText).toBe("译文");
   });
 
+  it("重新翻译仍防并发，并把 overwrite 交给后端", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([finished(0, "旧译文")]);
+    let resolveRestart: (segments: TranslationSegment[]) => void = () => undefined;
+    mocks.translatePaper.mockImplementation(
+      () =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          resolveRestart = resolve;
+        }),
+    );
+    await store.openTranslation(7);
+
+    const running = store.startTranslation(7, fullText, { overwrite: true });
+    await store.startTranslation(7, fullText, { overwrite: true });
+    expect(mocks.translatePaper).toHaveBeenCalledTimes(1);
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function), {
+      overwrite: true,
+    });
+
+    resolveRestart([finished(0, "新译文")]);
+    await running;
+    expect(store.jobOf(7).segments[0]?.translatedText).toBe("新译文");
+  });
+
   it("失败时给出原因，并恢复到可再次开始的状态", async () => {
     const store = await freshStore();
     mocks.getPaperTranslation.mockResolvedValue([]);
@@ -427,7 +453,9 @@ describe("resyncTranslation：缓存全译完、却对不上现在的切段", ()
     await store.resyncTranslation(7, fullText);
 
     expect(mocks.translationNeedsResync).toHaveBeenCalledWith(7, "全文文本");
-    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function));
+    expect(mocks.translatePaper).toHaveBeenCalledWith(7, "全文文本", expect.any(Function), {
+      overwrite: false,
+    });
     expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual(["并段之后的译文"]);
     expect(store.jobOf(7).translating).toBe(false);
     expect(store.jobOf(7).error).toBe("");

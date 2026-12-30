@@ -718,11 +718,18 @@ pub async fn translate_paper(
     state: State<'_, AppState>,
     paper_id: i64,
     full_text: String,
+    overwrite: Option<bool>,
     on_progress: Channel<TranslationProgress>,
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
-    run_translate_paper(&state, paper_id, full_text, |progress| {
-        let _ = on_progress.send(progress);
-    })
+    run_translate_paper(
+        &state,
+        paper_id,
+        full_text,
+        overwrite.unwrap_or(false),
+        |progress| {
+            let _ = on_progress.send(progress);
+        },
+    )
     .await
 }
 
@@ -731,6 +738,7 @@ pub async fn run_translate_paper(
     app: &AppState,
     paper_id: i64,
     full_text: String,
+    overwrite: bool,
     mut on_progress: impl FnMut(TranslationProgress),
 ) -> Result<Vec<crate::translate::TranslationSegment>, crate::llm::LlmError> {
     let segments = crate::llm::segment::split_into_segments(&full_text);
@@ -745,6 +753,10 @@ pub async fn run_translate_paper(
             .map_err(crate::llm::LlmError::api)?
             .ok_or_else(|| crate::llm::LlmError::api("文献不存在，可能已被删除。"))?;
         let _ = crate::translate::reset_running(&conn, paper_id).map_err(crate::llm::LlmError::api);
+        if overwrite {
+            crate::translate::invalidate_translations(&conn, paper_id)
+                .map_err(crate::llm::LlmError::api)?;
+        }
         let pending = crate::translate::sync_segments(&conn, paper_id, &segments)
             .map_err(crate::llm::LlmError::api)?;
         let jobs = pending
@@ -1768,7 +1780,7 @@ mod tests {
         let (app, server, _dir) = app_with_mock();
         let full_text = "第一段。\n\n第二段。";
 
-        let translate = |full_text: &'static str| {
+        let translate = |full_text: &'static str, overwrite: bool| {
             let app = Arc::clone(&app);
             let marks = Arc::new(std::sync::Mutex::new(Vec::new()));
             let sink = Arc::clone(&marks);
@@ -1777,6 +1789,7 @@ mod tests {
                     &app,
                     1,
                     full_text.to_string(),
+                    overwrite,
                     |event| {
                         sink.lock().expect("marks lock").push(Mark {
                             done: event.done,
@@ -1793,7 +1806,7 @@ mod tests {
             (segments, marks)
         };
 
-        let (segments, marks) = translate(full_text);
+        let (segments, marks) = translate(full_text, false);
         assert_eq!(segments.len(), 2);
         assert!(
             segments
@@ -1863,10 +1876,27 @@ mod tests {
             let conn = app.db.lock().expect("db lock");
             crate::translate::list_segments(&conn, 1).expect("list_segments")
         };
-        let (cached, marks) = translate(full_text);
+        let (cached, marks) = translate(full_text, false);
         assert_eq!(cached, stored);
         assert!(marks.is_empty(), "没有待译段就不该有进度事件：{marks:?}");
         assert_eq!(server.requests().len(), 3);
+
+        // 重新翻译：旧译文作废，同样的两段重新发给模型并覆盖缓存。
+        let (retranslated, marks) = translate(full_text, true);
+        assert_eq!(retranslated.len(), 2);
+        assert!(retranslated.iter().all(|s| s.status == "done"));
+        assert_eq!(
+            marks.first(),
+            Some(&Mark {
+                done: 0,
+                total: 2,
+                index: -1,
+                started: false,
+                ok: true
+            })
+        );
+        assert_eq!(marks.len(), 5, "{marks:?}");
+        assert_eq!(server.requests().len(), 5);
     }
 
     /// 收尾复查（P5B2/C1）：下一段的译文开头把上一段又译了一遍的，把下一段单独重译一次。
@@ -1909,6 +1939,7 @@ mod tests {
                     &app,
                     1,
                     full_text.to_string(),
+                    false,
                     |event| {
                         sink.lock().expect("events lock").push((
                             event.segment_index,
@@ -2014,7 +2045,13 @@ mod tests {
         let segments = {
             let app = Arc::clone(&app);
             run("translate_paper", move || {
-                tauri::async_runtime::block_on(run_translate_paper(&app, 1, halves.to_string(), |_| {}))
+                tauri::async_runtime::block_on(run_translate_paper(
+                    &app,
+                    1,
+                    halves.to_string(),
+                    false,
+                    |_| {},
+                ))
             })
         }
         .expect("translate_paper ok");

@@ -733,6 +733,11 @@ function startInplaceTranslation() {
   void startTranslation(props.paper.id, translationTextOf);
 }
 
+/** 丢掉缓存重跑整篇：进度和完成状态继续复用同一条任务反馈。 */
+function restartInplaceTranslation() {
+  void startTranslation(props.paper.id, translationTextOf, { overwrite: true });
+}
+
 // 译文段落变了（第一次切好段、重译后重读缓存）：排版保真的对位跟着重建。
 watch(
   () => translationJob.segments.map((segment) => segment.sourceText).join("\u0000"),
@@ -3524,6 +3529,20 @@ async function flushProgress() {
         @click="startInplaceTranslation"
       >
         {{ inplaceStartLabel }}
+      </button>
+      <button
+        type="button"
+        class="start-button"
+        data-testid="translate-retry"
+        :disabled="translationJob.translating || translationJob.loading"
+        :title="
+          translationJob.translating
+            ? '这一轮翻译正在跑：进度在左边显示，完成后按钮恢复可用'
+            : '丢掉当前译文缓存，从当前 PDF 重新翻译整篇并覆盖旧译文'
+        "
+        @click="restartInplaceTranslation"
+      >
+        {{ translationJob.translating ? "翻译中…" : "重新翻译" }}
       </button>
       <span
         v-if="translationJob.error !== '' || concurrencyError !== '' || includeTablesError !== ''"
