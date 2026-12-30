@@ -1,7 +1,10 @@
 # 更新下载加速：Gitee 镜像 — 前置校验与方案
 
 >
-> **2026-12-30 裁决后更新**：六项已定（OpenAPI `attach_files` + `GITEE_TOKEN`；公开仓库只镜像 Release 工件；清单允许仅 `platforms.*.url` 不同；保留最近 3 版；本地 `updater-log.jsonl` + 主动复制诊断、样本 < 30 报 `insufficient-sample`；授权回填 v0.4.4）。代码部分已实现并有单测（第 8 节）；外部步骤（建 Gitee 仓库、回填 v0.4.4、真机验收）等 `GITEE_TOKEN` 进环境——它现在不在环境里，按裁决停下回报。
+>
+> **2026-12-30 晚，全部完成**：令牌就位并校验（`projects` 权限）、`netboss/OpenResearch` 公开、v0.4.4 已回填（回读 4/4 一致）、真机从 Gitee 完成一次完整更新（下载 51,316,016 字节 26.2 秒，验签通过，装后包与权威 tar.gz 逐字节一致）。同一个 tar.gz GitHub 直拉 15 分钟只到 35.84 MiB（40.8 KB/s，折算全程约 20.5 分钟）。记录与两处要说明的事见第 9 节。
+>
+> **2026-12-30 裁决后更新**：六项已定（OpenAPI `attach_files` + `GITEE_TOKEN`；公开仓库只镜像 Release 工件；清单允许仅 `platforms.*.url` 不同；保留最近 3 版；本地 `updater-log.jsonl` + 主动复制诊断、样本 < 30 报 `insufficient-sample`；授权回填 v0.4.4）。代码部分已实现并有单测（第 8 节）。
 >
 > 原状态：前置校验完成，停在第三项（Gitee MCP 没有附件上传能力）。校验记录、方案与度量口径如下。
 >
@@ -50,7 +53,7 @@
 | `latest.json` | 1,084 | ~0 | — |
 | 合计 | | **102.42** | 占 1 GB 仓库上限 ≈ 10% |
 
-结论：单个文件都在限内。DMG 的余量是 46 MiB（按目前每版增长速度够用很多版，但要盯着；一旦 DMG 过 100 MiB，要么 GVP（200 MB），要么 DMG 不进镜像、只镜像 updater 需要的 tar.gz + sig + latest.json）。
+结论：单个文件都在限内。DMG 的余量是 46 MiB（按目前每版增长速度够用很多版，但要盯着；一旦 DMG 过 100 MiB，要么 GVP（200 MB），要么 DMG 不进镜像、只镜像 updater 需要的 tar.gz + sig + latest.json）。任务书里「DMG 47.52 MiB」是 `tauri build` 原始产物的大小（验收时重新打包 0.4.3 实测 47.52 MiB），发版脚本用补签后的 app 重建 DMG 后是 53.48 MiB。
 
 总量约束是更现实的问题：1 GB ÷ 102.42 MiB ≈ 10 版。GitHub 上现在 9 个 Release，镜像如果从 v0.4.4 开始背书全部历史，几版之后就满。同步脚本要带「只保留最近 N 版（建议 3）的 Release 及附件」的滚动清理，且清理只碰 Gitee。
 
@@ -234,6 +237,7 @@ MCP 服务器：`~/.codex/config.toml` 里的 `[mcp_servers.gitee]`，`url = htt
 | 件 | 位置 | 守着它的测试 |
 |---|---|---|
 | 同步脚本：找/建 Release → 生成镜像清单（`buildMirrorManifest`，只在脚本里，不再放进 `release-helpers`）→ 按 tar.gz / sig / DMG / latest.json 顺序上传（清单最后）→ 匿名直链回读校验 → `latest` 别名核对 → 滚动清理；`--from-github` 补发模式；`--dry-run` | `scripts/release-sync-gitee.mjs` | `src/__tests__/release-sync-gitee.test.ts`：对着本地假 Gitee（OpenAPI 路由 + 两次 302 的匿名下载链 + token 校验）跑 14 个用例：顺序、逐字节、别名被抢、回读损坏、清单被改、401 不泄露 token、无 token 零请求、清理边界、`--from-github` 的字节数核对 |
+| 首次回填暴露的真实差异：没有 Release 的 tag，`GET /releases/tags/{tag}` 实测是 **HTTP 200 + 正文 `null`**（不是文档说的 404）；脚本把它当作「不存在」，假 Gitee 也改成同样的行为 | 同上 | 同上（「首次同步」用例） |
 | 发版脚本接入：GitHub Release 成功后同步；失败 `die` 并给 `--from-github` 补发命令；`GITEE_SYNC=0` 显式跳过并大声提醒；试跑时 `--dry-run` 打印镜像清单 | `scripts/release.sh` | `release-helpers.test.ts` 里「两个端点 / 两个仓库」一致性用例 |
 | 多源端点：`[Gitee latest.json, GitHub latest.json]`；`pubkey` / `requireSignedVersion` 不动 | `src-tauri/tauri.conf.json` | 同上 |
 | 埋点落盘：追加 / 读尾部，半行坏行不传染 | `src-tauri/src/updater_log.rs`，命令 `record_updater_event` / `read_updater_log` | `cargo test updater_log`（3 条） |
@@ -241,4 +245,34 @@ MCP 服务器：`~/.codex/config.toml` 里的 `[mcp_servers.gitee]`，`url = htt
 | 检查 / 安装结束写事件；`lastSource` 给设置页 | `src/updater/store.ts` | `store.test.ts`「埋点」组（5 条） |
 | 设置页「本次更新来源」「复制诊断信息」 | `src/components/settings/UpdateSettings.vue` | `UpdateSettings.test.ts`（3 条） |
 
-还没做（等 `GITEE_TOKEN`）：用 MCP `create_repo` 建公开 `netboss/OpenResearch`（最小 README）；`node scripts/release-sync-gitee.mjs --tag v0.4.4 --from-github` 背书 v0.4.4（本机没有 v0.4.4 的 bundle，从 GitHub 拉约 102 MiB，按本机实测 GitHub 速度要几十分钟）；5.1 的真机验收与时长对比。
+## 9. 执行记录（2026-12-30 晚）
+
+**令牌**：从主理人的 `api_key.md` 取出 Gitee 的 Personal Access Token，写到 `~/.paper_reader/gitee.token`（600，32 字节 + 换行），全程没有 cat / echo 它；写 token 的脚本、校验脚本都只在进程内拼 URL，输出只有状态码、登录名和仓库名。校验：`GET /api/v5/user` → 200 `netboss`；`GET /api/v5/user/repos` → 200（这条要 `projects` 权限）；`GET /repos/netboss/OpenResearch`（带 token）→ `public: true`、`permission.admin: true`、默认分支 `master`。仓库是主理人在 19:46 建好的公开仓库，不用再动。
+
+**v0.4.4 回填**（19:56:59 → 19:58:48，共 1 分 49 秒）：没有走 `--from-github`。本机 `~/project/paper_reader/src-tauri/target/release/bundle/` 里就是发 v0.4.4 时的产物，三个二进制的 sha256 与 GitHub API 的 `digest` 字段**逐字节一致**（tar.gz `291492f3…`、.sig `455f4bde…`、DMG `d1a0637f…`），所以直接当权威字节上传，省掉 100 MiB 的 GitHub 下载。`latest.json` 用 GitHub 上的那份（经 API 资产接口取回，sha256 `140fcbf1…` 与 digest 一致）——它比本机 bundle 里的那份（881 字节）多了 203 字节，是 GitHub 上传后 100 秒又重新传过一次的版本，GitHub 是权威源，以它为准；其 `signature` 字段与本机权威 `.sig` 去空白后逐字节相同。脚本输出：`已创建 Gitee Release v0.4.4（id 1545735）`，四个附件按 tar.gz → .sig → DMG → latest.json 上传，回读校验 4/4 一致，`latest` 别名指向 v0.4.4，清理 0 个。
+
+**真机验收**。做法：把版本号临时改成 0.4.3、在 `checkSilentlyOnStartup` 里临时加「发现新版本就直接 `installUpdate()`」（不提交，构建完就 `git checkout` 还原），`pnpm tauri build` 出一个真实的 release `.app`（2 分 46 秒，两个端点都已烘进二进制），复制一份到 `~/or-acceptance-run/`。启动它，让它自己走一遍：静默检查 → 从 Gitee 拿清单 → 下载 → 验签 → 安装（替换自己的 .app）→ 自动重启。结果（应用自己的埋点，`updater-log.jsonl`）：
+
+```
+{"kind":"check","outcome":"available","source":"gitee","version":"0.4.4","currentVersion":"0.4.3","ms":541,...}
+{"kind":"install","outcome":"installed","source":"gitee","version":"0.4.4","bytes":51316016,"ms":26190,"speedBps":1959374,...}
+```
+
+装完的包：`Info.plist` 是 0.4.4；主程序与 sidecar 的 sha256、文件总数（207）都与权威 tar.gz 解出来的逐一相同；重启后的进程就是这个 0.4.4 包。验签通过的证据是安装成功本身——`requireSignedVersion` 开着，版本或字节对不上会抛 `SignedVersionMismatch` / `Minisign(InvalidSignature)`，不会有 install 事件。
+
+**时长对比（同一个 51,316,016 字节的 tar.gz）**：
+
+| 来源 | 方法 | 结果 |
+|---|---|---|
+| Gitee | 应用内更新器（reqwest，两次 302） | 下载 + 安装 26.19 秒，平均 1.96 MB/s；清单检查 541 毫秒 |
+| Gitee | curl 匿名直链独立复测 | 26.5 秒，平均 1.85 MiB/s，TTFB 0.81 秒 |
+| GitHub | curl 匿名直链，15 分钟封顶采样 | 900 秒收到 37,580,905 字节（35.84 MiB，**没下完**），平均 40.8 KB/s；按此速度全程约 **20.5 分钟** |
+
+约 46 倍。
+
+**两处要如实说明**：
+
+1. 安装不是人点的「下载并安装」，是临时钩子在发现新版本后直接调 `installUpdate()`。钩子只在 0.4.3 伪装包里，源码已还原、工作区干净；伪装包和测试副本都已删除。走的是真实的插件、真实的 Gitee 地址、真实的签名字节。
+2. 原计划用 `HOME=/tmp/...` 隔离启动，让验收进程不碰主理人真实数据目录。实际完成更新的那个进程不是我从 shell 起的（我起的那个被工具回收进程组时杀掉了，没走到检查），而是 20:05:31 从 Finder 双击打开的那份副本（LaunchServices 日志：Finder 切到前台 → launchd 以 GUI 会话拉起 pid 15450），所以它用的是真实 `HOME`。影响：真实数据目录里多了两行埋点（就是上面那两行，已删掉、恢复原状——这个文件就是它新建的）、`bridge.runtime` / `bridge.sock` 两个运行时文件（应用每次启动都会建，下一次正常启动照常处理）；`library.db` 修改时间仍是 19:42，没有被写；重启后的 0.4.4 进程跑了约 5 分钟后被我结束。
+
+剩下的就是按第 5.2 节的口径观察两周。
