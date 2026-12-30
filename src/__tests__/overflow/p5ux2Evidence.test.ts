@@ -565,27 +565,37 @@ describe.skipIf(!RUN)("五期 UX2 取证：底色定位（A）与右栏层次（
         await page.waitForTimeout(1500);
         const snapshot = await readSnapshot(page);
         // 挑一条底色跨行的（一行一个矩形）：按原文长度排，逐条落过去试，头一条底色 ≥ 2 行的就用它。
+        // v0.4.5 起要点 / 数据 / 结果的原文只是段头，盖不住整段就退到 paragraph（只画框、没有底色）：
+        // 一条染底色的都挑不到时，就拿退到段的那一条量框的稳定性（读数里如实记 tier）。
         const { picks } = await collectPicks(page, snapshot, 60);
         const candidates = picks
           .filter((p) => p.kind !== "section")
           .sort((a, b) => [...b.needle].length - [...a.needle].length)
           .slice(0, 12);
         let chosen: { pick: Pick; landing: LandingReading } | null = null;
+        let singleLine: { pick: Pick; landing: LandingReading } | null = null;
+        let degraded: { pick: Pick; landing: LandingReading } | null = null;
         for (const candidate of candidates) {
           await clickPick(page, candidate);
           const landing = await waitLanding(page, "落点亮起来");
-          if (landing.tier === "hit" && landing.tints.length >= 2) {
-            chosen = { pick: candidate, landing };
-            break;
+          if (landing.tier === "hit") {
+            if (landing.tints.length >= 2) {
+              chosen = { pick: candidate, landing };
+              break;
+            }
+            singleLine ??= { pick: candidate, landing };
+          } else if (landing.tier === "paragraph") {
+            degraded ??= { pick: candidate, landing };
           }
         }
-        // 一条跨行的都没有：退回最长的那一条（读数里如实记 tints）。
-        const long = chosen?.pick ?? candidates[0]!;
+        // 一条跨行的都没有：退回只染一行的；染不了的都没有：退回退到段的那一条（读数里如实记 tier / tints）。
+        const long = chosen?.pick ?? singleLine?.pick ?? degraded?.pick ?? candidates[0]!;
         let first = chosen?.landing ?? null;
         if (!first) {
           await clickPick(page, long);
           first = await waitLanding(page, "落点亮起来");
         }
+        const tinted = first.tier === "hit";
         await shot(page, "p5ux2-a2-0-landed.png");
         const stageReadings: Record<string, unknown> = {};
         const sample = async (stage: string, action: () => Promise<void>) => {
@@ -645,7 +655,14 @@ describe.skipIf(!RUN)("五期 UX2 取证：底色定位（A）与右栏层次（
                 needle: excerpt(long.needle, 120),
                 page: long.page,
               },
-              first: { tier: first.tier, tintCount: first.tints.length },
+              first: {
+                tier: first.tier,
+                tag: first.tag,
+                tintCount: first.tints.length,
+                kind: long.kind,
+                // 要点退到段（只画框）是 v0.4.5 起的设计：这里如实记下是不是这种情况。
+                degradedPoint: first.tier === "paragraph" && long.kind !== "section",
+              },
               stages: stageReadings,
               final: { ...final, misalign: finalMisalign },
               pageErrors,
@@ -655,10 +672,16 @@ describe.skipIf(!RUN)("五期 UX2 取证：底色定位（A）与右栏层次（
           ),
         );
         // 跨行：这条要点底色不止一行（一行一矩形）；样本里最长的也不跨行时如实记下（tintCount）。
-        expect(first.tier).toBe("hit");
-        expect(first.tints.length).toBeGreaterThanOrEqual(
-          process.env.P5UX2_MULTILINE_STRICT === "0" ? 1 : 2,
-        );
+        if (tinted) {
+          expect(first.tints.length).toBeGreaterThanOrEqual(
+            process.env.P5UX2_MULTILINE_STRICT === "0" ? 1 : 2,
+          );
+        } else {
+          // 只画框的那一档：没有底色，标签如实写「定位到段」。
+          expect(first.tier).toBe("paragraph");
+          expect(first.tints.length).toBe(0);
+          expect(first.tag).toBe("定位到段");
+        }
         for (const [stage, reading] of Object.entries(stageReadings) as Array<
           [string, Record<string, unknown>]
         >) {
@@ -666,12 +689,16 @@ describe.skipIf(!RUN)("五期 UX2 取证：底色定位（A）与右栏层次（
           expect(reading.maxFrames, `${stage}：不止一个框`).toBe(1);
           expect(reading.shown, `${stage}：做完之后落点没亮着`).toBe(true);
           expect(reading.landingCount, `${stage}：做完之后层数`).toBe(1);
+          if (!tinted) {
+            expect(reading.tier, `${stage}：只画框的那一档档位变了`).toBe("paragraph");
+            expect(reading.tintCount, `${stage}：只画框的那一档冒出了底色`).toBe(0);
+          }
           expect(
-            reading.maxMisalign ?? 99,
+            reading.maxMisalign ?? (tinted ? 99 : 0),
             `${stage}：有残影（底色离开命中文字）`,
           ).toBeLessThanOrEqual(2);
         }
-        expect(finalMisalign ?? 99).toBeLessThanOrEqual(2);
+        expect(finalMisalign ?? (tinted ? 99 : 0)).toBeLessThanOrEqual(2);
         expect(pageErrors).toEqual([]);
       } finally {
         await context.close();

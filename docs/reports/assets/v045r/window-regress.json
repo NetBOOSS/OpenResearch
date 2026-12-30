@@ -1,0 +1,69 @@
+{
+  "tag": "regress",
+  "steps": [
+    {
+      "step": "section-page",
+      "tier": "hit",
+      "tag": "",
+      "tints": 1,
+      "tintedText": "1 Introduction"
+    },
+    {
+      "step": "term",
+      "term": "证据图推理 · Evidential Graph Reasoning",
+      "tier": "hit",
+      "tag": "",
+      "tints": 1,
+      "tintedText": "Evidential Graph Reasoning for LLM Factuality: A Belief-Function Fusionof Retrieved Triples"
+    },
+    {
+      "step": "relation",
+      "relation": "证据图推理Dempster–Shafer推理器p1 ↗",
+      "tier": "hit",
+      "tag": "",
+      "tints": 1,
+      "page": "1"
+    },
+    {
+      "step": "translate-pane",
+      "pane": true,
+      "layers": 2,
+      "textBlocks": [
+        14,
+        8
+      ],
+      "blocks": [
+        14,
+        8
+      ],
+      "firstText": "面向大语言模型事实性的证据图推理：一种基于检索三元组的信度函数融合方法Afshin Sadeghi1* Sebastian Schmidt1 Sujan Sai Gannamaneni1 Michael Mock1,21 AI 保障与评估（"
+    },
+    {
+      "step": "home-cover",
+      "home": {
+        "home": {
+          "width": 680,
+          "height": 768,
+          "top": 0
+        },
+        "pane": {
+          "width": 680,
+          "height": 768,
+          "top": 0
+        },
+        "composer": {
+          "width": 592,
+          "height": 158,
+          "top": 147.59375
+        }
+      },
+      "back": {
+        "home": false,
+        "covered": false,
+        "rendered": true,
+        "pageNumber": "1"
+      }
+    }
+  ],
+  "pageErrors": []
+}

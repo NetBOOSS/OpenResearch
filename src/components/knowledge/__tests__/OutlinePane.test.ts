@@ -651,6 +651,8 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
       9,
       2,
       "Retrieved triples form the evidence context.",
+      // 锚只是来源段的段头：按「段」发，阅读器盖不住整段时只画框（v0.4.5 验收第 3 条）。
+      "paragraph",
     );
     // 第 2 段的锚还没报上来：落到这一节开头。
     await points[1]!.trigger("click");
@@ -748,7 +750,7 @@ describe("OutlinePane：每一节的内容（P5E2/F2、F3）", () => {
     // 出处页码与跳转：都走要点的落点（锚的页 + 锚里的原文，跟要点同一副面孔）。
     expect(results[0]!.find("[data-testid='outline-point-page']").text()).toBe("p2");
     await results[0]!.trigger("click");
-    expect(mocks.requestKnowledgeJump).toHaveBeenLastCalledWith(9, 2, "y");
+    expect(mocks.requestKnowledgeJump).toHaveBeenLastCalledWith(9, 2, "y", "paragraph");
     // 没有数据与结果的节：这一块不出现。
     publishReader({
       currentKey: KEY["Method"]!,

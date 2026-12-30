@@ -11,18 +11,31 @@ export interface KnowledgeJump {
   page: number;
   /** 要在页面上闪一下的实体原文（主语优先，找不到再试宾语由调用方决定）。 */
   text: string;
+  /**
+   * 这段原文的来头。给了 "paragraph"：它只是「来源段」的段头（脉络的要点 / 数据 / 结果，
+   * 锚记的是这一段头一两行的原文），不是要染底色的那一句——命中只盖住段的一部分时阅读器
+   * 只画蓝框、标「定位到段」，不拿段头冒充那一句（v0.4.5 验收第 3 条）。不给：原文就是
+   * 要染的那一句本身（节名、术语、关系的主语），命中就染。
+   */
+  scope?: "paragraph";
   nonce: number;
 }
 
 /** 最近一次跳转请求；null = 没有待处理的。PdfReader watch 它。 */
 export const knowledgeJump = ref<KnowledgeJump | null>(null);
 
-export function requestKnowledgeJump(paperId: number, page: number, text: string): void {
+export function requestKnowledgeJump(
+  paperId: number,
+  page: number,
+  text: string,
+  scope?: "paragraph",
+): void {
   const current = knowledgeJump.value;
   knowledgeJump.value = {
     paperId,
     page: Math.max(1, Math.round(page)),
     text,
+    ...(scope === undefined ? {} : { scope }),
     nonce: (current?.nonce ?? 0) + 1,
   };
 }

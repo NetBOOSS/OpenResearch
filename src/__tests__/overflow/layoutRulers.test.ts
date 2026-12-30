@@ -10,6 +10,9 @@
  * - A2 左栏目录行悬停：行高、名字宽度、下一行的 y 都不变。操作钮原先悬停才进文档流，22px 的钮把
  *   行高从 31.5 撑到 34px、名字让出 77px、下面的行整体下移。
  * - A3 并排译文时书签栏是浮层：不占两栏的宽度。原先并排时整栏不渲染，点「书签」没反应。
+ * - A4 开着文献点左栏「一起科研吧」：首页铺满中间区、盖住阅读器，输入框在视口里。原先首页
+ *   是 flex 子项，和被盖住（visibility: hidden、照旧占位）的阅读器分高度，只剩标题那一截
+ *   （v0.4.5 验收第 10 条）。
  *
  * 运行环境与 overflow.test.ts 相同（Vite 开发服务器 + 本机 Google Chrome + 假后端），进门禁。
  * 只跑假后端。设了 OVERFLOW_OUT_DIR 就把截图和读数落盘（取证用）。
@@ -696,4 +699,127 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3�
       `${String(error)}\n\ntestids: ${ids}\n`,
     );
   }
+
+  /**
+   * 开着文献时点「一起科研吧」之后的版面（整段送进页面执行，不引用模块里的东西）：
+   * 首页与中栏的盒子、被盖住的阅读器、输入框与历史会话区的盒子。
+   */
+  function readHomeCover() {
+    const rect = (el: Element | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        right: r.right,
+        bottom: r.bottom,
+      };
+    };
+    const home = document.querySelector('[data-testid="home-view"]');
+    const pane = document.querySelector('[data-testid="reader-pane"]');
+    const reader = document.querySelector(".pdf-reader");
+    const style = home ? getComputedStyle(home) : null;
+    return {
+      home: rect(home),
+      pane: rect(pane),
+      reader: rect(reader),
+      readerCovered: reader?.classList.contains("covered") ?? null,
+      readerVisibility: reader ? getComputedStyle(reader).visibility : null,
+      title: document.querySelector(".home-title")?.textContent ?? "",
+      composer: rect(document.querySelector('[data-testid="home-composer"]')),
+      input: rect(document.querySelector('[data-testid="home-input"]')),
+      history: rect(document.querySelector('[data-testid="home-history"]')),
+      position: style?.position ?? null,
+      zIndex: style?.zIndex ?? null,
+      backgroundColor: style?.backgroundColor ?? null,
+      clientHeight: home?.clientHeight ?? 0,
+      scrollHeight: home?.scrollHeight ?? 0,
+    };
+  }
+
+  describe("A4 开着文献点「一起科研吧」：首页铺满中间区、盖住阅读器（v0.4.5 验收第 10 条）", () => {
+    for (const theme of THEMES) {
+      const fileStem = `v045r-a4-home-cover-${theme}`;
+      it(`${theme === "dark" ? "深色" : "浅色"}：首页与中栏一样大，输入框 / 历史会话在视口里；阅读器被盖住仍挂着，回列表后原样露出`, async () => {
+        const { context, page, pageErrors } = await openPage(theme);
+        try {
+          await openView(page, "reader", FAKE_VIEW_OPTIONS);
+          const readerBefore = (await page.evaluate(readHomeCover)).reader;
+          expect(readerBefore, "阅读器没开").not.toBeNull();
+          await page.locator(tid("sidebar-home-entry")).click();
+          await waitFor(page, "首页", () => !!document.querySelector('[data-testid="home-view"]'));
+          await page.waitForTimeout(300);
+          const cover = (await page.evaluate(readHomeCover)) as ReturnType<typeof readHomeCover>;
+          // 首页是盖住中栏的整页视图：铺满中栏、不透明、压在阅读器上。
+          expect(cover.position).toBe("absolute");
+          expect(cover.zIndex).toBe("2");
+          const background = cover.backgroundColor ?? "";
+          expect(
+            background === "" ||
+              background === "transparent" ||
+              (background.startsWith("rgba") && background.endsWith(", 0)")),
+            "首页底色要不透明，不然被盖住的阅读器透出来",
+          ).toBe(false);
+          expect(cover.home).not.toBeNull();
+          expect(cover.pane).not.toBeNull();
+          expect(Math.abs(cover.home!.height - cover.pane!.height)).toBeLessThanOrEqual(1);
+          expect(Math.abs(cover.home!.top - cover.pane!.top)).toBeLessThanOrEqual(0.5);
+          expect(Math.abs(cover.home!.left - cover.pane!.left)).toBeLessThanOrEqual(0.5);
+          expect(
+            cover.clientHeight,
+            "首页自己不被压矮（原先只剩标题那一截 84px）",
+          ).toBeGreaterThanOrEqual(cover.pane!.height - 1);
+          // 标题、输入框、历史会话区都在首页的盒子里、都在视口里。
+          expect(cover.title).toContain("一起科研吧");
+          for (const [name, box] of [
+            ["输入框", cover.composer],
+            ["输入区", cover.input],
+            ["历史会话", cover.history],
+          ] as const) {
+            expect(box, `${name}没渲染`).not.toBeNull();
+            expect(box!.height, `${name}被压扁`).toBeGreaterThan(20);
+            expect(box!.top, `${name}伸出首页顶`).toBeGreaterThanOrEqual(cover.home!.top);
+            expect(box!.bottom, `${name}伸出首页底`).toBeLessThanOrEqual(cover.home!.bottom);
+          }
+          // 阅读器只是被盖住（visibility: hidden），没有卸载。
+          expect(cover.readerCovered).toBe(true);
+          expect(cover.readerVisibility).toBe("hidden");
+          expect(
+            Math.abs((cover.reader?.height ?? 0) - (readerBefore?.height ?? 0)),
+          ).toBeLessThanOrEqual(1);
+
+          const report = await page.evaluate(measureOverflow);
+          await saveEvidence(page, fileStem, { cover, report }, report, pageErrors);
+          expect(
+            report.findings,
+            `${theme} 主题下有 ${report.findings.length} 处问题\n${formatFindings(report)}`,
+          ).toEqual([]);
+          expect(pageErrors).toEqual([]);
+
+          // 点左栏树里正在读的那一篇（阅读时范围钮不切视图）：阅读器原样露出（盖住时没卸载、没重建）。
+          await page.locator(tid("tree-paper-1")).click();
+          await waitFor(
+            page,
+            "阅读器露出",
+            () =>
+              !!document.querySelector(".pdf-reader") &&
+              !document.querySelector(".pdf-reader")!.classList.contains("covered"),
+          );
+          await page.waitForTimeout(300);
+          const back = (await page.evaluate(readHomeCover)) as ReturnType<typeof readHomeCover>;
+          expect(back.home, "回阅读器后首页该撤掉").toBeNull();
+          expect(back.readerCovered).toBe(false);
+          expect(back.readerVisibility).toBe("visible");
+          expect(back.reader?.height, "阅读器还是原来那么大").toBeCloseTo(readerBefore!.height, 0);
+        } catch (error) {
+          await saveFailureState(page, fileStem, error);
+          throw error;
+        } finally {
+          await context.close();
+        }
+      }, 180_000);
+    }
+  });
 });

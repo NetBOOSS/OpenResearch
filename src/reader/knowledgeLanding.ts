@@ -2,10 +2,11 @@
  * 知识跳转的落点：在页面上找一段原文、找它所在的段落（五期第 3 批 E 线，P5B3/E2 的
  * 纯函数部分）。滚动、画框在阅读器（PdfReader 的 landKnowledgeJump）。
  *
- * 「脉络」点节名、「知识」标签 / 3D 全屏点「跳出处」、科研大脑详情的来源行，落到正文
+ * 「脉络」点节名 / 要点、「知识」标签 / 3D 全屏点「跳出处」、科研大脑详情的来源行，落到正文
  * 只承诺到段：先在那一页的文本层里找原文（现成的 resolveMarkOffsets，认得换行与
  * 断词的差异），找到就把命中滚到视口中间、闪一下，再把包含命中的原文段落框出来
  * （段落矩形取自排版保真的版面）；文本层里找不到的，退回按缓存页文本的段落锚点定位。
+ * 要点 / 数据 / 结果的原文只是来源段的段头：盖不住整段时只画框（见 landingTierOf）。
  */
 import { pageTextOf, pointOfOffset, rectOf, resolveMarkOffsets, type TextRange } from "./textMarks";
 import type { PageTextIndex, ParagraphAnchor } from "./text";
@@ -175,9 +176,31 @@ export const LANDING_FRAME_PAD = 3;
 export const LANDING_FRAME_BORDER = 2;
 
 /**
+ * 段的定位头是否盖住了整个段（版面里包含它的那些块里有没有一块被它盖住）。只盖住段头
+ * 时底色会指到别的句子上（v0.4.5 验收第 3 条：要点的锚是段的第一两行，染上去像是落在了
+ * 段头那句上）——调用方据此只画蓝框。版面里对不上块（版面没建出来、或块的原文与文本层
+ * 有出入）判不了，当作盖住了：照旧当命中，总比什么都不画强。
+ */
+function hitCoversBlock(layout: PageLayout | undefined, hitText: string): boolean {
+  const hit = skeletonOf(hitText).text;
+  if (!layout || hit.length < 4) {
+    return true;
+  }
+  const blocks = blocksForText(layout, hitText);
+  if (blocks.length === 0) {
+    return true;
+  }
+  // 段头最多 70 个字、不截半个词：块比它长出这么一截（一成再加几个字）就认它只是段头。
+  return blocks.some((block) => skeletonOf(block.sourceText).text.length <= hit.length * 1.1 + 8);
+}
+
+/**
  * 这一次跳转落在哪一档：文本层里有命中是 hit；没有就看缓存页文本里有没有包含它的段
  * （段还得在版面里找得到块，找不到也算只有页）；再没有就只剩页（这一页得有版面块）；
  * 都没有返回 null（不画，提示未找到出处）。
+ *
+ * `scope` 给了 "paragraph"：原文是段的定位头而不是要染的那一句，命中只盖住段头时不算 hit，
+ * 退到 paragraph（只画蓝框、标「定位到段」）。
  */
 export function landingTierOf(
   page: number,
@@ -185,11 +208,15 @@ export function landingTierOf(
   layerText: string | null,
   pageText: PageTextIndex | null,
   layout: PageLayout | undefined,
+  scope?: "paragraph",
 ): LandingState | null {
   const quote = needle.trim();
   if (quote !== "" && layerText !== null) {
     const hit = findTextInLayer(layerText, quote);
     if (hit) {
+      if (scope === "paragraph" && !hitCoversBlock(layout, hit.text)) {
+        return { tier: "paragraph", page, start: 0, end: 0, text: hit.text };
+      }
       return { tier: "hit", page, start: hit.start, end: hit.end, text: hit.text };
     }
   }

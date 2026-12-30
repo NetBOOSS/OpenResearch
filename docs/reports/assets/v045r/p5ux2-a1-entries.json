@@ -1,0 +1,2307 @@
+[
+  {
+    "at": 1,
+    "kind": "section",
+    "section": "1 引言",
+    "needle": "1 Introduction",
+    "anchorPage": 1,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 1,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        372.5,
+        464.3,
+        9,
+        16.2
+      ],
+      [
+        372.5,
+        463.3,
+        9,
+        18
+      ],
+      [
+        380.7,
+        464.3,
+        4.5,
+        16.2
+      ],
+      [
+        380.7,
+        463.3,
+        4.5,
+        18
+      ],
+      [
+        396.9,
+        463.3,
+        88,
+        18
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        372.5,
+        464.3,
+        9,
+        16.2
+      ],
+      [
+        372.5,
+        463.3,
+        9,
+        18
+      ],
+      [
+        380.7,
+        464.3,
+        4.5,
+        16.2
+      ],
+      [
+        380.7,
+        463.3,
+        4.5,
+        18
+      ],
+      [
+        396.9,
+        463.3,
+        88,
+        18
+      ]
+    ],
+    "tintsSettled": [
+      [
+        372.5,
+        463.3,
+        112.4,
+        18
+      ]
+    ],
+    "tints": [
+      [
+        372.5,
+        463.3,
+        112.4,
+        18
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5,
+      "top": 7.765625,
+      "right": 5,
+      "bottom": 4.984375
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 776,
+    "screenshot": "p5ux2-a1-01.png"
+  },
+  {
+    "at": 2,
+    "kind": "point",
+    "section": "1 引言",
+    "needle": "In claim verification, retrieval-augmented generation (RAG) reduces",
+    "anchorPage": 1,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 1,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        395.6,
+        377.6,
+        252.2,
+        13.5
+      ],
+      [
+        395.6,
+        376.6,
+        252.2,
+        15
+      ],
+      [
+        395.6,
+        392.8,
+        122,
+        15
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        395.6,
+        377.6,
+        252.2,
+        13.5
+      ],
+      [
+        395.6,
+        376.6,
+        252.2,
+        15
+      ],
+      [
+        395.6,
+        392.8,
+        122,
+        15
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 622,
+    "screenshot": "p5ux2-a1-02.png"
+  },
+  {
+    "at": 3,
+    "kind": "point",
+    "section": "1 引言",
+    "needle": "We propose Evidential Graph Reasoning, a Dempster–Shafer reasoner",
+    "anchorPage": 1,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 1,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        395,
+        394,
+        250.6,
+        13.5
+      ],
+      [
+        395,
+        393,
+        250.6,
+        15
+      ],
+      [
+        395.6,
+        409.2,
+        154.6,
+        15
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        395,
+        394,
+        250.6,
+        13.5
+      ],
+      [
+        395,
+        393,
+        250.6,
+        15
+      ],
+      [
+        395.6,
+        409.2,
+        154.6,
+        15
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 620,
+    "screenshot": "p5ux2-a1-03.png"
+  },
+  {
+    "at": 4,
+    "kind": "data",
+    "section": "1 引言",
+    "needle": "Across AVeriTeC and PubHealth, with three language models, we find a",
+    "anchorPage": 1,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 1,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        395.1,
+        410,
+        249.7,
+        13.5
+      ],
+      [
+        395.1,
+        409,
+        249.7,
+        15
+      ],
+      [
+        395.6,
+        425.2,
+        155.5,
+        15
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        395.1,
+        410,
+        249.7,
+        13.5
+      ],
+      [
+        395.1,
+        409,
+        249.7,
+        15
+      ],
+      [
+        395.6,
+        425.2,
+        155.5,
+        15
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 565,
+    "screenshot": "p5ux2-a1-04.png"
+  },
+  {
+    "at": 5,
+    "kind": "relation",
+    "section": "1 引言",
+    "needle": "Evidential Graph Reasoning",
+    "anchorPage": 1,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 1,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 1,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        372.6,
+        164.2,
+        238.5,
+        22
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        372.6,
+        164.2,
+        238.5,
+        22
+      ]
+    ],
+    "tintsSettled": [
+      [
+        372.6,
+        164.2,
+        238.5,
+        22
+      ]
+    ],
+    "tints": [
+      [
+        372.6,
+        164.2,
+        238.5,
+        22
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.015625,
+      "top": 6.65625,
+      "right": 381.28125,
+      "bottom": 26.921875
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 885,
+    "screenshot": "p5ux2-a1-05.png"
+  },
+  {
+    "at": 6,
+    "kind": "section",
+    "section": "2 相关工作",
+    "needle": "2 Related Work",
+    "anchorPage": 2,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 2,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        691.5,
+        463.8,
+        9,
+        16.2
+      ],
+      [
+        691.5,
+        462.8,
+        9,
+        18
+      ],
+      [
+        699.6,
+        463.8,
+        4.5,
+        16.2
+      ],
+      [
+        699.6,
+        462.8,
+        4.5,
+        18
+      ],
+      [
+        715.8,
+        462.8,
+        96.6,
+        18
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        691.5,
+        463.8,
+        9,
+        16.2
+      ],
+      [
+        691.5,
+        462.8,
+        9,
+        18
+      ],
+      [
+        699.6,
+        463.8,
+        4.5,
+        16.2
+      ],
+      [
+        699.6,
+        462.8,
+        4.5,
+        18
+      ],
+      [
+        715.8,
+        462.8,
+        96.6,
+        18
+      ]
+    ],
+    "tintsSettled": [
+      [
+        691.5,
+        462.8,
+        120.9,
+        18
+      ]
+    ],
+    "tints": [
+      [
+        691.5,
+        462.8,
+        120.9,
+        18
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.015625,
+      "top": 7.59375,
+      "right": 4.984375,
+      "bottom": 4.984375
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 677,
+    "screenshot": "p5ux2-a1-06.png"
+  },
+  {
+    "at": 7,
+    "kind": "point",
+    "section": "2 相关工作",
+    "needle": "Decompositional Fact Verification: FactScore (Min et al., 2023) is a",
+    "anchorPage": 2,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 2,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        706.3,
+        282.3,
+        213.6,
+        14.8
+      ],
+      [
+        706.3,
+        281.3,
+        213.6,
+        16
+      ],
+      [
+        919.8,
+        282.3,
+        67.7,
+        14.8
+      ],
+      [
+        919.8,
+        281.3,
+        67.7,
+        16
+      ],
+      [
+        691,
+        299.7,
+        128.5,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        706.3,
+        282.3,
+        213.6,
+        14.8
+      ],
+      [
+        706.3,
+        281.3,
+        213.6,
+        16
+      ],
+      [
+        919.8,
+        282.3,
+        67.7,
+        14.8
+      ],
+      [
+        919.8,
+        281.3,
+        67.7,
+        16
+      ],
+      [
+        691,
+        299.7,
+        128.5,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 720,
+    "screenshot": "p5ux2-a1-07.png"
+  },
+  {
+    "at": 8,
+    "kind": "point",
+    "section": "2 相关工作",
+    "needle": "Decompositional Fact Verification: FactScore (Min et al., 2023) is a",
+    "anchorPage": 2,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 2,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        706.3,
+        282.3,
+        213.6,
+        14.8
+      ],
+      [
+        706.3,
+        281.3,
+        213.6,
+        16
+      ],
+      [
+        919.8,
+        282.3,
+        67.7,
+        14.8
+      ],
+      [
+        919.8,
+        281.3,
+        67.7,
+        16
+      ],
+      [
+        691,
+        299.7,
+        128.5,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        706.3,
+        282.3,
+        213.6,
+        14.8
+      ],
+      [
+        706.3,
+        281.3,
+        213.6,
+        16
+      ],
+      [
+        919.8,
+        282.3,
+        67.7,
+        14.8
+      ],
+      [
+        919.8,
+        281.3,
+        67.7,
+        16
+      ],
+      [
+        691,
+        299.7,
+        128.5,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 566,
+    "screenshot": "p5ux2-a1-08.png"
+  },
+  {
+    "at": 9,
+    "kind": "data",
+    "section": "2 相关工作",
+    "needle": "Conflict-aware Verification: AVeriTeC (Schlichtkrull et al., 2023), a",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 27,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        387.4,
+        227.7,
+        95.3,
+        14.8
+      ],
+      [
+        387.4,
+        226.7,
+        95.3,
+        16
+      ],
+      [
+        482.6,
+        227.7,
+        4.1,
+        14.8
+      ],
+      [
+        482.6,
+        226.7,
+        4.1,
+        16
+      ],
+      [
+        499.2,
+        227.7,
+        79.9,
+        14.8
+      ],
+      [
+        499.2,
+        226.7,
+        79.9,
+        16
+      ],
+      [
+        579,
+        227.7,
+        4.1,
+        14.8
+      ],
+      [
+        579,
+        226.7,
+        4.1,
+        16
+      ],
+      [
+        609.5,
+        227.7,
+        59,
+        14.8
+      ],
+      [
+        609.5,
+        226.7,
+        59,
+        16
+      ],
+      [
+        372,
+        246,
+        83,
+        14.8
+      ],
+      [
+        372,
+        245,
+        83,
+        16
+      ],
+      [
+        455.1,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        455.1,
+        245,
+        4.1,
+        16
+      ],
+      [
+        464.6,
+        246,
+        10.9,
+        14.8
+      ],
+      [
+        464.6,
+        245,
+        10.9,
+        16
+      ],
+      [
+        475.5,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        475.5,
+        245,
+        4.1,
+        16
+      ],
+      [
+        485.1,
+        246,
+        18.5,
+        14.8
+      ],
+      [
+        485.1,
+        245,
+        18.5,
+        16
+      ],
+      [
+        503.5,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        503.5,
+        245,
+        4.1,
+        16
+      ],
+      [
+        513,
+        246,
+        39,
+        14.8
+      ],
+      [
+        513,
+        245,
+        39,
+        16
+      ],
+      [
+        552,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        552,
+        245,
+        4.1,
+        16
+      ],
+      [
+        563.1,
+        245,
+        8.2,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        387.4,
+        227.7,
+        95.3,
+        14.8
+      ],
+      [
+        387.4,
+        226.7,
+        95.3,
+        16
+      ],
+      [
+        482.6,
+        227.7,
+        4.1,
+        14.8
+      ],
+      [
+        482.6,
+        226.7,
+        4.1,
+        16
+      ],
+      [
+        499.2,
+        227.7,
+        79.9,
+        14.8
+      ],
+      [
+        499.2,
+        226.7,
+        79.9,
+        16
+      ],
+      [
+        579,
+        227.7,
+        4.1,
+        14.8
+      ],
+      [
+        579,
+        226.7,
+        4.1,
+        16
+      ],
+      [
+        609.5,
+        227.7,
+        59,
+        14.8
+      ],
+      [
+        609.5,
+        226.7,
+        59,
+        16
+      ],
+      [
+        372,
+        246,
+        83,
+        14.8
+      ],
+      [
+        372,
+        245,
+        83,
+        16
+      ],
+      [
+        455.1,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        455.1,
+        245,
+        4.1,
+        16
+      ],
+      [
+        464.6,
+        246,
+        10.9,
+        14.8
+      ],
+      [
+        464.6,
+        245,
+        10.9,
+        16
+      ],
+      [
+        475.5,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        475.5,
+        245,
+        4.1,
+        16
+      ],
+      [
+        485.1,
+        246,
+        18.5,
+        14.8
+      ],
+      [
+        485.1,
+        245,
+        18.5,
+        16
+      ],
+      [
+        503.5,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        503.5,
+        245,
+        4.1,
+        16
+      ],
+      [
+        513,
+        246,
+        39,
+        14.8
+      ],
+      [
+        513,
+        245,
+        39,
+        16
+      ],
+      [
+        552,
+        246,
+        4.1,
+        14.8
+      ],
+      [
+        552,
+        245,
+        4.1,
+        16
+      ],
+      [
+        563.1,
+        245,
+        8.2,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 942,
+    "screenshot": "p5ux2-a1-09.png"
+  },
+  {
+    "at": 10,
+    "kind": "relation",
+    "section": "2 相关工作",
+    "needle": "Evidential Graph Reasoning",
+    "anchorPage": 2,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 2,
+    "pageMatch": true,
+    "tintCount": 2,
+    "tintCountAtShow": 2,
+    "hitLineCount": 2,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        650,
+        454.5,
+        21.1,
+        16
+      ],
+      [
+        372.5,
+        472.8,
+        160.3,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        650,
+        454.5,
+        21.1,
+        16
+      ],
+      [
+        372.5,
+        472.8,
+        160.3,
+        16
+      ]
+    ],
+    "tintsSettled": [
+      [
+        650,
+        454.5,
+        21.1,
+        16
+      ],
+      [
+        372.5,
+        472.8,
+        160.3,
+        16
+      ]
+    ],
+    "tints": [
+      [
+        650,
+        454.5,
+        21.1,
+        16
+      ],
+      [
+        372.5,
+        472.8,
+        160.3,
+        16
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.34375,
+      "top": 7.75,
+      "right": 4.984375,
+      "bottom": 285.703125
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 683,
+    "screenshot": "p5ux2-a1-10.png"
+  },
+  {
+    "at": 11,
+    "kind": "section",
+    "section": "3 证据图推理",
+    "needle": "3 Evidential Graph Reasoning",
+    "anchorPage": 3,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        691.5,
+        463.9,
+        9,
+        16.2
+      ],
+      [
+        691.5,
+        462.9,
+        9,
+        18
+      ],
+      [
+        699.6,
+        463.9,
+        4.5,
+        16.2
+      ],
+      [
+        699.6,
+        462.9,
+        4.5,
+        18
+      ],
+      [
+        715.8,
+        462.9,
+        197.4,
+        18
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        691.5,
+        463.9,
+        9,
+        16.2
+      ],
+      [
+        691.5,
+        462.9,
+        9,
+        18
+      ],
+      [
+        699.6,
+        463.9,
+        4.5,
+        16.2
+      ],
+      [
+        699.6,
+        462.9,
+        4.5,
+        18
+      ],
+      [
+        715.8,
+        462.9,
+        197.4,
+        18
+      ]
+    ],
+    "tintsSettled": [
+      [
+        691.5,
+        462.9,
+        221.7,
+        18
+      ]
+    ],
+    "tints": [
+      [
+        691.5,
+        462.9,
+        221.7,
+        18
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.015625,
+      "top": 7.359375,
+      "right": 4.984375,
+      "bottom": 4.984375
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 775,
+    "screenshot": "p5ux2-a1-11.png"
+  },
+  {
+    "at": 12,
+    "kind": "point",
+    "section": "3 证据图推理",
+    "needle": "We present Evidential Graph Reasoning, a method for claim",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        690.8,
+        364.3,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        363.3,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        381.7,
+        53.4,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        690.8,
+        364.3,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        363.3,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        381.7,
+        53.4,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 565,
+    "screenshot": "p5ux2-a1-12.png"
+  },
+  {
+    "at": 13,
+    "kind": "point",
+    "section": "3 证据图推理",
+    "needle": "We present Evidential Graph Reasoning, a method for claim",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        690.8,
+        364.3,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        363.3,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        381.7,
+        53.4,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        690.8,
+        364.3,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        363.3,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        381.7,
+        53.4,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 568,
+    "screenshot": "p5ux2-a1-13.png"
+  },
+  {
+    "at": 14,
+    "kind": "section",
+    "section": "3.1 证据上下文构建",
+    "needle": "3.1 Evidence Context Construction",
+    "anchorPage": 3,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        691.5,
+        465.1,
+        18.5,
+        14.8
+      ],
+      [
+        691.5,
+        464.1,
+        18.5,
+        16
+      ],
+      [
+        710,
+        465.1,
+        4.1,
+        14.8
+      ],
+      [
+        710,
+        464.1,
+        4.1,
+        16
+      ],
+      [
+        724.8,
+        464.1,
+        198.1,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        691.5,
+        465.1,
+        18.5,
+        14.8
+      ],
+      [
+        691.5,
+        464.1,
+        18.5,
+        16
+      ],
+      [
+        710,
+        465.1,
+        4.1,
+        14.8
+      ],
+      [
+        710,
+        464.1,
+        4.1,
+        16
+      ],
+      [
+        724.8,
+        464.1,
+        198.1,
+        16
+      ]
+    ],
+    "tintsSettled": [
+      [
+        691.5,
+        464.1,
+        231.4,
+        16
+      ]
+    ],
+    "tints": [
+      [
+        691.5,
+        464.1,
+        231.4,
+        16
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.015625,
+      "top": 7.15625,
+      "right": 4.984375,
+      "bottom": 5.328125
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 624,
+    "screenshot": "p5ux2-a1-14.png"
+  },
+  {
+    "at": 15,
+    "kind": "point",
+    "section": "3.1 证据上下文构建",
+    "needle": "We construct evidence graphs from raw text using LLM-based open",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        690.8,
+        355.5,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        354.5,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        372.9,
+        108.4,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        690.8,
+        355.5,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        354.5,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        372.9,
+        108.4,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 565,
+    "screenshot": "p5ux2-a1-15.png"
+  },
+  {
+    "at": 16,
+    "kind": "point",
+    "section": "3.1 证据上下文构建",
+    "needle": "We construct evidence graphs from raw text using LLM-based open",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        690.8,
+        355.5,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        354.5,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        372.9,
+        108.4,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        690.8,
+        355.5,
+        296.8,
+        14.8
+      ],
+      [
+        690.8,
+        354.5,
+        296.8,
+        16
+      ],
+      [
+        691.5,
+        372.9,
+        108.4,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 567,
+    "screenshot": "p5ux2-a1-16.png"
+  },
+  {
+    "at": 17,
+    "kind": "section",
+    "section": "3.2 图信念函数",
+    "needle": "3.2 Graph Belief Function",
+    "anchorPage": 3,
+    "tier": "hit",
+    "tag": "",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 1,
+    "tintCountAtShow": 1,
+    "hitLineCount": 5,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        691.5,
+        464.8,
+        18.5,
+        14.8
+      ],
+      [
+        691.5,
+        463.8,
+        18.5,
+        16
+      ],
+      [
+        710,
+        464.8,
+        4.1,
+        14.8
+      ],
+      [
+        710,
+        463.8,
+        4.1,
+        16
+      ],
+      [
+        724.8,
+        463.8,
+        142.3,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        691.5,
+        464.8,
+        18.5,
+        14.8
+      ],
+      [
+        691.5,
+        463.8,
+        18.5,
+        16
+      ],
+      [
+        710,
+        464.8,
+        4.1,
+        14.8
+      ],
+      [
+        710,
+        463.8,
+        4.1,
+        16
+      ],
+      [
+        724.8,
+        463.8,
+        142.3,
+        16
+      ]
+    ],
+    "tintsSettled": [
+      [
+        691.5,
+        463.8,
+        175.5,
+        16
+      ]
+    ],
+    "tints": [
+      [
+        691.5,
+        463.8,
+        175.5,
+        16
+      ]
+    ],
+    "tintMisalign": 0,
+    "frameSlack": {
+      "left": 5.015625,
+      "top": 7.390625,
+      "right": 4.984375,
+      "bottom": 5.09375
+    },
+    "needleInTint": true,
+    "count": 1,
+    "afterMs": 620,
+    "screenshot": "p5ux2-a1-17.png"
+  },
+  {
+    "at": 18,
+    "kind": "point",
+    "section": "3.2 图信念函数",
+    "needle": "This section details graph belief function (GBF), a reasoner grounded",
+    "anchorPage": 3,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 3,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 15,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        691,
+        383.2,
+        113,
+        14.8
+      ],
+      [
+        691,
+        382.2,
+        113,
+        16
+      ],
+      [
+        804,
+        383.2,
+        4.1,
+        14.8
+      ],
+      [
+        804,
+        382.2,
+        4.1,
+        16
+      ],
+      [
+        807.7,
+        383.2,
+        122.5,
+        14.8
+      ],
+      [
+        807.7,
+        382.2,
+        122.5,
+        16
+      ],
+      [
+        930.1,
+        383.2,
+        4.1,
+        14.8
+      ],
+      [
+        930.1,
+        382.2,
+        4.1,
+        16
+      ],
+      [
+        933.8,
+        383.2,
+        4.9,
+        14.8
+      ],
+      [
+        933.8,
+        382.2,
+        4.9,
+        16
+      ],
+      [
+        938.6,
+        383.2,
+        30.1,
+        14.8
+      ],
+      [
+        938.6,
+        382.2,
+        30.1,
+        16
+      ],
+      [
+        968.7,
+        383.2,
+        18.7,
+        14.8
+      ],
+      [
+        968.7,
+        382.2,
+        18.7,
+        16
+      ],
+      [
+        691.5,
+        400.6,
+        110.6,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        691,
+        383.2,
+        113,
+        14.8
+      ],
+      [
+        691,
+        382.2,
+        113,
+        16
+      ],
+      [
+        804,
+        383.2,
+        4.1,
+        14.8
+      ],
+      [
+        804,
+        382.2,
+        4.1,
+        16
+      ],
+      [
+        807.7,
+        383.2,
+        122.5,
+        14.8
+      ],
+      [
+        807.7,
+        382.2,
+        122.5,
+        16
+      ],
+      [
+        930.1,
+        383.2,
+        4.1,
+        14.8
+      ],
+      [
+        930.1,
+        382.2,
+        4.1,
+        16
+      ],
+      [
+        933.8,
+        383.2,
+        4.9,
+        14.8
+      ],
+      [
+        933.8,
+        382.2,
+        4.9,
+        16
+      ],
+      [
+        938.6,
+        383.2,
+        30.1,
+        14.8
+      ],
+      [
+        938.6,
+        382.2,
+        30.1,
+        16
+      ],
+      [
+        968.7,
+        383.2,
+        18.7,
+        14.8
+      ],
+      [
+        968.7,
+        382.2,
+        18.7,
+        16
+      ],
+      [
+        691.5,
+        400.6,
+        110.6,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 564,
+    "screenshot": "p5ux2-a1-18.png"
+  },
+  {
+    "at": 19,
+    "kind": "point",
+    "section": "3.2 图信念函数",
+    "needle": "where +2 denotes direct support, +1 indirect support, 0 no",
+    "anchorPage": 4,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 4,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 26,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        372,
+        437.1,
+        36.4,
+        16
+      ],
+      [
+        408.4,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        408.4,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        412.1,
+        438.1,
+        18.9,
+        14.8
+      ],
+      [
+        412.1,
+        437.1,
+        18.9,
+        16
+      ],
+      [
+        431,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        431,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        434.7,
+        438.1,
+        135.2,
+        14.8
+      ],
+      [
+        434.7,
+        437.1,
+        135.2,
+        16
+      ],
+      [
+        569.8,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        569.8,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        573.5,
+        438.1,
+        18.9,
+        14.8
+      ],
+      [
+        573.5,
+        437.1,
+        18.9,
+        16
+      ],
+      [
+        592.4,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        592.4,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        596.1,
+        438.1,
+        74.9,
+        14.8
+      ],
+      [
+        596.1,
+        437.1,
+        74.9,
+        16
+      ],
+      [
+        372.5,
+        456.5,
+        27.6,
+        14.8
+      ],
+      [
+        372.5,
+        455.5,
+        27.6,
+        16
+      ],
+      [
+        400.1,
+        456.5,
+        4.1,
+        14.8
+      ],
+      [
+        400.1,
+        455.5,
+        4.1,
+        16
+      ],
+      [
+        403.8,
+        456.5,
+        8.2,
+        14.8
+      ],
+      [
+        403.8,
+        455.5,
+        8.2,
+        16
+      ],
+      [
+        411.2,
+        456.5,
+        4.1,
+        14.8
+      ],
+      [
+        411.2,
+        455.5,
+        4.1,
+        16
+      ],
+      [
+        414.9,
+        455.5,
+        15,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        372,
+        437.1,
+        36.4,
+        16
+      ],
+      [
+        408.4,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        408.4,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        412.1,
+        438.1,
+        18.9,
+        14.8
+      ],
+      [
+        412.1,
+        437.1,
+        18.9,
+        16
+      ],
+      [
+        431,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        431,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        434.7,
+        438.1,
+        135.2,
+        14.8
+      ],
+      [
+        434.7,
+        437.1,
+        135.2,
+        16
+      ],
+      [
+        569.8,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        569.8,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        573.5,
+        438.1,
+        18.9,
+        14.8
+      ],
+      [
+        573.5,
+        437.1,
+        18.9,
+        16
+      ],
+      [
+        592.4,
+        438.1,
+        4.1,
+        14.8
+      ],
+      [
+        592.4,
+        437.1,
+        4.1,
+        16
+      ],
+      [
+        596.1,
+        438.1,
+        74.9,
+        14.8
+      ],
+      [
+        596.1,
+        437.1,
+        74.9,
+        16
+      ],
+      [
+        372.5,
+        456.5,
+        27.6,
+        14.8
+      ],
+      [
+        372.5,
+        455.5,
+        27.6,
+        16
+      ],
+      [
+        400.1,
+        456.5,
+        4.1,
+        14.8
+      ],
+      [
+        400.1,
+        455.5,
+        4.1,
+        16
+      ],
+      [
+        403.8,
+        456.5,
+        8.2,
+        14.8
+      ],
+      [
+        403.8,
+        455.5,
+        8.2,
+        16
+      ],
+      [
+        411.2,
+        456.5,
+        4.1,
+        14.8
+      ],
+      [
+        411.2,
+        455.5,
+        4.1,
+        16
+      ],
+      [
+        414.9,
+        455.5,
+        15,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 729,
+    "screenshot": "p5ux2-a1-19.png"
+  },
+  {
+    "at": 20,
+    "kind": "data",
+    "section": "3.2 图信念函数",
+    "needle": "Graphs from noisy documents contain many weak, indirect matched",
+    "anchorPage": 4,
+    "tier": "paragraph",
+    "tag": "定位到段",
+    "landingPage": 4,
+    "pageMatch": true,
+    "tintCount": 0,
+    "tintCountAtShow": 0,
+    "hitLineCount": 3,
+    "layerScale": {
+      "declared": "1.357353563725062",
+      "paperWidth": 807
+    },
+    "hitRects": [
+      [
+        387.4,
+        347,
+        281.8,
+        14.8
+      ],
+      [
+        387.4,
+        346,
+        281.8,
+        16
+      ],
+      [
+        372,
+        364.4,
+        133.9,
+        16
+      ]
+    ],
+    "hitRectsSettled": [
+      [
+        387.4,
+        347,
+        281.8,
+        14.8
+      ],
+      [
+        387.4,
+        346,
+        281.8,
+        16
+      ],
+      [
+        372,
+        364.4,
+        133.9,
+        16
+      ]
+    ],
+    "tintsSettled": [],
+    "tints": [],
+    "tintMisalign": null,
+    "frameSlack": null,
+    "needleInTint": null,
+    "count": 1,
+    "afterMs": 831,
+    "screenshot": "p5ux2-a1-20.png"
+  }
+]

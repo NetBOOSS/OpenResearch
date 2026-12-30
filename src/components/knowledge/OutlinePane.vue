@@ -410,9 +410,14 @@ const rows = computed<Row[]>(() =>
 /** 每节正文各段的锚（阅读器报上来的）：要点标了来源段号，点击时靠它落到出处。 */
 const anchors = computed(() => readerAnchors.value);
 
-function jumpTo(page: number, text: string): void {
+function jumpTo(page: number, text: string, scope?: "paragraph"): void {
   requestOpenPaper(props.paper.id, page);
-  requestKnowledgeJump(props.paper.id, page, text);
+  // 没有 scope 就照旧发三个参数（节名 / 术语 / 关系的跳转与以前一模一样）。
+  if (scope === undefined) {
+    requestKnowledgeJump(props.paper.id, page, text);
+    return;
+  }
+  requestKnowledgeJump(props.paper.id, page, text, scope);
 }
 
 /** 点页码：落到这一节开头（标题所在的块）。 */
@@ -423,11 +428,15 @@ function jumpToSection(span: SectionSpan): void {
   }
 }
 
-/** 点要点：落到来源段（这一节输入里第 n 段所在的版面块）；锚还没报上来就落到节开头。 */
+/**
+ * 点要点 / 数据 / 结果：落到来源段（这一节输入里第 n 段所在的版面块）；锚还没报上来就落到
+ * 节开头。锚记的原文只是段头（头一两行），不是要点说的那一句：按 "paragraph" 发，阅读器
+ * 盖不住整段时只画蓝框、不拿段头冒充那一句（v0.4.5 验收第 3 条）。
+ */
 function jumpToPoint(row: Row, point: DigestPoint): void {
   const anchor = anchors.value.get(row.key)?.[point.source - 1];
   if (anchor) {
-    jumpTo(anchor.page, anchor.needle);
+    jumpTo(anchor.page, anchor.needle, "paragraph");
     return;
   }
   jumpToSection(row.span);

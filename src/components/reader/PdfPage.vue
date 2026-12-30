@@ -225,8 +225,14 @@ async function renderTextLayer(page: RenderablePage, viewport: PageViewport) {
       <canvas v-show="rendered" ref="canvasEl" class="page-canvas"></canvas>
       <span v-if="!rendered" class="placeholder-label">{{ pageNumber }}</span>
       <!-- 文本选择层（pdf.js TextLayer，官方 .textLayer 样式见 style.css）；
-           不要文本层的页（并排译文栏）连挂载点都不留 -->
-      <div v-if="textLayer" ref="textLayerEl" class="textLayer text-layer-mount"></div>
+           不要文本层的页（并排译文栏）连挂载点都不留。
+           lang="und"（语言未知）：pdf.js 量每个片段的字宽时用的是自己的一张画布，不带语言，
+           sans-serif 解析成系统默认字体（macOS 上是 Arial / Helvetica）；页面是 <html lang="zh-CN">，
+           同一个 sans-serif 在 DOM 里解析成 PingFang SC，比 Arial 宽一成——文本层就比纸面上的字
+           越走越宽，一行排到行尾多出十几二十像素，凡按文本层量的盒子（底色、备注角标、搜索命中、
+           知识跳转的底色、选区）都伸出文字右缘（v0.4.5 验收第 4 条）。挂上「语言未知」让两处
+           解析成同一套字体，文本层的片段就贴回纸面的字。 -->
+      <div v-if="textLayer" ref="textLayerEl" class="textLayer text-layer-mount" lang="und"></div>
       <!-- 页内原位备注（T7.1）：父组件按页填入备注框，位置用比例、缩放不挪位。
            inView：这一页此刻露在滚动区里（按需渲染的同一个判定）——译文覆盖层（三期 R3/T1）只在露出来时才挂；
            rendered：这一页的图此刻是不是画着的（缩放后重画的那一段是 false）——画在页盒里的东西据此先收 -->
