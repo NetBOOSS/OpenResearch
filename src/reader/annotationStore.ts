@@ -174,15 +174,24 @@ export async function createNoteAt(
 }
 
 /**
- * 保存备注正文；返回存没存进去（没存进去时输入浮层留着写好的字，可以再存）。
+ * 保存备注正文（v0.4.3/B3 起可同时带上色板选的颜色：给 color 就一并写库，
+ * 不给只改正文——调用方是编辑浮层，色板选中什么发什么）。
+ * 返回存没存进去（没存进去时输入浮层留着写好的字，可以再存）。
  */
-export async function saveNoteContent(id: number, content: string): Promise<boolean> {
+export async function saveNoteContent(
+  id: number,
+  content: string,
+  color?: string,
+): Promise<boolean> {
   const found = takeNote(id);
   if (!found) {
     return false;
   }
   try {
-    replaceNote(found.paperId, await updateNote(id, { content }));
+    replaceNote(
+      found.paperId,
+      await updateNote(id, color === undefined ? { content } : { content, color }),
+    );
     noteStore.error = "";
     return true;
   } catch (error) {

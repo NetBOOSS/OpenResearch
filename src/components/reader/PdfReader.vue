@@ -1464,10 +1464,10 @@ function discardTextDraft() {
   textDraft.value = null;
 }
 
-/** 已有备注改完内容：存进去了才收浮层；没存进去浮层留着，字不丢。 */
-async function onNoteEditSave(id: number, content: string) {
+/** 已有备注改完内容 / 换了色：存进去了才收浮层；没存进去浮层留着，字不丢。 */
+async function onNoteEditSave(id: number, content: string, color: string) {
   noteSaving.value = true;
-  const saved = await saveNoteContent(id, content);
+  const saved = await saveNoteContent(id, content, color);
   noteSaving.value = false;
   if (saved && editingNoteId.value === id) {
     editingNoteId.value = null;
@@ -3675,7 +3675,7 @@ async function flushProgress() {
                 @save="onTextDraftSave"
                 @cancel="discardTextDraft"
               />
-              <!-- 编辑已有备注（图钉 / 角标都走这一款浮层）；颜色只在添加时选，编辑时不带色板 -->
+              <!-- 编辑已有备注（图钉 / 角标都走这一款浮层）；色板带入现色，可换可保持（v0.4.3/B3） -->
               <NoteEditor
                 v-if="editingNote !== null && editingNote.page === pageNumber"
                 :key="editingNote.id"
@@ -3683,11 +3683,11 @@ async function flushProgress() {
                 :page="editingNote.page"
                 :position="!isTextNote(editingNote)"
                 :initial="editingNote.content"
+                :initial-color="editingNote.color"
                 :anchor-half="isTextNote(editingNote) ? 0 : 13"
                 :saving="noteSaving"
-                :allow-color="false"
                 v-bind="editorSide(editingNote)"
-                @save="onNoteEditSave(editingNote.id, $event)"
+                @save="(content, color) => onNoteEditSave(editingNote!.id, content, color)"
                 @cancel="closeNoteEditing"
               />
             </div>

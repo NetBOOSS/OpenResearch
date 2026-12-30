@@ -274,6 +274,17 @@ describe("三期 R4/T5：文字锚备注、无色默认、定位信号", () => {
     expect(mocks.updateNote).toHaveBeenCalledTimes(2);
   });
 
+  it("saveNoteContent 带色（B3）：给了 color 就随正文一起写库；不给只改正文", async () => {
+    const store = await freshStore();
+    mocks.listNotes.mockResolvedValue([record({ id: 6 })]);
+    await store.loadNotes(7);
+    expect(await store.saveNoteContent(6, "改", "#6fd3c2")).toBe(true);
+    expect(mocks.updateNote).toHaveBeenLastCalledWith(6, { content: "改", color: "#6fd3c2" });
+    expect(await store.saveNoteContent(6, "再改")).toBe(true);
+    // 不给 color 就不发 color 键（后端 update 对没给的字段保持原值，见 Rust 端测试）。
+    expect(mocks.updateNote).toHaveBeenLastCalledWith(6, { content: "再改" });
+  });
+
   it("noteColorClass：旧备注的四种颜色 → 图钉的底色类；无色 / 不认识的颜色 → 空串", async () => {
     const store = await freshStore();
     expect(store.noteColorClass("#ffd54a")).toBe("hl-yellow");

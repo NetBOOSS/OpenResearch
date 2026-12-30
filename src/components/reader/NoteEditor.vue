@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * 备注输入浮层（三期 R4/T5；原型 page-7 的 .note-input-pop）：文字备注与位置备注共用。
- * v0.4.3/B 起浮层里有一行预设色块（无色 + 六色，与底色右键菜单是两套，互不带色）——
- * 编辑已有备注的浮层不带走色（颜色只在添加时选）。根元素是一个零尺寸的锚点，父组件用页内
+ * v0.4.3/B 起浮层里有一行预设色块（无色 + 六色，与底色右键菜单是两套，互不带色）：
+ * 添加时不给色 = 无色；编辑已有备注时用 initialColor 带入现色，可换可保持
+ * （旧四色的备注不在预设行里，不点色块原色保持）。根元素是一个零尺寸的锚点，父组件用页内
  * 坐标把它摆到角标 / 图钉旁边（styles 见 annotations.css 的 .note-pop-anchor）。
  *
  * - Enter 保存、Shift+Enter 换行、Esc 取消；输入法组字时的回车是「上屏」。
@@ -10,7 +11,7 @@
  * - 保存没成（后端出错）由父组件把 saving 复位：浮层留着，写好的字不丢，可以再存。
  */
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { NOTE_PRESETS, NO_NOTE_COLOR } from "../../reader/annotationStore";
+import { NOTE_PRESETS } from "../../reader/annotationStore";
 
 const props = withDefaults(
   defineProps<{
@@ -27,8 +28,10 @@ const props = withDefaults(
     align?: "left" | "right";
     /** 触发它的东西的半宽（角标 0、图钉 13px）：浮层离它 10px */
     anchorHalf?: number;
-    /** 带不带预设色板行（添加时带；编辑已有备注时不带） */
+    /** 带不带预设色板行（添加与编辑都带；不需要的场合显式关掉） */
     allowColor?: boolean;
+    /** 起始选中的颜色（编辑已有备注时传它的现色；不给 = 无色） */
+    initialColor?: string;
   }>(),
   {
     position: false,
@@ -38,6 +41,7 @@ const props = withDefaults(
     align: "left",
     anchorHalf: 0,
     allowColor: true,
+    initialColor: "",
   },
 );
 
@@ -49,7 +53,7 @@ const emit = defineEmits<{
 const rootEl = ref<HTMLElement | null>(null);
 const textEl = ref<HTMLTextAreaElement | null>(null);
 const draft = ref(props.initial);
-const color = ref(NO_NOTE_COLOR);
+const color = ref(props.initialColor);
 
 const title = `添加备注 · 第 ${props.page} 页${props.position ? " · 位置" : ""}`;
 const anchorStyle = { "--anchor-half": `${props.anchorHalf}px` };
@@ -145,7 +149,8 @@ function onKeydown(event: KeyboardEvent) {
         data-testid="note-text"
         @keydown="onKeydown"
       ></textarea>
-      <!-- 预设色板（v0.4.3/B）：无色 + 六色，存的是色值本身；行可换行，不撑破浮层。 -->
+      <!-- 预设色板（v0.4.3/B）：无色 + 六色，存的是色值本身；行可换行，不撑破浮层。
+           编辑已有备注时由 initialColor 带入现色；旧四色不在行里，不点就原色保持。 -->
       <div v-if="allowColor" class="np-colors" data-testid="note-colors">
         <button
           type="button"

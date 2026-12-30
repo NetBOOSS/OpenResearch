@@ -2176,7 +2176,7 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
     expect(wrapper.find('[data-testid="annotations-toggle"]').text()).toBe("备注 2");
   });
 
-  it("添加备注时选预设色（v0.4.3/B）：色存进备注，图钉带色；编辑同一枚备注的浮层没有色板", async () => {
+  it("添加备注时选预设色（v0.4.3/B）：色存进备注，图钉带色；编辑同一枚备注（B3）：色板带入现色、换色可存", async () => {
     stubRects({
       "annotation-layer-1": { left: 0, top: 0, width: 1000, height: 1000 },
     });
@@ -2201,11 +2201,27 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
     expect(pin.attributes("style")).toContain("background: rgb(255, 171, 118)");
     expect(pin.classes()).not.toContain("hl-yellow");
 
-    // 编辑这条备注：浮层开着但没有色板行（颜色只在添加时选）。
+    // 编辑这条备注（v0.4.3/B3）：浮层带同款色板行，橙色（现色）选中；换蓝色保存，
+    // updateNote 带上新色，图钉跟着变。
     await pin.trigger("click");
     await nextTick();
     expect(editor(wrapper, 1).exists()).toBe(true);
-    expect(editor(wrapper, 1).find('[data-testid="note-colors"]').exists()).toBe(false);
+    expect(editor(wrapper, 1).find('[data-testid="note-colors"]').exists()).toBe(true);
+    const orange = editor(wrapper, 1).find('[data-testid="note-color-nc-orange"]');
+    expect(orange.classes()).toContain("is-on");
+    await editor(wrapper, 1).find('[data-testid="note-color-nc-blue"]').trigger("click");
+    await editor(wrapper, 1).find('[data-testid="note-save"]').trigger("click");
+    await flushPromises();
+    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(100, {
+      content: "带色的位置备注",
+      color: "#8cb8f2",
+    });
+    expect(pin.attributes("style")).toContain("background: rgb(140, 184, 242)");
+    await pin.trigger("click");
+    await nextTick();
+    expect(editor(wrapper, 1).find('[data-testid="note-color-nc-blue"]').classes()).toContain(
+      "is-on",
+    );
     await editor(wrapper, 1).find('[data-testid="note-cancel"]').trigger("click");
   });
 
@@ -2314,7 +2330,11 @@ describe("PdfReader 页内备注（T7.1 / T7.2；三期 R4/T5 起位置备注是
     await textarea.setValue("新内容");
     await textarea.trigger("keydown", { key: "Enter" });
     await flushPromises();
-    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, { content: "新内容" });
+    // v0.4.3/B3：编辑浮层的保存带上色板的选择（这条备注无色，保持空串）。
+    expect(annotationMocks.updateNote).toHaveBeenLastCalledWith(11, {
+      content: "新内容",
+      color: "",
+    });
     expect(editor(wrapper, 1).exists()).toBe(false);
     expect(inPin('[data-testid="note-pop-text"]').text()).toBe("新内容");
 

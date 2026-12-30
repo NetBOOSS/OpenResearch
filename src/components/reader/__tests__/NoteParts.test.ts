@@ -269,9 +269,27 @@ describe("NoteEditor：备注输入浮层", () => {
     ]);
     expect(pin.find(".pop-arrow").classes()).toEqual(["pop-arrow", "at-top", "arrow-pin"]);
     expect(pin.attributes("style")).toContain("--anchor-half: 13px");
-    // 编辑已有备注的浮层不带走色行（颜色只在添加时选）。
+    // 显式关掉 allowColor 时色板行不渲染（如不需要换色的场合）。
     const plain = mount(NoteEditor, { props: { page: 1, allowColor: false } });
     expect(plain.find('[data-testid="note-colors"]').exists()).toBe(false);
+  });
+
+  it("initialColor（B3）：编辑已有备注时带入现色——对应色块选中，不动就原色保存", async () => {
+    const wrapper = mount(NoteEditor, {
+      props: { page: 3, initial: "现成的内容", initialColor: "#6fd3c2" },
+    });
+    const teal = wrapper.find('[data-testid="note-color-nc-teal"]');
+    expect(teal.classes()).toContain("is-on");
+    expect(wrapper.find('[data-testid="note-color-none"]').classes()).not.toContain("is-on");
+    await wrapper.find('[data-testid="note-save"]').trigger("click");
+    expect(wrapper.emitted("save")).toEqual([["现成的内容", "#6fd3c2"]]);
+
+    // 旧四色的备注不在预设行里：没有任何一块选中，不动原色就原样发回去。
+    const legacy = mount(NoteEditor, { props: { page: 3, initialColor: "#ffd54a" } });
+    expect(legacy.find('[data-testid="note-color-none"]').classes()).not.toContain("is-on");
+    expect(legacy.findAll(".np-color.is-on")).toHaveLength(0);
+    await legacy.find('[data-testid="note-save"]').trigger("click");
+    expect(legacy.emitted("save")).toEqual([["", "#ffd54a"]]);
   });
 
   it("Enter 保存、Shift+Enter 换行、Esc 取消；输入法组字中的回车是上屏", async () => {
