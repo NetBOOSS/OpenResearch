@@ -1,0 +1,250 @@
+{
+  "note": "Tauri / WebKit 真窗口（identifier com.netboss.paper-reader.v047k，1280×800），页面由 devDrive 驱动；模型是本机假上游 fake_upstream.py（127.0.0.1:24671，按 kind 记请求：kg = 图谱抽取，digest = 脉络要点）。时间顺序即数组顺序。",
+  "readings": [
+    {
+      "seq": 2,
+      "result": {
+        "step": "A0_import",
+        "saved": {
+          "id": 1,
+          "name": "fake-upstream",
+          "model": "fake-model"
+        },
+        "outcomes": [
+          {
+            "status": "added",
+            "paperId": 1,
+            "metadataMissing": false
+          }
+        ],
+        "paperId": 1,
+        "brain": {
+          "pending": 0,
+          "running": 0,
+          "done": 0,
+          "notEnqueued": 1,
+          "autoExtract": false,
+          "autoDigest": false
+        },
+        "extraction": {
+          "status": null,
+          "manual": false,
+          "autoExtract": false
+        }
+      }
+    },
+    {
+      "seq": 100008,
+      "result": {
+        "step": "A_outline_first_open",
+        "waitedMs": 12000,
+        "outlineStatus": "未抽取立即抽取本文·自动生成要点已关 · 去设置",
+        "outlineExtraction": "未抽取",
+        "extractionText": "未抽取",
+        "sections": 22,
+        "brain": {
+          "pending": 0,
+          "running": 0,
+          "done": 0,
+          "notEnqueued": 1,
+          "autoExtract": false,
+          "autoDigest": false
+        },
+        "extraction": {
+          "status": null,
+          "manual": false,
+          "autoExtract": false
+        },
+        "digest": {
+          "autoDigest": false,
+          "manualPending": 0,
+          "counts": {
+            "queued": 21
+          }
+        }
+      }
+    },
+    {
+      "seq": 100011,
+      "result": {
+        "step": "A_graph_first_open",
+        "status": "这篇还没抽取过知识图谱。",
+        "dot": "dot dot-grey",
+        "button": "立即抽取",
+        "title": "抽取本文的知识图谱，脉络里还没生成的要点也一并生成。手动触发：不点不会自动跑",
+        "empty": "还没有可展示的子图，点「立即抽取」开始。"
+      }
+    },
+    {
+      "seq": 100015,
+      "result": {
+        "step": "A_settings_default_off",
+        "desc": "文献的知识图谱（科研大脑的数据来源，用来回答「这几篇方法之间什么关系」这类问题）默认不自动抽取：在文献的「知识」或「脉络」页点「立即抽取」才跑。打开「自动抽取新文献」后，导入和打开过的文献才在后台自动整理，可暂停。",
+        "autoChecked": false,
+        "autoDigestChecked": false,
+        "summary": "已抽取 0 / 0 篇"
+      }
+    },
+    {
+      "seq": 100018,
+      "result": {
+        "step": "B_click_and_run",
+        "seen": [
+          {
+            "key": "pending|manual=true|这篇还没抽取过知识图谱。",
+            "at": 3
+          },
+          {
+            "key": "done|manual=true|排队中，等前面的文献抽完。",
+            "at": 125
+          }
+        ],
+        "final": {
+          "status": "done",
+          "manual": true,
+          "triples": 74,
+          "segmentsTotal": 25,
+          "provider": "fake-upstream",
+          "model": "fake-model"
+        },
+        "brain": {
+          "pending": 0,
+          "running": 0,
+          "done": 1,
+          "autoExtract": false
+        }
+      }
+    },
+    {
+      "seq": 100020,
+      "result": {
+        "step": "B_graph_done",
+        "status": "已抽取 74 条三元组（fake-upstream / fake-model）。",
+        "dot": "dot dot-green",
+        "rows": 24,
+        "nodes": 40,
+        "edges": 24,
+        "digest": {
+          "autoDigest": false,
+          "manualPending": 0,
+          "counts": {
+            "done": 21
+          }
+        }
+      }
+    },
+    {
+      "seq": 100024,
+      "error": "等超时：return document.querySelectorAll(\"[data-testid^=\\\"outline-summary-full-\\\"]\").len"
+    },
+    {
+      "seq": 100025,
+      "result": {
+        "step": "B_outline_digest_done",
+        "status": "已抽取 74 条重新抽取",
+        "sections": 22,
+        "summaries": [],
+        "points": [],
+        "pendingMarks": 0
+      }
+    },
+    {
+      "step": "B_upstream_counts",
+      "kg": 25,
+      "digest": 21,
+      "total": 46
+    },
+    {
+      "seq": 100028,
+      "result": {
+        "step": "B_outline_digest_done",
+        "status": "已抽取 74 条重新抽取",
+        "sections": 22,
+        "openItems": 1,
+        "summaries": [
+          "本节小结：Provided proper attr"
+        ],
+        "points": [
+          "Provided proper attribution isp1"
+        ],
+        "pendingMarks": 0
+      }
+    },
+    {
+      "seq": 100032,
+      "result": {
+        "step": "C_triple_edit",
+        "before": {
+          "id": 1,
+          "predicate": "使用",
+          "edited": false
+        },
+        "valuesBefore": [
+          "Attention",
+          "使用",
+          "All"
+        ],
+        "after": {
+          "predicate": "基于",
+          "predicateNorm": "基于",
+          "edited": true
+        },
+        "rowText": "Attention—基于→All P1 · 段1 · 已编辑"
+      }
+    },
+    {
+      "seq": 100033,
+      "error": "null is not an object (evaluating 'input.value = \"知识抽取回归\"')"
+    },
+    {
+      "seq": 100034,
+      "result": {
+        "step": "C_collection_probe",
+        "collections": [
+          {
+            "id": 1,
+            "name": "临时目录"
+          }
+        ],
+        "nodes": []
+      }
+    },
+    {
+      "seq": 100037,
+      "result": {
+        "step": "C_collection_rename",
+        "before": "临时目录0",
+        "renamed": "知识抽取回归0",
+        "names": [
+          "知识抽取回归"
+        ]
+      }
+    },
+    {
+      "seq": 100043,
+      "result": {
+        "step": "C_outline_jump",
+        "status": "已抽取 74 条重新抽取",
+        "sections": 22,
+        "summaries": 1,
+        "point": "Provided proper attribution isp1",
+        "pageBefore": "1 / 15",
+        "pageAfter": "1 / 15",
+        "frame": 1,
+        "tag": "定位到段",
+        "paneOpen": true
+      }
+    },
+    {
+      "step": "C_upstream_counts_after_reopen",
+      "kg": 25,
+      "digest": 21,
+      "total": 46
+    }
+  ],
+  "notes": [
+    "seq 100024 / 100025：驱动第一次点的是 li.op-item（展开收起的处理在它里面的 .op-row 上），没展开；seq 100028 改点 .op-row 后小结 / 要点都出来了。是驱动脚本点错元素，不是应用的问题。",
+    "seq 100033 / 100034：新建目录后左栏列表要等下一次刷新才出现（应用本来就是这样：目录列表在导入 / 刷新时重读），驱动在节点出现前就去点重命名；seq 100036 刷新页面后重命名成功。",
+    "seq 100018：点「立即抽取」后 worker 立刻认领（3 ms 读到 pending+manual，125 ms 读到 done：假上游每段瞬时返回）；页面上的「排队中」是两秒一拍的轮询在 125 ms 那一拍读到的。"
+  ]
+}

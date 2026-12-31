@@ -1,0 +1,1039 @@
+{
+  "A_import": {
+    "extraction": {
+      "autoExtract": false,
+      "completionTokens": 0,
+      "finishedAt": null,
+      "lastError": "",
+      "manual": false,
+      "model": "",
+      "paperId": 1,
+      "promptTokens": 0,
+      "providerName": "",
+      "segmentsDone": 0,
+      "segmentsTotal": 0,
+      "status": null,
+      "triples": 0
+    },
+    "status": {
+      "autoDigest": false,
+      "autoExtract": false,
+      "current": null,
+      "done": 0,
+      "failed": 0,
+      "failedPapers": [],
+      "notEnqueued": 1,
+      "pending": 0,
+      "running": 0,
+      "totalCompletionTokens": 0,
+      "totalPromptTokens": 0,
+      "totalTriples": 0,
+      "zhBatch": 0,
+      "zhBatches": 0,
+      "zhDone": 0,
+      "zhNote": "",
+      "zhPending": 0,
+      "zhRunning": false,
+      "zhTotal": 0
+    }
+  },
+  "A_outline": {
+    "outlineStatus": "未抽取\n立即抽取本文\n·\n自动生成要点已关 · 去设置",
+    "outlineExtraction": "未抽取",
+    "digest": {
+      "autoDigest": false,
+      "items": [
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "0",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "1",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.0",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.1",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.1.0",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.1.1",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.1.2",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.2",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.3",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "2.4",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "3",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "4",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "4.0",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "4.1",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "4.2",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "4.3",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "5.0",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "5.1",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "5.2",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        },
+        {
+          "attempts": 0,
+          "datasets": [],
+          "error": "",
+          "key": "6",
+          "points": [],
+          "results": [],
+          "status": "queued",
+          "summary": ""
+        }
+      ],
+      "manualPending": 0,
+      "modelConfigured": true
+    },
+    "brain": {
+      "autoDigest": false,
+      "autoExtract": false,
+      "current": null,
+      "done": 0,
+      "failed": 0,
+      "failedPapers": [],
+      "notEnqueued": 1,
+      "pending": 0,
+      "running": 0,
+      "totalCompletionTokens": 0,
+      "totalPromptTokens": 0,
+      "totalTriples": 0,
+      "zhBatch": 0,
+      "zhBatches": 0,
+      "zhDone": 0,
+      "zhNote": "",
+      "zhPending": 0,
+      "zhRunning": false,
+      "zhTotal": 0
+    },
+    "extraction": {
+      "autoExtract": false,
+      "completionTokens": 0,
+      "finishedAt": null,
+      "lastError": "",
+      "manual": false,
+      "model": "",
+      "paperId": 1,
+      "promptTokens": 0,
+      "providerName": "",
+      "segmentsDone": 0,
+      "segmentsTotal": 0,
+      "status": null,
+      "triples": 0
+    },
+    "upstream": {
+      "kg": 0,
+      "digest": 0,
+      "total": 1
+    }
+  },
+  "A_graph": {
+    "status": "这篇还没抽取过知识图谱。",
+    "button": "立即抽取",
+    "title": "抽取本文的知识图谱，脉络里还没生成的要点也一并生成。手动触发：不点不会自动跑",
+    "empty": "还没有可展示的子图，点「立即抽取」开始。"
+  },
+  "A_settings": {
+    "desc": "文献的知识图谱（科研大脑的数据来源，用来回答「这几篇方法之间什么关系」这类问题）默认不自动抽取：在文献的「知识」或「脉络」页点「立即抽取」才跑。打开「自动抽取新文献」后，导入和打开过的文献才在后台自动整理，可暂停。",
+    "auto": false,
+    "autoDigest": false,
+    "summary": " 已抽取 0 / 0 篇"
+  },
+  "B_queued": {
+    "extraction": {
+      "autoExtract": false,
+      "completionTokens": 0,
+      "finishedAt": null,
+      "lastError": "",
+      "manual": true,
+      "model": "",
+      "paperId": 1,
+      "promptTokens": 0,
+      "providerName": "",
+      "segmentsDone": 0,
+      "segmentsTotal": 0,
+      "status": "pending",
+      "triples": 0
+    },
+    "status": "排队中，等前面的文献抽完。",
+    "brain": {
+      "autoDigest": false,
+      "autoExtract": false,
+      "current": null,
+      "done": 0,
+      "failed": 0,
+      "failedPapers": [],
+      "notEnqueued": 0,
+      "pending": 1,
+      "running": 0,
+      "totalCompletionTokens": 0,
+      "totalPromptTokens": 0,
+      "totalTriples": 0,
+      "zhBatch": 0,
+      "zhBatches": 0,
+      "zhDone": 0,
+      "zhNote": "",
+      "zhPending": 0,
+      "zhRunning": false,
+      "zhTotal": 0
+    }
+  },
+  "B_done": {
+    "extraction": {
+      "autoExtract": false,
+      "completionTokens": 0,
+      "finishedAt": "2026-12-31 10:49:02",
+      "lastError": "",
+      "manual": true,
+      "model": "fake-model",
+      "paperId": 1,
+      "promptTokens": 0,
+      "providerName": "bridge",
+      "segmentsDone": 0,
+      "segmentsTotal": 25,
+      "status": "done",
+      "triples": 74
+    },
+    "status": "已抽取 74 条三元组（bridge / fake-model）。",
+    "subgraph": {
+      "edges": [
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 1,
+          "objectId": 2,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 1,
+          "sourceSegment": 1,
+          "subjectId": 1
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 2,
+          "objectId": 4,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 1,
+          "sourceSegment": 1,
+          "subjectId": 3
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 3,
+          "objectId": 6,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 1,
+          "sourceSegment": 1,
+          "subjectId": 5
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 4,
+          "objectId": 8,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 1,
+          "sourceSegment": 2,
+          "subjectId": 7
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 5,
+          "objectId": 10,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 2,
+          "sourceSegment": 3,
+          "subjectId": 9
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 6,
+          "objectId": 12,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 2,
+          "sourceSegment": 4,
+          "subjectId": 11
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 7,
+          "objectId": 14,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 3,
+          "sourceSegment": 5,
+          "subjectId": 13
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 8,
+          "objectId": 16,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 4,
+          "sourceSegment": 6,
+          "subjectId": 15
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 9,
+          "objectId": 13,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 5,
+          "sourceSegment": 7,
+          "subjectId": 17
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 10,
+          "objectId": 19,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 6,
+          "sourceSegment": 9,
+          "subjectId": 18
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 11,
+          "objectId": 20,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 6,
+          "sourceSegment": 10,
+          "subjectId": 14
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 12,
+          "objectId": 22,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 7,
+          "sourceSegment": 11,
+          "subjectId": 21
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 13,
+          "objectId": 21,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 7,
+          "sourceSegment": 12,
+          "subjectId": 23
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 14,
+          "objectId": 14,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 8,
+          "sourceSegment": 13,
+          "subjectId": 18
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 15,
+          "objectId": 24,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 8,
+          "sourceSegment": 14,
+          "subjectId": 18
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 16,
+          "objectId": 25,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 9,
+          "sourceSegment": 15,
+          "subjectId": 18
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 17,
+          "objectId": 27,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 9,
+          "sourceSegment": 16,
+          "subjectId": 26
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 18,
+          "objectId": 29,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 10,
+          "sourceSegment": 18,
+          "subjectId": 28
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 19,
+          "objectId": 31,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 11,
+          "sourceSegment": 19,
+          "subjectId": 30
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 20,
+          "objectId": 33,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 11,
+          "sourceSegment": 20,
+          "subjectId": 32
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 21,
+          "objectId": 35,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 12,
+          "sourceSegment": 21,
+          "subjectId": 34
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 22,
+          "objectId": 37,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 12,
+          "sourceSegment": 22,
+          "subjectId": 36
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 23,
+          "objectId": 39,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 13,
+          "sourceSegment": 23,
+          "subjectId": 38
+        },
+        {
+          "confidence": 0.9,
+          "edited": false,
+          "id": 24,
+          "objectId": 39,
+          "predicate": "使用",
+          "predicateNorm": "使用",
+          "sourcePage": 14,
+          "sourceSegment": 24,
+          "subjectId": 40
+        }
+      ],
+      "nodes": [
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 1,
+          "mentionCount": 25,
+          "name": "Attention",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 2,
+          "mentionCount": 25,
+          "name": "All",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 3,
+          "mentionCount": 25,
+          "name": "You",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 4,
+          "mentionCount": 25,
+          "name": "Need",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 6,
+          "firstSeenSegment": 9,
+          "id": 18,
+          "mentionCount": 5,
+          "name": "Table",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 3,
+          "firstSeenSegment": 5,
+          "id": 14,
+          "mentionCount": 4,
+          "name": "The",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 13,
+          "firstSeenSegment": 23,
+          "id": 39,
+          "mentionCount": 3,
+          "name": "Layer5",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 3,
+          "firstSeenSegment": 5,
+          "id": 13,
+          "mentionCount": 2,
+          "name": "Figure",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 7,
+          "firstSeenSegment": 11,
+          "id": 21,
+          "mentionCount": 2,
+          "name": "This",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 14,
+          "firstSeenSegment": 24,
+          "id": 40,
+          "mentionCount": 2,
+          "name": "Input-Input",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 5,
+          "mentionCount": 1,
+          "name": "Provided",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 1,
+          "id": 6,
+          "mentionCount": 1,
+          "name": "Google",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 2,
+          "id": 7,
+          "mentionCount": 1,
+          "name": "Conference",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 1,
+          "firstSeenSegment": 2,
+          "id": 8,
+          "mentionCount": 1,
+          "name": "Neural",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 2,
+          "firstSeenSegment": 3,
+          "id": 9,
+          "mentionCount": 1,
+          "name": "Introduction",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 2,
+          "firstSeenSegment": 3,
+          "id": 10,
+          "mentionCount": 1,
+          "name": "Recurrent",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 2,
+          "firstSeenSegment": 4,
+          "id": 11,
+          "mentionCount": 1,
+          "name": "Self-attention",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 2,
+          "firstSeenSegment": 4,
+          "id": 12,
+          "mentionCount": 1,
+          "name": "End-to-end",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 4,
+          "firstSeenSegment": 6,
+          "id": 15,
+          "mentionCount": 1,
+          "name": "Scaled",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 4,
+          "firstSeenSegment": 6,
+          "id": 16,
+          "mentionCount": 1,
+          "name": "Dot-Product",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 5,
+          "firstSeenSegment": 7,
+          "id": 17,
+          "mentionCount": 1,
+          "name": "These",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 6,
+          "firstSeenSegment": 9,
+          "id": 19,
+          "mentionCount": 1,
+          "name": "Maximum",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 6,
+          "firstSeenSegment": 10,
+          "id": 20,
+          "mentionCount": 1,
+          "name": "Learning",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 7,
+          "firstSeenSegment": 11,
+          "id": 22,
+          "mentionCount": 1,
+          "name": "Doing",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 7,
+          "firstSeenSegment": 12,
+          "id": 23,
+          "mentionCount": 1,
+          "name": "Adam",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 8,
+          "firstSeenSegment": 14,
+          "id": 24,
+          "mentionCount": 1,
+          "name": "GPUs",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 9,
+          "firstSeenSegment": 15,
+          "id": 25,
+          "mentionCount": 1,
+          "name": "Variations",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 9,
+          "firstSeenSegment": 16,
+          "id": 26,
+          "mentionCount": 1,
+          "name": "Section",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 9,
+          "firstSeenSegment": 16,
+          "id": 27,
+          "mentionCount": 1,
+          "name": "English-to-German",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 10,
+          "firstSeenSegment": 18,
+          "id": 28,
+          "mentionCount": 1,
+          "name": "Dzmitry",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 10,
+          "firstSeenSegment": 18,
+          "id": 29,
+          "mentionCount": 1,
+          "name": "Bahdanau",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 11,
+          "firstSeenSegment": 19,
+          "id": 30,
+          "mentionCount": 1,
+          "name": "Kyunghyun",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 11,
+          "firstSeenSegment": 19,
+          "id": 31,
+          "mentionCount": 1,
+          "name": "Cho",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 11,
+          "firstSeenSegment": 20,
+          "id": 32,
+          "mentionCount": 1,
+          "name": "Zhouhan",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 11,
+          "firstSeenSegment": 20,
+          "id": 33,
+          "mentionCount": 1,
+          "name": "Lin",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 12,
+          "firstSeenSegment": 21,
+          "id": 34,
+          "mentionCount": 1,
+          "name": "Mitchell",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 12,
+          "firstSeenSegment": 21,
+          "id": 35,
+          "mentionCount": 1,
+          "name": "Marcus",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 12,
+          "firstSeenSegment": 22,
+          "id": 36,
+          "mentionCount": 1,
+          "name": "Yonghui",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 12,
+          "firstSeenSegment": 22,
+          "id": 37,
+          "mentionCount": 1,
+          "name": "Mike",
+          "nameZh": ""
+        },
+        {
+          "entityType": "",
+          "firstSeenPage": 13,
+          "firstSeenSegment": 23,
+          "id": 38,
+          "mentionCount": 1,
+          "name": "VisualizationsInput-Input",
+          "nameZh": ""
+        }
+      ],
+      "paperId": 1
+    }
+  },
+  "B_digest": {
+    "status": "已抽取 74 条\n重新抽取",
+    "summaries": 1,
+    "points": 1,
+    "items": 21,
+    "doneSections": 21,
+    "failedSections": 0,
+    "sample": "本节小结：Provided proper attr",
+    "summaryOnPage": "本节小结：Provided proper attr",
+    "upstream": {
+      "kg": 25,
+      "digest": 21,
+      "total": 47
+    }
+  },
+  "C_edit": {
+    "editedEdges": [
+      "基于"
+    ]
+  },
+  "C_collection": {
+    "renamed": "知识抽取回归\n0"
+  },
+  "C_outline": {
+    "sections": 22,
+    "summaries": 1,
+    "paneOpen": true,
+    "pageBefore": "1 / 15",
+    "pageAfter": "1 / 15",
+    "frame": 1,
+    "frameTag": "定位到段"
+  },
+  "upstreamFinal": {
+    "kg": 25,
+    "digest": 21,
+    "total": 48
+  }
+}
