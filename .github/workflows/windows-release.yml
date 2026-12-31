@@ -63,7 +63,7 @@ jobs:
               echo "tauri.conf.json version $VERSION does not match tag $GITHUB_REF_NAME" >&2
               exit 1
             fi
-            cp "docs/releases/v${VERSION}.md" release-notes.txt
+            tr -d '\r' < "docs/releases/v${VERSION}.md" > release-notes.txt
           else
             RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
           fi
@@ -176,7 +176,7 @@ jobs:
               echo "tauri.conf.json version $VERSION does not match tag $GITHUB_REF_NAME" >&2
               exit 1
             fi
-            cp "docs/releases/v${VERSION}.md" release-notes.txt
+            tr -d '\r' < "docs/releases/v${VERSION}.md" > release-notes.txt
           else
             RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
           fi
