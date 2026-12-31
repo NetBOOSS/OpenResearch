@@ -200,6 +200,7 @@ jobs:
           NSIS_DIR="src-tauri/target/$WINDOWS_TARGET/release/bundle/nsis"
           NSIS_EXE=$(find "$NSIS_DIR" -maxdepth 1 -type f -name "*-setup.exe" -print -quit)
           WINDOWS_BASENAME="${PRODUCT_NAME}_${RELEASE_VERSION}_x64-setup"
+          echo "WINDOWS_BASENAME=$WINDOWS_BASENAME" >> "$GITHUB_ENV"
           test -n "$NSIS_EXE"
           test -f "$NSIS_EXE.sig"
           cp "$NSIS_EXE" "dist/$WINDOWS_BASENAME.exe"
