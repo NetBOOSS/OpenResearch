@@ -1,0 +1,172 @@
+{
+  "env": {
+    "window": "Tauri / WebKit 1280x800（dev 窗口，identifier com.netboss.paper-reader.v046fix）",
+    "data": "真实库只读副本（Key 清空、聊天 / 备注 / 知识图谱清空）；模型是本机假上游（127.0.0.1:24650，脚本命中 8 段）",
+    "driver": "devDrive（页面轮询本机 18012 驱动服务）eval 读数 + orca computer 整窗截图",
+    "translateRequests": 840
+  },
+  "rgcn": {
+    "title-blocks": [
+      {
+        "key": "1-0-0",
+        "text": "用图卷积网络建模关系数据",
+        "top": 81,
+        "font": "10.38px"
+      },
+      {
+        "key": "1-1-0",
+        "text": "Michael Schlichtkrull∗",
+        "top": 98,
+        "font": "7.21px"
+      },
+      {
+        "key": "1-2-0",
+        "text": "阿姆斯特丹大学 m.s.schlichtkrull@uva.nl",
+        "top": 108
+      },
+      {
+        "key": "1-3-0",
+        "text": "Thomas N. Kipf∗",
+        "top": 98,
+        "font": "7.48px"
+      },
+      {
+        "key": "1-4-0",
+        "text": "阿姆斯特丹大学 t.n.kipf@uva.nl",
+        "top": 108
+      },
+      {
+        "key": "1-5-0",
+        "text": "Peter Bloem",
+        "top": 98
+      },
+      {
+        "key": "1-6-0",
+        "text": "阿姆斯特丹自由大学（VU Amsterdam） p.bloem@vu.nl",
+        "top": 108
+      }
+    ],
+    "footnotes": [
+      {
+        "key": "2-9-0",
+        "sups": [
+          "1"
+        ],
+        "text": "既包含规范方向的关系（如 born in），也包含逆方向的关系（如 born in inv）。",
+        "top": 322
+      },
+      {
+        "key": "2-10-0",
+        "sups": [
+          "2"
+        ],
+        "text": "注意，这是对 (Gilmer et al. 2017) 中提出的消息传递神经网络的一种简化，但足以将上述模型作为特例包含在内。",
+        "top": 354
+      }
+    ],
+    "eq3-blocks": [
+      {
+        "key": "2-18-0",
+        "text": "为解决这一问题，我们引入两种独立的方法对 R-GCN 层的权重进行正则化：基分解（basis decomposition）与块对角分解（block-diagonal decomposition）。通过基分解，每个  定义如下：",
+        "tex": [
+          "W_r^{(l)}"
+        ],
+        "display": 0
+      },
+      {
+        "key": "2-19-0",
+        "text": "即表示为基变换",
+        "tex": [
+          "V^{(l)}_b \\in \\mathbb{R}^{d^{(l+1)\\times d^{(l)}}}"
+        ],
+        "display": 0
+      },
+      {
+        "key": "2-21-0",
+        "text": "其系数为 ，使得只有系数依赖于 。在块对角分解中，我们",
+        "tex": [
+          "a^{(l)}_{rb}",
+          "r"
+        ],
+        "display": 0
+      }
+    ],
+    "eq5-block": {
+      "key": "3-11-0",
+      "text": "其中  是带标签的节点索引集合， 是第  个带标签节点的网络输出的第  个分量， 表示其对应的真实标签。实践中，我们使用（全批量的）梯度下降技术来训练模型。图 3a 给出了我们实体分类模型的示意图。",
+      "tex": [
+        "Y",
+        "h(L)ik",
+        "i",
+        "k",
+        "tik"
+      ],
+      "display": 0,
+      "top": 292
+    },
+    "body-block": {
+      "key": "2-5-0",
+      "text": "我们的模型主要是将作用于局部图邻域的 GCN(Duvenaud et al. 2015; Kipf and Welling 2017)扩展到大规模关系数据。这类方法以及图神经网络等相关方法(Scarselli et al. 2009)都可以理解为一个简单的可微消息传递框架(Gilmer et al. 2017)的特例：",
+      "top": 283
+    }
+  },
+  "regress-attention": {
+    "title-block": {
+      "key": "1-0-0",
+      "text": "演示译文：这一段讲的是自注意力机制…（假上游演示译文，标题块不含作者名）",
+      "top": 124
+    },
+    "footnote-block": {
+      "key": "1-17-0",
+      "text": "\\*同等贡献。",
+      "top": 929
+    },
+    "page3": "第 3 页公式区原样渲染（演示译文不含行内公式，公式不被译文块覆盖）"
+  },
+  "regress-metar": {
+    "title-blocks": [
+      {
+        "key": "1-0-0",
+        "text": "知识图谱少样本链接预测的元关系学习",
+        "top": 117
+      },
+      {
+        "key": "1-2-0",
+        "text": "Mingyang Chen1,, Wen Zhang1,, Wei Zhang2, Qiang Chen2, Huajun Chen1,3,",
+        "top": 186
+      },
+      {
+        "key": "1-3-0",
+        "sups": [
+          "1"
+        ],
+        "top": 218
+      },
+      {
+        "key": "1-4-0",
+        "sups": [
+          "2"
+        ],
+        "top": 240
+      },
+      {
+        "key": "1-5-0",
+        "sups": [
+          "3"
+        ],
+        "top": 262
+      }
+    ],
+    "eq-block": {
+      "key": "5-12-0",
+      "tex": [
+        "x^0 = h_i \\oplus t_i",
+        "x^l = \\sigma(W^l x^{l-1} + b^l)",
+        "R(h_i,t_i) = W^L x^{L-1} + b^L",
+        "h_i \\in \\mathbb{R}^d"
+      ],
+      "display": 0,
+      "top": 215
+    }
+  }
+}

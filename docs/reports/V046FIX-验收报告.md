@@ -19,12 +19,12 @@
   触发的缓存读取可能晚于命令返回，把最新的段落列表盖回旧快照，界面永远停在「翻译剩余 N 段」。
   现在段落列表带版本号，晚到的旧快照不再生效。
 
-**取证方式如实说明**：Tauri 真窗口那一轮被物理挡住——本机屏幕处于密码锁定，`orca computer`
-返回 `screen_locked`，Tauri WebView 整页被挂起（devDrive 轮询不响应）、无法截图。本轮逐条
-证据走联调桥（`m5_ui_bridge`，正是为这种「拿不到可见窗口」的场景准备的）：真实命令本体 +
-真实 pdf.js 抽取 + 真实 `translate_paper` / 对账补译 + Playwright WebKit 渲染 + 本机假上游
-（按原文给几段像样的译文，脚本在 `assets/v046fix/upstream-script.json`）。Tauri 窗口的整窗截图
-仍是 pending 项，需要屏幕解锁后补。
+**取证方式**：屏幕锁定期间先用联调桥（`m5_ui_bridge`，正是为「拿不到可见窗口」的场景准备的：
+真实命令本体 + 真实 pdf.js 抽取 + 真实 `translate_paper` / 对账补译 + Playwright WebKit 渲染）
+出第一轮逐条读数；屏幕解锁后又用 Tauri / WebKit 真窗口（devDrive 驱动 + `orca computer` 整窗截图）
+按同一套读数补拍了标题 / 作者、脚注 1/2、公式 3/5、正文范围与 Attention / MetaR 回归（见
+第 4 节「Tauri / WebKit 真窗口补拍」）。两轮模型都是本机假上游（按原文给几段像样的译文，脚本在
+`assets/v046fix/upstream-script.json`）。
 
 ## 2. 根因
 
@@ -154,6 +154,26 @@ y=666.3 size=12.0 | Thomas N. Kipf∗
 
 读数全量：`docs/reports/assets/v046fix/v046fix-readings.json`。
 
+### Tauri / WebKit 真窗口补拍
+
+环境：Tauri dev 窗口（1280×800，identifier `com.netboss.paper-reader.v046fix`，真实库只读副本、
+Key 清空）；页面由 devDrive（本机驱动服务）驱动，读数在真实 WebView 里 `evaluate` 读出，
+截图用 `orca computer` 按窗口整窗截取。R-GCN 打开译文后点「翻译剩余 1 段」确认，按钮回到
+「已全部译完」（172/172 段）；两轮合计 840 次假上游翻译请求（含 Attention 全文翻译与各篇补译、
+收尾复查）。
+
+| 要求 | 真窗口读数 / 截图 |
+| --- | --- |
+| 第 2 条：标题 / 作者块 | `1-0-0`（top 81）：`用图卷积网络建模关系数据`；`1-1-0`（top 98）：`Michael Schlichtkrull∗`；`1-3-0`（top 98）：`Thomas N. Kipf∗`；`1-2-0`/`1-4-0`（top 108）：两所大学的单位行——标题排、作者名排、单位排与原文一致。截图 `v046fix-tauri-01a-title-authors-side-by-side.png`（左右并排总览）、`v046fix-tauri-01b-title-authors.png`（收起原文） |
+| 第 4 条：脚注 1 / 2 | `2-9-0`：`sups=["1"]`，正文 `既包含规范方向的关系（如 born in）…`；`2-10-0`：`sups=["2"]`，正文 `注意，这是对 (Gilmer et al. 2017) …`。截图 `v046fix-tauri-02-footnotes.png` |
+| 第 4 条：公式 (3) 下方 | `2-19-0`：`即表示为基变换` + 行内公式 `V^{(l)}_b \in \mathbb{R}^{d^{(l+1)\times d^{(l)}}}`；`2-21-0`：`其系数为 a^{(l)}_{rb}，使得只有系数依赖于 r…`；`display=0`、无 `\tag`/`\sum`——公式 (3) 用原版渲染。截图 `v046fix-tauri-03-eq3.png` |
+| 第 4 条：公式 (5) 下方 | `3-11-0`：正文以 `其中` 开头，`Y`、`h(L)ik`、`k`、`tik` 按行内公式交给 KaTeX；`display=0`。截图 `v046fix-tauri-04-eq5.png` |
+| 正文范围 | `2-5-0`：`我们的模型主要是将作用于局部图邻域的 GCN…`（正文块照常折行、行内公式原样）。截图 `v046fix-tauri-05-body.png` |
+| 回归：Attention | 标题块（`1-0-0`）不含作者名；页底 `∗Equal contribution.`（`1-17-0`）译为 `\*同等贡献。`；第 3 页公式区原样渲染。截图 `v046fix-tauri-06-regress-attention-title.png`、`v046fix-tauri-06b-regress-attention-eq.png` |
+| 回归：MetaR | 标题 `知识图谱少样本链接预测的元关系学习`（`1-0-0`）照常成块；单位行 `1/2/3` 的上标编号 `sups=["1"/"2"/"3"]`；第 5 页公式旁段落照常带行内公式（`x^l = \sigma(W^l x^{l-1} + b^l)` 等）。截图 `v046fix-tauri-07-regress-metar-title.png`、`v046fix-tauri-07b-regress-metar-eq.png` |
+
+读数全量：`docs/reports/assets/v046fix/v046fix-tauri-readings.json`。
+
 ## 5. 门禁
 
 - `pnpm verify` 退出码 0：`format:check`、`lint`（0 errors）、`typecheck`、`vitest`、sidecar 43 条、
@@ -164,9 +184,8 @@ y=666.3 size=12.0 | Thomas N. Kipf∗
 
 ## 6. 取舍与如实报
 
-- **Tauri 整窗截图 pending**：屏幕密码锁定期间 `orca computer` 报 `screen_locked`、WebView 挂起，
-  本轮用桥取证补位（前端、命令本体、模型链路都是真的，只差 Tauri 自己那层 IPC 传输与窗口）。
-  解锁后可以按同一套读数再补 Tauri / WebKit 整窗图。
+- **两轮取证互补**：屏幕锁定期间先用联调桥把逐条读数做出来（前端、命令本体、模型链路都是
+  真的，只差 Tauri 自己那层 IPC 传输与窗口）；解锁后按同一套读数补拍了 Tauri / WebKit 整窗图。
 - **去掉的是「页面上已经原样留着的公式」的译文回显**：只对段里确实有被留着的公式行的那一段生效
   （按段记录，同段几块看到同一份译文，处理一致）；没有公式行的段，译文里的 `$$…$$` 照排。
   回显的版面文字只在译文**头尾**认（夹在中间的分不出是公式还是正文，照旧留着）。
@@ -179,9 +198,10 @@ y=666.3 size=12.0 | Thomas N. Kipf∗
 
 ## 7. 清理
 
-- 取证用的隔离数据目录 `~/Library/Application Support/com.netboss.paper-reader.v046fix/`
-  （真实库只读复制、Key 清空、聊天 / 备注 / 知识图谱清空）已挪到 `/tmp/v046fix-appdata-removed/`；
+- 两轮取证共用的隔离数据目录 `~/Library/Application Support/com.netboss.paper-reader.v046fix/`
+  （真实库只读复制、Key 清空、聊天 / 备注 / 知识图谱清空；Attention 样本只在隔离副本里种了一份）
+  已挪到 `/tmp/v046fix-appdata-removed/`（桥轮）与 `/tmp/v046fix-appdata-tauri-removed/`（真窗口轮）；
   真实用户库未动（已核对：真实库第 6 篇仍是旧 170 done + 1 failed，标题段原文还是旧的合并段）。
-- 临时挂在 `index.html` 的 devDrive 钩子已还原（`git status` 里不再有它）；桥的库在 `/tmp`
-  （`/tmp/v046fix/bridge-data`）；Vite、Tauri dev、联调桥、假上游、驱动服务都已停（端口
-  1420 / 18002 / 24650 / 18010 均无监听）。
+- 临时挂在 `index.html` 的 devDrive 钩子、`devDrive.ts` 的临时端口都已还原（`git status` 里不再有它们）；
+  桥的库在 `/tmp`（`/tmp/v046fix/bridge-data`）；两轮的 Vite、Tauri dev、联调桥、假上游、驱动服务
+  都已停（端口 1421 / 18003 / 24650 / 18012 均无监听；1420 / 18010 / 18011 是别的工位的进程，未动）。
