@@ -10,6 +10,10 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
   带 FAIL  → 回 HTTP 500（验调用失败不拦流程）
   其余     → 回「注意力机制」（正常路径）
 - 划选翻译 / 整篇翻译：回一段带长 URL 的演示译文（给布局施压）。
+- 知识图谱抽取（system 里有「抽取知识图谱三元组」，四期 M1）：从片段里挑首字母大写的词两两配对，
+  回几条「使用」关系的紧凑 JSON（v0.4.7 知识手动抽取取证：图谱要真能落库）。
+- 脉络要点（system 里有「论文阅读助手」，五期 E-2）：回一节的小结与一条要点，文字取自第 1 段原文
+  （防编造校验要它落得到来源段）。这两种请求都记 kind=kg / digest，取证按 kind 数请求。
 - 其余（头脑风暴、科研助手）：回一段分片的演示回复。
   带工具的请求（走 pi sidecar）里用户文本带 TOOLNOTE / TOOLIMPORT / TOOLSEARCH 记号时，回一次对应的
   工具调用（append_note / import_papers / search_academic），让科研助手真的去调工具——执行前要不要
@@ -35,6 +39,7 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -213,6 +218,31 @@ class Handler(BaseHTTPRequestHandler):
                 content = ""
             else:
                 content = "注意力机制"
+        elif "抽取知识图谱三元组" in system:
+            kind = "kg"
+            # 片段里首字母大写的词（方法 / 模型 / 数据集名的样子）按出现顺序去重，两两配成「使用」关系。
+            words = []
+            for word in re.findall(r"\b[A-Z][A-Za-z0-9\-]{2,}\b", last_user):
+                if word not in words:
+                    words.append(word)
+            triples = []
+            for at in range(0, min(len(words) - 1, 6), 2):
+                if words[at] != words[at + 1]:
+                    triples.append(
+                        {"s": words[at], "zs": "", "p": "使用", "o": words[at + 1], "zo": "", "c": 0.9}
+                    )
+            content = json.dumps({"t": triples}, ensure_ascii=False)
+        elif "论文阅读助手" in system:
+            kind = "digest"
+            # 用户段第一行是「节标题：…」，其余是「[n] 段落」；要点文字取第 1 段的前 30 个字（出自来源段）。
+            lines = [line for line in last_user.split("\n") if line.strip()]
+            title = lines[0].replace("节标题：", "").strip() if lines else ""
+            first = next((line.split("] ", 1)[1] for line in lines if line.startswith("[")), "")
+            content = json.dumps(
+                {"s": f"本节小结：{first[:20]}", "p": [{"t": first[:30], "n": 1}]},
+                ensure_ascii=False,
+            )
+            entry["title"] = title[:40]
         elif "翻译" in system or "译文" in system:
             kind = "translate"
             content = TRANSLATION
