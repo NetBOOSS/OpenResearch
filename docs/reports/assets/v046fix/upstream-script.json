@@ -1,0 +1,58 @@
+[
+ {
+  "contains": "Modeling Relational Data with Graph Convolutional Networks",
+  "reply": "用图卷积网络建模关系数据"
+ },
+ {
+  "contains": "Michael Schlichtkrull",
+  "reply": "Michael Schlichtkrull∗"
+ },
+ {
+  "contains": "Thomas N. Kipf",
+  "reply": "Thomas N. Kipf∗"
+ },
+ {
+  "contains": "[^1] University of Amsterdam m.s.schlichtkrull",
+  "reply": "[^1] 阿姆斯特丹大学 m.s.schlichtkrull@uva.nl"
+ },
+ {
+  "contains": "[^2] University of Amsterdam t.n.kipf",
+  "reply": "[^2] 阿姆斯特丹大学 t.n.kipf@uva.nl"
+ },
+ {
+  "contains": "[^3] VU Amsterdam",
+  "reply": "[^3] 阿姆斯特丹自由大学 p.bloem@vu.nl"
+ },
+ {
+  "contains": "[^1] R contains relations",
+  "reply": "[^1] $R$ 既包含规范方向的关系（如 born in），也包含逆方向的关系（如 born in inv）。"
+ },
+ {
+  "contains": "[^2] Note that this represents",
+  "reply": "[^2] 注意，这是对 (Gilmer et al. 2017) 中提出的消息传递神经网络的一种简化，但足以将上述模型作为特例包含在内。"
+ },
+ {
+  "contains": "W (l)r = B∑",
+  "reply": "$$W^{(l)}_r = \\sum_{b=1}^{B} a^{(l)}_{rb}\\, V^{(l)}_b, \\tag{3}$$\n\n即表示为基变换 $V^{(l)}_b \\in \\mathbb{R}^{d^{(l+1)\\times d^{(l)}}}$ 的线性组合，其系数为 $a^{(l)}_{rb}$，使得只有系数依赖于 $r$。在块对角分解中，我们"
+ },
+ {
+  "contains": "where Y is the set of node indices",
+  "reply": "L = − ∑ i∈Y K∑ k=1 tik ln h(L)ik , (5) 其中 $Y$ 是带标签的节点索引集合，$h(L)ik$ 是第 $i$ 个带标签节点的网络输出的第 $k$ 个分量，$tik$ 表示其对应的真实标签。实践中，我们使用（全批量的）梯度下降技术来训练模型。图 3a 给出了我们实体分类模型的示意图。"
+ },
+ {
+  "contains": "where h(l)i ∈ Rd(l)",
+  "reply": "其中 $h^{(l)}_i \\in \\mathbb{R}^{d^{(l)}}$"
+ },
+ {
+  "contains": "We introduce the following notation",
+  "reply": "我们引入以下记号：将有向、带标签的多重图记为 G = (V, E, R)，其中节点（实体）为 vi ∈ V，带标签的边（关系）为 (vi, r, vj) ∈ E，r ∈ R 表示一种关系类型。1"
+ },
+ {
+  "contains": "∗Equal contribution",
+  "reply": "\\*同等贡献。"
+ },
+ {
+  "contains": "†Canadian Institute",
+  "reply": "†加拿大高等研究院（Canadian Institute for Advanced Research）"
+ }
+]
