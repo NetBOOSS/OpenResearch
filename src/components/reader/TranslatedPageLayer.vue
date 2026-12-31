@@ -720,21 +720,16 @@ const popoverStyle = computed(() => {
     "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-.translate-block.truncated {
-  /* 截断的最后一行淡出，提示还有下文；完整文字在「展开」浮层里。 */
-  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
-}
-
 /* 原文一行的块（R7/F8）：译文也一行横排——宽度放不下时收到 0.5 倍下限后右缘截断。 */
 .translate-block.single-line {
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-/* 右缘截断（R7/F8）：淡化方向改横向，盖过 .truncated 的纵向渐变（两个类总是一起挂）。 */
+/* 截断不再做渐隐（v0.4.7 验收第 6 条：低对比渐隐看着像文字坏掉）：文字照常全对比显示，
+   右缘硬裁 + 省略号，右下角的「⋯」常驻提示还有下文，完整文字在「展开」浮层里。 */
 .translate-block.truncated.truncated-x {
-  -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+  text-overflow: ellipsis;
 }
 
 /* 脚注 / 单位编号：原文里就是上标，译文里同样按上标排（v0.4.6 验收第 4 条）；
@@ -771,6 +766,11 @@ const popoverStyle = computed(() => {
 
 .translate-block:hover .translate-expand,
 .translate-expand:focus-visible {
+  opacity: 0.55;
+}
+
+.translate-block.truncated .translate-expand {
+  /* 截断的块：提示常驻（不再靠渐隐暗示还有下文）。 */
   opacity: 0.55;
 }
 

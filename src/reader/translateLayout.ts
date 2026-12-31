@@ -737,6 +737,11 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
     const lineBoxes = textLines.map(lineBoxOf);
     const columns = detectColumns(lineBoxes, pageWidth);
     const masksOf = strayScriptMasks(bodyLines[pageIndex] ?? [], textLines);
+    // 页面上原样留着的公式行（不遮白、不覆盖）：紧挨着它们的正文块，遮白不能盖到公式行的
+    // 上下沿——公式里的上下标会比行框高出 / 低出几磅，盖住了看着就是公式被截（v0.4.7 第 5 条）。
+    const formulaBoxes = (bodyLines[pageIndex] ?? [])
+      .filter((line) => line.displayMath === true || isEquationLine(line))
+      .map((line) => lineBoxOf(line).box);
     const blocks: LayoutBlock[] = [];
     const push = (
       part: ParagraphBox,
@@ -744,10 +749,37 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
       share: { index: number | null; from: number; to: number; footnote?: string | null },
     ) => {
       const info = share.index === null ? undefined : segmentInfo.get(share.index);
+      const rect = { ...part.box };
+      let masks = masksOf(part.lines);
+      // 上面紧挨着公式行：第一行遮白不盖公式下沿，块顶也落到公式下沿之下。
+      const above = formulaBoxes.filter(
+        (box) => rect.top - box.bottom >= -0.5 && rect.top - box.bottom <= 4,
+      );
+      if (above.length > 0) {
+        const formulaBottom = Math.min(...above.map((box) => box.bottom));
+        masks = masks.map((mask) =>
+          mask.top > formulaBottom ? { ...mask, top: Math.max(formulaBottom, mask.bottom) } : mask,
+        );
+        if (rect.top > formulaBottom) {
+          rect.top = Math.max(rect.bottom, formulaBottom);
+        }
+      }
+      // 下面紧挨着公式行：遮白不盖公式上沿（公式里的上标会高出几磅）。
+      const below = formulaBoxes.filter(
+        (box) => box.top - rect.bottom >= -2 && box.top - rect.bottom <= 4,
+      );
+      if (below.length > 0) {
+        const formulaTop = Math.max(...below.map((box) => box.top));
+        masks = masks.map((mask) =>
+          mask.bottom < formulaTop + 2
+            ? { ...mask, bottom: Math.min(formulaTop + 2, mask.top) }
+            : mask,
+        );
+      }
       blocks.push({
         key,
-        rect: part.box,
-        masks: masksOf(part.lines),
+        rect,
+        masks,
         originalSize: part.size,
         segmentIndex: share.index,
         from: share.from,
@@ -1100,7 +1132,7 @@ const INVISIBLE_COMMAND =
  * 根号、二项式系数只留第一项，希腊字母与运算符换成单个记号，其余命令、花括号和上下标记号删掉），
  * 再按 KaTeX 比正文大两成补一点。只用来估行数，真正放不放得下由渲染层量 DOM。
  */
-export function linearize(tex: string): string {
+export function linearize(tex: string, pad = true): string {
   let out = tex
     .replace(
       /\\[td]?frac\{([^{}]*)\}\{([^{}]*)\}/g,
@@ -1112,7 +1144,7 @@ export function linearize(tex: string): string {
   out = out.replace(/\\[a-zA-Z]+/g, (command) => TEX_SYMBOLS[command.slice(1)] ?? "");
   out = out.replace(/[{}\\&^_]/g, "");
   const visible = out.replace(/\s+/g, " ").trim();
-  return visible + "x".repeat(Math.ceil(visible.length * 0.2));
+  return pad ? visible + "x".repeat(Math.ceil(visible.length * 0.2)) : visible;
 }
 
 /** 估字号用的文本：正文里的换行按空格算（渲染时也是折成空格的），公式按可见长度摊平。 */
@@ -1244,13 +1276,190 @@ export function withoutPageFormulas(translated: string, block: LayoutBlock): str
   if (block.dropDisplayMath === true) {
     out = joinParts(scanMath(out).filter((part) => !(part.type === "math" && part.display)));
   }
-  for (const echo of block.formulaEchoes ?? []) {
+  const echoes = block.formulaEchoes ?? [];
+  for (const echo of echoes) {
     out = stripEcho(out, echo);
+  }
+  // 原文一行的块（R7/F8）：公式行在页面上原样留着，译文里模型照版面排回去的公式（行内公式、
+  // 或者散在正文里的路径记号）会把这一行撑得放不下——收字号收到下限还是放不下，就被右缘切掉
+  // 加渐隐（v0.4.7 验收第 5 / 6 条）。公式行既然原样留着，这一行译文只排正文。
+  if (block.lineCount === 1 && block.from === 0 && block.to === 1 && echoes.length > 0) {
+    out = stripInlineEchoes(out, echoes);
   }
   if (block.leadingMarker != null) {
     out = out.replace(leadingMarkerPattern(block.leadingMarker), "");
   }
   return out.trim();
+}
+
+/** 公式行 / 译文里公式的「记号串」：只留字母与数字（下划线、空白、标点、TeX 命令名都不算），小写。 */
+function echoTokens(text: string): string[] {
+  return (
+    text
+      .toLowerCase()
+      .replace(/_/g, "")
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  );
+}
+
+/** 译文片段里的一个记号：正文记号带它在片段里的字符范围；公式记号覆盖整条公式。 */
+interface EchoAtom {
+  part: number;
+  start: number;
+  end: number;
+  token: string;
+}
+
+function echoAtomsOf(parts: MathPart[]): EchoAtom[] {
+  const atoms: EchoAtom[] = [];
+  parts.forEach((part, partIndex) => {
+    if (part.type === "math") {
+      for (const token of echoTokens(linearize(part.value, false))) {
+        atoms.push({ part: partIndex, start: -1, end: -1, token });
+      }
+      return;
+    }
+    if (part.type === "text") {
+      for (const match of part.value.matchAll(/[\p{L}\p{N}]+/gu)) {
+        const start = match.index ?? 0;
+        atoms.push({
+          part: partIndex,
+          start,
+          end: start + match[0].length,
+          token: match[0].toLowerCase(),
+        });
+      }
+    }
+  });
+  return atoms;
+}
+
+/** 记号序列里，tokens 作为连续子串出现在哪些位置（标记到 atoms 上）。 */
+function markEchoAtoms(atoms: EchoAtom[], tokens: string[]): boolean[] {
+  const marked = new Array<boolean>(atoms.length).fill(false);
+  if (tokens.length < 2) {
+    return marked;
+  }
+  for (let start = 0; start + tokens.length <= atoms.length; start += 1) {
+    let matched = true;
+    for (let offset = 0; offset < tokens.length; offset += 1) {
+      if (atoms[start + offset]!.token !== tokens[offset]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) {
+      for (let offset = 0; offset < tokens.length; offset += 1) {
+        marked[start + offset] = true;
+      }
+      start += tokens.length - 1;
+    }
+  }
+  return marked;
+}
+
+/** 抠掉回显之后收口：多出来的空格、冒号后接上的逗号、句号前的空白。 */
+function tidyEchoRemains(text: string): string {
+  return text
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([，,。．、；;：:！？!?])/g, "$1")
+    .replace(/([：:])[ \t]*[，,、][ \t]*(?:其中)?[ \t]*$/u, "$1")
+    .replace(/\s+$/u, "")
+    .trim();
+}
+
+/**
+ * 一行块的译文里，把被原样留着的公式行的回显去掉。模型常把公式行写成行内公式
+ * （`$\operatorname{diag}(…)$`、`$\xrightarrow{\text{…}}$`），或者把路径里的词散在正文、
+ * 箭头留在公式里；按「字母数字记号」对齐（空白、下划线、TeX 命令名都不算），公式行整段
+ * 在译文里出现就整段抠掉。整条对不上时（"with" 译成了「其中」）再认单条行内公式是不是
+ * 公式行的一截。页面上公式行原样留着，译文里不再排一遍。
+ */
+function stripInlineEchoes(translated: string, echoes: string[]): string {
+  const parts = scanMath(translated);
+  const atoms = echoAtomsOf(parts);
+  const marked = new Array<boolean>(atoms.length).fill(false);
+  const echoTokenLists = echoes.map(echoTokens).filter((tokens) => tokens.length >= 2);
+  for (const tokens of echoTokenLists) {
+    const marks = markEchoAtoms(atoms, tokens);
+    for (let index = 0; index < marks.length; index += 1) {
+      marked[index] = marked[index]! || marks[index]!;
+    }
+  }
+  parts.forEach((part, partIndex) => {
+    if (part.type !== "math") {
+      return;
+    }
+    const mathTokens = echoTokens(linearize(part.value, false));
+    if (mathTokens.length < 4) {
+      return;
+    }
+    const contained = echoTokenLists.some((tokens) => {
+      if (tokens.length < mathTokens.length) {
+        return false;
+      }
+      for (let start = 0; start + mathTokens.length <= tokens.length; start += 1) {
+        if (!mathTokens.every((token, offset) => tokens[start + offset] === token)) {
+          continue;
+        }
+        // 得是公式行里像样的一截：从公式行开头起、到公式行结尾止，或者占公式行一半以上；
+        // 不然正文里顺带的短行内公式（"$V_b$"、"$h(L)ik$"）也会被当成回显误删。
+        return (
+          start === 0 ||
+          start + mathTokens.length === tokens.length ||
+          mathTokens.length >= tokens.length / 2
+        );
+      }
+      return false;
+    });
+    if (contained) {
+      for (let index = 0; index < atoms.length; index += 1) {
+        if (atoms[index]!.part === partIndex) {
+          marked[index] = true;
+        }
+      }
+    }
+  });
+  if (!marked.some(Boolean)) {
+    return translated;
+  }
+  /** 被标记的正文记号在各自片段里的字符范围：从第一个记号起到最后一个记号止（中间的运算符、
+   *  括号一并抠掉，不然会剩下 "() = ∈(,) (,," 这种残骸）。 */
+  const cuts = new Map<number, [number, number]>();
+  /** 整条被标记的公式片段。 */
+  const dropped = new Set<number>();
+  atoms.forEach((atom, index) => {
+    if (!marked[index]) {
+      return;
+    }
+    if (atom.start < 0) {
+      dropped.add(atom.part);
+    } else {
+      const current = cuts.get(atom.part);
+      cuts.set(
+        atom.part,
+        current
+          ? [Math.min(current[0], atom.start), Math.max(current[1], atom.end)]
+          : [atom.start, atom.end],
+      );
+    }
+  });
+  const kept: MathPart[] = [];
+  parts.forEach((part, index) => {
+    if (dropped.has(index)) {
+      return;
+    }
+    const range = cuts.get(index);
+    if (!range || part.type !== "text") {
+      kept.push(part);
+      return;
+    }
+    const value = part.value.slice(0, range[0]) + part.value.slice(range[1]);
+    if (value.trim() !== "") {
+      kept.push({ type: "text", value });
+    }
+  });
+  return tidyEchoRemains(joinParts(kept));
 }
 
 /**
