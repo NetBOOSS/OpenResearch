@@ -5,14 +5,22 @@ import { renderMarkdown } from "../render";
 /** 片段压成便于比对的形状：正文留原文，公式是 [定界符, TeX]。 */
 const shape = (parts: MathPart[]) =>
   parts.map((part) =>
-    part.type === "text" ? part.value : [part.display ? "$$" : "$", part.value],
+    part.type === "text"
+      ? part.value
+      : part.type === "sup"
+        ? ["sup", part.value]
+        : [part.display ? "$$" : "$", part.value],
   );
 
 /** 把片段按记号拼回去（成对的公式还原成 `$…$` / `$$…$$`）。 */
 const join = (parts: MathPart[]) =>
   parts
     .map((part) =>
-      part.type === "text" ? part.value : part.display ? `$$${part.value}$$` : `$${part.value}$`,
+      part.type === "text" || part.type === "sup"
+        ? part.value
+        : part.display
+          ? `$$${part.value}$$`
+          : `$${part.value}$`,
     )
     .join("");
 

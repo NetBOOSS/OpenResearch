@@ -266,12 +266,22 @@ fn serve(mut stream: TcpStream, app: Arc<AppState>) -> std::io::Result<()> {
     let request: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let cmd = request["cmd"].as_str().unwrap_or_default().to_string();
     let args = request["args"].clone();
+    let started = std::time::Instant::now();
     let mut reply = Reply {
         stream: &mut stream,
         channel: None,
         index: 0,
     };
     dispatch(&app, &cmd, &args, &mut reply);
+    eprintln!(
+        "{} cmd={} {}ms",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|since| since.as_secs())
+            .unwrap_or_default(),
+        cmd,
+        started.elapsed().as_millis()
+    );
     stream.write_all(b"0\r\n\r\n")?;
     stream.flush()
 }

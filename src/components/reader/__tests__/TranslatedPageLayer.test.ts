@@ -206,6 +206,44 @@ describe("TranslatedPageLayer（排版保真的单页覆盖层）", () => {
     );
   });
 
+  it("v0.4.6 第 4 条：脚注段的编号按上标排（sup 片段），不并入正文；「展开」浮层里同样带着", async () => {
+    const footLayout: PageLayout = {
+      ...layout,
+      blocks: [
+        {
+          ...layout.blocks[0]!,
+          sourceText:
+            "2 Note that this represents a simplification of the message passing network.",
+          footnote: "2",
+          leadingMarker: "2",
+        },
+        { ...layout.blocks[3]!, footnote: "2", leadingMarker: "2" },
+      ],
+    };
+    // 模型把编号照抄成上标 ²：块里只排一个上标 2，后面直接是正文。
+    const translated =
+      "² 注意，这是对消息传递神经网络的一种简化，足以把上述模型作为特例包含在内。" +
+      "补充说明。".repeat(60);
+    const wrapper = mountLayer({
+      layout: footLayout,
+      segments: [{ status: "done", translatedText: translated }, segments[1]!],
+    });
+    const block = wrapper.find('[data-block="3-0-0"]');
+    const sup = block.find("sup.translate-fn");
+    expect(sup.exists()).toBe(true);
+    expect(sup.text()).toBe("2");
+    expect(block.find("sup").exists()).toBe(true);
+    expect(block.text().startsWith("2 注意，这是")).toBe(true);
+    expect(block.text()).not.toContain("²");
+    expect(block.text()).not.toContain("[^2]");
+    expect(block.text()).toBe(translated.replace("²", "2"));
+    // 浮层里是整段译文，开头同样是上标编号。
+    await wrapper.find('[data-block="3-3-0"] [data-testid="translate-expand"]').trigger("click");
+    const popover = wrapper.find('[data-testid="translate-popover-text"]');
+    expect(popover.find("sup.translate-fn").text()).toBe("2");
+    expect(popover.text().startsWith("2 注意，这是")).toBe(true);
+  });
+
   it("页面范围带左边距（裁切过的页）：横向按 pageLeft 换算，纵向按 pageTop 换算", () => {
     const cropped: PageLayout = { ...layout, pageTop: 800, pageLeft: 20, pageWidth: 572 };
     const wrapper = mountLayer({ layout: cropped, scale: 1.5 });
