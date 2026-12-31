@@ -362,26 +362,35 @@ async function uploadAttachment(ctx, releaseId, path) {
     "utf8",
   );
   const body = Buffer.concat([prefix, readFileSync(path), suffix]);
-  const response = await ctx.fetch(
-    `${ctx.apiBase}/repos/${ctx.repo.owner}/${ctx.repo.repo}/releases/${releaseId}/attach_files`,
-    {
-      method: "POST",
-      body,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": `multipart/form-data; boundary=${boundary}`,
-        "Content-Length": String(body.length),
-      },
-      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-    },
-  );
-  const text = await readText(response);
-  if (!response.ok) {
-    throw new SyncError(
-      describeHttpError(`上传 ${basename(path)} 失败`, response.status, text, ctx.token),
-    );
+  const url = `${ctx.apiBase}/repos/${ctx.repo.owner}/${ctx.repo.repo}/releases/${releaseId}/attach_files`;
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await ctx.fetch(url, {
+        method: "POST",
+        body,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": `multipart/form-data; boundary=${boundary}`,
+          "Content-Length": String(body.length),
+        },
+        signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+      });
+      const text = await readText(response);
+      if (!response.ok) {
+        throw new SyncError(
+          describeHttpError(`上传 ${name} 失败`, response.status, text, ctx.token),
+        );
+      }
+      return safeJson(text) ?? { name };
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+      }
+    }
   }
-  return safeJson(text) ?? { name };
+  throw lastError;
 }
 
 /**
