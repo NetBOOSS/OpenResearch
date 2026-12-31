@@ -1,0 +1,2009 @@
+{
+  "rgcn3": [
+    {
+      "key": "3-0-0",
+      "text": "图 2：R-GCN 模型中计算单个图节点/实体（红色）更新的示意图。先汇集来自相邻节点（深蓝色）的激活值（d 维向量），然后针对每种关系类型分别进行变换（对入边和出边均适用）。所得表示（绿色）通过（归一化的）求和进行累加，再经过一个激活函数（如 ReLU）。这种逐节点更新可以在整个图上以共享参数并行计算。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 322,
+        "w": 280,
+        "h": 117
+      },
+      "scrollW": 280,
+      "scrollH": 117,
+      "clientW": 280,
+      "clientH": 117,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-1-0",
+      "text": "令每个  通过一组低维矩阵的直和来定义：",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 463,
+        "w": 280,
+        "h": 27
+      },
+      "scrollW": 280,
+      "scrollH": 27,
+      "clientW": 280,
+      "clientH": 27,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "W^{(l)}_r"
+      ]
+    },
+    {
+      "key": "3-2-0",
+      "text": "因此， 是块对角矩阵：",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 79,
+        "top": 539,
+        "w": 280,
+        "h": 15
+      },
+      "scrollW": 280,
+      "scrollH": 16,
+      "clientW": 280,
+      "clientH": 15,
+      "font": "9.41px",
+      "mask": "",
+      "math": [
+        "W^{(l)}_r"
+      ]
+    },
+    {
+      "key": "3-3-0",
+      "text": "基函数分解 (3) 可以看作是不同关系类型之间的一种有效权重共享形式，而块分解 (4) 则可以看作是对每种关系类型的权重矩阵施加的稀疏性约束。块分解结构蕴含着这样一种直觉：潜在特征可以被分组为若干变量集合，组内的变量耦合比组间更为紧密。这两种分解都减少了在高度多关系数据（如现实知识库）上需要学习的参数数量。同时，我们期望基参数化能够缓解稀有关系上的过拟合问题，因为参数更新在稀有关系与更常见的关系之",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 569,
+        "w": 280,
+        "h": 167
+      },
+      "scrollW": 280,
+      "scrollH": 167,
+      "clientW": 280,
+      "clientH": 167,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-4-0",
+      "text": "整体的 R-GCN 模型随后采取如下形式：我们堆叠  个如 (2) 中定义的层——上一层的输出作为下一层的输入。若图中不存在其他特征，第一层的输入可以选为图中每个节点的一个唯一的独热（one-hot）向量。对于分块表示，我们通过单次线性变换将这一独热向量映射为稠密表示。而",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 735,
+        "w": 280,
+        "h": 92
+      },
+      "scrollW": 280,
+      "scrollH": 92,
+      "clientW": 280,
+      "clientH": 92,
+      "font": "11.06px",
+      "mask": "",
+      "math": [
+        "L"
+      ]
+    },
+    {
+      "key": "3-5-0",
+      "text": "(a) 实体分类",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 406,
+        "top": 151,
+        "w": 98,
+        "h": 18
+      },
+      "scrollW": 98,
+      "scrollH": 18,
+      "clientW": 98,
+      "clientH": 18,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-6-0",
+      "text": "(b) 链接预测",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 504,
+        "top": 151,
+        "w": 130,
+        "h": 18
+      },
+      "scrollW": 130,
+      "scrollH": 18,
+      "clientW": 130,
+      "clientH": 18,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-7-0",
+      "text": "图 3：(a) 采用逐节点损失函数进行实体分类的 R-GCN 模型示意图。(b) 链接预测模型，包含一个 R-GCN 编码器（其中穿插了全连接层/稠密层）和一个 DistMult 解码器，后者接收隐藏节点表示对，并为图中的每条（潜在）边生成一个分数。损失按边逐一计算。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 174,
+        "w": 280,
+        "h": 92
+      },
+      "scrollW": 280,
+      "scrollH": 92,
+      "clientW": 280,
+      "clientH": 92,
+      "font": "11.6px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-8-0",
+      "text": "本工作中我们仅考虑这种无特征的方法，但需要指出，Kipf and Welling (2017) 已证明这类模型也可以利用预定义的特征向量（例如与特定节点相关联的文档的词袋描述）。",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 290,
+        "w": 280,
+        "h": 72
+      },
+      "scrollW": 280,
+      "scrollH": 72,
+      "clientW": 280,
+      "clientH": 72,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-9-0",
+      "text": "3 实体分类",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 462,
+        "top": 367,
+        "w": 138,
+        "h": 23
+      },
+      "scrollW": 138,
+      "scrollH": 23,
+      "clientW": 138,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-10-0",
+      "text": "对于节点（实体）的（半）监督分类，我们只需堆叠形如式 (2) 的 R-GCN 层，并在最后一层的输出上使用 softmax(·) 激活函数（逐节点）。我们在所有有标签节点上（忽略无标签节点）最小化以下交叉熵损失：",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 386,
+        "w": 280,
+        "h": 72
+      },
+      "scrollW": 280,
+      "scrollH": 72,
+      "clientW": 280,
+      "clientH": 72,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-11-0",
+      "text": "其中  是带有标签的节点索引集合， 是第  个带标签节点的网络输出的第  个分量。 表示其对应的真实标签。实践中，我们使用（全批量）梯度下降技术训练模型。图 3a 给出了我们实体分类模型的示意图。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 508,
+        "w": 280,
+        "h": 79
+      },
+      "scrollW": 280,
+      "scrollH": 79,
+      "clientW": 280,
+      "clientH": 79,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "Y",
+        "h^{(L)}_{ik}",
+        "i",
+        "k",
+        "t_{ik}"
+      ]
+    },
+    {
+      "key": "3-12-0",
+      "text": "4 链接预测",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 473,
+        "top": 598,
+        "w": 115,
+        "h": 23
+      },
+      "scrollW": 115,
+      "scrollH": 23,
+      "clientW": 115,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-13-0",
+      "text": "链接预测（Link prediction）处理新事实（即三元组 (subject, relation, object)）的预测。形式上，知识库由一个有向、带标签的图  表示。我们得到的不是完整的边集 ，而只是其一个不完整的子集 。任务是为可能的边  赋予得分 ，以确定这些边属于  的可能性有多大。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 617,
+        "w": 280,
+        "h": 94
+      },
+      "scrollW": 280,
+      "scrollH": 95,
+      "clientW": 280,
+      "clientH": 94,
+      "font": "10.33px",
+      "mask": "",
+      "math": [
+        "G = (V, E, R)",
+        "E",
+        "\\hat{E}",
+        "(s, r, o)",
+        "f(s, r, o)",
+        "E"
+      ]
+    },
+    {
+      "key": "3-14-0",
+      "text": "为了解决这一问题，我们引入了一种图自编码器（graph auto-encoder）模型，由一个实体编码器和一个评分函数（解码器）组成。编码器将每个实体 vi ∈ V 映射为实值向量 ei ∈ Rd。解码器依靠顶点表示来重建图的边；换言之，它通过函数 s : Rd × R × Rd → R 对（主语，关系，宾语）三元组进行评分。大多数现有的链路预测方法（例如，张量分解和神经分解方法 (Socher ",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 709,
+        "w": 280,
+        "h": 117
+      },
+      "scrollW": 280,
+      "scrollH": 118,
+      "clientW": 280,
+      "clientH": 117,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    }
+  ],
+  "rgcn3Blocks": [
+    {
+      "key": "3-0-0",
+      "text": "图 2：R-GCN 模型中计算单个图节点/实体（红色）更新的示意图。先汇集来自相邻节点（深蓝色）的激活值（d 维向量），然后针对每种关系类型分别进行变换（对入边和出边均适用）。所得表示（绿色）通过（归一化的）求和进行累加，再经过一个激活函数（如 ReLU）。这种逐节点更新可以在整个图上以共享参数并行计算。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 119,
+        "w": 280,
+        "h": 117
+      },
+      "scrollW": 280,
+      "scrollH": 117,
+      "clientW": 280,
+      "clientH": 117,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-1-0",
+      "text": "令每个  通过一组低维矩阵的直和来定义：",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 260,
+        "w": 280,
+        "h": 27
+      },
+      "scrollW": 280,
+      "scrollH": 27,
+      "clientW": 280,
+      "clientH": 27,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "W^{(l)}_r"
+      ]
+    },
+    {
+      "key": "3-2-0",
+      "text": "因此， 是块对角矩阵：",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 79,
+        "top": 336,
+        "w": 280,
+        "h": 15
+      },
+      "scrollW": 280,
+      "scrollH": 16,
+      "clientW": 280,
+      "clientH": 15,
+      "font": "9.41px",
+      "mask": "",
+      "math": [
+        "W^{(l)}_r"
+      ]
+    },
+    {
+      "key": "3-3-0",
+      "text": "基函数分解 (3) 可以看作是不同关系类型之间的一种有效权重共享形式，而块分解 (4) 则可以看作是对每种关系类型的权重矩阵施加的稀疏性约束。块分解结构蕴含着这样一种直觉：潜在特征可以被分组为若干变量集合，组内的变量耦合比组间更为紧密。这两种分解都减少了在高度多关系数据（如现实知识库）上需要学习的参数数量。同时，我们期望基参数化能够缓解稀有关系上的过拟合问题，因为参数更新在稀有关系与更常见的关系之",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 366,
+        "w": 280,
+        "h": 167
+      },
+      "scrollW": 280,
+      "scrollH": 167,
+      "clientW": 280,
+      "clientH": 167,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-4-0",
+      "text": "整体的 R-GCN 模型随后采取如下形式：我们堆叠  个如 (2) 中定义的层——上一层的输出作为下一层的输入。若图中不存在其他特征，第一层的输入可以选为图中每个节点的一个唯一的独热（one-hot）向量。对于分块表示，我们通过单次线性变换将这一独热向量映射为稠密表示。而",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 532,
+        "w": 280,
+        "h": 92
+      },
+      "scrollW": 280,
+      "scrollH": 92,
+      "clientW": 280,
+      "clientH": 92,
+      "font": "11.06px",
+      "mask": "",
+      "math": [
+        "L"
+      ]
+    },
+    {
+      "key": "3-5-0",
+      "text": "(a) 实体分类",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 406,
+        "top": -52,
+        "w": 98,
+        "h": 18
+      },
+      "scrollW": 98,
+      "scrollH": 18,
+      "clientW": 98,
+      "clientH": 18,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-6-0",
+      "text": "(b) 链接预测",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 504,
+        "top": -52,
+        "w": 130,
+        "h": 18
+      },
+      "scrollW": 130,
+      "scrollH": 18,
+      "clientW": 130,
+      "clientH": 18,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-7-0",
+      "text": "图 3：(a) 采用逐节点损失函数进行实体分类的 R-GCN 模型示意图。(b) 链接预测模型，包含一个 R-GCN 编码器（其中穿插了全连接层/稠密层）和一个 DistMult 解码器，后者接收隐藏节点表示对，并为图中的每条（潜在）边生成一个分数。损失按边逐一计算。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": -29,
+        "w": 280,
+        "h": 92
+      },
+      "scrollW": 280,
+      "scrollH": 92,
+      "clientW": 280,
+      "clientH": 92,
+      "font": "11.6px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-8-0",
+      "text": "本工作中我们仅考虑这种无特征的方法，但需要指出，Kipf and Welling (2017) 已证明这类模型也可以利用预定义的特征向量（例如与特定节点相关联的文档的词袋描述）。",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 87,
+        "w": 280,
+        "h": 72
+      },
+      "scrollW": 280,
+      "scrollH": 72,
+      "clientW": 280,
+      "clientH": 72,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-9-0",
+      "text": "3 实体分类",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 462,
+        "top": 164,
+        "w": 138,
+        "h": 23
+      },
+      "scrollW": 138,
+      "scrollH": 23,
+      "clientW": 138,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-10-0",
+      "text": "对于节点（实体）的（半）监督分类，我们只需堆叠形如式 (2) 的 R-GCN 层，并在最后一层的输出上使用 softmax(·) 激活函数（逐节点）。我们在所有有标签节点上（忽略无标签节点）最小化以下交叉熵损失：",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 183,
+        "w": 280,
+        "h": 72
+      },
+      "scrollW": 280,
+      "scrollH": 72,
+      "clientW": 280,
+      "clientH": 72,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-11-0",
+      "text": "其中  是带有标签的节点索引集合， 是第  个带标签节点的网络输出的第  个分量。 表示其对应的真实标签。实践中，我们使用（全批量）梯度下降技术训练模型。图 3a 给出了我们实体分类模型的示意图。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 305,
+        "w": 280,
+        "h": 79
+      },
+      "scrollW": 280,
+      "scrollH": 79,
+      "clientW": 280,
+      "clientH": 79,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "Y",
+        "h^{(L)}_{ik}",
+        "i",
+        "k",
+        "t_{ik}"
+      ]
+    },
+    {
+      "key": "3-12-0",
+      "text": "4 链接预测",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 473,
+        "top": 395,
+        "w": 115,
+        "h": 23
+      },
+      "scrollW": 115,
+      "scrollH": 23,
+      "clientW": 115,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "3-13-0",
+      "text": "链接预测（Link prediction）处理新事实（即三元组 (subject, relation, object)）的预测。形式上，知识库由一个有向、带标签的图  表示。我们得到的不是完整的边集 ，而只是其一个不完整的子集 。任务是为可能的边  赋予得分 ，以确定这些边属于  的可能性有多大。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 414,
+        "w": 280,
+        "h": 94
+      },
+      "scrollW": 280,
+      "scrollH": 95,
+      "clientW": 280,
+      "clientH": 94,
+      "font": "10.33px",
+      "mask": "",
+      "math": [
+        "G = (V, E, R)",
+        "E",
+        "\\hat{E}",
+        "(s, r, o)",
+        "f(s, r, o)",
+        "E"
+      ]
+    },
+    {
+      "key": "3-14-0",
+      "text": "为了解决这一问题，我们引入了一种图自编码器（graph auto-encoder）模型，由一个实体编码器和一个评分函数（解码器）组成。编码器将每个实体 vi ∈ V 映射为实值向量 ei ∈ Rd。解码器依靠顶点表示来重建图的边；换言之，它通过函数 s : Rd × R × Rd → R 对（主语，关系，宾语）三元组进行评分。大多数现有的链路预测方法（例如，张量分解和神经分解方法 (Socher ",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 506,
+        "w": 280,
+        "h": 117
+      },
+      "scrollW": 280,
+      "scrollH": 118,
+      "clientW": 280,
+      "clientH": 117,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    }
+  ],
+  "rgcn1": [
+    {
+      "key": "1-0-0",
+      "text": "使用图卷积网络对关系数据进行建模",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 149,
+        "top": 121,
+        "w": 452,
+        "h": 27
+      },
+      "scrollW": 452,
+      "scrollH": 27,
+      "clientW": 452,
+      "clientH": 27,
+      "font": "16.83px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-1-0",
+      "text": "Michael Schlichtkrull∗",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 119,
+        "top": 149,
+        "w": 135,
+        "h": 18
+      },
+      "scrollW": 135,
+      "scrollH": 18,
+      "clientW": 135,
+      "clientH": 18,
+      "font": "11.68px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-2-0",
+      "text": "阿姆斯特丹大学 m.s.schlichtkrull@uva.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 101,
+        "top": 165,
+        "w": 168,
+        "h": 27
+      },
+      "scrollW": 168,
+      "scrollH": 28,
+      "clientW": 168,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-3-0",
+      "text": "Thomas N. Kipf∗",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 324,
+        "top": 149,
+        "w": 101,
+        "h": 18
+      },
+      "scrollW": 101,
+      "scrollH": 19,
+      "clientW": 101,
+      "clientH": 18,
+      "font": "12.85px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-4-0",
+      "text": "阿姆斯特丹大学 t.n.kipf@uva.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 316,
+        "top": 165,
+        "w": 119,
+        "h": 27
+      },
+      "scrollW": 119,
+      "scrollH": 28,
+      "clientW": 119,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-5-0",
+      "text": "Peter Bloem",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 528,
+        "top": 149,
+        "w": 73,
+        "h": 18
+      },
+      "scrollW": 73,
+      "scrollH": 19,
+      "clientW": 73,
+      "clientH": 18,
+      "font": "12.56px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-6-0",
+      "text": "阿姆斯特丹自由大学 p.bloem@vu.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 519,
+        "top": 165,
+        "w": 91,
+        "h": 27
+      },
+      "scrollW": 91,
+      "scrollH": 28,
+      "clientW": 91,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-7-0",
+      "text": "Rianne van den Berg",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 122,
+        "top": 205,
+        "w": 126,
+        "h": 18
+      },
+      "scrollW": 126,
+      "scrollH": 19,
+      "clientW": 126,
+      "clientH": 18,
+      "font": "12.56px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-8-0",
+      "text": "阿姆斯特丹大学 r.vandenberg@uva.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 118,
+        "top": 220,
+        "w": 133,
+        "h": 27
+      },
+      "scrollW": 133,
+      "scrollH": 28,
+      "clientW": 133,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-9-0",
+      "text": "Ivan Titov",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 344,
+        "top": 205,
+        "w": 62,
+        "h": 18
+      },
+      "scrollW": 62,
+      "scrollH": 18,
+      "clientW": 62,
+      "clientH": 18,
+      "font": "11.68px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-10-0",
+      "text": "阿姆斯特丹大学 titov@uva.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 316,
+        "top": 220,
+        "w": 119,
+        "h": 27
+      },
+      "scrollW": 119,
+      "scrollH": 28,
+      "clientW": 119,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-11-0",
+      "text": "Max Welling",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 527,
+        "top": 205,
+        "w": 77,
+        "h": 22
+      },
+      "scrollW": 77,
+      "scrollH": 22,
+      "clientW": 77,
+      "clientH": 22,
+      "font": "13.15px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-12-0",
+      "text": "阿姆斯特丹大学，CIFAR† m.welling@uva.nl",
+      "cls": "translate-block",
+      "rect": {
+        "left": 483,
+        "top": 221,
+        "w": 163,
+        "h": 27
+      },
+      "scrollW": 163,
+      "scrollH": 28,
+      "clientW": 163,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-13-0",
+      "text": "摘要",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 198,
+        "top": 269,
+        "w": 43,
+        "h": 20
+      },
+      "scrollW": 43,
+      "scrollH": 20,
+      "clientW": 43,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-14-0",
+      "text": "知识图谱支持广泛的应用，包括问答和信息检索。尽管在其创建与维护上投入了大量精力，即使是最大的知识图谱（如 Yago、DBpedia 或 Wikidata）仍不完整。我们提出了关系图卷积网络（Relational Graph Convolutional Networks, R-GCN），并将其应用于两项标准知识库补全任务：链接预测（恢复缺失的事实，即主语—谓语—宾语三元组）和实体分类（恢复缺失的实体",
+      "cls": "translate-block",
+      "rect": {
+        "left": 91,
+        "top": 293,
+        "w": 256,
+        "h": 224
+      },
+      "scrollW": 256,
+      "scrollH": 224,
+      "clientW": 256,
+      "clientH": 224,
+      "font": "10.36px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-15-0",
+      "text": "1 引言",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 171,
+        "top": 537,
+        "w": 97,
+        "h": 23
+      },
+      "scrollW": 97,
+      "scrollH": 23,
+      "clientW": 97,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-16-0",
+      "text": "知识库组织和存储事实性知识，支持众多应用，包括问答（Yao and Van Durme 2014; Bao et al. 2014; Seyler, Yahya, and Berberich 2015; Hixon, Clark, and Hajishirzi 2015; Bordes et al. 2015; Dong et al. 2015）和信息检索（Kotov and Zhai 2012;",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 558,
+        "w": 280,
+        "h": 247
+      },
+      "scrollW": 280,
+      "scrollH": 248,
+      "clientW": 280,
+      "clientH": 247,
+      "font": "10.33px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-17-0",
+      "text": "∗同等贡献。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 93,
+        "top": 812,
+        "w": 86,
+        "h": 18
+      },
+      "scrollW": 86,
+      "scrollH": 18,
+      "clientW": 86,
+      "clientH": 18,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-18-0",
+      "text": "†加拿大高等研究院（Canadian Institute for Advanced Research）",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 94,
+        "top": 825,
+        "w": 183,
+        "h": 13
+      },
+      "scrollW": 183,
+      "scrollH": 13,
+      "clientW": 183,
+      "clientH": 13,
+      "font": "5.76px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-19-0",
+      "text": "图 1：知识库片段：节点为实体，边为带有类型标注的关系，节点上标注实体类型（如 university）。图中红色的边标注与节点标注即为需要推断的缺失信息。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 408,
+        "w": 280,
+        "h": 66
+      },
+      "scrollW": 280,
+      "scrollH": 66,
+      "clientW": 280,
+      "clientH": 66,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-20-0",
+      "text": "（…… Academy 被标注为一所大学）。将知识库表示为有向带标号多重图是方便的做法，其中实体对应于节点，三元组则由带标号的边来编码（见图 1）。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 502,
+        "w": 280,
+        "h": 53
+      },
+      "scrollW": 280,
+      "scrollH": 53,
+      "clientW": 280,
+      "clientH": 53,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-21-0",
+      "text": "我们考虑两个基本的 SRL 任务：链接预测（恢复缺失的三元组）和实体分类（为实体指派类型或类别属性）。在这两种情况下，许多缺失的信息都可以预期存在于通过邻域结构编码的图内——即知道米哈伊尔·巴瑞辛尼科夫（Mikhail Baryshnikov）曾就读于瓦加诺娃学院，既意味着米哈伊尔·巴瑞辛尼科夫应带有 person 标签，也意味着三元组 (Mikhail Baryshnikov, lived in",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 555,
+        "w": 280,
+        "h": 156
+      },
+      "scrollW": 280,
+      "scrollH": 156,
+      "clientW": 280,
+      "clientH": 156,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-22-0",
+      "text": "我们的实体分类模型与 Kipf and Welling (2017) 类似，在图中的每个节点上使用 softmax 分类器。这些分类器接收由关系图卷积网络（R-GCN）提供的节点表示并预测标签。包括 R-GCN 参数在内的整个模型通过优化交叉熵损失来学习。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 711,
+        "w": 280,
+        "h": 79
+      },
+      "scrollW": 280,
+      "scrollH": 80,
+      "clientW": 280,
+      "clientH": 79,
+      "font": "10.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "1-23-0",
+      "text": "我们的链接预测模型可以看作一个自编码器，由 (1) 编码器：产生实体潜在特征表示的 R-GCN，以及 (2) 解码器：利用这些表示来预测带标签边的张量分解模型构成。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 789,
+        "w": 280,
+        "h": 53
+      },
+      "scrollW": 280,
+      "scrollH": 53,
+      "clientW": 280,
+      "clientH": 53,
+      "font": "11.24px",
+      "mask": "",
+      "math": []
+    }
+  ],
+  "rgcn2": [
+    {
+      "key": "2-0-0",
+      "text": "虽然解码器原则上可以采用任何类型的分解方法（或更一般地，任何打分函数），我们采用了最简单且最有效的分解方法之一：DistMult（Yang et al. 2014）。我们观察到，该方法在标准基准上取得了有竞争力的结果，优于包括直接优化分解（即原始 DistMult）在内的多个基线方法。在更具挑战性的 FB15k-237 数据集（Toutanova and Chen 2015）上，这一改进尤为显著。",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 79,
+        "top": 63,
+        "w": 280,
+        "h": 160
+      },
+      "scrollW": 280,
+      "scrollH": 160,
+      "clientW": 280,
+      "clientH": 160,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-1-0",
+      "text": "我们的主要贡献如下。据我们所知，我们首次证明 GCN 框架可用于建模关系数据，特别是链路预测和实体分类任务。其次，我们提出了参数共享和施加稀疏性约束的技术，并将其用于将 R-GCN 应用于具有大量关系的多重图。最后，我们以 DistMult 为例，表明通过为分解模型增加一个在关系图上进行多步信息传播的编码器模型，可以显著提升其性能。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 219,
+        "w": 280,
+        "h": 141
+      },
+      "scrollW": 280,
+      "scrollH": 141,
+      "clientW": 280,
+      "clientH": 141,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-2-0",
+      "text": "2 神经关系建模",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 128,
+        "top": 370,
+        "w": 182,
+        "h": 23
+      },
+      "scrollW": 182,
+      "scrollH": 23,
+      "clientW": 182,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-3-0",
+      "text": "我们引入以下记号：将有向带标签多重图记为 G = (V, E, R)，其中节点（实体）为 ，带标签的边（关系）为 ， 表示一种关系类型。1",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 389,
+        "w": 280,
+        "h": 55
+      },
+      "scrollW": 280,
+      "scrollH": 55,
+      "clientW": 280,
+      "clientH": 55,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "v_i \\in V",
+        "(v_i, r, v_j) \\in E",
+        "r \\in R"
+      ]
+    },
+    {
+      "key": "2-4-0",
+      "text": "2.1 关系图卷积网络",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 79,
+        "top": 452,
+        "w": 251,
+        "h": 21
+      },
+      "scrollW": 251,
+      "scrollH": 21,
+      "clientW": 251,
+      "clientH": 21,
+      "font": "12.8px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-5-0",
+      "text": "我们的模型主要是将在局部图邻域上运作的 GCN（Duvenaud et al. 2015; Kipf and Welling 2017）向大规模关系数据的扩展。这些方法以及图神经网络（Scarselli et al. 2009）等相关方法，都可以理解为一个简单的可微消息传递框架（Gilmer et al. 2017）的特例：",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 469,
+        "w": 280,
+        "h": 92
+      },
+      "scrollW": 280,
+      "scrollH": 92,
+      "clientW": 280,
+      "clientH": 92,
+      "font": "10.96px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-6-0",
+      "text": "其中 h(l)i",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 79,
+        "top": 612,
+        "w": 95,
+        "h": 20
+      },
+      "scrollW": 95,
+      "scrollH": 20,
+      "clientW": 95,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-7-0",
+      "text": " ∈ Rd(l) 表示节点 vi 在神经网络第 l 层的隐藏状态，",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 180,
+        "top": 612,
+        "w": 179,
+        "h": 15
+      },
+      "scrollW": 179,
+      "scrollH": 15,
+      "clientW": 179,
+      "clientH": 15,
+      "font": "7.8px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-8-0",
+      "text": "d(l) 为该层表示的维度。形如 gm(·, ·) 的传入消息被累积起来，并经过逐元素激活函数 σ(·)，例如 ReLU(·) = max(0, ·)。Mi 表示节点 vi 的传入消息集合，通常选为与传入边集合相同。gm(·, ·) 通常被选为一个（消息特定的）类神经网络函数，或简单地取线性变换 gm(hi, hj ) = W hj，其中 W 为权重矩阵，如 Kipf and Welling (2",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 627,
+        "w": 280,
+        "h": 130
+      },
+      "scrollW": 280,
+      "scrollH": 130,
+      "clientW": 280,
+      "clientH": 130,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-9-0",
+      "text": "1 R 中同时包含正方向的关系（如 born in）和逆方向的关系（如 born in inv）。",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 79,
+        "top": 761,
+        "w": 280,
+        "h": 34
+      },
+      "scrollW": 280,
+      "scrollH": 34,
+      "clientW": 280,
+      "clientH": 34,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-10-0",
+      "text": "2 请注意，这是对 (Gilmer et al. 2017) 中提出的消息传递神经网络的一种简化，它足以将上述模型作为特例包含在内。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 79,
+        "top": 785,
+        "w": 280,
+        "h": 41
+      },
+      "scrollW": 280,
+      "scrollH": 41,
+      "clientW": 280,
+      "clientH": 41,
+      "font": "10.52px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-11-0",
+      "text": "这类变换已被证明在从局部结构化邻域中积累和编码特征方面非常有效，并在图分类（Duvenaud et al. 2015）和基于图的半监督学习（Kipf and Welling 2017）等领域带来了显著改进。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 63,
+        "w": 280,
+        "h": 79
+      },
+      "scrollW": 280,
+      "scrollH": 79,
+      "clientW": 280,
+      "clientH": 79,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-12-0",
+      "text": "受这些架构的启发，我们定义了一个如下所示的简单传播模型，用于计算关系型（有向且带标签）多重图（multi-graph）中记为  的实体或节点的前向传播更新：",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 141,
+        "w": 280,
+        "h": 53
+      },
+      "scrollW": 280,
+      "scrollH": 53,
+      "clientW": 280,
+      "clientH": 53,
+      "font": "11.24px",
+      "mask": "",
+      "math": [
+        "v_i"
+      ]
+    },
+    {
+      "key": "2-13-0",
+      "text": "where  denotes the set of neighbor indices of node  under relation .  is a problem-specific normalization constant that can either be learned or chosen in advance (such as ).\n\n其中  表示节点  在关系  下的邻居索引集合。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 252,
+        "w": 280,
+        "h": 53
+      },
+      "scrollW": 281,
+      "scrollH": 54,
+      "clientW": 280,
+      "clientH": 53,
+      "font": "6.87px",
+      "mask": "",
+      "math": [
+        "N_r^i",
+        "i",
+        "r \\in R",
+        "c_{i,r}",
+        "c_{i,r} = |N_r^i|",
+        "N_r^i",
+        "i",
+        "r \\in R",
+        "c_{i,r}",
+        "c_{i,r} = |N_r^i|"
+      ]
+    },
+    {
+      "key": "2-14-0",
+      "text": "直观上，式 (2) 通过归一化求和来累积相邻节点变换后的特征向量。与常规 GCN 不同，我们引入了针对特定关系的变换，即取决于边的类型和方向。为了确保节点在第  层的表示也能由其在第  层的相应表示提供信息，我们为数据中的每个节点添加一条特殊关系类型的自连接（self-connection）。需要注意的是，除了简单的线性消息变换之外，也可以选择更灵活的函数，例如多层神经网络（代价是计算效率的降低）",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 304,
+        "w": 280,
+        "h": 160
+      },
+      "scrollW": 280,
+      "scrollH": 160,
+      "clientW": 280,
+      "clientH": 160,
+      "font": "11.69px",
+      "mask": "",
+      "math": [
+        "l+1",
+        "l"
+      ]
+    },
+    {
+      "key": "2-15-0",
+      "text": "神经网络层的更新是对图中的每个节点并行计算式 (2)。实践中，式 (2) 可以通过稀疏矩阵乘法高效实现，以避免对邻域进行显式求和。可以将多个层堆叠起来，从而支持跨多个关系步骤的依赖。我们将这种图编码器模型称为关系图卷积网络（R-GCN）。R-GCN 模型中单个节点更新的计算图如图 2 所示。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 459,
+        "w": 280,
+        "h": 117
+      },
+      "scrollW": 280,
+      "scrollH": 117,
+      "clientW": 280,
+      "clientH": 117,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-16-0",
+      "text": "2.2 正则化",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 391,
+        "top": 586,
+        "w": 110,
+        "h": 21
+      },
+      "scrollW": 110,
+      "scrollH": 21,
+      "clientW": 110,
+      "clientH": 21,
+      "font": "12.8px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-17-0",
+      "text": "将 (2) 应用于高度多关系数据的一个核心问题在于：参数数量会随图中关系数量的增加而迅速增长。在实践中，这很容易导致模型在稀疏关系上过拟合，并使模型规模变得非常庞大。",
+      "cls": "translate-block stretched",
+      "rect": {
+        "left": 391,
+        "top": 604,
+        "w": 280,
+        "h": 72
+      },
+      "scrollW": 280,
+      "scrollH": 72,
+      "clientW": 280,
+      "clientH": 72,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-18-0",
+      "text": "为解决这一问题，我们引入两种独立的方法来对 R-GCN 层的权重进行正则化：基分解（basis decomposition）与块对角分解（block-diagonal decomposition）。采用基分解时，每个  定义如下：",
+      "cls": "translate-block",
+      "rect": {
+        "left": 391,
+        "top": 669,
+        "w": 280,
+        "h": 56
+      },
+      "scrollW": 280,
+      "scrollH": 57,
+      "clientW": 280,
+      "clientH": 56,
+      "font": "9.23px",
+      "mask": "",
+      "math": [
+        "W_r^{(l)}"
+      ]
+    },
+    {
+      "key": "2-19-0",
+      "text": "即表示为基变换 ",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 391,
+        "top": 782,
+        "w": 280,
+        "h": 15
+      },
+      "scrollW": 280,
+      "scrollH": 16,
+      "clientW": 280,
+      "clientH": 15,
+      "font": "8.31px",
+      "mask": "",
+      "math": [
+        "V_b^{(l)} \\in \\mathbb{R}^{d^{(l+1)} \\times d^{(l)}}"
+      ]
+    },
+    {
+      "key": "2-20-0",
+      "text": " 的线性组合，",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 450,
+        "top": 799,
+        "w": 221,
+        "h": 20
+      },
+      "scrollW": 221,
+      "scrollH": 20,
+      "clientW": 221,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "2-21-0",
+      "text": "其系数为 ，从而只有系数依赖于 。在块对角分解中，我们",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 391,
+        "top": 814,
+        "w": 280,
+        "h": 19
+      },
+      "scrollW": 280,
+      "scrollH": 19,
+      "clientW": 280,
+      "clientH": 19,
+      "font": "8.76px",
+      "mask": "",
+      "math": [
+        "a_{rb}^{(l)}",
+        "r"
+      ]
+    }
+  ],
+  "grounding8": [
+    {
+      "key": "8-0-0",
+      "text": "5.3 替代路径上的熵聚合",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 96,
+        "w": 243,
+        "h": 20
+      },
+      "scrollW": 243,
+      "scrollH": 20,
+      "clientW": 243,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-1-0",
+      "text": "最优路径选择在存在多个合理解释时本身就不够稳健。令 eγ (Xρ) = min a∈A(ρ,γ) Epath(Xρ, γ, a;",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 143,
+        "top": 120,
+        "w": 367,
+        "h": 15
+      },
+      "scrollW": 367,
+      "scrollH": 15,
+      "clientW": 367,
+      "clientH": 15,
+      "font": "8.4px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-2-0",
+      "text": " R)，并令 ω ∈ ∆(Pq (R)) 为路径可靠性或相关性先验。对 τ > 0，定义",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 170,
+        "w": 373,
+        "h": 19
+      },
+      "scrollW": 373,
+      "scrollH": 19,
+      "clientW": 373,
+      "clientH": 19,
+      "font": "11.1px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-3-0",
+      "text": "命题 2（变分路径聚合）。若 Pq (R) 有限且非空，τ > 0，且 eγ (X) 在 ω 的支撑集上有限，则\n\nEpathR (ρ) = min ν∈∆(Pq (R))： ν≪ω {Eγ∼ν [eγ (Xρ)] + τ KL(ν∥ω)} . (14)",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 230,
+        "w": 465,
+        "h": 27
+      },
+      "scrollW": 465,
+      "scrollH": 28,
+      "clientW": 465,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-4-0",
+      "text": "唯一最优解满足。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 142,
+        "top": 293,
+        "w": 139,
+        "h": 20
+      },
+      "scrollW": 139,
+      "scrollH": 20,
+      "clientW": 139,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-5-0",
+      "text": "证明。对任意 ν ≪ ω，展开 τ KL(ν∥ν⋆ρ )。代入归一化因子后得",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 365,
+        "w": 378,
+        "h": 20
+      },
+      "scrollW": 378,
+      "scrollH": 20,
+      "clientW": 378,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-6-0",
+      "text": "KL 散度的非负性即得出式 (14) 及唯一性。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 423,
+        "w": 301,
+        "h": 20
+      },
+      "scrollW": 301,
+      "scrollH": 20,
+      "clientW": 301,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-7-0",
+      "text": "温度 τ 度量路径不确定性。当 τ ↓ 0 时，能量趋近于先验为正的路径上的最小值；较大的 τ 则保留备择解释。这样可避免在仍有备择路径存在时，将某一条路径的失效当作虚假。若所有容许路径都不存在，则式 (13) 仍为无穷大，因而需要有限的松弛量。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 142,
+        "top": 453,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 54,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "11.92px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-8-0",
+      "text": "5.4 运行示例",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 522,
+        "w": 114,
+        "h": 20
+      },
+      "scrollW": 114,
+      "scrollH": 20,
+      "clientW": 114,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-9-0",
+      "text": "对于 Lou Seal 问题，一条观测路径可以写作。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 546,
+        "w": 275,
+        "h": 20
+      },
+      "scrollW": 275,
+      "scrollH": 20,
+      "clientW": 275,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-10-0",
+      "text": "实体代价（entity costs）对漂移到另一个吉祥物或球队施加惩罚；类型化残差（typed residuals）对关系反转施加惩罚；路径聚合（path aggregation）允许存在另一条可靠的来源路径；而支持域（support region）则包含那些对齐能量低于某一声明容差的轨迹。上述任何一条陈述都不会把所检索到的路径变成真理的神谕。它们所规定的是：当前的证据支持什么。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 591,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 54,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "9.05px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-11-0",
+      "text": "6 不完全证据下硬锚定的局限",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 662,
+        "w": 375,
+        "h": 23
+      },
+      "scrollW": 375,
+      "scrollH": 23,
+      "clientW": 375,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-12-0",
+      "text": "硬锚定把轨迹先验条件化在证据相对集合  上。当对目标关系的覆盖是完备的时，这可以在不损害正确候选项的前提下剔除不可采纳的候选项。然而，在开放世界的不完备性下，可行集成员资格无法判定一个缺乏支撑的主张是否为真。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 692,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 53,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "11.75px",
+      "mask": "",
+      "math": [
+        "F_R"
+      ]
+    },
+    {
+      "key": "8-13-0",
+      "text": "6.1 一个开放世界不可能性结果",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 761,
+        "w": 168,
+        "h": 20
+      },
+      "scrollW": 168,
+      "scrollH": 20,
+      "clientW": 168,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-14-0",
+      "text": "定理 1（不受支持轨迹的不可辨识性）。固定一个查询 、一条候选轨迹 ，以及一个从潜在知识世界到证据状态的观测映射 。设  表示在潜在世界  中关于  的外部真值谓词，该谓词不被接地规则（grounding rule）所观测。假设存在两个世界 ，使得 ，",
+      "cls": "translate-block",
+      "rect": {
+        "left": 142,
+        "top": 786,
+        "w": 467,
+        "h": 53
+      },
+      "scrollW": 467,
+      "scrollH": 53,
+      "clientW": 467,
+      "clientH": 53,
+      "font": "10.05px",
+      "mask": "",
+      "math": [
+        "q",
+        "\\rho",
+        "O_q",
+        "T(W, \\rho) \\in \\{0, 1\\}",
+        "W",
+        "\\rho",
+        "W_1, W_2",
+        "O_q(W_1) = O_q(W_2) = R"
+      ]
+    }
+  ],
+  "grounding8Blocks": [
+    {
+      "key": "8-0-0",
+      "text": "5.3 替代路径上的熵聚合",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": -116,
+        "w": 243,
+        "h": 20
+      },
+      "scrollW": 243,
+      "scrollH": 20,
+      "clientW": 243,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-1-0",
+      "text": "最优路径选择在存在多个合理解释时本身就不够稳健。令 eγ (Xρ) = min a∈A(ρ,γ) Epath(Xρ, γ, a;",
+      "cls": "translate-block single-line",
+      "rect": {
+        "left": 143,
+        "top": -92,
+        "w": 367,
+        "h": 15
+      },
+      "scrollW": 367,
+      "scrollH": 15,
+      "clientW": 367,
+      "clientH": 15,
+      "font": "8.4px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-2-0",
+      "text": " R)，并令 ω ∈ ∆(Pq (R)) 为路径可靠性或相关性先验。对 τ > 0，定义",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": -42,
+        "w": 373,
+        "h": 19
+      },
+      "scrollW": 373,
+      "scrollH": 19,
+      "clientW": 373,
+      "clientH": 19,
+      "font": "11.1px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-3-0",
+      "text": "命题 2（变分路径聚合）。若 Pq (R) 有限且非空，τ > 0，且 eγ (X) 在 ω 的支撑集上有限，则\n\nEpathR (ρ) = min ν∈∆(Pq (R))： ν≪ω {Eγ∼ν [eγ (Xρ)] + τ KL(ν∥ω)} . (14)",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 18,
+        "w": 465,
+        "h": 27
+      },
+      "scrollW": 465,
+      "scrollH": 28,
+      "clientW": 465,
+      "clientH": 27,
+      "font": "9.41px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-4-0",
+      "text": "唯一最优解满足。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 142,
+        "top": 81,
+        "w": 139,
+        "h": 20
+      },
+      "scrollW": 139,
+      "scrollH": 20,
+      "clientW": 139,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-5-0",
+      "text": "证明。对任意 ν ≪ ω，展开 τ KL(ν∥ν⋆ρ )。代入归一化因子后得",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 153,
+        "w": 378,
+        "h": 20
+      },
+      "scrollW": 378,
+      "scrollH": 20,
+      "clientW": 378,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-6-0",
+      "text": "KL 散度的非负性即得出式 (14) 及唯一性。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 211,
+        "w": 301,
+        "h": 20
+      },
+      "scrollW": 301,
+      "scrollH": 20,
+      "clientW": 301,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-7-0",
+      "text": "温度 τ 度量路径不确定性。当 τ ↓ 0 时，能量趋近于先验为正的路径上的最小值；较大的 τ 则保留备择解释。这样可避免在仍有备择路径存在时，将某一条路径的失效当作虚假。若所有容许路径都不存在，则式 (13) 仍为无穷大，因而需要有限的松弛量。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 142,
+        "top": 241,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 54,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "11.92px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-8-0",
+      "text": "5.4 运行示例",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 310,
+        "w": 114,
+        "h": 20
+      },
+      "scrollW": 114,
+      "scrollH": 20,
+      "clientW": 114,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-9-0",
+      "text": "对于 Lou Seal 问题，一条观测路径可以写作。",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 334,
+        "w": 275,
+        "h": 20
+      },
+      "scrollW": 275,
+      "scrollH": 20,
+      "clientW": 275,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-10-0",
+      "text": "实体代价（entity costs）对漂移到另一个吉祥物或球队施加惩罚；类型化残差（typed residuals）对关系反转施加惩罚；路径聚合（path aggregation）允许存在另一条可靠的来源路径；而支持域（support region）则包含那些对齐能量低于某一声明容差的轨迹。上述任何一条陈述都不会把所检索到的路径变成真理的神谕。它们所规定的是：当前的证据支持什么。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 379,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 54,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "9.05px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-11-0",
+      "text": "6 不完全证据下硬锚定的局限",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 450,
+        "w": 375,
+        "h": 23
+      },
+      "scrollW": 375,
+      "scrollH": 23,
+      "clientW": 375,
+      "clientH": 23,
+      "font": "14.03px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-12-0",
+      "text": "硬锚定把轨迹先验条件化在证据相对集合  上。当对目标关系的覆盖是完备的时，这可以在不损害正确候选项的前提下剔除不可采纳的候选项。然而，在开放世界的不完备性下，可行集成员资格无法判定一个缺乏支撑的主张是否为真。",
+      "cls": "translate-block",
+      "rect": {
+        "left": 143,
+        "top": 480,
+        "w": 465,
+        "h": 53
+      },
+      "scrollW": 465,
+      "scrollH": 53,
+      "clientW": 465,
+      "clientH": 53,
+      "font": "11.75px",
+      "mask": "",
+      "math": [
+        "F_R"
+      ]
+    },
+    {
+      "key": "8-13-0",
+      "text": "6.1 一个开放世界不可能性结果",
+      "cls": "translate-block single-line stretched",
+      "rect": {
+        "left": 143,
+        "top": 549,
+        "w": 168,
+        "h": 20
+      },
+      "scrollW": 168,
+      "scrollH": 20,
+      "clientW": 168,
+      "clientH": 20,
+      "font": "11.69px",
+      "mask": "",
+      "math": []
+    },
+    {
+      "key": "8-14-0",
+      "text": "定理 1（不受支持轨迹的不可辨识性）。固定一个查询 、一条候选轨迹 ，以及一个从潜在知识世界到证据状态的观测映射 。设  表示在潜在世界  中关于  的外部真值谓词，该谓词不被接地规则（grounding rule）所观测。假设存在两个世界 ，使得 ，",
+      "cls": "translate-block",
+      "rect": {
+        "left": 142,
+        "top": 574,
+        "w": 467,
+        "h": 53
+      },
+      "scrollW": 467,
+      "scrollH": 53,
+      "clientW": 467,
+      "clientH": 53,
+      "font": "10.05px",
+      "mask": "",
+      "math": [
+        "q",
+        "\\rho",
+        "O_q",
+        "T(W, \\rho) \\in \\{0, 1\\}",
+        "W",
+        "\\rho",
+        "W_1, W_2",
+        "O_q(W_1) = O_q(W_2) = R"
+      ]
+    }
+  ]
+}

@@ -1286,4 +1286,77 @@ describe("v0.4.6 第 4 条：脚注编号排成上标、页面上原样留着的
       "text",
     ]);
   });
+
+  it("一行块：公式行在页面上原样留着，译文里的行内公式回显去掉，只留正文（v0.4.7 第 5 条）", () => {
+    // R-GCN 第 3 页左栏（坐标照抄）：正文一行 "Thereby, … matrices:"，下一行是公式行
+    // "diag(…) with Q ∈ R…"；公式行原样留着，译文只排正文那一行。
+    const page = srcItems([
+      item("Thereby, W (l)r are block-diagonal matrices:", 54, 323, { width: 200 }),
+      item("diag(Q(l)1r , . . . , Q(l)Br) with Q(l)br ∈ R(d(l+1)/B)×(d(l)/B)", 54, 309, {
+        width: 238,
+      }),
+    ]);
+    const { blocks } = layoutsOf(page);
+    const prose = blocks.find((block) => block.sourceText.startsWith("Thereby"))!;
+    expect(prose.lineCount).toBe(1);
+    expect(prose.formulaEchoes).toHaveLength(1);
+    const view = blockViewOf(
+      prose,
+      statesFor(
+        prose,
+        "因此，$W^{(l)}_r$ 是块对角矩阵：$\\operatorname{diag}(Q^{(l)}_{1r}, \\ldots, Q^{(l)}_{Br})$，其中 $Q^{(l)}_{br} \\in \\mathbb{R}^{(d^{(l+1)}/B)\\times(d^{(l)}/B)}$",
+      ),
+    );
+    // 公式回显（两条行内公式）都去掉，正文与它自己的 W 公式留着；不再剩「，其中」的尾巴。
+    expect(view.text).toBe("因此，$W^{(l)}_r$ 是块对角矩阵：");
+    expect(view.oneLine).toBe(true);
+  });
+
+  it("一行块：路径公式散在正文与行内公式里，整段回显一起去掉（v0.4.7 第 6 条）", () => {
+    // Grounding 第 8 页 5.4 下：正文一行 "For the Lou Seal question, … written"，
+    // 下一行是路径图（词 + 箭头）；译文把词留在正文、箭头写成 \xrightarrow。
+    const page = srcItems([
+      item("For the Lou Seal question, an observed path can be written", 108, 317, {
+        width: 220,
+      }),
+      item(
+        "LOU SEAL MASCOTOF−−−−−−→ SAN FRANCISCO GIANTS MOSTRECENTWORLDSERIESWIN−−−−−−→ 2014 WORLD SERIES.",
+        108,
+        298,
+        { width: 320 },
+      ),
+    ]);
+    const { blocks } = layoutsOf(page);
+    const prose = blocks.find((block) => block.sourceText.startsWith("For the Lou Seal"))!;
+    expect(prose.lineCount).toBe(1);
+    expect(prose.formulaEchoes).toHaveLength(1);
+    const view = blockViewOf(
+      prose,
+      statesFor(
+        prose,
+        "对于 Lou Seal 问题，一条观测路径可以写作 LOU SEAL $\\xrightarrow{\\text{MASCOT\\_OF}}$ SAN FRANCISCO GIANTS $\\xrightarrow{\\text{MOST\\_RECENT\\_WORLD\\_SERIES\\_WIN}}$ 2014 WORLD SERIES。",
+      ),
+    );
+    expect(view.text).toBe("对于 Lou Seal 问题，一条观测路径可以写作。");
+    expect(view.parts).toEqual([
+      { type: "text", value: "对于 Lou Seal 问题，一条观测路径可以写作。" },
+    ]);
+  });
+
+  it("多行块：公式行的行内公式回显照旧留着（定理 / 命题里的公式是句子的一部分）", () => {
+    const page = srcItems([
+      item("Theorem 1. Fix a query and a candidate trajectory. Then", 54, 323, { width: 220 }),
+      item("the following holds:", 54, 309, { width: 120 }),
+      item("Oq (W1) = Oq (W2) = R,", 54, 295, { width: 120 }),
+    ]);
+    const { blocks } = layoutsOf(page);
+    const prose = blocks.find((block) => block.sourceText.startsWith("Theorem"))!;
+    expect(prose.lineCount).toBe(2);
+    expect(prose.formulaEchoes).toHaveLength(1);
+    const view = blockViewOf(
+      prose,
+      statesFor(prose, "定理 1。固定一个查询与一条候选轨迹，则 $O_q(W_1) = O_q(W_2) = R$，"),
+    );
+    expect(view.text).toBe("定理 1。固定一个查询与一条候选轨迹，则 $O_q(W_1) = O_q(W_2) = R$，");
+  });
 });
