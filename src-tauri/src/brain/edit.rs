@@ -156,6 +156,11 @@ pub struct PaperExtraction {
     pub provider_name: String,
     pub finished_at: Option<String>,
     pub last_error: String,
+    /// 这一篇是读者手动入的队（「立即抽取」「重新抽取」「失败重抽全部」）吗：自动抽取关着时
+    /// 只有这些篇会被认领（v0.4.7）。没进过队列按 false。
+    pub manual: bool,
+    /// 「自动抽取新文献」开关开着吗（v0.4.7 起缺省关）：状态条据此把「排队中」说清楚。
+    pub auto_extract: bool,
 }
 
 pub fn paper_extraction(conn: &Connection, paper_id: i64) -> Result<PaperExtraction, String> {
@@ -193,7 +198,8 @@ pub fn paper_extraction(conn: &Connection, paper_id: i64) -> Result<PaperExtract
                 (SELECT r.finished_at FROM kg_runs r
                  WHERE r.paper_id = q.paper_id AND r.status IN ('done','failed')
                  ORDER BY r.finished_at DESC, r.id DESC LIMIT 1),
-                q.last_error
+                q.last_error,
+                q.manual
          FROM kg_queue q WHERE q.paper_id = ?1",
         [paper_id],
         |row| {
@@ -209,6 +215,8 @@ pub fn paper_extraction(conn: &Connection, paper_id: i64) -> Result<PaperExtract
                 provider_name: row.get(6)?,
                 finished_at: row.get(7)?,
                 last_error: row.get(8)?,
+                manual: row.get::<_, i64>(9)? != 0,
+                auto_extract: crate::brain::queue::auto_extract_on(conn),
             })
         },
     )
@@ -226,6 +234,8 @@ pub fn paper_extraction(conn: &Connection, paper_id: i64) -> Result<PaperExtract
             provider_name: String::new(),
             finished_at: None,
             last_error: String::new(),
+            manual: false,
+            auto_extract: crate::brain::queue::auto_extract_on(conn),
         }),
         other => Err(format!("查询抽取状态失败：{other}")),
     })

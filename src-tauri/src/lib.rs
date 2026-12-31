@@ -109,7 +109,8 @@ pub fn run() {
                 agent.set_bridge_runtime(Some(bridge.runtime_path().to_path_buf()));
             }
 
-            // 科研大脑抽取队列（四期 M1）：启动恢复 + 补齐入队，然后后台逐篇跑。
+            // 科研大脑抽取队列（四期 M1）：启动恢复 + 补齐入队（只在「自动抽取」打开时补；
+            // v0.4.7 起缺省关，读者点「立即抽取」的篇才跑），然后后台逐篇跑。
             // worker 只在读写库的瞬间拿锁，等模型响应时不占着。
             {
                 let conn = shared_db.lock().map_err(|e| e.to_string())?;

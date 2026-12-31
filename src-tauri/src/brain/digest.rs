@@ -16,8 +16,10 @@
 //! 同一个循环）一节一节地生成（[`step`]）。参考文献、致谢这类节点前端不报，不生成。
 //! 重抽知识图谱不改这里的输入，要点不重复生成；重译后输入变了的节指纹跟着变，重新生成。
 //!
-//! 设置里的「自动生成要点」开关（五期 E-2/F6，[`SETTING_AUTO_DIGEST`]，缺省开）：关掉以后
-//! [`step`] 不再认领新的节，排队的节原地等着；已经生成的要点照常显示。
+//! 设置里的「自动生成要点」开关（五期 E-2/F6，[`SETTING_AUTO_DIGEST`]，缺省关——v0.4.7 验收
+//! 修复：脉络要点默认不自动生成）：关着时 [`step`] 只认领读者点过的节（[`request_paper`]：
+//! 在知识页 / 脉络页对这一篇点「立即抽取」「重新抽取」，或对某一节点「重试」，行上 `manual = 1`），
+//! 其余排队的节原地等着；已经生成的要点照常显示。
 //!
 //! 丢了什么有记录（五期 E-2/F8）：生成一节时没被采用的要点、被拒的小结原稿，连同原因
 //! （[`Dropped`]）存在这一行的 `dropped_json` 里。界面不显示，只供调质量时查询。
@@ -31,7 +33,7 @@ use serde_json::Value;
 use crate::db::Db;
 use crate::llm::{self, ChatMessage, ChatOptions, Endpoint};
 
-/// 设置键：「自动生成要点」（"on"/"off"，缺省 on）。关掉后后台不再生成新的要点。
+/// 设置键：「自动生成要点」（"on"/"off"，缺省 off）。关着时后台只生成读者点过的篇 / 节。
 pub const SETTING_AUTO_DIGEST: &str = "brain.auto_digest";
 /// 一节最多记这么多条丢掉的东西（够看清这一节是怎么变薄的就行，行不能无限长）。
 pub const MAX_DROPPED: usize = 12;
@@ -187,8 +189,12 @@ pub struct DigestState {
 pub struct DigestStatus {
     /// 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。
     pub model_configured: bool,
-    /// 设置里的「自动生成要点」开着吗（五期 E-2/F6）：关着时没有节在生成，排队的节等着。
+    /// 设置里的「自动生成要点」开着吗（五期 E-2/F6）：关着时只有读者点过的节在生成（见
+    /// `manual_pending`），其余排队的节等着。
     pub auto_digest: bool,
+    /// 读者点过、还在排队 / 正在生成的节数（v0.4.7）：「自动生成要点」关着时也有人在做，
+    /// 前端据此决定要不要报进度、按快节奏刷新。
+    pub manual_pending: usize,
     pub items: Vec<DigestState>,
 }
 
@@ -1166,13 +1172,13 @@ fn model_configured(conn: &Connection) -> bool {
         .is_some()
 }
 
-/// 设置里的「自动生成要点」开着吗（没设过按开着算）。
+/// 设置里的「自动生成要点」开着吗（没设过按关着算：v0.4.7 起默认不自动生成）。
 pub fn auto_digest_on(conn: &Connection) -> bool {
     crate::settings::get_setting(conn, SETTING_AUTO_DIGEST)
         .ok()
         .flatten()
         .as_deref()
-        != Some("off")
+        == Some("on")
 }
 
 fn counts_of(conn: &Connection, paper_id: i64) -> Result<SyncReport, String> {
@@ -1337,12 +1343,13 @@ pub fn put_inputs(
     Ok(sent)
 }
 
-/// 读者点了「重试」：失败的节重新排队（只对有输入的节）。
+/// 读者点了「重试」：失败的节重新排队（只对有输入的节）。读者点的，算手动节：
+/// 「自动生成要点」关着时 worker 也认领它（v0.4.7）。
 pub fn retry(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> {
     let changed = conn
         .execute(
             "UPDATE outline_digest
-             SET status = 'queued', attempts = 0, error = '', dropped_json = '[]',
+             SET status = 'queued', manual = 1, attempts = 0, error = '', dropped_json = '[]',
                  updated_at = datetime('now')
              WHERE paper_id = ?1 AND section_key = ?2 AND status = 'failed' AND paragraphs_json != ''",
             rusqlite::params![paper_id, key],
@@ -1352,6 +1359,25 @@ pub fn retry(conn: &Connection, paper_id: i64, key: &str) -> Result<(), String> 
         return Err(format!("这一节没有可重试的要点生成：{key}"));
     }
     Ok(())
+}
+
+/// 读者对这一篇点了手动抽取（v0.4.7：知识页 / 脉络页的「立即抽取」「重新抽取」）：
+/// 这一篇还没有要点的节标成手动节——失败的节重新排队（与 [`retry`] 同一语义），排队 / 等输入的
+/// 节只记上「读者要它」。之后 [`step`] 在「自动生成要点」关着时也认领这些节；done 的节不动
+/// （指纹去重本来就挡着，别把生成过的重跑一遍）。返回标了几节。
+pub fn request_paper(conn: &Connection, paper_id: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE outline_digest
+         SET status = CASE WHEN status = 'failed' THEN 'queued' ELSE status END,
+             manual = 1,
+             attempts = CASE WHEN status = 'failed' THEN 0 ELSE attempts END,
+             error = CASE WHEN status = 'failed' THEN '' ELSE error END,
+             dropped_json = CASE WHEN status = 'failed' THEN '[]' ELSE dropped_json END,
+             updated_at = CASE WHEN status = 'failed' THEN datetime('now') ELSE updated_at END
+         WHERE paper_id = ?1 AND status IN ('todo', 'queued', 'failed')",
+        [paper_id],
+    )
+    .map_err(|e| format!("标记手动要点失败：{e}"))
 }
 
 /// 当前所在的节换了：它（如果还在排队）排到最前面。
@@ -1388,13 +1414,21 @@ pub fn status(conn: &Connection, paper_id: i64) -> Result<DigestStatus, String> 
             })
         })
         .map_err(|e| e.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>()
-        .map(|items| DigestStatus {
-            model_configured: model_configured(conn),
-            auto_digest: auto_digest_on(conn),
-            items,
-        })
-        .map_err(|e| e.to_string())
+    let items = rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    let manual_pending = conn
+        .query_row(
+            "SELECT COUNT(*) FROM outline_digest
+             WHERE paper_id = ?1 AND manual = 1 AND status IN ('queued', 'running')",
+            [paper_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|e| e.to_string())? as usize;
+    Ok(DigestStatus {
+        model_configured: model_configured(conn),
+        auto_digest: auto_digest_on(conn),
+        manual_pending,
+        items,
+    })
 }
 
 /// worker 启动时调：上一次运行中途退出的「正在生成」放回队列。
@@ -1414,14 +1448,15 @@ struct Job {
 }
 
 /// 认领下一个排队的节（当前所在的节优先，其余按目录顺序）。没有活返回 None。
-fn claim(conn: &Connection) -> Result<Option<Job>, String> {
+/// `auto` = 「自动生成要点」开着：关着时只认领读者点过的节（`manual = 1`，见 [`request_paper`]）。
+fn claim(conn: &Connection, auto: bool) -> Result<Option<Job>, String> {
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
     let job = tx
         .query_row(
             "SELECT id, title, fingerprint, paragraphs_json, attempts FROM outline_digest
-             WHERE status = 'queued' AND paragraphs_json != ''
+             WHERE status = 'queued' AND paragraphs_json != '' AND (?1 OR manual = 1)
              ORDER BY boost DESC, position, id LIMIT 1",
-            [],
+            [auto],
             |row| {
                 Ok(Job {
                     id: row.get(0)?,
@@ -1446,17 +1481,15 @@ fn claim(conn: &Connection) -> Result<Option<Job>, String> {
 }
 
 /// 后台跑一步：有排队的节就生成一个（返回 true 让循环立即再试）；没有活返回 false。
-/// 设置里的「自动生成要点」关着时不认领（排队的节原地等着，开关再打开循环自己会接着做）。
+/// 设置里的「自动生成要点」关着时只认领读者点过的节（v0.4.7，[`request_paper`]）；其余排队的节
+/// 原地等着，开关再打开循环自己会接着做。
 /// 失败的节记一次尝试：没到上限放回队列，到了标 failed。
 pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
     let job = {
         let Ok(conn) = db.lock() else {
             return false;
         };
-        if !auto_digest_on(&conn) {
-            return false;
-        }
-        match claim(&conn) {
+        match claim(&conn, auto_digest_on(&conn)) {
             Ok(job) => job,
             Err(_) => return false,
         }
@@ -1490,7 +1523,7 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
                  SET status = 'done', summary = ?2, points_json = ?3, model = ?4, error = '',
                      datasets_json = ?6, results_json = ?7, schema_version = ?8,
                      prompt_tokens = ?9, completion_tokens = ?10, elapsed_ms = ?11, dropped_json = ?12,
-                     updated_at = datetime('now')
+                     manual = 0, updated_at = datetime('now')
                  WHERE id = ?1 AND fingerprint = ?5",
                 rusqlite::params![
                     job.id,
@@ -1515,10 +1548,14 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
             } else {
                 "queued"
             };
+            // 读者点的这一节没生成出来：没到上限还放回队列接着试（manual 留着）；到了上限标 failed，
+            // 这一次的手动请求算用掉了（读者再点「重试」重新算）。
+            let manual = i64::from(status == "queued");
             // 这一回没生成出来，没有「丢了什么」可记；上一回留下的清掉。
             let _ = conn.execute(
                 "UPDATE outline_digest
                  SET status = ?2, attempts = ?3, error = ?4, elapsed_ms = ?6, dropped_json = '[]',
+                     manual = ?7,
                      updated_at = datetime('now')
                  WHERE id = ?1 AND fingerprint = ?5",
                 rusqlite::params![
@@ -1527,7 +1564,8 @@ pub async fn step(db: &Db, endpoint: &Endpoint) -> bool {
                     attempts,
                     clamp_chars(&message, MAX_ERROR_CHARS),
                     job.fingerprint,
-                    elapsed_ms
+                    elapsed_ms,
+                    manual
                 ],
             );
         }
@@ -1546,6 +1584,9 @@ mod tests {
         conn.execute_batch("PRAGMA foreign_keys = ON;")
             .expect("pragma");
         crate::db::migrations::run_migrations(&conn).expect("migrate");
+        // 这些用例测的多是产线本身（开着的时候怎么生成）：先明确打开「自动生成要点」。
+        // 缺省是关的，由 the_auto_digest_switch_pauses_the_queue 与 request_paper_* 守着。
+        crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "on").expect("auto digest on");
         Db::new(conn)
     }
 
@@ -2460,29 +2501,128 @@ mod tests {
         assert!(status(&conn, 1).expect("status").model_configured);
     }
 
-    /// 「自动生成要点」缺省开着。关掉以后排队的节原地等着、不调模型，状态里报出来；
-    /// 再打开，循环接着做（五期 E-2/F6）。
+    /// 「自动生成要点」缺省关（v0.4.7）：排队的节原地等着、不调模型，状态里报出来；
+    /// 打开以后，循环接着做（五期 E-2/F6 的开关语义不变）。
     #[tokio::test]
     async fn the_auto_digest_switch_pauses_the_queue() {
         let db = setup();
         {
             let conn = db.lock().expect("lock");
             seed_paper(&conn, 1);
-            assert!(auto_digest_on(&conn), "缺省开着");
-            assert!(status(&conn, 1).expect("status").auto_digest);
+            // setup() 为了其他用例把开关打开了；这一例要看的是缺省值，先清掉设置。
+            conn.execute("DELETE FROM settings WHERE key = ?1", [SETTING_AUTO_DIGEST])
+                .expect("clear setting");
+            assert!(!auto_digest_on(&conn), "缺省关着：脉络要点默认不自动生成");
+            let readout = status(&conn, 1).expect("status");
+            assert!(!readout.auto_digest);
+            assert_eq!(readout.manual_pending, 0);
             sync(&conn, 1, &[item("a", 0, "fp")], None).expect("sync");
             put_inputs(&conn, 1, &[input("a", "fp", &["正文。"])]).expect("put");
-            crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "off").expect("off");
             assert!(!status(&conn, 1).expect("status").auto_digest);
         }
         let (server, _titles) = echo_server();
         let endpoint = endpoint_of(&server);
-        assert!(!step(&db, &endpoint).await, "开关关着：不认领");
+        assert!(!step(&db, &endpoint).await, "开关关着、没人点过：不认领");
         assert!(server.requests().is_empty(), "没有调模型");
         {
             let conn = db.lock().expect("lock");
             assert_eq!(status_of(&conn, 1), vec!["a:queued"]);
             crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "on").expect("on");
+        }
+        assert!(step(&db, &endpoint).await);
+        assert!(!step(&db, &endpoint).await);
+        assert_eq!(server.requests().len(), 1);
+        assert_eq!(status_of(&db.lock().expect("lock"), 1), vec!["a:done"]);
+    }
+
+    /// v0.4.7：开关关着（缺省），读者对这一篇点了「立即抽取」——这一篇的节生成，别的篇不动；
+    /// 生成过的节 manual 清回 0，再点一次不重跑 done 的节。
+    #[tokio::test]
+    async fn request_paper_generates_this_paper_while_the_switch_is_off() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            seed_paper(&conn, 2);
+            crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "off").expect("off");
+            sync(&conn, 1, &[item("a", 0, "fp"), item("b", 1, "fp")], None).expect("sync 1");
+            sync(&conn, 2, &[item("x", 0, "fp")], None).expect("sync 2");
+            put_inputs(
+                &conn,
+                1,
+                &[input("a", "fp", &["正文。"]), input("b", "fp", &["正文。"])],
+            )
+            .expect("put 1");
+            put_inputs(&conn, 2, &[input("x", "fp", &["正文。"])]).expect("put 2");
+            assert_eq!(status_of(&conn, 1), vec!["a:queued", "b:queued"]);
+        }
+        let (server, titles) = echo_server();
+        let endpoint = endpoint_of(&server);
+        assert!(!step(&db, &endpoint).await, "开关关着、没人点过：两篇都不动");
+        assert!(server.requests().is_empty());
+
+        // 读者在第 1 篇上点了「立即抽取」：两节都标成手动；第 2 篇不受影响。
+        {
+            let conn = db.lock().expect("lock");
+            assert_eq!(request_paper(&conn, 1).expect("request"), 2);
+            let readout = status(&conn, 1).expect("status");
+            assert!(!readout.auto_digest);
+            assert_eq!(readout.manual_pending, 2, "关着时也报得出有人在等");
+            assert_eq!(status(&conn, 2).expect("status").manual_pending, 0);
+        }
+        assert!(step(&db, &endpoint).await);
+        assert!(step(&db, &endpoint).await);
+        assert!(!step(&db, &endpoint).await, "第 1 篇做完、第 2 篇没点过：没有活");
+        assert_eq!(*titles.lock().expect("titles"), vec!["节 a", "节 b"]);
+        {
+            let conn = db.lock().expect("lock");
+            assert_eq!(status_of(&conn, 1), vec!["a:done", "b:done"]);
+            assert_eq!(status_of(&conn, 2), vec!["x:queued"], "没点过的篇原地等着");
+            assert_eq!(status(&conn, 1).expect("status").manual_pending, 0);
+            let manuals: i64 = conn
+                .query_row(
+                    "SELECT COALESCE(SUM(manual), 0) FROM outline_digest WHERE paper_id = 1",
+                    [],
+                    |r| r.get(0),
+                )
+                .expect("manual sum");
+            assert_eq!(manuals, 0, "生成过一次，手动标记用掉");
+        }
+
+        // 再点一次（「重新抽取」）：done 的节不重跑；请求标 0 节。
+        {
+            let conn = db.lock().expect("lock");
+            assert_eq!(request_paper(&conn, 1).expect("request again"), 0);
+        }
+        assert!(!step(&db, &endpoint).await);
+        assert_eq!(server.requests().len(), 2);
+    }
+
+    /// v0.4.7：开关关着时某一节「重试」也算读者点的——重新排队并被认领。
+    #[tokio::test]
+    async fn retry_works_while_the_switch_is_off() {
+        let db = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed_paper(&conn, 1);
+            crate::settings::set_setting(&conn, SETTING_AUTO_DIGEST, "off").expect("off");
+            sync(&conn, 1, &[item("a", 0, "fp")], None).expect("sync");
+            put_inputs(&conn, 1, &[input("a", "fp", &["正文。"])]).expect("put");
+            conn.execute(
+                "UPDATE outline_digest SET status = 'failed', attempts = 3, error = '模型超时'
+                 WHERE paper_id = 1 AND section_key = 'a'",
+                [],
+            )
+            .expect("seed failed");
+        }
+        let (server, _titles) = echo_server();
+        let endpoint = endpoint_of(&server);
+        assert!(!step(&db, &endpoint).await, "failed 的节没人点重试：不认领");
+        {
+            let conn = db.lock().expect("lock");
+            retry(&conn, 1, "a").expect("retry");
+            assert_eq!(status_of(&conn, 1), vec!["a:queued"]);
+            assert_eq!(status(&conn, 1).expect("status").manual_pending, 1);
         }
         assert!(step(&db, &endpoint).await);
         assert!(!step(&db, &endpoint).await);

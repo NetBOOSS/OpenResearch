@@ -3,12 +3,14 @@
  * 科研大脑的抽取产线设置（四期 M1）：说明句 + 进度（X/Y 篇）+ 暂停/继续 +
  * 自动抽取开关 + 失败重抽全部 + 补中文译名（五期 UX1/G3）。worker 在应用启动时
  * 就跑着（Rust 侧），这里只读状态和发命令；打开设置页时拉一次状态，每两秒刷一次。
+ * v0.4.7 起「自动抽取新文献」缺省关：知识图谱默认不自动抽取，读者在知识页 / 脉络页点
+ * 「立即抽取」的那一篇才跑；两个勾选框都以库里存的值为准（总览里的 autoExtract / autoDigest）。
  *
  * 补译名的进度条（五期 B1/B2，owner 反馈 8）：抽取那根下面第二根，读「已完成 / 总数」，
  * 运行中报「正在翻第 k / n 批」；总数是开关打开那一刻记下的，暂停续跑比例不回退。
  *
- * 「自动生成要点」（五期 E-2/F6）：与自动抽取同一类的 worker 开关，缺省开，勾选框读总览里的
- * autoDigest。拨了它要告诉阅读器一声（emit changed）：脉络页的状态行据此改口、重读要点状态。
+ * 「自动生成要点」（五期 E-2/F6）：与自动抽取同一类的 worker 开关，v0.4.7 起缺省关，勾选框读
+ * 总览里的 autoDigest。拨了它要告诉阅读器一声（emit changed）：脉络页的状态行据此改口、重读要点状态。
  */
 import { computed, onBeforeUnmount, onMounted, reactive } from "vue";
 import {
@@ -29,8 +31,8 @@ const emit = defineEmits<{
 const state = reactive({
   loaded: false,
   paused: false,
-  auto: true,
-  autoDigest: true,
+  auto: false,
+  autoDigest: false,
   error: "",
   status: null as BrainStatus | null,
 });
@@ -41,7 +43,8 @@ async function refresh(): Promise<void> {
   try {
     const status = await kgBrainStatus();
     state.status = status;
-    // 勾选框以库里存的为准（每次刷新都对一遍：拨动失败、别的入口改过，这里都跟得上）。
+    // 两个勾选框都以库里存的为准（每次刷新都对一遍：拨动失败、别的入口改过，这里都跟得上）。
+    state.auto = status.autoExtract;
     state.autoDigest = status.autoDigest;
     state.loaded = true;
   } catch (cause) {
@@ -80,6 +83,7 @@ async function toggleAuto(): Promise<void> {
   state.auto = next;
   try {
     await kgSetBrainAuto(next);
+    await refresh();
   } catch (cause) {
     state.auto = !next;
     state.error = cause instanceof Error ? cause.message : String(cause);
@@ -179,6 +183,10 @@ const summaryText = computed(() => {
   if (s.failed > 0) {
     parts.push(`${s.failed} 篇失败`);
   }
+  if (s.pending > 0 && !state.auto) {
+    // 自动抽取关着：排队里的自动篇没人会来抽（手动点过的照常跑），说清楚。
+    parts.push("自动抽取已关，手动点的篇照常抽");
+  }
   if (s.totalTriples > 0) {
     parts.push(`共 ${s.totalTriples} 条三元组`);
   }
@@ -215,7 +223,7 @@ const dotLabel = computed(
   <div class="cache-row" data-testid="brain-section">
     <div class="cache-info">
       <p class="meta-note cache-desc" data-testid="brain-desc">
-        打开过的文献会在后台自动整理成知识图谱（科研大脑的数据来源），用来回答「这几篇方法之间什么关系」这类问题。后台自动进行，可暂停。
+        文献的知识图谱（科研大脑的数据来源，用来回答「这几篇方法之间什么关系」这类问题）默认不自动抽取：在文献的「知识」或「脉络」页点「立即抽取」才跑。打开「自动抽取新文献」后，导入和打开过的文献才在后台自动整理，可暂停。
       </p>
       <div class="cache-line" data-testid="brain-summary">
         <span
@@ -275,14 +283,18 @@ const dotLabel = computed(
       <p v-if="zhNote !== ''" class="meta-note" data-testid="brain-zh-note">补译名：{{ zhNote }}</p>
     </div>
     <div class="cache-actions">
-      <label class="brain-auto" data-testid="brain-auto">
+      <label
+        class="brain-auto"
+        title="打开后导入和打开过的文献在后台自动排队抽取（要调用模型）。关着时只有在知识页 / 脉络页点过「立即抽取」的篇才跑。"
+        data-testid="brain-auto"
+      >
         <input type="checkbox" :checked="state.auto" @change="toggleAuto()" />
         自动抽取新文献
       </label>
       <!-- 自动生成要点（五期 E-2/F6）：脉络页每一节的小结与要点；与上面那个同一类的 worker 开关。 -->
       <label
         class="brain-auto"
-        title="打开文献时在后台给每一节生成小结和要点（要调用模型）。关掉以后已有的要点照常显示，新的不生成。"
+        title="打开文献时在后台给每一节生成小结和要点（要调用模型）。关着时已有的要点照常显示，只有点过「立即抽取」的那一篇生成新的。"
         data-testid="brain-auto-digest"
       >
         <input type="checkbox" :checked="state.autoDigest" @change="toggleAutoDigest()" />

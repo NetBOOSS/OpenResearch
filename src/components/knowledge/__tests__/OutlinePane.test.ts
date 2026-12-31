@@ -191,6 +191,8 @@ const extraction = (status: PaperExtraction["status"], triples = 12): PaperExtra
   providerName: "p",
   finishedAt: null,
   lastError: status === "failed" ? "模型超时" : "",
+  manual: true,
+  autoExtract: false,
 });
 
 /**
@@ -957,6 +959,8 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
     await flushPromises();
     expect(mocks.kgExtractPaperNow).toHaveBeenCalledWith(9);
     expect(mocks.kgPaperSubgraph).toHaveBeenCalledTimes(2);
+    // 读者点了这一篇：脉络要点也标成手动节，阅读器立刻重读一次要点状态（v0.4.7）。
+    expect(digestRefreshRequest.value).toBe(1);
   });
 
   it("抽过：「已抽取 N 条」+「重新抽取」；失败：「抽取失败」+「重试抽取」", async () => {
@@ -968,6 +972,7 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
     await wrapper.find('[data-testid="outline-reextract"]').trigger("click");
     await flushPromises();
     expect(mocks.kgReextractPaper).toHaveBeenCalledWith(9);
+    expect(digestRefreshRequest.value).toBe(1);
 
     // 重抽失败之后：状态行换成失败 + 重试。
     mocks.kgPaperExtraction.mockResolvedValue(extraction("failed", 0));
@@ -1134,6 +1139,79 @@ describe("OutlinePane：状态行（P5E2/F0、F3）", () => {
     expect(wrapper.find('[data-testid="outline-digest-settings"]').exists()).toBe(false);
     expect(wrapper.find(`[data-testid="outline-digest-pending-${CONSTRUCTION}"]`).exists()).toBe(
       true,
+    );
+  });
+
+  it("排队中（v0.4.7）：自动抽取关着、也不是读者点的篇——写明「自动抽取已关」；读者点的篇照旧", async () => {
+    mocks.kgPaperExtraction.mockResolvedValue({ ...extraction("pending", 0), manual: false });
+    publishReader({ currentKey: CONSTRUCTION });
+    const stale = await open();
+    expect(stale.find('[data-testid="outline-extraction-text"]').text()).toBe(
+      "排队中·自动抽取已关",
+    );
+    expect(stale.find('[data-testid="outline-extract"]').exists()).toBe(false);
+    stale.unmount();
+
+    mocks.kgPaperExtraction.mockResolvedValue(extraction("pending", 0));
+    publishReader({ currentKey: CONSTRUCTION });
+    const manual = await open();
+    expect(manual.find('[data-testid="outline-extraction-text"]').text()).toBe("抽取排队中");
+  });
+
+  it("开关关着、读者点了「立即抽取」（v0.4.7）：状态行报要点进度、排队的节写生成中，不摆去设置的入口", async () => {
+    const waiting: Record<string, DigestState> = {
+      [CONSTRUCTION]: {
+        key: CONSTRUCTION,
+        status: "queued",
+        summary: "",
+        points: [],
+        datasets: [],
+        results: [],
+        attempts: 0,
+        error: "",
+      },
+    };
+    publishReader({
+      currentKey: CONSTRUCTION,
+      digest: {
+        modelConfigured: true,
+        autoDigest: false,
+        manualPending: 2,
+        done: 3,
+        total: 5,
+        pending: 2,
+        failed: 0,
+        byKey: waiting,
+      },
+    });
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="outline-digest-text"]').text()).toBe("要点生成 3/5");
+    expect(wrapper.find('[data-testid="outline-digest-settings"]').exists()).toBe(false);
+    expect(wrapper.find(`[data-testid="outline-digest-pending-${CONSTRUCTION}"]`).text()).toBe(
+      "要点生成中…",
+    );
+    expect(wrapper.find('[data-testid="outline-extract"]').attributes("title")).toContain(
+      "手动触发：不点不会自动跑",
+    );
+
+    // 这一篇做完（manualPending 回 0）：进度与「生成中」收掉；还有节没生成、开关仍关着 → 入口回来。
+    publishDigest({
+      modelConfigured: true,
+      autoDigest: false,
+      manualPending: 0,
+      done: 4,
+      total: 5,
+      pending: 1,
+      failed: 0,
+      byKey: waiting,
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="outline-digest-text"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="outline-digest-settings"]').text()).toBe(
+      "自动生成要点已关 · 去设置",
+    );
+    expect(wrapper.find(`[data-testid="outline-digest-pending-${CONSTRUCTION}"]`).exists()).toBe(
+      false,
     );
   });
 

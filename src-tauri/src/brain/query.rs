@@ -353,8 +353,11 @@ pub struct BrainStatus {
     pub zh_done: usize,
     pub zh_batches: usize,
     pub zh_batch: usize,
-    /// 「自动生成要点」开关开着吗（五期 E-2/F6）：设置页上那个勾选框读它。
+    /// 「自动生成要点」开关开着吗（五期 E-2/F6；v0.4.7 起缺省关）：设置页上那个勾选框读它。
     pub auto_digest: bool,
+    /// 「自动抽取新文献」开关开着吗（四期 M1；v0.4.7 起缺省关）：设置页上那个勾选框读它
+    /// （以前没有这一项，勾选框只记自己这一趟的状态，关掉再打开设置页还显示勾着）。
+    pub auto_extract: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -467,6 +470,7 @@ pub fn brain_status(conn: &Connection) -> Result<BrainStatus, String> {
         zh_batches: backfill.batches,
         zh_batch: backfill.batch,
         auto_digest: crate::brain::digest::auto_digest_on(conn),
+        auto_extract: crate::brain::queue::auto_extract_on(conn),
     })
 }
 

@@ -144,6 +144,9 @@ const report = (missing: string[] = [], extra: Record<string, number> = {}) => (
 });
 const statusOf = (items: Array<{ key: string; status: string }>) => ({
   modelConfigured: true,
+  // 这些用例看的是自动产线的刷新节奏；开关关着的那一例自己给 false。
+  autoDigest: true,
+  manualPending: 0,
   items: items.map((item) => ({
     key: item.key,
     status: item.status,

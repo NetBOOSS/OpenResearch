@@ -1306,15 +1306,23 @@ pub fn kg_brain_status(
     crate::brain::query::brain_status(&conn)
 }
 
-/// 自动抽取新文献的总开关（关掉后只剩手动「立即抽取」）。
+/// 自动抽取新文献的总开关（缺省关，v0.4.7：知识图谱默认不自动抽取，只剩手动「立即抽取」）。
+/// 打开时顺手把有页缓存、还没进过队列的篇补进队列（四期 M1 的后台产线从这一刻起接着做）。
 #[tauri::command]
 pub fn kg_set_brain_auto(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
-    let conn = state.db.lock().expect("db lock");
-    crate::settings::set_setting(
-        &conn,
-        crate::brain::queue::SETTING_AUTO_EXTRACT,
-        if enabled { "on" } else { "off" },
-    )
+    {
+        let conn = state.db.lock().expect("db lock");
+        crate::settings::set_setting(
+            &conn,
+            crate::brain::queue::SETTING_AUTO_EXTRACT,
+            if enabled { "on" } else { "off" },
+        )?;
+        if enabled {
+            let _ = crate::brain::queue::enqueue_missing(&conn);
+        }
+    }
+    state.brain.wake();
+    Ok(())
 }
 
 /// 暂停 / 继续抽取队列。暂停不打断正在抽的那篇，之后不认领新篇。
@@ -1341,13 +1349,14 @@ pub fn kg_retry_failed_extractions(state: State<'_, AppState>) -> Result<usize, 
     Ok(count)
 }
 
-/// 手动「立即抽取本文」：入队（排到自动篇前面）并唤醒 worker。
+/// 手动「立即抽取本文」（v0.4.7 的「开始抽取」）：入队（排到自动篇前面）并唤醒 worker；
+/// 脉络那一侧还没有要点的节一并标成手动节（「自动生成要点」关着时也给这一篇生成）。
 /// 内容未变时由批次指纹短路，不重复花钱。
 #[tauri::command]
 pub fn kg_extract_paper_now(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
     {
         let conn = state.db.lock().expect("db lock");
-        crate::brain::queue::enqueue(&conn, paper_id, true)?;
+        crate::brain::queue::extract_now(&conn, paper_id)?;
     }
     state.brain.wake();
     Ok(())
@@ -1401,12 +1410,13 @@ pub fn kg_delete_triple(state: State<'_, AppState>, relation_id: i64) -> Result<
     crate::brain::edit::delete_triple(&conn, relation_id)
 }
 
-/// M2：强制重抽本文（顶掉当前内容指纹的完整批次并手动入队置顶）。
+/// M2：强制重抽本文（顶掉当前内容指纹的完整批次并手动入队置顶）；脉络里还没有要点的节
+/// 一并标成手动节（v0.4.7）。
 #[tauri::command]
 pub fn kg_reextract_paper(state: State<'_, AppState>, paper_id: i64) -> Result<(), String> {
     {
         let conn = state.db.lock().expect("db lock");
-        crate::brain::edit::reextract_paper(&conn, paper_id)?;
+        crate::brain::queue::reextract_now(&conn, paper_id)?;
     }
     state.brain.wake();
     Ok(())
@@ -1521,7 +1531,8 @@ pub fn outline_digest_focus(
 }
 
 /// 「自动生成要点」开关（五期 E-2/F6）：脉络页每一节的小结与要点要不要在后台自动生成。
-/// 关 = 后台不再认领新的节，正在生成的那一节跑完才停；已有的要点照常显示。缺省开。
+/// 缺省关（v0.4.7）：关 = 后台只认领读者点过的篇 / 节（「立即抽取」、某一节「重试」），
+/// 正在生成的那一节跑完才停；已有的要点照常显示。
 #[tauri::command]
 pub fn kg_set_brain_auto_digest(state: State<'_, AppState>, on: bool) -> Result<(), String> {
     {

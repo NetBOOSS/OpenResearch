@@ -102,6 +102,7 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     zhBatches: 0,
     zhBatch: 0,
     autoDigest: true,
+    autoExtract: false,
     ...partial,
   };
 }

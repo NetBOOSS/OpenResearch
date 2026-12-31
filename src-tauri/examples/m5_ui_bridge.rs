@@ -955,7 +955,7 @@ fn sync_command(
             json_of(paper_reader_lib::brain::digest::focus(conn, num("paperId"), &text("key")))
         }
         // 「自动生成要点」开关（P5E2/F6）：与 commands.rs 的 kg_set_brain_auto_digest 相同。桥上
-        // 只做要点的循环按 tick 自己会看到开关；设置页那一区（kg_brain_status）桥上没接。
+        // 只做要点的循环按 tick 自己会看到开关。
         "kg_set_brain_auto_digest" => {
             let on = arg("on").as_bool().unwrap_or(true);
             json_of(settings::set_setting(
@@ -964,6 +964,59 @@ fn sync_command(
                 if on { "on" } else { "off" },
             ))
         }
+        // v0.4.7 取证：设置页「科研大脑」那一区（以前桥上没接）。本体与 commands.rs 的同名命令相同。
+        "kg_brain_status" => json_of(paper_reader_lib::brain::query::brain_status(conn)),
+        "kg_set_brain_auto" => {
+            let enabled = arg("enabled").as_bool().unwrap_or(true);
+            let set = settings::set_setting(
+                conn,
+                paper_reader_lib::brain::queue::SETTING_AUTO_EXTRACT,
+                if enabled { "on" } else { "off" },
+            );
+            if enabled {
+                let _ = paper_reader_lib::brain::queue::enqueue_missing(conn);
+            }
+            app.brain.wake();
+            json_of(set)
+        }
+        "kg_set_brain_queue_paused" => {
+            let paused = arg("paused").as_bool().unwrap_or(true);
+            let set = settings::set_setting(
+                conn,
+                paper_reader_lib::brain::queue::SETTING_QUEUE_PAUSED,
+                if paused { "on" } else { "off" },
+            );
+            app.brain.wake();
+            json_of(set)
+        }
+        "kg_retry_failed_extractions" => {
+            let retried = paper_reader_lib::brain::queue::retry_failed(conn);
+            app.brain.wake();
+            json_of(retried)
+        }
+        // 知识页的「立即抽取」（v0.4.7 的「开始抽取」）：与 commands.rs 的 kg_extract_paper_now 相同——
+        // 手动入队置顶 + 把这一篇还没有要点的节标成手动节。真去抽的是 debug_reextract_paper。
+        "kg_extract_paper_now" => {
+            let done = paper_reader_lib::brain::queue::extract_now(conn, num("paperId"));
+            app.brain.wake();
+            json_of(done)
+        }
+        // 三元组的就地编辑 / 删除（回归用）：与 commands.rs 的同名命令相同。
+        "kg_update_triple" => {
+            let edited = paper_reader_lib::brain::edit::update_triple(
+                conn,
+                num("relationId"),
+                &paper_reader_lib::brain::edit::TripleEdit {
+                    subject: text("subject"),
+                    predicate: text("predicate"),
+                    object: text("object"),
+                },
+            );
+            json_of(edited)
+        }
+        "kg_delete_triple" => {
+            json_of(paper_reader_lib::brain::edit::delete_triple(conn, num("relationId")))
+        }
         // 脉络一侧的术语和关系靠这两条（与图谱一侧共用）。
         "kg_paper_subgraph" => json_of(paper_reader_lib::brain::paper_subgraph(conn, num("paperId"))),
         "kg_paper_extraction" => json_of(paper_reader_lib::brain::edit::paper_extraction(
@@ -971,9 +1024,10 @@ fn sync_command(
             num("paperId"),
         )),
         // 脉络一侧状态行的「重新抽取」（P5E2/F0）：与 commands.rs 的 kg_reextract_paper 相同——
-        // 顶掉当前指纹的完整批次、手动入队。真去抽的是上面的 debug_reextract_paper（桥例不跑产线）。
+        // 顶掉当前指纹的完整批次、手动入队，脉络里没要点的节标成手动节（v0.4.7）。
+        // 真去抽的是上面的 debug_reextract_paper（桥例不跑产线）。
         "kg_reextract_paper" => {
-            let done = paper_reader_lib::brain::edit::reextract_paper(conn, num("paperId"));
+            let done = paper_reader_lib::brain::queue::reextract_now(conn, num("paperId"));
             app.brain.wake();
             json_of(done)
         }
