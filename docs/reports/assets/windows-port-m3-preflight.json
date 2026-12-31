@@ -1,0 +1,39 @@
+{
+  "run": {
+    "id": 53023096465,
+    "url": "https://github.com/NetBOOSS/OpenResearch/actions/runs/53023096465",
+    "status": "success",
+    "jobs": {
+      "build-macos": "success",
+      "build-windows": "success",
+      "publish": "success"
+    }
+  },
+  "release": {
+    "tag": "v0.6.0",
+    "github": "https://github.com/NetBOOSS/OpenResearch/releases/tag/v0.6.0",
+    "gitee": "https://gitee.com/netboss/OpenResearch/releases/tag/v0.6.0",
+    "assets": [
+      "OpenResearch.app.tar.gz",
+      "OpenResearch.app.tar.gz.sig",
+      "OpenResearch_0.6.0_aarch64.dmg",
+      "OpenResearch_0.6.0_x64-setup.exe",
+      "OpenResearch_0.6.0_x64-setup.exe.sig",
+      "latest.json"
+    ]
+  },
+  "latestManifest": {
+    "version": "0.6.0",
+    "platforms": ["darwin-aarch64", "windows-x86_64"]
+  },
+  "validation": {
+    "actionlint": "passed",
+    "pnpmTest": "1733 passed, 37 skipped",
+    "cargoTest": "484 passed, 8 ignored",
+    "pnpmVerify": "passed"
+  },
+  "remainingRisk": [
+    "Windows real-device acceptance is pending",
+    "GitHub Actions reports Node.js 20 deprecation warnings"
+  ]
+}
