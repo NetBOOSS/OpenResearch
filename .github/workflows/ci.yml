@@ -29,8 +29,8 @@ jobs:
         run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets ${{ matrix.check-args }}
 
   frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
+    name: Frontend (macOS)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
