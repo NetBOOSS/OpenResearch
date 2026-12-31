@@ -1,0 +1,616 @@
+{
+  "task_id": "job_e8854242145af33d4155605c",
+  "mineru_version": "4.5.8",
+  "tier": "basic",
+  "total_files": 32,
+  "elapsed_seconds": 96.57273116700526,
+  "results": [
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1301.3781.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1301.3781.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3037,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 228716,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1301.3781.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1310.4546.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1310.4546.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 4651,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 125222,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1310.4546.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula"
+      ],
+      "file_name": "digital-1406.2661.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1406.2661.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 4144,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 530482,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1406.2661.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula"
+      ],
+      "file_name": "digital-1412.6980.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1412.6980.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 9561,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 584641,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1412.6980.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "table"
+      ],
+      "file_name": "digital-1505.04597.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1505.04597.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1112,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 1648684,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1505.04597.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1506.02640.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1506.02640.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3165,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 5296750,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1506.02640.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1512.03385.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1512.03385.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3534,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 819383,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1512.03385.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1703.10593.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1703.10593.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 4485,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 37551521,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1703.10593.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1706.03762.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1706.03762.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1831,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 2215244,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1706.03762.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "table"
+      ],
+      "file_name": "digital-1810.04805.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1810.04805.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1510,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 775166,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1810.04805.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1901.02860.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1901.02860.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3845,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 4570910,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1901.02860.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-1902.10197.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1902.10197.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3911,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 677273,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-1902.10197.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula",
+        "table"
+      ],
+      "file_name": "digital-2005.11401.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/2005.11401.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3286,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 885323,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-2005.11401.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "table"
+      ],
+      "file_name": "digital-2010.11929.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/2010.11929.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1930,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 3743814,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-2010.11929.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "formula"
+      ],
+      "file_name": "digital-2106.09685.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/2106.09685.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3840,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 1609513,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-2106.09685.pdf.zip"
+    },
+    {
+      "category": "digital",
+      "tags": [
+        "dual-column",
+        "table"
+      ],
+      "file_name": "digital-2201.11903.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/2201.11903.pdf",
+      "page_range": "1-3",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1685,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 891773,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/digital-2201.11903.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-1406.2661.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/1406.2661-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2599,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 770015,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-1406.2661.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-1412.6980.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/1412.6980-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 6204,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 616970,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-1412.6980.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-1512.03385.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/1512.03385-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2691,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 909008,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-1512.03385.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-1706.03762.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/1706.03762-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2530,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 713729,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-1706.03762.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-1810.04805.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/1810.04805-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2141,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 873266,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-1810.04805.pdf.zip"
+    },
+    {
+      "category": "scanned",
+      "tags": [
+        "scanned",
+        "ocr"
+      ],
+      "file_name": "scanned-2005.11401.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/scanned/2005.11401-scan.pdf",
+      "page_range": "1",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2088,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 759354,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/scanned-2005.11401.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1301.3781.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1301.3781.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1499,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 228716,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1301.3781.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1310.4546.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1310.4546.pdf",
+      "page_range": "5-7",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2271,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 125222,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1310.4546.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1505.04597.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1505.04597.pdf",
+      "page_range": "6-7",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 762,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 1648684,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1505.04597.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1506.02640.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1506.02640.pdf",
+      "page_range": "6-7",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1410,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 5296750,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1506.02640.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1512.03385.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1512.03385.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1781,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 819383,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1512.03385.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1706.03762.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1706.03762.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3455,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 2215244,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1706.03762.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1810.04805.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1810.04805.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 3591,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 775166,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1810.04805.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1901.02860.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1901.02860.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 1695,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 4570910,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1901.02860.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-2005.11401.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/2005.11401.pdf",
+      "page_range": "6-8",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2113,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 885323,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-2005.11401.pdf.zip"
+    },
+    {
+      "category": "table",
+      "tags": [
+        "table"
+      ],
+      "file_name": "table-1703.10593.pdf",
+      "source_path": "/Users/netboss/.mineru-eval-corpus/digital/1703.10593.pdf",
+      "page_range": "7-9",
+      "status": "completed",
+      "parse": {
+        "tier": "basic",
+        "duration_ms": 2658,
+        "parser_version": "4.5.8"
+      },
+      "error": null,
+      "bytes": 37551521,
+      "result_zip": "/Users/netboss/.mineru-eval/mineru-results/table-1703.10593.pdf.zip"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "mineru": {
+    "version": "4.5.8",
+    "python": "3.12.16",
+    "model_source": "modelscope",
+    "tier": "basic",
+    "small_model_backend": "onnx",
+    "service_url": "http://127.0.0.1:18000",
+    "service_task_ids": {
+      "smoke_one_page": "job_d6ba3d99a8376b1a95a794e6",
+      "memory_one_page": "job_9a8eba4505c68c97891c6232",
+      "evaluation_32_cases": "job_e8854242145af33d4155605c"
+    },
+    "install_seconds": 94.99,
+    "model_download_seconds": 154.98,
+    "dependency_kib": 1123852,
+    "model_kib": 443644,
+    "total_install_kib": 1567496,
+    "service_rss_kib": 4427648,
+    "service_rss_gib": 4.22,
+    "service_idle_cpu_percent": 0.1
+  },
+  "corpus": {
+    "cases": 32,
+    "pages": 82,
+    "digital_cases": 16,
+    "digital_pages": 48,
+    "scanned_cases": 6,
+    "scanned_pages": 6,
+    "table_cases": 10,
+    "table_pages": 28
+  },
+  "timing": {
+    "mineru_wall_seconds": 96.57273116700526,
+    "mineru_parse_ms_total": 95015,
+    "mineru_parse_ms_per_case": 2969.21875,
+    "mineru_parse_ms_per_page": 1158.719512195122,
+    "pdfjs_ms_total": 5816.4,
+    "pdfjs_ms_per_case": 181.7625,
+    "pdfjs_ms_per_page": 70.93170731707317,
+    "mineru_digital_ms_per_page": 1156.8125,
+    "mineru_scanned_ms_per_page": 3042.1666666666665,
+    "mineru_table_ms_per_page": 758.3928571428571,
+    "pdfjs_digital_ms_per_page": 81.37924216666666,
+    "pdfjs_scanned_ms_per_page": 0.309993166666672,
+    "pdfjs_table_ms_per_page": 68.15541810714285
+  },
+  "quality": {
+    "mineru_formulas": 484,
+    "mineru_tables": 315,
+    "mineru_headings": 160,
+    "mineru_paragraphs": 976,
+    "mineru_images": 40,
+    "mineru_chars_total": 291804,
+    "pdfjs_chars_total": 287820,
+    "digital": {
+      "mineru_chars": 162635,
+      "pdfjs_chars": 179650,
+      "mineru_paragraphs": 547,
+      "pdfjs_paragraphs": 707,
+      "mineru_avg_chars_per_paragraph": 297.32,
+      "pdfjs_avg_chars_per_paragraph": 213.67,
+      "formulas": 359,
+      "tables": 9
+    },
+    "scanned": {
+      "mineru_chars": 23733,
+      "pdfjs_chars": 0,
+      "mineru_paragraphs": 64,
+      "formulas": 65,
+      "tables": 0,
+      "ocr_similarity_avg": 0.917,
+      "ocr_similarity_min": 0.642,
+      "ocr_similarity_max": 0.998
+    },
+    "table": {
+      "mineru_chars": 105436,
+      "pdfjs_chars": 108170,
+      "mineru_paragraphs": 365,
+      "pdfjs_paragraphs": 612,
+      "mineru_avg_chars_per_paragraph": 288.87,
+      "pdfjs_avg_chars_per_paragraph": 147.04,
+      "formulas": 60,
+      "tables": 306
+    }
+  },
+  "recommendation": {
+    "route": "mineru_local_basic_onnx",
+    "integration_days_mvp": 3,
+    "integration_days_hardened": 5
+  }
+}
