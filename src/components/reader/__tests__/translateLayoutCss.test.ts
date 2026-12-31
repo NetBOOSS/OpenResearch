@@ -41,16 +41,18 @@ describe("译文排版的防溢出规则", () => {
     expect(stylesOf(LAYER).get(".translate-block")?.get("overflow-wrap")).toBe("anywhere");
   });
 
-  it("原文一行的块横排、右缘截断（R7/F8）：不折行，截断淡化方向是横向", () => {
+  it("原文一行的块横排、右缘截断（R7/F8）：不折行，硬裁 + 省略号（不做渐隐）", () => {
     const styles = stylesOf(LAYER);
     // 一行的块译文也一行横排：宽度放不下时收到 0.5 倍下限后右缘截断（不折成高条）。
     expect(styles.get(".translate-block.single-line")?.get("white-space")).toBe("nowrap");
-    // truncated-x 盖过 .truncated 的纵向渐变：淡化改到右缘。
-    const fade = styles.get(".translate-block.truncated.truncated-x");
-    expect(fade?.get("mask-image")).toBe("linear-gradient(to right, #000 82%, transparent 100%)");
-    expect(fade?.get("-webkit-mask-image")).toBe(
-      "linear-gradient(to right, #000 82%, transparent 100%)",
-    );
+    expect(styles.get(".translate-block.single-line")?.get("text-overflow")).toBe("ellipsis");
+    // 截断不做渐隐（v0.4.7 验收第 6 条）：译文块上没有渐变遮罩，文字全对比显示。
+    const truncX = styles.get(".translate-block.truncated.truncated-x");
+    expect(truncX?.get("mask-image")).toBeUndefined();
+    expect(truncX?.get("-webkit-mask-image")).toBeUndefined();
+    expect(truncX?.get("text-overflow")).toBe("ellipsis");
+    // 截断的块「⋯」常驻（opacity 0.55），不靠渐隐暗示还有下文。
+    expect(styles.get(".translate-block.truncated .translate-expand")?.get("opacity")).toBe("0.55");
   });
 
   it("译文文字可选可复制（R5-B/B3）：块自己接住指针事件、放开文本选择", () => {
