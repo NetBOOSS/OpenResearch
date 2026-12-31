@@ -151,6 +151,8 @@ function extraction(partial: Partial<PaperExtraction>): PaperExtraction {
     providerName: "DeepSeek",
     finishedAt: "2026-12-27 04:51:30",
     lastError: "",
+    manual: true,
+    autoExtract: false,
     ...partial,
   };
 }
@@ -284,6 +286,30 @@ describe("KnowledgePanel（四期 M2「知识」标签页）", () => {
     });
     expect(running.find('[data-testid="knowledge-status-text"]').text()).toContain(
       "抽取中：第 12/37 段",
+    );
+  });
+
+  it("排队中（v0.4.7）：自动抽取关着、也不是读者点的篇——状态条点明入口；读者点的篇照旧", async () => {
+    const stale = await open({ status: "pending", manual: false, autoExtract: false });
+    expect(stale.find('[data-testid="knowledge-status-text"]').text()).toBe(
+      "排队中，但自动抽取已关：点「立即抽取」开始。",
+    );
+    expect(stale.find('[data-testid="knowledge-status-dot"]').classes()).toContain("dot-yellow");
+    expect(stale.find('[data-testid="knowledge-extract-now"]').text()).toBe("立即抽取");
+    expect(stale.find('[data-testid="knowledge-extract-now"]').attributes("title")).toContain(
+      "手动触发：不点不会自动跑",
+    );
+    stale.unmount();
+
+    const manual = await open({ status: "pending", manual: true, autoExtract: false });
+    expect(manual.find('[data-testid="knowledge-status-text"]').text()).toBe(
+      "排队中，等前面的文献抽完。",
+    );
+    manual.unmount();
+
+    const autoOn = await open({ status: "pending", manual: false, autoExtract: true });
+    expect(autoOn.find('[data-testid="knowledge-status-text"]').text()).toBe(
+      "排队中，等前面的文献抽完。",
     );
   });
 

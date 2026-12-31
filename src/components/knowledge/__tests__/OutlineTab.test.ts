@@ -99,6 +99,8 @@ const extraction = (): PaperExtraction => ({
   providerName: "测试",
   finishedAt: null,
   lastError: "",
+  manual: true,
+  autoExtract: false,
 });
 
 /** 阅读器报了这一篇的读数：书签树 + 节目录落到块上的范围（脉络侧列的是后者）。 */

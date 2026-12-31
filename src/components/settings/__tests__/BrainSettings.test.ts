@@ -45,7 +45,9 @@ function status(partial: Partial<BrainStatus>): BrainStatus {
     zhDone: 0,
     zhBatches: 0,
     zhBatch: 0,
-    autoDigest: true,
+    // v0.4.7 起两个开关缺省都关：知识图谱 / 脉络要点默认不自动抽取。
+    autoDigest: false,
+    autoExtract: false,
     ...partial,
   };
 }
@@ -80,12 +82,23 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     mocks.kgBrainStatus.mockResolvedValue(status({ done: 2, pending: 1 }));
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-desc"]').text()).toBe(
-      "打开过的文献会在后台自动整理成知识图谱（科研大脑的数据来源），用来回答「这几篇方法之间什么关系」这类问题。后台自动进行，可暂停。",
+      "文献的知识图谱（科研大脑的数据来源，用来回答「这几篇方法之间什么关系」这类问题）默认不自动抽取：在文献的「知识」或「脉络」页点「立即抽取」才跑。打开「自动抽取新文献」后，导入和打开过的文献才在后台自动整理，可暂停。",
     );
+    expect(wrapper.find('[data-testid="brain-summary"]').text()).toBe(
+      "已抽取 2 / 3 篇，1 篇排队中，自动抽取已关，手动点的篇照常抽",
+    );
+    expect(wrapper.find('[data-testid="brain-progress"]').attributes("aria-valuenow")).toBe("67");
+  });
+
+  it("自动抽取开着时（库里存了 on）：排队就是排队，不多那句；勾选框勾着", async () => {
+    mocks.kgBrainStatus.mockResolvedValue(status({ done: 2, pending: 1, autoExtract: true }));
+    const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-summary"]').text()).toBe(
       "已抽取 2 / 3 篇，1 篇排队中",
     );
-    expect(wrapper.find('[data-testid="brain-progress"]').attributes("aria-valuenow")).toBe("67");
+    expect(
+      (wrapper.find('[data-testid="brain-auto"] input').element as HTMLInputElement).checked,
+    ).toBe(true);
   });
 
   it("正在抽的篇写到状态行里（题名 + 段进度）", async () => {
@@ -119,9 +132,12 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     expect(wrapper.find('[data-testid="brain-pause"]').text()).toBe("暂停");
   });
 
-  it("自动抽取开关发布尔；没有失败时重抽按钮不出现，有失败才出现并列出失败篇", async () => {
+  it("自动抽取开关缺省不勾、发布尔；没有失败时重抽按钮不出现，有失败才出现并列出失败篇", async () => {
     const wrapper = await open();
     expect(wrapper.find('[data-testid="brain-retry"]').exists()).toBe(false);
+    expect(
+      (wrapper.find('[data-testid="brain-auto"] input').element as HTMLInputElement).checked,
+    ).toBe(false);
 
     mocks.kgBrainStatus.mockResolvedValue(
       status({
@@ -143,10 +159,12 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     ]);
     expect(wrapper.find('[data-testid="brain-summary"]').text()).toContain("2 篇失败");
 
-    // 开关是翻转语义：初始开，点一下发 false。
+    // 开关是翻转语义：初始关（v0.4.7 缺省不自动抽取），点一下发 true；拨完重读一次总览。
+    const readsBefore = mocks.kgBrainStatus.mock.calls.length;
     await wrapper.find('[data-testid="brain-auto"] input').trigger("change");
     await flushPromises();
-    expect(mocks.kgSetBrainAuto).toHaveBeenCalledWith(false);
+    expect(mocks.kgSetBrainAuto).toHaveBeenCalledWith(true);
+    expect(mocks.kgBrainStatus.mock.calls.length).toBeGreaterThanOrEqual(readsBefore + 1);
 
     await wrapper.find('[data-testid="brain-retry"]').trigger("click");
     await flushPromises();
@@ -254,12 +272,20 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
     expect(wrapper.find('[data-testid="brain-zh-note"]').text()).toBe(`补译名：${note}`);
   }, 15_000); // 三次等轮询刷新（每次 2.1s）超过默认的 5s
 
-  it("「自动生成要点」（五期 E-2/F6）：勾选框以总览里的开关为准，缺省勾着", async () => {
+  it("「自动生成要点」（五期 E-2/F6）：勾选框以总览里的开关为准，缺省不勾（v0.4.7）", async () => {
     const on = await open();
     const box = on.find('[data-testid="brain-auto-digest"] input');
     expect(on.find('[data-testid="brain-auto-digest"]').text()).toBe("自动生成要点");
-    expect((box.element as HTMLInputElement).checked).toBe(true);
+    expect((box.element as HTMLInputElement).checked).toBe(false);
     on.unmount();
+
+    // 库里存的是开（读者打开过）：勾选框是勾的。
+    mocks.kgBrainStatus.mockResolvedValue(status({ autoDigest: true }));
+    const checked = await open();
+    expect(
+      (checked.find('[data-testid="brain-auto-digest"] input').element as HTMLInputElement).checked,
+    ).toBe(true);
+    checked.unmount();
 
     // 库里存的是关：重新打开设置页，勾选框是不勾的。
     mocks.kgBrainStatus.mockResolvedValue(status({ autoDigest: false }));
@@ -270,6 +296,7 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
   });
 
   it("拨一下「自动生成要点」：发命令、转告设置页（changed）", async () => {
+    mocks.kgBrainStatus.mockResolvedValue(status({ autoDigest: true }));
     const wrapper = await open();
     await wrapper.find('[data-testid="brain-auto-digest"] input').setValue(false);
     await flushPromises();
@@ -286,6 +313,7 @@ describe("BrainSettings（四期 M1：进度 + 暂停/继续 + 自动开关 + �
   });
 
   it("「自动生成要点」没拨成：勾回去、报错，不转告", async () => {
+    mocks.kgBrainStatus.mockResolvedValue(status({ autoDigest: true }));
     mocks.kgSetBrainAutoDigest.mockRejectedValue(new Error("库正忙"));
     const wrapper = await open();
     await wrapper.find('[data-testid="brain-auto-digest"] input').setValue(false);

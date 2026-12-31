@@ -368,6 +368,8 @@ const DATA = {
   digestModelConfigured: true,
   /** 「自动生成要点」开关（五期 E-2/F6）：关掉时脉络状态行露出「自动生成要点已关 · 去设置」。 */
   digestAutoDigest: true,
+  /** 「自动抽取新文献」开关（四期 M1；v0.4.7 起缺省关）：样本按缺省给，设置页勾选框读它。 */
+  brainAutoExtract: false,
 };
 
 /** 首页要带的附件：只拿来显示文件名（芯片），不读盘。 */
@@ -404,6 +406,8 @@ function installFakeBackend(data: {
   digestModelConfigured: boolean;
   /** 「自动生成要点」的开关（五期 E-2/F6）：关掉时脉络状态行露出「自动生成要点已关 · 去设置」。 */
   digestAutoDigest: boolean;
+  /** 「自动抽取新文献」开关（v0.4.7 起缺省关）。 */
+  brainAutoExtract: boolean;
 }): void {
   // 模块顶的常量进不了页面（函数体被 toString 后单独求值）：要用的字面量自己带。
   const NOW = "2026-12-27 04:51:30";
@@ -665,8 +669,13 @@ function installFakeBackend(data: {
       zhBatch: 2,
       // 「自动生成要点」开关（五期 E-2/F6）：设置页那个勾选框读它。
       autoDigest: data.digestAutoDigest,
+      // 「自动抽取新文献」开关（v0.4.7 起缺省关）：设置页那个勾选框读它。
+      autoExtract: data.brainAutoExtract,
     }),
-    kg_set_brain_auto: () => null,
+    kg_set_brain_auto: (args) => {
+      data.brainAutoExtract = args.enabled !== false;
+      return null;
+    },
     // 拨了就记住：设置页的勾选框和脉络状态行读的是同一个值。
     kg_set_brain_auto_digest: (args) => {
       data.digestAutoDigest = args.on !== false;
@@ -745,6 +754,8 @@ function installFakeBackend(data: {
       providerName: "假供应商",
       finishedAt: "2026-12-27 04:51:30",
       lastError: "",
+      manual: true,
+      autoExtract: data.brainAutoExtract,
     }),
     kg_update_triple: () => null,
     kg_delete_triple: () => null,
@@ -805,6 +816,7 @@ function installFakeBackend(data: {
       return {
         modelConfigured: data.digestModelConfigured,
         autoDigest: data.digestAutoDigest,
+        manualPending: 0,
         items,
       };
     },
@@ -1093,7 +1105,11 @@ function installFakeBackend(data: {
 /** 生成装进页面的那段脚本。主题跟用例走（设置表的权威值）；overrides 改样本里的个别字段。 */
 export function fakeInitScript(
   theme: ThemeName,
-  overrides: Partial<{ digestModelConfigured: boolean; digestAutoDigest: boolean }> = {},
+  overrides: Partial<{
+    digestModelConfigured: boolean;
+    digestAutoDigest: boolean;
+    brainAutoExtract: boolean;
+  }> = {},
 ): { content: string } {
   const data = { ...DATA, settings: { theme, translation_concurrency: "2" }, ...overrides };
   return { content: `(${installFakeBackend.toString()})(${JSON.stringify(data)});` };
