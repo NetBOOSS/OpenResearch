@@ -16,14 +16,13 @@
 // 步骤：找/建 Release → 由 GitHub 版 latest.json 生成 Gitee 版（只有 platforms.*.url 不同）→ 逐个上传附件，
 // 清单最后传 → 走匿名直链回读校验（每个二进制附件逐字节，清单除 url 外全等）→ 核对 latest 别名指向本次版本 → 滚动清理只留最近 N 版。
 // 任何一步失败：非零退出，打印补发命令。Gitee 上可能留下半成品 Release，重跑会覆盖同名附件。
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   createReadStream,
   createWriteStream,
   existsSync,
   mkdtempSync,
   mkdirSync,
-  openAsBlob,
   readFileSync,
   statSync,
   writeFileSync,
@@ -350,17 +349,29 @@ async function deleteAttachment(ctx, releaseId, attachment) {
   }
 }
 
-/** multipart 上传：file + access_token 都放表单（官方 gitee-release-cli 的做法）。文件用 openAsBlob 流式读，不整个进内存。 */
+/** multipart 上传：file + access_token 都放表单（官方 gitee-release-cli 的做法）。手工拼 body，保证带 Content-Length。 */
 async function uploadAttachment(ctx, releaseId, path) {
-  const form = new FormData();
-  form.append("file", await openAsBlob(path), basename(path));
-  form.append("access_token", ctx.token);
+  const boundary = `----OpenResearch${randomUUID()}`;
+  const name = basename(path);
+  const prefix = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+    "utf8",
+  );
+  const suffix = Buffer.from(
+    `\r\n--${boundary}\r\nContent-Disposition: form-data; name="access_token"\r\n\r\n${ctx.token}\r\n--${boundary}--\r\n`,
+    "utf8",
+  );
+  const body = Buffer.concat([prefix, readFileSync(path), suffix]);
   const response = await ctx.fetch(
     `${ctx.apiBase}/repos/${ctx.repo.owner}/${ctx.repo.repo}/releases/${releaseId}/attach_files`,
     {
       method: "POST",
-      body: form,
-      headers: { Accept: "application/json" },
+      body,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "Content-Length": String(body.length),
+      },
       signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     },
   );
@@ -370,7 +381,7 @@ async function uploadAttachment(ctx, releaseId, path) {
       describeHttpError(`上传 ${basename(path)} 失败`, response.status, text, ctx.token),
     );
   }
-  return safeJson(text) ?? { name: basename(path) };
+  return safeJson(text) ?? { name };
 }
 
 /**
