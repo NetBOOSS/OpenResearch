@@ -3,6 +3,9 @@ name: Windows M2 release packaging
 # Non-dry-run secrets: TAURI_SIGNING_PRIVATE_KEY and, for encrypted keys,
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       dry-run:
@@ -21,6 +24,8 @@ env:
   PRODUCT_NAME: OpenResearch
   MACOS_TARGET: aarch64-apple-darwin
   WINDOWS_TARGET: x86_64-pc-windows-msvc
+  GITHUB_REPO: NetBOOSS/OpenResearch
+  GITEE_REPO: netboss/OpenResearch
 
 jobs:
   build-macos:
@@ -52,15 +57,24 @@ jobs:
           RELEASE_NOTES_INPUT: ${{ inputs.release-notes }}
         run: |
           VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$VERSION" != "$TAG_VERSION" ]; then
+              echo "tauri.conf.json version $VERSION does not match tag $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
+            cp "docs/releases/v${VERSION}.md" release-notes.txt
+          else
+            RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
+          fi
           PUB_DATE=$(git log -1 --format=%cI)
           NORMALIZED_PUB_DATE=$(node -e "console.log(new Date(process.argv[1]).toISOString().replace(/\\.\\d{3}Z$/, 'Z'))" "$PUB_DATE")
           {
             echo "RELEASE_VERSION=$VERSION"
             echo "RELEASE_PUB_DATE=$NORMALIZED_PUB_DATE"
           } >> "$GITHUB_ENV"
-          RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
       - name: Generate dry-run updater key
-        if: ${{ inputs.dry-run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
         shell: bash
         run: |
           KEY_DIR="$RUNNER_TEMP/tauri-signing"
@@ -81,7 +95,7 @@ jobs:
             printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$UPDATER_PRIVATE_KEY_PASSWORD" >> "$GITHUB_ENV"
           fi
       - name: Require updater signing key
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry-run) }}
         shell: bash
         env:
           REQUIRED_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -156,15 +170,24 @@ jobs:
           RELEASE_NOTES_INPUT: ${{ inputs.release-notes }}
         run: |
           VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [ "$VERSION" != "$TAG_VERSION" ]; then
+              echo "tauri.conf.json version $VERSION does not match tag $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
+            cp "docs/releases/v${VERSION}.md" release-notes.txt
+          else
+            RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
+          fi
           PUB_DATE=$(git log -1 --format=%cI)
           NORMALIZED_PUB_DATE=$(node -e "console.log(new Date(process.argv[1]).toISOString().replace(/\\.\\d{3}Z$/, 'Z'))" "$PUB_DATE")
           {
             echo "RELEASE_VERSION=$VERSION"
             echo "RELEASE_PUB_DATE=$NORMALIZED_PUB_DATE"
           } >> "$GITHUB_ENV"
-          RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
       - name: Generate dry-run updater key
-        if: ${{ inputs.dry-run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
         shell: bash
         run: |
           KEY_DIR="$RUNNER_TEMP/tauri-signing"
@@ -185,7 +208,7 @@ jobs:
             printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$UPDATER_PRIVATE_KEY_PASSWORD" >> "$GITHUB_ENV"
           fi
       - name: Require updater signing key
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry-run) }}
         shell: bash
         env:
           REQUIRED_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -235,7 +258,9 @@ jobs:
       - build-macos
       - build-windows
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -279,3 +304,36 @@ jobs:
           name: latest-manifest
           path: release-assets/latest.json
           if-no-files-found: error
+      - name: Create GitHub Release
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          TAG="v${VERSION}"
+          DMG=$(find release-assets/macos-darwin-aarch64 -maxdepth 1 -type f -name "${PRODUCT_NAME}_${VERSION}_*.dmg" -print -quit)
+          test -n "$DMG"
+          gh release create "$TAG" \
+            "release-assets/macos-darwin-aarch64/${PRODUCT_NAME}.app.tar.gz" \
+            "release-assets/macos-darwin-aarch64/${PRODUCT_NAME}.app.tar.gz.sig" \
+            "$DMG" \
+            "release-assets/windows-x86_64/${PRODUCT_NAME}_${VERSION}_x64-setup.exe" \
+            "release-assets/windows-x86_64/${PRODUCT_NAME}_${VERSION}_x64-setup.exe.sig" \
+            release-assets/latest.json \
+            --repo "$GITHUB_REPO" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes-file "docs/releases/v${VERSION}.md"
+      - name: Sync Gitee mirror
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          node scripts/release-sync-gitee.mjs \
+            --tag "v${VERSION}" \
+            --repo "$GITEE_REPO" \
+            --from-github \
+            --keep 2
