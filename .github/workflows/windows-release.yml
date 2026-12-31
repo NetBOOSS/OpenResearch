@@ -1,0 +1,280 @@
+name: Windows M2 release packaging
+
+# Non-dry-run secrets: TAURI_SIGNING_PRIVATE_KEY and, for encrypted keys,
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Build without repository secrets
+        type: boolean
+        default: true
+      release-notes:
+        description: Notes stored in each platform manifest
+        type: string
+        default: M2 CI packaging build
+
+permissions:
+  contents: read
+
+env:
+  PRODUCT_NAME: OpenResearch
+  MACOS_TARGET: aarch64-apple-darwin
+  WINDOWS_TARGET: x86_64-pc-windows-msvc
+
+jobs:
+  build-macos:
+    name: Build macOS
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir sidecar install --frozen-lockfile \
+            --allow-build esbuild \
+            --allow-build protobufjs
+      - name: Derive release metadata
+        shell: bash
+        env:
+          RELEASE_NOTES_INPUT: ${{ inputs.release-notes }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          PUB_DATE=$(git log -1 --format=%cI)
+          NORMALIZED_PUB_DATE=$(node -e "console.log(new Date(process.argv[1]).toISOString().replace(/\\.\\d{3}Z$/, 'Z'))" "$PUB_DATE")
+          {
+            echo "RELEASE_VERSION=$VERSION"
+            echo "RELEASE_PUB_DATE=$NORMALIZED_PUB_DATE"
+          } >> "$GITHUB_ENV"
+          RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
+      - name: Generate dry-run updater key
+        if: ${{ inputs.dry-run }}
+        shell: bash
+        run: |
+          KEY_DIR="$RUNNER_TEMP/tauri-signing"
+          mkdir -p "$KEY_DIR"
+          pnpm tauri signer generate --ci --password "" --write-keys "$KEY_DIR/updater.key" --force
+          echo "UPDATER_KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
+      - name: Configure updater signing
+        shell: bash
+        env:
+          UPDATER_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ "${{ inputs.dry-run }}" = "true" ]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY=$UPDATER_KEY_DIR/updater.key" >> "$GITHUB_ENV"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
+          else
+            printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY=$UPDATER_PRIVATE_KEY" >> "$GITHUB_ENV"
+            printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$UPDATER_PRIVATE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          fi
+      - name: Require updater signing key
+        if: ${{ !inputs.dry-run }}
+        shell: bash
+        env:
+          REQUIRED_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: test -n "$REQUIRED_UPDATER_KEY"
+      - name: Build macOS bundles
+        shell: bash
+        run: pnpm tauri build --target "$MACOS_TARGET" --bundles app,dmg
+      - name: Stage macOS bundles
+        shell: bash
+        run: |
+          mkdir -p dist
+          BUNDLE_DIR="src-tauri/target/$MACOS_TARGET/release/bundle"
+          APP_TAR="$BUNDLE_DIR/macos/$PRODUCT_NAME.app.tar.gz"
+          DMG_PATTERN="${PRODUCT_NAME}_${RELEASE_VERSION}_*.dmg"
+          DMG=$(find "$BUNDLE_DIR/dmg" -maxdepth 1 -type f -name "$DMG_PATTERN" -print -quit)
+          test -f "$APP_TAR"
+          test -f "$APP_TAR.sig"
+          test -n "$DMG"
+          cp "$APP_TAR" "dist/$PRODUCT_NAME.app.tar.gz"
+          cp "$APP_TAR.sig" "dist/$PRODUCT_NAME.app.tar.gz.sig"
+          cp "$DMG" "dist/$(basename "$DMG")"
+      - name: Package macOS manifest
+        shell: bash
+        run: |
+          if [ "${{ inputs.dry-run }}" = "true" ]; then
+            PUBKEY_PATH="$UPDATER_KEY_DIR/updater.key.pub"
+          else
+            PUBKEY_PATH="$RUNNER_TEMP/updater.pub"
+            node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).plugins.updater.pubkey" > "$PUBKEY_PATH"
+          fi
+          node scripts/package-release-manifest.mjs \
+            --target darwin-aarch64 \
+            --artifact "dist/$PRODUCT_NAME.app.tar.gz" \
+            --signature "dist/$PRODUCT_NAME.app.tar.gz.sig" \
+            --pubkey "$PUBKEY_PATH" \
+            --out dist/darwin-aarch64-manifest.json \
+            --version "$RELEASE_VERSION" \
+            --notes-file release-notes.txt \
+            --pub-date "$RELEASE_PUB_DATE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-darwin-aarch64
+          path: dist/*
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir sidecar install --frozen-lockfile \
+            --allow-build esbuild \
+            --allow-build protobufjs
+      - name: Derive release metadata
+        shell: bash
+        env:
+          RELEASE_NOTES_INPUT: ${{ inputs.release-notes }}
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).version")
+          PUB_DATE=$(git log -1 --format=%cI)
+          NORMALIZED_PUB_DATE=$(node -e "console.log(new Date(process.argv[1]).toISOString().replace(/\\.\\d{3}Z$/, 'Z'))" "$PUB_DATE")
+          {
+            echo "RELEASE_VERSION=$VERSION"
+            echo "RELEASE_PUB_DATE=$NORMALIZED_PUB_DATE"
+          } >> "$GITHUB_ENV"
+          RELEASE_NOTES="$RELEASE_NOTES_INPUT" node -e "require('fs').writeFileSync('release-notes.txt', process.env.RELEASE_NOTES.trim() + '\\n')"
+      - name: Generate dry-run updater key
+        if: ${{ inputs.dry-run }}
+        shell: bash
+        run: |
+          KEY_DIR="$RUNNER_TEMP/tauri-signing"
+          mkdir -p "$KEY_DIR"
+          pnpm tauri signer generate --ci --password "" --write-keys "$KEY_DIR/updater.key" --force
+          echo "UPDATER_KEY_DIR=$KEY_DIR" >> "$GITHUB_ENV"
+      - name: Configure updater signing
+        shell: bash
+        env:
+          UPDATER_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATER_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ "${{ inputs.dry-run }}" = "true" ]; then
+            echo "TAURI_SIGNING_PRIVATE_KEY=$UPDATER_KEY_DIR/updater.key" >> "$GITHUB_ENV"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
+          else
+            printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY=$UPDATER_PRIVATE_KEY" >> "$GITHUB_ENV"
+            printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$UPDATER_PRIVATE_KEY_PASSWORD" >> "$GITHUB_ENV"
+          fi
+      - name: Require updater signing key
+        if: ${{ !inputs.dry-run }}
+        shell: bash
+        env:
+          REQUIRED_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: test -n "$REQUIRED_UPDATER_KEY"
+      - name: Build Windows NSIS bundle
+        shell: bash
+        run: pnpm tauri build --target "$WINDOWS_TARGET" --bundles nsis
+      - name: Stage Windows bundle
+        shell: bash
+        run: |
+          mkdir -p dist
+          NSIS_DIR="src-tauri/target/$WINDOWS_TARGET/release/bundle/nsis"
+          NSIS_EXE=$(find "$NSIS_DIR" -maxdepth 1 -type f -name "*-setup.exe" -print -quit)
+          WINDOWS_BASENAME="${PRODUCT_NAME}_${RELEASE_VERSION}_x64-setup"
+          test -n "$NSIS_EXE"
+          test -f "$NSIS_EXE.sig"
+          cp "$NSIS_EXE" "dist/$WINDOWS_BASENAME.exe"
+          cp "$NSIS_EXE.sig" "dist/$WINDOWS_BASENAME.exe.sig"
+      - name: Package Windows manifest
+        shell: bash
+        run: |
+          if [ "${{ inputs.dry-run }}" = "true" ]; then
+            PUBKEY_PATH="$UPDATER_KEY_DIR/updater.key.pub"
+          else
+            PUBKEY_PATH="$RUNNER_TEMP/updater.pub"
+            node -p "JSON.parse(require('fs').readFileSync('src-tauri/tauri.conf.json','utf8')).plugins.updater.pubkey" > "$PUBKEY_PATH"
+          fi
+          node scripts/package-release-manifest.mjs \
+            --target windows-x86_64 \
+            --artifact "dist/$WINDOWS_BASENAME.exe" \
+            --signature "dist/$WINDOWS_BASENAME.exe.sig" \
+            --pubkey "$PUBKEY_PATH" \
+            --out dist/windows-x86_64-manifest.json \
+            --version "$RELEASE_VERSION" \
+            --notes-file release-notes.txt \
+            --pub-date "$RELEASE_PUB_DATE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish merged manifest
+    needs:
+      - build-macos
+      - build-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Validate platform artifacts
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const readJson = (path) => JSON.parse(fs.readFileSync(path, 'utf8'));
+          const macos = readJson('release-assets/macos-darwin-aarch64/darwin-aarch64-manifest.json');
+          const windows = readJson('release-assets/windows-x86_64/windows-x86_64-manifest.json');
+          for (const manifest of [macos, windows]) {
+            if (!manifest.version || !manifest.notes || !manifest.pub_date) throw new Error('Manifest metadata is incomplete');
+            if (Object.keys(manifest.platforms).length !== 1) throw new Error('Platform manifest must contain one platform');
+          }
+          for (const field of ['version', 'notes', 'pub_date']) {
+            if (macos[field] !== windows[field]) throw new Error(`Platform manifests differ in ${field}`);
+          }
+          if (!macos.platforms['darwin-aarch64']) throw new Error('Missing darwin-aarch64 platform');
+          if (!windows.platforms['windows-x86_64']) throw new Error('Missing windows-x86_64 platform');
+          const windowsInstaller = `release-assets/windows-x86_64/OpenResearch_${windows.version}_x64-setup.exe`;
+          for (const path of [
+            'release-assets/macos-darwin-aarch64/OpenResearch.app.tar.gz',
+            'release-assets/macos-darwin-aarch64/OpenResearch.app.tar.gz.sig',
+            windowsInstaller,
+            `${windowsInstaller}.sig`,
+          ]) {
+            if (!fs.existsSync(path)) throw new Error(`Missing artifact: ${path}`);
+          }
+          NODE
+      - name: Merge platform manifests
+        if: false
+        run: |
+          node scripts/release-manifest-merge.mjs \
+            --macos release-assets/macos-darwin-aarch64/darwin-aarch64-manifest.json \
+            --windows release-assets/windows-x86_64/windows-x86_64-manifest.json \
+            --out release-assets/latest.json
+      - name: Upload merged manifest
+        if: false
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-manifest
+          path: release-assets/latest.json
+          if-no-files-found: error
