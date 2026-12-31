@@ -40,6 +40,7 @@ jobs:
         with:
           targets: aarch64-apple-darwin
       - name: Install dependencies
+        shell: bash
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir sidecar install --frozen-lockfile \
@@ -143,6 +144,7 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
       - name: Install dependencies
+        shell: bash
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir sidecar install --frozen-lockfile \
