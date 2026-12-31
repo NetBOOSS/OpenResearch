@@ -21,6 +21,7 @@ import {
   renameSession,
   selectSession,
 } from "../../ai/store";
+import { fileManagerName } from "../../platform";
 import AppIcon from "../common/AppIcon.vue";
 import ActionMenu from "../common/ActionMenu.vue";
 import ChatPanel from "../ai/ChatPanel.vue";
@@ -116,7 +117,7 @@ const moreItems = computed<ActionMenuItem[]>(() => [
   {
     key: "log",
     label: chat.sidecarLogPath !== "" ? "日志" : "日志（暂无）",
-    title: "在 Finder 中显示科研助手的运行日志（有记录后才会生成）",
+    title: `在${fileManagerName()}中显示科研助手的运行日志（有记录后才会生成）`,
     disabled: chat.sidecarLogPath === "",
   },
   { key: "close", label: "收起工具箱", class: "assistant-more-close" },
@@ -132,7 +133,7 @@ function onMoreSelect(key: string) {
   }
 }
 
-/** 在 Finder 里显示科研助手的运行日志（排障入口；有记录后文件才会生成）。 */
+/** 在系统文件管理器里显示科研助手的运行日志（排障入口；有记录后文件才会生成）。 */
 async function revealSidecarLog() {
   if (chat.sidecarLogPath === "") {
     return;

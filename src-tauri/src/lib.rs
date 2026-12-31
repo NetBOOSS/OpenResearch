@@ -23,21 +23,43 @@ use commands::AppState;
 use db::Db;
 use tauri::Manager;
 
+fn sidecar_binary_name_for(platform: &str) -> &'static str {
+    if platform == "windows" {
+        "pi-agent.exe"
+    } else {
+        "pi-agent"
+    }
+}
+
+fn sidecar_binary_name() -> &'static str {
+    sidecar_binary_name_for(std::env::consts::OS)
+}
+
+fn sidecar_candidates_for(exe: &std::path::Path, platform: &str) -> Vec<std::path::PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(dir) = exe.parent() {
+        let binary_name = sidecar_binary_name_for(platform);
+        candidates.push(dir.join(binary_name));
+        // target/<profile>/examples/<name> → target/<profile>/pi-agent[.exe]
+        candidates.push(dir.join("..").join(binary_name));
+        // dev 时 tauri 把产物拷到 target/<profile>/；主程序也在那里，上面第一条已覆盖。
+    }
+    candidates
+}
+
+fn sidecar_candidates(exe: &std::path::Path) -> Vec<std::path::PathBuf> {
+    sidecar_candidates_for(exe, std::env::consts::OS)
+}
+
 /// sidecar 可执行的位置：优先环境变量，其次是主程序同目录（tauri 把 externalBin
 /// 拷到那里），再退到 target/<profile>/（cargo run --example 的联调桥用）。
 pub fn sidecar_binary_path() -> std::path::PathBuf {
     if let Ok(path) = std::env::var("PAPER_READER_SIDECAR") {
         return std::path::PathBuf::from(path);
     }
-    let mut candidates = Vec::new();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        candidates.push(dir.join("pi-agent"));
-        // target/<profile>/examples/<name> → target/<profile>/pi-agent
-        candidates.push(dir.join("..").join("pi-agent"));
-        // dev 时 tauri 把产物拷到 target/<profile>/；主程序也在那里，上面第一条已覆盖。
-    }
+    let mut candidates = std::env::current_exe()
+        .map(|exe| sidecar_candidates(&exe))
+        .unwrap_or_default();
     for candidate in &candidates {
         if candidate.is_file() {
             return candidate.clone();
@@ -45,7 +67,7 @@ pub fn sidecar_binary_path() -> std::path::PathBuf {
     }
     candidates
         .pop()
-        .unwrap_or_else(|| std::path::PathBuf::from("pi-agent"))
+        .unwrap_or_else(|| std::path::PathBuf::from(sidecar_binary_name()))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -244,4 +266,23 @@ pub fn run() {
                 tauri::async_runtime::block_on(state.agent.shutdown());
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sidecar_candidates_for;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn windows_sidecar_candidates_use_exe() {
+        let exe = Path::new("C:/apps/OpenResearch/OpenResearch.exe");
+        let candidates = sidecar_candidates_for(exe, "windows");
+        assert_eq!(
+            candidates,
+            vec![
+                PathBuf::from("C:/apps/OpenResearch/pi-agent.exe"),
+                PathBuf::from("C:/apps/OpenResearch/../pi-agent.exe"),
+            ]
+        );
+    }
 }

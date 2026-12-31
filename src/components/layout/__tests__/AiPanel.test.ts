@@ -205,6 +205,20 @@ describe("AiPanel 科研助手状态（二期 B7；R2/T1 起唯一的回答方�
     await wrapper.find('[data-testid="assistant-more-log"]').trigger("click");
     expect(mocks.revealItemInDir).toHaveBeenCalledWith("/tmp/logs/sidecar.log");
   });
+
+  it("Windows 上日志入口的提示说文件资源管理器，不说 Finder", async () => {
+    vi.stubGlobal("navigator", { ...window.navigator, platform: "Win32" });
+    try {
+      mocks.listModelProviders.mockResolvedValue([]);
+      const wrapper = await mountPanel();
+      await wrapper.find('[data-testid="assistant-more-trigger"]').trigger("click");
+      expect(wrapper.find('[data-testid="assistant-more-log"]').attributes("title")).toContain(
+        "文件资源管理器",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("AiPanel 模型状态与设置入口", () => {

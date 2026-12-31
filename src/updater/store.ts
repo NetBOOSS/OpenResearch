@@ -23,6 +23,7 @@ import {
   relaunchApp,
   type AvailableUpdate,
 } from "../api/updater";
+import { frontendPlatform } from "../platform";
 import {
   nowIso,
   sourceFromManifest,
@@ -272,12 +273,15 @@ export async function installUpdate(): Promise<void> {
       ms > 0 ? Math.round((bytes / ms) * 1000) : null,
       null,
     );
-    // 装好了直接重启（不经确认）。这一步抛错不算安装失败：新版本已经就位，
-    // 只是没能自动重启——留在 installed 状态走「重启后生效」的手动提示。
-    try {
-      await relaunchApp();
-    } catch {
-      // 自动重启失败：保持现状（installed），设置页 / 提示条继续指路。
+    // Windows 的 NSIS 安装器自己负责退出 / 重启语义，不再额外发 relaunch。
+    // 其他平台装好了直接重启（不经确认）。这一步抛错不算安装失败：新版本已经
+    // 就位，只是没能自动重启——留在 installed 状态走「重启后生效」的手动提示。
+    if (frontendPlatform() !== "windows") {
+      try {
+        await relaunchApp();
+      } catch {
+        // 自动重启失败：保持现状（installed），设置页 / 提示条继续指路。
+      }
     }
   } catch (error) {
     // 包没装上：新版本还在，原因写明，读者可以再试一次。

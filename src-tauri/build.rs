@@ -1,5 +1,5 @@
 fn main() {
-    // externalBin（pi sidecar，见 sidecar/build.sh）不存在时放一个占位可执行，
+    // externalBin（pi sidecar，见 sidecar/build.mjs）不存在时放一个占位可执行，
     // 让没跑过 sidecar 构建的机器（cargo test / clippy）也能编译。
     // 真正的产物由 tauri.conf.json 的 beforeBuildCommand / beforeDevCommand 生成；
     // 占位脚本跑起来只会报「未构建」，运行时会走降级直连。

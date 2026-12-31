@@ -423,10 +423,15 @@ export function fileSources(files: File[]): ImageSource[] {
   return files.map((file) => ({ name: file.name || "剪贴板里的图片", load: async () => file }));
 }
 
+function pathDisplayName(path: string): string {
+  const name = path.split(/[\\/]/).filter(Boolean).pop();
+  return name ?? path;
+}
+
 /** 拖进来的本地路径（Tauri 的拖放只给路径）变成 `ImageSource`。 */
 export function pathSources(paths: string[]): ImageSource[] {
   return paths.map((path) => ({
-    name: path.split("/").pop() ?? path,
+    name: pathDisplayName(path),
     load: async () => blobOf(await readImageFile(path)),
   }));
 }

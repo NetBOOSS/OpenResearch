@@ -261,6 +261,19 @@ describe("updater 下载并安装", () => {
     expect(mocks.relaunchApp).toHaveBeenCalledTimes(1);
   });
 
+  it("Windows 安装器自己管退出 / 重启语义，前端不再额外 relaunch", async () => {
+    vi.stubGlobal("navigator", { ...window.navigator, platform: "Win32" });
+    try {
+      mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
+      await checkForUpdates();
+      await installUpdate();
+      expect(updater.status).toBe("installed");
+      expect(mocks.relaunchApp).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("自动重启发不出去：不算安装失败，退回「重启后生效」的手动提示（R7/F1）", async () => {
     mocks.checkForUpdate.mockResolvedValue(fakeUpdate("0.2.0"));
     mocks.relaunchApp.mockRejectedValue(new Error("命令没接上"));

@@ -1,15 +1,17 @@
 //! 工具桥（二期 D3）：主应用侧的本机服务端。
 //!
-//! 形态按设计 5.1：`<应用数据目录>/bridge.runtime`（权限 0600，内容是 socket 地址 +
+//! 形态按设计 5.1：`<应用数据目录>/bridge.runtime`（Unix 权限 0600，内容是通道地址 +
 //! 一次性令牌）是唯一的发现入口——pi sidecar（每轮的 turn 消息里带它的路径）启动时读
-//! 这一个文件。通道是本机 Unix domain socket，一行一个 JSON 请求、一行一个 JSON
-//! 应答；令牌不符的请求直接拒绝，拒绝也一样落审计（迁移 `0010_bridge_audit`）。
+//! 这一个文件。通道在 Unix 是本机 domain socket，在 Windows 是 named pipe；一行一个
+//! JSON 请求、一行一个 JSON 应答。令牌不符的请求直接拒绝，拒绝也一样落审计
+//!（迁移 `0010_bridge_audit`）。
 //!（claude 的 `--mcp-config` 与外部 Agent 注册的 `mcp-serve` 曾是另外两个消费方，
 //! 三期 R2/T1 起退役，桥只服务 pi。）
 //!
 //! 工具本体全在 [`tools`]（主应用 Rust 侧、只读）；写工具与交互工具按设计留给后面的
 //! 阶段（`PermissionRequest` 事件已经在前端契约里）。应用退出时运行时文件与 socket
-//! 文件一起删掉（[`Bridge::shutdown`]，`lib.rs` 的 `RunEvent::Exit` 调）。
+//! 文件一起删掉（[`Bridge::shutdown`]，`lib.rs` 的 `RunEvent::Exit` 调；Windows 的
+//! named pipe 本身没有残留文件）。
 
 pub mod permissions;
 pub mod tools;
@@ -17,21 +19,21 @@ pub mod tools;
 pub use crate::chat::PermissionLevel;
 pub use permissions::{PermissionAnswer, PermissionHub, PermissionRequest};
 
-#[cfg(unix)]
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::Db;
 
 /// 运行时文件的名字（`<应用数据目录>/` 下）。
 const RUNTIME_FILE: &str = "bridge.runtime";
-/// socket 文件的名字。
+/// socket 文件的名字（Windows named pipe 不是文件，不使用它）。
+#[cfg(unix)]
 const SOCKET_FILE: &str = "bridge.sock";
 /// 单个只读工具调用的执行上限：超过就按超时应答（数据库被长事务占住之类的情形）。
 const TOOL_TIMEOUT: Duration = Duration::from_secs(15);
@@ -99,7 +101,7 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    /// 在 `data_dir` 里起服务端：绑 socket、写运行时文件、进入接受连接的循环。
+    /// 在 `data_dir` 里起服务端：绑通道、写运行时文件、进入接受连接的循环。
     ///
     /// listener 必须在 tokio 运行时里绑（要挂到 reactor 上），而调用方都在同步线程上
     /// （主应用 setup、联调桥例子）。所以整个启动过程交给 tauri 的全局运行时，这里只等
@@ -114,65 +116,107 @@ impl Bridge {
         ui: Arc<UiContext>,
         perms: Arc<PermissionHub>,
     ) -> Result<Self, String> {
-        #[cfg(windows)]
-        {
-            let _ = new_token();
-            let _ = (data_dir, library_root, db, ui, perms);
-            return Err("Windows 工具桥将在 M1 接入；当前 M0 仅保证编译".to_string());
-        }
+        let runtime_path = data_dir.join(RUNTIME_FILE);
+        let token = new_token()?;
+        let cancel = CancellationToken::new();
+        let task_cancel = cancel.clone();
 
         #[cfg(unix)]
-        {
-            let socket_path = data_dir.join(SOCKET_FILE);
-            let runtime_path = data_dir.join(RUNTIME_FILE);
-            // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
-            let _ = std::fs::remove_file(&socket_path);
-            let token = new_token()?;
-            let cancel = CancellationToken::new();
-            let task_cancel = cancel.clone();
-            let (bound_tx, bound_rx) = std::sync::mpsc::channel::<Result<(), String>>();
-            let task_socket_path = socket_path.clone();
-            let task_runtime_path = runtime_path.clone();
-            tauri::async_runtime::spawn(async move {
-                let listener = match tokio::net::UnixListener::bind(&task_socket_path) {
+        let socket_path = data_dir.join(SOCKET_FILE);
+        #[cfg(windows)]
+        let socket_path = named_pipe_path(&token);
+
+        let task_socket_path = socket_path.clone();
+        let (bound_tx, bound_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let task_runtime_path = runtime_path.clone();
+
+        tauri::async_runtime::spawn(async move {
+            #[cfg(unix)]
+            let listener = {
+                // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
+                let _ = std::fs::remove_file(&task_socket_path);
+                match tokio::net::UnixListener::bind(&task_socket_path) {
                     Ok(listener) => listener,
                     Err(e) => {
                         let _ = bound_tx.send(Err(format!("绑定工具桥的 socket 失败：{e}")));
                         return;
                     }
-                };
-                if let Err(e) = write_runtime(&task_runtime_path, &task_socket_path, &token) {
-                    let _ = bound_tx.send(Err(e));
-                    return;
                 }
-                let _ = bound_tx.send(Ok(()));
-                loop {
-                    tokio::select! {
-                        _ = task_cancel.cancelled() => break,
-                        accepted = listener.accept() => {
-                            let Ok((stream, _)) = accepted else { break };
-                            let (db, ui, perms) = (Arc::clone(&db), Arc::clone(&ui), Arc::clone(&perms));
-                            let (token, cancel, library_root) =
-                                (token.clone(), task_cancel.clone(), library_root.clone());
-                            tauri::async_runtime::spawn(async move {
-                                serve_connection(stream, db, library_root, ui, perms, &token, &cancel)
-                                    .await;
-                            });
-                        }
+            };
+            #[cfg(windows)]
+            let mut listener = {
+                use tokio::net::windows::named_pipe::ServerOptions;
+                match ServerOptions::new()
+                    .first_pipe_instance(true)
+                    .create(&task_socket_path)
+                {
+                    Ok(listener) => listener,
+                    Err(e) => {
+                        let _ = bound_tx.send(Err(format!("创建工具桥的 named pipe 失败：{e}")));
+                        return;
                     }
                 }
-            });
-            match bound_rx.recv() {
-                Ok(Ok(())) => {}
-                Ok(Err(e)) => return Err(e),
-                Err(_) => return Err("工具桥的启动任务意外退出".to_string()),
+            };
+
+            if let Err(e) = write_runtime(&task_runtime_path, &task_socket_path, &token) {
+                let _ = bound_tx.send(Err(e));
+                return;
             }
-            Ok(Bridge {
-                runtime_path,
-                socket_path,
-                cancel,
-            })
+            let _ = bound_tx.send(Ok(()));
+            loop {
+                #[cfg(unix)]
+                let accepted = listener.accept();
+                #[cfg(windows)]
+                let accepted = listener.connect();
+                tokio::select! {
+                    _ = task_cancel.cancelled() => break,
+                    accepted = accepted => {
+                        let stream = match accepted {
+                            #[cfg(unix)]
+                            Ok((stream, _)) => stream,
+                            #[cfg(windows)]
+                            Ok(()) => {
+                                let next = match tokio::net::windows::named_pipe::ServerOptions::new()
+                                    .create(&task_socket_path)
+                                {
+                                    Ok(next) => next,
+                                    Err(e) => {
+                                        let _ = bound_tx.send(Err(format!(
+                                            "创建下一个工具桥 pipe 实例失败：{e}"
+                                        )));
+                                        break;
+                                    }
+                                };
+                                std::mem::replace(&mut listener, next)
+                            }
+                            Err(e) => {
+                                let _ = bound_tx.send(Err(format!(
+                                    "接受工具桥连接失败：{e}"
+                                )));
+                                break;
+                            }
+                        };
+                        let (db, ui, perms) = (Arc::clone(&db), Arc::clone(&ui), Arc::clone(&perms));
+                        let (token, cancel, library_root) =
+                            (token.clone(), task_cancel.clone(), library_root.clone());
+                        tauri::async_runtime::spawn(async move {
+                            serve_connection(stream, db, library_root, ui, perms, &token, &cancel)
+                                .await;
+                        });
+                    }
+                }
+            }
+        });
+        match bound_rx.recv() {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Err(e),
+            Err(_) => return Err("工具桥的启动任务意外退出".to_string()),
         }
+        Ok(Bridge {
+            runtime_path,
+            socket_path,
+            cancel,
+        })
     }
 
     /// 运行时文件的路径（pi 的 turn 消息要引用它）。
@@ -180,7 +224,7 @@ impl Bridge {
         &self.runtime_path
     }
 
-    /// 停下接受连接，删掉运行时文件与 socket 文件。重复调用无害。
+    /// 停下接受连接，删掉运行时文件与 Unix socket 文件。重复调用无害。
     pub fn shutdown(&self) {
         self.cancel.cancel();
         let _ = std::fs::remove_file(&self.runtime_path);
@@ -194,20 +238,27 @@ impl Drop for Bridge {
     }
 }
 
+/// Windows 的 named pipe 路径。名字带一次性令牌，避免和其他 OpenResearch 进程冲突。
+#[cfg(windows)]
+fn named_pipe_path(token: &str) -> PathBuf {
+    PathBuf::from(format!(r"\\.\pipe\openresearch-bridge-{token}"))
+}
+
 /// 一条连接的生命周期：逐行读请求、逐行写应答；EOF / 出错 / 桥被停掉就结束。
-#[cfg(unix)]
-async fn serve_connection(
-    stream: tokio::net::UnixStream,
+async fn serve_connection<S>(
+    stream: S,
     db: Arc<Db>,
     library_root: PathBuf,
     ui: Arc<UiContext>,
     perms: Arc<PermissionHub>,
     token: &str,
     cancel: &CancellationToken,
-) {
+) where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    let (reader_half, mut writer) = stream.into_split();
+    let (reader_half, mut writer) = tokio::io::split(stream);
     let mut lines = BufReader::new(reader_half).lines();
     loop {
         let line = tokio::select! {
@@ -445,8 +496,7 @@ fn new_token() -> Result<String, String> {
     Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
-/// 写运行时文件（0600，创建时就带权限，不给「先 644 再收紧」留窗口）。
-#[cfg(unix)]
+/// 写运行时文件（Unix 创建时就带 0600 权限，不给「先 644 再收紧」留窗口）。
 fn write_runtime(path: &Path, socket: &Path, token: &str) -> Result<(), String> {
     use std::io::Write;
 
@@ -455,6 +505,7 @@ fn write_runtime(path: &Path, socket: &Path, token: &str) -> Result<(), String> 
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     {
+        use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
     let mut file = options
@@ -510,7 +561,7 @@ pub fn list_audit(
         .map_err(|e| e.to_string())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use tokio::io::BufReader;
@@ -553,9 +604,14 @@ mod tests {
     /// 一条连接上的一次调用：写一行请求，读一行应答。
     async fn round_trip(socket: &str, request: Value) -> Value {
         use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
+        #[cfg(unix)]
         let mut stream = tokio::net::UnixStream::connect(socket)
             .await
             .expect("connect");
+        #[cfg(windows)]
+        let mut stream = tokio::net::windows::named_pipe::ClientOptions::new()
+            .open(socket)
+            .expect("connect named pipe");
         stream
             .write_all(format!("{request}\n").as_bytes())
             .await
@@ -597,13 +653,20 @@ mod tests {
         let socket = runtime["socket"].as_str().expect("socket").to_string();
         let token = runtime["token"].as_str().expect("token").to_string();
 
-        // 0600。
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(dir.path().join(RUNTIME_FILE))
-            .expect("stat")
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600, "运行时文件权限要是 0600");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.path().join(RUNTIME_FILE))
+                .expect("stat")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600, "运行时文件权限要是 0600");
+        }
+        #[cfg(windows)]
+        assert!(
+            socket.starts_with(r"\\.\pipe\openresearch-bridge-"),
+            "Windows 要用 named pipe：{socket}"
+        );
 
         // 令牌对：get_session_context 读到界面状态。
         let response = round_trip(
@@ -672,9 +735,10 @@ mod tests {
         );
         assert!(audit[2].result_chars > 0);
 
-        // 停掉：运行时文件与 socket 都删了。
+        // 停掉：运行时文件与 Unix socket 都删了。
         bridge.shutdown();
         assert!(!dir.path().join(RUNTIME_FILE).exists());
+        #[cfg(unix)]
         assert!(!dir.path().join(SOCKET_FILE).exists());
     }
 

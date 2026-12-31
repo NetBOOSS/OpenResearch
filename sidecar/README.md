@@ -6,7 +6,7 @@
 都由主应用持有（应用是唯一权威，sidecar 无状态）。
 
 二期 D 起 sidecar 还承担两件事：**只读工具与联动 / 写工具**（`AgentTool` 定义在
-`src/tools.mjs`，执行经本机 Unix socket 的工具桥进主应用，见下）与**学术检索**
+`src/tools.mjs`，执行经本机 IPC 的工具桥进主应用，见下）与**学术检索**
 （`src/academic.mjs`，二期 E4：arXiv / Semantic Scholar / OpenAlex 三个公开 API 的直调，
 sidecar 自己出网；三期 R5-A/A4 起检索之前先经工具桥的闸 `external_search`——桥按会话的
 权限档决定直接放行还是先问读者，没放行就不出网）。（二期 D4 的 `--mcp-serve` 子命令——claude 与外部 Agent 经
@@ -15,8 +15,9 @@ sidecar 自己出网；三期 R5-A/A4 起检索之前先经工具桥的闸 `exte
 ## 构建（B0 产物管线）
 
 ```
-pnpm sidecar:build           # = zsh sidecar/build.sh：esbuild → node --build-sea → 签名 → strip → 重签名
-pnpm sidecar:ensure          # 目标已存在就跳过（tauri dev 的 beforeDevCommand 用它）
+pnpm sidecar:build           # = node sidecar/build.mjs：esbuild → node --build-sea
+                             # macOS 再签名 → strip → 重签名；Windows 产出 .exe
+pnpm sidecar:ensure          # 已有真产物（大于 1 MiB）就跳过，占位文件不算
 pnpm --dir sidecar test      # node --test（压缩模块的单元测试，不联网）
 ```
 
@@ -26,8 +27,8 @@ pnpm --dir sidecar test      # node --test（压缩模块的单元测试，不�
 （三期 R2/T4 之前，没装依赖的工作区里 mcp-serve 的用例会无限等待，`node --test` 永远不结束；
 那批用例已随外部 Agent 入口一起删除。）直接跑 `node --test` 只有逐用例的超时，没有总时限。
 
-产物落在 `src-tauri/binaries/pi-agent-aarch64-apple-darwin`（不入库；`tauri.conf.json` 的
-`externalBin` 引用它，打出来的 .app 里与主程序同目录）。**strip 之后必须重签名**，否则
+产物落在 `src-tauri/binaries/pi-agent-<triple>`（Windows 为 `pi-agent-<triple>.exe`，均不入库；
+`tauri.conf.json` 的 `externalBin` 引用它，包内与主程序同目录）。macOS **strip 之后必须重签名**，否则
 SEA 识别失效、二进制退化成普通 node（P2A 报告「五」踩过）。postject 在 Node 26 上不可用。
 
 `cargo test` / `clippy` 不依赖真实产物：`src-tauri/build.rs` 会在二进制缺失时放一个占位
@@ -67,7 +68,8 @@ sidecar → 主应用（stdout，每行一条）：
 ## 工具桥（二期 D3/D4；R2/T1 起只服务 pi）
 
 工具本体全在主应用（Rust）里；sidecar 只是消费方。发现入口是运行时文件
-`bridge.runtime`（主应用启动时写、0600，内容 `{socket, token}`，退出即删）：
+`bridge.runtime`（主应用启动时写、退出即删；Unix 权限 0600，内容仍是 `{socket, token}`，
+`socket` 在 Windows 指向 named pipe）：
 
 - **pi 路线**：`turn` 消息带 `bridgeRuntime`（路径）时，`src/tools.mjs` 的 13 个
   `AgentTool`（8 个只读 + 二期 E 的 search_academic / open_paper / ask_user /

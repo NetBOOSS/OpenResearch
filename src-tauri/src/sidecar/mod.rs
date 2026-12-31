@@ -1,8 +1,9 @@
 //! pi sidecar 的启动与监督（B1）：spawn、就绪握手、指数退避重启（3 次转降级）、优雅退出。
 //!
-//! 平台隔离：子进程的构造集中在 [`Supervisor::spawn_child`]，Windows 留三期。
+//! 平台隔离：子进程的构造集中在 [`Supervisor::spawn_child`]。
 //! 环境从简（P2A 报告「五」的教训：从终端起进程会把整套终端环境带进去，会掩盖问题），
-//! 只给 HOME / USER / LOGNAME / SHELL / TMPDIR 和系统 PATH。
+//! Unix 只给 HOME / USER / LOGNAME / SHELL / TMPDIR 和系统 PATH；Windows 只给
+//! SystemRoot / TEMP / TMP / APPDATA / LOCALAPPDATA / ProgramData，并以无窗口方式启动。
 //!
 //! 事件经 tokio broadcast 分发：进行中的轮次订阅它（[`crate::agent`]），状态显示走
 //! [`Supervisor::status_label`]。同一时刻只有一个子进程：每次 spawn 记一代号，
@@ -19,7 +20,6 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-#[cfg(unix)]
 use tokio::process::Command;
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard, Notify, broadcast, watch};
@@ -239,6 +239,9 @@ const EVENT_BUFFER: usize = 1024;
 /// 降级之后的冷却：这期间不再尝试拉起（每轮直接降级直连，不拖时间），
 /// 过了再给一次机会——进程被外力杀掉、机器瞬态问题都能自愈，不用重启应用。
 const DEGRADED_COOLDOWN: Duration = Duration::from_secs(60);
+/// Windows `CREATE_NO_WINDOW`：sidecar 由应用拉起，不能再弹一个控制台窗口。
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// 子进程的运行句柄（stdin 归 Supervisor 持有，stdout/stderr 交给读取任务）。
 struct Running {
@@ -584,7 +587,6 @@ impl Supervisor {
     }
 
     /// 平台隔离点：子进程怎么起、给什么环境，都在这里。
-    #[cfg(unix)]
     async fn spawn_child(&self) -> Result<Running, std::io::Error> {
         let mut command = Command::new(&self.binary);
         command
@@ -594,12 +596,30 @@ impl Supervisor {
             .kill_on_drop(true);
         // 干净环境（P2A「五」）：不继承主应用的环境变量，只给最小集合。
         command.env_clear();
+        #[cfg(unix)]
         for key in ["HOME", "USER", "LOGNAME", "SHELL", "TMPDIR"] {
             if let Ok(value) = std::env::var(key) {
                 command.env(key, value);
             }
         }
+        #[cfg(unix)]
         command.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+        #[cfg(windows)]
+        {
+            command.creation_flags(CREATE_NO_WINDOW);
+            for key in [
+                "SystemRoot",
+                "TEMP",
+                "TMP",
+                "APPDATA",
+                "LOCALAPPDATA",
+                "ProgramData",
+            ] {
+                if let Ok(value) = std::env::var(key) {
+                    command.env(key, value);
+                }
+            }
+        }
         let mut child = command.spawn()?;
         let stdin = child
             .stdin
@@ -611,13 +631,6 @@ impl Supervisor {
             generation: 0,
             exited: Arc::default(),
         })
-    }
-
-    #[cfg(windows)]
-    async fn spawn_child(&self) -> Result<Running, std::io::Error> {
-        Err(std::io::Error::other(
-            "Windows 支持在三期，sidecar 只在 macOS 打包",
-        ))
     }
 
     /// 给 sidecar 发一条消息；返回收件的子进程是第几代（调用方据此只认这一代的事件）。
@@ -696,8 +709,8 @@ pub fn versions_of(message: &WireMessage) -> Option<&HashMap<String, String>> {
     }
 }
 
-/// 测试用的 sidecar 桩：`/bin/sh` 脚本按行协议应答，不依赖 100 MB 的真产物。
-#[cfg(all(test, unix))]
+/// 测试用的 sidecar 桩：跨平台 Node 脚本按行协议应答，不依赖 100 MB 的真产物。
+#[cfg(test)]
 pub(crate) mod test_support {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
@@ -732,60 +745,6 @@ pub(crate) mod test_support {
         ImageBlind,
     }
 
-    /// 脚本里的一行：把一条协议消息原样打到 stdout。
-    fn emit(json: &str) -> String {
-        format!("printf '%s\\n' '{json}'\n")
-    }
-
-    /// turn 消息里的 id（serde 按字段顺序输出，id 紧跟在 type 后面）。
-    const TAKE_ID: &str =
-        r#"id=$(printf '%s' "$line" | sed -E 's/^[{]"type":"[a-z]+","id":"([^"]+)".*$/\1/')"#;
-
-    /// turn_done：回显 id，正文「半句」。
-    fn done(stop: &str) -> String {
-        format!(
-            "printf '{{\"type\":\"turn_done\",\"id\":\"%s\",\"stop\":\"{stop}\",\
-             \"content\":\"半句\",\"contextTokens\":12,\"baselineMessageCount\":2}}\\n' \"$id\"\n"
-        )
-    }
-
-    const DELTA: &str =
-        r#"{"type":"pi","event":{"type":"message_update","inner":"text_delta","delta":"半句"}}"#;
-
-    /// 真 sidecar 在发请求之前就会发的记账事件（蒸馏后的 agent_start / turn_start）。
-    const BOOKKEEPING: &str = concat!(
-        r#"printf '%s\n' '{"type":"pi","event":{"type":"agent_start"}}'"#,
-        "\n",
-        r#"printf '%s\n' '{"type":"pi","event":{"type":"turn_start"}}'"#,
-        "\n",
-    );
-
-    /// 正常一轮的事件（记账事件之后到 turn_done）。
-    fn answer_events() -> String {
-        [
-            emit(r#"{"type":"pi","event":{"type":"message_update","inner":"thinking_delta","delta":"想一想"}}"#),
-            emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
-            emit(DELTA),
-            emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
-            emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
-            done("stop"),
-        ]
-        .concat()
-    }
-
-    /// 模型层报错的一轮：message_end(stopReason=error) → turn_done(stop=error)。
-    fn failure_events(error_json: &str) -> String {
-        [
-            emit(&format!(
-                r#"{{"type":"pi","event":{{"type":"message_end","stopReason":"error","errorMessage":{error_json}}}}}"#
-            )),
-            format!(
-                "printf '%s\\n' '{{\"type\":\"turn_done\",\"id\":\"'$id'\",\"stop\":\"error\",\"error\":{error_json}}}'\n"
-            ),
-        ]
-        .concat()
-    }
-
     /// 把桩写成可执行文件，返回路径。
     pub fn stub(dir: &Path, kind: Stub) -> PathBuf {
         write_stub(dir, kind, "401 Unauthorized")
@@ -796,64 +755,74 @@ pub(crate) mod test_support {
         write_stub(dir, Stub::Failing, error)
     }
 
-    fn write_stub(dir: &Path, kind: Stub, error: &str) -> PathBuf {
-        let error_json = serde_json::to_string(error).expect("报错文案序列化");
-        let body = match kind {
-            Stub::Answer => format!("{TAKE_ID}\n{BOOKKEEPING}{}", answer_events()),
-            Stub::Silent => format!("{TAKE_ID}\n{BOOKKEEPING}sleep 60\n"),
-            Stub::Cancellable => format!("{TAKE_ID}\n{}\nIFS= read -r cancel\n{}", emit(DELTA), done("aborted")),
-            Stub::Dying => format!("{TAKE_ID}\n{}\nexit 0\n", emit(DELTA)),
-            Stub::Stubborn => format!("{TAKE_ID}\n{}\nsleep 60\n", emit(DELTA)),
-            Stub::Compacting => [
-                format!("{TAKE_ID}\n"),
-                emit(r#"{"type":"compacting","on":true}"#),
-                "sleep 0.6\n".to_string(),
-                emit(r#"{"type":"compacting","on":false}"#),
-                emit(r#"{"type":"compaction","summary":"机器摘要","coveredCount":2}"#),
-                emit(DELTA),
-                done("stop"),
-            ]
-            .concat(),
-            Stub::Tooling => [
-                format!("{TAKE_ID}\n{BOOKKEEPING}"),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolCallId":"tc_1","toolName":"search_library","args":{"query":"注意力","limit":5}}}"#),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolCallId":"tc_1","toolName":"search_library","isError":false,"durationMs":40,"headline":"检索「注意力」命中 1 篇：","excerpt":"检索「注意力」命中 1 篇：\n1. 《Deep Residual Learning for Image Recognition》（id=2，第 5 页笔记）：残差连接和「注意力」的对比"}}"#),
-                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
-                emit(DELTA),
-                emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
-                emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
-                done("stop"),
-            ]
-            .concat(),
-            Stub::SlowTool => [
-                format!("{TAKE_ID}\n{BOOKKEEPING}"),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_start","toolCallId":"tc_slow","toolName":"ask_user","args":{"question":"检索方向用哪个？"}}}"#),
-                "sleep 0.9\n".to_string(),
-                emit(r#"{"type":"pi","event":{"type":"tool_execution_end","toolCallId":"tc_slow","toolName":"ask_user","isError":false,"durationMs":910,"headline":"读者的回答：用 Transformer","excerpt":"读者的回答：用 Transformer"}}"#),
-                emit(r#"{"type":"pi","event":{"type":"message_update","inner":"text_start"}}"#),
-                emit(DELTA),
-                emit(r#"{"type":"pi","event":{"type":"message_end","stopReason":"stop","model":"stub-model","usage":{"input":10,"output":2}}}"#),
-                emit(r#"{"type":"pi","event":{"type":"turn_end","stopReason":"stop","model":"stub-model"}}"#),
-                done("stop"),
-            ]
-            .concat(),
-            Stub::Failing => format!("{TAKE_ID}\n{}", failure_events(&error_json)),
-            // turn 消息里出现非空的 images（本轮的或历史里的）就报不支持图片；没有照常回答。
-            Stub::ImageBlind => format!(
-                "{TAKE_ID}\ncase \"$line\" in\n  *'\"images\":[{{\"'*) {}\n  ;;\n  *) {BOOKKEEPING}{}\n  ;;\nesac\n",
-                failure_events(r#""image content is not supported by this model""#),
-                answer_events(),
-            ),
+    /// 找 Node：测试桩和真 sidecar 都依赖它；环境变量可显式指定。
+    fn node_executable() -> PathBuf {
+        if let Some(path) = std::env::var_os("PAPER_READER_NODE") {
+            return PathBuf::from(path);
+        }
+        let program = if cfg!(windows) { "node.exe" } else { "node" };
+        if let Some(paths) = std::env::var_os("PATH") {
+            for directory in std::env::split_paths(&paths) {
+                let candidate = directory.join(program);
+                if candidate.is_file() {
+                    return candidate;
+                }
+            }
+        }
+        panic!("找不到 {program}：Rust 测试桩需要 Node 26");
+    }
+
+    pub(crate) fn executable_path(dir: &Path, stem: &str) -> PathBuf {
+        if cfg!(windows) {
+            dir.join(format!("{stem}.cmd"))
+        } else {
+            dir.join(stem)
+        }
+    }
+
+    pub(crate) fn write_executable(path: &Path, contents: &str) {
+        let bytes = if cfg!(windows) {
+            contents.replace('\n', "\r\n").into_bytes()
+        } else {
+            contents.as_bytes().to_vec()
         };
-        let script = format!(
-            "#!/bin/sh\n{}\nwhile IFS= read -r line; do\n  case \"$line\" in *'\"shutdown\"'*) exit 0;; esac\n{}done\n",
-            emit(r#"{"type":"ready","pid":1,"versions":{"node":"stub"}}"#),
-            body,
-        );
-        let path = dir.join(format!("pi-agent-stub-{:?}-{}", kind, error.len()));
-        std::fs::write(&path, script).expect("写桩脚本");
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("执行位");
+        std::fs::write(path, bytes).expect("写可执行桩");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+                .expect("可执行桩加执行位");
+        }
+    }
+
+    fn shell_quote(value: &str) -> String {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
+
+    fn write_stub(dir: &Path, kind: Stub, error: &str) -> PathBuf {
+        let script_path = dir.join("pi-agent-stub.mjs");
+        std::fs::write(&script_path, include_str!("test_stub.mjs")).expect("写桩脚本");
+        let node = node_executable();
+        let path = executable_path(dir, &format!("pi-agent-stub-{:?}-{}", kind, error.len()));
+        if cfg!(windows) {
+            let contents = format!(
+                "@echo off\n\"{}\" \"{}\" \"{:?}\" \"{}\"\n",
+                node.display(),
+                script_path.display(),
+                kind,
+                error
+            );
+            write_executable(&path, &contents);
+        } else {
+            let contents = format!(
+                "#!/bin/sh\nexec {} {} {} {}\n",
+                shell_quote(&node.to_string_lossy()),
+                shell_quote(&script_path.to_string_lossy()),
+                shell_quote(&format!("{kind:?}")),
+                shell_quote(error)
+            );
+            write_executable(&path, &contents);
+        }
         path
     }
 
@@ -879,9 +848,11 @@ pub(crate) mod test_support {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
-    use super::test_support::{Stub, stub, supervisor, wait_for};
+    use super::test_support::{
+        Stub, executable_path, stub, supervisor, wait_for, write_executable,
+    };
     use super::*;
     use crate::agent::backend::FailureKind;
 
@@ -934,14 +905,33 @@ mod tests {
         assert_eq!(supervisor.failure_count(), 3);
     }
 
+    /// 子进程环境不继承测试进程，Windows 的系统变量走显式白名单。
+    #[tokio::test]
+    async fn child_environment_is_whitelisted() {
+        let dir = tempdir();
+        let supervisor = supervisor(stub(dir.path(), Stub::Answer), dir.path());
+        let mut rx = supervisor.subscribe();
+        supervisor.ensure_started().await.expect("起桩");
+        let SidecarEvent {
+            message: WireMessage::Ready { versions, .. },
+            ..
+        } = rx.recv().await.expect("ready")
+        else {
+            panic!("桩要先报 ready");
+        };
+        assert_eq!(
+            versions.get("environment").map(String::as_str),
+            Some("clean")
+        );
+        supervisor.shutdown().await;
+    }
+
     /// 进程反复起不来（起来就退）：按指数退避重试，第 3 次失败转降级。
     #[tokio::test]
     async fn crashing_process_backs_off_then_degrades() {
         let dir = tempdir();
-        let path = dir.path().join("crasher");
-        std::fs::write(&path, "#!/bin/sh\nexit 1\n").expect("写桩");
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("执行位");
+        let path = executable_path(dir.path(), "pi-agent-crasher");
+        write_executable(&path, "exit 1\n");
         let supervisor = supervisor(path, dir.path());
         assert!(supervisor.ensure_started().await.is_err());
         assert_eq!(supervisor.failure_count(), 1);
@@ -1031,10 +1021,16 @@ mod tests {
             }
         ));
         let pid = supervisor.pid().expect("pid");
+        #[cfg(unix)]
         let status = std::process::Command::new("/bin/kill")
             .args(["-9", &pid.to_string()])
             .status()
             .expect("kill");
+        #[cfg(windows)]
+        let status = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .status()
+            .expect("kill process tree");
         assert!(status.success());
 
         wait_for("自动重起", || {

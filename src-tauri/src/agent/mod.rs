@@ -991,7 +991,7 @@ fn provider_wire(provider: &crate::provider::ModelProvider) -> ProviderWire {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::llm::mock::{MockServer, Scripted};

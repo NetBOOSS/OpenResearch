@@ -8,8 +8,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "zsh build.sh",
-    "ensure": "zsh build.sh --ensure",
+    "build": "node build.mjs",
+    "ensure": "node build.mjs --ensure",
     "test": "node run-tests.mjs"
   },
   "dependencies": {

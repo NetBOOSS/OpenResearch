@@ -1,14 +1,16 @@
 /**
  * 工具桥的消费侧（二期 D3/D4）：bridge-client 与 tools（AgentTool 定义与白名单）。
- * 桥那头用假的 Unix socket 服务端模拟（令牌对了给固定应答，令牌错按主应用的话术拒绝）。
+ * 桥那头用假的 IPC 服务端模拟（Unix socket / Windows named pipe；令牌对了给固定应答，
+ * 令牌错按主应用的话术拒绝）。
  *（mcp-serve 子命令与它的三个子进程用例在三期 R2/T1 随外部 Agent 一起退役。）
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { AGENT_TOOLS, blockUnknownTool, bridgeTools } from "../src/tools.mjs";
 import { CONFIRMING_CALL_TIMEOUT_MS, timeoutFor } from "../src/bridge-client.mjs";
@@ -74,7 +76,10 @@ function fakeBridge({ respond, chunkBytes } = {}) {
     });
   });
   const dir = mkdtempSync(join(tmpdir(), "p2d-bridge-test-"));
-  const socketPath = join(dir, "bridge.sock");
+  const socketPath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\openresearch-bridge-test-${process.pid}-${randomUUID()}`
+      : join(dir, "bridge.sock");
   const runtimePath = join(dir, "bridge.runtime");
   return new Promise((resolve) => {
     server.listen(socketPath, () => {
@@ -177,7 +182,7 @@ test("令牌不符与运行时文件缺失都有明确的报错", async () => {
   const bridge = await fakeBridge();
   try {
     // 运行时文件里的令牌对不上假桥认的令牌：主应用那句拒绝话术透传给模型。
-    const badRuntime = join(bridge.socketPath, "..", "bad.runtime");
+    const badRuntime = join(dirname(bridge.runtimePath), "bad.runtime");
     writeFileSync(badRuntime, JSON.stringify({ socket: bridge.socketPath, token: "wrong" }));
     await assert.rejects(
       bridgeTools(badRuntime, "pi:1")
@@ -187,7 +192,7 @@ test("令牌不符与运行时文件缺失都有明确的报错", async () => {
     );
 
     // 文件不存在：提示先开应用（设计 6.1：不挂起、不自己拉起应用）。
-    const none = bridgeTools(join(bridge.socketPath, "..", "none.runtime"), "pi:1");
+    const none = bridgeTools(join(dirname(bridge.runtimePath), "none.runtime"), "pi:1");
     await assert.rejects(
       none.find((tool) => tool.name === "search_library").execute("c", {}),
       /读不到工具桥的运行时文件/,

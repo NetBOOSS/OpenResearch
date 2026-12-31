@@ -1664,6 +1664,15 @@ describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片�
 describe("图片（三期 R5-A/A3）：随提问发出去、读回历史、模型没看到时标出来", () => {
   const image = (data: string) => ({ mimeType: "image/png", data });
 
+  it("拖入路径的显示名同时认 / 和 Windows 的 \\", async () => {
+    const { pathSources } = await freshStore();
+    expect(
+      pathSources(["C:/Users/reader/截图.png", "C:\\Users\\reader\\论文.jpeg"]).map(
+        (source) => source.name,
+      ),
+    ).toEqual(["截图.png", "论文.jpeg"]);
+  });
+
   async function sendWith(
     draft: string,
     images: ReturnType<typeof image>[],
