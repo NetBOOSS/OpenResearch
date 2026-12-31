@@ -1,0 +1,91 @@
+{
+  "A": {
+    "toolbar": {
+      "entry": "工具条「导入文献」（选中目录「四入口」）",
+      "tooltip": "导入到「四入口」",
+      "dialogScreenshot": "window-a1-toolbar-dialog.png",
+      "summaryScreenshot": "window-a1-toolbar.png",
+      "collectionId": 1
+    },
+    "rowButton": {
+      "entry": "目录行 28×28「导入文献到此目录」按钮",
+      "dialogScreenshot": "window-a2-row-button-dialog.png",
+      "summaryScreenshot": "window-a2-row-button.png",
+      "collectionId": 1
+    },
+    "contextMenu": {
+      "entry": "目录行右键「导入文献到此目录…」",
+      "menuScreenshot": "window-a3-context-menu.png",
+      "dialogScreenshot": "window-a3-dialog.png",
+      "summaryScreenshot": "window-a3-context-menu-import.png",
+      "collectionId": 1
+    },
+    "dropOnDirectory": {
+      "entry": "系统文件拖到目录节点（光标坐标命中）",
+      "highlightScreenshot": "window-a4-drag-highlight.png",
+      "summaryScreenshot": "window-a4-drop-summary.png",
+      "collectionId": 2
+    }
+  },
+  "B": {
+    "entry": "拖进文献列表（当前目录「混传与进度」）",
+    "total": 10,
+    "pdfs": 8,
+    "nonPdf": 2,
+    "rejectedNames": [
+      "win-notes.txt",
+      "win-cover.png"
+    ],
+    "summaryScreenshot": "window-b-mixed-files.png",
+    "collectionIds": [
+      2
+    ],
+    "imported": 8
+  },
+  "C": {
+    "midProgress": "正在导入到「未分组」 · 1 / 20",
+    "stopClicked": true,
+    "summary": "已停止：成功 2，重复 0，失败 0，未处理 18",
+    "papersBefore": 56,
+    "papersAfter": 58,
+    "added": 2,
+    "midScreenshot": "window-c-mid-progress.png",
+    "summaryScreenshot": "window-c-stop-summary.png"
+  },
+  "E1": {
+    "summaryScreenshot": "window-e1-duplicate-move.png",
+    "rowText": "win-dup.pdf 已移动到「混传与进度」",
+    "collectionBefore": 1,
+    "collectionAfter": 2
+  },
+  "E2": {
+    "summaryScreenshot": "window-e2-same-name-hash-prefix.png",
+    "filePaths": [
+      "papers/a65cc42e-same-name.pdf",
+      "papers/same-name.pdf"
+    ]
+  },
+  "E3": {
+    "summaryScreenshot": "window-e3-metadata-missing.png",
+    "rowText": "win2-bare.pdf 已导入，但未能读取标题/作者"
+  },
+  "D1": {
+    "failedScreenshot": "window-d1-failed.png",
+    "rowText": "win2-fake.pdf 不是有效的 PDF 文件",
+    "retryScreenshot": "window-d1-retry-success.png",
+    "retryCollectionId": 3
+  },
+  "D2": {
+    "summaryScreenshot": "window-d2-collection-deleted.png",
+    "rowText": "win2-stale.pdf 目标目录不存在（id=3），可能已被删除"
+  },
+  "D3": {
+    "overlayScreenshot": "window-d3-home-drag-overlay.png",
+    "confirmScreenshot": "window-d3-home-drop.png",
+    "chips": [
+      "win2-home-1.pdf",
+      "win2-home-2.pdf"
+    ],
+    "confirmDialog": "目录名确认框出现（新建目录，可改）"
+  }
+}
