@@ -2,7 +2,7 @@
 /**
  * 独立设置页（三期 R1/T4；三期 R4/T8 按原型 06 页重排；R5/C4 加外观与对话两节）：
  * 主区域整页视图，不再是弹窗。分区：外观（主题三选）、对话（发送键、新会话权限）、模型服务
- * （供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新。二期 C5 的 Claude CLI 与
+ * （供应商列表 + 添加 / 编辑弹窗）、页面缓存、软件更新、项目仓库。二期 C5 的 Claude CLI 与
  * E7 的外部 Agent 两块在 R2/T1 随后端一起退役。左下角的设置按钮打开这一页
  * （工具箱标签条上的齿轮按 owner 意见 13 删掉了）。
  *
@@ -16,6 +16,7 @@ import ProviderSettingsPanel from "./ProviderSettingsPanel.vue";
 import PageCacheSettings from "./PageCacheSettings.vue";
 import BrainSettings from "./BrainSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
+import RepoLinksSettings from "./RepoLinksSettings.vue";
 import AppIcon from "../common/AppIcon.vue";
 // 三个分区组件共用的一段样式（类名照原型 shared.css「设置页」一段）。
 import "./settings.css";
@@ -112,6 +113,17 @@ const emit = defineEmits<{
           <h3 id="settings-sec-update">软件更新</h3>
         </div>
         <UpdateSettings />
+      </section>
+
+      <section
+        class="set-section"
+        data-testid="settings-section-repos"
+        aria-labelledby="settings-sec-repos"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-repos">项目仓库</h3>
+        </div>
+        <RepoLinksSettings />
       </section>
     </div>
   </div>

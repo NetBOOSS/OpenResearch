@@ -1,0 +1,176 @@
+{
+  "dark": {
+    "theme": "dark",
+    "pageTitle": "项目仓库",
+    "desc": "源码、问题反馈与更新说明在 GitHub；国内访问慢时用 Gitee 镜像。点地址用系统浏览器打开。",
+    "scrollClientWidth": 750,
+    "scrollScrollWidth": 750,
+    "pageScrollWidth": 1280,
+    "innerWidth": 1280,
+    "innerHeight": 768,
+    "rows": [
+      {
+        "key": "github",
+        "name": "GitHub",
+        "note": "主仓库",
+        "url": "https://github.com/NetBOOSS/OpenResearch",
+        "title": "在系统浏览器中打开 https://github.com/NetBOOSS/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 GitHub 仓库 https://github.com/NetBOOSS/OpenResearch",
+        "urlColor": "rgba(255, 255, 255, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 8.48,
+        "noteContrast": 8.48,
+        "urlLines": 1,
+        "rowClientWidth": 694,
+        "rowScrollWidth": 694,
+        "urlClientWidth": 441,
+        "urlScrollWidth": 441,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      },
+      {
+        "key": "gitee",
+        "name": "Gitee",
+        "note": "国内镜像",
+        "url": "https://gitee.com/netboss/OpenResearch",
+        "title": "在系统浏览器中打开 https://gitee.com/netboss/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 Gitee 仓库 https://gitee.com/netboss/OpenResearch",
+        "urlColor": "rgba(255, 255, 255, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 8.48,
+        "noteContrast": 8.48,
+        "urlLines": 1,
+        "rowClientWidth": 694,
+        "rowScrollWidth": 694,
+        "urlClientWidth": 440,
+        "urlScrollWidth": 440,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      }
+    ]
+  },
+  "light": {
+    "theme": "light",
+    "pageTitle": "项目仓库",
+    "desc": "源码、问题反馈与更新说明在 GitHub；国内访问慢时用 Gitee 镜像。点地址用系统浏览器打开。",
+    "scrollClientWidth": 750,
+    "scrollScrollWidth": 750,
+    "pageScrollWidth": 1280,
+    "innerWidth": 1280,
+    "innerHeight": 768,
+    "rows": [
+      {
+        "key": "github",
+        "name": "GitHub",
+        "note": "主仓库",
+        "url": "https://github.com/NetBOOSS/OpenResearch",
+        "title": "在系统浏览器中打开 https://github.com/NetBOOSS/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 GitHub 仓库 https://github.com/NetBOOSS/OpenResearch",
+        "urlColor": "rgba(31, 34, 40, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 5.92,
+        "noteContrast": 5.92,
+        "urlLines": 1,
+        "rowClientWidth": 694,
+        "rowScrollWidth": 694,
+        "urlClientWidth": 441,
+        "urlScrollWidth": 441,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      },
+      {
+        "key": "gitee",
+        "name": "Gitee",
+        "note": "国内镜像",
+        "url": "https://gitee.com/netboss/OpenResearch",
+        "title": "在系统浏览器中打开 https://gitee.com/netboss/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 Gitee 仓库 https://gitee.com/netboss/OpenResearch",
+        "urlColor": "rgba(31, 34, 40, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 5.92,
+        "noteContrast": 5.92,
+        "urlLines": 1,
+        "rowClientWidth": 694,
+        "rowScrollWidth": 694,
+        "urlClientWidth": 440,
+        "urlScrollWidth": 440,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      }
+    ]
+  },
+  "clicks": {
+    "openCalls": [
+      {
+        "cmd": "plugin:opener|open_url",
+        "url": "https://github.com/NetBOOSS/OpenResearch"
+      },
+      {
+        "cmd": "plugin:opener|open_url",
+        "url": "https://gitee.com/netboss/OpenResearch"
+      },
+      {
+        "cmd": "plugin:opener|open_url",
+        "url": "https://github.com/NetBOOSS/OpenResearch"
+      }
+    ],
+    "copyCalls": [
+      "https://github.com/NetBOOSS/OpenResearch",
+      "https://gitee.com/netboss/OpenResearch"
+    ],
+    "results": [
+      "✓ 已复制",
+      "✓ 已复制"
+    ]
+  },
+  "narrow": {
+    "theme": "light",
+    "pageTitle": "项目仓库",
+    "desc": "源码、问题反馈与更新说明在 GitHub；国内访问慢时用 Gitee 镜像。点地址用系统浏览器打开。",
+    "scrollClientWidth": 330,
+    "scrollScrollWidth": 330,
+    "pageScrollWidth": 1280,
+    "innerWidth": 1280,
+    "innerHeight": 768,
+    "rows": [
+      {
+        "key": "github",
+        "name": "GitHub",
+        "note": "主仓库",
+        "url": "https://github.com/NetBOOSS/OpenResearch",
+        "title": "在系统浏览器中打开 https://github.com/NetBOOSS/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 GitHub 仓库 https://github.com/NetBOOSS/OpenResearch",
+        "urlColor": "rgba(31, 34, 40, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 5.92,
+        "noteContrast": 5.92,
+        "urlLines": 2,
+        "rowClientWidth": 274,
+        "rowScrollWidth": 274,
+        "urlClientWidth": 274,
+        "urlScrollWidth": 274,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      },
+      {
+        "key": "gitee",
+        "name": "Gitee",
+        "note": "国内镜像",
+        "url": "https://gitee.com/netboss/OpenResearch",
+        "title": "在系统浏览器中打开 https://gitee.com/netboss/OpenResearch",
+        "ariaLabel": "在系统浏览器中打开 Gitee 仓库 https://gitee.com/netboss/OpenResearch",
+        "urlColor": "rgba(31, 34, 40, 0.7)",
+        "urlFontSize": "12px",
+        "urlContrast": 5.92,
+        "noteContrast": 5.92,
+        "urlLines": 2,
+        "rowClientWidth": 274,
+        "rowScrollWidth": 274,
+        "urlClientWidth": 274,
+        "urlScrollWidth": 274,
+        "urlInsideRow": true,
+        "rowInsideSection": true
+      }
+    ]
+  }
+}
