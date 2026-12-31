@@ -279,11 +279,16 @@ export function useSectionOutline(deps: SectionOutlineDeps) {
       (item) => item.status === "queued" || item.status === "running",
     );
     digestQueued = queued.length;
-    // 没配模型、或者「自动生成要点」关着：没有谁在生成，慢一些看一眼（配好了 / 开开了要点能接着生成）。
-    const generating = status.modelConfigured && (status.autoDigest ?? true);
+    // 没配模型、或者「自动生成要点」关着且没人点过这一篇：没有谁在生成，慢一些看一眼
+    // （配好了 / 开开了 / 读者点了「立即抽取」要点能接着生成）。
+    const manualPending = status.manualPending ?? 0;
+    // autoDigest 没给（老读数 / 用例）按开着算，与脉络面板同一口径。
+    const autoDigest = status.autoDigest ?? true;
+    const generating = status.modelConfigured && (autoDigest || manualPending > 0);
     publishDigest({
       modelConfigured: status.modelConfigured,
-      autoDigest: status.autoDigest ?? true,
+      autoDigest,
+      manualPending,
       done: status.items.filter((item) => item.status === "done").length,
       total: status.items.length,
       pending: queued.length,

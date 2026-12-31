@@ -287,14 +287,24 @@ const runAction = async (action: () => Promise<void>): Promise<void> => {
   await loadGraph();
 };
 
-/** 没抽取（或抽取失败）时的「立即抽取本文」：入队并唤醒后台。 */
+/**
+ * 没抽取（或抽取失败）时的「立即抽取本文」：入队并唤醒后台。读者点了这一篇，脉络里没要点的节
+ * 也标成了手动节（v0.4.7）——叫阅读器立刻重读一次要点状态（它上一次可能按「没人在生成」的
+ * 慢节奏排了 8 秒后的那一拍）。
+ */
 function extractNow(): void {
-  void runAction(() => kgExtractPaperNow(props.paper.id));
+  void runAction(async () => {
+    await kgExtractPaperNow(props.paper.id);
+    digestRefreshRequest.value += 1;
+  });
 }
 
-/** 抽过之后的「重新抽取」：按当前内容重抽，人工编辑过的三元组保留。 */
+/** 抽过之后的「重新抽取」：按当前内容重抽，人工编辑过的三元组保留；要点同样立刻重读。 */
 function reextract(): void {
-  void runAction(() => kgReextractPaper(props.paper.id));
+  void runAction(async () => {
+    await kgReextractPaper(props.paper.id);
+    digestRefreshRequest.value += 1;
+  });
 }
 
 /** 要点生成失败的节，读者点了「重试」。 */
@@ -493,6 +503,10 @@ const extractionText = computed(() => {
   const status = extraction.value;
   switch (extractionStatus.value) {
     case "pending":
+      // 自动抽取关着（缺省）、这一篇也不是读者点的：队列里没人会来抽它，说清楚。
+      if (status && !status.manual && !status.autoExtract) {
+        return "排队中·自动抽取已关";
+      }
       return "抽取排队中";
     case "running":
       return `抽取中 ${status!.segmentsDone}/${status!.segmentsTotal}`;
@@ -505,7 +519,11 @@ const extractionText = computed(() => {
   }
 });
 
-/** 抽取这一块的动作：没抽取 → 立即抽取本文；抽过 → 重新抽取；失败 → 重试抽取。 */
+/**
+ * 抽取这一块的动作：没抽取 → 立即抽取本文；抽过 → 重新抽取；失败 → 重试抽取。
+ * 读者点的这一下同时管脉络：这一篇还没有要点的节也标成手动节（v0.4.7：「自动生成要点」
+ * 缺省关，点了才给这一篇生成）。
+ */
 const extractionAction = computed<{ act: "extract" | "reextract" | "retry"; label: string } | null>(
   () => {
     switch (extractionStatus.value) {
@@ -520,6 +538,18 @@ const extractionAction = computed<{ act: "extract" | "reextract" | "retry"; labe
     }
   },
 );
+
+/** 按钮的悬停说明：读者点的这一下同时管图谱和脉络（v0.4.7：默认都不自动跑）。 */
+const extractionTitle = computed(() => {
+  switch (extractionAction.value?.act) {
+    case "reextract":
+      return "按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）；脉络里还没生成的要点也一并生成";
+    case "retry":
+      return "重新排队抽取本文；脉络里还没生成的要点也一并生成";
+    default:
+      return "抽取本文的知识图谱，脉络里还没生成的要点也一并生成。手动触发：不点不会自动跑";
+  }
+});
 
 function onExtractionAction(): void {
   const act = extractionAction.value?.act;
@@ -541,21 +571,33 @@ const needsModel = computed(() => {
   return readout !== null && !readout.modelConfigured && readout.done < readout.total;
 });
 
-/** 设置里的「自动生成要点」关着（五期 E-2/F6）、还有节没生成：入口是同一个按钮，话不一样。 */
+/**
+ * 设置里的「自动生成要点」关着（五期 E-2/F6；v0.4.7 起缺省关）、还有节没生成、也没有谁在
+ * 生成（读者点过的篇正在做时不提）：入口是同一个按钮，话不一样。
+ */
 const autoDigestOff = computed(() => {
   const readout = digest.value;
   return (
     readout !== null &&
     readout.modelConfigured &&
     readout.autoDigest === false &&
+    (readout.manualPending ?? 0) === 0 &&
     readout.done < readout.total
   );
 });
 
-/** 有没有谁在往后生成要点：没配模型、或者开关关着，都没有。 */
-const digestGenerating = computed(
-  () => (digest.value?.modelConfigured ?? true) && (digest.value?.autoDigest ?? true),
-);
+/**
+ * 有没有谁在往后生成要点：开关开着，或者读者对这一篇点过、还有节在排队 / 在生成；
+ * 没配模型、开关关着又没人点过，都没有。
+ */
+const digestGenerating = computed(() => {
+  const readout = digest.value;
+  if (!readout || !readout.modelConfigured) {
+    return false;
+  }
+  // autoDigest 没给（老发布方 / 用例）按开着算，与以前一样。
+  return (readout.autoDigest ?? true) || (readout.manualPending ?? 0) > 0;
+});
 
 const digestText = computed(() => {
   const readout = digest.value;
@@ -593,11 +635,7 @@ const digestText = computed(() => {
         type="button"
         class="btn btn-ghost btn-sm op-action"
         :data-testid="`outline-${extractionAction.act}`"
-        :title="
-          extractionAction.act === 'reextract'
-            ? '按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）'
-            : undefined
-        "
+        :title="extractionTitle"
         @click="onExtractionAction"
       >
         {{ extractionAction.label }}

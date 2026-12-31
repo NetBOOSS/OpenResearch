@@ -2,7 +2,9 @@
 //!
 //! 状态机一篇一行（`kg_queue`）：pending → running → done / failed。
 //! 暂停语义：**正在抽的那篇跑完**，之后不认领新篇（token 花一半扔掉更浪费）。
-//! 「自动抽取」关掉时只认领手动入队的篇；导入与页缓存回传的自动入队也停。
+//! 「自动抽取」缺省关（v0.4.7 验收修复：知识图谱默认不自动抽取，读者点「立即抽取」才跑）：
+//! 关着时只认领手动入队的篇；导入、页缓存回传、启动补齐的自动入队也停。打开以后才回到
+//! 四期 M1 的后台自动产线。存量队列行不动（关着时它们原地等着，手动点一篇就认领一篇）。
 //! 中断恢复：启动时把残留的 running 置回 pending（上次退出抽到一半的篇重头再来，
 //! 同指纹去重在批次层保证不重复落库）。
 
@@ -15,7 +17,8 @@ use tokio::sync::Notify;
 
 use crate::db::Db;
 
-/// 设置键：自动抽取新文献（"on"/"off"，缺省 on）。关掉后只剩手动「立即抽取」。
+/// 设置键：自动抽取新文献（"on"/"off"，缺省 off）。关着只剩手动「立即抽取」；
+/// 打开后导入 / 页缓存回传 / 启动补齐才自动入队（四期 M1 的后台产线）。
 pub const SETTING_AUTO_EXTRACT: &str = "brain.auto_extract";
 /// 设置键：队列暂停（"on"/"off"，缺省 off）。暂停不停正在抽的篇。
 pub const SETTING_QUEUE_PAUSED: &str = "brain.queue_paused";
@@ -28,7 +31,7 @@ pub fn auto_extract_on(conn: &Connection) -> bool {
         .ok()
         .flatten()
         .as_deref()
-        != Some("off")
+        == Some("on")
 }
 
 pub fn queue_paused(conn: &Connection) -> bool {
@@ -69,6 +72,24 @@ pub fn enqueue_auto(conn: &Connection, paper_id: i64) -> Result<(), String> {
     if auto_extract_on(conn) {
         enqueue(conn, paper_id, false)?;
     }
+    Ok(())
+}
+
+/// 读者对一篇点了「立即抽取」（v0.4.7：知识页 / 脉络页的手动入口，与自动开关无关）：
+/// 图谱这边手动入队置顶；脉络那边把这一篇还没有要点的节标成手动节——「自动生成要点」
+/// 关着时 worker 也给这一篇生成（[`crate::brain::digest::request_paper`]）。
+/// 要点那一步只是标记，失败不挡抽取（图谱是读者点这一下的主目的）。返回入队是否改变了队列。
+pub fn extract_now(conn: &Connection, paper_id: i64) -> Result<bool, String> {
+    let changed = enqueue(conn, paper_id, true)?;
+    let _ = crate::brain::digest::request_paper(conn, paper_id);
+    Ok(changed)
+}
+
+/// 读者对一篇点了「重新抽取」（v0.4.7）：顶掉当前指纹的完整批次、手动入队置顶
+/// （[`crate::brain::edit::reextract_paper`]），脉络那边同样把还没有要点的节标成手动节。
+pub fn reextract_now(conn: &Connection, paper_id: i64) -> Result<(), String> {
+    crate::brain::edit::reextract_paper(conn, paper_id)?;
+    let _ = crate::brain::digest::request_paper(conn, paper_id);
     Ok(())
 }
 
@@ -167,9 +188,13 @@ pub fn finish(conn: &Connection, paper_id: i64, fingerprint: &str, error: &str) 
 }
 
 /// 失败的篇全部置回 pending（设置页「失败重抽全部」）。返回篇数。
+/// 读者点的重抽算手动篇（`manual = 1`）：「自动抽取」关着时 worker 也认领它们。
 pub fn retry_failed(conn: &Connection) -> Result<usize, String> {
     let changed = conn
-        .execute("UPDATE kg_queue SET status = 'pending' WHERE status = 'failed'", [])
+        .execute(
+            "UPDATE kg_queue SET status = 'pending', manual = 1 WHERE status = 'failed'",
+            [],
+        )
         .map_err(|e| format!("重抽入队失败：{e}"))?;
     Ok(changed)
 }
@@ -409,6 +434,8 @@ mod tests {
         let (db, _dir) = setup();
         {
             let conn = db.lock().expect("lock");
+            // 这一例测的是自动产线开着时的补齐与认领：先明确打开（缺省是关的，见下一例）。
+            crate::settings::set_setting(&conn, SETTING_AUTO_EXTRACT, "on").expect("on");
             seed(&conn, 1, true);
             seed(&conn, 2, false); // 没有页缓存：不进队列
             seed(&conn, 3, true);
@@ -466,11 +493,64 @@ mod tests {
         let (db, _dir) = setup();
         let conn = db.lock().expect("lock");
         assert!(!queue_paused(&conn), "缺省不暂停");
-        assert!(auto_extract_on(&conn), "缺省自动抽取");
+        assert!(!auto_extract_on(&conn), "缺省不自动抽取（v0.4.7：点了「立即抽取」才跑）");
         crate::settings::set_setting(&conn, SETTING_QUEUE_PAUSED, "on").expect("set");
-        crate::settings::set_setting(&conn, SETTING_AUTO_EXTRACT, "off").expect("set");
+        crate::settings::set_setting(&conn, SETTING_AUTO_EXTRACT, "on").expect("set");
         assert!(queue_paused(&conn));
-        assert!(!auto_extract_on(&conn));
+        assert!(auto_extract_on(&conn), "打开以后才是四期 M1 的后台自动产线");
+    }
+
+    /// v0.4.7 验收修复：缺省不自动抽取——导入 / 页缓存 / 启动补齐都不入队，worker 只认领
+    /// 读者手动点的篇；「失败重抽全部」是读者点的，重排的篇也算手动篇。
+    #[test]
+    fn nothing_runs_by_default_and_manual_requests_still_do() {
+        let (db, _dir) = setup();
+        {
+            let conn = db.lock().expect("lock");
+            seed(&conn, 1, true);
+            seed(&conn, 2, true);
+            seed(&conn, 3, true);
+
+            // 缺省关：导入时的自动入队、启动补齐都什么都不做。
+            enqueue_auto(&conn, 1).expect("auto enqueue is a no-op");
+            assert_eq!(enqueue_missing(&conn).expect("missing"), 0);
+            let rows: i64 = conn
+                .query_row("SELECT COUNT(*) FROM kg_queue", [], |r| r.get(0))
+                .expect("count");
+            assert_eq!(rows, 0, "缺省时一篇都不该进队列");
+
+            // worker 按缺省开关认领：没有手动篇就没有活。
+            let none = claim_next(&conn, auto_extract_on(&conn)).expect("claim");
+            assert_eq!(none.map(|job| job.paper_id), None, "没人点过「立即抽取」：不认领");
+
+            // 读者在知识页点了一篇「立即抽取」：只认领这一篇。
+            enqueue(&conn, 2, true).expect("manual");
+            let job = claim_next(&conn, auto_extract_on(&conn))
+                .expect("claim")
+                .expect("manual job");
+            assert_eq!(job.paper_id, 2);
+            finish(&conn, 2, "", "段 1 两次调用都失败：超时").expect("fail");
+            assert_eq!(claim_next(&conn, auto_extract_on(&conn)).expect("claim"), None);
+
+            // 设置页「失败重抽全部」：读者点的，重排的篇立刻能被认领（不用先打开自动抽取）。
+            assert_eq!(retry_failed(&conn).expect("retry"), 1);
+            let again = claim_next(&conn, false).expect("claim").expect("retried job");
+            assert_eq!(again.paper_id, 2, "重抽的篇按手动篇认领");
+
+            // 存量自动篇（老库里自动入过队的 pending 行）原地等着：不被认领，也不被改动。
+            conn.execute(
+                "INSERT INTO kg_queue(paper_id, status, manual) VALUES (3, 'pending', 0)",
+                [],
+            )
+            .expect("legacy auto row");
+            finish(&conn, 2, "fp", "").expect("finish 2");
+            assert_eq!(claim_next(&conn, false).expect("claim"), None, "老队列行不动、不认领");
+            assert_eq!(queue_row(&conn, 3).0, "pending");
+            // 读者对它点「立即抽取」：manual 置 1，认领。
+            enqueue(&conn, 3, true).expect("manual 3");
+            let third = claim_next(&conn, false).expect("claim").expect("job 3");
+            assert_eq!(third.paper_id, 3);
+        }
     }
 
     /// 真实供应商全流程（会计费）：owner 库副本上从入队到查询走完整产线，

@@ -3,7 +3,8 @@
  * 「知识」标签页（四期 M2，owner 原话：备注右边放一个「知识」的标签页）。
  * 三块内容：本文子图（2D 小图 + 「2D 全屏」按钮）、三元组列表（按谓词筛选、
  * 按置信度排序；行操作：跳出处 / 就地编辑 / 删除二次确认）、抽取状态条
- * （未抽取 → 立即抽取；抽取中 → 段进度；完成 → 菜单里的重抽）。
+ * （未抽取 → 立即抽取；抽取中 → 段进度；完成 → 菜单里的重抽）。v0.4.7 起抽取默认不自动跑：
+ * 这里的按钮就是「开始抽取」——读者点了图谱入队、脉络里没要点的节一并标成手动节。
  * 编辑 / 删除写回 M1 的表（kg_update_triple / kg_delete_triple）后整块刷新。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -19,6 +20,7 @@ import {
 } from "../../api/brain";
 import type { PaperRecord } from "../../api/library";
 import { requestKnowledgeJump, requestKnowledgeFocus } from "../../reader/knowledgeStore";
+import { digestRefreshRequest } from "../../reader/readerNav";
 import { requestOpenPaper } from "../../ai/refs";
 import MiniGraph2d from "./MiniGraph2d.vue";
 import KnowledgeDetail from "./KnowledgeDetail.vue";
@@ -260,6 +262,10 @@ const statusText = computed(() => {
   }
   switch (extraction.status) {
     case "pending":
+      // 自动抽取关着（缺省）、这一篇也不是读者点的：队列里没人会来抽它，把入口指出来。
+      if (!extraction.manual && !extraction.autoExtract) {
+        return "排队中，但自动抽取已关：点「立即抽取」开始。";
+      }
       return "排队中，等前面的文献抽完。";
     case "running":
       return `抽取中：第 ${extraction.segmentsDone}/${extraction.segmentsTotal} 段…`;
@@ -276,6 +282,14 @@ const statusText = computed(() => {
 const canExtractNow = computed(() => {
   const status = state.extraction?.status;
   return status === null || status === "pending" || status === "failed";
+});
+
+/** 手动入口的悬停说明（v0.4.7：默认不自动抽取，点了才跑；脉络里没要点的节一并生成）。 */
+const extractTitle = computed(() => {
+  if (state.extraction?.status === "failed") {
+    return "重新排队抽取本文；脉络里还没生成的要点也一并生成";
+  }
+  return "抽取本文的知识图谱，脉络里还没生成的要点也一并生成。手动触发：不点不会自动跑";
 });
 
 /** 状态条的彩色状态点（v0.4 R2/T3）。 */
@@ -297,6 +311,9 @@ const statusDot = computed<{ cls: string; title: string }>(() => {
 async function extractNow() {
   try {
     await kgExtractPaperNow(props.paper.id);
+    // 读者点了这一篇：脉络那一侧的要点也标成了手动节，叫阅读器立刻重读一次状态
+    // （它上一次可能按「没人在生成」的慢节奏排了 8 秒后的那一拍）。
+    digestRefreshRequest.value += 1;
     await refresh();
     startPolling();
   } catch (cause) {
@@ -308,6 +325,7 @@ async function reextract() {
   menuOpen.value = false;
   try {
     await kgReextractPaper(props.paper.id);
+    digestRefreshRequest.value += 1;
     await refresh();
     startPolling();
   } catch (cause) {
@@ -377,6 +395,7 @@ async function confirmDelete(relationId: number) {
             type="button"
             class="btn btn-primary btn-sm"
             data-testid="knowledge-extract-now"
+            :title="extractTitle"
             @click="extractNow()"
           >
             {{ state.extraction?.status === "failed" ? "重试抽取" : "立即抽取" }}
@@ -397,7 +416,7 @@ async function confirmDelete(relationId: number) {
                 type="button"
                 class="kp-menu-item"
                 data-testid="knowledge-reextract"
-                title="按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）"
+                title="按当前内容重新抽取，新一轮的结果替换本文现在的三元组（你编辑过的保留）；脉络里还没生成的要点也一并生成"
                 @click="reextract()"
               >
                 重新抽取本文
@@ -431,7 +450,7 @@ async function confirmDelete(relationId: number) {
           class="meta-note kp-empty"
           data-testid="knowledge-graph-empty"
         >
-          还没有可展示的子图{{ canExtractNow ? "，先抽取一次" : "" }}。
+          还没有可展示的子图{{ canExtractNow ? "，点「立即抽取」开始" : "" }}。
         </p>
       </div>
 

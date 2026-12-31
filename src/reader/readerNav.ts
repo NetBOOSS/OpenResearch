@@ -24,10 +24,12 @@ export interface DigestReadout {
   /** 有没有启用中的模型配置：没有时要点生成不了（术语、标记、关系照常）。 */
   modelConfigured: boolean;
   /**
-   * 设置里的「自动生成要点」开着吗（五期 E-2/F6）；没给按开着算。
-   * 关着时后台不生成新的节：排队的节等着，已有的要点照常显示。
+   * 设置里的「自动生成要点」开着吗（五期 E-2/F6）；没给按关着算（v0.4.7 起缺省关）。
+   * 关着时后台只生成读者点过的篇 / 节，其余排队的节等着，已有的要点照常显示。
    */
   autoDigest?: boolean;
+  /** 读者点过、还在排队 / 在生成的节数（v0.4.7）：开关关着时它大于 0 就是有人在生成。 */
+  manualPending?: number;
   /** 目录上报过的节里，已有要点的节数 / 要生成的节数。 */
   done: number;
   total: number;
@@ -39,7 +41,8 @@ export interface DigestReadout {
 
 const emptyDigest = (): DigestReadout => ({
   modelConfigured: true,
-  autoDigest: true,
+  autoDigest: false,
+  manualPending: 0,
   done: 0,
   total: 0,
   pending: 0,

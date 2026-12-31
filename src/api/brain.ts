@@ -35,8 +35,16 @@ export interface BrainStatus {
   zhDone: number;
   zhBatches: number;
   zhBatch: number;
-  /** 「自动生成要点」开关开着吗（五期 E-2/F6）：设置页上那个勾选框读它。缺省开。 */
+  /**
+   * 「自动生成要点」开关开着吗（五期 E-2/F6）：设置页上那个勾选框读它。
+   * v0.4.7 起缺省关：脉络要点默认不自动生成，读者点「立即抽取」的那一篇才生成。
+   */
   autoDigest: boolean;
+  /**
+   * 「自动抽取新文献」开关开着吗（四期 M1）：设置页上那个勾选框读它。v0.4.7 起缺省关：
+   * 知识图谱默认不自动抽取，导入 / 打开过的文献不再自动排队。
+   */
+  autoExtract: boolean;
 }
 
 /** 一篇文献的子图（M2「知识」标签页的数据源）。 */
@@ -82,6 +90,10 @@ export interface PaperExtraction {
   providerName: string;
   finishedAt: string | null;
   lastError: string;
+  /** 读者手动入的队吗（「立即抽取」「重新抽取」「失败重抽全部」）：自动抽取关着时只有这些篇会跑。 */
+  manual: boolean;
+  /** 「自动抽取新文献」开关开着吗（缺省关）：排队中的篇据此说清楚是等谁。 */
+  autoExtract: boolean;
 }
 
 /** 全库合并图（M3 软件级 3D 视图的数据源）。 */
@@ -183,7 +195,8 @@ export function kgSetBrainBackfillZh(on: boolean): Promise<void> {
 
 /**
  * 五期 E-2/F6：开 / 关「自动生成要点」（脉络页每一节的小结与要点）。与自动抽取同一类的
- * worker 开关，缺省开；关 = 后台不再认领新的节，正在生成的那一节跑完才停，已有的要点照常显示。
+ * worker 开关，缺省关（v0.4.7）；关 = 后台只认领读者点过的篇 / 节（「立即抽取」、某一节「重试」），
+ * 正在生成的那一节跑完才停，已有的要点照常显示。
  */
 export function kgSetBrainAutoDigest(on: boolean): Promise<void> {
   return invoke("kg_set_brain_auto_digest", { on });
