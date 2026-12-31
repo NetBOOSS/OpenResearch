@@ -336,4 +336,5 @@ jobs:
             --tag "v${VERSION}" \
             --repo "$GITEE_REPO" \
             --from-github \
+            --notes "docs/releases/v${VERSION}.md" \
             --keep 2
