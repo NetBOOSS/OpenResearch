@@ -284,14 +284,18 @@ watch(
   padding: 8px 10px 0;
 }
 
+/* 技能条（v0.4.6 验收修正 1）：放不下就折行，不再单行横滚。五枚技能名合计约 400px，而右栏
+   260 / 340 档的内容宽只有 215 / 295px——单行横滚时不管滚到哪，总有一枚在边上被切一半
+   （修前真窗口截图），滚动条又是藏着的，看上去就是「最后一项被截断」。折行后每一枚都整张
+   可见；overflow-x 只给兜底：单片比栏还宽（目录里没有这种名字）时才出横滚，用全局那套细
+   滚动条，滚到底整枚可见。 */
 .skill-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  flex-wrap: nowrap;
   overflow-x: auto;
   padding: 6px 10px 0;
-  scrollbar-width: none;
 }
 
 .skill-title {
