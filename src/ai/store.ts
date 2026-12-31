@@ -493,18 +493,43 @@ function sessionKind(paperId: number | null): SessionKind {
   return paperId === null ? "workspace" : "paper";
 }
 
-/** 读当前上下文的会话列表；`pick` 为真时接着打开排在最前的那个（最近用过的）。 */
+/**
+ * 当前上下文该列哪些会话：开着文献时去掉目录级（v0.4.7 验收第 3 条——阅读模式里目录级
+ * 科研助手整个去掉，只留文档级与软件级）；没开文献时工作台会话（软件级 + 目录级）照旧。
+ */
+function sessionsForContext(paperId: number | null, sessions: ChatSession[]): ChatSession[] {
+  return paperId === null
+    ? sessions
+    : sessions.filter((item) => scopeOfSession(item) !== "directory");
+}
+
+/**
+ * 绑定上下文时自动打开哪一个：开着文献只认这篇文献的文档级会话；没有就停在空态，
+ * 不拿目录级 / 软件级的历史顶上（v0.4.7 验收第 2 条）。没开文献时按最近用过的排头打开。
+ */
+function firstSessionForContext(
+  paperId: number | null,
+  sessions: ChatSession[],
+): ChatSession | undefined {
+  if (paperId === null) {
+    return sessions[0];
+  }
+  return sessions.find((item) => item.kind === "paper" && item.paperId === paperId);
+}
+
+/** 读当前上下文的会话列表；`pick` 为真时接着打开这个上下文该打开的那个（最近用过的）。 */
 async function showSessionList(token: number, pick: boolean): Promise<void> {
   try {
     const sessions = await listChatSessions(chat.paperId);
     if (token !== conversationToken) {
       return;
     }
-    chat.sessions = sessions;
+    const visible = sessionsForContext(chat.paperId, sessions);
+    chat.sessions = visible;
     if (!pick) {
       return;
     }
-    const first = sessions[0];
+    const first = firstSessionForContext(chat.paperId, visible);
     if (first === undefined) {
       chat.loadingHistory = false;
     } else {
@@ -532,6 +557,8 @@ export async function openConversation(
   const token = ++conversationToken;
   chat.paperId = paperId;
   chat.collectionId = collectionId;
+  // 作用域的选择跟着上下文走：阅读态默认文档级（v0.4.7 验收第 2 条）；工作台是软件级。
+  chat.scopeChoice = paperId === null ? "software" : "document";
   chat.session = null;
   chat.sessions = [];
   chat.messages = [];
@@ -761,8 +788,10 @@ export async function deleteSession(sessionId: number): Promise<void> {
   }
   const rest = chat.sessions.filter((item) => item.id !== sessionId);
   chat.sessions = rest;
-  if (rest[0] === undefined) {
-    // 这个上下文里没有会话了：回到「发第一条消息时再建」。
+  const next = firstSessionForContext(chat.paperId, rest);
+  if (next === undefined) {
+    // 这个上下文里没有该打开的会话了：回到「发第一条消息时再建」；阅读态删掉最后一篇
+    // 文献会话后也停在空态，不跳到软件级工作台会话（v0.4.7 验收第 2 条）。
     ++conversationToken;
     chat.session = null;
     chat.messages = [];
@@ -773,7 +802,7 @@ export async function deleteSession(sessionId: number): Promise<void> {
     syncTurnState();
     return;
   }
-  await showSession(rest[0]);
+  await showSession(next);
 }
 
 /** 只发图片没写字时，新会话的标题。 */
@@ -829,6 +858,10 @@ function numberArg(args: Record<string, unknown> | undefined, ...names: string[]
 
 /** 芯片切换作用域（R4/T4）：影响「下一次新建的会话」；当前会话的作用域不变。 */
 export function applyScopeChoice(scope: SessionScope): void {
+  // 阅读态没有目录级科研助手（v0.4.7 验收第 3 条）：菜单里没有这一项，误传也不生效。
+  if (chat.paperId !== null && scope === "directory") {
+    return;
+  }
   chat.scopeChoice = scope;
 }
 
@@ -867,12 +900,15 @@ async function ensureSessionForChoice(): Promise<void> {
   const paperId = chat.paperId;
   const current = chat.session;
   // 没开文献的上下文：正在看目录级会话（首页建的那种）就留在它里面发；否则软件级。
+  // 开着文献：只有文档级与软件级两档；目录级（旧选择 / 误传）一律落回文档级。
   const want: SessionScope =
     paperId === null
       ? current !== null && scopeOfSession(current) === "directory"
         ? "directory"
         : "software"
-      : chat.scopeChoice;
+      : chat.scopeChoice === "directory"
+        ? "document"
+        : chat.scopeChoice;
   if (current !== null) {
     const sameContext = want === "document" ? current.paperId === paperId : true;
     if (scopeOfSession(current) === want && sameContext) {

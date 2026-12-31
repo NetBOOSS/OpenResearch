@@ -1,0 +1,134 @@
+{
+  "skill": {
+    "win": {
+      "w": 1280,
+      "h": 768
+    },
+    "dockWidth": 260,
+    "row": {
+      "left": 1033,
+      "right": 1268,
+      "clientWidth": 235,
+      "scrollWidth": 235,
+      "maxScroll": 0,
+      "height": 96.5,
+      "lines": 3,
+      "paddingTop": 8,
+      "paddingBottom": 8,
+      "flexWrap": "wrap"
+    },
+    "chips": [
+      {
+        "text": "学术论文写作",
+        "left": 1070.5,
+        "right": 1153.9,
+        "top": 527.5,
+        "height": 22.8,
+        "insideRow": true,
+        "textInsideChip": true,
+        "textLines": 1
+      },
+      {
+        "text": "论文评审",
+        "left": 1158.9,
+        "right": 1219.9,
+        "top": 527.5,
+        "height": 22.8,
+        "insideRow": true,
+        "textInsideChip": true,
+        "textLines": 1
+      },
+      {
+        "text": "全流程科研管线",
+        "left": 1043,
+        "right": 1137.7,
+        "top": 556.3,
+        "height": 22.8,
+        "insideRow": true,
+        "textInsideChip": true,
+        "textLines": 1
+      },
+      {
+        "text": "深度研究",
+        "left": 1142.7,
+        "right": 1203.7,
+        "top": 556.3,
+        "height": 22.8,
+        "insideRow": true,
+        "textInsideChip": true,
+        "textLines": 1
+      },
+      {
+        "text": "系统综述筛选",
+        "left": 1043,
+        "right": 1126.5,
+        "top": 585.2,
+        "height": 22.8,
+        "insideRow": true,
+        "textInsideChip": true,
+        "textLines": 1
+      }
+    ],
+    "panel": {
+      "chatScrollHeight": 234.5,
+      "sendInsideWindow": true,
+      "composerInsideWindow": true
+    }
+  },
+  "documentScope": {
+    "chip": "文档级 · 本文件",
+    "options": [],
+    "sessionNames": [
+      "这篇文献的会话",
+      "软件级会话：全库头脑风暴"
+    ],
+    "sessionTags": [
+      "文档级",
+      "软件级"
+    ],
+    "currentSession": "这篇文献的会话",
+    "emptyDocument": "",
+    "userMessages": 1
+  },
+  "documentMenu": {
+    "chip": "文档级 · 本文件",
+    "options": [
+      "文档级 · 本文件上下文 = 当前文档 + 当前页，可引用全文与你的批注",
+      "软件级 · 全部文献可检索整个文献库与全部笔记"
+    ],
+    "sessionNames": [
+      "这篇文献的会话",
+      "软件级会话：全库头脑风暴"
+    ],
+    "sessionTags": [
+      "文档级",
+      "软件级"
+    ],
+    "currentSession": "这篇文献的会话",
+    "emptyDocument": "",
+    "userMessages": 1
+  },
+  "emptyScope": {
+    "chip": "文档级 · 本文件",
+    "options": [],
+    "sessionNames": [
+      "软件级会话：全库头脑风暴"
+    ],
+    "sessionTags": [
+      "软件级"
+    ],
+    "currentSession": "",
+    "emptyDocument": "这篇文献还没有会话。直接提问就会新建一个。",
+    "userMessages": 0
+  },
+  "tree": {
+    "treeNames": [
+      "四入口",
+      "混传与进度"
+    ],
+    "treeAfter": {
+      "tree": 2,
+      "papers": 58
+    }
+  }
+}

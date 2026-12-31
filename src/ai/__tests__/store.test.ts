@@ -225,6 +225,56 @@ describe("openConversation：上下文与会话列表", () => {
     expect(store.chat.messages).toEqual([]);
   });
 
+  it("阅读态只打开这篇文献的文档级会话：没有就停在空态，不拿目录级 / 软件级历史顶上", async () => {
+    const directory = session(61, {
+      kind: "workspace",
+      paperId: null,
+      title: "目录级会话",
+      scope: "directory",
+      collectionId: 9,
+    });
+    const software = session(62, {
+      kind: "workspace",
+      paperId: null,
+      title: "软件级会话",
+    });
+    mocks.listChatSessions.mockResolvedValue([directory, software]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    await store.openConversation(7, 3);
+    await flushPromises();
+
+    // 目录级从阅读态的列表里整个去掉；软件级留着（保留软件级，v0.4.7 验收第 3 条）。
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([62]);
+    expect(store.chat.session).toBeNull();
+    expect(store.chat.messages).toEqual([]);
+    expect(store.chat.loadingHistory).toBe(false);
+    expect(store.chat.scopeChoice).toBe("document");
+  });
+
+  it("阅读态有文档级会话时打开它，不打开排在更前的目录级 / 软件级会话", async () => {
+    const directory = session(61, {
+      kind: "workspace",
+      paperId: null,
+      title: "目录级会话",
+      scope: "directory",
+      collectionId: 9,
+    });
+    const software = session(62, {
+      kind: "workspace",
+      paperId: null,
+      title: "软件级会话",
+    });
+    const documentSession = session(63, { title: "这篇文献的会话" });
+    mocks.listChatSessions.mockResolvedValue([directory, software, documentSession]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    await store.openConversation(7, 3);
+    await flushPromises();
+
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([62, 63]);
+    expect(store.chat.session?.id).toBe(63);
+    expect(store.chat.scopeChoice).toBe("document");
+  });
+
   it("历史读不出来时给出原因，不抛错", async () => {
     mocks.listChatSessions.mockResolvedValue([session(1)]);
     mocks.listChatMessages.mockRejectedValue({ kind: "api", message: "数据库正忙。" });
@@ -347,6 +397,23 @@ describe("会话管理：切换、新建、重命名、删除", () => {
     await store.deleteSession(2);
     expect(store.chat.session).toBeNull();
     expect(store.chat.sessions).toEqual([]);
+    expect(store.chat.messages).toEqual([]);
+  });
+
+  it("阅读态删掉这篇文献的最后一个会话：停在空态，不跳到软件级工作台会话", async () => {
+    const software = session(62, {
+      kind: "workspace",
+      paperId: null,
+      title: "软件级会话",
+    });
+    mocks.listChatSessions.mockResolvedValue([session(1), software]);
+    await store.openConversation(7, 3);
+    expect(store.chat.session?.id).toBe(1);
+
+    await store.deleteSession(1);
+
+    expect(store.chat.sessions.map((item) => item.id)).toEqual([62]);
+    expect(store.chat.session).toBeNull();
     expect(store.chat.messages).toEqual([]);
   });
 
@@ -1510,21 +1577,21 @@ describe("工具的跳转与确认（二期 E1/E2/E3/E5）", () => {
 });
 
 describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片选的作用域", () => {
-  it("开着文献选目录级：发送会新建绑目录的工作台会话，并把消息发进去", async () => {
+  it("开着文献时目录级不可选：applyScopeChoice 不生效，发送仍按文档级", async () => {
     await store.openConversation(7, 3); // 文献 7 在目录 3
     store.applyScopeChoice("directory");
+    expect(store.chat.scopeChoice).toBe("document");
     store.chat.draft = "这个目录里的方法对比";
     mocks.agentSend.mockResolvedValue(outcome());
 
     await store.send();
 
     expect(mocks.createChatSession).toHaveBeenLastCalledWith({
-      kind: "workspace",
-      paperId: null,
-      scope: "directory",
-      collectionId: 3,
+      kind: "paper",
+      paperId: 7,
+      scope: "document",
     });
-    expect(store.chat.session).toMatchObject({ scope: "directory", collectionId: 3 });
+    expect(store.chat.session).toMatchObject({ scope: "document", paperId: 7 });
     expect(store.chat.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
     const call = mocks.agentSend.mock.calls[mocks.agentSend.mock.calls.length - 1];
     expect(call?.[0]?.sessionId).toBe(store.chat.session?.id);
@@ -1559,9 +1626,9 @@ describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片�
     expect(store.chat.session).toMatchObject({ scope: "software" });
   });
 
-  it("当前文献未分组时选目录级：建不了就发进当前上下文，不另建会话", async () => {
+  it("阅读态残留的目录级选择不建目录会话：发送落回文档级", async () => {
     await store.openConversation(7, null); // 未分组
-    store.applyScopeChoice("directory");
+    store.chat.scopeChoice = "directory"; // 旧状态 / 误传，菜单里已没有这一项
     store.chat.draft = "还是问这篇";
     mocks.agentSend.mockResolvedValue(outcome());
 
@@ -1570,7 +1637,7 @@ describe("作用域选择（三期 R4/T4）：发送前把会话对齐到芯片�
     expect(mocks.createChatSession).not.toHaveBeenCalledWith(
       expect.objectContaining({ scope: "directory" }),
     );
-    expect(store.chat.messages.length).toBe(2);
+    expect(store.chat.session).toMatchObject({ kind: "paper", paperId: 7, scope: "document" });
   });
 
   it("正在看目录级会话（首页建的那种）时发送：留在原会话，不新建", async () => {

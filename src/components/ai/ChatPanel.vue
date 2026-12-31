@@ -112,6 +112,7 @@ watch(
           </p>
         </template>
         <template v-else>
+          <p data-testid="chat-empty-document">这篇文献还没有会话。直接提问就会新建一个。</p>
           <p>可以直接就这篇文献提问，回答会参考你当前所在的页。</p>
           <p>在 PDF 里划选文字后点「解释」或「提问」，会把选中内容带到这里。</p>
         </template>
@@ -127,7 +128,6 @@ watch(
     <div
       v-if="chat.researchSkills.length > 0"
       class="skill-row"
-      data-overflow-x
       data-testid="research-skill-launcher"
     >
       <span class="skill-title">技能</span>
@@ -284,36 +284,41 @@ watch(
   padding: 8px 10px 0;
 }
 
-/* 技能条（v0.4.6 验收修正 1）：放不下就折行，不再单行横滚。五枚技能名合计约 400px，而右栏
-   260 / 340 档的内容宽只有 215 / 295px——单行横滚时不管滚到哪，总有一枚在边上被切一半
-   （修前真窗口截图），滚动条又是藏着的，看上去就是「最后一项被截断」。折行后每一枚都整张
-   可见；overflow-x 只给兜底：单片比栏还宽（目录里没有这种名字）时才出横滚，用全局那套细
-   滚动条，滚到底整枚可见。 */
+/* 技能条（v0.4.6 验收修正 1 → v0.4.7 验收第 1 条）：上下加高，名字在片内完整换行，不横向
+   截断，也不靠横滚兜底。v0.4.6 只让「片」折行，片里的名字仍是 nowrap——单片比栏宽时还是
+   得横滚（主理人明确这不是加滚动能解决的）。现在片本身最多占满一行宽，名字在里面折行；
+   技能区按内容撑高，消息区相应让位。 */
 .skill-row {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  overflow-x: auto;
-  padding: 6px 10px 0;
+  gap: 6px 5px;
+  padding: 8px 10px;
 }
 
 .skill-title {
   color: var(--fg-2);
   font-size: 11px;
   white-space: nowrap;
+  line-height: 1.35;
 }
 
 .skill-chip {
-  flex: none;
-  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--fg-2);
-  padding: 2px 7px;
+  padding: 3px 7px;
   font-family: inherit;
   font-size: 11px;
+  line-height: 1.35;
   cursor: pointer;
 }
 

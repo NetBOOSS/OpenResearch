@@ -266,8 +266,8 @@ describe("ChatPanel：内置科研技能启动器", () => {
   });
 });
 
-describe("ChatPanel：技能条不截断（v0.4.5 / v0.4.6 验收修正 1）", () => {
-  it("技能片不收缩、不打省略号；放不下就折行，不靠单行横滚", () => {
+describe("ChatPanel：技能条不截断（v0.4.5 / v0.4.6 / v0.4.7 验收修正 1）", () => {
+  it("技能区上下加高；片内名字完整换行，不横向截断，也不靠横滚兜底", () => {
     const source = readFileSync("src/components/ai/ChatPanel.vue", "utf8");
     const blocks = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
       (match) => match[1],
@@ -277,17 +277,22 @@ describe("ChatPanel：技能条不截断（v0.4.5 / v0.4.6 验收修正 1）", (
     const chip = rules.get(".skill-chip");
     // 折行：260 / 340 档的右栏里五枚技能名合计约 400px，单行横滚总有一枚在边上被切一半。
     expect(row?.get("flex-wrap")).toBe("wrap");
-    // 横滚只留兜底（单片比栏还宽），且不再藏滚动条：兜底真触发时看得到、拖得动。
-    expect(row?.get("overflow-x")).toBe("auto");
+    // 上下加高（v0.4.7 验收第 1 条）：技能区按内容撑高，不再把名字挤成一行。
+    expect(row?.get("padding")).toBe("8px 10px");
+    expect(row?.get("flex")).toBe("none");
+    // 不靠横滚兜底：片最多占满一行宽，名字在片内折行，任何位置都不横滚。
+    expect(row?.has("overflow-x")).toBe(false);
     expect(row?.has("scrollbar-width")).toBe(false);
-    expect(chip?.get("flex")).toBe("none");
-    expect(chip?.get("white-space")).toBe("nowrap");
+    expect(chip?.get("flex")).toBe("0 1 auto");
+    expect(chip?.get("min-width")).toBe("0");
+    expect(chip?.get("max-width")).toBe("100%");
+    expect(chip?.get("white-space")).toBe("normal");
+    expect(chip?.get("overflow-wrap")).toBe("anywhere");
     expect(chip?.has("text-overflow")).toBe(false);
-    expect(chip?.has("max-width")).toBe(false);
     expect(chip?.has("overflow")).toBe(false);
   });
 
-  it("长技能名整枚显示，悬停提示带全文", async () => {
+  it("长技能名在片内换行、整枚显示，悬停提示带全文", async () => {
     const name = "这是一个特别长的技能名字，用来确认横向滚动时不会被省略号截断";
     mocks.listResearchSkills.mockResolvedValue([
       { id: "long-skill", name, description: "说明", entry: "long-skill/SKILL.md" },
