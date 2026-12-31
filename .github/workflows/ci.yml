@@ -6,6 +6,7 @@ on:
       - main
       - feature/windows-port-m0
       - feature/windows-port-m1
+      - feature/windows-port-m2-ci
   pull_request:
 
 jobs:
