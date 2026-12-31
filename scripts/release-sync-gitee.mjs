@@ -41,7 +41,7 @@ export const TOKEN_FILE = join(homedir(), ".paper_reader", "gitee.token");
 export const MANIFEST_NAME = "latest.json";
 
 const SEMVER = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/u;
-const UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;
+const UPLOAD_TIMEOUT_MS = 60 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 60 * 60 * 1000;
 
 /** 同步失败。message 是给主理人看的一句话，已经不含 token。 */
