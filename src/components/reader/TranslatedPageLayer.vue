@@ -5,6 +5,7 @@
  * 字号按 DOM 实测自适应块高；放不下的先收字号，收到最小可读字号还放不下就把块往下加高
  * （R7/F5 起不设上限：宁可块加高也不许断句），只有加到页底都装不下才截断 +「展开」浮层；
  * 没有译文的块原文照常显示，只给一个微弱的「待译 / 译中」角标。译文里的行内公式（`$…$`）用 KaTeX 排。
+ * 脚注 / 单位编号（sup 片段）按上标排，不并入正文、不撑行高。
  * 几何与译文对位是纯函数（src/reader/translateLayout.ts），这里只做渲染与交互；
  * 坐标是 PDF 用户空间（y 向上），按 scale 换算成屏幕像素。
  */
@@ -12,7 +13,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { enhanceRendered } from "../../ai/render";
 import type { HighlightColor } from "../../api/highlights";
 import AppIcon from "../common/AppIcon.vue";
-import { scanMath, type MathPart } from "../../ai/mathSpans";
+import type { MathPart } from "../../ai/mathSpans";
 import {
   blockViewOf,
   layoutPerf,
@@ -97,7 +98,7 @@ const applyMs = ref(0);
 const overlayMs = ref(0);
 const rows = ref<BlockRow[]>([]);
 
-/** 一个片段在清洗后译文字符串里占的长度：公式按 `$…$` / `$$…$$` 记号计（与 translateLayout 的拼法一致）。 */
+/** 一个片段在上屏文字里占的长度：公式按 `$…$` / `$$…$$` 记号计（与 translateLayout 的拼法一致），上标记号按它的数字计。 */
 function partLength(part: MathPart): number {
   return part.type === "math" ? part.value.length + (part.display ? 4 : 2) : part.value.length;
 }
@@ -126,7 +127,7 @@ function contentPieces(parts: MathPart[], tints: TranslatedTint[]): BlockRow["co
     const start = offset;
     const length = partLength(part);
     offset += length;
-    if (part.type === "math") {
+    if (part.type === "math" || part.type === "sup") {
       pieces.push({ part, tint: tintAt(tints, start, offset) });
       continue;
     }
@@ -170,7 +171,7 @@ function rebuild() {
       minFontPx: round(view.minFontSize * props.scale),
       text: view.text,
       content: contentPieces(view.parts, mark?.tints ?? []),
-      fullParts: scanMath(view.fullText),
+      fullParts: view.fullParts,
       badge: view.badge,
       estimatedTruncated: view.truncated,
       oneLine: view.oneLine,
@@ -620,6 +621,11 @@ const popoverStyle = computed(() => {
             :data-tex="piece.part.value"
             :data-display="piece.part.display ? '1' : undefined"
           ></span
+          ><sup
+            v-else-if="piece.part.type === 'sup'"
+            class="translate-fn"
+            :class="piece.tint ? `tint-${piece.tint}` : ''"
+            >{{ piece.part.value }}</sup
           ><mark v-else-if="piece.tint" class="translate-tint" :class="`tint-${piece.tint}`">{{
             piece.part.value
           }}</mark
@@ -670,6 +676,7 @@ const popoverStyle = computed(() => {
             :data-tex="part.value"
             :data-display="part.display ? '1' : undefined"
           ></span>
+          <sup v-else-if="part.type === 'sup'" class="translate-fn">{{ part.value }}</sup>
           <template v-else>{{ part.value }}</template>
         </template>
       </div>
@@ -728,6 +735,17 @@ const popoverStyle = computed(() => {
 .translate-block.truncated.truncated-x {
   -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
   mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+}
+
+/* 脚注 / 单位编号：原文里就是上标，译文里同样按上标排（v0.4.6 验收第 4 条）；
+   不撑行高——块高按行数量，上标不能把行顶高。 */
+.translate-block .translate-fn,
+.translate-popover-text .translate-fn {
+  font-size: 65%;
+  line-height: 0;
+  vertical-align: baseline;
+  position: relative;
+  top: -0.45em;
 }
 
 .translate-expand {
