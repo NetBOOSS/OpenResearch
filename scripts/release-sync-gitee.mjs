@@ -385,11 +385,15 @@ export async function downloadFromGitHub({
   fetchImpl = fetch,
   apiBase = GITHUB_API,
   webBase = "https://github.com",
+  githubToken,
 }) {
   const [ghOwner, ghRepo] = githubRepo.split("/");
   mkdirSync(dir, { recursive: true });
   const meta = await fetchImpl(`${apiBase}/repos/${ghOwner}/${ghRepo}/releases/tags/${tag}`, {
-    headers: { Accept: "application/vnd.github+json" },
+    headers: {
+      Accept: "application/vnd.github+json",
+      ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
+    },
     signal: AbortSignal.timeout(60_000),
   });
   if (!meta.ok) {
@@ -836,6 +840,7 @@ async function main() {
         log: say,
         apiBase: options.githubApiBase,
         webBase: options.githubWebBase,
+        githubToken: process.env.GITHUB_TOKEN,
       });
       options.manifest = files.manifestPath;
       options.assets = files.assets;

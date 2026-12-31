@@ -49,7 +49,12 @@ function versionOf(tag: string): number[] {
 /** 假 Gitee + 假 GitHub（同一个端口）。记下每个请求，用例据此断言顺序与鉴权。 */
 class FakeHosts {
   releases: FakeRelease[] = [];
-  requests: { method: string; url: string; token: string | null }[] = [];
+  requests: {
+    method: string;
+    url: string;
+    token: string | null;
+    authorization: string | null;
+  }[] = [];
   uploads: { release: string; name: string }[] = [];
   nextId = 1000;
   corruptTar = false;
@@ -162,7 +167,12 @@ class FakeHosts {
     const url = new URL(req.url ?? "/", this.base);
     const method = req.method ?? "GET";
     const queryToken = url.searchParams.get("access_token");
-    this.requests.push({ method, url: `${url.pathname}${url.search}`, token: queryToken });
+    this.requests.push({
+      method,
+      url: `${url.pathname}${url.search}`,
+      token: queryToken,
+      authorization: (req.headers.authorization as string | undefined) ?? null,
+    });
 
     // —— 假 GitHub：/gh-api 与 /gh（302 到 /gh-cdn，走一遍重定向）——
     if (url.pathname === `/gh-api/repos/NetBOOSS/OpenResearch/releases/tags/v0.4.5`) {
@@ -799,6 +809,44 @@ describe("release-sync-gitee：对着假 Gitee 同步一次", () => {
       ),
     ).toBe(true);
     expect(hosts.requests.some((entry) => entry.url.startsWith("/gh-cdn/"))).toBe(true);
+  });
+
+  it("--from-github：GitHub API 元数据请求会带上 Bearer token，避免匿名限流", async () => {
+    hosts.githubAssets = {
+      [TAR]: randomBytes(3000),
+      [SIG]: randomBytes(24),
+      [DMG]: randomBytes(5000),
+      "latest.json": Buffer.from(`${JSON.stringify(githubManifest(), null, 2)}\n`),
+    };
+    const result = await run(
+      [
+        "--tag",
+        "v0.4.5",
+        "--repo",
+        `${OWNER}/${REPO}`,
+        "--from-github",
+        "--api-base",
+        `${base}/api/v5`,
+        "--download-base",
+        base,
+        "--github-api-base",
+        `${base}/gh-api`,
+        "--github-web-base",
+        `${base}/gh`,
+        "--dir",
+        join(work, "downloaded"),
+      ],
+      { GITHUB_TOKEN: "github-token-abc" },
+    );
+    expect(result.err).toBe("");
+    expect(result.code, result.err).toBe(0);
+    expect(
+      hosts.requests.some(
+        (entry) =>
+          entry.url.startsWith("/gh-api/repos/NetBOOSS/OpenResearch/releases/tags/") &&
+          entry.authorization === "Bearer github-token-abc",
+      ),
+    ).toBe(true);
   });
 
   it("--from-github：双平台下载全部附件并保持 GitHub 只读", async () => {
