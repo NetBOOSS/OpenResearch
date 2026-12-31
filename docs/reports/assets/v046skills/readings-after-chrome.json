@@ -1,0 +1,549 @@
+{
+  "catalog": [
+    {
+      "win": {
+        "w": 1280,
+        "h": 800
+      },
+      "dockWidth": 260,
+      "row": {
+        "left": 1033,
+        "right": 1268,
+        "clientWidth": 235,
+        "scrollWidth": 235,
+        "maxScroll": 0,
+        "scrollLeft": 0,
+        "height": 82,
+        "lines": 3,
+        "padLeft": 10,
+        "padRight": 10,
+        "flexWrap": "wrap",
+        "scrollbarWidth": "auto",
+        "hScrollbar": 0
+      },
+      "chips": [
+        {
+          "text": "学术论文写作",
+          "left": 1070,
+          "right": 1152,
+          "top": 572,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "论文评审",
+          "left": 1157,
+          "right": 1217,
+          "top": 572,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "全流程科研管线",
+          "left": 1043,
+          "right": 1136,
+          "top": 599,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "深度研究",
+          "left": 1141,
+          "right": 1201,
+          "top": 599,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "系统综述筛选",
+          "left": 1043,
+          "right": 1125,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        }
+      ],
+      "panel": {
+        "chatScrollHeight": 413,
+        "scopeRow": {
+          "top": 648,
+          "bottom": 684,
+          "left": 1033,
+          "right": 1268,
+          "width": 235,
+          "height": 36
+        },
+        "composer": {
+          "top": 692,
+          "bottom": 788,
+          "left": 1033,
+          "right": 1268,
+          "width": 235,
+          "height": 96
+        },
+        "send": {
+          "top": 760,
+          "bottom": 788,
+          "left": 1240,
+          "right": 1268,
+          "width": 28,
+          "height": 28
+        },
+        "sendInsideWindow": true,
+        "composerInsideWindow": true
+      },
+      "overflow": {
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "theme": "dark",
+        "pageScrollWidth": 1280,
+        "clientWidth": 1280,
+        "counts": {
+          "横向溢出": 0,
+          "截断且无悬停提示": 0,
+          "越界元素": 0
+        },
+        "findings": []
+      },
+      "label": "chrome 1280×800 右栏 260"
+    },
+    {
+      "win": {
+        "w": 1280,
+        "h": 800
+      },
+      "dockWidth": 340,
+      "row": {
+        "left": 953,
+        "right": 1268,
+        "clientWidth": 315,
+        "scrollWidth": 315,
+        "maxScroll": 0,
+        "scrollLeft": 0,
+        "height": 55,
+        "lines": 2,
+        "padLeft": 10,
+        "padRight": 10,
+        "flexWrap": "wrap",
+        "scrollbarWidth": "auto",
+        "hScrollbar": 0
+      },
+      "chips": [
+        {
+          "text": "学术论文写作",
+          "left": 990,
+          "right": 1072,
+          "top": 599,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "论文评审",
+          "left": 1077,
+          "right": 1137,
+          "top": 599,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "全流程科研管线",
+          "left": 1142,
+          "right": 1235,
+          "top": 599,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "深度研究",
+          "left": 963,
+          "right": 1023,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "系统综述筛选",
+          "left": 1028,
+          "right": 1110,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        }
+      ],
+      "panel": {
+        "chatScrollHeight": 440,
+        "scopeRow": {
+          "top": 648,
+          "bottom": 684,
+          "left": 953,
+          "right": 1268,
+          "width": 315,
+          "height": 36
+        },
+        "composer": {
+          "top": 692,
+          "bottom": 788,
+          "left": 953,
+          "right": 1268,
+          "width": 315,
+          "height": 96
+        },
+        "send": {
+          "top": 760,
+          "bottom": 788,
+          "left": 1240,
+          "right": 1268,
+          "width": 28,
+          "height": 28
+        },
+        "sendInsideWindow": true,
+        "composerInsideWindow": true
+      },
+      "overflow": {
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "theme": "dark",
+        "pageScrollWidth": 1280,
+        "clientWidth": 1280,
+        "counts": {
+          "横向溢出": 0,
+          "截断且无悬停提示": 0,
+          "越界元素": 0
+        },
+        "findings": []
+      },
+      "label": "chrome 1280×800 右栏 340"
+    },
+    {
+      "win": {
+        "w": 1280,
+        "h": 800
+      },
+      "dockWidth": 470,
+      "row": {
+        "left": 823,
+        "right": 1268,
+        "clientWidth": 445,
+        "scrollWidth": 445,
+        "maxScroll": 0,
+        "scrollLeft": 0,
+        "height": 28,
+        "lines": 1,
+        "padLeft": 10,
+        "padRight": 10,
+        "flexWrap": "wrap",
+        "scrollbarWidth": "auto",
+        "hScrollbar": 0
+      },
+      "chips": [
+        {
+          "text": "学术论文写作",
+          "left": 860,
+          "right": 942,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "论文评审",
+          "left": 947,
+          "right": 1007,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "全流程科研管线",
+          "left": 1012,
+          "right": 1105,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "深度研究",
+          "left": 1110,
+          "right": 1170,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "系统综述筛选",
+          "left": 1175,
+          "right": 1257,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        }
+      ],
+      "panel": {
+        "chatScrollHeight": 467,
+        "scopeRow": {
+          "top": 648,
+          "bottom": 684,
+          "left": 823,
+          "right": 1268,
+          "width": 445,
+          "height": 36
+        },
+        "composer": {
+          "top": 692,
+          "bottom": 788,
+          "left": 823,
+          "right": 1268,
+          "width": 445,
+          "height": 96
+        },
+        "send": {
+          "top": 760,
+          "bottom": 788,
+          "left": 1240,
+          "right": 1268,
+          "width": 28,
+          "height": 28
+        },
+        "sendInsideWindow": true,
+        "composerInsideWindow": true
+      },
+      "overflow": {
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "theme": "dark",
+        "pageScrollWidth": 1280,
+        "clientWidth": 1280,
+        "counts": {
+          "横向溢出": 0,
+          "截断且无悬停提示": 0,
+          "越界元素": 0
+        },
+        "findings": []
+      },
+      "label": "chrome 1280×800 右栏 470"
+    },
+    {
+      "win": {
+        "w": 1280,
+        "h": 800
+      },
+      "dockWidth": 560,
+      "row": {
+        "left": 733,
+        "right": 1268,
+        "clientWidth": 535,
+        "scrollWidth": 535,
+        "maxScroll": 0,
+        "scrollLeft": 0,
+        "height": 28,
+        "lines": 1,
+        "padLeft": 10,
+        "padRight": 10,
+        "flexWrap": "wrap",
+        "scrollbarWidth": "auto",
+        "hScrollbar": 0
+      },
+      "chips": [
+        {
+          "text": "学术论文写作",
+          "left": 770,
+          "right": 852,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "论文评审",
+          "left": 857,
+          "right": 917,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "全流程科研管线",
+          "left": 922,
+          "right": 1015,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "深度研究",
+          "left": 1020,
+          "right": 1080,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "系统综述筛选",
+          "left": 1085,
+          "right": 1167,
+          "top": 626,
+          "insideRow": true,
+          "textInsideChip": true
+        }
+      ],
+      "panel": {
+        "chatScrollHeight": 467,
+        "scopeRow": {
+          "top": 648,
+          "bottom": 684,
+          "left": 733,
+          "right": 1268,
+          "width": 535,
+          "height": 36
+        },
+        "composer": {
+          "top": 692,
+          "bottom": 788,
+          "left": 733,
+          "right": 1268,
+          "width": 535,
+          "height": 96
+        },
+        "send": {
+          "top": 760,
+          "bottom": 788,
+          "left": 1240,
+          "right": 1268,
+          "width": 28,
+          "height": 28
+        },
+        "sendInsideWindow": true,
+        "composerInsideWindow": true
+      },
+      "overflow": {
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "theme": "dark",
+        "pageScrollWidth": 1280,
+        "clientWidth": 1280,
+        "counts": {
+          "横向溢出": 0,
+          "截断且无悬停提示": 0,
+          "越界元素": 0
+        },
+        "findings": []
+      },
+      "label": "chrome 1280×800 右栏 560"
+    },
+    {
+      "win": {
+        "w": 960,
+        "h": 600
+      },
+      "dockWidth": 260,
+      "row": {
+        "left": 713,
+        "right": 948,
+        "clientWidth": 235,
+        "scrollWidth": 235,
+        "maxScroll": 0,
+        "scrollLeft": 0,
+        "height": 82,
+        "lines": 3,
+        "padLeft": 10,
+        "padRight": 10,
+        "flexWrap": "wrap",
+        "scrollbarWidth": "auto",
+        "hScrollbar": 0
+      },
+      "chips": [
+        {
+          "text": "学术论文写作",
+          "left": 750,
+          "right": 832,
+          "top": 372,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "论文评审",
+          "left": 837,
+          "right": 897,
+          "top": 372,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "全流程科研管线",
+          "left": 723,
+          "right": 816,
+          "top": 399,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "深度研究",
+          "left": 821,
+          "right": 881,
+          "top": 399,
+          "insideRow": true,
+          "textInsideChip": true
+        },
+        {
+          "text": "系统综述筛选",
+          "left": 723,
+          "right": 805,
+          "top": 426,
+          "insideRow": true,
+          "textInsideChip": true
+        }
+      ],
+      "panel": {
+        "chatScrollHeight": 213,
+        "scopeRow": {
+          "top": 448,
+          "bottom": 484,
+          "left": 713,
+          "right": 948,
+          "width": 235,
+          "height": 36
+        },
+        "composer": {
+          "top": 492,
+          "bottom": 588,
+          "left": 713,
+          "right": 948,
+          "width": 235,
+          "height": 96
+        },
+        "send": {
+          "top": 560,
+          "bottom": 588,
+          "left": 920,
+          "right": 948,
+          "width": 28,
+          "height": 28
+        },
+        "sendInsideWindow": true,
+        "composerInsideWindow": true
+      },
+      "overflow": {
+        "viewport": {
+          "w": 960,
+          "h": 600
+        },
+        "theme": "dark",
+        "pageScrollWidth": 960,
+        "clientWidth": 960,
+        "counts": {
+          "横向溢出": 0,
+          "截断且无悬停提示": 0,
+          "越界元素": 0
+        },
+        "findings": []
+      },
+      "label": "chrome 960×600 右栏 260"
+    }
+  ]
+}

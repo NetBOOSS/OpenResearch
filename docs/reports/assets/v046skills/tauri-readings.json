@@ -1,0 +1,123 @@
+{
+  "what": "v0.4.6 验收修正 1：AI 助手「技能」条，真窗口（Tauri / WKWebView，tauri dev，窗口 1280×800，页面 1280×768，dpr 1）读数",
+  "how": "隔离数据目录 com.netboss.paper-reader.v046skills 起 tauri dev；页面里的 devDrive 轮询本机 18010 取步骤；读数在页面里量（getBoundingClientRect）；截图 screencapture -l <窗口号>。修前 = origin/main b7bf279 的样式（flex-wrap: nowrap + scrollbar-width: none），修后 = 本分支。",
+  "row": { "left": 1033, "right": 1268, "note": "右栏 260 时条 1033–1268（235px）；340 时 953–1268（315px）；470 时 823–1268（445px）。条的左右内边距各 10px。" },
+  "before": {
+    "260": {
+      "start": {
+        "flexWrap": "nowrap",
+        "scrollbarWidth": "none",
+        "clientWidth": 235,
+        "scrollWidth": 451,
+        "maxScroll": 216,
+        "scrollLeft": 0,
+        "chips": [
+          { "text": "学术论文写作", "left": 1070.5, "right": 1153.9, "state": "整" },
+          { "text": "论文评审", "left": 1158.9, "right": 1219.9, "state": "整" },
+          { "text": "全流程科研管线", "left": 1224.9, "right": 1319.6, "state": "右边被切 41.6" },
+          { "text": "深度研究", "left": 1324.6, "right": 1385.6, "state": "整枚在条外" },
+          { "text": "系统综述筛选", "left": 1390.6, "right": 1474, "state": "整枚在条外" }
+        ]
+      },
+      "end": {
+        "scrollLeft": 216,
+        "chips": [
+          { "text": "学术论文写作", "left": 854.5, "right": 937.9, "state": "左边被切 178.5" },
+          { "text": "论文评审", "left": 942.9, "right": 1003.9, "state": "左边被切 90.1" },
+          { "text": "全流程科研管线", "left": 1008.9, "right": 1103.6, "state": "左边被切 24.1" },
+          { "text": "深度研究", "left": 1108.6, "right": 1169.6, "state": "整" },
+          { "text": "系统综述筛选", "left": 1174.6, "right": 1258, "state": "整（右端离条边 10px）" }
+        ],
+        "note": "滚到底最后一枚是整的，但左边三枚被切、标题「技能」滚没了；滚动条藏着看不见。"
+      }
+    },
+    "340": {
+      "start": {
+        "flexWrap": "nowrap",
+        "scrollbarWidth": "none",
+        "clientWidth": 315,
+        "scrollWidth": 451,
+        "maxScroll": 136,
+        "scrollLeft": 0,
+        "chips": [
+          { "text": "学术论文写作", "left": 990.5, "right": 1073.9, "state": "整" },
+          { "text": "论文评审", "left": 1078.9, "right": 1139.9, "state": "整" },
+          { "text": "全流程科研管线", "left": 1144.9, "right": 1239.6, "state": "整" },
+          { "text": "深度研究", "left": 1244.6, "right": 1305.6, "state": "右边被切 47.6" },
+          { "text": "系统综述筛选", "left": 1310.6, "right": 1394, "state": "整枚在条外" }
+        ]
+      },
+      "end": {
+        "scrollLeft": 136,
+        "chips": [
+          { "text": "学术论文写作", "left": 854.5, "right": 937.9, "state": "整枚在条外" },
+          { "text": "论文评审", "left": 942.9, "right": 1003.9, "state": "左边被切 10" },
+          { "text": "全流程科研管线", "left": 1008.9, "right": 1103.6, "state": "整" },
+          { "text": "深度研究", "left": 1108.6, "right": 1169.6, "state": "整" },
+          { "text": "系统综述筛选", "left": 1174.6, "right": 1258, "state": "整（右端离条边 10px）" }
+        ]
+      }
+    }
+  },
+  "after": {
+    "260": {
+      "flexWrap": "wrap",
+      "scrollbarWidth": "auto",
+      "clientWidth": 235,
+      "scrollWidth": 235,
+      "maxScroll": 0,
+      "rowHeight": 82,
+      "lines": 3,
+      "chips": [
+        { "text": "学术论文写作", "left": 1070.5, "right": 1153.9, "top": 540 },
+        { "text": "论文评审", "left": 1158.9, "right": 1219.9, "top": 540 },
+        { "text": "全流程科研管线", "left": 1043, "right": 1137.7, "top": 567 },
+        { "text": "深度研究", "left": 1142.7, "right": 1203.7, "top": 567 },
+        { "text": "系统综述筛选", "left": 1043, "right": 1126.5, "top": 594 }
+      ],
+      "panel": {
+        "chatScroll": { "top": 153, "bottom": 534, "height": 381 },
+        "skillRow": { "top": 534, "bottom": 616 },
+        "scopeRow": { "top": 616, "bottom": 652 },
+        "composer": { "top": 660, "bottom": 756 },
+        "send": { "top": 728, "bottom": 756 },
+        "window": { "w": 1280, "h": 768 },
+        "docHorizontalOverflow": false
+      }
+    },
+    "340": {
+      "flexWrap": "wrap",
+      "clientWidth": 315,
+      "scrollWidth": 315,
+      "maxScroll": 0,
+      "rowHeight": 55,
+      "lines": 2,
+      "chips": [
+        { "text": "学术论文写作", "left": 990.5, "right": 1073.9, "top": 567 },
+        { "text": "论文评审", "left": 1078.9, "right": 1139.9, "top": 567 },
+        { "text": "全流程科研管线", "left": 1144.9, "right": 1239.6, "top": 567 },
+        { "text": "深度研究", "left": 963, "right": 1024, "top": 594 },
+        { "text": "系统综述筛选", "left": 1029, "right": 1112.4, "top": 594 }
+      ],
+      "panel": {
+        "chatScroll": { "top": 153, "bottom": 561, "height": 408 },
+        "send": { "top": 728, "bottom": 756 }
+      }
+    },
+    "470": {
+      "flexWrap": "wrap",
+      "rowLeft": 823,
+      "rowRight": 1268,
+      "maxScroll": 0,
+      "rowHeight": 55,
+      "lines": 2,
+      "chips": [
+        { "text": "学术论文写作", "left": 860.5, "right": 943.9, "top": 567 },
+        { "text": "论文评审", "left": 948.9, "right": 1009.9, "top": 567 },
+        { "text": "全流程科研管线", "left": 1014.9, "right": 1109.6, "top": 567 },
+        { "text": "深度研究", "left": 1114.6, "right": 1175.6, "top": 567 },
+        { "text": "系统综述筛选", "left": 833, "right": 916.5, "top": 594 }
+      ]
+    }
+  }
+}

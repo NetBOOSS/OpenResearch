@@ -1,0 +1,59 @@
+v0.4.6 验收修正 1 证据：AI 助手「技能」条最后一项文字被截断
+======================================================================
+
+真窗口：Tauri / WKWebView（tauri dev，隔离数据目录 com.netboss.paper-reader.v046skills，
+窗口 1280×800，页面 1280×768），页面里 devDrive 取步骤、读数，screencapture -l 按窗口号截图。
+浏览器：Playwright Chrome + WebKit（与 Tauri 同族引擎），同一套取证用例
+src/__tests__/overflow/v046SkillsEvidence.test.ts，右栏 260 / 340 / 470 / 560 × 1280×800，
+再加最小窗口 960×600 × 260；假后端 + 真目录（五枚技能名与 Rust 端一致）。
+修前 = origin/main b7bf279（v0.4.6 发布版）的样式；修后 = 本分支。
+
+根因
+----
+修前的技能条是单行横滚：flex-wrap: nowrap + overflow-x: auto + scrollbar-width: none。
+五枚技能名合计约 400px，而右栏 260 / 340 档的条内容宽只有 215 / 295px——不管滚到哪，
+总有一枚在边上被切一半（滚到底时是左边三枚被切、标题「技能」也滚没了）；滚动条又是藏着的，
+看不出能滚，看上去就是「最后一项被截断」。上一轮只修了片被压成省略号（flex:none），
+没改掉「单行放不下」这件事。
+
+修法
+----
+src/components/ai/ChatPanel.vue：.skill-row 改 flex-wrap: wrap（放不下就折行，每枚整张可见），
+去掉 scrollbar-width: none；overflow-x: auto 只留兜底——单片比栏还宽（目录里没有这种名字）时
+才出横滚，走全局那套 10px 细滚动条，滚到底整枚可见。
+
+读数（修前 → 修后）
+-------------------
+真窗口 260：条 clientWidth 235 / scrollWidth 451，maxScroll 216 → 0（折成 3 行，条高 82px）。
+          修前起点：「全流程科研管线」右边被切 41.6px，「深度研究」「系统综述筛选」整枚在条外；
+          修前滚到底：「学术论文写作」「论文评审」「全流程科研管线」左边被切 178.5 / 90.1 / 24.1px。
+          修后：五枚 left/right 全部落在 1043–1258 内（条 1033–1268，内边距 10）。
+真窗口 340：maxScroll 136 → 0（折成 2 行，条高 55px）；修前起点「深度研究」右边被切 47.6px、
+          「系统综述筛选」整枚在条外；修后五枚全部在 963–1239.6 内。
+真窗口 470：maxScroll 0 → 0；修后 2 行，五枚在 833–1175.6 内。
+Chrome   260 / 340：maxScroll 209 / 129 → 0 / 0；修前起点各 3 / 2 枚被切，滚到底各 3 / 2 枚被切。
+Chrome   470 / 560：修前就放得下（maxScroll 0），修后不变（1 行）。
+WebKit   260 / 340：maxScroll 216 / 136 → 0 / 0；修前同真窗口。
+WebKit   470：maxScroll 6 → 0（修前最后一枚右边伸进右内边距 6px，修后折成 2 行）；560：0 → 0。
+最小窗口 960×600 × 260：两引擎修前 maxScroll 209 / 216 → 0；修后 3 行，消息区 213px，
+          作用域行 / 输入区 / 发送钮都在窗口里（发送钮底 588 < 600）。
+AI 面板其他区域（修后，1280×800）：消息区高度 413（260）/ 440（340 / 470）/ 467（560）px，
+          修前 467；作用域行 36px、输入区 96px 不变，发送钮 728–756 都在窗口里；
+          溢出量尺三类（横向溢出 / 截断且无悬停提示 / 越界元素）全部 0 条。
+兜底（目录里塞一枚 30 字长名，260）：条出横滚 maxScroll 175（Chrome）/ 183（WebKit），
+          滚到底长名右端 = 条右端 − 10px（1258 / 1258.2），整段名字在条里；
+          Chrome 滚动条为 overlay（不占高），WebKit 占 10px 高、看得见；修前 scrollbar-width 是 none。
+
+截图（docs/reports/assets/v046skills/）
+---------------------------------------
+真窗口：tauri-before-260-start.jpg / tauri-before-260-end.jpg /
+        tauri-before-340-start.jpg / tauri-before-340-end.jpg /
+        tauri-after-260.jpg / tauri-after-340.jpg / tauri-after-470.jpg
+Chrome ：chrome-before-{260,260-end,340,340-end,470,960x600-260,960x600-260-end}.jpg
+         chrome-after-{260,340,470,560,960x600-260,long-260-end}.jpg
+         整窗：chrome-before-full-340.jpg、chrome-after-full-{260,340,960x600-260}.jpg
+WebKit ：webkit-before-{260,260-end,340,340-end,470,470-end,960x600-260,960x600-260-end}.jpg
+         webkit-after-{260,340,470,560,960x600-260,long-260-end}.jpg
+         整窗：webkit 不另存（真窗口那组就是 WebKit）
+读数 JSON：tauri-readings.json（真窗口）、readings-{before,after}-{chrome,webkit}.json、
+          long-{before,after}-{chrome,webkit}.json（兜底）。
