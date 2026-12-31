@@ -19,7 +19,9 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, ChildStdin, Command};
+#[cfg(unix)]
+use tokio::process::Command;
+use tokio::process::{Child, ChildStdin};
 use tokio::sync::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard, Notify, broadcast, watch};
 use tokio::time::timeout;
 
@@ -695,7 +697,7 @@ pub fn versions_of(message: &WireMessage) -> Option<&HashMap<String, String>> {
 }
 
 /// 测试用的 sidecar 桩：`/bin/sh` 脚本按行协议应答，不依赖 100 MB 的真产物。
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) mod test_support {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
@@ -877,7 +879,7 @@ pub(crate) mod test_support {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::test_support::{Stub, stub, supervisor, wait_for};
     use super::*;

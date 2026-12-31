@@ -4,7 +4,13 @@ fn main() {
     // 真正的产物由 tauri.conf.json 的 beforeBuildCommand / beforeDevCommand 生成；
     // 占位脚本跑起来只会报「未构建」，运行时会走降级直连。
     let triple = std::env::var("TARGET").unwrap_or_else(|_| "aarch64-apple-darwin".to_string());
-    let placeholder = std::path::Path::new("binaries").join(format!("pi-agent-{triple}"));
+    let extension = if triple.contains("windows") {
+        ".exe"
+    } else {
+        ""
+    };
+    let placeholder =
+        std::path::Path::new("binaries").join(format!("pi-agent-{triple}{extension}"));
     if !placeholder.exists() {
         std::fs::create_dir_all("binaries").expect("创建 binaries 目录");
         std::fs::write(

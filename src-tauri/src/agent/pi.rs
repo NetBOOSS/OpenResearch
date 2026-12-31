@@ -519,7 +519,7 @@ fn on_message(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::llm::Endpoint;
