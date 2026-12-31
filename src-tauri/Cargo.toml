@@ -1,6 +1,6 @@
 [package]
 name = "paper_reader"
-version = "0.4.8"
+version = "0.5.0"
 description = "A local-first paper reading app"
 authors = ["paper_reader developers"]
 edition = "2024"
