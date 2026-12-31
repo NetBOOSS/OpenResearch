@@ -266,8 +266,8 @@ describe("ChatPanel：内置科研技能启动器", () => {
   });
 });
 
-describe("ChatPanel：技能条不截断（v0.4.5 验收修正 1）", () => {
-  it("技能片不收缩、不打省略号；整行横向滚动", () => {
+describe("ChatPanel：技能条不截断（v0.4.5 / v0.4.6 验收修正 1）", () => {
+  it("技能片不收缩、不打省略号；放不下就折行，不靠单行横滚", () => {
     const source = readFileSync("src/components/ai/ChatPanel.vue", "utf8");
     const blocks = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
       (match) => match[1],
@@ -275,7 +275,11 @@ describe("ChatPanel：技能条不截断（v0.4.5 验收修正 1）", () => {
     const rules = parseRules(blocks.join("\n")).rules;
     const row = rules.get(".skill-row");
     const chip = rules.get(".skill-chip");
+    // 折行：260 / 340 档的右栏里五枚技能名合计约 400px，单行横滚总有一枚在边上被切一半。
+    expect(row?.get("flex-wrap")).toBe("wrap");
+    // 横滚只留兜底（单片比栏还宽），且不再藏滚动条：兜底真触发时看得到、拖得动。
     expect(row?.get("overflow-x")).toBe("auto");
+    expect(row?.has("scrollbar-width")).toBe(false);
     expect(chip?.get("flex")).toBe("none");
     expect(chip?.get("white-space")).toBe("nowrap");
     expect(chip?.has("text-overflow")).toBe(false);

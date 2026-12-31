@@ -1,0 +1,234 @@
+{
+  "before": {
+    "win": {
+      "w": 1280,
+      "h": 800
+    },
+    "dockWidth": 260,
+    "row": {
+      "left": 1033,
+      "right": 1268,
+      "clientWidth": 235,
+      "scrollWidth": 854,
+      "maxScroll": 619,
+      "scrollLeft": 0,
+      "height": 28,
+      "lines": 1,
+      "padLeft": 10,
+      "padRight": 10,
+      "flexWrap": "nowrap",
+      "scrollbarWidth": "none",
+      "hScrollbar": 0
+    },
+    "chips": [
+      {
+        "text": "学术论文写作",
+        "left": 1070.5,
+        "right": 1153.9,
+        "top": 626,
+        "insideRow": true,
+        "textInsideChip": true
+      },
+      {
+        "text": "论文评审",
+        "left": 1158.9,
+        "right": 1219.9,
+        "top": 626,
+        "insideRow": true,
+        "textInsideChip": true
+      },
+      {
+        "text": "全流程科研管线",
+        "left": 1224.9,
+        "right": 1319.6,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "深度研究",
+        "left": 1324.6,
+        "right": 1385.6,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "系统综述筛选",
+        "left": 1390.6,
+        "right": 1474,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "这是一个特别长的技能名字，用来确认横向滚动到底时整枚都能看见不被截断",
+        "left": 1479,
+        "right": 1877.3,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      }
+    ],
+    "panel": {
+      "chatScrollHeight": 467,
+      "scopeRow": {
+        "top": 648,
+        "bottom": 684,
+        "left": 1033,
+        "right": 1268,
+        "width": 235,
+        "height": 36
+      },
+      "composer": {
+        "top": 692,
+        "bottom": 788,
+        "left": 1033,
+        "right": 1268,
+        "width": 235,
+        "height": 96
+      },
+      "send": {
+        "top": 760,
+        "bottom": 788,
+        "left": 1240,
+        "right": 1268,
+        "width": 28,
+        "height": 28
+      },
+      "sendInsideWindow": true,
+      "composerInsideWindow": true
+    },
+    "overflow": {
+      "viewport": {
+        "w": 1280,
+        "h": 800
+      },
+      "theme": "dark",
+      "pageScrollWidth": 1280,
+      "clientWidth": 1280,
+      "counts": {
+        "横向溢出": 0,
+        "截断且无悬停提示": 0,
+        "越界元素": 0
+      },
+      "findings": []
+    }
+  },
+  "end": {
+    "win": {
+      "w": 1280,
+      "h": 800
+    },
+    "dockWidth": 260,
+    "row": {
+      "left": 1033,
+      "right": 1268,
+      "clientWidth": 235,
+      "scrollWidth": 854,
+      "maxScroll": 619,
+      "scrollLeft": 619,
+      "height": 28,
+      "lines": 1,
+      "padLeft": 10,
+      "padRight": 10,
+      "flexWrap": "nowrap",
+      "scrollbarWidth": "none",
+      "hScrollbar": 0
+    },
+    "chips": [
+      {
+        "text": "学术论文写作",
+        "left": 451.5,
+        "right": 534.9,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "论文评审",
+        "left": 539.9,
+        "right": 600.9,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "全流程科研管线",
+        "left": 605.9,
+        "right": 700.6,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "深度研究",
+        "left": 705.6,
+        "right": 766.6,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "系统综述筛选",
+        "left": 771.6,
+        "right": 855,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      },
+      {
+        "text": "这是一个特别长的技能名字，用来确认横向滚动到底时整枚都能看见不被截断",
+        "left": 860,
+        "right": 1258.3,
+        "top": 626,
+        "insideRow": false,
+        "textInsideChip": true
+      }
+    ],
+    "panel": {
+      "chatScrollHeight": 467,
+      "scopeRow": {
+        "top": 648,
+        "bottom": 684,
+        "left": 1033,
+        "right": 1268,
+        "width": 235,
+        "height": 36
+      },
+      "composer": {
+        "top": 692,
+        "bottom": 788,
+        "left": 1033,
+        "right": 1268,
+        "width": 235,
+        "height": 96
+      },
+      "send": {
+        "top": 760,
+        "bottom": 788,
+        "left": 1240,
+        "right": 1268,
+        "width": 28,
+        "height": 28
+      },
+      "sendInsideWindow": true,
+      "composerInsideWindow": true
+    },
+    "overflow": {
+      "viewport": {
+        "w": 1280,
+        "h": 800
+      },
+      "theme": "dark",
+      "pageScrollWidth": 1280,
+      "clientWidth": 1280,
+      "counts": {
+        "横向溢出": 0,
+        "截断且无悬停提示": 0,
+        "越界元素": 0
+      },
+      "findings": []
+    }
+  }
+}
