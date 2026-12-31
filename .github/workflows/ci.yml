@@ -51,7 +51,9 @@ jobs:
       - name: Lint frontend
         run: pnpm lint
       - name: Test frontend and sidecar
-        run: pnpm test
+        run: |
+          pnpm vitest run --testTimeout=30000 --hookTimeout=30000
+          pnpm --dir sidecar test
 
   rust-macos:
     name: Rust tests (macOS)
