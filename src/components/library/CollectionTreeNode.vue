@@ -19,6 +19,7 @@ import InlineRenameInput from "../common/InlineRenameInput.vue";
 import TreePaperRow from "./TreePaperRow.vue";
 import type { LibraryTreeNode } from "./tree";
 import { showToast } from "../../toast";
+import { fileDrag } from "../../fileDrop";
 
 const props = withDefaults(
   defineProps<{
@@ -42,6 +43,8 @@ const emit = defineEmits<{
   "delete-request": [id: number];
   /** 有文献被拖放到本目录 */
   "drop-paper": [collectionId: number, paperId: number];
+  /** 目录行的「导入文献到此目录」按钮 / 右键菜单（v0.4.7）。 */
+  "import-request": [collectionId: number];
   /** 点了树里的一篇文献（R6-A/E2）：换文献。 */
   "open-paper": [paper: PaperRecord];
 }>();
@@ -96,6 +99,17 @@ function openContextMenu(event: MouseEvent) {
     return;
   }
   contextMenu.value = { x: event.clientX, y: event.clientY };
+}
+
+/** 右键菜单选了一项：导入向上发，重命名走原位输入。 */
+function onContextMenuSelect(key: string) {
+  if (key === "import") {
+    emit("import-request", props.node.id);
+    return;
+  }
+  if (key === "rename") {
+    beginRename();
+  }
 }
 
 /**
@@ -180,8 +194,12 @@ function onRowKeydown(event: KeyboardEvent) {
   <li class="tree-node" :class="{ 'is-open': expanded && hasContent }">
     <div
       class="node-row"
-      :class="{ selected: isSelected(), 'drop-hover': dropHover }"
+      :class="{
+        selected: isSelected(),
+        'drop-hover': dropHover || fileDrag.collectionId === node.id,
+      }"
       :data-testid="`collection-node-${node.id}`"
+      :data-collection-id="node.id"
       tabindex="0"
       @click="onRowClick"
       @dblclick.prevent="beginRename"
@@ -225,6 +243,16 @@ function onRowKeydown(event: KeyboardEvent) {
       <span v-if="editing !== 'rename'" class="node-actions" @click.stop>
         <button
           type="button"
+          class="icon-btn import-action"
+          :data-testid="`collection-import-${node.id}`"
+          title="导入文献到此目录"
+          aria-label="导入文献到此目录"
+          @click="emit('import-request', node.id)"
+        >
+          <AppIcon name="upload" :size="13" />
+        </button>
+        <button
+          type="button"
           class="icon-btn mini"
           :data-testid="`collection-add-${node.id}`"
           title="新建子目录"
@@ -261,9 +289,16 @@ function onRowKeydown(event: KeyboardEvent) {
       :open="contextMenu !== null"
       :x="contextMenu?.x ?? 0"
       :y="contextMenu?.y ?? 0"
-      :items="[{ key: 'rename', label: '重命名', title: '原位改这个名字' }]"
+      :items="[
+        {
+          key: 'import',
+          label: '导入文献到此目录…',
+          title: '选择 PDF 导入到这个目录',
+        },
+        { key: 'rename', label: '重命名', title: '原位改这个名字' },
+      ]"
       :test-id="`collection-menu-${node.id}`"
-      @select="beginRename()"
+      @select="onContextMenuSelect"
       @close="contextMenu = null"
     />
 
@@ -292,6 +327,7 @@ function onRowKeydown(event: KeyboardEvent) {
           @rename-paper="(paper, title) => emit('rename-paper', paper, title)"
           @delete-request="(id) => emit('delete-request', id)"
           @drop-paper="(collectionId, paperId) => emit('drop-paper', collectionId, paperId)"
+          @import-request="(collectionId) => emit('import-request', collectionId)"
           @open-paper="(paper) => emit('open-paper', paper)"
         />
       </ul>
@@ -419,6 +455,13 @@ function onRowKeydown(event: KeyboardEvent) {
 .node-row.selected .node-actions,
 .node-row:focus-within .node-actions {
   opacity: 1;
+}
+
+/* 钮本身可点；容器（含左侧渐变垫层）不拦行点击——否则行中心的点击会落在垫层上，
+   目录行选不中（v0.4.7 加了第 4 枚 28px 导入钮后垫层更宽，实测挡住了行中心）。 */
+.node-row:hover .node-actions .icon-btn,
+.node-row.selected .node-actions .icon-btn,
+.node-row:focus-within .node-actions .icon-btn {
   pointer-events: auto;
 }
 
@@ -440,6 +483,17 @@ function onRowKeydown(event: KeyboardEvent) {
 .node-actions .mini {
   width: 22px;
   height: 22px;
+}
+
+/* 目录行的「导入文献到此目录」：28×28（v0.4.7），与右键菜单同一入口。 */
+.node-actions .import-action {
+  width: 28px;
+  height: 28px;
+  color: var(--fg-2);
+}
+
+.node-actions .import-action:hover {
+  color: var(--fg);
 }
 
 .node-edit {

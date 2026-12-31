@@ -1918,7 +1918,7 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
         });
         let _ = std::fs::remove_file(&downloaded);
         match outcome {
-            Ok(crate::paper::import::ImportOutcome::Added { paper_id }) => {
+            Ok(crate::paper::import::ImportOutcome::Added { paper_id, .. }) => {
                 added += 1;
                 if first_added.is_none() {
                     first_added = Some(paper_id);
@@ -1932,7 +1932,7 @@ fn import_papers(context: &ToolContext<'_>, args: &Value) -> Result<String, Stri
                     item.describe()
                 ));
             }
-            Ok(crate::paper::import::ImportOutcome::Duplicate { existing_id }) => {
+            Ok(crate::paper::import::ImportOutcome::Duplicate { existing_id, .. }) => {
                 duplicates += 1;
                 out.push_str(&format!(
                     "• {}：库里已有同一份文件（id={existing_id}），跳过。\n",

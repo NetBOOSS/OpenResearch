@@ -9,6 +9,7 @@ import { buildCollectionTree, type Collection, type PaperScope } from "../../../
 import type { PaperRecord } from "../../../api/library";
 import { attachPapers, papersByCollection } from "../tree";
 import { clearToasts, toasts } from "../../../toast";
+import { fileDrag } from "../../../fileDrop";
 
 // 聚焦类用例会把组件挂到真实文档上（不挂在文档里 focus() 不生效），用完必须摘掉。
 enableAutoUnmount(afterEach);
@@ -21,11 +22,16 @@ const mocks = vi.hoisted(() => ({
   deleteCollection: vi.fn(),
   movePaper: vi.fn(),
   listPapers: vi.fn(),
+  importPdfs: vi.fn(),
+  pickPdfFiles: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
   movePaper: mocks.movePaper,
   listPapers: mocks.listPapers,
+  importPdfs: mocks.importPdfs,
+  pickPdfFiles: mocks.pickPdfFiles,
+  filterPdfPaths: (paths: string[]) => paths.filter((p) => p.toLowerCase().endsWith(".pdf")),
 }));
 
 // 左栏的「科研对话」分组（三期 R4/T3）在 R5-A/A2 移到了右栏 AI 助手的历史会话区；
@@ -69,6 +75,8 @@ beforeEach(() => {
   mocks.listCollections.mockResolvedValue(treeFixture);
   mocks.listPapers.mockResolvedValue([]);
   clearToasts();
+  fileDrag.active = false;
+  fileDrag.collectionId = null;
 });
 
 describe("buildCollectionTree（纯函数）", () => {
@@ -176,6 +184,41 @@ describe("CollectionTreeNode", () => {
     const wrapper = mountNode();
     await wrapper.find('[data-testid="collection-delete-1"]').trigger("click");
     expect(wrapper.emitted("delete-request")?.[0]).toEqual([1]);
+  });
+
+  it("v0.4.7：行内「导入文献到此目录」按钮 28×28，点击 emit import-request", async () => {
+    const wrapper = mountNode();
+    const button = wrapper.find('[data-testid="collection-import-1"]');
+    expect(button.exists()).toBe(true);
+    expect(button.attributes("title")).toBe("导入文献到此目录");
+    expect(button.element.className).toContain("import-action");
+
+    await button.trigger("click");
+    expect(wrapper.emitted("import-request")?.[0]).toEqual([1]);
+  });
+
+  it("v0.4.7：右键菜单有「导入文献到此目录…」，选它 emit import-request", async () => {
+    const wrapper = mountNode();
+    await wrapper.find('[data-testid="collection-node-1"]').trigger("contextmenu", {
+      clientX: 120,
+      clientY: 80,
+    });
+    const item = wrapper.find('[data-testid="collection-menu-1-import"]');
+    expect(item.exists()).toBe(true);
+    expect(item.text()).toContain("导入文献到此目录");
+    await item.trigger("click");
+    expect(wrapper.emitted("import-request")?.[0]).toEqual([1]);
+  });
+
+  it("v0.4.7：系统文件拖到目录行时按 fileDrag 高亮该行", async () => {
+    const wrapper = mountNode();
+    const row = wrapper.find('[data-testid="collection-node-1"]');
+    expect(row.classes()).not.toContain("drop-hover");
+
+    fileDrag.active = true;
+    fileDrag.collectionId = 1;
+    await flushPromises();
+    expect(row.classes()).toContain("drop-hover");
   });
 
   it("v0.4.6 #5：双击 / F2 / 右键「重命名」都能开始；没有叉号、不新增行", async () => {
@@ -422,6 +465,20 @@ describe("LibrarySidebar", () => {
     expect(mocks.createCollection).toHaveBeenCalledWith(null, "新根");
     expect(wrapper.find('[data-testid="collection-node-5"]').text()).toContain("新根");
     expect(wrapper.emitted("changed")).toHaveLength(1);
+  });
+
+  it("v0.4.7：目录行的导入入口选文件后，逐文件导入到该目录并刷新树", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/paper.pdf"]);
+    mocks.importPdfs.mockResolvedValue([{ status: "added", paperId: 9 }]);
+    const wrapper = mount(LibrarySidebar, { props: { selected: { kind: "all" } } });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="collection-import-1"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/paper.pdf"], 1);
+    // 导入成功后树重读（文献数要变）。
+    expect(mocks.listCollections).toHaveBeenCalled();
   });
 
   it("删除目录：级联提示含子目录与文献数，确认后调用删除并刷新", async () => {
@@ -739,7 +796,7 @@ describe("目录行操作钮在文档流外（样式护栏）", () => {
     expect(styles.get(".node-actions")?.get("display")).not.toBe("none");
   });
 
-  it("悬停 / 选中 / 焦点落在钮上三种情况显形：只动 opacity 与 pointer-events，不碰排版", () => {
+  it("悬停 / 选中 / 焦点落在钮上三种情况显形：只动 opacity，不碰排版", () => {
     for (const selector of [
       ".node-row:hover .node-actions",
       ".node-row.selected .node-actions",
@@ -748,14 +805,24 @@ describe("目录行操作钮在文档流外（样式护栏）", () => {
       const rule = styles.get(selector);
       expect(rule, `找不到规则 ${selector}`).toBeDefined();
       expect(rule!.get("opacity")).toBe("1");
-      expect(rule!.get("pointer-events")).toBe("auto");
+      // 容器保持 click-through：垫层不挡行点击（v0.4.7 第 4 枚 28px 导入钮让垫层更宽）。
+      expect(rule!.get("pointer-events")).toBeUndefined();
       // 显形的规则里只许出现这几个属性：再多一个管排版的（display / position / flex …），行就会变形。
       expect(
-        [...rule!.keys()].filter(
-          (property) => !["opacity", "pointer-events", "background"].includes(property),
-        ),
+        [...rule!.keys()].filter((property) => !["opacity", "background"].includes(property)),
       ).toEqual([]);
     }
+  });
+
+  it("可点的是钮本身：三种显形状态下钮的 pointer-events 都是 auto，容器仍是 none", () => {
+    for (const selector of [
+      ".node-row:hover .node-actions .icon-btn",
+      ".node-row.selected .node-actions .icon-btn",
+      ".node-row:focus-within .node-actions .icon-btn",
+    ]) {
+      expect(styles.get(selector)?.get("pointer-events"), selector).toBe("auto");
+    }
+    expect(styles.get(".node-actions")?.get("pointer-events")).toBe("none");
   });
 
   it("钮底下垫的渐变跟着行的底色走：行有提亮时，垫层里补同一层提亮", () => {

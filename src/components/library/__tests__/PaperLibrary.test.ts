@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   pickPdfFiles: vi.fn(),
   updatePaper: vi.fn(),
   deletePaper: vi.fn(),
+  movePaper: vi.fn(),
 }));
 
 vi.mock("../../../api/library", () => ({
@@ -21,6 +22,7 @@ vi.mock("../../../api/library", () => ({
   pickPdfFiles: mocks.pickPdfFiles,
   updatePaper: mocks.updatePaper,
   deletePaper: mocks.deletePaper,
+  movePaper: mocks.movePaper,
   filterPdfPaths: (paths: string[]) => paths.filter((p) => p.toLowerCase().endsWith(".pdf")),
 }));
 
@@ -51,6 +53,168 @@ function paper(overrides: Partial<PaperRecord>): PaperRecord {
 // 菜单类用例要把组件挂在真实文档上（焦点、点外面）：用完清掉。
 afterEach(() => {
   document.body.innerHTML = "";
+});
+
+describe("PaperLibrary v0.4.7：目录导入的进度、停止、重试与重复", () => {
+  it("工具条按钮的 tooltip 写明落点：全部文献 / 未分组 → 未分组", async () => {
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-button"]').attributes("title")).toBe("导入到未分组");
+  });
+
+  it("工具条按钮的 tooltip 写明落点：目录范围内 → 目录名", async () => {
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-button"]').attributes("title")).toContain("导入到「");
+  });
+
+  it("选中的全是非 PDF：不发起导入，提示并列出被拒文件名", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/notes.txt", "/a/cover.png"]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.importPdfs).not.toHaveBeenCalled();
+    const rejected = wrapper.find('[data-testid="import-rejected"]');
+    expect(rejected.text()).toContain("notes.txt");
+    expect(rejected.text()).toContain("cover.png");
+  });
+
+  it("混传：非 PDF 只提示，PDF 逐个调用 importPdfs", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/p1.pdf", "/a/notes.txt", "/a/p2.pdf"]);
+    mocks.importPdfs.mockResolvedValue({ status: "added", paperId: 1 });
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.importPdfs).toHaveBeenCalledTimes(2);
+    expect(mocks.importPdfs).toHaveBeenNthCalledWith(1, ["/a/p1.pdf"], null);
+    expect(mocks.importPdfs).toHaveBeenNthCalledWith(2, ["/a/p2.pdf"], null);
+    expect(wrapper.find('[data-testid="import-rejected"]').text()).toContain("notes.txt");
+  });
+
+  it("停止只停剩余：当前文件处理完收尾，已入库的不回滚", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/p1.pdf", "/a/p2.pdf", "/a/p3.pdf"]);
+    let releaseFirst: (value: unknown) => void = () => {};
+    mocks.importPdfs.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = resolve;
+        }),
+    );
+    mocks.importPdfs.mockResolvedValue({ status: "added", paperId: 2 });
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-current"]').text()).toContain("p1.pdf");
+
+    await wrapper.find('[data-testid="import-stop"]').trigger("click");
+    releaseFirst([{ status: "added", paperId: 1 }]);
+    await flushPromises();
+
+    expect(mocks.importPdfs).toHaveBeenCalledTimes(1);
+    const summary = wrapper.find('[data-testid="import-summary"]').text();
+    expect(summary).toContain("成功 1");
+    expect(summary).toContain("未处理 2");
+  });
+
+  it("单篇失败重试：只重试那一篇，成功后汇总更新", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/bad.pdf"]);
+    mocks.importPdfs.mockResolvedValueOnce([
+      { status: "failed", message: "/a/bad.pdf：不是有效的 PDF 文件" },
+    ]);
+    mocks.importPdfs.mockResolvedValueOnce([{ status: "added", paperId: 5 }]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("不是有效的 PDF 文件");
+
+    await wrapper.find('[data-testid="import-retry-one"]').trigger("click");
+    await flushPromises();
+
+    expect(mocks.importPdfs).toHaveBeenCalledTimes(2);
+    expect(mocks.importPdfs).toHaveBeenLastCalledWith(["/a/bad.pdf"], null);
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("成功 1");
+  });
+
+  it("重复项提示所在目录，并给「移动到本目录」动作（只调 move_paper）", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/dup.pdf"]);
+    mocks.importPdfs.mockResolvedValue([
+      {
+        status: "duplicate",
+        existingId: 7,
+        collectionId: 3,
+        collectionName: "知识图谱",
+      },
+    ]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("知识图谱");
+
+    await wrapper.find('[data-testid="import-move-to-target"]').trigger("click");
+    await flushPromises();
+    expect(mocks.movePaper).toHaveBeenCalledWith(7, null);
+    expect(wrapper.find('[data-testid="import-move-to-target"]').exists()).toBe(false);
+  });
+
+  it("重复项已在本目录时不显示「移动到本目录」", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/dup.pdf"]);
+    mocks.importPdfs.mockResolvedValue([
+      {
+        status: "duplicate",
+        existingId: 7,
+        collectionId: 3,
+        collectionName: "知识图谱",
+      },
+    ]);
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="import-move-to-target"]').exists()).toBe(false);
+  });
+
+  it("目录被删：失败原因原样显示「目标目录不存在」", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/late.pdf"]);
+    mocks.importPdfs.mockResolvedValue([
+      { status: "failed", message: "/a/late.pdf：目标目录不存在（id=3），可能已被删除" },
+    ]);
+    const wrapper = mount(PaperLibrary, { props: { scope: { kind: "collection", id: 3 } } });
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("目标目录不存在");
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("失败 1");
+  });
+
+  it("确是 PDF 但元数据读不出：照常入库并给 warn 文案", async () => {
+    mocks.pickPdfFiles.mockResolvedValue(["/a/bare.pdf"]);
+    mocks.importPdfs.mockResolvedValue([{ status: "added", paperId: 6, metadataMissing: true }]);
+    const wrapper = mount(PaperLibrary);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="import-button"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("成功 1");
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain(
+      "已导入，但未能读取标题/作者",
+    );
+  });
 });
 
 // 每个用例之后把挂过的组件卸掉。「检索框」那几条用真定时器打了检索词就走，组件不卸载的话
@@ -123,10 +287,13 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
 
-    expect(mocks.importPdfs).toHaveBeenCalledWith(["/a/p1.pdf", "/a/p2.pdf", "/a/p3.pdf"], null);
-    const notices = wrapper.findAll('[data-testid="import-notice"]');
-    expect(notices).toHaveLength(3);
-    expect(notices[0].text()).toBe("导入成功");
+    // 逐文件调用（一次一个路径）：数据库锁从整批缩到单文件。
+    expect(mocks.importPdfs).toHaveBeenNthCalledWith(1, ["/a/p1.pdf"], null);
+    expect(mocks.importPdfs).toHaveBeenNthCalledWith(2, ["/a/p2.pdf"], null);
+    expect(mocks.importPdfs).toHaveBeenNthCalledWith(3, ["/a/p3.pdf"], null);
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("成功 3");
+    expect(wrapper.findAll('[data-testid="import-file-row"]')).toHaveLength(3);
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("导入成功");
     expect(wrapper.find('[data-testid="paper-row-3"]').exists()).toBe(true);
     // 导入有增删后发 changed（R6-A/E2）：左栏的混排树里有文献行，App 据此刷新左栏。
     expect(wrapper.emitted("changed")).toHaveLength(1);
@@ -141,7 +308,8 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="import-notice"]').text()).toContain("已存在");
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("重复 1");
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("已跳过");
   });
 
   it("导入失败显示原因", async () => {
@@ -153,7 +321,8 @@ describe("PaperLibrary", () => {
     await wrapper.find('[data-testid="import-button"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="import-notice"]').text()).toContain("导入失败");
+    expect(wrapper.find('[data-testid="import-summary"]').text()).toContain("失败 1");
+    expect(wrapper.find('[data-testid="import-file-row"]').text()).toContain("不是可读的文件");
   });
 
   it("拖入路径只保留 PDF，非 PDF 不发起导入", async () => {

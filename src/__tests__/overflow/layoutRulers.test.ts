@@ -200,7 +200,10 @@ function readTreeRows() {
           visible: style.display !== "none" && Number(style.opacity) > 0,
           position: style.position,
           opacity: style.opacity,
-          pointerEvents: style.pointerEvents,
+          // 容器故意是 click-through（v0.4.7：垫层不挡行点击），可点的是里面的钮。
+          pointerEvents: buttons[0]
+            ? getComputedStyle(buttons[0]).pointerEvents
+            : style.pointerEvents,
           buttons: buttons.length,
           buttonsInsideRow:
             boxes.length > 0 &&
@@ -437,7 +440,7 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3�
             "鼠标不在树上，起步不该有行亮着",
           ).toBe(true);
 
-          /** 这一行自己的三项 + 别的行的位置，都要和没悬停时一样。 */
+          /** 这一行自己的四项（导入 / 新建 / 重命名 / 删除）+ 别的行的位置，都要和没悬停时一样。 */
           const expectUndeformed = (
             stage: string,
             during: TreeRowReading[],
@@ -471,7 +474,7 @@ describe.skipIf(browser === null || BRIDGE !== "")("版面量尺（P5B1/A1–A3�
             ).toBe(true);
             expect(row.actions!.pointerEvents, `${stage}：钮看得见却点不着`).toBe("auto");
             expect(row.actions!.position, `${stage}：钮还在文档流里，会撑行高`).toBe("absolute");
-            expect(row.actions!.buttons).toBe(3);
+            expect(row.actions!.buttons).toBe(4);
             expect(row.actions!.buttonsInsideRow, `${stage}：钮伸出行盒`).toBe(true);
           };
 

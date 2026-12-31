@@ -11,7 +11,7 @@
  * 可以收起成一条窄栏（collapsed），把宽度让给阅读区；收起只是换一副模板，目录树、
  * 新建输入框这些状态都还在，展开即恢复。收不收起由 App 记在本地。
  */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import {
   type DeletePreview,
   type PaperScope,
@@ -22,7 +22,13 @@ import {
   listCollections,
   renameCollection,
 } from "../../api/collections";
-import { type PaperRecord, listPapers, movePaper, updatePaper } from "../../api/library";
+import {
+  type PaperRecord,
+  listPapers,
+  movePaper,
+  pickPdfFiles,
+  updatePaper,
+} from "../../api/library";
 import { setTheme, theme, type ThemeName, type ThemePreference } from "../../theme";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
@@ -31,6 +37,7 @@ import CollectionTreeNode from "../library/CollectionTreeNode.vue";
 import TreePaperRow from "../library/TreePaperRow.vue";
 import { type LibraryTreeNode, attachPapers, papersByCollection } from "../library/tree";
 import { showToast } from "../../toast";
+import { importChangedTick, importRunning, runImport } from "../../importFlow";
 
 const props = withDefaults(
   defineProps<{
@@ -83,6 +90,12 @@ const deletePreview = ref<DeletePreview | null>(null);
 const isAll = computed(() => props.selected.kind === "all");
 
 onMounted(refresh);
+
+/** 目录行 / 右键 / 拖到目录上的导入收尾后刷新树（文献数与目录行都跟着变）。 */
+watch(importChangedTick, () => {
+  void refresh();
+  emit("changed");
+});
 
 /** 目录树这头的刷新入口（App 在文献列表增删 / 移动后会调）。 */
 defineExpose({ refresh });
@@ -222,6 +235,18 @@ async function handleDropPaper(targetCollection: number | null, paperId: number)
     emit("changed");
   } catch (e) {
     errorMessage.value = `移动文献失败：${String(e)}`;
+  }
+}
+
+/** 目录行的「导入文献到此目录」：系统文件框选 PDF，落点就是这个目录。 */
+async function handleImportRequest(collectionId: number) {
+  if (importRunning.value) {
+    showToast("已有导入在进行中，等它结束再试");
+    return;
+  }
+  const paths = await pickPdfFiles();
+  if (paths && paths.length > 0) {
+    await runImport(paths, collectionId);
   }
 }
 
@@ -459,6 +484,7 @@ function onSelect(scope: PaperScope) {
             @rename-paper="handlePaperRename"
             @delete-request="requestDelete"
             @drop-paper="(collectionId, paperId) => handleDropPaper(collectionId, paperId)"
+            @import-request="handleImportRequest"
             @open-paper="(paper) => emit('open-paper', paper)"
           />
           <!-- 未分组的文献（R6-A/E2 拍板）：排根层，与根目录混排。 -->

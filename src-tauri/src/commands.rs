@@ -148,7 +148,7 @@ pub fn import_pdfs(
         })
         .inspect(|outcome| {
             // 导入成功即自动入队抽取（四期 M1；设置里关掉总开关则不排）。
-            if let crate::paper::import::ImportOutcome::Added { paper_id } = outcome {
+            if let crate::paper::import::ImportOutcome::Added { paper_id, .. } = outcome {
                 let _ = crate::brain::queue::enqueue_auto(&conn, *paper_id);
             }
         })

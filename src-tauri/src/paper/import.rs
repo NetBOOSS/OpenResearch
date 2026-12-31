@@ -20,10 +20,20 @@ use crate::storage::{self, PAPERS_SUBDIR};
     rename_all_fields = "camelCase"
 )]
 pub enum ImportOutcome {
-    /// 成功入库。
-    Added { paper_id: i64 },
-    /// 内容哈希已存在，跳过（前端提示"已存在"）。
-    Duplicate { existing_id: i64 },
+    /// 成功入库。`metadata_missing` = 文件确实是 PDF，但标题 / 作者都没读出来
+    /// （前端提示"已导入，但未能读取标题/作者"）。
+    Added {
+        paper_id: i64,
+        metadata_missing: bool,
+    },
+    /// 内容哈希已存在，跳过（前端提示"已存在"并给出所在目录，可「移动到本目录」）。
+    Duplicate {
+        existing_id: i64,
+        /// 那篇已有文献所在的目录（None = 未分组）。
+        collection_id: Option<i64>,
+        /// 目录名快照（目录被删后仍能显示当时的名字；None = 未分组）。
+        collection_name: Option<String>,
+    },
     /// 导入失败，附原因。
     Failed { message: String },
 }
@@ -85,6 +95,13 @@ fn import_pdf_inner(
         }
     };
 
+    // 魔数校验：复制前读文件头。扩展名是 .pdf 但内容不是 PDF 的按失败处理，不入库。
+    if !has_pdf_magic(src_path) {
+        return ImportOutcome::Failed {
+            message: "不是有效的 PDF 文件".to_string(),
+        };
+    }
+
     let hash = match sha256_hex(src_path) {
         Ok(hash) => hash,
         Err(e) => {
@@ -102,16 +119,23 @@ fn import_pdf_inner(
     }
 
     // 内容查重：同一份文件（无论文件名）只入库一次。
-    let existing: Option<i64> = conn
+    let existing: Option<(i64, Option<i64>, Option<String>)> = conn
         .query_row(
-            "SELECT id FROM papers WHERE file_hash = ?1",
+            "SELECT p.id, p.collection_id, c.name
+             FROM papers p
+             LEFT JOIN collections c ON c.id = p.collection_id
+             WHERE p.file_hash = ?1",
             [&hash],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
         .unwrap_or(None);
-    if let Some(existing_id) = existing {
-        return ImportOutcome::Duplicate { existing_id };
+    if let Some((existing_id, collection_id, collection_name)) = existing {
+        return ImportOutcome::Duplicate {
+            existing_id,
+            collection_id,
+            collection_name,
+        };
     }
 
     let dest_abs = destination_path(library_root, &hash, Path::new(file_name));
@@ -156,7 +180,28 @@ fn import_pdf_inner(
 
     ImportOutcome::Added {
         paper_id: conn.last_insert_rowid(),
+        metadata_missing: meta.title.trim().is_empty() && meta.authors.trim().is_empty(),
     }
+}
+
+/// 文件头是不是 PDF：读前 1 KiB，跳过前导空白后必须以 `%PDF` 开头。
+/// 在复制前调用，非 PDF 不入库也不占 `papers/`。
+fn has_pdf_magic(path: &Path) -> bool {
+    use std::io::Read;
+
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut buffer = [0u8; 1024];
+    let Ok(read) = file.read(&mut buffer) else {
+        return false;
+    };
+    let head = &buffer[..read];
+    let start = head
+        .iter()
+        .position(|byte| !byte.is_ascii_whitespace())
+        .unwrap_or(head.len());
+    head[start..].starts_with(b"%PDF")
 }
 
 /// 目标文件名规则：保留原文件名；若 papers/ 里已有同名但内容不同的文件，
@@ -225,16 +270,29 @@ mod tests {
     /// 枚举上的 `rename_all` 只管变体名，字段名得另外声明——漏了的话前端读到的全是 undefined。
     #[test]
     fn import_outcome_is_camel_case_on_the_wire() {
-        let added = serde_json::to_value(ImportOutcome::Added { paper_id: 4 }).expect("json");
+        let added = serde_json::to_value(ImportOutcome::Added {
+            paper_id: 4,
+            metadata_missing: false,
+        })
+        .expect("json");
         assert_eq!(
             added,
-            serde_json::json!({ "status": "added", "paperId": 4 })
+            serde_json::json!({ "status": "added", "paperId": 4, "metadataMissing": false })
         );
-        let duplicate =
-            serde_json::to_value(ImportOutcome::Duplicate { existing_id: 2 }).expect("json");
+        let duplicate = serde_json::to_value(ImportOutcome::Duplicate {
+            existing_id: 2,
+            collection_id: Some(7),
+            collection_name: Some("知识图谱".to_string()),
+        })
+        .expect("json");
         assert_eq!(
             duplicate,
-            serde_json::json!({ "status": "duplicate", "existingId": 2 })
+            serde_json::json!({
+                "status": "duplicate",
+                "existingId": 2,
+                "collectionId": 7,
+                "collectionName": "知识图谱"
+            })
         );
         let failed = serde_json::to_value(ImportOutcome::Failed {
             message: "读不了".to_string(),
@@ -253,7 +311,7 @@ mod tests {
         let src = make_pdf(&src_dir, "My Paper.pdf", b"unique-content-1");
 
         let outcome = import_pdf(&conn, &root, &src, None);
-        let ImportOutcome::Added { paper_id } = outcome else {
+        let ImportOutcome::Added { paper_id, .. } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
         assert!(paper_id > 0);
@@ -295,7 +353,7 @@ mod tests {
             ImportOutcome::Added { .. }
         ));
         let second = import_pdf(&conn, &root, &src, None);
-        let ImportOutcome::Duplicate { existing_id } = second else {
+        let ImportOutcome::Duplicate { existing_id, .. } = second else {
             panic!("expected Duplicate, got {second:?}");
         };
         assert_eq!(existing_id, 1);
@@ -396,7 +454,7 @@ mod tests {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/1706.03762.pdf");
 
         let outcome = import_pdf(&conn, &root, &fixture, None);
-        let ImportOutcome::Added { paper_id } = outcome else {
+        let ImportOutcome::Added { paper_id, .. } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
 
@@ -435,7 +493,7 @@ mod tests {
         let src = make_pdf(&src_dir, "rotate.pdf", b"unique-content-target");
 
         let outcome = import_pdf(&conn, &root, &src, Some(4));
-        let ImportOutcome::Added { paper_id } = outcome else {
+        let ImportOutcome::Added { paper_id, .. } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
         assert_eq!(collection_id_of(&conn, paper_id), Some(4));
@@ -454,7 +512,7 @@ mod tests {
         let src = make_pdf(&src_dir, "anywhere.pdf", b"unique-content-nocollection");
 
         let outcome = import_pdf(&conn, &root, &src, None);
-        let ImportOutcome::Added { paper_id } = outcome else {
+        let ImportOutcome::Added { paper_id, .. } = outcome else {
             panic!("expected Added, got {outcome:?}");
         };
         assert_eq!(collection_id_of(&conn, paper_id), None);
@@ -482,5 +540,90 @@ mod tests {
             0,
             "失败必须发生在复制之前，papers/ 不该有文件"
         );
+    }
+
+    /// 魔数校验：扩展名是 .pdf、内容不是 PDF 的文件在复制前失败，文案明确。
+    #[test]
+    fn non_pdf_content_fails_before_copying() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        storage::ensure_library_dirs(&root).expect("ensure dirs");
+        let src = src_dir.join("fake.pdf");
+        std::fs::write(&src, b"not a pdf at all, just some text").expect("write fake");
+
+        let outcome = import_pdf(&conn, &root, &src, None);
+        let ImportOutcome::Failed { message } = outcome else {
+            panic!("expected Failed, got {outcome:?}");
+        };
+        assert!(
+            message.contains("不是有效的 PDF 文件"),
+            "message: {message}"
+        );
+        assert_eq!(papers_count(&conn), 0);
+        assert_eq!(
+            std::fs::read_dir(storage::papers_dir(&root))
+                .expect("read")
+                .count(),
+            0
+        );
+    }
+
+    /// 元数据读不出来但文件确实是 PDF：照常入库，`metadataMissing` 标记给前端提示。
+    #[test]
+    fn valid_pdf_without_metadata_is_added_with_warning() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        // 只有 %PDF 头、没有 Info 字典和可读文本的裸 PDF。
+        let src = make_pdf(&src_dir, "bare.pdf", b"1 0 obj\n<<>>\nendobj\n");
+
+        let outcome = import_pdf(&conn, &root, &src, None);
+        let ImportOutcome::Added {
+            paper_id,
+            metadata_missing,
+        } = outcome
+        else {
+            panic!("expected Added, got {outcome:?}");
+        };
+        assert!(paper_id > 0);
+        assert!(metadata_missing, "bare PDF should be flagged");
+        let (title, authors): (String, String) = conn
+            .query_row(
+                "SELECT title, authors FROM papers WHERE id = ?1",
+                [paper_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .expect("query");
+        assert_eq!(title, "");
+        assert_eq!(authors, "");
+    }
+
+    /// 重复命中时把已有文献所在目录一起带回，前端才能提示「在哪个目录」并给移动动作。
+    #[test]
+    fn duplicate_reports_existing_collection() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (conn, root, src_dir) = setup_at(dir.path());
+        conn.execute(
+            "INSERT INTO collections(id, name) VALUES (4, '知识图谱')",
+            [],
+        )
+        .expect("seed collection");
+        let src = make_pdf(&src_dir, "dup.pdf", b"unique-content-dup-collection");
+        assert!(matches!(
+            import_pdf(&conn, &root, &src, Some(4)),
+            ImportOutcome::Added { .. }
+        ));
+
+        let outcome = import_pdf(&conn, &root, &src, Some(4));
+        let ImportOutcome::Duplicate {
+            existing_id,
+            collection_id,
+            collection_name,
+        } = outcome
+        else {
+            panic!("expected Duplicate, got {outcome:?}");
+        };
+        assert_eq!(existing_id, 1);
+        assert_eq!(collection_id, Some(4));
+        assert_eq!(collection_name.as_deref(), Some("知识图谱"));
     }
 }

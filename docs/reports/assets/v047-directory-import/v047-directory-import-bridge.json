@@ -1,0 +1,74 @@
+{
+  "A": {
+    "toolbar": {
+      "summary": "导入完成：成功 1，重复 0，失败 0",
+      "collectionId": 1
+    },
+    "rowButton": {
+      "summary": "导入完成：成功 1，重复 0，失败 0",
+      "collectionId": 1
+    },
+    "contextMenu": {
+      "summary": "导入完成：成功 1，重复 0，失败 0",
+      "collectionId": 1
+    },
+    "dropOnDirectory": {
+      "highlight": true,
+      "summary": "导入完成：成功 1，重复 0，失败 0",
+      "collectionId": 2
+    }
+  },
+  "B": {
+    "summary": "导入完成：成功 8，重复 0，失败 0",
+    "rejected": "已忽略 2 个非 PDF 文件：notes.txt、cover.png",
+    "rows": 8,
+    "collectionIds": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "C": {
+    "midProgress": "正在导入到「混传与进度」 · 1 / 20",
+    "summary": "已停止：成功 2，重复 0，失败 0，未处理 18",
+    "papersBefore": 12,
+    "papersAfter": 14,
+    "added": 2
+  },
+  "E1": {
+    "summary": "导入完成：成功 0，重复 1，失败 0",
+    "row": "dup.pdf\n已在「四入口」，已跳过\n移动到本目录",
+    "collectionBefore": 1,
+    "collectionAfter": 2
+  },
+  "E2": {
+    "summary": "导入完成：成功 2，重复 0，失败 0",
+    "filePaths": [
+      "papers/854821e4-same-name.pdf",
+      "papers/same-name.pdf"
+    ]
+  },
+  "E3": {
+    "summary": "导入完成：成功 1，重复 0，失败 0",
+    "row": "bare.pdf\n已导入，但未能读取标题/作者"
+  },
+  "D1": {
+    "failedSummary": "导入完成：成功 0，重复 0，失败 1",
+    "failedRow": "fake.pdf\n不是有效的 PDF 文件\n重试",
+    "retrySummary": "导入完成：成功 1，重复 0，失败 0",
+    "collectionId": 3
+  },
+  "D2": {
+    "summary": "导入完成：成功 0，重复 0，失败 1",
+    "row": "d-stale.pdf\n目标目录不存在（id=3），可能已被删除\n重试"
+  },
+  "D3": {
+    "chips": "d-home-1.pdf\nd-home-2.pdf",
+    "confirmVisible": true
+  }
+}

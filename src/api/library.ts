@@ -25,8 +25,20 @@ export interface PaperRecord {
 
 /** 单个文件的导入结果（与 Rust 端 ImportOutcome 对应） */
 export type ImportOutcome =
-  | { status: "added"; paperId: number }
-  | { status: "duplicate"; existingId: number }
+  | {
+      status: "added";
+      paperId: number;
+      /** 文件确实是 PDF，但标题 / 作者都没读出来（照常入库，给一句 warn）。 */
+      metadataMissing?: boolean;
+    }
+  | {
+      status: "duplicate";
+      existingId: number;
+      /** 已有那篇所在的目录（null = 未分组）。 */
+      collectionId?: number | null;
+      /** 目录名快照（null = 未分组）。 */
+      collectionName?: string | null;
+    }
   | { status: "failed"; message: string };
 
 /**
