@@ -26,8 +26,10 @@ import {
 } from "./layout";
 import {
   CAPTION_START,
+  footnoteMarkerOf,
   isEquationLine,
   joinLines,
+  lineText,
   joinPages,
   pageLines,
   pageParagraphs,
@@ -68,6 +70,24 @@ export interface LayoutBlock {
    * 不再收字号，右缘截断 +「展开」角标；多行的块照旧折行、放不下加高。
    */
   lineCount: number;
+  /**
+   * 段首的上标编号（脚注 / 单位号）：块首按上标排它；不是这种块为 null（v0.4.6 验收第 4 条）。
+   * 下面四项都是 buildPageLayouts 给的；手搭的块（测试里）不给就当没有。
+   */
+  footnote?: string | null;
+  /**
+   * 这一块所属的翻译段里有排版保真原样留着的公式行（不遮白不覆盖）：译文里模型照原样
+   * 放回去的独立公式（`$$…$$`）不再排一遍，页面上已经有原版渲染（v0.4.6 验收第 4 条：
+   * 公式 (3) 在译文块里又排了一次，Σ 的上下限都乱了）。
+   */
+  dropDisplayMath?: boolean;
+  /**
+   * 那些公式行的原文（按拼段的拼法拼好）：模型把公式行按版面文字原样回显在译文里时
+   * （"L = − ∑ i∈Y … , (5) 其中 Y 是 …"），从译文的头尾去掉。
+   */
+  formulaEchoes?: string[];
+  /** 翻译段段首的上标编号：译文开头照抄的那一个（"[^2] "）去掉，由带编号的块按上标排。 */
+  leadingMarker?: string | null;
 }
 
 /** 一页要画的东西。 */
@@ -95,6 +115,8 @@ export interface BlockView {
   fullText: string;
   /** 切片切成的正文 / 公式片段：正文按纯文本排，公式交给 KaTeX。 */
   parts: MathPart[];
+  /** 整段译文切成的片段（「展开」浮层用）：与 `parts` 同一套切法，带着块首的上标编号。 */
+  fullParts: MathPart[];
   /** 自适应字号（用户空间）。 */
   fontSize: number;
   /** 最小可读字号（用户空间）：渲染层按 DOM 实测往回收字号时，收到这里为止。 */
@@ -106,6 +128,11 @@ export interface BlockView {
    * 右缘截断 +「展开」角标，不再缩、也不加高。
    */
   oneLine: boolean;
+  /**
+   * 段首的上标编号（脚注号、单位号；v0.4.6 验收第 4 条）：块首按上标排这个编号，译文里
+   * 模型照抄的编号（"[^2] "、"2 "、"² "）不再当正文。没有编号的块是 null。
+   */
+  footnote: string | null;
   /** 没有译文时的角标；null = 连段都对不上（或译文只是公式），什么都不标。 */
   badge: "pending" | "running" | null;
 }
@@ -158,6 +185,10 @@ interface Piece {
   paragraph: Pick<PlacedParagraph, "text" | "lines">;
   /** 这一段正文第一个字符在页文本里的偏移。 */
   offset: number;
+  /** 段落里被原样留着的公式行的原文（连续的公式行拼成一截）：译文里回显的那一截要去掉。 */
+  formulaEchoes: string[];
+  /** 段首的上标编号（脚注 / 单位号）：只有从段落第一行起的那一截带。 */
+  footnote: string | null;
 }
 
 function textOfLines(lines: Line[]): string {
@@ -167,12 +198,16 @@ function textOfLines(lines: Line[]): string {
   );
 }
 
-/** 段落里每一行开头在段文本里的偏移：照分段时拼段文本的同一套拼法（joinLines）从头走一遍。 */
+/**
+ * 段落里每一行开头在段文本里的偏移：照分段时拼段文本的同一套拼法（joinLines，首行的上标编号
+ * 写成 `[^N]`）从头走一遍。
+ */
 function lineStarts(lines: Line[]): number[] {
   let text = "";
   return lines.map((line, index) => {
-    text = index === 0 ? line.text.trim() : joinLines(text, line.text.trim());
-    return text.length - line.text.trim().length;
+    const piece = index === 0 ? lineText(line) : line.text.trim();
+    text = index === 0 ? piece : joinLines(text, piece);
+    return text.length - piece.length;
   });
 }
 
@@ -188,10 +223,26 @@ function piecesOf(box: PlacedParagraphBox): Piece[] {
   const lines = box.paragraph.lines;
   const isFormulaLine = (line: Line) => isEquationLine(line) || line.displayMath === true;
   if (!lines.some(isFormulaLine)) {
-    return [{ paragraph: box.paragraph, offset: box.offset }];
+    return [
+      {
+        paragraph: box.paragraph,
+        offset: box.offset,
+        formulaEchoes: [],
+        footnote: footnoteMarkerOf(lines[0]!),
+      },
+    ];
   }
   const starts = lineStarts(lines);
   const pieces: Piece[] = [];
+  /** 公式行的原文：连续的几行拼成一截（与段文本里的拼法相同），模型照版面文字回显的就是这一截。 */
+  const echoes: string[] = [];
+  let echo = "";
+  const closeEcho = () => {
+    if (echo !== "") {
+      echoes.push(echo);
+      echo = "";
+    }
+  };
   /** 这一段正文成员行的序号。 */
   let run: number[] = [];
   const flush = () => {
@@ -200,6 +251,8 @@ function piecesOf(box: PlacedParagraphBox): Piece[] {
       pieces.push({
         paragraph: { text: textOfLines(members), lines: members },
         offset: box.offset + (starts[run[0]!] ?? 0),
+        formulaEchoes: [],
+        footnote: run[0] === 0 ? footnoteMarkerOf(lines[0]!) : null,
       });
     }
     run = [];
@@ -207,11 +260,17 @@ function piecesOf(box: PlacedParagraphBox): Piece[] {
   lines.forEach((line, index) => {
     if (isFormulaLine(line)) {
       flush();
+      echo = echo === "" ? line.text.trim() : joinLines(echo, line.text.trim());
     } else {
+      closeEcho();
       run.push(index);
     }
   });
   flush();
+  closeEcho();
+  for (const piece of pieces) {
+    piece.formulaEchoes = [...echoes];
+  }
   return pieces;
 }
 
@@ -639,6 +698,34 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
   });
   closeGroup();
 
+  /**
+   * 每个翻译段上与「页面上原样留着的公式」「段首编号」有关的事（v0.4.6 验收第 4 条）：
+   * 段里有没有被原样留着的公式行（有 → 译文里的独立公式不再排一遍）、回显的是哪几截、
+   * 段首的上标编号是几。按段记：同一段分给几块时，各块看的是同一份译文，处理要一致。
+   */
+  const segmentInfo = new Map<
+    number,
+    { dropFormula: boolean; echoes: string[]; leadingMarker: string | null }
+  >();
+  for (const entry of entries) {
+    if (entry.segmentIndex === null) {
+      continue;
+    }
+    let info = segmentInfo.get(entry.segmentIndex);
+    if (!info) {
+      info = { dropFormula: false, echoes: [], leadingMarker: entry.piece.footnote };
+      segmentInfo.set(entry.segmentIndex, info);
+    }
+    if (entry.piece.formulaEchoes.length > 0) {
+      info.dropFormula = true;
+      for (const echo of entry.piece.formulaEchoes) {
+        if (!info.echoes.includes(echo)) {
+          info.echoes.push(echo);
+        }
+      }
+    }
+  }
+
   const layouts = boxed.map((_paragraphs, pageIndex) => {
     const bounds = sources[pageIndex]?.bounds;
     const pageTop = bounds?.top ?? 0;
@@ -654,8 +741,9 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
     const push = (
       part: ParagraphBox,
       key: string,
-      share: { index: number | null; from: number; to: number },
-    ) =>
+      share: { index: number | null; from: number; to: number; footnote?: string | null },
+    ) => {
+      const info = share.index === null ? undefined : segmentInfo.get(share.index);
       blocks.push({
         key,
         rect: part.box,
@@ -666,7 +754,12 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
         to: share.to,
         sourceText: part.text,
         lineCount: part.lines.length,
+        footnote: share.footnote ?? null,
+        dropDisplayMath: info?.dropFormula ?? false,
+        formulaEchoes: info?.echoes ?? [],
+        leadingMarker: info?.leadingMarker ?? null,
       });
+    };
     pageEntries.forEach((entry, position) => {
       const parts = splitParagraphByColumns(entry.piece.paragraph, columns);
       const key = `${pageIndex + 1}-${position}`;
@@ -682,6 +775,7 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
           index: entry.segmentIndex,
           from: entry.from,
           to: entry.to,
+          footnote: entry.piece.footnote,
         });
         return;
       }
@@ -696,6 +790,7 @@ export function buildPageLayouts(sources: PageTextSource[], segmentTexts: string
           index: entry.segmentIndex,
           from: entry.from + (entry.to - entry.from) * from,
           to: entry.from + (entry.to - entry.from) * Math.min(consumed, 1),
+          footnote: partIndex === 0 ? entry.piece.footnote : null,
         });
       });
     });
@@ -757,7 +852,11 @@ const NOISE_MARKER = /【[^】]*?(?:\d+\s*(?:行|段)|共\s*\d+)[^】]*?】/g;
 function joinParts(parts: MathPart[]): string {
   return parts
     .map((part) =>
-      part.type === "text" ? part.value : part.display ? `$$${part.value}$$` : `$${part.value}$`,
+      part.type === "text" || part.type === "sup"
+        ? part.value
+        : part.display
+          ? `$$${part.value}$$`
+          : `$${part.value}$`,
     )
     .join("");
 }
@@ -1020,7 +1119,11 @@ export function linearize(tex: string): string {
 export function fitText(text: string): string {
   return scanMath(text)
     .map((part) =>
-      part.type === "text" ? part.value.replace(/\s*\n\s*/g, " ") : linearize(part.value),
+      part.type === "text"
+        ? part.value.replace(/\s*\n\s*/g, " ")
+        : part.type === "sup"
+          ? part.value
+          : linearize(part.value),
     )
     .join("");
 }
@@ -1028,37 +1131,28 @@ export function fitText(text: string): string {
 /**
  * 一个块在这一刻的呈现。没有译文的块：原文不遮白（渲染层不画它的遮白矩形），按状态给
  * 「待译 / 译中」角标；连段都对不上的块连角标都不给（表格数字行这类）。译文只是公式的
- * 块同样不覆盖。
+ * 块同样不覆盖。页面上原样留着的公式行、段首的上标编号在译文里怎么处理见
+ * [`withoutPageFormulas`] 与 [`partsOfSlice`]（v0.4.6 验收第 4 条）。
  */
 export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): BlockView {
   const segment = block.segmentIndex === null ? undefined : segments[block.segmentIndex];
   const translated =
     segment && segment.status === "done" ? cleanTranslatedText(segment.translatedText) : "";
   if (translated === "") {
-    return {
-      text: "",
-      fullText: "",
-      parts: [],
-      fontSize: 0,
-      minFontSize: 0,
-      truncated: false,
-      oneLine: false,
-      badge: segment === undefined ? null : segment.status === "running" ? "running" : "pending",
-    };
+    return blankView(
+      segment === undefined ? null : segment.status === "running" ? "running" : "pending",
+    );
   }
   if (isFormulaOnly(translated)) {
-    return {
-      text: "",
-      fullText: "",
-      parts: [],
-      fontSize: 0,
-      minFontSize: 0,
-      truncated: false,
-      oneLine: false,
-      badge: null,
-    };
+    return blankView(null);
   }
-  const slice = sliceByFraction(translated, block.from, block.to);
+  const shown = withoutPageFormulas(translated, block);
+  if (shown === "") {
+    return blankView(null);
+  }
+  const slice = sliceByFraction(shown, block.from, block.to);
+  const parts = partsOfSlice(slice, block);
+  const fullParts = partsOfSlice(shown, block);
   // 最小可读字号按原文字号折算（spike 的量纲教训：综述类 PDF 原文字号本身就小，
   // 固定下限会把大量块顶成「截断」），再留 2.5pt 的绝对下限。R6-B/D5 放到 0.36（owner
   // 意见 9：截断出现得太频繁）；R7/F8 PM 拍板抬回 0.5——宽度放不下时不许再缩，
@@ -1075,13 +1169,178 @@ export function blockViewOf(block: LayoutBlock, segments: SegmentState[]): Block
     minSize,
   });
   return {
-    text: slice,
-    fullText: translated,
-    parts: scanMath(slice),
+    text: withMarker(slice, block),
+    fullText: withMarker(shown, block),
+    parts,
+    fullParts,
     fontSize: fit.fontSize,
     minFontSize: minSize,
     truncated: fit.overflow,
     oneLine: block.lineCount === 1,
+    footnote: block.footnote ?? null,
     badge: null,
   };
+}
+
+/** 没有译文可排的块：不覆盖，只按状态给角标（连段都对不上的连角标也不给）。 */
+function blankView(badge: BlockView["badge"]): BlockView {
+  return {
+    text: "",
+    fullText: "",
+    parts: [],
+    fullParts: [],
+    fontSize: 0,
+    minFontSize: 0,
+    truncated: false,
+    oneLine: false,
+    footnote: null,
+    badge,
+  };
+}
+
+/** 上屏文字（带 `$…$` 记号，与渲染层的片段一一对应）：带编号的块开头多一个「N 」，对位与底色范围按它算。 */
+function withMarker(text: string, block: LayoutBlock): string {
+  const marker = block.footnote ?? null;
+  return marker === null ? text : `${marker} ${text}`;
+}
+
+/** Unicode 上标数字 ↔ 普通数字：模型爱把脚注号写成 ¹ ²，排版保真视图按数字认。 */
+const SUPERSCRIPT_DIGITS: Record<string, string> = {
+  "⁰": "0",
+  "¹": "1",
+  "²": "2",
+  "³": "3",
+  "⁴": "4",
+  "⁵": "5",
+  "⁶": "6",
+  "⁷": "7",
+  "⁸": "8",
+  "⁹": "9",
+};
+const DIGIT_SUPERSCRIPTS: Record<string, string> = Object.fromEntries(
+  Object.entries(SUPERSCRIPT_DIGITS).map(([sup, digit]) => [digit, sup]),
+);
+
+function digitsOfSuperscript(text: string): string {
+  return [...text].map((ch) => SUPERSCRIPT_DIGITS[ch] ?? "").join("");
+}
+
+function superscriptOf(digits: string): string {
+  return [...digits].map((ch) => DIGIT_SUPERSCRIPTS[ch] ?? "").join("");
+}
+
+/**
+ * 页面上原样留着的公式行，译文里不再排一遍（v0.4.6 验收第 4 条：公式 (3) 在译文块里
+ * 又排了一次，Σ 的上下限全乱；公式 (5) 的版面文字被原样回显在译文开头）。三件事：
+ * - 段里有被原样留着的公式行时，译文里的独立公式（`$$…$$`、`\[…\]`）整条去掉——页面上
+ *   已经有原版渲染；行内公式（`$…$`）照旧交给 KaTeX；
+ * - 模型按版面文字原样回显的公式行（"L = − ∑ i∈Y K∑ k=1 … , (5)"）从译文的头尾去掉；
+ * - 段首的上标编号（脚注号、单位号）模型照抄的那一个（"[^2] "、"2 "、"² "）去掉，
+ *   由带编号的块按上标排（见 [`partsOfSlice`]）。
+ * 只看头尾：夹在译文中间的回显认不出是公式还是正文，照旧留着。
+ */
+export function withoutPageFormulas(translated: string, block: LayoutBlock): string {
+  let out = translated;
+  if (block.dropDisplayMath === true) {
+    out = joinParts(scanMath(out).filter((part) => !(part.type === "math" && part.display)));
+  }
+  for (const echo of block.formulaEchoes ?? []) {
+    out = stripEcho(out, echo);
+  }
+  if (block.leadingMarker != null) {
+    out = out.replace(leadingMarkerPattern(block.leadingMarker), "");
+  }
+  return out.trim();
+}
+
+/**
+ * 公式行的原文 → 认得出模型回显的样子：字与字之间空白多寡不拘（版面上 "∑ i∈Y" 拼行时是 "∑i∈Y"），
+ * 减号的几种写法不拘。
+ */
+function echoBody(echo: string): string {
+  return [...echo.trim()]
+    .filter((ch) => !/\s/.test(ch))
+    .map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/, "\\$&").replace(/[−–—]/, "[-−–—]"))
+    .join(String.raw`\s*`);
+}
+
+/** 译文头尾上回显的公式行去掉（后面紧跟的逗号、冒号也一并去掉，那是接着写的句子前多出来的）。 */
+function stripEcho(text: string, echo: string): string {
+  const body = echoBody(echo);
+  if (body === "") {
+    return text;
+  }
+  const head = new RegExp(String.raw`^\s*${body}\s*[，,、：:]?`, "u");
+  const tail = new RegExp(String.raw`[，,、：:]?\s*${body}\s*$`, "u");
+  let out = text;
+  for (let round = 0; round < 3 && head.test(out); round += 1) {
+    out = out.replace(head, "");
+  }
+  for (let round = 0; round < 3 && tail.test(out); round += 1) {
+    out = out.replace(tail, "");
+  }
+  return out;
+}
+
+/**
+ * 译文开头照抄的段首编号：`[^2]`、`[2]`、`2`、`²` 其一，后面跟着的空格 / 顿号 / 冒号一并算。
+ * 编号后面直接跟数字的不算（"2.5 倍"里的 2 不是编号）。
+ */
+function leadingMarkerPattern(marker: string): RegExp {
+  const sup = superscriptOf(marker);
+  return new RegExp(
+    String.raw`^\s*(?:\[\^?${marker}\]|${sup}|${marker}(?![\d])(?!\.?\d))(?:\s|[,，、;；:：)）]|[.．](?!\d))*`,
+    "u",
+  );
+}
+
+/** 原文里贴在句末 / 词尾的上标编号（"relation type.1"、"max(0, ·).2"）：有哪几个数。 */
+function gluedMarkersOf(source: string): Set<string> {
+  const digits = new Set<string>();
+  for (const match of source.matchAll(/[.)\]](\d{1,2})(?![\d])/g)) {
+    digits.add(match[1]!);
+  }
+  return digits;
+}
+
+/** 译文中跟着句末标点的编号（"关系类型。1"、"…。² "）：与原文里贴着的编号对得上就排成上标。 */
+const BODY_MARKER = /([。．.！？!?…）)])([⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d{1,2})(?=[\s，,。．.）)]|$)/gu;
+
+function withBodyMarkers(text: string, digits: Set<string>): MathPart[] {
+  const parts: MathPart[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(BODY_MARKER)) {
+    const at = match.index;
+    const raw = match[2]!;
+    const number = /[⁰¹²³⁴⁵⁶⁷⁸⁹]/u.test(raw) ? digitsOfSuperscript(raw) : raw;
+    if (at === undefined || !digits.has(number)) {
+      continue;
+    }
+    const punctuationEnd = at + match[1]!.length;
+    if (punctuationEnd > cursor) {
+      parts.push({ type: "text", value: text.slice(cursor, punctuationEnd) });
+    }
+    parts.push({ type: "sup", value: number });
+    cursor = at + match[0]!.length;
+  }
+  if (cursor < text.length) {
+    parts.push({ type: "text", value: text.slice(cursor) });
+  }
+  return parts;
+}
+
+/**
+ * 上屏的片段：正文 / 行内公式照 scanMath 切；正文里跟着句末标点的脚注编号排成上标（与原文里
+ * 贴着的编号对得上才算）；段首带编号的块（脚注、单位行）开头按上标排那个编号——
+ * 原文里它本来就是上标，译文里不再当正文（v0.4.6 验收第 4 条："2 注意" → "² 注意"）。
+ */
+function partsOfSlice(slice: string, block: LayoutBlock): MathPart[] {
+  const digits = gluedMarkersOf(block.sourceText);
+  const parts = scanMath(slice).flatMap((part) =>
+    part.type === "text" ? withBodyMarkers(part.value, digits) : [part],
+  );
+  const marker = block.footnote ?? null;
+  return marker === null
+    ? parts
+    : [{ type: "sup", value: marker }, { type: "text", value: " " }, ...parts];
 }

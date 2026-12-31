@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  footnoteMarkerOf,
   isEquationLine,
   itemsToText,
   joinPages,
@@ -237,7 +238,7 @@ describe("itemsToText：拼行", () => {
     expect(text).toBe("We propose a new simple network architecture.");
   });
 
-  it("脚注编号并回它标注的那行脚注开头", () => {
+  it("脚注编号并回它标注的那行脚注开头，写成脚注记号 [^1]（与句子分开，模型不会把编号并进句子里）", () => {
     const text = itemsToText([
       bodyLine(600, "The source code is released publicly for reproducibility."),
       item(120.7, 85.6, "1", { size: 6, endX: 123.6, eol: false }),
@@ -245,7 +246,7 @@ describe("itemsToText：拼行", () => {
       item(236.3, 81.8, "https://github.com/THUDM/CogKR", { size: 9, endX: 377.5 }),
     ]);
     expect(text.split("\n\n")).toHaveLength(2);
-    expect(text).toContain("1 The source code is available https://github.com/THUDM/CogKR");
+    expect(text).toContain("[^1] The source code is available https://github.com/THUDM/CogKR");
   });
 });
 
@@ -364,8 +365,8 @@ describe("itemsToText：断段", () => {
     ]);
     expect(paragraphs).toEqual([
       "Zhengxiao Du, Chang Zhou, Ming Ding, Hongxia Yang",
-      "1 Department of Computer Science and Technology Tsinghua University",
-      "2 DAMO Academy",
+      "[^1] Department of Computer Science and Technology Tsinghua University",
+      "[^2] DAMO Academy",
     ]);
   });
 
@@ -873,5 +874,126 @@ describe("looksLikeMathLine：独立公式行（拼句用的宽认定）", () =>
     expect(looksLikeMathLine(at("40,943 14,951 14,541"))).toBe(false);
     expect(looksLikeMathLine(at("Table 1: Dataset statistics"))).toBe(false);
     expect(looksLikeMathLine(at("其中 softmax(x)_i 的值由下式给出"))).toBe(false);
+  });
+});
+
+// ---------- v0.4.6 验收第 2 / 4 条：标题块的作者名、嵌套上标、脚注编号（R-GCN 的形状） ----------
+
+describe("v0.4.6 第 2 条：标题块里带星号的作者名不是公式行", () => {
+  const at = (text: string, options: Partial<Line> = {}): Line => ({
+    text,
+    x: 108,
+    endX: 504,
+    y: 600,
+    size: 10,
+    leadSize: 10,
+    open: false,
+    ...options,
+  });
+  /** 《Modeling Relational Data with Graph Convolutional Networks》第 1 页标题块（坐标照抄）。 */
+  const TITLE_BLOCK: PageTextSource = {
+    bounds: { top: 792, bottom: 0 },
+    items: [
+      item(113.5, 688.5, "Modeling Relational Data with Graph Convolutional Networks", {
+        endX: 498.5,
+        size: 14.3,
+      }),
+      // 同等贡献的 ∗（U+2217）是上标小字：按记号认成公式行的话，作者名会被拼到标题后面、原样留着不译。
+      item(87.8, 666.3, "Michael Schlichtkrull", { endX: 199, size: 12, eol: false }),
+      item(199, 666.3, "∗", { size: 8, endX: 202.7 }),
+      item(93.3, 655.3, "University of Amsterdam", { endX: 194.7, size: 10 }),
+      item(72.3, 644.4, "m.s.schlichtkrull@uva.nl", { endX: 215.7, size: 10 }),
+      item(262.6, 666.3, "Thomas N. Kipf", { endX: 345, size: 12, eol: false }),
+      item(345, 666.3, "∗", { size: 8, endX: 348.9 }),
+      item(255.3, 655.3, "University of Amsterdam", { endX: 356.7, size: 10 }),
+      item(261.2, 644.4, "t.n.kipf@uva.nl", { endX: 350.8, size: 10 }),
+      item(65.8, 104.8, "∗", { size: 6, endX: 69, eol: false }),
+      item(69, 104.8, "Equal contribution.", { size: 9, endX: 139.2 }),
+    ],
+  };
+
+  it("标题、每位作者、每个单位各成一段：作者名不拼到标题后面，也不当公式段丢掉", () => {
+    expect(pageParagraphs([TITLE_BLOCK])[0]!.map((box) => box.paragraph.text)).toEqual([
+      "Modeling Relational Data with Graph Convolutional Networks",
+      "Michael Schlichtkrull∗",
+      "University of Amsterdam m.s.schlichtkrull@uva.nl",
+      "Thomas N. Kipf∗",
+      "University of Amsterdam t.n.kipf@uva.nl",
+      "∗Equal contribution.",
+    ]);
+    const lines = pageLines([TITLE_BLOCK])[0]!;
+    // 作者名行不是公式行：排版保真里它照常遮白、覆盖译文。
+    expect(isEquationLine(lines[1]!)).toBe(false);
+    expect(isEquationLine(lines[3]!)).toBe(false);
+  });
+
+  it("两侧留空的 ∗ 还是运算符：卷积、星号算子的公式行照旧", () => {
+    expect(isEquationLine(at("f ∗ g"))).toBe(false);
+    expect(looksLikeMathLine(at("f ∗ g"))).toBe(true);
+    expect(looksLikeMathLine(at("x ∗ y + z"))).toBe(true);
+    expect(looksLikeMathLine(at("a∗b"))).toBe(true);
+  });
+});
+
+describe("v0.4.6 第 4 条：嵌套上标并回上一行、脚注编号写成记号", () => {
+  /** R-GCN 第 2 页右下角：R 的 d 上又叠着 (l+1)×d(l)，pdf.js 把高出一层的那截拆成了独立一行。 */
+  const NESTED_SCRIPT: PageTextSource = {
+    bounds: { top: 792, bottom: 0 },
+    items: [
+      item(319.5, 115.4, "i.e. as a linear combination of basis transformations V (l)b ∈", {
+        endX: 558,
+      }),
+      item(319.5, 101, "R", { endX: 327, eol: false }),
+      item(327, 103.9, "d", { size: 7, endX: 330.8, eol: false }),
+      item(330.8, 107.6, "(l+1)×d(l)", { size: 7, endX: 365.8, eol: false }),
+      item(369.9, 101, "with coefficients a(l)rb such that only the coeffi-", { endX: 558 }),
+      item(319.5, 90, "cients depend on r. In the block-diagonal decomposition, we", {
+        endX: 558,
+      }),
+    ],
+  };
+
+  it("高出一截的上标并回它所在的行（Rd(l+1)×d(l)），下一行小写起头的正文不再被接到它后面", () => {
+    expect(pageLines([NESTED_SCRIPT])[0]!.map((line) => line.text)).toEqual([
+      "i.e. as a linear combination of basis transformations V (l)b ∈",
+      "Rd(l+1)×d(l)",
+      "with coefficients a(l)rb such that only the coeffi-",
+      "cients depend on r. In the block-diagonal decomposition, we",
+    ]);
+    expect(pageParagraphs([NESTED_SCRIPT])[0]!.map((box) => box.paragraph.text)).toEqual([
+      "i.e. as a linear combination of basis transformations V (l)b ∈ Rd(l+1)×d(l)",
+      "with coefficients a(l)rb such that only the coeffi-",
+      "cients depend on r. In the block-diagonal decomposition, we",
+    ]);
+    // 并回去的那一行是公式行：排版保真里原样留着，不遮白不覆盖。
+    expect(isEquationLine(pageLines([NESTED_SCRIPT])[0]![1]!)).toBe(true);
+  });
+
+  it("行首的上标编号（脚注号）在段文本里写成 [^1]，行本身的文字不变；小节编号不算", () => {
+    const page: PageTextSource = {
+      bounds: { top: 792, bottom: 0 },
+      items: [
+        item(66.7, 134.6, "1", { size: 6, endX: 69, eol: false }),
+        item(72, 134.6, "R contains relations both in canonical direction (e.g. born in)", {
+          size: 9,
+          endX: 292.5,
+        }),
+        item(54, 120.8, "and in inverse direction (e.g. born in inv).", { size: 9, endX: 204.5 }),
+        item(95.7, 464.3, "2.1 Relational graph convolutional networks", {
+          size: 10.9,
+          endX: 250.9,
+        }),
+      ],
+    };
+    expect(itemsToText(page.items, page.bounds).split("\n\n")).toEqual([
+      "[^1] R contains relations both in canonical direction (e.g. born in) and in inverse direction (e.g. born in inv).",
+      "2.1 Relational graph convolutional networks",
+    ]);
+    const lines = pageLines([page])[0]!;
+    expect(lines[0]!.text).toBe(
+      "1 R contains relations both in canonical direction (e.g. born in)",
+    );
+    expect(footnoteMarkerOf(lines[0]!)).toBe("1");
+    expect(footnoteMarkerOf(lines[2]!)).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   linearize,
   sliceByFraction,
   translationTextWithoutTables,
+  type LayoutBlock,
   type SegmentState,
 } from "../translateLayout";
 import { pageTextIndex, type PageTextSource, type TextItem } from "../text";
@@ -587,10 +588,10 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
     expect(topsOf(page)).toEqual([750, 722, 640, 628, 607, 587, 567]);
   });
 
-  it("正文行旁边散落的上下标（脚注记号、被拆成独立小行的指数）跟着这一行一起遮白；离基线远的、横向上离得远的、字数多的不碰", () => {
+  it("正文行末尾散落的上标（脚注记号、被拆成独立小行的指数）并回这一行、跟着一起遮白；离基线远的、横向上离得远的、字数多的不碰", () => {
     const page = srcItems([
       item("The first paragraph carries a footnote marker at its end.", 54, 700, { width: 480 }),
-      // 紧贴上一行基线（上浮 6.5pt）的上标记号：基线差在 0.7 倍字号以内，横向落在行宽范围里。
+      // 紧贴上一行行尾（上浮 6.5pt）的上标记号：基线差不到四分之三字号、横向接着行尾——并回这一行。
       item("T", 536, 706.5, { size: 6, width: 3 }),
       // 同样是上浮的小字，但离基线 7.5pt，超出了带子。
       item("k", 300, 707.5, { size: 6, width: 3 }),
@@ -604,13 +605,10 @@ describe("原样留着不覆盖的段落：公式行、表格、图表里的文�
     ]);
     const [first, second, ...rest] = buildPageLayouts([page], [])[0]!.blocks;
     expect(rest).toEqual([]);
-    expect(first!.masks).toHaveLength(2);
-    expect(first!.masks[1]).toEqual({
-      left: 536 - 1.2,
-      right: 539 + 1.2,
-      top: 712.5 + 1.8,
-      bottom: 705 - 1.8,
-    });
+    // 并回行尾之后，行自己的遮白矩形一直盖到记号的右沿。
+    expect(first!.masks).toHaveLength(1);
+    expect(first!.masks[0]!.right).toBe(539 + 1.2);
+    expect(first!.sourceText).toBe("The first paragraph carries a footnote marker at its end. T");
     expect(second!.masks).toHaveLength(1);
   });
 });
@@ -1071,5 +1069,221 @@ describe("表格不译、题注翻译", () => {
       ],
     )[0]!.blocks.filter((block) => [bodyAbove, caption, bodyBelow].includes(block.sourceText));
     expect(blocks.map((block) => block.segmentIndex)).toEqual([0, 6, 7]);
+  });
+});
+
+// ---------- v0.4.6 验收第 4 条：脚注编号、页面上原样留着的公式 ----------
+
+describe("v0.4.6 第 4 条：脚注编号排成上标、页面上原样留着的公式不在译文里再排一遍", () => {
+  /** 这一页按空行切成的段，各自成一段翻译（不仿后端的接段）。 */
+  const layoutsOf = (page: PageTextSource) => {
+    const texts = pageTextIndex([page])[0]!.text.split("\n\n");
+    return { texts, blocks: buildPageLayouts([page], texts)[0]!.blocks };
+  };
+  /** 这一块对到的那一段给这段译文，前面的段都还没译。 */
+  const statesFor = (block: LayoutBlock, translated: string): SegmentState[] =>
+    Array.from({ length: (block.segmentIndex ?? 0) + 1 }, (_, index) =>
+      index === block.segmentIndex
+        ? segment({ translatedText: translated })
+        : segment({ status: "pending", translatedText: "" }),
+    );
+
+  it("脚注段：段首的上标编号按上标排，译文里照抄的编号（2 / [^2] / ² / 2.）不当正文", () => {
+    // R-GCN 第 2 页左下角的脚注 2（坐标照抄）：编号是 6pt 的上标，正文 9pt。
+    const page = srcItems([
+      item("2", 66.7, 113.7, { size: 6, width: 3.6 }),
+      item(
+        "Note that this represents a simplification of the message passing neural network",
+        72,
+        113.7,
+        {
+          size: 9,
+          width: 220,
+        },
+      ),
+      item(
+        "proposed in (Gilmer et al. 2017) that suffices to include the aforementioned models.",
+        54,
+        100,
+        {
+          size: 9,
+          width: 238,
+        },
+      ),
+    ]);
+    const { texts, blocks } = layoutsOf(page);
+    expect(texts).toEqual([
+      "[^2] Note that this represents a simplification of the message passing neural network proposed in (Gilmer et al. 2017) that suffices to include the aforementioned models.",
+    ]);
+    const [block] = blocks;
+    expect(block!.footnote).toBe("2");
+    expect(block!.leadingMarker).toBe("2");
+    for (const translated of [
+      "2 注意，这是对消息传递神经网络的一种简化。",
+      "[^2] 注意，这是对消息传递神经网络的一种简化。",
+      "² 注意，这是对消息传递神经网络的一种简化。",
+      "2. 注意，这是对消息传递神经网络的一种简化。",
+    ]) {
+      const view = blockViewOf(block!, [segment({ translatedText: translated })]);
+      expect(view.parts).toEqual([
+        { type: "sup", value: "2" },
+        { type: "text", value: " " },
+        { type: "text", value: "注意，这是对消息传递神经网络的一种简化。" },
+      ]);
+      expect(view.text).toBe("2 注意，这是对消息传递神经网络的一种简化。");
+      expect(view.fullText).toBe(view.text);
+      expect(view.fullParts).toEqual(view.parts);
+      expect(view.footnote).toBe("2");
+    }
+  });
+
+  it("正文里贴着句末的上标编号（relation type.1）：译文中跟着句末标点的同一个编号也排成上标；原文没有的不动", () => {
+    const withMarker = srcItems([
+      // 句末的上标编号 pdf.js 拆成了独立一行：拼行时并回句末（"relation type.1"）。
+      item("We introduce the following notation: r ∈ R is a relation type.", 54, 700, {
+        width: 400,
+      }),
+      item("1", 454, 703.6, { size: 6, width: 3 }),
+    ]);
+    const [block] = buildPageLayouts(
+      [withMarker],
+      ["We introduce the following notation: r ∈ R is a relation type.1"],
+    )[0]!.blocks;
+    expect(block!.footnote).toBeNull();
+    const view = blockViewOf(block!, [
+      segment({ translatedText: "我们引入以下记号：r ∈ R 表示一种关系类型。1 下一段接着写。" }),
+    ]);
+    expect(view.parts).toEqual([
+      { type: "text", value: "我们引入以下记号：r ∈ R 表示一种关系类型。" },
+      { type: "sup", value: "1" },
+      { type: "text", value: " 下一段接着写。" },
+    ]);
+    // 模型把编号写成上标 ¹ 也认。
+    expect(
+      blockViewOf(block!, [segment({ translatedText: "表示一种关系类型。¹ 下一段。" })]).parts,
+    ).toEqual([
+      { type: "text", value: "表示一种关系类型。" },
+      { type: "sup", value: "1" },
+      { type: "text", value: " 下一段。" },
+    ]);
+    // 原文里没有贴着的编号：译文里句末后面的数字照旧是正文。
+    const [plain] = buildPageLayouts(
+      [srcPage([wideLine("We introduce the following notation for the graph.", 700)])],
+      ["We introduce the following notation for the graph."],
+    )[0]!.blocks;
+    expect(
+      blockViewOf(plain!, [segment({ translatedText: "我们引入以下记号。1 表示节点。" })]).parts,
+    ).toEqual([{ type: "text", value: "我们引入以下记号。1 表示节点。" }]);
+  });
+
+  it("公式 (3) 的形状：段里的公式行原样留着，译文里的独立公式（$$…\\tag{3}$$）不再排一遍，行内公式照排", () => {
+    // R-GCN 第 2 页右下角（坐标照抄）：公式行从 147 到 135 上上下下，"i.e." 小写起头接在公式后面。
+    const page = srcItems([
+      item("position, each W (l)r is defined as follows:", 54, 176.3, { width: 430 }),
+      ...runsLine([{ text: "W" }, { text: "(l)", size: 7 }, { text: "r =" }], 147.3, 396.7),
+      ...runsLine([{ text: "B", size: 7 }, { text: "∑" }, { text: "b=1", size: 7 }], 135.3, 430.5),
+      ...runsLine(
+        [
+          { text: "a" },
+          { text: "(l)", size: 7 },
+          { text: "rb V" },
+          { text: "(l)", size: 7 },
+          { text: "b , (3)" },
+        ],
+        147.3,
+        446.1,
+      ),
+      item("i.e. as a linear combination of basis transformations V (l)b ∈", 319.5, 115.4, {
+        width: 238.5,
+      }),
+      // R 的 d 上又叠着 (l+1)×d(l)：pdf.js 拆成独立一行，拼行时并回 R 那一行。
+      item("R", 319.5, 101, { width: 7.5 }),
+      item("d", 327, 103.9, { size: 7, width: 3.8 }),
+      item("(l+1)×d(l)", 330.8, 107.6, { size: 7, width: 35 }),
+      item("with coefficients a(l)rb such that only the coeffi-", 369.9, 101, { width: 188 }),
+    ]);
+    const { texts, blocks } = layoutsOf(page);
+    // 公式行、"i.e." 那行拼成一段（跨公式拼句），"with coefficients" 自成一段。
+    expect(texts).toHaveLength(3);
+    expect(texts[1]).toBe(
+      "W(l)r = B∑b=1 a(l)rb V(l)b , (3) i.e. as a linear combination of basis transformations V (l)b ∈ Rd(l+1)×d(l)",
+    );
+    expect(texts[2]).toBe("with coefficients a(l)rb such that only the coeffi-");
+    const ieBlock = blocks.find((block) => block.sourceText.startsWith("i.e."))!;
+    const withBlock = blocks.find((block) => block.sourceText.startsWith("with coefficients"))!;
+    // 只有含公式行的那一段要去掉译文里的公式；公式行的原文记着，给回显的译文对照。
+    expect(ieBlock.dropDisplayMath).toBe(true);
+    expect(ieBlock.formulaEchoes).toEqual(["W(l)r = B∑b=1 a(l)rb V(l)b , (3)", "Rd(l+1)×d(l)"]);
+    expect(withBlock.dropDisplayMath).toBe(false);
+    expect(withBlock.formulaEchoes).toEqual([]);
+    // 模型按 prompt 把公式原样放回译文（独立公式）：块里不再排一遍。
+    const latex =
+      "$$W^{(l)}_r = \\sum_{b=1}^{B} a^{(l)}_{rb}\\, V^{(l)}_b, \\tag{3}$$\n\n即表示为基变换 $V^{(l)}_b$ 的线性组合。";
+    const view = blockViewOf(ieBlock, statesFor(ieBlock, latex));
+    expect(view.text).toBe("即表示为基变换 $V^{(l)}_b$ 的线性组合。");
+    expect(view.parts).toEqual([
+      { type: "text", value: "即表示为基变换 " },
+      { type: "math", value: "V^{(l)}_b", display: false },
+      { type: "text", value: " 的线性组合。" },
+    ]);
+    // 模型把公式行按版面文字原样回显在译文开头：去掉。
+    const echo = ieBlock.formulaEchoes![0]!;
+    const echoed = blockViewOf(ieBlock, statesFor(ieBlock, `${echo} 即表示为基变换的线性组合。`));
+    expect(echoed.text).toBe("即表示为基变换的线性组合。");
+    // 别的段（没有公式行）照旧：译文里的独立公式照排（清洗时 `$$…$$` 后的空行归进公式记号）。
+    expect(blockViewOf(withBlock, statesFor(withBlock, "$$x$$\n\n其系数如上。")).text).toBe(
+      "$$x$$其系数如上。",
+    );
+  });
+
+  it("公式 (5) 的形状：公式行在段首、正文小写起头接在后面；回显的版面文字从译文开头去掉", () => {
+    const page = srcItems([
+      item(
+        "We minimize the following cross-entropy loss on all labeled nodes (while ignoring unlabeled nodes):",
+        54,
+        409.4,
+        {
+          width: 504,
+        },
+      ),
+      ...runsLine([{ text: "L = −" }], 380.8, 385.2),
+      ...runsLine([{ text: "∑" }, { text: "i∈Y", size: 7 }], 380.8, 414.8),
+      ...runsLine([{ text: "K∑" }, { text: "k=1", size: 7 }], 380.8, 440),
+      ...runsLine(
+        [{ text: "tik ln h" }, { text: "(L)", size: 7 }, { text: "ik" }, { text: ", (5)" }],
+        380.8,
+        470,
+      ),
+      item(
+        "where Y is the set of node indices that have labels and h(L)ik is the k-th entry.",
+        54,
+        368.2,
+        {
+          width: 504,
+        },
+      ),
+    ]);
+    const { texts, blocks } = layoutsOf(page);
+    expect(texts).toHaveLength(2);
+    const where = blocks.find((block) => block.sourceText.startsWith("where Y"))!;
+    expect(where.dropDisplayMath).toBe(true);
+    expect(where.formulaEchoes).toEqual(["L = − ∑i∈Y K∑k=1 tik ln h(L)ik, (5)"]);
+    const view = blockViewOf(
+      where,
+      statesFor(
+        where,
+        "L = − ∑ i∈Y K∑ k=1 tik ln h(L)ik , (5) 其中 $Y$ 是带标签的节点索引集合，$h(L)ik$ 是网络输出的第 $k$ 个分量。",
+      ),
+    );
+    expect(view.text).toBe("其中 $Y$ 是带标签的节点索引集合，$h(L)ik$ 是网络输出的第 $k$ 个分量。");
+    expect(view.parts.map((part) => part.type)).toEqual([
+      "text",
+      "math",
+      "text",
+      "math",
+      "text",
+      "math",
+      "text",
+    ]);
   });
 });

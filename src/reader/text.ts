@@ -181,6 +181,30 @@ function hasLeadingMarker(line: Line): boolean {
   return line.leadSize < line.size * 0.85 && /^\d{1,2}(\s|$)/.test(line.text.trim());
 }
 
+/**
+ * 行首的上标编号（脚注号、单位号）是几；不是这种行返回 null。
+ * 正文里的小节编号（"2 Neural relational modeling"）与行同号大，不算。
+ */
+export function footnoteMarkerOf(line: Line): string | null {
+  if (!hasLeadingMarker(line)) {
+    return null;
+  }
+  return /^(\d{1,2})/.exec(line.text.trim())![1]!;
+}
+
+/**
+ * 这一行写进段文本时的样子：行首的上标编号写成脚注记号 `[^N]`，与后面的句子分开。
+ * 编号不是句子的一部分——按版面抽出来是 "1 R contains relations both …"，模型照着译会把
+ * 编号并进句子里（"1 中，R 既包含 …"，v0.4.6 验收第 4 条）；写成记号，模型照原样留在开头，
+ * 排版保真视图再把它排成上标（见 translateLayout.ts 的 blockViewOf）。行本身的文字不变，
+ * 遮白与几何照旧。
+ */
+export function lineText(line: Line): string {
+  const marker = footnoteMarkerOf(line);
+  const text = line.text.trim();
+  return marker === null ? text : text.replace(/^\d{1,2}\s*/, `[^${marker}] `);
+}
+
 /** 把片段按基线拼成行。 */
 function buildLines(items: TextItem[]): Line[] {
   const lines: Line[] = [];
@@ -254,15 +278,38 @@ function buildLines(items: TextItem[]): Line[] {
       built.fonts = [...fonts];
     }
   });
+  // 嵌套的上标（R 的 d 上又叠着 (l+1)×d(l)）： pdf.js 把高出一截的那一层拆成了独立一行，
+  // 字号明显小于上一行、紧接在上一行行尾之后、基线离上一行不到四分之三字号——它是上一行
+  // 末尾的记号，并回去。不并的话它自成一段公式碎片，下一段小写起头的正文会被拼句规则
+  // 接到它后面，"(l+1)×d(l)" 就成了那句译文的开头（v0.4.6 验收第 4 条）。
+  const joined: Line[] = [];
+  for (const line of lines) {
+    const previous = joined[joined.length - 1];
+    if (previous && isTrailingScript(previous, line)) {
+      const gap = (line.left ?? line.x) - (previous.right ?? previous.endX);
+      previous.text +=
+        gap > Math.max(previous.size, line.size) * WORD_GAP ? ` ${line.text}` : line.text;
+      previous.right = Math.max(previous.right ?? previous.endX, line.right ?? line.endX);
+      previous.endX = Math.max(previous.endX, line.endX);
+      previous.open = previous.open || line.open;
+      if (line.fonts !== undefined) {
+        previous.fonts = [...new Set([...(previous.fonts ?? []), ...line.fonts])];
+      }
+      continue;
+    }
+    joined.push(line);
+  }
   // 编号自成一行、紧贴在它标注的那行上方时（脚注标记），并到那行开头。
-  return lines.flatMap((current, i) => {
-    const next = lines[i + 1];
+  return joined.flatMap((current, i) => {
+    const next = joined[i + 1];
     if (
       next &&
       /^\d{1,2}$/.test(current.text.trim()) &&
       Math.abs(next.y - current.y) <= next.size * LINE_TOLERANCE
     ) {
       next.text = `${current.text.trim()} ${next.text}`;
+      // 并进来的编号是行首的上标：行要认得出自己带着编号（脚注 / 单位号，见 lineText）。
+      next.leadSize = Math.min(next.leadSize, current.leadSize);
       const fonts = [...new Set([...(current.fonts ?? []), ...(next.fonts ?? [])])];
       if (fonts.length > 0) {
         next.fonts = fonts;
@@ -271,6 +318,20 @@ function buildLines(items: TextItem[]): Line[] {
     }
     return [current];
   });
+}
+
+/** 这一行是不是上一行行尾的上标记号（嵌套上标、指数）：字号小得多、横向接着上一行的行尾、基线离得不远。 */
+function isTrailingScript(previous: Line, line: Line): boolean {
+  const text = line.text.trim();
+  if (text === "" || [...text].length > 20 || line.size >= previous.size * 0.85) {
+    return false;
+  }
+  if (Math.abs(line.y - previous.y) > previous.size * 0.75) {
+    return false;
+  }
+  const start = line.left ?? line.x;
+  const end = previous.right ?? previous.endX;
+  return start >= end - previous.size * 0.5 && start <= end + previous.size * 2;
 }
 
 const PAGE_NUMBER = /^[\divxlc]+$/i;
@@ -495,6 +556,16 @@ export function isEquationLine(line: Line): boolean {
 
 /** 希腊字母（含上下标记号）与数学排版里常见的非 ASCII 记号：独立公式行几乎都带着。 */
 const MATH_GLYPH = /[\u0370-\u03ff\u2100-\u214f\u2190-\u21ff\u2200-\u22ff\u25b0-\u25ff]/;
+/**
+ * 贴在词上的星号是脚注记号，不是运算符：标题块里 "Michael Schlichtkrull∗"（同等贡献）、
+ * 脚注 "∗Equal contribution." 的 ∗（U+2217）落在数学记号区里，按记号认会把作者名当成公式行——
+ * 拼句时接到标题后面、排版保真里原样留着不译（v0.4.6 验收第 2 条）。认公式记号时把它去掉；
+ * 两侧留空的 "f ∗ g" 是卷积，照旧算公式。
+ */
+function withoutAttachedMarks(text: string): string {
+  return text.replace(/(\p{L})[∗⋆]/gu, "$1").replace(/^[∗⋆](?=\p{L})/u, "");
+}
+
 /** 一个「不带小数点的纯数」片段（表格数据行的轮廓；公式行里也会有几个数，但配着记号）。 */
 const NUMERIC_TOKEN = /^\W*\d+(?:[.,]\d+)*\W*$/;
 
@@ -513,6 +584,7 @@ export function looksLikeMathLine(line: Line): boolean {
   if ((text.match(/[\u4e00-\u9fff]/g) ?? []).length >= 2) {
     return false;
   }
+  const mathText = withoutAttachedMarks(text);
   for (const word of text.match(PROSE_WORD) ?? []) {
     const lower = word.toLowerCase();
     if (!MATH_NAMES.has(lower) && !MATH_CONNECTORS.has(lower) && /^[a-z]/.test(word)) {
@@ -524,7 +596,7 @@ export function looksLikeMathLine(line: Line): boolean {
   if (numeric >= 2) {
     return false;
   }
-  return MATH_GLYPH.test(text) || MATH_SYMBOL.test(text) || tokens.length <= 2;
+  return MATH_GLYPH.test(mathText) || MATH_SYMBOL.test(mathText) || tokens.length <= 2;
 }
 
 /** 小节标题的起头（"5.3 Entropic …"、"B.2 Details"）：标题后面常直接跟公式，但那是新句子。 */
@@ -567,9 +639,10 @@ function isFormulaParagraph(paragraph: PlacedParagraph): boolean {
   if (!paragraph.lines.every((line) => looksLikeMathLine(line) || isEquationLine(line))) {
     return false;
   }
+  const mathText = withoutAttachedMarks(paragraph.text);
   return (
-    MATH_GLYPH.test(paragraph.text) ||
-    MATH_SYMBOL.test(paragraph.text) ||
+    MATH_GLYPH.test(mathText) ||
+    MATH_SYMBOL.test(mathText) ||
     paragraph.lines.every((line) => isEquationLine(line))
   );
 }
@@ -722,7 +795,7 @@ function paragraphsFromLines(lines: Line[]): PlacedParagraph[] {
     paragraph =
       paragraph !== "" && !startsParagraph
         ? joinLines(paragraph, line.text.trim())
-        : line.text.trim();
+        : lineText(line);
     if (startsParagraph) {
       paragraphLines = [];
       paragraphLeft = line.x;

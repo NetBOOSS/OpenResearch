@@ -1,0 +1,657 @@
+{
+  "rgcn-open-timing": [
+    "+0ms toggle@start",
+    "+91ms toggle-clicked",
+    "+101ms bar-shown",
+    "+102ms start-ready",
+    "+5107ms start-click-lost",
+    "+5361ms button=\"已全部译完\""
+  ],
+  "rgcn-resync-requests": {
+    "total": 18,
+    "scripted": 8
+  },
+  "title-blocks": [
+    {
+      "key": "1-0-0",
+      "text": "用图卷积网络建模关系数据",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 109,
+      "left": 134,
+      "w": 401,
+      "h": 24,
+      "font": "14.96px",
+      "truncated": false
+    },
+    {
+      "key": "1-1-0",
+      "text": "Michael Schlichtkrull∗",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 135,
+      "left": 108,
+      "w": 120,
+      "h": 16,
+      "font": "10.38px",
+      "truncated": false
+    },
+    {
+      "key": "1-2-0",
+      "text": "阿姆斯特丹大学 m.s.schlichtkrull@uva.nl",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 148,
+      "left": 91,
+      "w": 150,
+      "h": 24,
+      "font": "8.44px",
+      "truncated": false
+    },
+    {
+      "key": "1-3-0",
+      "text": "Thomas N. Kipf∗",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 135,
+      "left": 290,
+      "w": 90,
+      "h": 16,
+      "font": "11.42px",
+      "truncated": false
+    },
+    {
+      "key": "1-4-0",
+      "text": "阿姆斯特丹大学 t.n.kipf@uva.nl",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 148,
+      "left": 282,
+      "w": 106,
+      "h": 24,
+      "font": "8.44px",
+      "truncated": false
+    },
+    {
+      "key": "1-5-0",
+      "text": "Peter Bloem",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 135,
+      "left": 471,
+      "w": 65,
+      "h": 16,
+      "font": "11.16px",
+      "truncated": false
+    },
+    {
+      "key": "1-6-0",
+      "text": "阿姆斯特丹自由大学（VU Amsterdam） p.bloem@vu.nl",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 148,
+      "left": 463,
+      "w": 81,
+      "h": 24,
+      "font": "5.62px",
+      "truncated": false
+    }
+  ],
+  "footnotes": [
+    {
+      "key": "2-9-0",
+      "text": "1  既包含规范方向的关系（如 born in），也包含逆方向的关系（如 born in inv）。",
+      "sups": [
+        "1"
+      ],
+      "tex": [
+        "R"
+      ],
+      "displayMath": 0,
+      "top": 676,
+      "left": 72,
+      "w": 249,
+      "h": 31,
+      "font": "9.35px",
+      "truncated": false
+    },
+    {
+      "key": "2-10-0",
+      "text": "2 注意，这是对 (Gilmer et al. 2017) 中提出的消息传递神经网络的一种简化，但足以将上述模型作为特例包含在内。",
+      "sups": [
+        "2"
+      ],
+      "tex": [],
+      "displayMath": 0,
+      "top": 698,
+      "left": 72,
+      "w": 249,
+      "h": 36,
+      "font": "9.35px",
+      "truncated": false
+    }
+  ],
+  "eq3-blocks": [
+    {
+      "key": "2-1-0",
+      "text": "我们的主要贡献如下。据我们所知，我们首次证明 GCN 框架可以应用于关系数据建模，特别是链接预测和实体分类任务。其次，我们提出了参数共享和施加稀疏性约束的技术，并利用这些技术将 R-GCN 应用于具有大量关系的多重图（multigraph）。最后，我们以 DistMult 为例，表明通过引入一个在关系图上执行多步信息传播的编码器模型，可以显著提升分解模型（factorization model）的性能。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": -149,
+      "left": 72,
+      "w": 249,
+      "h": 127,
+      "font": "10.39px",
+      "truncated": false
+    },
+    {
+      "key": "2-5-0",
+      "text": "我们的模型主要是将作用于局部图邻域的 GCN(Duvenaud et al. 2015; Kipf and Welling 2017)扩展到大规模关系数据。这类方法以及图神经网络等相关方法(Scarselli et al. 2009)都可以理解为一个简单的可微消息传递框架(Gilmer et al. 2017)的特例：",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 75,
+      "left": 72,
+      "w": 249,
+      "h": 82,
+      "font": "10.23px",
+      "truncated": false
+    },
+    {
+      "key": "2-17-0",
+      "text": "将式 (2) 应用于高度多关系数据时的一个核心问题在于，参数量会随图中关系数量的增加而迅速增长。实践中这很容易导致模型在稀疏关系上过拟合，且模型规模会变得非常庞大。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 195,
+      "left": 349,
+      "w": 249,
+      "h": 64,
+      "font": "10.39px",
+      "truncated": false
+    },
+    {
+      "key": "2-18-0",
+      "text": "为解决这一问题，我们引入两种独立的方法对 R-GCN 层的权重进行正则化：基分解（basis decomposition）与块对角分解（block-diagonal decomposition）。通过基分解，每个  定义如下：",
+      "sups": [],
+      "tex": [
+        "W_r^{(l)}"
+      ],
+      "displayMath": 0,
+      "top": 253,
+      "left": 349,
+      "w": 249,
+      "h": 50,
+      "font": "8.28px",
+      "truncated": false
+    },
+    {
+      "key": "2-19-0",
+      "text": "即表示为基变换 ",
+      "sups": [],
+      "tex": [
+        "V^{(l)}_b \\in \\mathbb{R}^{d^{(l+1)\\times d^{(l)}}}"
+      ],
+      "displayMath": 0,
+      "top": 353,
+      "left": 349,
+      "w": 249,
+      "h": 13,
+      "font": "6.49px",
+      "truncated": false
+    },
+    {
+      "key": "2-21-0",
+      "text": "其系数为 ，使得只有系数依赖于 。在块对角分解中，我们",
+      "sups": [],
+      "tex": [
+        "a^{(l)}_{rb}",
+        "r"
+      ],
+      "displayMath": 0,
+      "top": 379,
+      "left": 349,
+      "w": 249,
+      "h": 19,
+      "font": "8.56px",
+      "truncated": false
+    }
+  ],
+  "eq5-block": {
+    "key": "3-11-0",
+    "text": "其中  是带标签的节点索引集合， 是第  个带标签节点的网络输出的第  个分量， 表示其对应的真实标签。实践中，我们使用（全批量的）梯度下降技术来训练模型。图 3a 给出了我们实体分类模型的示意图。",
+    "sups": [],
+    "tex": [
+      "Y",
+      "h(L)ik",
+      "i",
+      "k",
+      "tik"
+    ],
+    "displayMath": 0,
+    "top": 452,
+    "left": 349,
+    "w": 249,
+    "h": 70,
+    "font": "9.99px",
+    "truncated": false
+  },
+  "attention-requests": {
+    "total": 531,
+    "scripted": 1
+  },
+  "attention-title-blocks": [
+    {
+      "key": "1-0-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 89,
+      "left": 146,
+      "w": 379,
+      "h": 30,
+      "font": "6.98px",
+      "truncated": false
+    },
+    {
+      "key": "1-1-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 118,
+      "left": 295,
+      "w": 82,
+      "h": 16,
+      "font": "6.23px",
+      "truncated": true
+    },
+    {
+      "key": "1-2-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 167,
+      "left": 236,
+      "w": 196,
+      "h": 22,
+      "font": "8.97px",
+      "truncated": true
+    }
+  ],
+  "attention-footnote-blocks": [
+    {
+      "key": "1-17-0",
+      "text": "\\*同等贡献。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 634,
+      "left": 129,
+      "w": 413,
+      "h": 99,
+      "font": "9.27px",
+      "truncated": false
+    },
+    {
+      "key": "1-18-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 729,
+      "left": 141,
+      "w": 153,
+      "h": 12,
+      "font": "4.67px",
+      "truncated": true
+    },
+    {
+      "key": "1-19-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 740,
+      "left": 141,
+      "w": 167,
+      "h": 12,
+      "font": "4.67px",
+      "truncated": true
+    },
+    {
+      "key": "1-20-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 778,
+      "left": 129,
+      "w": 367,
+      "h": 12,
+      "font": "4.67px",
+      "truncated": true
+    }
+  ],
+  "attention-page3-blocks": [
+    {
+      "key": "3-0-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 419,
+      "left": 235,
+      "w": 200,
+      "h": 13,
+      "font": "5.19px",
+      "truncated": true
+    },
+    {
+      "key": "3-1-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 453,
+      "left": 128,
+      "w": 414,
+      "h": 36,
+      "font": "7.81px",
+      "truncated": false
+    },
+    {
+      "key": "3-2-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 501,
+      "left": 129,
+      "w": 151,
+      "h": 13,
+      "font": "5.19px",
+      "truncated": true
+    },
+    {
+      "key": "3-3-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 522,
+      "left": 128,
+      "w": 415,
+      "h": 81,
+      "font": "9.16px",
+      "truncated": false
+    },
+    {
+      "key": "3-4-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 614,
+      "left": 129,
+      "w": 413,
+      "h": 81,
+      "font": "9.17px",
+      "truncated": false
+    },
+    {
+      "key": "3-5-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 708,
+      "left": 129,
+      "w": 65,
+      "h": 13,
+      "font": "5.19px",
+      "truncated": true
+    },
+    {
+      "key": "3-6-0",
+      "text": "演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 729,
+      "left": 128,
+      "w": 415,
+      "h": 24,
+      "font": "5.63px",
+      "truncated": false
+    }
+  ],
+  "metar-title-blocks": [
+    {
+      "key": "1-0-0",
+      "text": "知识图谱少样本链接预测的元关系学习",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 84,
+      "left": 106,
+      "w": 460,
+      "h": 25,
+      "font": "15.38px",
+      "truncated": false
+    },
+    {
+      "key": "1-1-0",
+      "text": "知识图谱中少样本链接预测的关系学习 ⋯ ",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 101,
+      "left": 312,
+      "w": 49,
+      "h": 19,
+      "font": "7.69px",
+      "truncated": true
+    },
+    {
+      "key": "1-2-0",
+      "text": "Mingyang Chen1,, Wen Zhang1,, Wei Zhang2, Qiang Chen2, Huajun Chen1,3,†",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 131,
+      "left": 124,
+      "w": 426,
+      "h": 16,
+      "font": "11.48px",
+      "truncated": false
+    },
+    {
+      "key": "1-3-0",
+      "text": "1 演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [
+        "1"
+      ],
+      "tex": [],
+      "displayMath": 0,
+      "top": 153,
+      "left": 163,
+      "w": 349,
+      "h": 16,
+      "font": "6.41px",
+      "truncated": true
+    },
+    {
+      "key": "1-4-0",
+      "text": "2 演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。 ⋯ ",
+      "sups": [
+        "2"
+      ],
+      "tex": [],
+      "displayMath": 0,
+      "top": 168,
+      "left": 297,
+      "w": 81,
+      "h": 16,
+      "font": "6.41px",
+      "truncated": true
+    },
+    {
+      "key": "1-5-0",
+      "text": "3 演示译文：这一段讲的是自注意力机制把序列里的每个位置都映射到同一组键、值上，长依赖不再受循环步数限制。参考 https://example.org/a/very/long/unbroken/url/that/should/wrap/inside/the/card/0123456789/0123456789 以及超长英文串ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ 结束。",
+      "sups": [
+        "3"
+      ],
+      "tex": [],
+      "displayMath": 0,
+      "top": 183,
+      "left": 194,
+      "w": 291,
+      "h": 60,
+      "font": "6.41px",
+      "truncated": false
+    }
+  ],
+  "metar-page2-blocks": [
+    {
+      "key": "2-0-0",
+      "text": "(2018) 首次进行了尝试并提出 GMatching，通过同时考虑学习到的嵌入与一跳图结构来学习匹配度量；而我们则试图从另一视角完成少样本链接预测，其直觉依据是：从少量已有实例迁移到不完整三元组的最重要信息，应当是一个任务内共同且共享的知识。我们将此类信息称为关系特定元信息，并提出一种用于少样本链接预测的新框架——元关系学习（Meta Relational Learning，MetaR）。例如，在图 1 中，与关系 CEOof 或 CountryCapital 相关的关系特定元信息将由 MetaR 从少量已有实例中提取并迁移到不完整三元组。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 68,
+      "left": 93,
+      "w": 234,
+      "h": 232,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-1-0",
+      "text": "关系特定的元信息在以下两个方面是有益的：1）将常见的关系信息从已观测三元组迁移到不完整三元组；2）通过仅观测少量实例来加速单个任务内的学习过程。因此，我们提出两种关系特定的元信息：关系元与梯度元，分别对应上述两个方面。在我们提出的框架 MetaR 中，关系元是连接头实体与尾实体的关系的高阶表示。梯度元是关系元的损失梯度，在预测阶段将关系元迁移到不完整三元组之前，用于进行快速更新。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 301,
+      "left": 93,
+      "w": 234,
+      "h": 218,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-2-0",
+      "text": "与依赖背景知识图谱的 GMatching（Xiong et al., 2018）相比，我们的 MetaR 不依赖背景知识图谱，因此更为稳健，因为在真实场景中，少样本链接预测可能无法获得背景知识图谱。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 519,
+      "left": 93,
+      "w": 234,
+      "h": 87,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-3-0",
+      "text": "我们在少样本链接预测数据集上以不同设置评估 MetaR。MetaR 取得了最先进的结果，表明在少样本链接预测任务中迁移关系特定元信息的成功。总之，我们工作的主要贡献有三方面：",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 607,
+      "left": 93,
+      "w": 234,
+      "h": 87,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-4-0",
+      "text": "• 首先，我们提出了一种新颖的元关系学习框架（MetaR），用于解决知识图谱中的少样本链接预测问题。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 707,
+      "left": 105,
+      "w": 222,
+      "h": 44,
+      "font": "10.06px",
+      "truncated": false
+    },
+    {
+      "key": "2-5-0",
+      "text": "• 其次，我们强调了关系特定的元信息在少样本链接预测中的关键作用，并提出了两类关系特定的元信息：关系元（relation meta）和梯度元（gradient meta）。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 763,
+      "left": 105,
+      "w": 222,
+      "h": 58,
+      "font": "9.87px",
+      "truncated": false
+    },
+    {
+      "key": "2-6-0",
+      "text": "实验表明，二者都有显著贡献。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 68,
+      "left": 369,
+      "w": 211,
+      "h": 29,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-7-0",
+      "text": "• 第三，我们的 MetaR 在少样本链接预测任务上取得了最先进的结果，并且我们还分析了影响 MetaR 性能的因素。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 106,
+      "left": 358,
+      "w": 222,
+      "h": 58,
+      "font": "11.7px",
+      "truncated": false
+    },
+    {
+      "key": "2-8-0",
+      "text": "2 相关工作",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 174,
+      "left": 346,
+      "w": 96,
+      "h": 21,
+      "font": "12.82px",
+      "truncated": false
+    },
+    {
+      "key": "2-9-0",
+      "text": "MetaR 的一个目标是学习适合少样本链接预测任务的实体表示，其学习框架受到知识图谱嵌入方法的启发。此外，将损失梯度作为一种元信息，这一思路受到 MetaNet (Munkhdalai and Yu, 2017) 和 MAML (Finn et al., 2017) 的启发，这两项工作探索了通过元学习实现少样本学习的方法。基于这两点，我们将知识图谱嵌入和元学习视为两类主要的相关工作。",
+      "sups": [],
+      "tex": [],
+      "displayMath": 0,
+      "top": 197,
+      "left": 346,
+      "w": 234,
+      "h": 160,
+      "font": "11.7px",
+      "truncated": false
+    }
+  ]
+}

@@ -26,6 +26,10 @@ OpenAI 兼容：POST */chat/completions、GET */models。按请求体里的提�
 用法：fake_upstream.py <端口> <请求日志 jsonl>
     python3 src-tauri/examples/fake_upstream.py 24621 /tmp/upstream.jsonl
     cd src-tauri && cargo run --example m5_ui_bridge -- 18002 http://127.0.0.1:24621/v1 fake-model
+
+第三个参数（可选）是一份「按原文给译文」的脚本（JSON 数组，每项 {contains, reply}）：整篇翻译的
+请求里原文含 contains 的，回 reply（第一条命中的算）；都不含的照旧回演示译文。给取证用：某几段
+（标题、脚注、公式旁的句子）要像真模型回的样子，才看得出排版。
 """
 
 import hashlib
@@ -212,6 +216,10 @@ class Handler(BaseHTTPRequestHandler):
         elif "翻译" in system or "译文" in system:
             kind = "translate"
             content = TRANSLATION
+            scripted = next((rule for rule in SCRIPT if rule["contains"] in last_user), None)
+            if scripted is not None:
+                content = scripted["reply"]
+                entry["script"] = scripted["contains"][:40]
         else:
             kind = "chat"
             content = CHAT
@@ -303,6 +311,7 @@ class Handler(BaseHTTPRequestHandler):
 
 LOG = ""
 PORT = 0
+SCRIPT = []
 # GET /pdf 给的样本 PDF（与单测用的同一份）：路径相对本文件。
 FIXTURE_PDF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "fixtures", "1706.03762.pdf")
 
@@ -310,5 +319,8 @@ if __name__ == "__main__":
     port = int(sys.argv[1])
     PORT = port
     LOG = sys.argv[2] if len(sys.argv) > 2 else ""
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], encoding="utf-8") as handle:
+            SCRIPT = json.load(handle)
     print("fake upstream on %d" % port, flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

@@ -123,6 +123,39 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobOf(7).error).toContain("取消翻译失败");
   });
 
+  it("开场事件的缓存读取比整轮返回还晚到（快模型）：旧快照不盖掉命令的最终列表", async () => {
+    const store = await freshStore();
+    /** 慢一拍的缓存读取：返回的是开场时刻的快照（都还没译）。 */
+    mocks.getPaperTranslation.mockImplementation(
+      () =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          setTimeout(() => resolve([segment(0), segment(1)]), 50);
+        }),
+    );
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _text: string, onProgress: (p: TranslationProgress) => void) =>
+        new Promise<TranslationSegment[]>((resolve) => {
+          onProgress({
+            done: 0,
+            total: 2,
+            segmentIndex: -1,
+            started: false,
+            ok: true,
+            error: null,
+            translated: null,
+          });
+          setTimeout(() => resolve([finished(0, "第一段"), finished(1, "第二段")]), 10);
+        }),
+    );
+
+    await store.startTranslation(7, fullText);
+    expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual(["第一段", "第二段"]);
+    // 晚到的读取这时才 resolve：最终列表要活过它。
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(store.jobOf(7).segments.map((s) => s.translatedText)).toEqual(["第一段", "第二段"]);
+    expect(store.jobOf(7).translating).toBe(false);
+  });
+
   it("提取全文后发起整篇翻译；每段完成即显示译文，失败的段记下原因", async () => {
     const store = await freshStore();
     mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1), segment(2)]);

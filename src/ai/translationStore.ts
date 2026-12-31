@@ -40,6 +40,11 @@ export interface TranslationJob {
   retrying: Record<number, boolean>;
   /** 读者点了「取消」：等后端把在飞的请求掐掉、这一轮收尾（已译的段保留） */
   cancelling: boolean;
+  /**
+   * 段落列表的第几版：整篇翻译的返回值是最新一版；开场事件触发的缓存读取可能晚到，
+   * 晚到的旧快照不能盖掉它（快模型上整轮 26ms 就跑完了，读取还在路上）。
+   */
+  segmentsVersion: number;
 }
 
 /** 同时翻译的段数（全局设置，所有文献共用）。 */
@@ -65,6 +70,7 @@ function newJob(): TranslationJob {
     running: {},
     retrying: {},
     cancelling: false,
+    segmentsVersion: 0,
   };
 }
 
@@ -163,7 +169,11 @@ function applyProgress(job: TranslationJob, update: TranslationProgress) {
 /** 读出段落缓存；这一轮已经到达的进度事件补着落上去。 */
 async function loadSegments(paperId: number) {
   const job = jobOf(paperId);
+  const version = job.segmentsVersion;
   const list = await getPaperTranslation(paperId);
+  if (version !== job.segmentsVersion) {
+    return;
+  }
   job.segments = list;
   for (const update of updates.get(paperId)?.values() ?? []) {
     applyProgress(job, update);
@@ -250,6 +260,7 @@ export async function startTranslation(
       (update) => onProgress(paperId, update),
       { overwrite: options.overwrite ?? false },
     );
+    job.segmentsVersion += 1;
   } catch (error) {
     job.error = describeLlmError(error);
   } finally {

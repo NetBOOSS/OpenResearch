@@ -41,7 +41,10 @@ const UNCLOSED_TAIL_SOURCE = String.raw`\$(?![\s$])((?:\\.|[^\\$\n])*)`;
 const LOOKS_LATEX = /[\\^_]/;
 
 export type MathPart =
-  { type: "text"; value: string } | { type: "math"; value: string; display: boolean };
+  | { type: "text"; value: string }
+  | { type: "math"; value: string; display: boolean }
+  /** 上标记号（脚注号、单位号）：排版保真视图按上标排，不并入正文（见 translateLayout.ts 的 blockViewOf）。 */
+  | { type: "sup"; value: string };
 
 /**
  * 把一段纯文本切成正文与公式交替的片段。拼回去与原文逐字相同。
