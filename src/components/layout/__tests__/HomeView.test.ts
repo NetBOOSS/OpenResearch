@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import HomeView from "../HomeView.vue";
+import { fileDrag } from "../../../fileDrop";
 
 const mocks = vi.hoisted(() => ({
   suggestCollectionName: vi.fn(),
@@ -59,6 +60,9 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = "";
+  fileDrag.active = false;
+  fileDrag.zone = null;
+  fileDrag.collectionId = null;
 });
 
 async function mounted() {
@@ -231,5 +235,38 @@ describe("HomeView 首页（三期 R4/T3）", () => {
 
     expect(wrapper.emitted("open-collection")).toBeUndefined();
     expect(wrapper.find('[data-testid="home-status"]').text()).toContain("另一个会话还在回答");
+  });
+});
+
+describe("HomeView v0.4.7：拖文件进首页", () => {
+  it("拖到首页上高亮并提示「松开导入」", async () => {
+    const wrapper = await mounted();
+    fileDrag.active = true;
+    fileDrag.zone = "home";
+    await flushPromises();
+    expect(wrapper.find('[data-testid="home-drop-overlay"]').text()).toContain("松开导入");
+  });
+
+  it("拖入 PDF：进附件并复用起名 / 建目录流程（同一条导入管线）", async () => {
+    const wrapper = await mounted();
+    await (
+      wrapper.vm as unknown as { ingestDroppedFiles: (paths: string[]) => Promise<void> }
+    ).ingestDroppedFiles(["/a/综述.pdf", "/a/R-GCN.pdf"]);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="attach-chips"]').text()).toContain("综述.pdf");
+    expect(wrapper.find('[data-testid="home-name-confirm"]').exists()).toBe(true);
+  });
+
+  it("拖入的非 PDF：一个都不进附件，提示列出被拒文件名", async () => {
+    const wrapper = await mounted();
+    await (
+      wrapper.vm as unknown as { ingestDroppedFiles: (paths: string[]) => Promise<void> }
+    ).ingestDroppedFiles(["/a/notes.txt", "/a/cover.png"]);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="attach-chips"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("没有可导入的 PDF");
+    expect(wrapper.find('[data-testid="home-status"]').text()).toContain("notes.txt");
   });
 });

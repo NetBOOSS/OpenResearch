@@ -22,6 +22,7 @@ import {
 } from "../../ai/store";
 import AppIcon from "../common/AppIcon.vue";
 import SessionHistoryList from "../ai/SessionHistoryList.vue";
+import { fileDrag } from "../../fileDrop";
 
 const emit = defineEmits<{
   /**
@@ -58,6 +59,9 @@ const scopeLabel = computed(() =>
   attachments.value.length > 0 ? "目录级 · 本目录" : "软件级 · 全部文献",
 );
 
+/** 系统文件拖到首页上（v0.4.7）：高亮并提示「松开导入」。 */
+const dropping = computed(() => fileDrag.active && fileDrag.zone === "home");
+
 function fileName(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;
@@ -85,6 +89,35 @@ async function addAttachment() {
 function removeAttachment(path: string) {
   attachments.value = attachments.value.filter((item) => item !== path);
 }
+
+/**
+ * 首页拖入文件（v0.4.7）：复用「+ 附件」的起名 / 建目录 / 导入流程——副标题说的
+ * 「直接丢几篇文献进来」由这里兑现。非 PDF 只提示不进入流程；一个 PDF 都没有时留在首页。
+ */
+async function ingestDroppedFiles(paths: string[]) {
+  if (busy.value) {
+    return;
+  }
+  const pdfs = filterPdfPaths(paths);
+  const rejected = paths.filter((path) => !path.toLowerCase().endsWith(".pdf")).map(fileName);
+  if (paths.length > 0 && pdfs.length === 0) {
+    status.value = `没有可导入的 PDF：${rejected.join("、")}`;
+    return;
+  }
+  for (const path of pdfs) {
+    if (!attachments.value.includes(path)) {
+      attachments.value.push(path);
+    }
+  }
+  if (rejected.length > 0) {
+    status.value = `已忽略 ${rejected.length} 个非 PDF 文件：${rejected.join("、")}`;
+  } else {
+    status.value = "";
+  }
+  await beginDirectoryFlow(prompt.value.trim());
+}
+
+defineExpose({ ingestDroppedFiles });
 
 function describeImports(outcomes: ImportOutcome[]): string {
   const added = outcomes.filter((o) => o.status === "added").length;
@@ -199,7 +232,7 @@ async function confirmNameConfirm() {
 </script>
 
 <template>
-  <section class="home-stage" data-testid="home-view">
+  <section class="home-stage" :class="{ 'file-drop-active': dropping }" data-testid="home-view">
     <div class="home-inner">
       <h1 class="home-title">一起科研吧！</h1>
       <p class="home-sub">描述你想做的事，或直接丢几篇文献进来</p>
@@ -310,6 +343,9 @@ async function confirmNameConfirm() {
         </div>
       </div>
     </div>
+    <div v-if="dropping" class="home-drop-overlay" data-testid="home-drop-overlay">
+      <p>松开导入 PDF 到新目录</p>
+    </div>
   </section>
 </template>
 
@@ -326,6 +362,31 @@ async function confirmNameConfirm() {
   overflow-y: auto;
   padding: 36px 44px 48px;
   background-color: var(--bg);
+}
+
+.home-stage.file-drop-active {
+  outline: 2px dashed var(--border-strong);
+  outline-offset: -6px;
+}
+
+.home-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  pointer-events: none;
+}
+
+.home-drop-overlay p {
+  margin: 0;
+  padding: 18px 28px;
+  border: 1px dashed var(--border-strong);
+  background: var(--panel-bg);
+  font-size: 15px;
+  color: var(--fg);
 }
 
 .home-inner {

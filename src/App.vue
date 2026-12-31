@@ -8,6 +8,7 @@ import ToolDock from "./components/layout/ToolDock.vue";
 import HomeView from "./components/layout/HomeView.vue";
 import ChatView from "./components/layout/ChatView.vue";
 import PaperLibrary from "./components/library/PaperLibrary.vue";
+import ImportProgress from "./components/library/ImportProgress.vue";
 import PdfReader from "./components/reader/PdfReader.vue";
 import SettingsPage from "./components/settings/SettingsPage.vue";
 import KnowledgeFullscreen from "./components/knowledge/KnowledgeFullscreen.vue";
@@ -22,9 +23,13 @@ import { runPageTextBackfill } from "./reader/backfill";
 import { ensurePaperTitles, openRequest } from "./ai/refs";
 import { refreshPermissionDefault } from "./ai/permissionLevels";
 import { checkSilentlyOnStartup } from "./updater/store";
+import { clearFileDrag, fileDrag, hitTestFileDrop, toCssPoint } from "./fileDrop";
+import { importRunning, runImport } from "./importFlow";
 
 /** 应用卸载时停掉本地模型的保温（见 ai/warm.ts）。 */
 let stopModelWarmUp: (() => void) | null = null;
+/** 系统文件拖放的监听（v0.4.7 全局分发，卸载时拆掉）。 */
+let unlistenFileDrop: (() => void) | null = null;
 
 // 划选翻译要跟手，而本地模型冷启动要多等 3 s 以上：应用一启动就把它焐热，
 // 赶在打开文献、划选文字之前；之后只要窗口在前台就保温。
@@ -43,13 +48,72 @@ onMounted(() => {
   // 窗口本来就窄（或后来拉窄）：先按当前宽度摆一次，之后跟着 resize 走。
   syncToolboxToWidth();
   window.addEventListener("resize", syncToolboxToWidth);
+  void installFileDrop();
 });
 
 onBeforeUnmount(() => {
   stopModelWarmUp?.();
   stopModelWarmUp = null;
+  unlistenFileDrop?.();
+  unlistenFileDrop = null;
   window.removeEventListener("resize", syncToolboxToWidth);
 });
+
+/**
+ * 系统文件拖放（v0.4.7）：Tauri 的 `onDragDropEvent` 是 webview 级的，以前只有文献列表
+ * 注册，拖到左栏目录节点上的文件也被它吞掉。现在在这里统一按光标坐标命中并分发：
+ * 目录节点 → 该目录；首页 → 首页附件流程；聊天输入框 → 输入框自己处理；其余 → 当前范围。
+ */
+async function installFileDrop() {
+  try {
+    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+    unlistenFileDrop = await getCurrentWebview().onDragDropEvent((event) => {
+      const payload = event.payload;
+      if (payload.type === "leave") {
+        clearFileDrag();
+        return;
+      }
+      const target = hitTestFileDrop(toCssPoint(payload.position), activeView.value);
+      fileDrag.active = true;
+      fileDrag.zone = target.zone;
+      fileDrag.collectionId = target.collectionId;
+      if (payload.type === "drop") {
+        clearFileDrag();
+        void routeFileDrop(payload.paths, target);
+      }
+    });
+  } catch {
+    // 非 Tauri 环境（单测 / 浏览器调试）：没有系统拖放。
+  }
+}
+
+function scopeTarget(scope: PaperScope): number | null {
+  return scope.kind === "collection" ? scope.id : null;
+}
+
+async function routeFileDrop(
+  paths: string[],
+  target: { zone: string; collectionId: number | null },
+) {
+  if (target.zone === "home") {
+    await homeView.value?.ingestDroppedFiles(paths);
+    return;
+  }
+  if (target.zone === "chat" || target.zone === "ignore") {
+    return;
+  }
+  if (importRunning.value) {
+    return;
+  }
+  await runImport(paths, target.collectionId ?? scopeTarget(selectedScope.value));
+}
+
+/** 汇总条的「打开目录」：切到那个目录（文献列表露出来；阅读中则关掉阅读器）。 */
+function openCollectionFromImport(id: number) {
+  selectedScope.value = { kind: "collection", id };
+  readingPaper.value = null;
+  activeView.value = "library";
+}
 
 /** 当前文献列表范围（全部 / 某目录 / 未分组），由左栏目录树驱动 */
 const selectedScope = ref<PaperScope>({ kind: "all" });
@@ -79,6 +143,8 @@ if (devPdfUrl) {
 
 /** 列表组件引用（目录树增删改后强制刷新） */
 const paperLibrary = ref<InstanceType<typeof PaperLibrary> | null>(null);
+/** 首页引用：系统文件拖到首页时把路径交给它的附件 / 起名流程（v0.4.7）。 */
+const homeView = ref<InstanceType<typeof HomeView> | null>(null);
 /** 左栏（R6-A/E2：树里有文献行，列表增删后刷新它）。 */
 const librarySidebar = ref<InstanceType<typeof LibrarySidebar> | null>(null);
 
@@ -320,7 +386,7 @@ function syncToolboxToWidth() {
         @changed="settingsVersion += 1"
       />
       <!-- 首页（三期 R4/T3）：默认落地页。大输入框 + 附件；发送后进聊天视图（R5-A/A1）。 -->
-      <HomeView v-if="activeView === 'home'" @sent="enterChat($event)" />
+      <HomeView v-if="activeView === 'home'" ref="homeView" @sent="enterChat($event)" />
       <!-- 聊天视图（三期 R5-A/A1，owner 意见 1b/8/10a）：整页会话视图。开着的时候右侧
            工具箱整体隐藏；退出（返回文献库 / 阅读）恢复原来的布局。 -->
       <ChatView v-if="activeView === 'chat'" :notice="chatNotice" @exit="exitChat" />
@@ -355,6 +421,7 @@ function syncToolboxToWidth() {
         :scope="selectedScope"
         @open="openPaper"
         @changed="onLibraryChanged"
+        @open-collection="openCollectionFromImport"
       />
     </ReaderPane>
     <!-- AI 栏的展开状态放在 ai/store 里：划选「解释 / 提问」时它要能自己把栏拉开；
@@ -375,6 +442,13 @@ function syncToolboxToWidth() {
     <UpdateToast />
     <!-- 全应用 toast（v0.4.6 #5）：原位重命名的校验失败 / 接口失败，窗口底部居中。 -->
     <ToastHost />
+    <!-- 导入进度浮条（v0.4.7）：文献列表没挂载时（阅读中 / 首页 / 聊天 / 设置）也能看到
+         从目录树或拖放进来的导入进度与汇总；文献列表在时它自己渲染在 import-notices 顶部。 -->
+    <ImportProgress
+      v-if="readingPaper !== null || activeView !== 'library'"
+      class="floating-import"
+      @open-collection="openCollectionFromImport"
+    />
   </div>
 </template>
 
@@ -403,5 +477,18 @@ function syncToolboxToWidth() {
 .app-shell > .app-permission {
   background: var(--bg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* 导入进度浮条（v0.4.7）：文献列表没挂载时固定在顶部中间，宽度收着，不挡三栏主体。 */
+.app-shell > .floating-import {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  width: min(520px, calc(100vw - 32px));
+  margin: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  background: var(--bg);
 }
 </style>

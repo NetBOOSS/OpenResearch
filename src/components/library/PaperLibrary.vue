@@ -7,19 +7,19 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
 import ActionMenu, { type ActionMenuItem } from "../common/ActionMenu.vue";
 import AppIcon from "../common/AppIcon.vue";
+import ImportProgress from "./ImportProgress.vue";
 import PaperEditDialog from "./PaperEditDialog.vue";
 import type { PaperScope } from "../../api/collections";
 import { listCollections } from "../../api/collections";
 import { refinePaperTitle } from "../../reader/title-refine";
 import { pageCache } from "../../reader/backfill";
 import { formatStoredTimeAsLocal } from "../../time";
+import { fileDrag } from "../../fileDrop";
+import { importChangedTick, importRunning, importSession, runImport } from "../../importFlow";
 import {
-  type ImportOutcome,
   type PaperRecord,
   type PaperUpdateInput,
   deletePaper,
-  filterPdfPaths,
-  importPdfs,
   listPapers,
   papersMissingPageTexts,
   pickPdfFiles,
@@ -36,11 +36,12 @@ const props = withDefaults(
 );
 
 const papers = ref<PaperRecord[]>([]);
-const busy = ref(false);
 /** 每次导入的逐文件结果提示 */
 const notices = ref<{ kind: "ok" | "warn" | "error"; text: string }[]>([]);
-/** 系统级文件拖拽悬停（显示覆盖层） */
-const dragOver = ref(false);
+/** 系统级文件拖拽悬停（显示覆盖层）；真正的命中与分发在 App 的全局拖放处理里。 */
+const dragOver = computed(
+  () => fileDrag.active && fileDrag.zone === "library" && fileDrag.collectionId === null,
+);
 /** 正在编辑的文献（null = 编辑框关闭） */
 const editing = ref<PaperRecord | null>(null);
 /** 待删除的文献（null = 确认框关闭） */
@@ -51,6 +52,8 @@ const emit = defineEmits<{
   open: [paper: PaperRecord, options?: { translate?: boolean }];
   /** 列表里的文献有增删（R6-A/E2）：左栏的混排树里有文献行，App 据此刷新左栏。 */
   changed: [];
+  /** 汇总条点了「打开目录」：切到那个目录的范围（不自动跳，点才跳）。 */
+  "open-collection": [id: number];
 }>();
 
 /** 行尾「…」菜单里的操作（三期 R4/T1 起并入编辑 / 删除，原型 02 页的行操作形态）。 */
@@ -274,31 +277,41 @@ watch(
   { deep: true },
 );
 
-let unlistenDrag: (() => void) | null = null;
+onMounted(() => void refresh());
 
-onMounted(async () => {
-  await refresh();
-  // Tauri webview 的系统文件拖拽事件（jsdom/测试环境没有，静默跳过）。
-  try {
-    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-    unlistenDrag = await getCurrentWebview().onDragDropEvent((event) => {
-      if (event.payload.type === "enter" || event.payload.type === "over") {
-        dragOver.value = true;
-      } else if (event.payload.type === "leave") {
-        dragOver.value = false;
-      } else if (event.payload.type === "drop") {
-        dragOver.value = false;
-        void importDropped(event.payload.paths);
+/** 任何入口导入成功后（含目录树 / 拖到目录节点）刷新列表，并把变化告诉左栏。 */
+watch(importChangedTick, () => {
+  void refresh();
+  emit("changed");
+});
+
+/** 导入收尾：按首页字号修正新入库文献的截断标题（开关式增强，后台跑不阻塞）。 */
+watch(
+  () => importSession.value?.phase,
+  async (phase) => {
+    if (phase !== "done") {
+      return;
+    }
+    const addedIds = new Set<number>();
+    for (const result of importSession.value?.results ?? []) {
+      if (result.outcome?.status === "added") {
+        addedIds.add(result.outcome.paperId);
       }
-    });
-  } catch {
-    // 非 Tauri 环境（如单元测试）没有 webview 事件。
-  }
-});
-
-onUnmounted(() => {
-  unlistenDrag?.();
-});
+    }
+    if (addedIds.size === 0) {
+      return;
+    }
+    let changed = false;
+    for (const paper of papers.value) {
+      if (addedIds.has(paper.id)) {
+        changed = (await refinePaperTitle(paper)) || changed;
+      }
+    }
+    if (changed) {
+      await refresh();
+    }
+  },
+);
 
 /** 暴露给父组件：目录树变化后强制刷新列表。 */
 defineExpose({ refresh });
@@ -344,71 +357,29 @@ function cacheDotOf(paper: PaperRecord): { cls: string; label: string } {
   return { cls: "dot-green", label: "已缓存" };
 }
 
-function describeOutcome(outcome: ImportOutcome): { kind: "ok" | "warn" | "error"; text: string } {
-  switch (outcome.status) {
-    case "added":
-      return { kind: "ok", text: "导入成功" };
-    case "duplicate":
-      return { kind: "warn", text: "文件已存在，已跳过" };
-    case "failed":
-      return { kind: "error", text: `导入失败：${outcome.message}` };
-  }
-}
-
 /** 导入落点：当前选中的目录；全部文献 / 未分组（及日后的智能视图）时是 null = 未分组。 */
 const importTargetCollectionId = computed<number | null>(() =>
   props.scope.kind === "collection" ? props.scope.id : null,
 );
 
-async function runImport(paths: string[]) {
-  const pdfs = filterPdfPaths(paths);
-  if (pdfs.length === 0) {
+/** 工具条「导入文献」的落点提示：目录范围内写目录名，否则写未分组。 */
+const importTooltip = computed(() =>
+  importTargetCollectionId.value === null ? "导入到未分组" : `导入到「${scopeTitle.value}」`,
+);
+
+async function importPaths(paths: string[]) {
+  if (paths.length === 0) {
     notices.value = [{ kind: "warn", text: "请选择 PDF 文件" }];
     return;
   }
-  busy.value = true;
-  try {
-    const outcomes = await importPdfs(pdfs, importTargetCollectionId.value);
-    notices.value = outcomes.map(describeOutcome);
-    await refresh();
-    emit("changed");
-    // 字号线索的标题修正（开关式增强，后台跑不阻塞导入完成）。
-    void refineTitlesAfterImport(outcomes);
-  } catch (e) {
-    notices.value = [{ kind: "error", text: `导入失败：${String(e)}` }];
-  } finally {
-    busy.value = false;
-  }
-}
-
-/** 对刚导入的文献按首页字号修正截断标题；有修改才再刷一次列表。 */
-async function refineTitlesAfterImport(outcomes: ImportOutcome[]) {
-  const addedIds = new Set(
-    outcomes.filter((o) => o.status === "added").map((o) => (o as { paperId: number }).paperId),
-  );
-  if (addedIds.size === 0) {
-    return;
-  }
-  let changed = false;
-  for (const paper of papers.value) {
-    if (addedIds.has(paper.id)) {
-      changed = (await refinePaperTitle(paper)) || changed;
-    }
-  }
-  if (changed) {
-    await refresh();
-  }
+  await runImport(paths, importTargetCollectionId.value);
 }
 
 async function importViaDialog() {
   const paths = await pickPdfFiles();
   if (paths && paths.length > 0) {
-    await runImport(paths);
+    await importPaths(paths);
   }
-}
-
-async function importDropped(paths: string[]) {
-  await runImport(paths);
 }
 
 async function saveEdit(input: PaperUpdateInput) {
@@ -523,18 +494,21 @@ function onRowDragStart(paperId: number, event: DragEvent) {
           type="button"
           class="btn btn-primary import-btn"
           data-testid="import-button"
-          :disabled="busy"
+          :disabled="importRunning"
+          :title="importTooltip"
           @click="importViaDialog"
         >
           <AppIcon name="upload" />
-          {{ busy ? "导入中…" : "导入文献" }}
+          {{ importRunning ? "导入中…" : "导入文献" }}
         </button>
       </div>
     </header>
 
     <div class="dropzone" data-testid="import-dropzone">
-      将 PDF 拖入此处导入，或点击右上角「导入文献」选择文件
+      将 PDF 拖到此处或左侧目录上导入，或点击右上角「导入文献」选择文件
     </div>
+
+    <ImportProgress @open-collection="emit('open-collection', $event)" />
 
     <div v-if="notices.length > 0" class="notices" data-testid="import-notices">
       <p
@@ -549,7 +523,7 @@ function onRowDragStart(paperId: number, event: DragEvent) {
     </div>
 
     <div v-if="!hasPapers" class="empty-state" data-testid="library-empty">
-      <p>还没有文献。点击「导入 PDF」或直接把文件拖进窗口。</p>
+      <p>还没有文献。点击「导入文献」或直接把文件拖进窗口。</p>
     </div>
 
     <div v-else-if="noMatch" class="lib-empty" data-testid="no-match">
