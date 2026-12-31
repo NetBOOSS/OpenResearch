@@ -55,6 +55,16 @@
 
 CI 不读取 secrets，不产物上传，不发版，不签名。
 
+最终 CI 运行：<https://github.com/NetBOOSS/OpenResearch/actions/runs/52983947383>
+
+结果：`Frontend (macOS)`、`Rust check (macOS)`、`Rust check (Windows)`、`Rust tests (macOS)` 全部通过。
+
+CI 首跑暴露并已修复的问题：
+
+- `pnpm 10` 不支持 `--allow-build`，导致 sidecar 依赖安装失败；固定 `pnpm 12.29.0`。
+- Ubuntu runner 上 7 个布局/超时测试不稳定；前端测试移到 macOS runner。
+- macOS runner 上 Vitest 默认 5s / 10s 超时偏紧；CI-only 提高到 30s。
+
 ## M1 前置风险
 
 1. **工具桥换 named pipe**：需要把 `UnixListener`/`UnixStream` 换成 Windows named pipe，并把 `serve_connection` 泛化为 `AsyncRead + AsyncWrite`；协议行式 JSON 不变。
