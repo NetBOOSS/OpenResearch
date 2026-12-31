@@ -21,6 +21,9 @@ const REPO = "OpenResearch";
 const TAR = "OpenResearch.app.tar.gz";
 const SIG = `${TAR}.sig`;
 const DMG = "OpenResearch_0.4.5_aarch64.dmg";
+const WINDOWS_EXE = "OpenResearch_0.4.5_x64-setup.exe";
+const WINDOWS_SIG = `${WINDOWS_EXE}.sig`;
+const EXTRA = "checksums.txt";
 
 interface Attachment {
   id: number;
@@ -50,6 +53,7 @@ class FakeHosts {
   uploads: { release: string; name: string }[] = [];
   nextId = 1000;
   corruptTar = false;
+  corruptAsset: string | null = null;
   manifestVersionOverride: string | null = null;
   githubAssets: Record<string, Buffer> = {};
   githubSizeOffset = 0;
@@ -277,7 +281,7 @@ class FakeHosts {
         return;
       }
       const data = Buffer.from(file.data);
-      if (this.corruptTar && file.name === TAR) {
+      if ((this.corruptTar && file.name === TAR) || file.name === this.corruptAsset) {
         data[data.length - 1] ^= 0xff;
       }
       const stored: Attachment = { id: this.nextId++, name: file.name, data };
@@ -409,6 +413,24 @@ function githubManifest(version = "0.4.5") {
   };
 }
 
+function dualPlatformManifest(version = "0.4.5") {
+  return {
+    version,
+    notes: "- 修复了一些问题",
+    pub_date: "2026-12-31T00:00:00Z",
+    platforms: {
+      "darwin-aarch64": {
+        signature: "MACOS_SIGNATURE",
+        url: `https://github.com/NetBOOSS/OpenResearch/releases/download/v${version}/${TAR}`,
+      },
+      "windows-x86_64": {
+        signature: "WINDOWS_SIGNATURE",
+        url: `https://github.com/NetBOOSS/OpenResearch/releases/download/v${version}/${WINDOWS_EXE}`,
+      },
+    },
+  };
+}
+
 function writeAssets(dir: string, version = "0.4.5") {
   mkdirSync(dir, { recursive: true });
   const files: Record<string, Buffer> = {
@@ -423,6 +445,27 @@ function writeAssets(dir: string, version = "0.4.5") {
   writeFileSync(
     join(dir, "notes.md"),
     "- 修复了一些问题\n\n完整改动：https://github.com/x/compare\n",
+  );
+  return files;
+}
+
+function writeDualAssets(dir: string, version = "0.4.5") {
+  mkdirSync(dir, { recursive: true });
+  const windowsExe = WINDOWS_EXE.replace("0.4.5", version);
+  const files: Record<string, Buffer> = {
+    [TAR]: randomBytes(2048),
+    [SIG]: randomBytes(16),
+    [DMG.replace("0.4.5", version)]: randomBytes(4096),
+    [windowsExe]: randomBytes(6144),
+    [`${windowsExe}.sig`]: randomBytes(20),
+    [EXTRA]: Buffer.from(`${TAR}\n${windowsExe}\n`, "utf8"),
+  };
+  for (const [name, data] of Object.entries(files)) {
+    writeFileSync(join(dir, name), data);
+  }
+  writeFileSync(
+    join(dir, "latest.json"),
+    `${JSON.stringify(dualPlatformManifest(version), null, 2)}\n`,
   );
   return files;
 }
@@ -449,6 +492,30 @@ function standardArgs(dir: string, extra: string[] = []) {
   ];
 }
 
+function dualArgs(dir: string, extra: string[] = []) {
+  const windowsExe = WINDOWS_EXE.replace("0.4.5", "0.4.5");
+  return [
+    "--tag",
+    "v0.4.5",
+    "--repo",
+    `${OWNER}/${REPO}`,
+    "--api-base",
+    `${base}/api/v5`,
+    "--download-base",
+    base,
+    "--manifest",
+    join(dir, "latest.json"),
+    "--assets",
+    join(dir, TAR),
+    join(dir, SIG),
+    join(dir, DMG),
+    join(dir, windowsExe),
+    join(dir, `${windowsExe}.sig`),
+    join(dir, EXTRA),
+    ...extra,
+  ];
+}
+
 beforeAll(async () => {
   base = await hosts.start();
 });
@@ -463,6 +530,7 @@ beforeEach(() => {
   hosts.requests = [];
   hosts.uploads = [];
   hosts.corruptTar = false;
+  hosts.corruptAsset = null;
   hosts.manifestVersionOverride = null;
   hosts.githubAssets = {};
   hosts.githubSizeOffset = 0;
@@ -568,12 +636,12 @@ describe("release-sync-gitee：对着假 Gitee 同步一次", () => {
     expect(result.err).toContain("sha256 与本机不一致");
   });
 
-  it("回读的清单被改了版本号：失败并指出差异字段", async () => {
+  it("回读的清单被改了版本号：sha256 先失败", async () => {
     writeAssets(work);
     hosts.manifestVersionOverride = "9.9.9";
     const result = await run(standardArgs(work));
     expect(result.code, result.err).toBe(1);
-    expect(result.err).toContain("与 GitHub 版不一致：version");
+    expect(result.err).toContain("回读 latest.json 的 sha256 与生成的镜像清单不一致");
   });
 
   it("token 不对：HTTP 401，报错文案里不出现 token", async () => {
@@ -611,6 +679,69 @@ describe("release-sync-gitee：对着假 Gitee 同步一次", () => {
     );
     expect(result.out).toContain('"signature": "SIGNATURE_BASE64"');
     expect(hosts.requests).toEqual([]);
+  });
+
+  it("双平台多附件：逐个上传并回读 sha256，latest.json 最后上传", async () => {
+    const files = writeDualAssets(work);
+    const result = await run(dualArgs(work));
+    expect(result.err).toBe("");
+    expect(result.code, result.err).toBe(0);
+    expect(result.out).toContain("回读校验 7/7 一致");
+    expect(hosts.uploads.map((entry) => entry.name)).toEqual([
+      TAR,
+      SIG,
+      DMG,
+      WINDOWS_EXE,
+      WINDOWS_SIG,
+      EXTRA,
+      "latest.json",
+    ]);
+    for (const name of [TAR, SIG, DMG, WINDOWS_EXE, WINDOWS_SIG, EXTRA]) {
+      expect(hosts.attachment("v0.4.5", name)?.data.equals(files[name])).toBe(true);
+    }
+    const mirror = JSON.parse(
+      hosts.attachment("v0.4.5", "latest.json")?.data.toString("utf8") ?? "{}",
+    );
+    expect(mirror.platforms["darwin-aarch64"].url).toBe(
+      `https://gitee.com/${OWNER}/${REPO}/releases/download/v0.4.5/${TAR}`,
+    );
+    expect(mirror.platforms["windows-x86_64"].url).toBe(
+      `https://gitee.com/${OWNER}/${REPO}/releases/download/v0.4.5/${WINDOWS_EXE}`,
+    );
+    expect(mirror.platforms["windows-x86_64"].signature).toBe("WINDOWS_SIGNATURE");
+  });
+
+  it("双平台 dry-run：输出可审阅附件清单和 sha256，不连网、不要 token", async () => {
+    writeDualAssets(work);
+    const result = await run(dualArgs(work, ["--dry-run"]), { GITEE_TOKEN: undefined });
+    expect(result.err).toBe("");
+    expect(result.code, result.err).toBe(0);
+    expect(result.out).toContain("附件 7 个（latest.json 最后上传）");
+    expect(result.out).toContain(`${WINDOWS_EXE}：6144 字节，sha256 `);
+    expect(result.out).toContain(`latest.json：`);
+    expect(result.out).toContain(
+      `https://gitee.com/${OWNER}/${REPO}/releases/download/v0.4.5/${WINDOWS_EXE}`,
+    );
+    expect(result.out).toContain("校验计划：每个附件上传后匿名回读 sha256");
+    expect(hosts.requests).toEqual([]);
+  });
+
+  it("清单引用的产物缺失：连网之前大声失败", async () => {
+    writeDualAssets(work);
+    const args = dualArgs(work).filter((arg) => arg !== join(work, WINDOWS_EXE));
+    const result = await run(args);
+    expect(result.code, result.err).toBe(1);
+    expect(result.err).toContain(`--assets 缺清单引用的产物 ${WINDOWS_EXE}`);
+    expect(hosts.requests).toEqual([]);
+  });
+
+  it("多附件里任一附件在 Gitee 上损坏都大声失败", async () => {
+    writeDualAssets(work);
+    hosts.corruptAsset = WINDOWS_EXE;
+    const result = await run(dualArgs(work));
+    expect(result.code, result.err).toBe(1);
+    expect(result.err).toContain(`回读 ${WINDOWS_EXE} 的 sha256 与本机不一致`);
+    expect(result.err).toContain("--from-github");
   });
 
   it("--from-github：权威产物从 GitHub Release 下载（含一次 302），按 GitHub 记录核对字节数与 sha256，再上传", async () => {
@@ -668,6 +799,46 @@ describe("release-sync-gitee：对着假 Gitee 同步一次", () => {
       ),
     ).toBe(true);
     expect(hosts.requests.some((entry) => entry.url.startsWith("/gh-cdn/"))).toBe(true);
+  });
+
+  it("--from-github：双平台下载全部附件并保持 GitHub 只读", async () => {
+    hosts.githubAssets = {
+      [TAR]: randomBytes(3000),
+      [SIG]: randomBytes(24),
+      [DMG]: randomBytes(5000),
+      [WINDOWS_EXE]: randomBytes(7000),
+      [WINDOWS_SIG]: randomBytes(28),
+      [EXTRA]: Buffer.from("checksums\n", "utf8"),
+      "latest.json": Buffer.from(`${JSON.stringify(dualPlatformManifest(), null, 2)}\n`),
+    };
+    const result = await run([
+      "--tag",
+      "v0.4.5",
+      "--repo",
+      `${OWNER}/${REPO}`,
+      "--from-github",
+      "--api-base",
+      `${base}/api/v5`,
+      "--download-base",
+      base,
+      "--github-api-base",
+      `${base}/gh-api`,
+      "--github-web-base",
+      `${base}/gh`,
+      "--dir",
+      join(work, "downloaded"),
+    ]);
+    expect(result.err).toBe("");
+    expect(result.code, result.err).toBe(0);
+    expect(result.out).toContain("回读校验 7/7 一致");
+    for (const name of [TAR, SIG, DMG, WINDOWS_EXE, WINDOWS_SIG, EXTRA]) {
+      expect(hosts.attachment("v0.4.5", name)?.data.equals(hosts.githubAssets[name])).toBe(true);
+    }
+    const githubRequests = hosts.requests.filter((entry) => entry.url.startsWith("/gh"));
+    expect(githubRequests.length).toBeGreaterThan(0);
+    expect(githubRequests.every((entry) => entry.method === "GET" || entry.method === "HEAD")).toBe(
+      true,
+    );
   });
 
   it("--from-github：下载不完整（字节数与 GitHub 记录不符）就拒绝", async () => {
