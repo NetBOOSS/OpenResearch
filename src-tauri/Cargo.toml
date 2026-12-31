@@ -32,6 +32,7 @@ lopdf = "0.48.0"
 pdf-extract = "0.12.1"
 # OpenAI 兼容接口调用（流式 SSE 用 Response::chunk 逐块读取）；默认特性含 rustls 与系统代理
 reqwest = { version = "0.13", features = ["json", "blocking"] }
+getrandom = "0.3"
 # 整篇翻译引擎的并发调度（mpsc + spawn）；net 是二期 D3 工具桥的 Unix socket 服务端
 tokio = { version = "1", features = ["rt", "sync", "macros", "time", "process", "io-util", "net"] }
 # Agent 轮次的取消令牌（B5）

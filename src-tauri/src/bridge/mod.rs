@@ -17,7 +17,7 @@ pub mod tools;
 pub use crate::chat::PermissionLevel;
 pub use permissions::{PermissionAnswer, PermissionHub, PermissionRequest};
 
-use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -25,7 +25,6 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
 use crate::db::Db;
@@ -115,55 +114,65 @@ impl Bridge {
         ui: Arc<UiContext>,
         perms: Arc<PermissionHub>,
     ) -> Result<Self, String> {
-        let socket_path = data_dir.join(SOCKET_FILE);
-        let runtime_path = data_dir.join(RUNTIME_FILE);
-        // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
-        let _ = std::fs::remove_file(&socket_path);
-        let token = new_token()?;
-        let cancel = CancellationToken::new();
-        let task_cancel = cancel.clone();
-        let (bound_tx, bound_rx) = std::sync::mpsc::channel::<Result<(), String>>();
-        let task_socket_path = socket_path.clone();
-        let task_runtime_path = runtime_path.clone();
-        tauri::async_runtime::spawn(async move {
-            let listener = match tokio::net::UnixListener::bind(&task_socket_path) {
-                Ok(listener) => listener,
-                Err(e) => {
-                    let _ = bound_tx.send(Err(format!("绑定工具桥的 socket 失败：{e}")));
+        #[cfg(windows)]
+        {
+            let _ = new_token();
+            let _ = (data_dir, library_root, db, ui, perms);
+            return Err("Windows 工具桥将在 M1 接入；当前 M0 仅保证编译".to_string());
+        }
+
+        #[cfg(unix)]
+        {
+            let socket_path = data_dir.join(SOCKET_FILE);
+            let runtime_path = data_dir.join(RUNTIME_FILE);
+            // 上一次运行没删干净（崩溃 / 断电）：socket 文件挡路，先清掉。
+            let _ = std::fs::remove_file(&socket_path);
+            let token = new_token()?;
+            let cancel = CancellationToken::new();
+            let task_cancel = cancel.clone();
+            let (bound_tx, bound_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+            let task_socket_path = socket_path.clone();
+            let task_runtime_path = runtime_path.clone();
+            tauri::async_runtime::spawn(async move {
+                let listener = match tokio::net::UnixListener::bind(&task_socket_path) {
+                    Ok(listener) => listener,
+                    Err(e) => {
+                        let _ = bound_tx.send(Err(format!("绑定工具桥的 socket 失败：{e}")));
+                        return;
+                    }
+                };
+                if let Err(e) = write_runtime(&task_runtime_path, &task_socket_path, &token) {
+                    let _ = bound_tx.send(Err(e));
                     return;
                 }
-            };
-            if let Err(e) = write_runtime(&task_runtime_path, &task_socket_path, &token) {
-                let _ = bound_tx.send(Err(e));
-                return;
-            }
-            let _ = bound_tx.send(Ok(()));
-            loop {
-                tokio::select! {
-                    _ = task_cancel.cancelled() => break,
-                    accepted = listener.accept() => {
-                        let Ok((stream, _)) = accepted else { break };
-                        let (db, ui, perms) = (Arc::clone(&db), Arc::clone(&ui), Arc::clone(&perms));
-                        let (token, cancel, library_root) =
-                            (token.clone(), task_cancel.clone(), library_root.clone());
-                        tauri::async_runtime::spawn(async move {
-                            serve_connection(stream, db, library_root, ui, perms, &token, &cancel)
-                                .await;
-                        });
+                let _ = bound_tx.send(Ok(()));
+                loop {
+                    tokio::select! {
+                        _ = task_cancel.cancelled() => break,
+                        accepted = listener.accept() => {
+                            let Ok((stream, _)) = accepted else { break };
+                            let (db, ui, perms) = (Arc::clone(&db), Arc::clone(&ui), Arc::clone(&perms));
+                            let (token, cancel, library_root) =
+                                (token.clone(), task_cancel.clone(), library_root.clone());
+                            tauri::async_runtime::spawn(async move {
+                                serve_connection(stream, db, library_root, ui, perms, &token, &cancel)
+                                    .await;
+                            });
+                        }
                     }
                 }
+            });
+            match bound_rx.recv() {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => return Err(e),
+                Err(_) => return Err("工具桥的启动任务意外退出".to_string()),
             }
-        });
-        match bound_rx.recv() {
-            Ok(Ok(())) => {}
-            Ok(Err(e)) => return Err(e),
-            Err(_) => return Err("工具桥的启动任务意外退出".to_string()),
+            Ok(Bridge {
+                runtime_path,
+                socket_path,
+                cancel,
+            })
         }
-        Ok(Bridge {
-            runtime_path,
-            socket_path,
-            cancel,
-        })
     }
 
     /// 运行时文件的路径（pi 的 turn 消息要引用它）。
@@ -186,6 +195,7 @@ impl Drop for Bridge {
 }
 
 /// 一条连接的生命周期：逐行读请求、逐行写应答；EOF / 出错 / 桥被停掉就结束。
+#[cfg(unix)]
 async fn serve_connection(
     stream: tokio::net::UnixStream,
     db: Arc<Db>,
@@ -195,6 +205,8 @@ async fn serve_connection(
     token: &str,
     cancel: &CancellationToken,
 ) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
     let (reader_half, mut writer) = stream.into_split();
     let mut lines = BufReader::new(reader_half).lines();
     loop {
@@ -426,40 +438,26 @@ fn truncate_chars(text: &str, max: usize) -> String {
     }
 }
 
-/// 一次性令牌：32 字节随机数的十六进制。先试 /dev/urandom，读不到用 SHA-256 兜底。
+/// 一次性令牌：32 字节随机数的十六进制。
 fn new_token() -> Result<String, String> {
-    use std::io::Read;
     let mut buffer = [0u8; 32];
-    let filled =
-        std::fs::File::open("/dev/urandom").and_then(|mut file| file.read_exact(&mut buffer));
-    if filled.is_ok() {
-        return Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect());
-    }
-    // 兜底：机器熵源不可用时不至于起不来（本机 socket + 0600 文件仍是一道防线）。
-    let seed = format!(
-        "{}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|since| since.as_nanos())
-            .unwrap_or_default(),
-        std::thread::available_parallelism()
-            .map(|count| count.get())
-            .unwrap_or(1),
-    );
-    use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(seed.as_bytes());
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    getrandom::fill(&mut buffer).map_err(|e| format!("生成工具桥令牌失败：{e}"))?;
+    Ok(buffer.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// 写运行时文件（0600，创建时就带权限，不给「先 644 再收紧」留窗口）。
+#[cfg(unix)]
 fn write_runtime(path: &Path, socket: &Path, token: &str) -> Result<(), String> {
+    use std::io::Write;
+
     let body = json!({ "socket": socket.to_string_lossy(), "token": token }).to_string();
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        options.mode(0o600);
+    }
+    let mut file = options
         .open(path)
         .map_err(|e| format!("写运行时文件失败：{e}"))?;
     file.write_all(body.as_bytes())
@@ -512,9 +510,10 @@ pub fn list_audit(
         .map_err(|e| e.to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use tokio::io::BufReader;
 
     fn migrated() -> (rusqlite::Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
