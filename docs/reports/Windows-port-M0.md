@@ -77,3 +77,20 @@ CI 首跑暴露并已修复的问题：
 8. **前端细节**：拖拽文件名、Finder 文案、更新器 `await install()` 与 relaunch 语义需要按平台分支。
 
 M0 未触碰上述运行时问题，仅保证编译与 CI 地基可用。
+
+## 实际编译难度与剩余工期
+
+M0 的实际编译难度为「中低」。真正阻塞 Windows 目标编译的只有四类，合计约 3 个工作日：
+
+1. Unix-only API 门控：`OpenOptionsExt`、`UnixListener`、`UnixStream` 与相关测试，约 1 个工作日。
+2. Windows target / LLVM 工具链配置：`rustup target`、`llvm-rc`、`llvm-ar`、`cargo-xwin`，约 1 个工作日。
+3. `build.rs` 的 `.exe` 占位产物修正，约 0.5 个工作日。
+4. CI 矩阵与 pnpm sidecar 环境调通，约 0.5 个工作日。
+
+剩余工期按当前结论修正如下：
+
+- M1 运行时移植：5-6 个工作日，主要在 named pipe、sidecar 进程契约、跨平台 SEA 构建和 Windows 测试桩。
+- M2 发版管线：3-4 个工作日，主要在 NSIS-only 配置、双平台产物合并与发布脚本。
+- M3 真机验收：2-3 个工作日，另需主理人 0.5-1 个工作日配合。
+
+合计 10-13 个工作日。若单人连续投入、Windows runner 稳定、真机验收不排队，可以压缩到 2 周内出双包；但没有任何缓冲，任何 runner 或真机问题都会把实际时间推到第 3 周。更稳妥的对外承诺仍是 3 周，内部目标可以按 2 周推进。
