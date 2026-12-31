@@ -265,14 +265,12 @@ jobs:
           }
           NODE
       - name: Merge platform manifests
-        if: false
         run: |
           node scripts/release-manifest-merge.mjs \
             --macos release-assets/macos-darwin-aarch64/darwin-aarch64-manifest.json \
             --windows release-assets/windows-x86_64/windows-x86_64-manifest.json \
             --out release-assets/latest.json
       - name: Upload merged manifest
-        if: false
         uses: actions/upload-artifact@v4
         with:
           name: latest-manifest
