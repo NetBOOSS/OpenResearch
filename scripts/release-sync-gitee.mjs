@@ -2,9 +2,10 @@
 //
 // 用法（仓库根目录；发版脚本会在 GitHub Release 发出后自动调，也可以单独重跑补发）：
 //   node scripts/release-sync-gitee.mjs --tag v0.4.5 --repo netboss/OpenResearch \
-//        --notes <release-notes.md> --manifest <latest.json> --assets <app.tar.gz> <app.tar.gz.sig> <dmg> [--keep 3]
+//        --notes <release-notes.md> --manifest <latest.json> \
+//        --assets <latest.json 引用的所有产物> [其他安装包 / 签名附件 …] [--keep 3]
 //   node scripts/release-sync-gitee.mjs --tag v0.4.5 --repo netboss/OpenResearch --from-github
-//       本机 bundle 没有了（或补发旧版）时用：四个附件从 GitHub Release 下载下来再上传，GitHub 是权威源，下载到的就是权威字节。
+//       本机 bundle 没有了（或补发旧版）时用：Release 上的全部附件从 GitHub 下载下来再上传，GitHub 是权威源，下载到的就是权威字节。
 //   node scripts/release-sync-gitee.mjs --dry-run --tag v0.4.5 --manifest <latest.json> --assets …
 //       只生成并打印 Gitee 版清单，不连网、不要 token（发版试跑用）。
 //   --api-base / --download-base / --github-api-base / --github-web-base：把地址指到本地假服务器（单测用），发版时不用。
@@ -12,8 +13,8 @@
 // 鉴权：GITEE_TOKEN 环境变量，或 ~/.paper_reader/gitee.token 文件（Personal Access Token，需要 projects 权限；
 // 与签名私钥 ~/.paper_reader/updater.key 同样不入库、不打印）。没有 token 直接失败，不会静默跳过。
 //
-// 步骤：找/建 Release → 由 GitHub 版 latest.json 生成 Gitee 版（只有 platforms.*.url 不同）→ 上传 tar.gz / .sig / DMG，
-// 清单最后传 → 走匿名直链回读校验（三个产物逐字节，清单除 url 外全等）→ 核对 latest 别名指向本次版本 → 滚动清理只留最近 N 版。
+// 步骤：找/建 Release → 由 GitHub 版 latest.json 生成 Gitee 版（只有 platforms.*.url 不同）→ 逐个上传附件，
+// 清单最后传 → 走匿名直链回读校验（每个二进制附件逐字节，清单除 url 外全等）→ 核对 latest 别名指向本次版本 → 滚动清理只留最近 N 版。
 // 任何一步失败：非零退出，打印补发命令。Gitee 上可能留下半成品 Release，重跑会覆盖同名附件。
 import { createHash } from "node:crypto";
 import {
@@ -24,6 +25,7 @@ import {
   mkdirSync,
   openAsBlob,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -396,10 +398,10 @@ export async function downloadFromGitHub({
     );
   }
   const release = await meta.json();
-  const suffixes = [MANIFEST_NAME, ".app.tar.gz", ".app.tar.gz.sig", ".dmg"];
-  const wanted = (release.assets ?? []).filter(
-    (asset) => asset.name && suffixes.some((suffix) => asset.name.endsWith(suffix)),
-  );
+  const wanted = (release.assets ?? []).filter((asset) => asset.name);
+  if (wanted.length === 0) {
+    throw new SyncError(`GitHub Release ${tag} 上没有附件`);
+  }
   if (!wanted.some((asset) => asset.name === MANIFEST_NAME)) {
     throw new SyncError(`GitHub Release ${tag} 上没有 ${MANIFEST_NAME}`);
   }
@@ -439,15 +441,12 @@ export async function downloadFromGitHub({
     );
     paths[asset.name] = target;
   }
-  const tar = Object.keys(paths).find((name) => name.endsWith(".app.tar.gz"));
-  const sig = tar ? `${tar}.sig` : null;
-  const dmg = Object.keys(paths).find((name) => name.endsWith(".dmg"));
-  if (!tar || !sig || !paths[sig] || !dmg) {
-    throw new SyncError(
-      `GitHub Release ${tag} 的附件不全：要有 .app.tar.gz、.app.tar.gz.sig、.dmg 和 ${MANIFEST_NAME}`,
-    );
-  }
-  return { manifestPath: paths[MANIFEST_NAME], tar: paths[tar], sig: paths[sig], dmg: paths[dmg] };
+  return {
+    manifestPath: paths[MANIFEST_NAME],
+    assets: Object.keys(paths)
+      .filter((name) => name !== MANIFEST_NAME)
+      .map((name) => paths[name]),
+  };
 }
 
 /**
@@ -493,9 +492,19 @@ export async function syncMirror(options) {
   if (githubManifest.version !== version) {
     throw new SyncError(`清单里的版本 ${githubManifest.version} 和 --tag ${tag} 对不上`);
   }
-  for (const path of [options.tar, options.sig, options.dmg]) {
+  for (const path of options.assets) {
     if (!existsSync(path)) {
       throw new SyncError(`找不到产物 ${path}`);
+    }
+  }
+  const assetNames = options.assets.map((path) => basename(path));
+  if (new Set(assetNames).size !== assetNames.length) {
+    throw new SyncError("--assets 里有同名文件，Gitee 附件名必须唯一");
+  }
+  const manifestFiles = expectedAssetNames(githubManifest);
+  for (const name of manifestFiles) {
+    if (!assetNames.includes(name)) {
+      throw new SyncError(`--assets 缺清单引用的产物 ${name}`);
     }
   }
   const mirror = buildMirrorManifest(githubManifest, repo);
@@ -522,10 +531,8 @@ export async function syncMirror(options) {
   }
 
   const uploads = [
-    { path: options.tar, kind: "bytes" },
-    { path: options.sig, kind: "bytes" },
-    { path: options.dmg, kind: "bytes" },
-    { path: manifestPath, kind: "manifest" }, // 清单最后传：它一出现，三个产物必定都在
+    ...options.assets.map((path) => ({ path, kind: "bytes" })),
+    { path: manifestPath, kind: "manifest" }, // 清单最后传：它一出现，所有产物必定都在
   ];
   const uploaded = [];
   for (const { path } of uploads) {
@@ -542,7 +549,7 @@ export async function syncMirror(options) {
     uploaded.push(name);
   }
 
-  // 回读校验：走匿名直链（updater 同一条路）。三个产物逐字节（sha256），清单除 url 外全等。
+  // 回读校验：走匿名直链（updater 同一条路）。每个二进制附件逐字节（sha256），清单除 url 外全等。
   const verified = [];
   for (const { path, kind } of uploads) {
     const name = basename(path);
@@ -559,7 +566,16 @@ export async function syncMirror(options) {
       }
       log(`  回读一致：${name}（${remote.bytes} 字节）`);
     } else {
-      const { json, text } = await fetchAnonymousJson(fetchImpl, url);
+      const [local, { json, text }] = await Promise.all([
+        sha256File(path),
+        fetchAnonymousJson(fetchImpl, url),
+      ]);
+      const remote = createHash("sha256").update(text).digest("hex");
+      if (remote !== local) {
+        throw new SyncError(
+          `回读 ${MANIFEST_NAME} 的 sha256 与生成的镜像清单不一致（镜像 ${remote.slice(0, 12)}…，本机 ${local.slice(0, 12)}…）`,
+        );
+      }
       const diffs = manifestDifferences(githubManifest, json, platformUrlPaths(githubManifest));
       if (diffs.length > 0) {
         throw new SyncError(`回读的 ${MANIFEST_NAME} 与 GitHub 版不一致：${diffs.join("，")}`);
@@ -567,7 +583,7 @@ export async function syncMirror(options) {
       if (text.trim() !== mirrorText.trim()) {
         throw new SyncError(`回读的 ${MANIFEST_NAME} 与生成的镜像清单不是同一份`);
       }
-      log(`  回读一致：${MANIFEST_NAME}（除 platforms.*.url 外与 GitHub 版全等）`);
+      log(`  回读一致：${MANIFEST_NAME}（sha256 一致，除 platforms.*.url 外与 GitHub 版全等）`);
     }
     verified.push(name);
   }
@@ -719,13 +735,32 @@ export function rerunCommand(options) {
   return parts.join(" ");
 }
 
-/** 从清单里拿包名：--assets 的 tar.gz 必须叫这个名字（签名为它打的）。 */
-function expectedTarballName(githubManifest) {
-  const urls = Object.values(githubManifest?.platforms ?? {}).map((entry) => entry?.url);
-  if (urls.length === 0 || typeof urls[0] !== "string") {
+/** 清单里每个平台要下载的文件名；这些是更新链路的必需产物。 */
+function expectedAssetNames(githubManifest) {
+  const platforms = githubManifest?.platforms;
+  if (!platforms || typeof platforms !== "object" || Array.isArray(platforms)) {
+    throw new SyncError("清单里没有 platforms 对象");
+  }
+  const names = [];
+  for (const [target, entry] of Object.entries(platforms)) {
+    if (!entry || typeof entry.url !== "string") {
+      throw new SyncError(`清单里平台 ${target} 没有 url`);
+    }
+    let name;
+    try {
+      name = basename(new URL(entry.url).pathname);
+    } catch {
+      throw new SyncError(`清单里平台 ${target} 的 url 不是合法地址：${entry.url}`);
+    }
+    if (!name || name === "/") {
+      throw new SyncError(`清单里平台 ${target} 的 url 没有文件名：${entry.url}`);
+    }
+    names.push(name);
+  }
+  if (names.length === 0) {
     throw new SyncError("清单里没有任何平台的下载地址");
   }
-  return basename(new URL(urls[0]).pathname);
+  return [...new Set(names)];
 }
 
 function readManifest(path) {
@@ -761,8 +796,33 @@ async function main() {
           throw new SyncError(`找不到产物 ${path}`);
         }
       }
+      const assetNames = options.assets.map((path) => basename(path));
+      if (new Set(assetNames).size !== assetNames.length) {
+        throw new SyncError("--assets 里有同名文件，Gitee 附件名必须唯一");
+      }
+      const manifestFiles = expectedAssetNames(githubManifest);
+      for (const name of manifestFiles) {
+        if (!assetNames.includes(name)) {
+          throw new SyncError(`--assets 缺清单引用的产物 ${name}`);
+        }
+      }
       const mirror = buildMirrorManifest(githubManifest, repo);
-      say("试跑：Gitee 版清单如下（没有连 Gitee）");
+      say("试跑：Gitee 版清单（没有连 Gitee，GitHub 是权威源）");
+      say(`版本：${version}`);
+      say(`镜像仓库：${repo.owner}/${repo.repo}`);
+      for (const [target, entry] of Object.entries(mirror.platforms)) {
+        say(`平台 ${target}：${entry.url}`);
+      }
+      say(`附件 ${assetNames.length + 1} 个（latest.json 最后上传）：`);
+      for (const path of [...options.assets, options.manifest]) {
+        const name = basename(path);
+        const bytes = statSync(path).size;
+        const digest = await sha256File(path);
+        say(`  ${name}：${bytes} 字节，sha256 ${digest}`);
+      }
+      say(
+        "校验计划：每个附件上传后匿名回读 sha256；latest.json 除 platforms.*.url 外与 GitHub 版全等",
+      );
       say(JSON.stringify(mirror, null, 2));
       return;
     }
@@ -778,23 +838,26 @@ async function main() {
         webBase: options.githubWebBase,
       });
       options.manifest = files.manifestPath;
-      options.assets = [files.tar, files.sig, files.dmg];
+      options.assets = files.assets;
     }
-    if (!options.manifest || options.assets.length !== 3) {
+    if (!options.manifest || options.assets.length === 0) {
       throw new SyncError(
-        "需要 --manifest <latest.json> 和 --assets <app.tar.gz> <app.tar.gz.sig> <dmg>（或 --from-github）",
+        `需要 --manifest <latest.json> 和至少一个 --assets <产物>（或 --from-github）`,
       );
     }
-    const [tar, sig, dmg] = options.assets;
     const githubManifest = readManifest(options.manifest);
     if (githubManifest.version !== version) {
       throw new SyncError(`清单里的版本 ${githubManifest.version} 和 --tag ${options.tag} 对不上`);
     }
-    const expectedTar = expectedTarballName(githubManifest);
-    if (basename(tar) !== expectedTar || basename(sig) !== `${expectedTar}.sig`) {
-      throw new SyncError(
-        `--assets 的包名要对得上清单：清单里是 ${expectedTar}，收到的是 ${basename(tar)} / ${basename(sig)}`,
-      );
+    const assetNames = options.assets.map((path) => basename(path));
+    if (new Set(assetNames).size !== assetNames.length) {
+      throw new SyncError("--assets 里有同名文件，Gitee 附件名必须唯一");
+    }
+    const expected = expectedAssetNames(githubManifest);
+    for (const name of expected) {
+      if (!assetNames.includes(name)) {
+        throw new SyncError(`--assets 缺清单引用的产物 ${name}`);
+      }
     }
     say(
       `同步到 Gitee 镜像 ${repo.owner}/${repo.repo}：${options.tag}（GitHub 是权威源，这一步只写 Gitee）`,
@@ -806,9 +869,7 @@ async function main() {
       notes: options.notes ? readFileSync(options.notes, "utf8") : "",
       keep: options.keep,
       manifestPath: options.manifest,
-      tar,
-      sig,
-      dmg,
+      assets: options.assets,
       tmpDir,
       apiBase: options.apiBase,
       downloadBase: options.downloadBase,
