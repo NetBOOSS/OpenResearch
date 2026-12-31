@@ -1,0 +1,71 @@
+{
+  "attention": {
+    "before": {
+      "chip": "文档级 · 本文件",
+      "options": [],
+      "sessionNames": [
+        "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看会话列表里截断和悬停提示是不是都在",
+        "头脑风暴：长序列建模怎么往下做"
+      ],
+      "sessionTags": [
+        "文档级",
+        "软件级"
+      ],
+      "currentSession": "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看会话列表里截断和悬停提示是不是都在",
+      "emptyDocument": "",
+      "userMessages": 2,
+      "assistantMessages": 2
+    },
+    "withMenu": {
+      "chip": "文档级 · 本文件",
+      "options": [
+        "文档级 · 本文件上下文 = 当前文档 + 当前页，可引用全文与你的批注",
+        "软件级 · 全部文献可检索整个文献库与全部笔记"
+      ],
+      "sessionNames": [
+        "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看会话列表里截断和悬停提示是不是都在",
+        "头脑风暴：长序列建模怎么往下做"
+      ],
+      "sessionTags": [
+        "文档级",
+        "软件级"
+      ],
+      "currentSession": "这篇论文的核心贡献是什么——以及一个特别长的会话标题，用来看会话列表里截断和悬停提示是不是都在",
+      "emptyDocument": "",
+      "userMessages": 2,
+      "assistantMessages": 2
+    }
+  },
+  "blank": {
+    "empty": {
+      "chip": "文档级 · 本文件",
+      "options": [],
+      "sessionNames": [
+        "头脑风暴：长序列建模怎么往下做"
+      ],
+      "sessionTags": [
+        "软件级"
+      ],
+      "currentSession": "",
+      "emptyDocument": "这篇文献还没有会话。直接提问就会新建一个。",
+      "userMessages": 0,
+      "assistantMessages": 0
+    }
+  },
+  "software": {
+    "software": {
+      "chip": "软件级 · 全部文献",
+      "options": [],
+      "sessionNames": [
+        "头脑风暴：长序列建模怎么往下做"
+      ],
+      "sessionTags": [
+        "软件级"
+      ],
+      "currentSession": "头脑风暴：长序列建模怎么往下做",
+      "emptyDocument": "",
+      "userMessages": 0,
+      "assistantMessages": 0
+    }
+  }
+}

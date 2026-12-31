@@ -412,6 +412,43 @@ describe("AiPanel 会话列表（二期 C）", () => {
     expect(wrapper.find('[data-testid="session-empty"]').exists()).toBe(false);
   });
 
+  it("阅读态当前文献没有会话：显示空态，不跳到目录级 / 软件级历史（v0.4.7 验收第 2 条）", async () => {
+    const directory = session(41, {
+      kind: "workspace",
+      paperId: null,
+      title: "目录级会话",
+      scope: "directory",
+      collectionId: 5,
+    });
+    const software = session(40, { kind: "workspace", paperId: null, title: "软件级会话" });
+    mocks.listChatSessions.mockResolvedValue([directory, software]);
+    mocks.listChatMessages.mockResolvedValue([]);
+    const wrapper = mount(AiPanel, { props: { paper: paper(7) } });
+    await flushPromises();
+    await expandHistory(wrapper);
+
+    expect(chat.paperId).toBe(7);
+    expect(chat.session).toBeNull();
+    // 目录级从阅读态列表里整个去掉；软件级留着，但不自动打开。
+    expect(names(wrapper)).toEqual(["软件级会话"]);
+    expect(wrapper.find('[data-testid="chat-empty-document"]').text()).toContain(
+      "这篇文献还没有会话",
+    );
+    expect(wrapper.find('[data-testid="chat-message-user"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="scope-chip"]').text()).toContain("文档级");
+  });
+
+  it("阅读态作用域菜单只有文档级与软件级，目录级整个去掉（v0.4.7 验收第 3 条）", async () => {
+    const wrapper = await mountWithPaper(7, [session(1)]);
+    await wrapper.find('[data-testid="scope-chip"]').trigger("click");
+
+    const options = wrapper.findAll(".scope-opt");
+    expect(options).toHaveLength(2);
+    expect(options[0]?.text()).toContain("文档级 · 本文件");
+    expect(options[1]?.text()).toContain("软件级 · 全部文献");
+    expect(options.map((option) => option.text()).join(" ")).not.toContain("目录级");
+  });
+
   it("没开文献时点「新建」建的是工作台会话", async () => {
     mocks.listModelProviders.mockResolvedValue([]);
     mocks.createChatSession.mockResolvedValue(
