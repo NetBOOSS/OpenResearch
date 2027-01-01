@@ -872,32 +872,51 @@ pub async fn run_translate_paper_cancellable(
                     })
                 }
                 crate::translate::SegmentEvent::Done(outcome) => {
-                    if outcome.translated.is_ok() {
+                    let empty_output =
+                        matches!(outcome.translated.as_deref(), Ok(text) if text.trim().is_empty());
+                    if outcome.translated.is_ok() && !empty_output {
                         done += 1;
                     }
-                    let (ok, error, translated) = match &outcome.translated {
-                        Ok(text) => (true, None, Some(text.clone())),
-                        Err(e) => (false, Some(e.message.clone()), None),
+                    let (ok, error, translated) = if empty_output {
+                        (
+                            false,
+                            Some(String::from("译文为空，不能标记为成功。")),
+                            None,
+                        )
+                    } else {
+                        match &outcome.translated {
+                            Ok(text) => (true, None, Some(text.clone())),
+                            Err(e) => (false, Some(e.message.clone()), None),
+                        }
                     };
                     // 这里不在任何同步块里：进度回调每段一次，短暂加锁写库。
                     if let Ok(conn) = app.db.lock() {
-                        match outcome.translated.as_deref() {
-                            Ok(translated) => {
-                                let _ = crate::translate::save_translation(
-                                    &conn,
-                                    paper_id,
-                                    outcome.index as i64,
-                                    translated,
-                                    &model,
-                                );
-                            }
-                            Err(_) => {
-                                let _ = crate::translate::set_status(
-                                    &conn,
-                                    paper_id,
-                                    outcome.index as i64,
-                                    "failed",
-                                );
+                        if empty_output {
+                            let _ = crate::translate::set_status(
+                                &conn,
+                                paper_id,
+                                outcome.index as i64,
+                                "failed",
+                            );
+                        } else {
+                            match outcome.translated.as_deref() {
+                                Ok(translated) => {
+                                    let _ = crate::translate::save_translation(
+                                        &conn,
+                                        paper_id,
+                                        outcome.index as i64,
+                                        translated,
+                                        &model,
+                                    );
+                                }
+                                Err(_) => {
+                                    let _ = crate::translate::set_status(
+                                        &conn,
+                                        paper_id,
+                                        outcome.index as i64,
+                                        "failed",
+                                    );
+                                }
                             }
                         }
                     }
@@ -2056,6 +2075,63 @@ mod tests {
         assert!(
             completed.iter().all(|mark| mark.done <= 2),
             "failed segment advanced progress: {completed:?}"
+        );
+        assert_eq!(server.requests().len(), 3);
+    }
+
+    #[test]
+    fn empty_paper_translation_is_failed_progress_not_done() {
+        let (app, server, _dir) = app_with_server("splash", |_| {
+            Scripted::json(
+                200,
+                r#"{"choices":[{"message":{"role":"assistant","content":""},"finish_reason":"stop"}]}"#,
+            )
+        });
+        let full_text = "一段。\n\n二段。\n\n三段。";
+        let marks = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&marks);
+        let segments = run("translate_paper empty progress", move || {
+            tauri::async_runtime::block_on(run_translate_paper(
+                &app,
+                1,
+                full_text.to_string(),
+                false,
+                |event| {
+                    sink.lock().expect("marks lock").push(Mark {
+                        done: event.done,
+                        total: event.total,
+                        index: event.segment_index,
+                        started: event.started,
+                        ok: event.ok,
+                    });
+                },
+            ))
+        })
+        .expect("translate_paper ok");
+
+        let marks = marks.lock().expect("marks lock").clone();
+        let completed: Vec<Mark> = marks
+            .iter()
+            .filter(|mark| !mark.started && mark.index >= 0)
+            .cloned()
+            .collect();
+        assert_eq!(
+            segments
+                .iter()
+                .map(|segment| segment.status.as_str())
+                .collect::<Vec<_>>(),
+            ["failed", "failed", "failed"]
+        );
+        assert_eq!(
+            completed
+                .last()
+                .map(|mark| (mark.done, mark.total))
+                .expect("completion events"),
+            (0, 3)
+        );
+        assert!(
+            completed.iter().all(|mark| !mark.ok),
+            "empty translation was reported as successful: {completed:?}"
         );
         assert_eq!(server.requests().len(), 3);
     }

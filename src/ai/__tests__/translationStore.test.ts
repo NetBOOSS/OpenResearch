@@ -105,6 +105,48 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     expect(store.jobProgressLabel(job)).toBe("翻译中43%·取消");
   });
 
+  it("empty translations are failures and do not complete progress", async () => {
+    const store = await freshStore();
+    mocks.getPaperTranslation.mockResolvedValue([segment(0), segment(1), segment(2)]);
+    let push: ((update: TranslationProgress) => void) | null = null;
+    mocks.translatePaper.mockImplementation(
+      (_paperId: number, _fullText: string, onProgress: (update: TranslationProgress) => void) => {
+        push = onProgress;
+        return new Promise<TranslationSegment[]>(() => undefined);
+      },
+    );
+
+    void store.startTranslation(7, fullText);
+    await vi.waitFor(() => expect(push).toBeDefined());
+    const emit = push as unknown as (update: TranslationProgress) => void;
+    emit({
+      done: 0,
+      total: 3,
+      segmentIndex: -1,
+      started: false,
+      ok: true,
+      error: null,
+      translated: null,
+    });
+    await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(3));
+    emit({
+      done: 0,
+      total: 3,
+      segmentIndex: 0,
+      started: false,
+      ok: false,
+      error: "译文为空，不能标记为成功。",
+      translated: null,
+    });
+
+    const job = store.jobOf(7);
+    expect(store.jobProgress(job)).toMatchObject({ total: 3, done: 0, percent: 0 });
+    expect(store.jobProgressLabel(job)).toBe("翻译中0%·取消");
+    expect(job.segments[0]?.status).toBe("failed");
+    expect(job.segments[0]?.translatedText).toBe("");
+    expect(job.failures[0]).toBe("译文为空，不能标记为成功。");
+  });
+
   it("取消：只发一次 cancel；失败时把原因给出来、cancelling 清回去", async () => {
     const store = await freshStore();
     mocks.getPaperTranslation.mockResolvedValue([]);
