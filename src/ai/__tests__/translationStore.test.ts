@@ -223,7 +223,7 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
       translated: "第一段译文",
     });
     report?.({
-      done: 2,
+      done: 1,
       total: 3,
       segmentIndex: 1,
       started: false,
@@ -233,7 +233,7 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
     });
 
     const job = store.jobOf(7);
-    expect([job.done, job.total]).toEqual([2, 3]);
+    expect([job.done, job.total]).toEqual([1, 3]);
     expect(job.segments.map((s) => s.status)).toEqual(["done", "failed", "pending"]);
     expect(job.segments[0]?.translatedText).toBe("第一段译文");
     expect(job.failures[1]).toBe("请求超时");
