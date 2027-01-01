@@ -872,7 +872,9 @@ pub async fn run_translate_paper_cancellable(
                     })
                 }
                 crate::translate::SegmentEvent::Done(outcome) => {
-                    done += 1;
+                    if outcome.translated.is_ok() {
+                        done += 1;
+                    }
                     let (ok, error, translated) = match &outcome.translated {
                         Ok(text) => (true, None, Some(text.clone())),
                         Err(e) => (false, Some(e.message.clone()), None),
@@ -1995,6 +1997,67 @@ mod tests {
         );
         assert_eq!(marks.len(), 5, "{marks:?}");
         assert_eq!(server.requests().len(), 5);
+    }
+
+    #[test]
+    fn failed_paper_translation_does_not_advance_the_done_progress() {
+        let (app, server, _dir) = app_with_server("splash", |request| {
+            if request.body.contains("第 2 段") {
+                Scripted::json(500, r#"{"error":{"message":"boom"}}"#)
+            } else {
+                Scripted::json(
+                    200,
+                    r#"{"choices":[{"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"#,
+                )
+            }
+        });
+        let full_text = "一段。\n\n二段。\n\n三段。";
+        let marks = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&marks);
+        let segments = run("translate_paper failure progress", move || {
+            tauri::async_runtime::block_on(run_translate_paper(
+                &app,
+                1,
+                full_text.to_string(),
+                false,
+                |event| {
+                    sink.lock().expect("marks lock").push(Mark {
+                        done: event.done,
+                        total: event.total,
+                        index: event.segment_index,
+                        started: event.started,
+                        ok: event.ok,
+                    });
+                },
+            ))
+        })
+        .expect("translate_paper ok");
+
+        let marks = marks.lock().expect("marks lock").clone();
+        let completed: Vec<Mark> = marks
+            .iter()
+            .filter(|mark| !mark.started && mark.index >= 0)
+            .cloned()
+            .collect();
+        assert_eq!(
+            segments
+                .iter()
+                .map(|segment| segment.status.as_str())
+                .collect::<Vec<_>>(),
+            ["done", "failed", "done"]
+        );
+        assert_eq!(
+            completed
+                .last()
+                .map(|mark| (mark.done, mark.total))
+                .expect("completion events"),
+            (2, 3)
+        );
+        assert!(
+            completed.iter().all(|mark| mark.done <= 2),
+            "failed segment advanced progress: {completed:?}"
+        );
+        assert_eq!(server.requests().len(), 3);
     }
 
     /// v0.4.6/#8：翻译中点「取消」——在飞的请求掐掉、后面排着的段不再发，已译完的段留在缓存里。
