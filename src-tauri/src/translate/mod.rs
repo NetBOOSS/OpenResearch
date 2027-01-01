@@ -320,6 +320,9 @@ pub fn save_translation(
     translated: &str,
     model: &str,
 ) -> Result<(), String> {
+    if translated.trim().is_empty() {
+        return Err(String::from("译文为空，不能标记为成功。"));
+    }
     conn.execute(
         "UPDATE translations
          SET translated_text = ?3, status = 'done', model = ?4, updated_at = datetime('now')
@@ -1021,6 +1024,25 @@ mod tests {
         assert_eq!(status_of(&conn, 0).1, "译文一");
         assert_eq!(status_of(&conn, 1).0, "pending");
         assert_eq!(status_of(&conn, 2).1, "译文二");
+    }
+
+    #[test]
+    fn save_translation_rejects_empty_translations() {
+        let (conn, _dir) = setup();
+        let segments = segments_from("一段。\n\n二段。");
+        sync_segments(&conn, 1, &segments).expect("sync");
+
+        let error = save_translation(&conn, 1, 0, "", "m").expect_err("empty translation");
+        assert_eq!(error, "译文为空，不能标记为成功。");
+        let error = save_translation(&conn, 1, 1, " \r\n\t ", "m").expect_err("blank translation");
+        assert_eq!(error, "译文为空，不能标记为成功。");
+
+        let rows = list_segments(&conn, 1).expect("list");
+        assert_eq!(
+            rows.iter().map(|row| row.status.as_str()).collect::<Vec<_>>(),
+            ["pending", "pending"]
+        );
+        assert!(rows.iter().all(|row| row.translated_text.is_empty()));
     }
 
     #[test]
