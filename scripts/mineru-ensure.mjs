@@ -20,7 +20,7 @@ const result = spawnSync(
     "tool",
     "run",
     "--from",
-    "mineru",
+    "mineru==4.5.8",
     "mineru-models-download",
     "--tier",
     "basic",
