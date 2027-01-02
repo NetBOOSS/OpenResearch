@@ -130,6 +130,7 @@ fn main() {
         tool_bridge: Some(tool_bridge),
         mineru: Arc::new(paper_reader_lib::mineru::Runtime::new(
             root.join("resources").join("mineru"),
+            root.join("mineru-data"),
             root.join("mineru.log"),
         )),
         translations: std::sync::Arc::new(paper_reader_lib::translate::TranslationCancels::default()),

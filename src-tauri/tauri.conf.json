@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm sidecar:ensure && pnpm dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm sidecar:build && pnpm build",
+    "beforeBuildCommand": "pnpm mineru:package -- --ensure && pnpm sidecar:build && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {

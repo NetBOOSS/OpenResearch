@@ -114,6 +114,7 @@ pub fn run() {
             agent.set_skill_root(Some(resource_dir.join("resources").join("ars")));
             let mineru = std::sync::Arc::new(mineru::Runtime::new(
                 resource_dir.join("resources").join("mineru"),
+                app_data.join("mineru"),
                 logs.join("mineru.log"),
             ));
             // 工具桥（二期 D3）：sidecar 经它调主应用的工具（R2/T1 起它是唯一的消费方）。

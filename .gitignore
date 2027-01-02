@@ -47,6 +47,9 @@ src-tauri/binaries/
 # MinerU basic ONNX 模型包（scripts/mineru-ensure.mjs 生成，约 435MB）
 src-tauri/resources/mineru/models/*
 !src-tauri/resources/mineru/models/.gitkeep
+src-tauri/resources/mineru/runtime/python/
+src-tauri/resources/mineru/*.tar.gz
+src-tauri/resources/mineru/bundle.json
 
 # secrets — never commit
 api_key.md

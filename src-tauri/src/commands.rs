@@ -1707,6 +1707,7 @@ mod tests {
             tool_bridge: None,
             mineru: std::sync::Arc::new(crate::mineru::Runtime::new(
                 dir.path().join("mineru"),
+                dir.path().join("mineru-data"),
                 dir.path().join("mineru.log"),
             )),
             translations: std::sync::Arc::new(crate::translate::TranslationCancels::default()),

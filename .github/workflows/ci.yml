@@ -7,6 +7,7 @@ on:
       - feature/windows-port-m0
       - feature/windows-port-m1
       - feature/windows-port-m2-ci
+      - feature/mineru-builtin
   pull_request:
 
 jobs:
@@ -83,3 +84,28 @@ jobs:
           node-version: 26
       - name: Test Rust
         run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets --target x86_64-pc-windows-msvc
+
+  mineru-windows-package:
+    name: MinerU Windows package
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install uv
+        shell: pwsh
+        run: |
+          irm https://astral.sh/uv/install.ps1 | iex
+          Add-Content -Encoding UTF8 $env:GITHUB_PATH "$env:USERPROFILE\.local\bin"
+      - name: Build portable CPU bundle
+        shell: pwsh
+        run: node scripts/mineru-package.mjs
+      - name: Verify bundle
+        shell: pwsh
+        run: |
+          $manifest = Get-Content src-tauri/resources/mineru/bundle.json | ConvertFrom-Json
+          if ($manifest.platform -ne 'x86_64-pc-windows-msvc') { throw 'wrong runtime platform' }
+          if (-not (Test-Path "src-tauri/resources/mineru/$($manifest.runtimeArchive)")) { throw 'missing runtime archive' }
+          if (-not (Test-Path "src-tauri/resources/mineru/$($manifest.modelsArchive)")) { throw 'missing model archive' }
