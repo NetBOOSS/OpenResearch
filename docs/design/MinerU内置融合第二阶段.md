@@ -64,7 +64,7 @@ staging 在 `spawn_blocking` 中执行，不占数据库锁，也不阻塞 UI �
   - `rust-windows` 继续在 Windows runner 上运行全部 Rust 测试。
   - `mineru-windows-package` 在 Windows runner 上安装 uv，实际构建 CPython + MinerU 依赖 + 模型归档，并校验 manifest 平台与两个归档存在。
   - 发布工作流的 macOS / Windows build 均安装 uv，保证 `beforeBuildCommand` 可执行。
-- 尚未在本机真实 Windows 系统上运行 15 页 PDF 解析；这是剩余风险，而非已验收结论。
+- Windows 真机复测已通过：`1706.03762.pdf` 全 15 页，耗时 56.668 秒，无解析错误、无 pdf.js 回退；GBK 环境问题通过强制 `PYTHONIOENCODING=utf-8` 解决。
 
 ## 验证结果
 
@@ -76,12 +76,11 @@ staging 在 `spawn_blocking` 中执行，不占数据库锁，也不阻塞 UI �
 
 ## 剩余风险
 
-1. **Windows 真机解析未跑**：CI 能构建包和跑 Rust 测试，但没有在本机 Windows 上执行 ONNX 推理；需要后续 Windows 真机或带 fixture 的 CI 解析用例。
-2. **首次解压占用约 821.5 MiB 磁盘**：压缩包 483.0 MiB 保留在资源目录，解压后再占用 821.5 MiB；后续可研究按需删除资源归档或共享模型目录。
-3. **构建供应链**：Python 归档哈希在生成后锁定，但 `requirements.txt` 是精确版本而非每个 wheel 的 SHA-256 锁；后续可引入 `uv lock` / 内部镜像进一步固化。
-4. **安装包最终增量未实测**：DMG / NSIS 会对 tar.gz 二次压缩，483.0 MiB 是保守资源增量，不是最终安装包实测值。
-5. **模型未裁剪**：保留完整 basic 模型组合（layout、OCR、公式、表格）；如果后续确认 tiny OCR 或 seal 模型可裁，仍有少量空间。
-6. **更新迁移未做**：应用更新会按新 manifest 重新 staging，但没有清理旧版本或做增量下载；发布前需要磁盘预算和清理策略。
+1. **首次解压占用约 821.5 MiB 磁盘**：压缩包 483.0 MiB 保留在资源目录，解压后再占用 821.5 MiB；后续可研究按需删除资源归档或共享模型目录。
+2. **构建供应链**：Python 归档哈希在生成后锁定，但 `requirements.txt` 是精确版本而非每个 wheel 的 SHA-256 锁；后续可引入 `uv lock` / 内部镜像进一步固化。
+3. **安装包最终增量未实测**：DMG / NSIS 会对 tar.gz 二次压缩，483.0 MiB 是保守资源增量，不是最终安装包实测值。
+4. **模型未裁剪**：保留完整 basic 模型组合（layout、OCR、公式、表格）；如果后续确认 tiny OCR 或 seal 模型可裁，仍有少量空间。
+5. **更新迁移未做**：应用更新会按新 manifest 重新 staging，但没有清理旧版本或做增量下载；发布前需要磁盘预算和清理策略。
 
 ## 边界
 
