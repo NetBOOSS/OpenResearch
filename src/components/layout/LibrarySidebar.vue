@@ -29,6 +29,7 @@ import {
   pickPdfFiles,
   updatePaper,
 } from "../../api/library";
+import logoUrl from "../../assets/logo.png";
 import { setTheme, theme, type ThemeName, type ThemePreference } from "../../theme";
 import AppIcon from "../common/AppIcon.vue";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
@@ -349,6 +350,7 @@ function onSelect(scope: PaperScope) {
     data-testid="library-sidebar-rail"
     :style="{ width: '36px', flex: '0 0 36px' }"
   >
+    <img class="app-logo app-logo-rail" :src="logoUrl" alt="" aria-hidden="true" />
     <button
       type="button"
       class="pane-toggle"
@@ -396,6 +398,7 @@ function onSelect(scope: PaperScope) {
 
   <aside v-else class="library-sidebar" data-testid="library-sidebar">
     <div class="sidebar-main">
+      <img class="app-logo" :src="logoUrl" alt="" aria-hidden="true" />
       <!-- 左栏顶部两枚一级入口并排一对（v0.4 R1/T2，owner 意见 1，原型 .twin-actions）：
            同宽同高同底色同圆角同图标风格，完全无差别；当前打开的视图对应按钮亮边框。 -->
       <div class="twin-actions">
@@ -635,6 +638,19 @@ function onSelect(scope: PaperScope) {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+}
+
+.app-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 12px auto 2px;
+}
+
+.app-logo-rail {
+  width: 22px;
+  height: 22px;
+  margin: 0;
 }
 
 .library-rail {

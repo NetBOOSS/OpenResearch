@@ -808,6 +808,7 @@ describe("M7 F3：左侧目录栏可以收起", () => {
     });
     await flushPromises();
 
+    expect(wrapper.find(".sidebar-main > .app-logo").exists()).toBe(true);
     // 并排一对：同一对容器里的两枚按钮，同一副类名（同宽同高同底色同圆角都来自它）。
     const pair = wrapper.find(".twin-actions");
     expect(pair.exists()).toBe(true);
@@ -869,6 +870,7 @@ describe("M7 F3：左侧目录栏可以收起", () => {
     });
     const rail = wrapper.find('[data-testid="library-sidebar-rail"]');
     expect(rail.exists()).toBe(true);
+    expect(rail.find(".app-logo-rail").exists()).toBe(true);
     // 两颗钮都还在（图标态），收在底部的 rail-foot 一组里（margin-top:auto 顶到最下面）。
     const foot = rail.find('[data-testid="library-rail-foot"]');
     expect(foot.exists()).toBe(true);

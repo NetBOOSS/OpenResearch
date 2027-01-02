@@ -17,6 +17,7 @@ import PageCacheSettings from "./PageCacheSettings.vue";
 import BrainSettings from "./BrainSettings.vue";
 import UpdateSettings from "./UpdateSettings.vue";
 import RepoLinksSettings from "./RepoLinksSettings.vue";
+import logoUrl from "../../assets/logo.png";
 import AppIcon from "../common/AppIcon.vue";
 // 三个分区组件共用的一段样式（类名照原型 shared.css「设置页」一段）。
 import "./settings.css";
@@ -27,6 +28,7 @@ const emit = defineEmits<{
   /** 离开设置页 */
   close: [];
 }>();
+const appVersion = __APP_VERSION__;
 </script>
 
 <template>
@@ -125,6 +127,22 @@ const emit = defineEmits<{
         </div>
         <RepoLinksSettings />
       </section>
+      <section
+        class="set-section"
+        data-testid="settings-section-about"
+        aria-labelledby="settings-sec-about"
+      >
+        <div class="set-sec-head">
+          <h3 id="settings-sec-about">关于</h3>
+        </div>
+        <div class="about-brand">
+          <img class="app-logo" :src="logoUrl" alt="" aria-hidden="true" />
+          <div class="about-text">
+            <p class="about-name">OpenResearch</p>
+            <p class="about-version">v{{ appVersion }}</p>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -139,5 +157,38 @@ const emit = defineEmits<{
   flex-direction: column;
   overflow: hidden;
   background-color: var(--bg);
+}
+
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-logo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.about-text {
+  min-width: 0;
+}
+
+.about-name,
+.about-version {
+  margin: 0;
+}
+
+.about-name {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.about-version {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
 }
 </style>
