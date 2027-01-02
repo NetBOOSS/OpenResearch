@@ -1035,6 +1035,63 @@ describe("表格不译、题注翻译", () => {
     expect(blocks.map((block) => block.sourceText)).toEqual([bodyAbove, caption, bodyBelow]);
   });
 
+  it("survey-style text tables stay untranslated while captions translate", async () => {
+    const bodyAbove = "Many notable object detection surveys have been published recently.";
+    const caption = "Table 1 Summary of related object detection surveys since 2000";
+    const bodyBelow = "Any comprehensive recent survey is essential for further progress.";
+    const tableRows = [
+      "No. Survey title References Year Venue Content",
+      "1 Monocular pedestrian detection:",
+      "survey and experiments",
+      "Enzweiler and Gavrila (2009) 2009 PAMI An evaluation of three pedestrian",
+      "detectors",
+      "2 Survey of pedestrian detection for advanced driver assistance systems",
+      "Geronimo et al. (2010) 2010 PAMI A survey of pedestrian detection",
+    ];
+    const tail = [
+      "The tail paragraph keeps the body font size at ten in this synthetic page.",
+      "Another tail line follows the first one with the same font size.",
+      "A third tail line keeps the body weight above the table rows.",
+      "The fourth tail line keeps the body font size vote stable.",
+      "The fifth tail line finishes the body block on this page.",
+    ];
+    const table = (text: string, y: number, x: number, width: number): LineSpec => ({
+      text,
+      y,
+      x,
+      size: 8,
+      width,
+    });
+    const page = srcPage([
+      wideLine(bodyAbove, 745),
+      table(caption, 725, 54, 300),
+      table(tableRows[0]!, 709, 51, 310),
+      table(tableRows[1]!, 690, 51, 150),
+      table(tableRows[2]!, 680, 78, 120),
+      table(tableRows[3]!, 670, 213, 280),
+      table(tableRows[4]!, 660, 425, 100),
+      table(tableRows[5]!, 640, 51, 280),
+      table(tableRows[6]!, 630, 213, 260),
+      wideLine(bodyBelow, 500),
+      ...tail.map((text, index) => wideLine(text, 480 - index * 14)),
+    ]);
+    const filtered = translationTextWithoutTables([page]);
+    expect(filtered).toContain(bodyAbove);
+    expect(filtered).toContain(caption);
+    expect(filtered).toContain(bodyBelow);
+    for (const row of tableRows) {
+      expect(filtered).not.toContain(row);
+    }
+
+    const blocks = buildPageLayouts(
+      [page],
+      [bodyAbove, caption, ...tableRows, bodyBelow],
+    )[0]!.blocks.filter((block) =>
+      [bodyAbove, caption, bodyBelow, ...tableRows].includes(block.sourceText),
+    );
+    expect(blocks.map((block) => block.sourceText)).toEqual([bodyAbove, caption, bodyBelow]);
+  });
+
   it("结果表里的短横占位也算数据格（MetaR 表 4）：.188 – .305 – … 的行不出块，表题与正文照常译", () => {
     const bodyAbove = "We compare against several competitive baselines on the benchmark.";
     const caption = "Table 4: Results of few-shot link prediction in NELL-One and Wiki-One.";

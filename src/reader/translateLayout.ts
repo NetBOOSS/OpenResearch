@@ -543,6 +543,48 @@ function sameSize(paragraph: PlacedParagraph, size: number): boolean {
  * 表格上下的表题（「Table 1 …」「Figure 2 …」起头）、下面的表注（是一句话，有小写起头的词）和
  * 小节标题（字号不同）不会被并进来。
  */
+function captionTableParagraphs(
+  paragraphs: PlacedParagraphBox[],
+  bodySize: number,
+): Set<PlacedParagraphBox> {
+  const table = new Set<PlacedParagraphBox>();
+  const captions = paragraphs.filter((box) => {
+    const text = box.paragraph.text.trim();
+    const line = box.paragraph.lines[0];
+    return Boolean(
+      line && text && CAPTION.test(text) && bodySize > 0 && line.size < bodySize * 0.95,
+    );
+  });
+  for (const caption of captions) {
+    const size = caption.paragraph.lines[0]!.size;
+    const captionReach = reachOf(caption.paragraph);
+    const rows = paragraphs
+      .filter((box) => {
+        if (box === caption) {
+          return false;
+        }
+        const reach = reachOf(box.paragraph);
+        return reach.top < captionReach.bottom;
+      })
+      .sort((one, other) => reachOf(other.paragraph).top - reachOf(one.paragraph).top);
+    for (const box of rows) {
+      const text = box.paragraph.text.trim();
+      if (
+        CAPTION.test(text) ||
+        !sameSize(box.paragraph, size) ||
+        box.paragraph.lines.length > 3 ||
+        text.length > 240 ||
+        text.split(/\s+/).length > 24 ||
+        /[.!?]$/u.test(text)
+      ) {
+        continue;
+      }
+      table.add(box);
+    }
+  }
+  return table;
+}
+
 function tableParagraphs(
   paragraphs: PlacedParagraphBox[],
   bodySize: number,
@@ -560,6 +602,9 @@ function tableParagraphs(
   const table = new Set(seeds);
   for (const seed of labelTableSeeds(paragraphs, bodySize)) {
     table.add(seed);
+  }
+  for (const row of captionTableParagraphs(paragraphs, bodySize)) {
+    table.add(row);
   }
   if (table.size === 0) {
     return table;
