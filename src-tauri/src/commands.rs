@@ -4,6 +4,7 @@
 //! 拿着数据库锁的同步块里只能沿用手上的连接（见 [`crate::db::Db`]）。
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -29,6 +30,8 @@ pub struct AppState {
     pub tool_bridge: Option<crate::bridge::Bridge>,
     /// 科研大脑的抽取队列 worker（后台逐篇抽取；命令只改状态并 wake）。
     pub brain: std::sync::Arc<crate::brain::queue::QueueService>,
+    /// MinerU basic ONNX 解析运行时（懒启动，应用退出时停止）。
+    pub mineru: std::sync::Arc<crate::mineru::Runtime>,
     /// 每篇文献这一轮整篇翻译的取消开关（v0.4.6/#8「翻译中 · 取消」）。
     pub translations: std::sync::Arc<crate::translate::TranslationCancels>,
 }
@@ -50,10 +53,7 @@ pub fn relaunch_app(app: tauri::AppHandle) {
 /// 更新埋点（Gitee 镜像验收）：追加一行到 <app_data_dir>/updater-log.jsonl（见 [`crate::updater_log`]）。
 /// 前端在每次检查 / 安装结束调一次；只落本机、不上传。失败只把原因返回去，不影响更新流程。
 #[tauri::command]
-pub fn record_updater_event(
-    app: tauri::AppHandle,
-    event: serde_json::Value,
-) -> Result<(), String> {
+pub fn record_updater_event(app: tauri::AppHandle, event: serde_json::Value) -> Result<(), String> {
     let dir = tauri::Manager::path(&app)
         .app_data_dir()
         .map_err(|error| error.to_string())?;
@@ -1304,6 +1304,60 @@ pub fn backfill_page_texts(
     Ok(report)
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MineruParseOutcome {
+    pub pages: Vec<crate::mineru::MineruPage>,
+    pub cache: crate::paper::pages::SaveOutcome,
+    pub elapsed_ms: u128,
+    pub source: &'static str,
+}
+
+/// 用内置 MinerU basic ONNX 抽取整篇 PDF，并写入 paper_pages 结果缓存。
+#[tauri::command]
+pub async fn mineru_parse_paper(
+    state: State<'_, AppState>,
+    paper_id: i64,
+) -> Result<MineruParseOutcome, String> {
+    let pdf_path = {
+        let conn = state.db.lock().expect("db lock");
+        let root = crate::storage::prepare_library(&conn, &state.default_library_root)
+            .map_err(|e| e.to_string())?;
+        crate::paper::read::paper_file_path(&conn, &root, paper_id)?
+    };
+    let started = Instant::now();
+    let pages = state.mineru.parse(&pdf_path).await?;
+    if pages.is_empty() {
+        return Err("MinerU 未返回页文本".to_string());
+    }
+    let cache = {
+        let conn = state.db.lock().expect("db lock");
+        let cache = crate::paper::pages::save_page_texts(&conn, paper_id, &pages)?;
+        if cache.written > 0 {
+            let _ = crate::brain::queue::enqueue_missing(&conn);
+        }
+        cache
+    };
+    state.brain.wake();
+    Ok(MineruParseOutcome {
+        pages,
+        cache,
+        elapsed_ms: started.elapsed().as_millis(),
+        source: "mineru-basic-onnx",
+    })
+}
+
+#[tauri::command]
+pub async fn mineru_runtime_status(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.mineru.status().await.to_string())
+}
+
+#[tauri::command]
+pub async fn stop_mineru_runtime(state: State<'_, AppState>) -> Result<(), String> {
+    state.mineru.shutdown().await;
+    Ok(())
+}
+
 /// 全文检索（标题 / 作者 / 期刊 / 备注 / 笔记文本；中英文关键词都行）。
 /// 新增命令，不接现有任何界面——接线留给阶段 D。
 #[tauri::command]
@@ -1651,6 +1705,10 @@ mod tests {
             ui: std::sync::Arc::new(crate::bridge::UiContext::new()),
             perms: std::sync::Arc::new(crate::bridge::PermissionHub::new()),
             tool_bridge: None,
+            mineru: std::sync::Arc::new(crate::mineru::Runtime::new(
+                dir.path().join("mineru"),
+                dir.path().join("mineru.log"),
+            )),
             translations: std::sync::Arc::new(crate::translate::TranslationCancels::default()),
         };
         (Arc::new(app), server, dir)

@@ -156,6 +156,19 @@ export function papersMissingPageTexts(limit?: number): Promise<PaperRecord[]> {
   return invoke<PaperRecord[]>("papers_missing_page_texts", { limit: limit ?? null });
 }
 
+/** MinerU basic ONNX 解析结果与 paper_pages 落库报告。 */
+export interface MineruParseOutcome {
+  pages: PageTextInput[];
+  cache: SaveOutcome;
+  elapsedMs: number;
+  source: "mineru-basic-onnx";
+}
+
+/** 用内置 MinerU basic ONNX 解析一篇文献并写页文本缓存。 */
+export function parsePaperWithMinerU(paperId: number): Promise<MineruParseOutcome> {
+  return invoke<MineruParseOutcome>("mineru_parse_paper", { paperId });
+}
+
 /** 把拖拽进来的路径过滤成 PDF 列表（大小写不敏感） */
 export function filterPdfPaths(paths: string[]): string[] {
   return paths.filter((p) => p.toLowerCase().endsWith(".pdf"));

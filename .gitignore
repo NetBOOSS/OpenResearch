@@ -9,6 +9,7 @@ lerna-debug.log*
 
 # Dependencies
 node_modules
+.tmp/
 
 # Build output
 dist
@@ -43,6 +44,9 @@ scripts/spike-pi/tauri-mini/src-tauri/icons/
 scripts/spike-pi/tauri-mini/src-tauri/gen/
 # B0：pi sidecar 的 SEA 产物（sidecar/build.sh 生成，100MB 级）
 src-tauri/binaries/
+# MinerU basic ONNX 模型包（scripts/mineru-ensure.mjs 生成，约 435MB）
+src-tauri/resources/mineru/models/*
+!src-tauri/resources/mineru/models/.gitkeep
 
 # secrets — never commit
 api_key.md

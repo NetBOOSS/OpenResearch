@@ -88,7 +88,7 @@ import {
 } from "../../ai/translationStore";
 import { CONCURRENCY_CHOICES } from "../../api/translation";
 import { hasActiveModelProvider } from "../../api/providers";
-import type { PaperRecord } from "../../api/library";
+import { parsePaperWithMinerU, type PaperRecord } from "../../api/library";
 import { countWords, estimateTranslationText } from "../../reader/translationEstimate";
 import {
   closeSelectionTranslation,
@@ -2883,9 +2883,16 @@ async function extractFullText(): Promise<string> {
 /**
  * 页级文本缓存（二期前置 D1）：打开文献后把每页规整文本回传 Rust 落库。
  * 与整篇翻译共用同一次全文抽取（fullTextOf 只跑一遍），缓存的是同一条
- * 管线出来的文本；服务端按内容指纹跳过没变的页。后台执行，失败不影响阅读。
+ * 管线出来的文本；第一阶段优先用 MinerU basic ONNX 解析并落库，失败时回退 pdf.js。
+ * 服务端按内容指纹跳过没变的页。后台执行，失败不影响阅读。
  */
 async function cachePageTexts(): Promise<void> {
+  try {
+    await parsePaperWithMinerU(props.paper.id);
+    return;
+  } catch {
+    // MinerU worker / 模型 / 单篇解析失败：走 pdf.js 文本层兜底。
+  }
   try {
     await fullTextOf();
     if (!pageIndex) {

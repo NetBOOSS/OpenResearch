@@ -7,6 +7,7 @@ pub mod commands;
 pub mod db;
 pub mod highlight;
 pub mod llm;
+pub mod mineru;
 pub mod note;
 pub mod outline_zh;
 pub mod paper;
@@ -111,6 +112,10 @@ pub fn run() {
                 .resource_dir()
                 .map_err(|e| format!("无法定位应用资源目录：{e}"))?;
             agent.set_skill_root(Some(resource_dir.join("resources").join("ars")));
+            let mineru = std::sync::Arc::new(mineru::Runtime::new(
+                resource_dir.join("resources").join("mineru"),
+                logs.join("mineru.log"),
+            ));
             // 工具桥（二期 D3）：sidecar 经它调主应用的工具（R2/T1 起它是唯一的消费方）。
             // 起失败不致命（Agent 退化为没有工具），但要在状态里看得到。
             let shared_db = std::sync::Arc::new(Db::new(conn));
@@ -143,6 +148,7 @@ pub fn run() {
                 }
             }
             let brain = brain::queue::QueueService::new(std::sync::Arc::clone(&shared_db));
+            let mineru = std::sync::Arc::clone(&mineru);
 
             app.manage(AppState {
                 db: shared_db,
@@ -152,6 +158,7 @@ pub fn run() {
                 agent: std::sync::Arc::clone(&agent),
                 tool_bridge,
                 brain,
+                mineru,
                 translations: std::sync::Arc::new(translate::TranslationCancels::default()),
             });
 
@@ -225,6 +232,9 @@ pub fn run() {
             commands::save_page_texts,
             commands::get_page_texts,
             commands::backfill_page_texts,
+            commands::mineru_parse_paper,
+            commands::mineru_runtime_status,
+            commands::stop_mineru_runtime,
             commands::fts_search,
             commands::kg_brain_status,
             commands::kg_set_brain_auto,
@@ -264,6 +274,7 @@ pub fn run() {
                     bridge.shutdown();
                 }
                 tauri::async_runtime::block_on(state.agent.shutdown());
+                tauri::async_runtime::block_on(state.mineru.shutdown());
             }
         });
 }

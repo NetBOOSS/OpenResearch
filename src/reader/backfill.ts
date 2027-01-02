@@ -1,7 +1,8 @@
 /**
  * 页文本缓存的隐藏补齐（二期 E0）：把「从未打开过的文献」在后台一篇一篇地用 pdf.js
  * 抽出每页规整文本并存进缓存，让检索类工具（search_library 的正文扫描）对没打开过的
- * 文献也能工作。
+ * 文献也能工作。第一阶段优先走内置 MinerU basic ONNX；worker、模型或解析失败时回退
+ * pdf.js。
  *
  * 与 Rust 侧的 `backfill_page_texts`（pdf-extract，导入识别同一条链路）不同：这里走
  * 前端 pdf.js，与打开文献时的 `cachePageTexts` 同一条管线，段落规整质量一致。
@@ -13,6 +14,7 @@ import { reactive } from "vue";
 import {
   type PageTextInput,
   type PaperRecord,
+  parsePaperWithMinerU,
   papersMissingPageTexts,
   readPaper,
   savePageTexts,
@@ -101,7 +103,7 @@ let givenUp = new Set<number>();
 
 /**
  * 补齐主循环（可重入：已在跑就只确保没有暂停）。挑「一篇缓存行都没有」的文献，
- * 用 pdf.js 逐页抽取并存库；全部补完、只剩补不了的、或被暂停时结束。
+ * 优先用 MinerU basic ONNX 抽取，失败后回退 pdf.js；全部补完、只剩补不了的、或被暂停时结束。
  */
 export async function runPageTextBackfill(): Promise<void> {
   if (loopRunning) {
@@ -133,20 +135,27 @@ export async function runPageTextBackfill(): Promise<void> {
         pageCache.status = "running";
         pageCache.currentTitle = paper.title === "" ? "（未命名）" : paper.title;
         try {
-          const pages = await extractPages(paper);
-          if (pageCache.pausedFlag) {
-            // 暂停打在半篇里：这一篇不落库（按篇原子），下次继续时它还会被挑到。
-            interrupted = true;
-            break;
-          }
-          await savePageTexts(paper.id, pages);
+          await parsePaperWithMinerU(paper.id);
           pageCache.filled += 1;
           pageCache.remaining = Math.max(0, pageCache.remaining - 1);
         } catch (cause) {
-          givenUp.add(paper.id);
-          pageCache.failed += 1;
-          pageCache.remaining = Math.max(0, pageCache.remaining - 1);
-          pageCache.error = `「${pageCache.currentTitle}」补齐失败：${describe(cause)}`;
+          try {
+            const pages = await extractPages(paper);
+            if (pageCache.pausedFlag) {
+              interrupted = true;
+              break;
+            }
+            await savePageTexts(paper.id, pages);
+            pageCache.filled += 1;
+            pageCache.remaining = Math.max(0, pageCache.remaining - 1);
+          } catch (fallbackCause) {
+            givenUp.add(paper.id);
+            pageCache.failed += 1;
+            pageCache.remaining = Math.max(0, pageCache.remaining - 1);
+            pageCache.error = `「${pageCache.currentTitle}」MinerU 与 pdf.js 补齐失败：${describe(
+              fallbackCause,
+            )}（MinerU：${describe(cause)}）`;
+          }
         }
         await sleep(PAPER_GAP_MS);
       }
@@ -172,7 +181,7 @@ function describe(cause: unknown): string {
 }
 
 /**
- * 用 pdf.js 抽一篇文献的每页规整文本（与打开文献时 `cachePageTexts` 同一条管线：
+ * 用 pdf.js 抽一篇文献的每页规整文本（MinerU 的兜底管线，与打开文献时 `cachePageTexts` 一致：
  * getTextContent → itemsToText）。不渲染页面，界面上看不到任何东西。
  */
 async function extractPages(paper: PaperRecord): Promise<PageTextInput[]> {

@@ -10,6 +10,16 @@ pub fn read_paper_bytes(
     library_root: &Path,
     paper_id: i64,
 ) -> Result<Vec<u8>, String> {
+    std::fs::read(paper_file_path(conn, library_root, paper_id)?)
+        .map_err(|e| format!("读取失败：{e}"))
+}
+
+/// 读取一篇文献的 PDF 路径（供 MinerU worker 直接解析）。
+pub fn paper_file_path(
+    conn: &Connection,
+    library_root: &Path,
+    paper_id: i64,
+) -> Result<std::path::PathBuf, String> {
     let relative: Option<String> = conn
         .query_row(
             "SELECT file_path FROM papers WHERE id = ?1",
@@ -31,7 +41,7 @@ pub fn read_paper_bytes(
     if !canonical.starts_with(&root_canonical) {
         return Err(format!("路径越界（不在库根目录内）：{relative}"));
     }
-    std::fs::read(&canonical).map_err(|e| format!("读取失败：{e}"))
+    Ok(canonical)
 }
 
 #[cfg(test)]
