@@ -15,6 +15,7 @@ export default defineConfigWithVueTs(
     "src-tauri/target/**",
     "src-tauri/gen/**",
     "src-tauri/resources/**",
+    ".tmp/**",
     // Playwright 冒烟调试时落在仓库根的快照与脚本副本，不是要 lint 的源码
     ".playwright-mcp/**",
     // OpenDesign 交付的设计原型，不是要 lint 的源码

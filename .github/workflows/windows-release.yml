@@ -51,6 +51,11 @@ jobs:
           pnpm --dir sidecar install --frozen-lockfile \
             --allow-build esbuild \
             --allow-build protobufjs
+      - name: Install uv
+        shell: bash
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Derive release metadata
         shell: bash
         env:
@@ -164,6 +169,11 @@ jobs:
           pnpm --dir sidecar install --frozen-lockfile \
             --allow-build esbuild \
             --allow-build protobufjs
+      - name: Install uv
+        shell: pwsh
+        run: |
+          irm https://astral.sh/uv/install.ps1 | iex
+          Add-Content -Encoding UTF8 $env:GITHUB_PATH "$env:USERPROFILE\.local\bin"
       - name: Derive release metadata
         shell: bash
         env:

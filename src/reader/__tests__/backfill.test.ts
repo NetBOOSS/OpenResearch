@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   papersMissingPageTexts: vi.fn(),
+  parsePaperWithMinerU: vi.fn(),
   readPaper: vi.fn(),
   savePageTexts: vi.fn(),
   loadPdf: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../api/library", () => ({
   papersMissingPageTexts: mocks.papersMissingPageTexts,
+  parsePaperWithMinerU: mocks.parsePaperWithMinerU,
   readPaper: mocks.readPaper,
   savePageTexts: mocks.savePageTexts,
 }));
@@ -96,9 +98,34 @@ beforeEach(() => {
   pageCache.error = "";
   pageCache.pausedFlag = false;
   mocks.savePageTexts.mockResolvedValue({ written: 1, skipped: 0 });
+  mocks.parsePaperWithMinerU.mockRejectedValue(new Error("MinerU unavailable"));
 });
 
 describe("页文本缓存的隐藏补齐（E0）", () => {
+  it("MinerU 成功时直接完成补齐，不再走 pdf.js 兜底", async () => {
+    vi.useFakeTimers();
+    mocks.papersMissingPageTexts
+      .mockResolvedValueOnce([paper(11, "MinerU 篇")])
+      .mockResolvedValueOnce([]);
+    mocks.parsePaperWithMinerU.mockResolvedValueOnce({
+      pages: [{ pageNo: 1, text: "MinerU text" }],
+      cache: { written: 1, skipped: 0 },
+      elapsedMs: 1200,
+      source: "mineru-basic-onnx" as const,
+    });
+
+    const running = runPageTextBackfill();
+    await drain();
+    await running;
+
+    expect(mocks.parsePaperWithMinerU).toHaveBeenCalledWith(11);
+    expect(mocks.readPaper).not.toHaveBeenCalled();
+    expect(mocks.savePageTexts).not.toHaveBeenCalled();
+    expect(pageCache.filled).toBe(1);
+    expect(pageCache.status).toBe("done");
+    vi.useRealTimers();
+  });
+
   it("挑没缓存的文献，逐页抽文本并整篇保存；补完收口成 done", async () => {
     vi.useFakeTimers();
     mocks.papersMissingPageTexts

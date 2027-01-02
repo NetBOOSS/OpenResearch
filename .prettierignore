@@ -1,6 +1,7 @@
 dist
 dist-ssr
 coverage
+.tmp/
 node_modules
 pnpm-lock.yaml
 src-tauri/target

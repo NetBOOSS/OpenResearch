@@ -53,6 +53,7 @@ const mocks = vi.hoisted(() => ({
   loadPdf: vi.fn(),
   updateReadingProgress: vi.fn(),
   savePageTexts: vi.fn(),
+  parsePaperWithMinerU: vi.fn(),
   textLayerClass: vi.fn(),
   /** 用例给了文本层内容时，假的 pdf.js TextLayer 把它摆进容器（照 pdf.js 的样子：span 片段 + br） */
   textLayerHtml: vi.fn(),
@@ -96,6 +97,7 @@ vi.mock("../../../api/library", () => ({
   readPaper: mocks.readPaper,
   updateReadingProgress: mocks.updateReadingProgress,
   savePageTexts: mocks.savePageTexts,
+  parsePaperWithMinerU: mocks.parsePaperWithMinerU,
 }));
 
 vi.mock("../../../api/annotations", async (importOriginal) => {
@@ -314,6 +316,7 @@ beforeEach(async () => {
   mocks.readPaper.mockResolvedValue(new ArrayBuffer(8));
   mocks.updateReadingProgress.mockResolvedValue(undefined);
   mocks.savePageTexts.mockResolvedValue({ written: 3, skipped: 0 });
+  mocks.parsePaperWithMinerU.mockRejectedValue(new Error("MinerU unavailable"));
   // 翻译缓存缺省是空的、并发度 2（五期 P5B2/D2 起书签栏一打开就读一遍缓存给中文名做零成本匹配）。
   mocks.getPaperTranslation.mockResolvedValue([]);
   mocks.getTranslationConcurrency.mockResolvedValue(2);
@@ -330,6 +333,22 @@ beforeEach(async () => {
 });
 
 describe("PdfReader T4.1", () => {
+  it("MinerU 成功时直接写页缓存，pdf.js 只负责渲染和兜底", async () => {
+    mocks.parsePaperWithMinerU.mockResolvedValueOnce({
+      pages: [{ pageNo: 1, text: "MinerU text" }],
+      cache: { written: 1, skipped: 0 },
+      elapsedMs: 1200,
+      source: "mineru-basic-onnx" as const,
+    });
+    const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
+    await flushPromises();
+
+    await vi.waitFor(() => expect(mocks.parsePaperWithMinerU).toHaveBeenCalledWith(7));
+    expect(mocks.savePageTexts).not.toHaveBeenCalled();
+    expect(mocks.loadPdf).toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="reader-scroll"]').exists()).toBe(true);
+  });
+
   it("加载字节并渲染首页，页码指示正确，性能打点存在", async () => {
     const wrapper = mount(PdfReader, { props: { paper: paper({}) } });
     await flushPromises();

@@ -28,6 +28,8 @@ base64 = "0.23"
 rusqlite = { version = "0.44.0", features = ["bundled", "functions", "backup"] }
 tauri-plugin-dialog = "2.9.0"
 sha2 = "0.11.3"
+flate2 = "1"
+tar = "0.4"
 lopdf = "0.48.0"
 pdf-extract = "0.12.1"
 # OpenAI 兼容接口调用（流式 SSE 用 Response::chunk 逐块读取）；默认特性含 rustls 与系统代理

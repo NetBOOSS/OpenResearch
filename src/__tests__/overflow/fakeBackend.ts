@@ -912,6 +912,9 @@ function installFakeBackend(data: {
         if (!response.ok) throw new Error(`样本 PDF 取不到：HTTP ${response.status}`);
         return response.arrayBuffer();
       }),
+    mineru_parse_paper: () => {
+      throw new Error("fake backend: MinerU unavailable");
+    },
     save_page_texts: (args) => {
       const paperId = String(args.paperId);
       const incoming = Array.isArray(args.pages as unknown)
