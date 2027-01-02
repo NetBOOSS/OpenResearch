@@ -19,6 +19,8 @@ const result = spawnSync(
   [
     "tool",
     "run",
+    "--python",
+    "3.12",
     "--from",
     "mineru==4.5.8",
     "mineru-models-download",
