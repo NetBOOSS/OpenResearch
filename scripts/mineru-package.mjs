@@ -116,7 +116,14 @@ function pruneRuntime(pythonRoot) {
 function archive(sourceRoot, entry, outputPath) {
   removeIfExists(outputPath);
   mkdirSync(dirname(outputPath), { recursive: true });
-  run("tar", ["-czf", outputPath, "-C", sourceRoot, entry]);
+  run("tar", [
+    ...(process.platform === "win32" ? ["--force-local"] : []),
+    "-czf",
+    outputPath,
+    "-C",
+    sourceRoot,
+    entry,
+  ]);
 }
 
 function directorySize(path) {
