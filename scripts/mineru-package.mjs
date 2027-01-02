@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 
 const args = new Set(process.argv.slice(2));
@@ -117,11 +117,10 @@ function archive(sourceRoot, entry, outputPath) {
   removeIfExists(outputPath);
   mkdirSync(dirname(outputPath), { recursive: true });
   run("tar", [
-    ...(process.platform === "win32" ? ["--force-local"] : []),
     "-czf",
-    outputPath,
+    relative(process.cwd(), outputPath),
     "-C",
-    sourceRoot,
+    relative(process.cwd(), sourceRoot),
     entry,
   ]);
 }
