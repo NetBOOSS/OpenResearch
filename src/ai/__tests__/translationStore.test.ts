@@ -118,8 +118,7 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
 
     void store.startTranslation(7, fullText);
     await vi.waitFor(() => expect(push).toBeDefined());
-    const emit = push as unknown as (update: TranslationProgress) => void;
-    emit({
+    push!({
       done: 0,
       total: 3,
       segmentIndex: -1,
@@ -129,7 +128,7 @@ describe("startTranslation：逐段翻译与进度（T6.4）", () => {
       translated: null,
     });
     await vi.waitFor(() => expect(store.jobOf(7).segments).toHaveLength(3));
-    emit({
+    push!({
       done: 0,
       total: 3,
       segmentIndex: 0,
